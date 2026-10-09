@@ -17,15 +17,17 @@
 
 package org.edranor.omnix.feature.reports.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
@@ -40,8 +42,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.theme.Dimens
 
 /**
@@ -55,14 +59,36 @@ fun PageSetCard(
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
     onExport: ((PageSetModel) -> Unit)? = null,
+    isSelected: Boolean = false,
 ) {
+    val preset = PageSizePreset.fromDimensions(pageSet.pageWidth, pageSet.pageHeight)
+
     Card(
         modifier =
             modifier
                 .fillMaxWidth()
                 .clickable { onViewPageSet(pageSet.id) },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(8.dp),
+        colors =
+            CardDefaults.cardColors(
+                containerColor =
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+            ),
+        border =
+            BorderStroke(
+                width = if (isSelected) 1.5.dp else 1.dp,
+                color =
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    },
+            ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 2.dp else 0.dp),
     ) {
         Row(
             modifier =
@@ -74,49 +100,61 @@ fun PageSetCard(
             Icon(
                 imageVector = Icons.Outlined.AutoStories,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint =
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                modifier = Modifier.size(20.dp),
             )
-            Spacer(modifier = Modifier.width(Dimens.spacingMedium))
+            Spacer(modifier = Modifier.width(Dimens.spacingSmall))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = pageSet.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color =
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "Template: ${pageSet.templateFilename ?: "None"}",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "${preset.displayName} • ${pageSet.templateFilename ?: "No Template"}",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = { onViewPageSet(pageSet.id) }) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.List,
-                    contentDescription = "Edit Pages",
-                    tint = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (onExport != null) {
-                IconButton(onClick = { onExport(pageSet) }) {
+                IconButton(onClick = { onExport(pageSet) }, modifier = Modifier.size(28.dp)) {
                     Icon(
                         imageVector = Icons.Outlined.Download,
                         contentDescription = "Export Page Set",
+                        modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            IconButton(onClick = { onEdit(pageSet) }) {
+            IconButton(onClick = { onEdit(pageSet) }, modifier = Modifier.size(28.dp)) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = "Edit Page Set",
+                    modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = { onDelete(pageSet.id) }) {
+            IconButton(onClick = { onDelete(pageSet.id) }, modifier = Modifier.size(28.dp)) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,
                     contentDescription = "Delete Page Set",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.error,
                 )
             }
         }

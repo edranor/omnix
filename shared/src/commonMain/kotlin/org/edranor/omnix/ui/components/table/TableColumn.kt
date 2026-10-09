@@ -54,9 +54,10 @@ open class TableColumn(
         val align: ColumnAlignment = ColumnAlignment.Left,
         val w: Float = 1.0f,
         val coreMapping: String? = null,
+        val abbr: String? = null,
         override val wrap: Boolean = false,
         override val reserveSpace: Boolean = false,
-    ) : TableColumn(name, label, w, align, wrap = wrap, reserveSpace = reserveSpace)
+    ) : TableColumn(name, label, w, align, abbreviation = abbr, wrap = wrap, reserveSpace = reserveSpace)
 
     /**
      * An empty spacing column used to provide visual separation in table views.
@@ -92,7 +93,25 @@ open class TableColumn(
         /** Default static columns derived from default core schema. */
         val defaultStaticColumns: List<TableColumn> =
             CoreSchemaManager.DEFAULT_SCHEMA.map {
-                CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
+                val defaultAbbr =
+                    when (it.core_mapping) {
+                        "image" -> "Image"
+                        "catalog_code" -> "Cat. No"
+                        "issued" -> "Date"
+                        else -> null
+                    }
+                val defaultAlign =
+                    when (it.core_mapping) {
+                        "image" -> ColumnAlignment.Center
+                        else -> ColumnAlignment.Left
+                    }
+                CoreDetail(
+                    name = it.name,
+                    label = it.label ?: it.name,
+                    align = defaultAlign,
+                    coreMapping = it.core_mapping,
+                    abbr = defaultAbbr,
+                )
             }
 
         /** All available static columns that the user can choose from by default. */
@@ -104,10 +123,25 @@ open class TableColumn(
             fields: List<InventoryFieldDefinition> = InventoryFieldDefinition.DEFAULT_INVENTORY_FIELDS,
         ): List<TableColumn> =
             fields.map {
+                val defaultAbbr =
+                    when (it.core_mapping) {
+                        "image" -> "Image"
+                        "catalog_code" -> "Cat. No"
+                        "issued" -> "Date"
+                        "quantity" -> "Qty"
+                        else -> null
+                    }
+                val defaultAlign =
+                    when (it.core_mapping) {
+                        "image" -> ColumnAlignment.Center
+                        else -> ColumnAlignment.Left
+                    }
                 CoreDetail(
                     name = it.name,
                     label = it.label?.takeIf { l -> l.isNotBlank() } ?: it.name,
+                    align = defaultAlign,
                     coreMapping = it.core_mapping,
+                    abbr = defaultAbbr,
                 )
             }
 

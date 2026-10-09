@@ -189,7 +189,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                     resolvedColumns.find {
                         ((it.column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: it.column.internalName) == "catalog_code"
                     }
-                val catalogBaseName = catalogColumn?.customAbbreviation ?: catalogColumn?.column?.displayTitle ?: "Catalog"
+                val catalogBaseName = catalogColumn?.customAbbreviation ?: catalogColumn?.column?.displayTitle ?: "Cat. No"
                 val catalogHeader =
                     when {
                         defaultCatNames.isEmpty() -> catalogBaseName

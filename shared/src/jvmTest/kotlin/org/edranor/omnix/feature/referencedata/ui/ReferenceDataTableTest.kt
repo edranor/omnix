@@ -37,4 +37,11 @@ class ReferenceDataTableTest {
         val titles = sorted.map { it.title }
         assertEquals(titles.sorted(), titles)
     }
+
+    @Test
+    fun testAllTablesHaveIcons() {
+        ReferenceDataTable.entries.forEach { table ->
+            assertTrue(table.icon.name.isNotBlank())
+        }
+    }
 }

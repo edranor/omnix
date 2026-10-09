@@ -17,7 +17,9 @@
 
 package org.edranor.omnix.feature.reports.ui
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,27 +38,38 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,7 +77,8 @@ import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -75,6 +90,8 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,6 +102,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -149,6 +171,22 @@ fun ReportsScreen(
                         Text("New Report")
                     }
                 },
+                modifier =
+                    Modifier.background(
+                        Brush.horizontalGradient(
+                            colors =
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                ),
+                        ),
+                    ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
             )
         },
         snackbarHost = {
@@ -158,151 +196,382 @@ fun ReportsScreen(
         },
         modifier = modifier.fillMaxSize(),
     ) { innerPadding ->
-        Column(
-            modifier = Modifier.padding(innerPadding).fillMaxSize(),
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
         ) {
-            if (state.isRunningReport) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-
-            // Filter Bar Row: Search + Category Selector
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            // Master Pane (Left Sidebar)
+            Surface(
+                modifier =
+                    Modifier
+                        .width(220.dp)
+                        .fillMaxHeight(),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-                // Search Input
-                OutlinedTextField(
-                    value = state.searchQuery,
-                    onValueChange = { viewModel.setSearchQuery(it) },
-                    placeholder = { Text("Search reports and showcases...") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = "Search") },
-                    trailingIcon = {
-                        if (state.searchQuery.isNotEmpty()) {
-                            ReportTooltipIconButton(
-                                tooltip = "Clear search",
-                                onClick = { viewModel.setSearchQuery("") },
-                            ) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                            .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val relevantReports =
+                        remember(state.allReports, state.selectedCategoryId) {
+                            if (state.selectedCategoryId == null) {
+                                state.allReports
+                            } else {
+                                state.allReports.filter { report ->
+                                    report.categoryId == null || report.categoryId == state.selectedCategoryId
+                                }
                             }
                         }
-                    },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
 
-                // Category Dropdown
-                val activeCategoryName =
-                    state.categories.find { it.id == state.selectedCategoryId }?.name ?: "All Categories"
-                ExposedDropdownMenuBox(
-                    expanded = categoryDropdownExpanded,
-                    onExpandedChange = { categoryDropdownExpanded = it },
-                    modifier = Modifier.width(220.dp),
-                ) {
-                    OutlinedTextField(
-                        value = activeCategoryName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Category") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryDropdownExpanded) },
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                    val allSelected = state.selectedReportType == null
+                    NavigationDrawerItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Dashboard,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "All Reports",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (allSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        badge = {
+                            Text(
+                                text = relevantReports.size.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color =
+                                    if (allSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                            )
+                        },
+                        selected = allSelected,
+                        onClick = { viewModel.selectReportType(null) },
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.height(44.dp),
+                        colors =
+                            NavigationDrawerItemDefaults.colors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                unselectedContainerColor = Color.Transparent,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
                     )
-                    ExposedDropdownMenu(
-                        expanded = categoryDropdownExpanded,
-                        onDismissRequest = { categoryDropdownExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("All Categories") },
-                            onClick = {
-                                viewModel.selectCategory(null)
-                                categoryDropdownExpanded = false
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+
+                    ReportType.entries.forEach { type ->
+                        val selected = state.selectedReportType == type
+                        val count =
+                            remember(relevantReports, type) {
+                                relevantReports.count { it.reportType == type }
+                            }
+                        NavigationDrawerItem(
+                            icon = {
+                                Icon(
+                                    imageVector = getReportTypeIcon(type),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             },
-                        )
-                        state.categories.forEach { cat ->
-                            DropdownMenuItem(
-                                text = { Text(cat.name) },
-                                onClick = {
-                                    viewModel.selectCategory(cat.id)
-                                    categoryDropdownExpanded = false
+                            label = {
+                                Text(
+                                    text = type.displayName,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            badge =
+                                if (count > 0) {
+                                    {
+                                        Text(
+                                            text = count.toString(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color =
+                                                if (selected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                        )
+                                    }
+                                } else {
+                                    null
                                 },
-                            )
-                        }
+                            selected = selected,
+                            onClick = {
+                                viewModel.selectReportType(if (selected) null else type)
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.height(44.dp),
+                            colors =
+                                NavigationDrawerItemDefaults.colors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                    unselectedContainerColor = Color.Transparent,
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                        )
                     }
                 }
             }
 
-            // Report Type Filter Chips
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            VerticalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                thickness = 1.dp,
+            )
+
+            // Detail Pane (Right)
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
             ) {
-                FilterChip(
-                    selected = state.selectedReportType == null,
-                    onClick = { viewModel.selectReportType(null) },
-                    label = { Text("All") },
-                )
-                ReportType.entries.forEach { type ->
-                    FilterChip(
-                        selected = state.selectedReportType == type,
-                        onClick = { viewModel.selectReportType(if (state.selectedReportType == type) null else type) },
-                        label = { Text(type.displayName) },
-                    )
+                if (state.isRunningReport) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-            }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Report Cards List
-            if (state.filteredReports.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(32.dp),
-                    contentAlignment = Alignment.Center,
+                // Filter Bar Row: Search + Category Selector
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "No reports found matching criteria.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                val groupedReports =
-                    remember(state.filteredReports) {
-                        val handledTypes = ReportType.entries.toSet()
-                        val knownGroups =
-                            ReportType.entries.mapNotNull { type ->
-                                val inGroup = state.filteredReports.filter { it.reportType == type }
-                                if (inGroup.isNotEmpty()) type.displayName to inGroup else null
+                    // Search Input (Compact 36dp)
+                    var isSearchFocused by remember { mutableStateOf(false) }
+                    Surface(
+                        modifier = Modifier.weight(1f).height(36.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isSearchFocused) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border =
+                            BorderStroke(
+                                width = 1.dp,
+                                color =
+                                    if (isSearchFocused) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                    },
+                            ),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = "Search",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                if (state.searchQuery.isEmpty()) {
+                                    Text(
+                                        text = "Search reports and showcases...",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        maxLines = 1,
+                                    )
+                                }
+                                BasicTextField(
+                                    value = state.searchQuery,
+                                    onValueChange = { viewModel.setSearchQuery(it) },
+                                    singleLine = true,
+                                    textStyle =
+                                        MaterialTheme.typography.bodyMedium.copy(
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .onFocusChanged { isSearchFocused = it.isFocused },
+                                )
                             }
-                        val otherReports = state.filteredReports.filter { it.reportType !in handledTypes }
-                        if (otherReports.isNotEmpty()) {
-                            knownGroups + ("Other" to otherReports)
-                        } else {
-                            knownGroups
+                            if (state.searchQuery.isNotEmpty()) {
+                                ReportTooltipIconButton(
+                                    tooltip = "Clear search",
+                                    onClick = { viewModel.setSearchQuery("") },
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = "Clear search",
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
 
-                LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    groupedReports.forEach { (groupName, reportsInGroup) ->
-                        item(key = "header_$groupName") {
-                            ReportGroupHeader(
-                                title = groupName,
-                                count = reportsInGroup.size,
-                            )
+                    // Category Dropdown (only shown when more than 1 category exists)
+                    if (state.categories.size > 1) {
+                        val activeCategory = state.categories.find { it.id == state.selectedCategoryId }
+                        val activeCategoryName =
+                            activeCategory?.displayName?.takeIf { it.isNotBlank() } ?: activeCategory?.name ?: "All Categories"
+                        Box {
+                            Surface(
+                                modifier = Modifier.height(36.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                            ) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .clickable { categoryDropdownExpanded = true }
+                                            .padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Category,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint =
+                                            if (state.selectedCategoryId != null) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                    )
+                                    Text(
+                                        text = activeCategoryName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (state.selectedCategoryId != null) FontWeight.SemiBold else FontWeight.Normal,
+                                        color =
+                                            if (state.selectedCategoryId != null) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                        maxLines = 1,
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.ArrowDropDown,
+                                        contentDescription = "Select Category",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = categoryDropdownExpanded,
+                                onDismissRequest = { categoryDropdownExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("All Categories") },
+                                    onClick = {
+                                        viewModel.selectCategory(null)
+                                        categoryDropdownExpanded = false
+                                    },
+                                    leadingIcon = {
+                                        if (state.selectedCategoryId == null) {
+                                            Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        }
+                                    },
+                                )
+                                state.categories.forEach { cat ->
+                                    val isSelected = state.selectedCategoryId == cat.id
+                                    DropdownMenuItem(
+                                        text = { Text(cat.displayName?.takeIf { it.isNotBlank() } ?: cat.name) },
+                                        onClick = {
+                                            viewModel.selectCategory(cat.id)
+                                            categoryDropdownExpanded = false
+                                        },
+                                        leadingIcon = {
+                                            if (isSelected) {
+                                                Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            }
+                                        },
+                                    )
+                                }
+                            }
                         }
-                        items(reportsInGroup, key = { it.id }) { report ->
-                            ReportCard(
-                                report = report,
-                                isRunning = state.isRunningReport && state.runningReportName == report.name,
-                                onRun = { viewModel.openRunReport(report) },
-                                onEdit = { viewModel.startEditReport(report) },
-                                onClone = { viewModel.cloneReport(report) },
-                                onToggleFavorite = { viewModel.toggleFavorite(report.id) },
-                                onDelete = { reportToDelete = report },
-                            )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Report Cards List
+                if (state.filteredReports.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "No reports found matching criteria.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    val groupedReports =
+                        remember(state.filteredReports) {
+                            val handledTypes = ReportType.entries.toSet()
+                            val knownGroups =
+                                ReportType.entries.mapNotNull { type ->
+                                    val inGroup = state.filteredReports.filter { it.reportType == type }
+                                    if (inGroup.isNotEmpty()) type.displayName to inGroup else null
+                                }
+                            val otherReports = state.filteredReports.filter { it.reportType !in handledTypes }
+                            if (otherReports.isNotEmpty()) {
+                                knownGroups + ("Other" to otherReports)
+                            } else {
+                                knownGroups
+                            }
+                        }
+
+                    LazyColumn(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        groupedReports.forEach { (groupName, reportsInGroup) ->
+                            item(key = "header_$groupName") {
+                                ReportGroupHeader(
+                                    title = groupName,
+                                    count = reportsInGroup.size,
+                                )
+                            }
+                            items(reportsInGroup, key = { it.id }) { report ->
+                                ReportCard(
+                                    report = report,
+                                    isRunning = state.isRunningReport && state.runningReportName == report.name,
+                                    onRun = { viewModel.openRunReport(report) },
+                                    onEdit = { viewModel.startEditReport(report) },
+                                    onClone = { viewModel.cloneReport(report) },
+                                    onToggleFavorite = { viewModel.toggleFavorite(report.id) },
+                                    onDelete = { reportToDelete = report },
+                                )
+                            }
                         }
                     }
                 }
@@ -738,3 +1007,18 @@ internal fun ReportTooltipFilledTonalIconButton(
         }
     }
 }
+
+/**
+ * Resolves the display icon for a given report category type.
+ */
+internal fun getReportTypeIcon(type: ReportType): ImageVector =
+    when (type) {
+        ReportType.INVENTORY -> Icons.Outlined.Inventory2
+        ReportType.VALUATION -> Icons.Outlined.AccountBalance
+        ReportType.FINANCIAL -> Icons.Outlined.Payments
+        ReportType.CATALOG -> Icons.Outlined.AutoStories
+        ReportType.WANTLIST -> Icons.Outlined.Checklist
+        ReportType.PRICE_TREND -> Icons.AutoMirrored.Outlined.TrendingUp
+        ReportType.PAGE_SET -> Icons.Outlined.CollectionsBookmark
+        ReportType.CUSTOM -> Icons.Outlined.Tune
+    }

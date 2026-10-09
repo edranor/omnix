@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -62,6 +63,7 @@ import org.edranor.omnix.feature.catalog.ui.components.CatalogBottomAppBar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogNavigationSidebar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar
+import org.edranor.omnix.feature.catalog.ui.components.isSearchShortcut
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
@@ -228,6 +230,18 @@ fun InventoryListScreen(
         val isWideScreen = maxWidth >= 768.dp
 
         Scaffold(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .onPreviewKeyEvent { event ->
+                        if (isSearchShortcut(event)) {
+                            showSearchBar = true
+                            showSettingsPanel = false
+                            true
+                        } else {
+                            false
+                        }
+                    },
             snackbarHost = {
                 SnackbarHost(hostState = snackbarHostState) { data ->
                     Snackbar(
@@ -309,6 +323,7 @@ fun InventoryListScreen(
                             showSchemaEditor = false
                         }
                     },
+                    layoutMode = layoutState.layoutMode,
                     onSetLayoutMode = { mode ->
                         layoutViewModel.layoutManager.setLayoutMode(mode)
                         showSettingsPanel = false
@@ -439,7 +454,13 @@ fun InventoryListScreen(
                         ) {
                             AnimatedVisibility(
                                 visible = showSearchBar,
-                                modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                modifier =
+                                    Modifier.padding(
+                                        start = Dimens.paddingMedium,
+                                        end = Dimens.paddingMedium,
+                                        top = 6.dp,
+                                        bottom = 2.dp,
+                                    ),
                             ) {
                                 CatalogSearchBar(
                                     searchQuery = searchQuery,
@@ -458,7 +479,13 @@ fun InventoryListScreen(
 
                             AnimatedVisibility(
                                 visible = showSortBar,
-                                modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                modifier =
+                                    Modifier.padding(
+                                        start = Dimens.paddingMedium,
+                                        end = Dimens.paddingMedium,
+                                        top = 2.dp,
+                                        bottom = 6.dp,
+                                    ),
                             ) {
                                 CatalogSortBar(
                                     sortQuery = sortQuery,

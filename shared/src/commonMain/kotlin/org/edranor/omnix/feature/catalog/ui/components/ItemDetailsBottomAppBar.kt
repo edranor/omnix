@@ -3,13 +3,17 @@ package org.edranor.omnix.feature.catalog.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,109 +60,131 @@ fun ItemDetailsBottomAppBar(
     hasMultipleCategories: Boolean = true,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // LHS
+        androidx.compose.foundation.layout.Column {
+            androidx.compose.material3.HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
             Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(30.dp)
+                        .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val breadcrumbs = mutableListOf<String>()
-                if (!activeCategoryName.isNullOrBlank() && hasMultipleCategories) breadcrumbs.add(activeCategoryName)
-                if (!activeSetName.isNullOrBlank()) breadcrumbs.add(activeSetName)
-                if (!currentDatasetName.isNullOrBlank()) breadcrumbs.add(currentDatasetName)
+                // LHS
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val breadcrumbs = mutableListOf<String>()
+                    if (!activeCategoryName.isNullOrBlank() && hasMultipleCategories) breadcrumbs.add(activeCategoryName)
+                    if (!activeSetName.isNullOrBlank()) breadcrumbs.add(activeSetName)
+                    if (!currentDatasetName.isNullOrBlank()) breadcrumbs.add(currentDatasetName)
 
-                Text(
-                    text = "Database:$activeDatabaseName",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (breadcrumbs.isNotEmpty()) {
-                    VerticalDivider(
-                        modifier = Modifier.height(16.dp).padding(horizontal = 8.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Storage,
+                                contentDescription = "Database",
+                                modifier = Modifier.size(13.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Database:$activeDatabaseName",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                    if (breadcrumbs.isNotEmpty()) {
+                        VerticalDivider(
+                            modifier = Modifier.height(14.dp).padding(horizontal = 8.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        )
+                        Text(
+                            text = breadcrumbs.joinToString(" › "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                // Center (Navigation / Running tool status)
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    if (runningToolName != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(12.dp),
+                                strokeWidth = 1.5.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = "Running $runningToolName...",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    } else if (navState.total >= 1 && navState.currentIndex >= 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(
+                                onClick = onPrevious,
+                                enabled = navState.currentIndex > 0,
+                                modifier = Modifier.size(24.dp),
+                            ) {
+                                Icon(Icons.Outlined.ChevronLeft, "Previous", modifier = Modifier.size(16.dp))
+                            }
+                            Text(
+                                "${navState.currentIndex + 1} of ${formatItemCount(navState.total.toLong())}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                            IconButton(
+                                onClick = onNext,
+                                enabled = navState.currentIndex < navState.total - 1,
+                                modifier = Modifier.size(24.dp),
+                            ) {
+                                Icon(Icons.Outlined.ChevronRight, "Next", modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+
+                // RHS
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val itemWord = if (databaseTotalItems == 1L) "item" else "items"
+                    val formattedTotal = formatItemCount(databaseTotalItems)
+                    val formattedFiltered = formatItemCount(totalCount)
                     Text(
-                        text = breadcrumbs.joinToString(" › "),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    VerticalDivider(
-                        modifier = Modifier.height(16.dp).padding(horizontal = 8.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        text =
+                            if (searchQuery.isNotBlank() || !currentDatasetName.isNullOrBlank()) {
+                                "$formattedFiltered of $formattedTotal $itemWord"
+                            } else {
+                                "Total: $formattedTotal"
+                            },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-
-            // Center (Navigation / Running tool status)
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                if (runningToolName != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = "Running $runningToolName...",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                } else if (navState.total >= 1 && navState.currentIndex >= 0) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(
-                            onClick = onPrevious,
-                            enabled = navState.currentIndex > 0,
-                        ) {
-                            Icon(Icons.Outlined.ChevronLeft, "Previous")
-                        }
-                        Text(
-                            "${navState.currentIndex + 1} of ${navState.total}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                        IconButton(
-                            onClick = onNext,
-                            enabled = navState.currentIndex < navState.total - 1,
-                        ) {
-                            Icon(Icons.Outlined.ChevronRight, "Next")
-                        }
-                    }
-                }
-            }
-
-            // RHS
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                VerticalDivider(
-                    modifier = Modifier.height(16.dp).padding(horizontal = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                )
-                val itemWord = if (databaseTotalItems == 1L) "item" else "items"
-                Text(
-                    text =
-                        if (searchQuery.isNotBlank() || !currentDatasetName.isNullOrBlank()) {
-                            "$totalCount of $databaseTotalItems $itemWord"
-                        } else {
-                            "Total: $databaseTotalItems"
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                )
             }
         }
     }

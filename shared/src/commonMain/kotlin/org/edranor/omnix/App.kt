@@ -366,17 +366,27 @@ fun App(
                         is AppDestination.PageSets ->
                             org.edranor.omnix.feature.reports.ui.PageSetListScreen(
                                 onBack = { navigationStack.popBack(fallback = AppDestination.Catalog) },
-                                onViewPageSet = { navigationStack.navigateTo(AppDestination.PageSetEditor(it)) },
+                                onOpenPage = { pageId, pageSetId ->
+                                    navigationStack.navigateTo(AppDestination.PageEditor(pageId, pageSetId))
+                                },
                                 onManageTemplates = {
-                                    navigationStack.navigateTo(AppDestination.Templates(returnDestination = AppDestination.PageSets))
+                                    navigationStack.navigateTo(
+                                        AppDestination.Templates(returnDestination = AppDestination.PageSets),
+                                    )
                                 },
                             )
                         is AppDestination.PageSetEditor ->
-                            org.edranor.omnix.feature.reports.ui.PageSetEditorScreen(
-                                pageSetId = dest.pageSetId,
-                                onBack = { navigationStack.popBack(fallback = AppDestination.PageSets) },
-                                onOpenPage = { pageId -> navigationStack.navigateTo(AppDestination.PageEditor(pageId, dest.pageSetId)) },
-                                viewModel = org.koin.compose.viewmodel.koinViewModel(),
+                            org.edranor.omnix.feature.reports.ui.PageSetListScreen(
+                                initialPageSetId = dest.pageSetId,
+                                onBack = { navigationStack.popBack(fallback = AppDestination.Catalog) },
+                                onOpenPage = { pageId, pageSetId ->
+                                    navigationStack.navigateTo(AppDestination.PageEditor(pageId, pageSetId))
+                                },
+                                onManageTemplates = {
+                                    navigationStack.navigateTo(
+                                        AppDestination.Templates(returnDestination = AppDestination.PageSets),
+                                    )
+                                },
                             )
                         is AppDestination.PageEditor ->
                             org.edranor.omnix.feature.reports.ui.PageEditorScreen(

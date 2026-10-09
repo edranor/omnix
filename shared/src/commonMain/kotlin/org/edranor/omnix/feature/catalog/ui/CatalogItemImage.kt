@@ -90,7 +90,10 @@ fun parseImageBackground(bg: String?): Color {
     return when (bg?.lowercase()) {
         "transparent" -> Color.Transparent
         "black" -> Color.Black
-        else -> Color.White // Default to white
+        "pure_white" -> Color.White
+        "neutral" -> Color(0xFFEFF1F4)
+        "white" -> Color(0xFFF6F7F9) // Faint neutral tone ensuring white stamp margins & perforations pop
+        else -> Color(0xFFF6F7F9)
     }
 }
 
@@ -202,7 +205,7 @@ fun CatalogItemImage(
         } else if (backgroundColor == Color.Black || backgroundColor == Color.Transparent) {
             null
         } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
 
     val isClickable = onImageClick != null || onDoubleClick != null || (enableLightbox && imageResource != null)

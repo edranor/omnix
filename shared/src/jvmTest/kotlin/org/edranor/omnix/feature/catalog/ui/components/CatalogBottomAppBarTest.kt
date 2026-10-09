@@ -239,4 +239,23 @@ class CatalogBottomAppBarTest {
 
         composeTestRule.onNodeWithText("1 of 1 item").assertIsDisplayed()
     }
+
+    @Test
+    fun testCatalogBottomAppBar_formatsThousandsWithCommas() {
+        val categories = listOf(CategoryModel(id = "cat-1", name = "Stamps"))
+
+        composeTestRule.setContent {
+            CatalogBottomAppBar(
+                savedDatasets = emptyList(),
+                searchQuery = "queen",
+                categories = categories,
+                activeCategoryId = "cat-1",
+                activeDatabaseName = "omnix",
+                totalCount = 2L,
+                databaseTotalItems = 4246L,
+            )
+        }
+
+        composeTestRule.onNodeWithText("2 of 4,246 items").assertIsDisplayed()
+    }
 }

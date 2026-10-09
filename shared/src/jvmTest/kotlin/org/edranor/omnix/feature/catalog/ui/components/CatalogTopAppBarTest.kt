@@ -510,4 +510,54 @@ class CatalogTopAppBarTest {
         composeTestRule.onNodeWithText("All Sections").assertDoesNotExist()
         composeTestRule.onNodeWithText("All Sets").assertDoesNotExist()
     }
+
+    @Test
+    fun testCatalogTopAppBar_switchesLayoutMode_viaSegmentedControl() {
+        var selectedMode: LayoutMode? = null
+        val sampleCategory =
+            CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null)
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories = listOf(sampleCategory),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 10L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = { selectedMode = it },
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+            )
+        }
+
+        // Verify segment buttons are displayed
+        composeTestRule.onNodeWithContentDescription("Table View").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Card View").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Gallery View").assertIsDisplayed()
+
+        // Click Card View segment
+        composeTestRule.onNodeWithContentDescription("Card View").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(LayoutMode.CARD, selectedMode)
+
+        // Click Gallery View segment
+        composeTestRule.onNodeWithContentDescription("Gallery View").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(LayoutMode.GALLERY, selectedMode)
+    }
 }

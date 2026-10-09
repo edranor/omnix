@@ -838,4 +838,12 @@ class ReportsScreenTest {
         assertTrue(result.triggerCompletionHooks)
         assertEquals("catalog_code DESC", result.sortQuery)
     }
+
+    @Test
+    fun testAllReportTypesHaveValidIcons() {
+        org.edranor.omnix.feature.reports.domain.ReportType.entries.forEach { type ->
+            val icon = getReportTypeIcon(type)
+            assertTrue(icon.name.isNotBlank())
+        }
+    }
 }

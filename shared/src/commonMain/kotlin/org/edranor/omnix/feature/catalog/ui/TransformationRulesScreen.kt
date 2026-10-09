@@ -18,22 +18,32 @@
 @file:Suppress("FunctionName", "ktlint:standard:function-naming")
 
 package org.edranor.omnix.feature.catalog.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -41,12 +51,15 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -55,6 +68,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.TransformationRule
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesIntent
@@ -64,12 +80,12 @@ import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * A dedicated screen allowing users to manage data Transformation Rules.
+ * Modern screen allowing users to manage data Transformation Rules.
  * These rules are executed when importing raw catalog data or retroactively formatting existing data.
  * The rules evaluate expressions (such as mapping `Width` and `Height` into `Size`) and
  * can optionally target specific data sources or categories.
  *
- * @param onBack Callback invoked when the user presses the back button.
+ * @param onBack Callback invoked when the user presses the close/back button.
  * @param viewModel The view model managing state for rules, categories, and data sources.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,15 +121,16 @@ fun TransformationRulesScreen(
         )
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val gradientColors =
+        remember(colorScheme.primaryContainer, colorScheme.surfaceVariant) {
+            listOf(colorScheme.primaryContainer, colorScheme.surfaceVariant)
+        }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Data Transformation Rules") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
-                    }
-                },
                 actions = {
                     IconButton(onClick = {
                         editingRule = null
@@ -121,7 +138,22 @@ fun TransformationRulesScreen(
                     }) {
                         Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Rule")
                     }
+                    IconButton(onClick = onBack) {
+                        Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
+                    }
                 },
+                modifier =
+                    Modifier.background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            colors = gradientColors,
+                        ),
+                    ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
             )
         },
     ) { paddingValues ->
@@ -129,21 +161,59 @@ fun TransformationRulesScreen(
 
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             if (isApplying) {
-                androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
-            if (rules.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+
+            // Info Header Banner
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingMedium),
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("No dynamic rules configured.", style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-                    Button(onClick = {
-                        editingRule = null
-                        showEditDialog = true
-                    }) {
-                        Text("Add Rule")
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Rules dynamically evaluate and format attributes (e.g. \${Width}x\${Height}mm into Size) during catalog imports or bulk transforms.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (rules.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                    ) {
+                        Text(
+                            "No transformation rules configured.",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(
+                            onClick = {
+                                editingRule = null
+                                showEditDialog = true
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Create Rule")
+                        }
                     }
                 }
             } else {
@@ -153,8 +223,9 @@ fun TransformationRulesScreen(
                     modifier =
                         Modifier
                             .fillMaxSize()
+                            .weight(1f)
                             .pageUpDownScroll(listState),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.paddingMedium),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.paddingLarge),
                     verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                 ) {
                     items(rules) { rule ->
@@ -181,37 +252,127 @@ private fun RuleCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        shape = MaterialTheme.shapes.medium,
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        shape = RoundedCornerShape(10.dp),
     ) {
-        Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
+        Column(modifier = Modifier.padding(Dimens.paddingLarge)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(rule.targetField, style = MaterialTheme.typography.titleMedium)
-                Row {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Edit")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Text(
+                            text = rule.targetField,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
                     }
-                    IconButton(onClick = onDelete) {
-                        Icon(Icons.Outlined.Delete, contentDescription = "Delete")
+                }
+
+                Row {
+                    IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Outlined.Edit,
+                            contentDescription = "Edit",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Outlined.Delete,
+                            contentDescription = "Delete",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
-            Text("Expression: ${rule.expression}", style = MaterialTheme.typography.bodyMedium)
-            if (rule.requiredFields.isNotEmpty()) {
-                Text("Requires: ${rule.requiredFields.joinToString()}", style = MaterialTheme.typography.bodySmall)
+
+            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+            // Expression Pill
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "Expression: ${rule.expression}",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
             }
+
+            if (rule.requiredFields.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                Text(
+                    text = "Requires: " + rule.requiredFields.joinToString(", "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             if (!rule.sourceId.isNullOrBlank() || !rule.categoryName.isNullOrBlank()) {
-                val conditions =
-                    listOfNotNull(
-                        rule.sourceId?.let { "Source=$it" },
-                        rule.categoryName?.let { "Category=$it" },
-                    ).joinToString(" AND ")
-                Text("Applies to: $conditions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!rule.sourceId.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Outlined.Storage, contentDescription = null, modifier = Modifier.size(12.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Source: ${rule.sourceId}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
+                    }
+                    if (!rule.categoryName.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Outlined.Category, contentDescription = null, modifier = Modifier.size(12.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Category: ${rule.categoryName}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -254,7 +415,7 @@ private fun RuleEditorDialog(
                     onExpandedChange = { sourceExpanded = it },
                 ) {
                     OutlinedTextField(
-                        value = dataSources.find { it.id == sourceId }?.name ?: sourceId,
+                        value = dataSources.find { it.id == sourceId }?.name ?: sourceId.ifEmpty { "Any Source" },
                         onValueChange = { },
                         readOnly = true,
                         label = { Text("Source ID (Optional)") },
@@ -294,7 +455,7 @@ private fun RuleEditorDialog(
                     onExpandedChange = { categoryExpanded = it },
                 ) {
                     OutlinedTextField(
-                        value = categoryName,
+                        value = categoryName.ifEmpty { "Any Category" },
                         onValueChange = { },
                         readOnly = true,
                         label = { Text("Category (Optional)") },

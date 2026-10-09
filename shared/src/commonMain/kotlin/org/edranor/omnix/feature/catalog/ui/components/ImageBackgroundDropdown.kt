@@ -53,7 +53,7 @@ fun ImageBackgroundDropdown(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
             ) {
-                listOf("white", "black", "transparent").forEach { bg ->
+                listOf("neutral", "white", "black", "transparent").forEach { bg ->
                     androidx.compose.material3.DropdownMenuItem(
                         text = { androidx.compose.material3.Text(bg.replaceFirstChar { it.uppercase() }) },
                         onClick = {

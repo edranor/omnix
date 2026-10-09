@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -22,9 +22,6 @@ import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material.icons.outlined.ViewModule
-import androidx.compose.material.icons.outlined.ViewQuilt
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -62,6 +59,7 @@ import org.edranor.omnix.ui.components.CategorySelectorChip
 import org.edranor.omnix.ui.components.DatasetSelectorChip
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
 import org.edranor.omnix.ui.components.SetSelectorChip
+import org.edranor.omnix.ui.components.ViewSwitcherSegmentedControl
 import org.edranor.omnix.ui.components.table.LayoutMode
 import org.jetbrains.compose.resources.stringResource
 
@@ -283,70 +281,31 @@ fun CatalogTopAppBar(
                 }
             }
 
-            var layoutDropdownExpanded by remember { mutableStateOf(false) }
-            TooltipBox(
-                positionProvider =
-                    TooltipDefaults.rememberTooltipPositionProvider(
-                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                    ),
-                tooltip = { PlainTooltip { Text("Layout Mode") } },
-                state = rememberTooltipState(),
-            ) {
-                Box {
-                    IconButton(
-                        onClick = { layoutDropdownExpanded = true },
-                        enabled = activeCategoryId != null,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ViewQuilt,
-                            contentDescription = "Change Layout Mode",
-                            tint =
-                                if (activeCategoryId != null) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                },
-                        )
-                    }
-                    OmnixDropdownMenu(
-                        expanded = layoutDropdownExpanded,
-                        onDismissRequest = { layoutDropdownExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Table View") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.ViewList,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                onSetLayoutMode(LayoutMode.TABLE)
-                                layoutDropdownExpanded = false
-                                onSetShowSettingsPanel(false)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Card View") },
-                            leadingIcon = { Icon(Icons.Outlined.ViewAgenda, contentDescription = null) },
-                            onClick = {
-                                onSetLayoutMode(LayoutMode.CARD)
-                                layoutDropdownExpanded = false
-                                onSetShowSettingsPanel(false)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Gallery View") },
-                            leadingIcon = { Icon(Icons.Outlined.ViewModule, contentDescription = null) },
-                            onClick = {
-                                onSetLayoutMode(LayoutMode.GALLERY)
-                                layoutDropdownExpanded = false
-                                onSetShowSettingsPanel(false)
-                            },
-                        )
-                    }
-                }
-            }
+            Box(
+                modifier =
+                    Modifier
+                        .padding(horizontal = 4.dp)
+                        .size(width = 1.dp, height = 20.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            )
+
+            ViewSwitcherSegmentedControl(
+                selectedMode = layoutMode,
+                onSelectMode = { newMode ->
+                    onSetLayoutMode(newMode)
+                    onSetShowSettingsPanel(false)
+                },
+                enabled = activeCategoryId != null,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+
+            Box(
+                modifier =
+                    Modifier
+                        .padding(horizontal = 4.dp)
+                        .size(width = 1.dp, height = 20.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            )
 
             TooltipBox(
                 positionProvider =

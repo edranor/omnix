@@ -155,7 +155,7 @@ fun AppNavigationDrawer(
     topPadding: Dp =
         if (currentDestination is AppDestination.Catalog || currentDestination is AppDestination.Inventory) 64.dp else 0.dp,
     bottomPadding: Dp =
-        if (currentDestination is AppDestination.Catalog || currentDestination is AppDestination.Inventory) 48.dp else 0.dp,
+        if (currentDestination is AppDestination.Catalog || currentDestination is AppDestination.Inventory) 28.dp else 0.dp,
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -185,10 +185,7 @@ fun AppNavigationDrawer(
                 drawerState = drawerState,
                 gesturesEnabled = currentDestination !is AppDestination.PageEditor,
                 scrimColor = Color.Transparent,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(top = topPadding, bottom = bottomPadding),
+                modifier = Modifier.fillMaxSize(),
                 drawerContent = {
                     val hairlineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     ModalDrawerSheet(
@@ -197,6 +194,7 @@ fun AppNavigationDrawer(
                         drawerTonalElevation = 0.dp,
                         modifier =
                             Modifier
+                                .padding(top = topPadding, bottom = bottomPadding)
                                 .width(Dimens.menuWidth)
                                 .fillMaxHeight()
                                 .shadow(elevation = 8.dp)

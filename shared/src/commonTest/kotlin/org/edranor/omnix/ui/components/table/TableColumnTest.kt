@@ -148,4 +148,42 @@ class TableColumnTest {
         assertEquals(col1.hashCode(), col2.hashCode())
         assertTrue(col1 != col3)
     }
+
+    @Test
+    fun testDefaultStaticColumnsAbbreviationsAndAlignment() {
+        val staticCols = TableColumn.defaultStaticColumns
+
+        val imageCol = staticCols.find { it.internalName in listOf("Images", "image") }
+        assertNotNull(imageCol)
+        assertEquals("Images", imageCol.title)
+        assertEquals("Image", imageCol.displayTitle)
+        assertEquals(ColumnAlignment.Center, imageCol.alignment)
+
+        val catCol = staticCols.find { it.internalName in listOf("Catalog Ref", "catalog_code") }
+        assertNotNull(catCol)
+        assertEquals("Catalog Ref", catCol.title)
+        assertEquals("Cat. No", catCol.displayTitle)
+
+        val dateCol = staticCols.find { it.internalName in listOf("Issue Date", "issued") }
+        assertNotNull(dateCol)
+        assertEquals("Date", dateCol.displayTitle)
+    }
+
+    @Test
+    fun testDefaultInventoryColumnsAbbreviationsAndAlignment() {
+        val invCols = TableColumn.defaultInventoryColumns
+
+        val imageCol = invCols.find { it.internalName in listOf("Images", "image") }
+        assertNotNull(imageCol)
+        assertEquals("Image", imageCol.displayTitle)
+        assertEquals(ColumnAlignment.Center, imageCol.alignment)
+
+        val catCol = invCols.find { it.internalName in listOf("Catalog Ref", "catalog_code") }
+        assertNotNull(catCol)
+        assertEquals("Cat. No", catCol.displayTitle)
+
+        val qtyCol = invCols.find { it.internalName in listOf("Quantity", "quantity") }
+        assertNotNull(qtyCol)
+        assertEquals("Qty", qtyCol.displayTitle)
+    }
 }

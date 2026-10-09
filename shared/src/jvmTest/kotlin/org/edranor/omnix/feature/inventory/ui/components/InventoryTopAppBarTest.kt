@@ -348,4 +348,55 @@ class InventoryTopAppBarTest {
         composeTestRule.onNodeWithText("All Sections").assertDoesNotExist()
         composeTestRule.onNodeWithText("All Sets").assertDoesNotExist()
     }
+
+    @Test
+    fun testInventoryTopAppBar_switchesLayoutMode_viaSegmentedControl() {
+        var selectedMode: org.edranor.omnix.ui.components.table.LayoutMode? = null
+        val sampleCategory =
+            CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null)
+
+        composeTestRule.setContent {
+            InventoryTopAppBar(
+                categories = listOf(sampleCategory),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                totalCount = 10L,
+                customTools = emptyList(),
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onShowManageDatasets = {},
+                onShowSaveDataset = {},
+                onToggleSearchBar = {},
+                onToggleSortBar = {},
+                onToggleSettingsPanel = {},
+                layoutMode = org.edranor.omnix.ui.components.table.LayoutMode.TABLE,
+                onSetLayoutMode = { selectedMode = it },
+                onShowBulkStatus = {},
+                onShowBulkTransferLocation = {},
+                onBulkAddToPageSet = {},
+                onExecuteBulkTool = {},
+                onShowBulkDelete = {},
+            )
+        }
+
+        // Verify segment buttons are displayed
+        composeTestRule.onNodeWithContentDescription("Table View").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Card View").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Gallery View").assertIsDisplayed()
+
+        // Click Card View segment
+        composeTestRule.onNodeWithContentDescription("Card View").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(org.edranor.omnix.ui.components.table.LayoutMode.CARD, selectedMode)
+
+        // Click Gallery View segment
+        composeTestRule.onNodeWithContentDescription("Gallery View").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(org.edranor.omnix.ui.components.table.LayoutMode.GALLERY, selectedMode)
+    }
 }

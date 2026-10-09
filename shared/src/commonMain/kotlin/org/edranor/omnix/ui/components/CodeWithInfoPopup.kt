@@ -131,6 +131,7 @@ fun CodeWithInfoPopup(
                 maxLines = effectiveMaxLines,
                 overflow = if (wrap && maxLines == null) TextOverflow.Clip else TextOverflow.Ellipsis,
                 softWrap = wrap,
+                modifier = if (showIcon) Modifier.weight(1f, fill = false) else Modifier,
             )
 
             if (showIcon) {

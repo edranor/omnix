@@ -18,25 +18,44 @@
 package org.edranor.omnix.feature.referencedata.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Numbers
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +63,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.presentation.PublishersViewModel
 import org.edranor.omnix.feature.catalog.ui.CatalogEditor
@@ -64,19 +87,20 @@ import org.koin.compose.viewmodel.koinViewModel
  * Supported reference data tables in the reference data management screen.
  *
  * @property title The display title for the table in navigation and tabs.
+ * @property icon The icon representing the table in navigation drawer items.
  */
-enum class ReferenceDataTable(val title: String) {
-    CATEGORIES("Categories"),
-    CERTIFICATION_SERVICES("Certification Services"),
-    CONDITIONS("Conditions"),
-    COUNTRIES("Countries"),
-    COUNTRY_GROUPS("Country Groups"),
-    CURRENCIES("Currencies"),
-    DATA_SOURCES("Data Sources"),
-    DENOMINATIONS("Denominations"),
-    LOCATIONS("Locations"),
-    PUBLISHERS("Publishers"),
-    SECTIONS("Sections"),
+enum class ReferenceDataTable(val title: String, val icon: ImageVector) {
+    CATEGORIES("Categories", Icons.Outlined.Category),
+    CERTIFICATION_SERVICES("Certification Services", Icons.Outlined.Verified),
+    CONDITIONS("Conditions", Icons.Outlined.StarBorder),
+    COUNTRIES("Countries", Icons.Outlined.Public),
+    COUNTRY_GROUPS("Country Groups", Icons.Outlined.Language),
+    CURRENCIES("Currencies", Icons.Outlined.Payments),
+    DATA_SOURCES("Data Sources", Icons.Outlined.Storage),
+    DENOMINATIONS("Denominations", Icons.Outlined.Numbers),
+    LOCATIONS("Locations", Icons.Outlined.Inventory2),
+    PUBLISHERS("Publishers", Icons.Outlined.AutoStories),
+    SECTIONS("Sections", Icons.Outlined.CollectionsBookmark),
     ;
 
     companion object {
@@ -133,33 +157,59 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
     ) { padding ->
         Row(modifier = Modifier.fillMaxSize().padding(padding)) {
             // Master Pane (Left)
-            Column(modifier = Modifier.width(Dimens.sidePanelWidth).fillMaxHeight().padding(Dimens.paddingMedium)) {
-                Text(
-                    stringResource(Res.string.tables),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(bottom = Dimens.paddingMedium),
-                )
-                tables.forEach { table ->
-                    TextButton(
-                        onClick = { selectedTable = table },
-                        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingExtraSmall),
-                    ) {
-                        Text(
-                            table.title,
-                            color = if (selectedTable == table) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+            Surface(
+                modifier =
+                    Modifier
+                        .width(220.dp)
+                        .fillMaxHeight(),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                            .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    tables.forEach { table ->
+                        val selected = selectedTable == table
+                        NavigationDrawerItem(
+                            icon = {
+                                Icon(
+                                    imageVector = table.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = table.title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            },
+                            selected = selected,
+                            onClick = { selectedTable = table },
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.height(44.dp),
+                            colors =
+                                NavigationDrawerItemDefaults.colors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                    unselectedContainerColor = Color.Transparent,
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
                         )
                     }
                 }
             }
 
-            // Divider
-            Box(
-                modifier =
-                    Modifier.width(
-                        Dimens.dividerThickness,
-                    ).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
+            VerticalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                thickness = 1.dp,
             )
 
             // Detail Pane (Right)

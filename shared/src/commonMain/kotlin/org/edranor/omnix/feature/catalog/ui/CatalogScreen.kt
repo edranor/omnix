@@ -62,6 +62,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +77,7 @@ import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.ui.components.CatalogNavigationSidebar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSettingsSidePanel
 import org.edranor.omnix.feature.catalog.ui.components.MobileCameraDialog
+import org.edranor.omnix.feature.catalog.ui.components.isSearchShortcut
 import org.edranor.omnix.feature.catalog.ui.dialogs.*
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
@@ -292,7 +294,18 @@ fun CatalogScreen(
         val isWideScreen = maxWidth >= 720.dp
 
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .onPreviewKeyEvent { event ->
+                        if (isSearchShortcut(event)) {
+                            showSearchBar = true
+                            showSettingsPanel = false
+                            true
+                        } else {
+                            false
+                        }
+                    },
             snackbarHost = {
                 SnackbarHost(snackbarHostState) { data ->
                     Snackbar(
@@ -523,7 +536,13 @@ fun CatalogScreen(
                         ) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = showSearchBar,
-                                modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                modifier =
+                                    Modifier.padding(
+                                        start = Dimens.paddingMedium,
+                                        end = Dimens.paddingMedium,
+                                        top = 6.dp,
+                                        bottom = 2.dp,
+                                    ),
                             ) {
                                 org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar(
                                     searchQuery = searchQuery,
@@ -542,7 +561,13 @@ fun CatalogScreen(
 
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = showSortBar,
-                                modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                modifier =
+                                    Modifier.padding(
+                                        start = Dimens.paddingMedium,
+                                        end = Dimens.paddingMedium,
+                                        top = 2.dp,
+                                        bottom = 6.dp,
+                                    ),
                             ) {
                                 org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar(
                                     sortQuery = sortQuery,

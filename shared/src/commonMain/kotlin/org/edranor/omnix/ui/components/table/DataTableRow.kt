@@ -208,6 +208,7 @@ fun DataTableRow(
                             infoText = tooltipText,
                             style = textStyle,
                             color = color,
+                            showIcon = false,
                             modifier = Modifier,
                         )
                     } else {

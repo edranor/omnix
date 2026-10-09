@@ -369,7 +369,7 @@
       "template": [
         {
           "name": "Images",
-          "weight": 0.43264705
+          "weight": 0.7085295
         },
         {
           "name": "Catalog Ref",
@@ -672,7 +672,7 @@
         {
           "name": "Images",
           "visible": false,
-          "weight": 0.43264705
+          "weight": 0.7085295
         },
         {
           "name": "Country",

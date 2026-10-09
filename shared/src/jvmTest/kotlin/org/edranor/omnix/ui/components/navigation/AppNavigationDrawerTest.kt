@@ -502,4 +502,34 @@ class AppNavigationDrawerTest {
         assertTrue(drawerTitleBounds.top >= headerBounds.bottom)
         assertTrue(drawerTitleBounds.bottom <= statusBarBounds.top)
     }
+
+    @Test
+    fun testAppNavigationDrawer_clickingOutsideDrawerClosesIt() {
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = {},
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+                topPadding = 64.dp,
+                bottomPadding = 28.dp,
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Text(
+                        "Search Icon",
+                        modifier = Modifier.align(Alignment.TopEnd),
+                    )
+                }
+            }
+        }
+
+        assertTrue(drawerState.isOpen)
+        composeTestRule.onNodeWithText("Search Icon").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(drawerState.isClosed)
+    }
 }
