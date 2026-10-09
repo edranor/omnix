@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -57,11 +58,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -91,11 +90,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.reports.domain.AlbumEasyBuiltInFonts
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetExportBundle
@@ -105,7 +106,6 @@ import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel
 import org.edranor.omnix.feature.reports.presentation.PageSetListViewModel
-import org.edranor.omnix.feature.reports.ui.components.FontFamilyDropdown
 import org.edranor.omnix.feature.reports.ui.components.PageSetTopAppBar
 import org.edranor.omnix.feature.reports.ui.dialogs.CreatePageSetDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.ExportPageSetDialog
@@ -128,7 +128,7 @@ private sealed interface SelectedTreeItem {
 
 /**
  * Desktop master-detail workspace screen with a hierarchical tree sidebar
- * and a direct inline editor in the main body.
+ * and a compact two-column desktop property inspector in the main body.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -890,9 +890,135 @@ fun PageSetListScreen(
 }
 
 /**
- * Direct inline editor for configuring a Page Set's properties, geometry, margins, and styles.
+ * Compact desktop input field with top label and optional suffix.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DesktopFormField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    suffix: String? = null,
+    placeholder: String? = null,
+    readOnly: Boolean = false,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 3.dp),
+        )
+        Surface(
+            shape = RoundedCornerShape(6.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            modifier = Modifier.fillMaxWidth().height(36.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty() && placeholder != null) {
+                        Text(
+                            text = placeholder,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        )
+                    }
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        readOnly = readOnly,
+                        singleLine = true,
+                        textStyle =
+                            MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (suffix != null) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = suffix,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Compact desktop dropdown field with top label and menu items.
+ */
+@Composable
+private fun DesktopDropdownField(
+    label: String,
+    value: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 3.dp),
+        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .clickable { onExpandedChange(!expanded) },
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = value,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { onExpandedChange(false) },
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+/**
+ * Direct inline editor for configuring a Page Set's properties, geometry, margins, and styles.
+ * Uses a clean two-column desktop property grid.
+ */
 @Composable
 private fun PageSetDetailEditor(
     pageSet: PageSetModel,
@@ -927,6 +1053,11 @@ private fun PageSetDetailEditor(
     var presetDropdownExpanded by remember { mutableStateOf(false) }
     var templateDropdownExpanded by remember { mutableStateOf(false) }
     var mountColorDropdownExpanded by remember { mutableStateOf(false) }
+    var fontDropdownExpanded by remember { mutableStateOf(false) }
+
+    val allFonts = remember(customFonts) { AlbumEasyBuiltInFonts.getAllAvailableFonts(customFonts) }
+    val selectedFontName =
+        allFonts.find { it.code.equals(headerFont.trim(), ignoreCase = true) }?.displayName ?: headerFont
 
     fun buildUpdatedModel(): PageSetModel {
         return pageSet.copy(
@@ -954,7 +1085,7 @@ private fun PageSetDetailEditor(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(Dimens.paddingLarge),
-        verticalArrangement = Arrangement.spacedBy(Dimens.spacingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
     ) {
         // Detail Header & Action Toolbar
         Row(
@@ -1032,52 +1163,52 @@ private fun PageSetDetailEditor(
             }
         }
 
-        // Section 1: General Settings
-        Card(
+        // Two-Column Desktop Property Layout
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
         ) {
+            // Left Column: General & Paper Dimensions
             Column(
-                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
             ) {
-                Text(
-                    text = "General Settings",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Row(
+                // Card 1: General Settings
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 ) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Page Set Name") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-
-                    // Template dropdown
-                    ExposedDropdownMenuBox(
-                        expanded = templateDropdownExpanded,
-                        onExpandedChange = { templateDropdownExpanded = it },
-                        modifier = Modifier.weight(1f),
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                     ) {
-                        OutlinedTextField(
-                            value = templateFilename ?: "None (Built-in Default)",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("AlbumEasy Template") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = templateDropdownExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                        Text(
+                            text = "General Settings",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
                         )
-                        ExposedDropdownMenu(
+
+                        DesktopFormField(
+                            label = "Page Set Name",
+                            value = name,
+                            onValueChange = { name = it },
+                            placeholder = "e.g. British Empire",
+                        )
+
+                        DesktopFormField(
+                            label = "Header Text (Optional)",
+                            value = header,
+                            onValueChange = { header = it },
+                            placeholder = "Album header text displayed on pages",
+                        )
+
+                        DesktopDropdownField(
+                            label = "AlbumEasy Template",
+                            value = templateFilename ?: "None (Built-in Default)",
                             expanded = templateDropdownExpanded,
-                            onDismissRequest = { templateDropdownExpanded = false },
+                            onExpandedChange = { templateDropdownExpanded = it },
                         ) {
                             DropdownMenuItem(
                                 text = { Text("None (Built-in Default)") },
@@ -1099,55 +1230,28 @@ private fun PageSetDetailEditor(
                     }
                 }
 
-                OutlinedTextField(
-                    value = header,
-                    onValueChange = { header = it },
-                    label = { Text("Album Header Text (Optional)") },
-                    placeholder = { Text("Displayed at the top of pages") },
+                // Card 2: Paper & Dimensions
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-            }
-        }
-
-        // Section 2: Paper & Dimensions
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-            ) {
-                Text(
-                    text = "Paper & Page Dimensions",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 ) {
-                    // Preset dropdown
-                    ExposedDropdownMenuBox(
-                        expanded = presetDropdownExpanded,
-                        onExpandedChange = { presetDropdownExpanded = it },
-                        modifier = Modifier.weight(1.5f),
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                     ) {
-                        OutlinedTextField(
-                            value = selectedPreset.displayName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Page Size Preset") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = presetDropdownExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                        Text(
+                            text = "Paper & Page Dimensions",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
                         )
-                        ExposedDropdownMenu(
+
+                        DesktopDropdownField(
+                            label = "Page Size Preset",
+                            value = selectedPreset.displayName,
                             expanded = presetDropdownExpanded,
-                            onDismissRequest = { presetDropdownExpanded = false },
+                            onExpandedChange = { presetDropdownExpanded = it },
                         ) {
                             PageSizePreset.entries.forEach { preset ->
                                 DropdownMenuItem(
@@ -1167,199 +1271,219 @@ private fun PageSetDetailEditor(
                                 )
                             }
                         }
-                    }
 
-                    OutlinedTextField(
-                        value = width,
-                        onValueChange = {
-                            width = it
-                            selectedPreset = PageSizePreset.CUSTOM
-                        },
-                        label = { Text("Width (mm)") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-
-                    OutlinedTextField(
-                        value = height,
-                        onValueChange = {
-                            height = it
-                            selectedPreset = PageSizePreset.CUSTOM
-                        },
-                        label = { Text("Height (mm)") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-                }
-            }
-        }
-
-        // Section 3: Margins
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-            ) {
-                Text(
-                    text = "Page Margins (mm)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                ) {
-                    OutlinedTextField(
-                        value = topMargin,
-                        onValueChange = { topMargin = it },
-                        label = { Text("Top Margin") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = bottomMargin,
-                        onValueChange = { bottomMargin = it },
-                        label = { Text("Bottom Margin") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = leftMargin,
-                        onValueChange = { leftMargin = it },
-                        label = { Text("Left (Binding)") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = rightMargin,
-                        onValueChange = { rightMargin = it },
-                        label = { Text("Right Margin") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-                }
-            }
-        }
-
-        // Section 4: Mounts & Element Spacing
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-            ) {
-                Text(
-                    text = "Mounts & Element Spacing",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                ) {
-                    OutlinedTextField(
-                        value = mountBorder,
-                        onValueChange = { mountBorder = it },
-                        label = { Text("Mount Border (mm)") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-
-                    ExposedDropdownMenuBox(
-                        expanded = mountColorDropdownExpanded,
-                        onExpandedChange = { mountColorDropdownExpanded = it },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        OutlinedTextField(
-                            value = mountColor,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Mount Color") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = mountColorDropdownExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = mountColorDropdownExpanded,
-                            onDismissRequest = { mountColorDropdownExpanded = false },
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                         ) {
-                            listOf("Black", "Clear", "White").forEach { color ->
-                                DropdownMenuItem(
-                                    text = { Text(color) },
-                                    onClick = {
-                                        mountColor = color
-                                        mountColorDropdownExpanded = false
-                                    },
-                                )
-                            }
+                            DesktopFormField(
+                                label = "Page Width",
+                                value = width,
+                                onValueChange = {
+                                    width = it
+                                    selectedPreset = PageSizePreset.CUSTOM
+                                },
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                            DesktopFormField(
+                                label = "Page Height",
+                                value = height,
+                                onValueChange = {
+                                    height = it
+                                    selectedPreset = PageSizePreset.CUSTOM
+                                },
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
+                }
 
-                    OutlinedTextField(
-                        value = hSpacing,
-                        onValueChange = { hSpacing = it },
-                        label = { Text("Horizontal Spacing") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
+                // Card 3: Header Typography
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                    ) {
+                        Text(
+                            text = "Header Typography",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
 
-                    OutlinedTextField(
-                        value = vSpacing,
-                        onValueChange = { vSpacing = it },
-                        label = { Text("Vertical Spacing") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                        ) {
+                            DesktopDropdownField(
+                                label = "Header Font",
+                                value = selectedFontName,
+                                expanded = fontDropdownExpanded,
+                                onExpandedChange = { fontDropdownExpanded = it },
+                                modifier = Modifier.weight(2f),
+                            ) {
+                                allFonts.forEach { font ->
+                                    DropdownMenuItem(
+                                        text = { Text(font.displayName) },
+                                        onClick = {
+                                            headerFont = font.code
+                                            fontDropdownExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+
+                            DesktopFormField(
+                                label = "Font Size",
+                                value = headerFontSize,
+                                onValueChange = { headerFontSize = it },
+                                suffix = "pt",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
-        }
 
-        // Section 5: Typography
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        ) {
+            // Right Column: Margins & Mounts/Spacing
             Column(
-                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
             ) {
-                Text(
-                    text = "Header Typography",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Row(
+                // Card 4: Margins (Compact 2x2 grid)
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 ) {
-                    FontFamilyDropdown(
-                        fontFamily = headerFont,
-                        onFontFamilyChange = { headerFont = it },
-                        customFonts = customFonts,
-                        label = { Text("Header Font Family") },
-                        modifier = Modifier.weight(2f),
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                    ) {
+                        Text(
+                            text = "Page Margins",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
 
-                    OutlinedTextField(
-                        value = headerFontSize,
-                        onValueChange = { headerFontSize = it },
-                        label = { Text("Font Size (pt)") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                        ) {
+                            DesktopFormField(
+                                label = "Top Margin",
+                                value = topMargin,
+                                onValueChange = { topMargin = it },
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                            DesktopFormField(
+                                label = "Bottom Margin",
+                                value = bottomMargin,
+                                onValueChange = { bottomMargin = it },
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                        ) {
+                            DesktopFormField(
+                                label = "Left (Binding Side)",
+                                value = leftMargin,
+                                onValueChange = { leftMargin = it },
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                            DesktopFormField(
+                                label = "Right Margin",
+                                value = rightMargin,
+                                onValueChange = { rightMargin = it },
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                // Card 5: Mounts & Element Spacing
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                    ) {
+                        Text(
+                            text = "Mounts & Element Spacing",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                        ) {
+                            DesktopFormField(
+                                label = "Mount Border Padding",
+                                value = mountBorder,
+                                onValueChange = { mountBorder = it },
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+
+                            DesktopDropdownField(
+                                label = "Mount Color",
+                                value = mountColor,
+                                expanded = mountColorDropdownExpanded,
+                                onExpandedChange = { mountColorDropdownExpanded = it },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                listOf("Black", "Clear", "White").forEach { color ->
+                                    DropdownMenuItem(
+                                        text = { Text(color) },
+                                        onClick = {
+                                            mountColor = color
+                                            mountColorDropdownExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                        ) {
+                            DesktopFormField(
+                                label = "Horizontal Item Spacing",
+                                value = hSpacing,
+                                onValueChange = { hSpacing = it },
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+
+                            DesktopFormField(
+                                label = "Vertical Item Spacing",
+                                value = vSpacing,
+                                onValueChange = { vSpacing = it },
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1368,8 +1492,8 @@ private fun PageSetDetailEditor(
 
 /**
  * Direct inline editor for configuring a specific Page's attributes, overrides, and designer launcher.
+ * Uses a clean two-column desktop property grid.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PageDetailEditor(
     page: PageModel,
@@ -1392,6 +1516,25 @@ private fun PageDetailEditor(
     var fontSize by remember(page.id) { mutableStateOf(page.fontSize?.toString() ?: "") }
 
     var templateDropdownExpanded by remember { mutableStateOf(false) }
+    var fontDropdownExpanded by remember { mutableStateOf(false) }
+
+    val allFonts = remember(customFonts) { AlbumEasyBuiltInFonts.getAllAvailableFonts(customFonts) }
+    val parentFontName =
+        allFonts.find { it.code.equals(parentPageSet.headerFont?.trim(), ignoreCase = true) }?.displayName
+            ?: (parentPageSet.headerFont ?: "TB")
+    val selectedFontName =
+        if (fontFamily.isNotBlank()) {
+            allFonts.find { it.code.equals(fontFamily.trim(), ignoreCase = true) }?.displayName ?: fontFamily
+        } else {
+            "Inherit ($parentFontName)"
+        }
+
+    val pageTitle =
+        if (page.name.isNullOrBlank() || page.name.equals("Page ${page.sequence}", ignoreCase = true)) {
+            "Page ${page.sequence}"
+        } else {
+            "Page ${page.sequence} — ${page.name}"
+        }
 
     fun buildUpdatedPage(): PageModel {
         return page.copy(
@@ -1413,7 +1556,7 @@ private fun PageDetailEditor(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(Dimens.paddingLarge),
-        verticalArrangement = Arrangement.spacedBy(Dimens.spacingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
     ) {
         // Detail Header & Action Toolbar
         Row(
@@ -1422,7 +1565,7 @@ private fun PageDetailEditor(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Page ${page.sequence}: ${page.name?.ifBlank { "Untitled" } ?: "Untitled"}",
+                    text = pageTitle,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -1479,85 +1622,78 @@ private fun PageDetailEditor(
             }
         }
 
-        // Section 1: Page Information
-        Card(
+        // Two-Column Desktop Property Layout
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
         ) {
+            // Left Column: Page Info & Spacing Overrides
             Column(
-                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
             ) {
-                Text(
-                    text = "Page Information",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Row(
+                // Card 1: Page Information
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 ) {
-                    OutlinedTextField(
-                        value = pageName,
-                        onValueChange = { pageName = it },
-                        label = { Text("Page Name / Title") },
-                        placeholder = { Text("e.g. 1935 Silver Jubilee Issue") },
-                        modifier = Modifier.weight(2f),
-                        singleLine = true,
-                    )
-
-                    OutlinedTextField(
-                        value = sequence,
-                        onValueChange = { sequence = it },
-                        label = { Text("Sequence Order") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-                }
-            }
-        }
-
-        // Section 2: Template & Spacing Overrides
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-            ) {
-                Text(
-                    text = "Template & Spacing Overrides",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                ) {
-                    ExposedDropdownMenuBox(
-                        expanded = templateDropdownExpanded,
-                        onExpandedChange = { templateDropdownExpanded = it },
-                        modifier = Modifier.weight(1.5f),
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                     ) {
-                        val defaultLabel = "Inherit (${parentPageSet.templateFilename ?: "None"})"
-                        OutlinedTextField(
-                            value = templateFilename ?: defaultLabel,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Template Override") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = templateDropdownExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                        Text(
+                            text = "Page Information",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
                         )
-                        ExposedDropdownMenu(
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                        ) {
+                            DesktopFormField(
+                                label = "Page Name / Subtitle",
+                                value = pageName,
+                                onValueChange = { pageName = it },
+                                placeholder = "e.g. 1935 Silver Jubilee Issue",
+                                modifier = Modifier.weight(2.5f),
+                            )
+
+                            DesktopFormField(
+                                label = "Sequence",
+                                value = sequence,
+                                onValueChange = { sequence = it },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                // Card 2: Template & Spacing Overrides
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                    ) {
+                        Text(
+                            text = "Template & Spacing Overrides",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+
+                        val defaultLabel = "Inherit (${parentPageSet.templateFilename ?: "None"})"
+                        DesktopDropdownField(
+                            label = "Template Override",
+                            value = templateFilename ?: defaultLabel,
                             expanded = templateDropdownExpanded,
-                            onDismissRequest = { templateDropdownExpanded = false },
+                            onExpandedChange = { templateDropdownExpanded = it },
                         ) {
                             DropdownMenuItem(
                                 text = { Text(defaultLabel) },
@@ -1576,159 +1712,136 @@ private fun PageDetailEditor(
                                 )
                             }
                         }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                        ) {
+                            DesktopFormField(
+                                label = "Col Spacing Override",
+                                value = colSpacing,
+                                onValueChange = { colSpacing = it },
+                                placeholder = "Inherit (${parentPageSet.horizontalSpacing ?: 5.0})",
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+
+                            DesktopFormField(
+                                label = "Row Spacing Override",
+                                value = rowSpacing,
+                                onValueChange = { rowSpacing = it },
+                                placeholder = "Inherit (${parentPageSet.verticalSpacing ?: 5.0})",
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
-
-                    OutlinedTextField(
-                        value = colSpacing,
-                        onValueChange = { colSpacing = it },
-                        label = { Text("Col Spacing Override (mm)") },
-                        placeholder = { Text("Default: ${parentPageSet.horizontalSpacing ?: 5.0}") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-
-                    OutlinedTextField(
-                        value = rowSpacing,
-                        onValueChange = { rowSpacing = it },
-                        label = { Text("Row Spacing Override (mm)") },
-                        placeholder = { Text("Default: ${parentPageSet.verticalSpacing ?: 5.0}") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
                 }
             }
-        }
 
-        // Section 3: Dimension Overrides
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        ) {
+            // Right Column: Dimension & Typography Overrides + Visual Designer Launcher
             Column(
-                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
             ) {
-                Text(
-                    text = "Dimensions Overrides (Optional)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Row(
+                // Card 3: Dimensions Overrides
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 ) {
-                    OutlinedTextField(
-                        value = pageWidth,
-                        onValueChange = { pageWidth = it },
-                        label = { Text("Page Width Override (mm)") },
-                        placeholder = { Text("Default: ${parentPageSet.pageWidth ?: 210.0}") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                    ) {
+                        Text(
+                            text = "Dimensions Overrides (Optional)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
 
-                    OutlinedTextField(
-                        value = pageHeight,
-                        onValueChange = { pageHeight = it },
-                        label = { Text("Page Height Override (mm)") },
-                        placeholder = { Text("Default: ${parentPageSet.pageHeight ?: 297.0}") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                        ) {
+                            DesktopFormField(
+                                label = "Page Width Override",
+                                value = pageWidth,
+                                onValueChange = { pageWidth = it },
+                                placeholder = "Inherit (${parentPageSet.pageWidth ?: 210.0})",
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+
+                            DesktopFormField(
+                                label = "Page Height Override",
+                                value = pageHeight,
+                                onValueChange = { pageHeight = it },
+                                placeholder = "Inherit (${parentPageSet.pageHeight ?: 297.0})",
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
-            }
-        }
 
-        // Section 4: Font Overrides
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-            ) {
-                Text(
-                    text = "Typography Overrides",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Row(
+                // Card 4: Typography Overrides
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 ) {
-                    FontFamilyDropdown(
-                        fontFamily = fontFamily,
-                        onFontFamilyChange = { fontFamily = it },
-                        customFonts = customFonts,
-                        label = { Text("Page Font Family") },
-                        defaultOptionLabel = "Inherit (${parentPageSet.headerFont ?: "TB"})",
-                        modifier = Modifier.weight(2f),
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                    ) {
+                        Text(
+                            text = "Typography Overrides",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
 
-                    OutlinedTextField(
-                        value = fontSize,
-                        onValueChange = { fontSize = it },
-                        label = { Text("Font Size Override (pt)") },
-                        placeholder = { Text("Default: ${parentPageSet.headerFontSize ?: 24.0}") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-                }
-            }
-        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                        ) {
+                            DesktopDropdownField(
+                                label = "Page Font Family",
+                                value = selectedFontName,
+                                expanded = fontDropdownExpanded,
+                                onExpandedChange = { fontDropdownExpanded = it },
+                                modifier = Modifier.weight(2f),
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Inherit ($parentFontName)") },
+                                    onClick = {
+                                        fontFamily = ""
+                                        fontDropdownExpanded = false
+                                    },
+                                )
+                                allFonts.forEach { font ->
+                                    DropdownMenuItem(
+                                        text = { Text(font.displayName) },
+                                        onClick = {
+                                            fontFamily = font.code
+                                            fontDropdownExpanded = false
+                                        },
+                                    )
+                                }
+                            }
 
-        // Visual Layout Designer Launcher Callout
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(Dimens.paddingMedium),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Page Visual Layout Designer",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Arrange stamps, mounts, paragraphs, images, and custom boxes on this page.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(Dimens.spacingMedium))
-
-                Button(
-                    onClick = onOpenPageDesigner,
-                    shape = RoundedCornerShape(8.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Open Designer",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
+                            DesktopFormField(
+                                label = "Font Size Override",
+                                value = fontSize,
+                                onValueChange = { fontSize = it },
+                                placeholder = "Inherit (${parentPageSet.headerFontSize ?: 24.0})",
+                                suffix = "pt",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
         }
