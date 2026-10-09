@@ -69,6 +69,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -209,6 +210,8 @@ fun SetsScreen(
                         Button(
                             onClick = { viewModel.onIntent(SetsViewModel.Intent.RunDiscovery) },
                             enabled = !state.isRunningDiscovery,
+                            modifier = Modifier.height(36.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                         ) {
                             if (state.isRunningDiscovery) {
                                 CircularProgressIndicator(
@@ -217,11 +220,12 @@ fun SetsScreen(
                                     color = MaterialTheme.colorScheme.onPrimary,
                                 )
                                 Spacer(Modifier.width(6.dp))
+                                Text("Discovering...", style = MaterialTheme.typography.labelMedium)
                             } else {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
+                                Text("Discover Sets", style = MaterialTheme.typography.labelMedium)
                             }
-                            Text("Discover Sets")
                         }
                         Spacer(Modifier.width(8.dp))
                         OutlinedButton(
@@ -251,6 +255,12 @@ fun SetsScreen(
             Box(
                 modifier = Modifier.fillMaxSize().padding(paddingValues),
             ) {
+                if (state.isRunningDiscovery) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+                    )
+                }
+
                 var setToDelete by remember { mutableStateOf<CollectibleSetModel?>(null) }
 
                 val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
@@ -928,6 +938,7 @@ private fun InlineCompletenessMeter(result: SetCompletenessResult) {
 @Composable
 private fun EmptySetsPlaceholder(
     onDiscover: () -> Unit,
+    isDiscovering: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -950,8 +961,23 @@ private fun EmptySetsPlaceholder(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onDiscover) {
-            Text("Discover Sets Now")
+        Button(
+            onClick = onDiscover,
+            enabled = !isDiscovering,
+            modifier = Modifier.height(36.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+        ) {
+            if (isDiscovering) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("Discovering sets...", style = MaterialTheme.typography.labelMedium)
+            } else {
+                Text("Discover Sets Now", style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }
@@ -1138,7 +1164,11 @@ private fun SetsListContent(
                 CircularProgressIndicator()
             }
         } else if (state.sets.isEmpty() && state.selectedCountryId == null && state.selectedCountryGroupId == null) {
-            EmptySetsPlaceholder(onDiscover = onDiscover, modifier = Modifier.align(Alignment.CenterHorizontally))
+            EmptySetsPlaceholder(
+                onDiscover = onDiscover,
+                isDiscovering = state.isRunningDiscovery,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         } else {
             val displayedHierarchicalSets =
                 remember(hierarchicalSets, searchQuery) {

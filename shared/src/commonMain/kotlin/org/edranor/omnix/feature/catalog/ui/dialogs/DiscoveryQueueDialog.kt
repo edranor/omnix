@@ -25,6 +25,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -129,12 +130,20 @@ internal fun DiscoveryQueueDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (queue.isNotEmpty() && onConfirmAll != null) {
-                    Button(onClick = onConfirmAll) {
-                        Text("Confirm All Sets (${queue.size})")
+                    Button(
+                        onClick = onConfirmAll,
+                        modifier = Modifier.height(34.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    ) {
+                        Text("Confirm All Sets (${queue.size})", style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                TextButton(onClick = onClose) {
-                    Text("Done")
+                TextButton(
+                    onClick = onClose,
+                    modifier = Modifier.height(34.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                ) {
+                    Text("Done", style = MaterialTheme.typography.labelMedium)
                 }
             }
         },
@@ -167,82 +176,107 @@ internal fun CandidateReviewCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { isExpanded = !isExpanded }
-                        .padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = candidate.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                candidate.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .clickable { isExpanded = !isExpanded }
+                            .padding(vertical = 4.dp),
+                ) {
+                    Icon(
+                        imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = if (isExpanded) "Collapse members" else "Expand members",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
                     Spacer(Modifier.width(6.dp))
-                    val candTooltipState = rememberTooltipState()
-                    val candTooltipScope = rememberCoroutineScope()
-                    TooltipBox(
-                        positionProvider =
-                            TooltipDefaults.rememberTooltipPositionProvider(
-                                positioning = TooltipAnchorPosition.Above,
-                            ),
-                        tooltip = {
-                            PlainTooltip {
-                                Text(desc)
-                            }
-                        },
-                        state = candTooltipState,
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(20.dp)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                    ) {
-                                        candTooltipScope.launch { candTooltipState.show() }
-                                    },
-                            contentAlignment = Alignment.Center,
+                    Text(
+                        text = candidate.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    candidate.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                        Spacer(Modifier.width(6.dp))
+                        val candTooltipState = rememberTooltipState()
+                        val candTooltipScope = rememberCoroutineScope()
+                        TooltipBox(
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = TooltipAnchorPosition.Above,
+                                ),
+                            tooltip = {
+                                PlainTooltip {
+                                    Text(desc)
+                                }
+                            },
+                            state = candTooltipState,
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = desc,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp),
-                            )
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(20.dp)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                        ) {
+                                            candTooltipScope.launch { candTooltipState.show() }
+                                        },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = desc,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                         }
                     }
-                }
 
-                Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
 
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    val itemCount = candidate.items.size
-                    val text = if (itemCount == 1) "1 item" else "$itemCount items"
-                    Text(
-                        text = text,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        val itemCount = candidate.items.size
+                        val text = if (itemCount == 1) "1 item" else "$itemCount items"
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
                 }
 
                 Spacer(Modifier.width(8.dp))
 
-                Icon(
-                    imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = if (isExpanded) "Collapse members" else "Expand members",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.height(30.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text("Dismiss", style = MaterialTheme.typography.labelMedium)
+                }
+                Spacer(Modifier.width(4.dp))
+                Button(
+                    onClick = {
+                        val chosen = candidate.items.filter { selectedItemIds[it.id] == true }.map { it.id }
+                        onConfirm(chosen)
+                    },
+                    enabled = selectedItemIds.values.any { it },
+                    modifier = Modifier.height(30.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                ) {
+                    Text("Confirm", style = MaterialTheme.typography.labelMedium)
+                }
             }
 
             if (isExpanded) {
@@ -299,26 +333,32 @@ internal fun CandidateReviewCard(
                         )
                     }
                 }
-            }
 
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text("Dismiss")
-                }
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = {
-                        val chosen = candidate.items.filter { selectedItemIds[it.id] == true }.map { it.id }
-                        onConfirm(chosen)
-                    },
-                    enabled = selectedItemIds.values.any { it },
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Confirm Set")
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.height(30.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) {
+                        Text("Dismiss", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Button(
+                        onClick = {
+                            val chosen = candidate.items.filter { selectedItemIds[it.id] == true }.map { it.id }
+                            onConfirm(chosen)
+                        },
+                        enabled = selectedItemIds.values.any { it },
+                        modifier = Modifier.height(30.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    ) {
+                        Text("Confirm", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
