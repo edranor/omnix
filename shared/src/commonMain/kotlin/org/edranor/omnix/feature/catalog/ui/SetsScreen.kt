@@ -69,7 +69,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -220,7 +219,7 @@ fun SetsScreen(
                                     color = MaterialTheme.colorScheme.onPrimary,
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text("Discovering...", style = MaterialTheme.typography.labelMedium)
+                                Text("Discover Sets", style = MaterialTheme.typography.labelMedium)
                             } else {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -255,39 +254,6 @@ fun SetsScreen(
             Box(
                 modifier = Modifier.fillMaxSize().padding(paddingValues),
             ) {
-                if (state.isRunningDiscovery) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shadowElevation = 4.dp,
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = state.discoveryProgressMessage ?: "Discovering collectible sets...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth().height(3.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f),
-                            )
-                        }
-                    }
-                }
-
                 var setToDelete by remember { mutableStateOf<CollectibleSetModel?>(null) }
 
                 val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
