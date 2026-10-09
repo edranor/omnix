@@ -904,4 +904,66 @@ class SetsViewModelTest {
             assertEquals("150th Anniv of Public Railways", state.sets[0].set.name)
             assertEquals(2L, state.sets[0].set.memberItemsCount)
         }
+
+    @Test
+    fun testSelectCountryAndSectionAtomically() =
+        runTest {
+            val secQeii =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_qeii_atomic",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "QEII Atomic",
+                    startYear = 1952,
+                    endYear = 2022,
+                )
+            catalogSectionRepository.saveSection(secQeii)
+
+            val set1 =
+                CollectibleSetModel(
+                    id = "set_qeii_1",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    sectionId = "sec_qeii_atomic",
+                    name = "1953 Coronation",
+                    startYear = 1953,
+                    endYear = 1953,
+                )
+            val setOther =
+                CollectibleSetModel(
+                    id = "set_other_1",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    sectionId = null,
+                    name = "Unassigned Set",
+                    startYear = 1930,
+                    endYear = 1930,
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set1, listOf("item_1")))
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(setOther, listOf("item_2")))
+
+            val gbCountry =
+                org.edranor.omnix.feature.referencedata.domain.CountryModel(
+                    id = "co_gb",
+                    name = "Great Britain",
+                    code = "GB",
+                    displayName = "United Kingdom",
+                )
+
+            // Select both atomically
+            viewModel.selectCountryAndSection(gbCountry, secQeii)
+
+            val state = viewModel.state.value
+            assertEquals("co_gb", state.selectedCountryId)
+            assertEquals("sec_qeii_atomic", state.selectedSectionId)
+            assertEquals(1, state.sets.size)
+            assertEquals("1953 Coronation", state.sets[0].set.name)
+
+            // Deselect atomically to All Sets
+            viewModel.selectCountryAndSection(null, null)
+            val allState = viewModel.state.value
+            assertNull(allState.selectedCountryId)
+            assertNull(allState.selectedSectionId)
+            assertEquals(2, allState.sets.size)
+        }
 }

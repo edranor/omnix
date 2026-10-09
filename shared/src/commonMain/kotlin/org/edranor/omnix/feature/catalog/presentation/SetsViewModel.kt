@@ -142,6 +142,9 @@ class SetsViewModel(
         /** Select catalog section to filter sets by, or null for all sections. */
         data class SelectSection(val section: CatalogSectionModel?) : Intent
 
+        /** Select country and catalog section atomically to filter sets by. */
+        data class SelectCountryAndSection(val country: CountryModel?, val section: CatalogSectionModel?) : Intent
+
         /** Persist a new or modified catalog section. */
         data class SaveSection(val section: CatalogSectionModel) : Intent
 
@@ -485,6 +488,32 @@ class SetsViewModel(
         }
     }
 
+    private fun handleSelectCountryAndSection(
+        country: CountryModel?,
+        section: CatalogSectionModel?,
+    ) {
+        val newCountryId = country?.id
+        val newSectionId = section?.id
+        _state.update { current ->
+            val (filtered, grouped) =
+                filterAndGroupSets(
+                    current.allSets,
+                    newCountryId,
+                    null,
+                    newSectionId,
+                    current.catalogSections,
+                )
+            current.copy(
+                selectedCountryId = newCountryId,
+                selectedCountryGroupId = null,
+                selectedSectionId = newSectionId,
+                sets = filtered,
+                setsBySection = grouped,
+            )
+        }
+        observeSections(_state.value.selectedCategoryId, newCountryId, null)
+    }
+
     private fun handleSaveSection(section: CatalogSectionModel) {
         viewModelScope.launch {
             val repo = catalogSectionRepository ?: return@launch
@@ -518,6 +547,14 @@ class SetsViewModel(
      * Sets the active catalog section filter.
      */
     fun selectSection(section: CatalogSectionModel?) = onIntent(Intent.SelectSection(section))
+
+    /**
+     * Sets the active country and catalog section atomically.
+     */
+    fun selectCountryAndSection(
+        country: CountryModel?,
+        section: CatalogSectionModel?,
+    ) = onIntent(Intent.SelectCountryAndSection(country, section))
 
     /**
      * Persists a catalog section and selects it.
@@ -637,6 +674,7 @@ class SetsViewModel(
             is Intent.SelectCountry -> handleSelectCountry(intent.country)
             is Intent.SelectCountryGroup -> handleSelectCountryGroup(intent.countryGroup)
             is Intent.SelectSection -> handleSelectSection(intent.section)
+            is Intent.SelectCountryAndSection -> handleSelectCountryAndSection(intent.country, intent.section)
             is Intent.SaveSection -> handleSaveSection(intent.section)
             is Intent.DeleteSection -> handleDeleteSection(intent.sectionId)
             is Intent.SelectSet -> selectSet(intent.setId)
