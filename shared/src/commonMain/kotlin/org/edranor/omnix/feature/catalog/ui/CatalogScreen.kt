@@ -518,11 +518,13 @@ fun CatalogScreen(
                         Column(
                             modifier =
                                 Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                    .fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            androidx.compose.animation.AnimatedVisibility(visible = showSearchBar) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = showSearchBar,
+                                modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                            ) {
                                 org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar(
                                     searchQuery = searchQuery,
                                     searchChips = state.searchChips,
@@ -538,7 +540,10 @@ fun CatalogScreen(
                                 )
                             }
 
-                            androidx.compose.animation.AnimatedVisibility(visible = showSortBar) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = showSortBar,
+                                modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                            ) {
                                 org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar(
                                     sortQuery = sortQuery,
                                     sortChips = state.sortChips,

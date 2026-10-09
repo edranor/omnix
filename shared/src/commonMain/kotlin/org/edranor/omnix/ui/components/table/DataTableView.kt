@@ -21,6 +21,7 @@ package org.edranor.omnix.ui.components.table
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,10 +31,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -174,19 +174,12 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
 
     Column(modifier = Modifier.fillMaxSize()) {
         var lightboxItemIndex by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
-        Card(
+        Surface(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            elevation = CardDefaults.cardElevation(Dimens.cardElevation),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            color = MaterialTheme.colorScheme.surface,
         ) {
             Column(
-                modifier =
-                    Modifier.padding(
-                        start = Dimens.paddingMedium,
-                        end = Dimens.paddingMedium,
-                        top = Dimens.paddingSmall,
-                        bottom = Dimens.paddingSmall,
-                    ),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 val defaultCatNames = items.mapNotNull { it.referenceItem?.defaultCatalogName }.distinct()
                 val isMixed = defaultCatNames.size > 1
@@ -230,18 +223,33 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                         null
                     }
 
-                DataTableRow(
-                    isHeader = true,
-                    isMixedCatalog = isMixed,
-                    catalogHeaderOverride = catalogHeader,
-                    catalogHeaderTooltip = catalogHeaderTooltip,
-                    isMixedSource = isMixedSource,
-                    sourceHeaderOverride = sourceHeader,
-                    sourceHeaderTooltip = sourceHeaderTooltip,
-                    resolvedColumns = resolvedColumns,
-                    columnSpacing = tableColumnSpacing,
-                )
-                HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingExtraSmall))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        modifier =
+                            Modifier.padding(
+                                start = Dimens.paddingMedium,
+                                end = Dimens.paddingMedium,
+                                top = Dimens.paddingExtraSmall,
+                                bottom = Dimens.paddingExtraSmall,
+                            ),
+                    ) {
+                        DataTableRow(
+                            isHeader = true,
+                            isMixedCatalog = isMixed,
+                            catalogHeaderOverride = catalogHeader,
+                            catalogHeaderTooltip = catalogHeaderTooltip,
+                            isMixedSource = isMixedSource,
+                            sourceHeaderOverride = sourceHeader,
+                            sourceHeaderTooltip = sourceHeaderTooltip,
+                            resolvedColumns = resolvedColumns,
+                            columnSpacing = tableColumnSpacing,
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                 Box(
                     modifier =
@@ -255,6 +263,13 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                             Modifier
                                 .fillMaxSize()
                                 .pageUpDownScroll(listState, autoFocus = autoFocus),
+                        contentPadding =
+                            PaddingValues(
+                                start = Dimens.paddingMedium,
+                                end = Dimens.paddingMedium,
+                                top = Dimens.paddingSmall,
+                                bottom = Dimens.paddingSmall,
+                            ),
                     ) {
                         groupedItems.forEachIndexed { groupIndex, (titleText, groupItems) ->
                             if (titleText != null) {

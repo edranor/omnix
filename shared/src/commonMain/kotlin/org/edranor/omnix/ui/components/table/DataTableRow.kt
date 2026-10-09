@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
@@ -125,8 +126,13 @@ fun DataTableRow(
     modifier: Modifier = Modifier,
     columnSpacing: Float = 16f,
 ) {
-    val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
-    val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val textStyle =
+        if (isHeader) {
+            MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+        } else {
+            MaterialTheme.typography.bodyMedium
+        }
+    val color = if (isHeader) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
 
     val verticalPadding = if (isHeader) Dimens.paddingExtraSmall else Dimens.paddingSmall
 

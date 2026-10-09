@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.inventory.ui.components
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
@@ -216,7 +217,7 @@ class InventoryTopAppBarTest {
     }
 
     @Test
-    fun testInventoryTopAppBar_hidesCategoryAndCountry_whenSingleItem_butDisplaysSectionAndSet() {
+    fun testInventoryTopAppBar_hidesCategoryCountryAndSection_butDisplaysSet() {
         val sampleSet = CollectibleSetModel(id = "set-1", categoryId = "cat-1", name = "Wilding Definitives")
         val sampleCountry = org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "c1", name = "Great Britain", code = "GB")
         val sampleSection =
@@ -263,8 +264,46 @@ class InventoryTopAppBarTest {
 
         composeTestRule.onNodeWithText("Inventory").assertIsDisplayed()
         composeTestRule.onNodeWithText("Great Britain").assertDoesNotExist()
-        composeTestRule.onNodeWithText("KGVI").assertIsDisplayed()
+        composeTestRule.onNodeWithText("KGVI").assertDoesNotExist()
         composeTestRule.onNodeWithText("Set: Wilding Definitives").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTopAppBar_rendersSidebarToggle_whenCallbackProvided() {
+        var toggled = false
+        composeTestRule.setContent {
+            InventoryTopAppBar(
+                categories = emptyList(),
+                activeCategoryId = null,
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                totalCount = 0L,
+                customTools = emptyList(),
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onShowManageDatasets = {},
+                onShowSaveDataset = {},
+                onToggleSearchBar = {},
+                onToggleSortBar = {},
+                onToggleSettingsPanel = {},
+                onSetLayoutMode = {},
+                onShowBulkStatus = {},
+                onShowBulkTransferLocation = {},
+                onBulkAddToPageSet = {},
+                onExecuteBulkTool = {},
+                onShowBulkDelete = {},
+                onToggleSidebar = { toggled = true },
+                isSidebarActive = true,
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Hide Sections sidebar").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Hide Sections sidebar").performClick()
+        assertTrue(toggled)
     }
 
     @Test

@@ -75,10 +75,8 @@ import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.CategorySelectorChip
-import org.edranor.omnix.ui.components.CountrySelectorChip
 import org.edranor.omnix.ui.components.DatasetSelectorChip
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
-import org.edranor.omnix.ui.components.SectionSelectorChip
 import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.table.LayoutMode
@@ -151,33 +149,6 @@ fun InventoryTopAppBar(
                         categories = categories,
                         activeCategoryId = activeCategoryId,
                         onSelectCategory = onSetActiveCategory,
-                    )
-                }
-
-                if (countries.size + countryGroups.size > 1) {
-                    CountrySelectorChip(
-                        countries = countries,
-                        countryGroups = countryGroups,
-                        selectedCountryId = selectedCountryId,
-                        selectedCountryGroupId = selectedCountryGroupId,
-                        onSelectCountry = onSelectCountry,
-                        onSelectCountryGroup = onSelectCountryGroup,
-                    )
-                }
-
-                if (catalogSections.isNotEmpty()) {
-                    val activeCat = categories.find { it.id == activeCategoryId }
-                    val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
-                    SectionSelectorChip(
-                        catalogSections = catalogSections,
-                        selectedSectionId = selectedSectionId,
-                        selectedCountryId = selectedCountryId,
-                        categoryId = activeCategoryId,
-                        categoryName = activeCatName,
-                        countries = countries,
-                        countryGroups = countryGroups,
-                        onSelectSection = onSelectSection,
-                        onSaveSection = onSaveSection,
                     )
                 }
 

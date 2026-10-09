@@ -434,11 +434,13 @@ fun InventoryListScreen(
                         Column(
                             modifier =
                                 Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                    .fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            AnimatedVisibility(visible = showSearchBar) {
+                            AnimatedVisibility(
+                                visible = showSearchBar,
+                                modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                            ) {
                                 CatalogSearchBar(
                                     searchQuery = searchQuery,
                                     searchChips = viewState.searchChips,
@@ -454,7 +456,10 @@ fun InventoryListScreen(
                                 )
                             }
 
-                            AnimatedVisibility(visible = showSortBar) {
+                            AnimatedVisibility(
+                                visible = showSortBar,
+                                modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                            ) {
                                 CatalogSortBar(
                                     sortQuery = sortQuery,
                                     sortChips = viewState.sortChips,

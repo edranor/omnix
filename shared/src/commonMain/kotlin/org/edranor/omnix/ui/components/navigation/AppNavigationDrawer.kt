@@ -80,10 +80,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.navigation.AppDestination
@@ -180,14 +183,31 @@ fun AppNavigationDrawer(
             ModalNavigationDrawer(
                 drawerState = drawerState,
                 gesturesEnabled = currentDestination !is AppDestination.PageEditor,
+                scrimColor = Color.Black.copy(alpha = 0.25f),
                 modifier =
                     Modifier
                         .fillMaxSize()
                         .padding(top = topPadding, bottom = bottomPadding),
                 drawerContent = {
+                    val hairlineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     ModalDrawerSheet(
                         drawerShape = RoundedCornerShape(0.dp),
-                        modifier = Modifier.width(Dimens.menuWidth).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        drawerTonalElevation = 0.dp,
+                        modifier =
+                            Modifier
+                                .width(Dimens.menuWidth)
+                                .fillMaxHeight()
+                                .drawBehind {
+                                    val strokeWidth = 1.dp.toPx()
+                                    drawLine(
+                                        color = hairlineColor,
+                                        start = Offset(size.width - strokeWidth / 2, 0f),
+                                        end = Offset(size.width - strokeWidth / 2, size.height),
+                                        strokeWidth = strokeWidth,
+                                    )
+                                }
+                                .verticalScroll(rememberScrollState()),
                     ) {
                         Row(
                             modifier =
@@ -195,51 +215,64 @@ fun AppNavigationDrawer(
                                     .fillMaxWidth()
                                     .padding(
                                         start = Dimens.paddingMedium,
-                                        top = Dimens.paddingMedium,
-                                        bottom = Dimens.paddingMedium,
-                                        end = Dimens.paddingLarge,
+                                        top = 12.dp,
+                                        bottom = 12.dp,
+                                        end = Dimens.paddingMedium,
                                     ),
                             horizontalArrangement = Arrangement.Start,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            IconButton(onClick = { closeDrawerAnd() }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Close Menu")
+                            IconButton(
+                                onClick = { closeDrawerAnd() },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Close Menu",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                            Text("Omnix Menu", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                text = "Omnix Menu",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
                             Spacer(modifier = Modifier.weight(1f))
                             Icon(
                                 painter = omnixLogoPainter(),
                                 contentDescription = "Omnix Logo",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp),
+                                modifier = Modifier.size(24.dp),
                             )
                         }
-                        HorizontalDivider()
+                        HorizontalDivider(color = hairlineColor)
 
                         val itemColors =
                             NavigationDrawerItemDefaults.colors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                                 unselectedContainerColor = Color.Transparent,
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurface,
                             )
 
                         Column(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             NavigationDrawerItem(
                                 icon = {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                                         contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 },
                                 label = {
@@ -251,8 +284,8 @@ fun AppNavigationDrawer(
                                 },
                                 selected = currentDestination is AppDestination.Catalog,
                                 onClick = { closeDrawerAnd { onNavigate(AppDestination.Catalog) } },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
                             )
 
@@ -261,7 +294,7 @@ fun AppNavigationDrawer(
                                     Icon(
                                         imageVector = Icons.Outlined.Inventory2,
                                         contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 },
                                 label = {
@@ -273,14 +306,9 @@ fun AppNavigationDrawer(
                                 },
                                 selected = currentDestination is AppDestination.Inventory,
                                 onClick = { closeDrawerAnd { onNavigate(AppDestination.Inventory()) } },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
-                            )
-
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                             )
 
                             var collectionsMenuExpanded by remember { mutableStateOf(false) }
@@ -295,7 +323,7 @@ fun AppNavigationDrawer(
                                     Icon(
                                         imageVector = Icons.Outlined.CollectionsBookmark,
                                         contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 },
                                 label = {
@@ -307,13 +335,15 @@ fun AppNavigationDrawer(
                                 },
                                 selected = isCollectionsSelected,
                                 onClick = { collectionsMenuExpanded = !collectionsMenuExpanded },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
                                 badge = {
                                     Icon(
                                         imageVector = if (collectionsMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                         contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 },
                             )
@@ -323,7 +353,7 @@ fun AppNavigationDrawer(
                                         Icon(
                                             imageVector = Icons.Outlined.Category,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     label = {
@@ -335,8 +365,8 @@ fun AppNavigationDrawer(
                                     },
                                     selected = currentDestination is AppDestination.Sets,
                                     onClick = { closeDrawerAnd { onNavigate(AppDestination.Sets()) } },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
                                 )
                                 val isPageSetsSelected =
@@ -348,7 +378,7 @@ fun AppNavigationDrawer(
                                         Icon(
                                             imageVector = Icons.Outlined.AutoStories,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     label = {
@@ -360,8 +390,8 @@ fun AppNavigationDrawer(
                                     },
                                     selected = isPageSetsSelected,
                                     onClick = { closeDrawerAnd { onNavigate(AppDestination.PageSets) } },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
                                 )
                                 NavigationDrawerItem(
@@ -369,7 +399,7 @@ fun AppNavigationDrawer(
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Outlined.ViewQuilt,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     label = {
@@ -385,23 +415,18 @@ fun AppNavigationDrawer(
                                             onNavigate(AppDestination.Templates(returnDestination = AppDestination.Catalog))
                                         }
                                     },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
                                 )
                             }
-
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            )
 
                             NavigationDrawerItem(
                                 icon = {
                                     Icon(
                                         imageVector = Icons.Outlined.Description,
                                         contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 },
                                 label = {
@@ -413,14 +438,14 @@ fun AppNavigationDrawer(
                                 },
                                 selected = currentDestination is AppDestination.Reports,
                                 onClick = { closeDrawerAnd { onNavigate(AppDestination.Reports()) } },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
                             )
 
                             HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                                color = hairlineColor,
                             )
 
                             var databaseMenuExpanded by remember { mutableStateOf(false) }
@@ -429,7 +454,7 @@ fun AppNavigationDrawer(
                                     Icon(
                                         imageVector = Icons.Outlined.Storage,
                                         contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 },
                                 label = {
@@ -441,36 +466,40 @@ fun AppNavigationDrawer(
                                 },
                                 selected = false,
                                 onClick = { databaseMenuExpanded = !databaseMenuExpanded },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
                                 badge = {
                                     Icon(
                                         imageVector = if (databaseMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                         contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 },
                             )
                             if (databaseMenuExpanded) {
                                 Text(
-                                    "IMPORT & EXPORT",
+                                    text = "IMPORT & EXPORT",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 2.dp),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    letterSpacing = 0.5.sp,
+                                    modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 2.dp),
                                 )
                                 NavigationDrawerItem(
                                     icon = {
                                         Icon(
                                             imageVector = Icons.Outlined.Download,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     label = { Text("Import Data...", style = MaterialTheme.typography.labelLarge) },
                                     selected = false,
                                     onClick = { closeDrawerAnd { databaseActions.onImportRequested() } },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
                                 )
                                 NavigationDrawerItem(
@@ -478,14 +507,14 @@ fun AppNavigationDrawer(
                                         Icon(
                                             imageVector = Icons.Outlined.PhotoCamera,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     label = { Text("Bulk Import Images...", style = MaterialTheme.typography.labelLarge) },
                                     selected = false,
                                     onClick = { closeDrawerAnd { databaseActions.onBulkImageImportRequested() } },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
                                 )
                                 NavigationDrawerItem(
@@ -493,40 +522,42 @@ fun AppNavigationDrawer(
                                         Icon(
                                             imageVector = Icons.Outlined.Upload,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     label = { Text("Export Data...", style = MaterialTheme.typography.labelLarge) },
                                     selected = false,
                                     onClick = { closeDrawerAnd { databaseActions.onExportRequested() } },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
                                 )
 
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                                    color = hairlineColor,
                                 )
                                 Text(
-                                    "MANAGEMENT",
+                                    text = "MANAGEMENT",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 2.dp),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    letterSpacing = 0.5.sp,
+                                    modifier = Modifier.padding(start = 14.dp, top = 4.dp, bottom = 2.dp),
                                 )
                                 NavigationDrawerItem(
                                     icon = {
                                         Icon(
                                             imageVector = Icons.Outlined.Save,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     label = { Text("Backup Database...", style = MaterialTheme.typography.labelLarge) },
                                     selected = false,
                                     onClick = { closeDrawerAnd { databaseActions.onBackupRequested() } },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
                                 )
                                 NavigationDrawerItem(
@@ -534,14 +565,14 @@ fun AppNavigationDrawer(
                                         Icon(
                                             imageVector = Icons.Outlined.RestartAlt,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     label = { Text("Restore Database...", style = MaterialTheme.typography.labelLarge) },
                                     selected = false,
                                     onClick = { closeDrawerAnd { databaseActions.onRestoreRequested() } },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
                                 )
                                 if (databaseActions.onSwitchDatabaseRequested != null) {
@@ -550,14 +581,14 @@ fun AppNavigationDrawer(
                                             Icon(
                                                 imageVector = Icons.Outlined.SwapHoriz,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(18.dp),
+                                                modifier = Modifier.size(16.dp),
                                             )
                                         },
                                         label = { Text("Switch Database...", style = MaterialTheme.typography.labelLarge) },
                                         selected = false,
                                         onClick = { closeDrawerAnd { databaseActions.onSwitchDatabaseRequested() } },
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                         colors = itemColors,
                                     )
                                 }
@@ -567,23 +598,18 @@ fun AppNavigationDrawer(
                                             Icon(
                                                 imageVector = Icons.Outlined.Delete,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(18.dp),
+                                                modifier = Modifier.size(16.dp),
                                             )
                                         },
                                         label = { Text("Delete Database...", style = MaterialTheme.typography.labelLarge) },
                                         selected = false,
                                         onClick = { closeDrawerAnd { databaseActions.onDeleteDatabaseRequested() } },
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                         colors = itemColors,
                                     )
                                 }
                             }
-
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            )
 
                             var configurationMenuExpanded by remember { mutableStateOf(false) }
                             val isConfigurationSelected =
@@ -595,7 +621,7 @@ fun AppNavigationDrawer(
                                     Icon(
                                         imageVector = Icons.Outlined.Tune,
                                         contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 },
                                 label = {
@@ -607,13 +633,15 @@ fun AppNavigationDrawer(
                                 },
                                 selected = isConfigurationSelected,
                                 onClick = { configurationMenuExpanded = !configurationMenuExpanded },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
                                 badge = {
                                     Icon(
                                         imageVector = if (configurationMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                         contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 },
                             )
@@ -623,7 +651,7 @@ fun AppNavigationDrawer(
                                         Icon(
                                             imageVector = Icons.Outlined.Folder,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     label = {
@@ -635,8 +663,8 @@ fun AppNavigationDrawer(
                                     },
                                     selected = currentDestination == AppDestination.ReferenceData,
                                     onClick = { closeDrawerAnd { onNavigate(AppDestination.ReferenceData) } },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
                                 )
                                 NavigationDrawerItem(
@@ -644,7 +672,7 @@ fun AppNavigationDrawer(
                                         Icon(
                                             imageVector = Icons.Outlined.StarBorder,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     label = {
@@ -656,14 +684,14 @@ fun AppNavigationDrawer(
                                     },
                                     selected = currentDestination == AppDestination.DefaultGrading,
                                     onClick = { closeDrawerAnd { onNavigate(AppDestination.DefaultGrading) } },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
                                 )
 
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                                    color = hairlineColor,
                                 )
                                 var advancedMenuExpanded by remember { mutableStateOf(false) }
                                 NavigationDrawerItem(
@@ -671,7 +699,7 @@ fun AppNavigationDrawer(
                                         Icon(
                                             imageVector = Icons.Outlined.DisplaySettings,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     label = {
@@ -683,13 +711,15 @@ fun AppNavigationDrawer(
                                     },
                                     selected = false,
                                     onClick = { advancedMenuExpanded = !advancedMenuExpanded },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp).height(40.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
                                     badge = {
                                         Icon(
                                             imageVector = if (advancedMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                             contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     },
                                 )
@@ -711,8 +741,8 @@ fun AppNavigationDrawer(
                                         },
                                         selected = currentDestination == AppDestination.BlueprintManager,
                                         onClick = { closeDrawerAnd { onNavigate(AppDestination.BlueprintManager) } },
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.fillMaxWidth().padding(start = 32.dp).height(40.dp),
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(start = 28.dp).height(34.dp),
                                         colors = itemColors,
                                     )
                                     NavigationDrawerItem(
@@ -731,8 +761,8 @@ fun AppNavigationDrawer(
                                         },
                                         selected = false,
                                         onClick = { closeDrawerAnd { configurationActions.onShowCoreSchemaEditor() } },
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.fillMaxWidth().padding(start = 32.dp).height(40.dp),
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(start = 28.dp).height(34.dp),
                                         colors = itemColors,
                                     )
                                     NavigationDrawerItem(
@@ -751,16 +781,16 @@ fun AppNavigationDrawer(
                                         },
                                         selected = false,
                                         onClick = { closeDrawerAnd { configurationActions.onShowImportOverridesEditor() } },
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.fillMaxWidth().padding(start = 32.dp).height(40.dp),
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(start = 28.dp).height(34.dp),
                                         colors = itemColors,
                                     )
                                 }
                             }
 
                             HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                                color = hairlineColor,
                             )
 
                             NavigationDrawerItem(
@@ -768,7 +798,7 @@ fun AppNavigationDrawer(
                                     Icon(
                                         imageVector = Icons.Outlined.Settings,
                                         contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 },
                                 label = {
@@ -780,8 +810,8 @@ fun AppNavigationDrawer(
                                 },
                                 selected = currentDestination == AppDestination.Settings,
                                 onClick = { closeDrawerAnd { onNavigate(AppDestination.Settings) } },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
                             )
                             NavigationDrawerItem(
@@ -789,7 +819,7 @@ fun AppNavigationDrawer(
                                     Icon(
                                         imageVector = Icons.Outlined.Info,
                                         contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 },
                                 label = {
@@ -800,21 +830,21 @@ fun AppNavigationDrawer(
                                 },
                                 selected = false,
                                 onClick = { closeDrawerAnd { onShowAboutDialog() } },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
                             )
                             if (onExitRequested != null) {
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(vertical = 4.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                                    color = hairlineColor,
                                 )
                                 NavigationDrawerItem(
                                     icon = {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Outlined.ExitToApp,
                                             contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
+                                            modifier = Modifier.size(18.dp),
                                         )
                                     },
                                     label = {
@@ -825,8 +855,8 @@ fun AppNavigationDrawer(
                                     },
                                     selected = false,
                                     onClick = { closeDrawerAnd { onExitRequested() } },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().height(38.dp),
                                     colors = itemColors,
                                 )
                             }
