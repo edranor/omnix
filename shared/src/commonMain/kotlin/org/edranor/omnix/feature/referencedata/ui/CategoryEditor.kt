@@ -25,31 +25,31 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -60,7 +60,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +83,15 @@ import org.edranor.omnix.ui.components.DesktopFormField
 import org.jetbrains.compose.resources.stringResource
 
 private val categoryJson = Json { ignoreUnknownKeys = true }
+
+private fun parseSchemaFieldCount(schemaDef: String?): Int {
+    if (schemaDef.isNullOrBlank() || schemaDef == "[]") return 0
+    return try {
+        categoryJson.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(schemaDef).size
+    } catch (_: Exception) {
+        0
+    }
+}
 
 /**
  * Wrapper dialog/sheet component around [org.edranor.omnix.feature.catalog.ui.SchemaEditorView].
@@ -203,10 +211,11 @@ fun SchemaEditorWrapper(
 }
 
 /**
- * A Composable that provides a Master-Detail UI for managing categories.
+ * A Composable that provides a focused Breadcrumb Drill-Down UI for managing categories.
  *
- * Displays a secondary sidebar with a list of categories on the left and the full
- * Category Editor in the main body on the right.
+ * In list mode, displays an airy, full-width table of all categories with quick filtering and creation.
+ * Selecting a category or clicking New Category drills down into a dedicated, focused detail editor
+ * with breadcrumb navigation.
  *
  * @param categories The list of categories to display.
  * @param catalogs The list of available catalogs, used for the default catalog selection.
@@ -256,226 +265,36 @@ fun CategoryEditor(
     var directSchemaEditCategory by remember { mutableStateOf<CategoryModel?>(null) }
     var filterText by remember { mutableStateOf("") }
 
-    val activeCategory =
-        remember(editingCategory, isAdding, categories) {
-            when {
-                isAdding -> null
-                editingCategory != null -> editingCategory
-                categories.isNotEmpty() -> categories.first()
-                else -> null
-            }
-        }
+    val isDetailMode = isAdding || editingCategory != null
 
-    val filteredCategories =
-        remember(categories, filterText) {
-            if (filterText.isBlank()) {
-                categories
-            } else {
-                val q = filterText.trim().lowercase()
-                categories.filter {
-                    it.name.lowercase().contains(q) ||
-                        (it.code?.lowercase()?.contains(q) == true) ||
-                        (it.displayName?.lowercase()?.contains(q) == true)
-                }
-            }
-        }
-
-    Row(modifier = Modifier.fillMaxSize()) {
-        // Master Pane: Category sidebar
-        Surface(
-            modifier = Modifier.width(260.dp).fillMaxHeight(),
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Sidebar Header
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "Categories",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                        ) {
-                            Text(
-                                text = "${categories.size}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = {
-                            onSetAdding(true)
-                            onSetEditing(null)
-                        },
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = "Add Category",
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                // Quick search filter if multiple categories
-                if (categories.size > 4) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        OutlinedTextField(
-                            value = filterText,
-                            onValueChange = { filterText = it },
-                            placeholder = { Text("Filter...", style = MaterialTheme.typography.bodySmall) },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Outlined.Search,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                            trailingIcon = {
-                                if (filterText.isNotEmpty()) {
-                                    IconButton(onClick = { filterText = "" }, modifier = Modifier.size(24.dp)) {
-                                        Icon(Icons.Outlined.Clear, contentDescription = "Clear", modifier = Modifier.size(14.dp))
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodySmall,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth().height(42.dp),
-                        )
-                    }
-                }
-
-                // Category List
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (isAdding) {
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                    Text(
-                                        text = "New Category",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    items(filteredCategories, key = { it.id }) { cat ->
-                        val isSelected = !isAdding && activeCategory?.id == cat.id
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color =
-                                if (isSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                                } else {
-                                    Color.Transparent
-                                },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onSetAdding(false)
-                                        onSetEditing(cat)
-                                    },
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = cat.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color =
-                                            if (isSelected) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    val subtitle =
-                                        cat.displayName?.takeIf { it.isNotBlank() && it != cat.name }
-                                            ?: cat.code?.takeIf { it.isNotBlank() }
-                                    if (subtitle != null) {
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = subtitle,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        VerticalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-            thickness = 1.dp,
-        )
-
-        // Detail Pane: Full Category Editor in main body
-        CategoryDetailContent(
-            category = activeCategory,
+    if (isDetailMode) {
+        CategoryDetailView(
+            category = editingCategory,
             isAdding = isAdding,
             catalogs = catalogs,
+            onBack = {
+                onSetAdding(false)
+                onSetEditing(null)
+            },
             onSave = onSave,
             onAttemptDelete = onAttemptDelete,
-            onCancelAdd = {
-                onSetAdding(false)
-                onSetEditing(categories.firstOrNull())
-            },
             onOpenSchema = { cat -> directSchemaEditCategory = cat },
-            onValidateSchema = onValidateSchema,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = Modifier.fillMaxSize(),
+        )
+    } else {
+        CategoryListView(
+            categories = categories,
+            catalogs = catalogs,
+            filterText = filterText,
+            onFilterChange = { filterText = it },
+            onAddCategory = { onSetAdding(true) },
+            onEditCategory = { onSetEditing(it) },
+            onAttemptDelete = onAttemptDelete,
+            modifier = Modifier.fillMaxSize(),
         )
     }
 
-    // Modal Schema Editor (opened via button)
+    // Modal Schema Editor (opened via blueprint edit button)
     directSchemaEditCategory?.let { cat ->
         SchemaEditorWrapper(
             initialSchema = cat.schemaDefinition,
@@ -526,13 +345,346 @@ fun CategoryEditor(
 }
 
 /**
- * Main body detail pane for editing category attributes and launching schema management.
+ * Full-width list view for browsing, filtering, and managing categories.
  */
 @Composable
-private fun CategoryDetailContent(
+private fun CategoryListView(
+    categories: List<CategoryModel>,
+    catalogs: List<PublisherModel>,
+    filterText: String,
+    onFilterChange: (String) -> Unit,
+    onAddCategory: () -> Unit,
+    onEditCategory: (CategoryModel) -> Unit,
+    onAttemptDelete: (CategoryModel) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val filteredCategories =
+        remember(categories, filterText) {
+            if (filterText.isBlank()) {
+                categories
+            } else {
+                val q = filterText.trim().lowercase()
+                categories.filter {
+                    it.name.lowercase().contains(q) ||
+                        (it.code?.lowercase()?.contains(q) == true) ||
+                        (it.displayName?.lowercase()?.contains(q) == true)
+                }
+            }
+        }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        // List Header
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Categories",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                ) {
+                    Text(
+                        text = "${categories.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (categories.size > 3) {
+                    OutlinedTextField(
+                        value = filterText,
+                        onValueChange = onFilterChange,
+                        placeholder = { Text("Search categories...", style = MaterialTheme.typography.bodySmall) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Outlined.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        trailingIcon = {
+                            if (filterText.isNotEmpty()) {
+                                IconButton(onClick = { onFilterChange("") }, modifier = Modifier.size(24.dp)) {
+                                    Icon(
+                                        Icons.Outlined.Clear,
+                                        contentDescription = "Clear",
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.width(240.dp).height(40.dp),
+                    )
+                }
+
+                Button(
+                    onClick = onAddCategory,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("New Category", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+        if (categories.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Category,
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    )
+                    Text(
+                        text = "No categories yet",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Create your first category to classify items and define custom schema attributes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Button(onClick = onAddCategory, shape = RoundedCornerShape(8.dp)) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Add Category")
+                    }
+                }
+            }
+        } else if (filteredCategories.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "No categories match \"$filterText\"",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    TextButton(onClick = { onFilterChange("") }) {
+                        Text("Clear filter")
+                    }
+                }
+            }
+        } else {
+            // Table Header Row
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "NAME & CODE",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(2f),
+                )
+                Text(
+                    text = "DISPLAY NAME",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1.5f),
+                )
+                Text(
+                    text = "DEFAULT CATALOG",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1.5f),
+                )
+                Text(
+                    text = "CUSTOM ATTRIBUTES",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1.5f),
+                )
+                Text(
+                    text = "ACTIONS",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(88.dp),
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(filteredCategories, key = { it.id }) { cat ->
+                    Surface(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onEditCategory(cat) },
+                        color = Color.Transparent,
+                    ) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(2f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = cat.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                cat.code?.takeIf { it.isNotBlank() }?.let { c ->
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                                    ) {
+                                        Text(
+                                            text = c,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = cat.displayName?.takeIf { it.isNotBlank() } ?: "—",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color =
+                                    if (cat.displayName.isNullOrBlank()) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1.5f),
+                            )
+
+                            val catalog = catalogs.find { it.id == cat.defaultCatalogId }
+                            Text(
+                                text = catalog?.let { "${it.name} (${it.code})" } ?: "—",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color =
+                                    if (catalog == null) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1.5f),
+                            )
+
+                            val catCount = parseSchemaFieldCount(cat.schemaDefinition)
+                            val invCount = parseSchemaFieldCount(cat.inventorySchemaDefinition)
+                            if (catCount == 0 && invCount == 0) {
+                                Text(
+                                    text = "Standard",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    modifier = Modifier.weight(1.5f),
+                                )
+                            } else {
+                                Text(
+                                    text = "$catCount catalog • $invCount inv",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1.5f),
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.width(88.dp),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IconButton(
+                                    onClick = { onEditCategory(cat) },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Edit,
+                                        contentDescription = "Edit",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onAttemptDelete(cat) },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Delete,
+                                        contentDescription = "Delete",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Focused detail view for creating or editing a single category with breadcrumb navigation.
+ */
+@Composable
+private fun CategoryDetailView(
     category: CategoryModel?,
     isAdding: Boolean,
     catalogs: List<PublisherModel>,
+    onBack: () -> Unit,
     onSave: (
         code: String,
         name: String,
@@ -543,38 +695,9 @@ private fun CategoryDetailContent(
         displayName: String?,
     ) -> Unit,
     onAttemptDelete: (CategoryModel) -> Unit,
-    onCancelAdd: () -> Unit,
     onOpenSchema: (CategoryModel) -> Unit,
-    onValidateSchema: (String) -> Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (category == null && !isAdding) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Category,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                )
-                Text(
-                    text = "No category selected",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = "Select a category from the list or click + to add a new category.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                )
-            }
-        }
-        return
-    }
-
     var code by remember(category, isAdding) { mutableStateOf(category?.code ?: "") }
     var name by remember(category, isAdding) { mutableStateOf(category?.name ?: "") }
     var displayName by remember(category, isAdding) { mutableStateOf(category?.displayName ?: "") }
@@ -590,30 +713,12 @@ private fun CategoryDetailContent(
 
     val catalogFieldsCount =
         remember(category?.schemaDefinition) {
-            try {
-                val def = category?.schemaDefinition
-                if (def.isNullOrBlank() || def == "[]") {
-                    0
-                } else {
-                    categoryJson.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(def).size
-                }
-            } catch (_: Exception) {
-                0
-            }
+            parseSchemaFieldCount(category?.schemaDefinition)
         }
 
     val inventoryFieldsCount =
         remember(category?.inventorySchemaDefinition) {
-            try {
-                val def = category?.inventorySchemaDefinition
-                if (def.isNullOrBlank() || def == "[]") {
-                    0
-                } else {
-                    categoryJson.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(def).size
-                }
-            } catch (_: Exception) {
-                0
-            }
+            parseSchemaFieldCount(category?.inventorySchemaDefinition)
         }
 
     val isSaveEnabled = code.isNotBlank() && name.isNotBlank()
@@ -631,29 +736,48 @@ private fun CategoryDetailContent(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Detail Header
+        // Breadcrumb Top Navigation Bar
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Back to categories",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(
+                    onClick = onBack,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "Categories",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Text(
+                    text = "/",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+                Spacer(modifier = Modifier.width(2.dp))
                 Text(
                     text = if (isAdding) "New Category" else category?.name.orEmpty(),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text =
-                        if (isAdding) {
-                            "Define a new catalog category"
-                        } else {
-                            "Code: ${category?.code ?: "-"}   •   ID: ${category?.id ?: ""}"
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -666,27 +790,25 @@ private fun CategoryDetailContent(
                         onClick = { onAttemptDelete(category) },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Delete", style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                if (isAdding) {
-                    OutlinedButton(
-                        onClick = onCancelAdd,
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    ) {
-                        Text("Cancel", style = MaterialTheme.typography.labelMedium)
-                    }
+                OutlinedButton(
+                    onClick = onBack,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                ) {
+                    Text("Cancel", style = MaterialTheme.typography.labelMedium)
                 }
                 Button(
                     onClick = saveAction,
                     enabled = isSaveEnabled,
                     shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 ) {
                     Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -700,133 +822,167 @@ private fun CategoryDetailContent(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-        // Detail Body
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+        // Detail Content Body
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            // General Information Card
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                modifier = Modifier.fillMaxWidth(),
+            Column(
+                modifier =
+                    Modifier
+                        .widthIn(max = 720.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 24.dp),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                // General Information
+                Text(
+                    text = "General Information",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Basic identification and default catalog mapping for this category.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text(
-                        text = "General Information",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    DesktopFormField(
+                        label = "Code *",
+                        value = code,
+                        onValueChange = { code = it },
+                        placeholder = "e.g. stamps",
+                        focusRequester = focusRequester,
+                        modifier = Modifier.weight(1f),
+                    )
+                    DesktopFormField(
+                        label = stringResource(Res.string.name_e_g_stamps),
+                        value = name,
+                        onValueChange = { name = it },
+                        placeholder = "e.g. Stamps",
+                        modifier = Modifier.weight(1.5f),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    DesktopFormField(
+                        label = "Display Name (optional)",
+                        value = displayName,
+                        onValueChange = { displayName = it },
+                        placeholder = "e.g. Postage Stamps",
+                        modifier = Modifier.weight(1f),
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    val selectedCatalog = catalogs.find { it.id == defaultCatalogId }
+                    val selectedCatalogName = selectedCatalog?.let { "${it.name} (${it.code})" } ?: "None"
+                    DesktopDropdownField(
+                        label = "Default Catalog",
+                        value = selectedCatalogName,
+                        expanded = dropdownExpanded,
+                        onExpandedChange = { dropdownExpanded = it },
+                        modifier = Modifier.weight(1f),
                     ) {
-                        DesktopFormField(
-                            label = "Code *",
-                            value = code,
-                            onValueChange = { code = it },
-                            placeholder = "e.g. stamps",
-                            focusRequester = focusRequester,
-                            modifier = Modifier.weight(1f),
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.none)) },
+                            onClick = {
+                                defaultCatalogId = null
+                                dropdownExpanded = false
+                            },
                         )
-                        DesktopFormField(
-                            label = stringResource(Res.string.name_e_g_stamps),
-                            value = name,
-                            onValueChange = { name = it },
-                            placeholder = "e.g. Stamps",
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        DesktopFormField(
-                            label = "Display Name (optional)",
-                            value = displayName,
-                            onValueChange = { displayName = it },
-                            placeholder = "e.g. Postage Stamps",
-                            modifier = Modifier.weight(1f),
-                        )
-
-                        val selectedCatalog = catalogs.find { it.id == defaultCatalogId }
-                        val selectedCatalogName =
-                            if (selectedCatalog != null) {
-                                "${selectedCatalog.name} (${selectedCatalog.code})"
-                            } else {
-                                "None"
-                            }
-                        DesktopDropdownField(
-                            label = "Default Catalog",
-                            value = selectedCatalogName,
-                            expanded = dropdownExpanded,
-                            onExpandedChange = { dropdownExpanded = it },
-                            modifier = Modifier.weight(1f),
-                        ) {
+                        catalogs.forEach { cat ->
                             DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.none)) },
+                                text = { Text("${cat.name} (${cat.code})") },
                                 onClick = {
-                                    defaultCatalogId = null
+                                    defaultCatalogId = cat.id
                                     dropdownExpanded = false
                                 },
                             )
-                            catalogs.forEach { cat ->
-                                DropdownMenuItem(
-                                    text = { Text("${cat.name} (${cat.code})") },
-                                    onClick = {
-                                        defaultCatalogId = cat.id
-                                        dropdownExpanded = false
-                                    },
-                                )
-                            }
                         }
                     }
                 }
-            }
 
-            // Schema & Custom Fields Card
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Row(
+                Spacer(modifier = Modifier.height(28.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Custom Attributes & Schema Blueprint
+                Text(
+                    text = "Custom Attributes & Schema Blueprint",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Define custom attributes and field blueprints for catalog items and inventory specimens.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (isAdding) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Schema & Custom Attributes",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Configure custom fields, data types, and attribute blueprints for catalog items and inventory specimens.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        Text(
+                            text = "Save this category first to configure its catalog and inventory schema blueprint.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                } else if (category != null) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Code,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                Column {
+                                    Text(
+                                        text = "$catalogFieldsCount catalog fields  •  $inventoryFieldsCount inventory attributes",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "Open the visual blueprint editor to manage custom field definitions.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
 
-                        if (!isAdding && category != null) {
                             Button(
                                 onClick = { onOpenSchema(category) },
                                 shape = RoundedCornerShape(8.dp),
@@ -834,69 +990,34 @@ private fun CategoryDetailContent(
                             ) {
                                 Icon(Icons.Outlined.Code, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Edit Schema Definition", style = MaterialTheme.typography.labelMedium)
+                                Text("Edit Schema Blueprint", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
+                }
 
-                    if (isAdding) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = "Save this category first to configure its catalog and inventory schema fields.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(14.dp),
-                            )
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Text(
-                                        text = "$catalogFieldsCount",
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                    Text(
-                                        text = "Catalog Schema Fields",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
+                Spacer(modifier = Modifier.height(36.dp))
 
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Text(
-                                        text = "$inventoryFieldsCount",
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                    )
-                                    Text(
-                                        text = "Inventory Specimen Attributes",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onBack,
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text("Cancel")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = saveAction,
+                        enabled = isSaveEnabled,
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (isAdding) "Create Category" else "Save Changes")
                     }
                 }
             }
