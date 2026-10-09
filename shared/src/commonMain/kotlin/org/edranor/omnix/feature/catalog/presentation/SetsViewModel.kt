@@ -390,11 +390,11 @@ class SetsViewModel(
             val hasDirectSection =
                 set.sectionId != null &&
                     effectiveSections.any { s ->
-                        s.id == set.sectionId && (s.countryId == countryId || s.appliesToAllCountries)
+                        s.id == set.sectionId && s.countryId == countryId
                     }
             if (hasDirectSection) return true
             val resolvedSection = sectionResolutionEngine.resolveSectionForSet(set, effectiveSections)
-            return resolvedSection != null && (resolvedSection.countryId == countryId || resolvedSection.appliesToAllCountries)
+            return resolvedSection != null && resolvedSection.countryId == countryId
         }
         return false
     }
@@ -409,11 +409,11 @@ class SetsViewModel(
             val hasDirectSection =
                 set.sectionId != null &&
                     effectiveSections.any { s ->
-                        s.id == set.sectionId && (s.countryId in memberIds || s.appliesToAllCountries)
+                        s.id == set.sectionId && s.countryId in memberIds
                     }
             if (hasDirectSection) return true
             val resolvedSection = sectionResolutionEngine.resolveSectionForSet(set, effectiveSections)
-            return resolvedSection != null && (resolvedSection.countryId in memberIds || resolvedSection.appliesToAllCountries)
+            return resolvedSection != null && resolvedSection.countryId in memberIds
         }
         return false
     }

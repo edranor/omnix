@@ -31,6 +31,7 @@ import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -1001,5 +1002,48 @@ class SetsViewModelTest {
             val allState = viewModel.state.value
             assertNull(allState.selectedCountryId)
             assertEquals(2, allState.sets.size)
+        }
+
+    @Test
+    fun testSetWithNoCountryAndSharedSectionDoesNotMatchSpecificCountry() =
+        runTest {
+            val sharedSection =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_shared_kevii",
+                    categoryId = "cat1",
+                    countryId = null,
+                    name = "KEVII Shared",
+                    appliesToAllCountries = true,
+                )
+            catalogSectionRepository.saveSection(sharedSection)
+
+            val unassignedCountrySet =
+                CollectibleSetModel(
+                    id = "set_harrison",
+                    categoryId = "cat1",
+                    countryId = null,
+                    sectionId = "sec_shared_kevii",
+                    name = "1911 Harrison & Sons Printings",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(unassignedCountrySet, listOf("item_1")))
+
+            val southernRhodesia =
+                CountryModel(
+                    id = "co_sr",
+                    name = "Southern Rhodesia",
+                    code = "SR",
+                )
+
+            // Selecting Southern Rhodesia should NOT include the unassigned set even if the section applies to all countries
+            viewModel.selectCountry(southernRhodesia)
+            val srState = viewModel.state.value
+            assertEquals("co_sr", srState.selectedCountryId)
+            assertEquals(0, srState.sets.size)
+
+            // Selecting Universal Country should include this set
+            viewModel.selectCountry(SetsViewModel.UniversalCountry)
+            val univState = viewModel.state.value
+            assertEquals(1, univState.sets.size)
+            assertEquals("1911 Harrison & Sons Printings", univState.sets[0].set.name)
         }
 }

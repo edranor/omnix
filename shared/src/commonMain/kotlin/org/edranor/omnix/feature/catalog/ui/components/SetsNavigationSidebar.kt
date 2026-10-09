@@ -225,7 +225,7 @@ fun SetsNavigationSidebar(
                             },
                         )
 
-                        // If expanded, show sections
+                        // If expanded, show sections that have sets
                         if (isExpanded) {
                             countrySections.forEach { section ->
                                 val sectionSets =
@@ -233,22 +233,24 @@ fun SetsNavigationSidebar(
                                         val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, allSections)
                                         resolved?.id == section.id || result.set.sectionId == section.id
                                     }
-                                val isSectionSelected = selectedCountryId == country.id && selectedSectionId == section.id
-                                val years = formatSectionYears(section)
-                                val sectionTitle =
-                                    section.displayName?.takeIf { it.isNotBlank() } ?: section.name
+                                if (sectionSets.isNotEmpty()) {
+                                    val isSectionSelected = selectedCountryId == country.id && selectedSectionId == section.id
+                                    val years = formatSectionYears(section)
+                                    val sectionTitle =
+                                        section.displayName?.takeIf { it.isNotBlank() } ?: section.name
 
-                                TreeItemRow(
-                                    title = sectionTitle,
-                                    subtitle = if (years.isNotBlank()) years else null,
-                                    icon = Icons.Outlined.Folder,
-                                    count = sectionSets.size,
-                                    isSelected = isSectionSelected,
-                                    indentLevel = 1,
-                                    onClick = {
-                                        onSelectSection(country, section)
-                                    },
-                                )
+                                    TreeItemRow(
+                                        title = sectionTitle,
+                                        subtitle = if (years.isNotBlank()) years else null,
+                                        icon = Icons.Outlined.Folder,
+                                        count = sectionSets.size,
+                                        isSelected = isSectionSelected,
+                                        indentLevel = 1,
+                                        onClick = {
+                                            onSelectSection(country, section)
+                                        },
+                                    )
+                                }
                             }
 
                             // Unassigned section within country
