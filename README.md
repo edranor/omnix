@@ -119,19 +119,44 @@ Omnix runs natively via Kotlin/Native on Apple Silicon, taking full advantage of
   - [iosMain](./shared/src/iosMain/kotlin) contains iOS specific implementations.
   - [jvmMain](./shared/src/jvmMain/kotlin) contains Desktop (JVM) specific implementations.
 
-## Running the apps
+## Building & Packaging
 
-Executables can be built for the supported targets using:
+### Desktop Self-Contained Executables & Installers
 
-- Desktop distribution package: `./gradlew :desktopApp:packageDistributionForCurrentOS`
-- Android release APK: `./gradlew :androidApp:assembleRelease`
-- iOS app: build scheme in Xcode or via `xcodebuild` in `/iosApp`
+Omnix uses Compose Multiplatform to produce fully self-contained native desktop distributions bundled with a dedicated runtime (via `jlink`), requiring no pre-installed Java on the target machine:
 
-or run directly from the project source tree using:
+- **Standalone Executable Directory** (bundled JRE runtime + native launcher, no installer needed):
+  ```bash
+  ./gradlew :desktopApp:createDistributable
+  ```
+  *Output:* `desktopApp/build/compose/binaries/main/app/org.edranor.omnix/` (executable at `bin/org.edranor.omnix` on Linux/macOS, or `org.edranor.omnix.exe` on Windows).
 
-- Android app: `./gradlew :androidApp:assembleDebug`
-- Desktop app: `./gradlew :desktopApp:run`
-- iOS app: open the `/iosApp` directory in Xcode.
+- **Native Installer Package for Current OS** (`.deb` on Linux, `.dmg` on macOS, `.msi` on Windows):
+  ```bash
+  ./gradlew :desktopApp:packageDistributionForCurrentOS
+  # Or for release builds:
+  ./gradlew :desktopApp:packageReleaseDistributionForCurrentOS
+  ```
+  *Output:* `desktopApp/build/compose/binaries/main/deb/` (or `dmg/`, `msi/`).
+
+- **Single Executable Fat JAR**:
+  ```bash
+  ./gradlew :desktopApp:packageUberJarForCurrentOS
+  ```
+  *Output:* `desktopApp/build/compose/jars/` (runs via `java -jar <jar-file>`).
+
+### Mobile Targets
+
+- **Android Release APK**: `./gradlew :androidApp:assembleRelease`
+- **iOS App**: Build scheme in Xcode or via `xcodebuild` in `/iosApp`
+
+## Running from Source
+
+Run directly from the project source tree during development:
+
+- **Desktop app**: `./gradlew :desktopApp:run`
+- **Android app**: `./gradlew :androidApp:assembleDebug` (or run from Android Studio)
+- **iOS app**: Open the `/iosApp` directory in Xcode.
 
 ## Running tests
 
