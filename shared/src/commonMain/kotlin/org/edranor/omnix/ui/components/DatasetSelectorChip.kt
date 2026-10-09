@@ -25,21 +25,30 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.FilterAltOff
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +78,7 @@ import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
  * @param modifier Optional modifier for the component.
  * @param onSetSortQuery Optional callback to apply a filter's sort configuration.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DatasetSelectorChip(
     savedDatasets: List<SavedDatasetModel>,
@@ -124,41 +134,76 @@ fun DatasetSelectorChip(
             else -> Icons.Outlined.FilterAlt
         }
 
+    val tooltipText =
+        when {
+            currentDataset != null -> "Filter: ${currentDataset.name} (Click to change)"
+            isFilterActive -> "Filter: Filtered ($totalCount items) (Click to change)"
+            else -> "Select saved filter (All Items)"
+        }
+
     Box(modifier = modifier) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = containerColor,
-            contentColor = contentColor,
-            border = border,
-            modifier = Modifier.height(32.dp),
+        TooltipBox(
+            positionProvider =
+                TooltipDefaults.rememberTooltipPositionProvider(
+                    positioning = TooltipAnchorPosition.Above,
+                ),
+            tooltip = { PlainTooltip { Text(tooltipText) } },
+            state = rememberTooltipState(),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { showMenu = true }
-                        .padding(start = 10.dp, end = 8.dp),
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = containerColor,
+                contentColor = contentColor,
+                border = border,
+                modifier = Modifier.height(32.dp),
             ) {
-                Icon(
-                    imageVector = leadingIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = labelText,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isFilterActive) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Icon(
-                    imageVector = Icons.Outlined.ArrowDropDown,
-                    contentDescription = "Select filter",
-                    modifier = Modifier.size(18.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { showMenu = true }
+                            .padding(start = 10.dp, end = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = leadingIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = labelText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isFilterActive) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 200.dp),
+                    )
+                    if (isFilterActive) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        val composite = combineQueryWithCascadingFilters("", countryToken, sectionToken, setToken)
+                                        onSetSearchQuery(composite)
+                                    },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Clear filter",
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.ArrowDropDown,
+                        contentDescription = "Select filter",
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
 

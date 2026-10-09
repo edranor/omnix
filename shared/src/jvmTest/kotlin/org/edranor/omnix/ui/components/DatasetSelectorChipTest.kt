@@ -102,8 +102,9 @@ class DatasetSelectorChipTest {
             )
         }
 
-        // Verify dataset name displayed
+        // Verify dataset name displayed and clear button exists
         composeTestRule.onNodeWithText("Filter: Penny Black Study").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear filter").assertIsDisplayed()
 
         // Open menu and select All items
         composeTestRule.onNodeWithText("Filter: Penny Black Study").performClick()
@@ -111,6 +112,34 @@ class DatasetSelectorChipTest {
         composeTestRule.onNodeWithText("All items").performClick()
         composeTestRule.waitForIdle()
         assertEquals("", querySet)
+    }
+
+    @Test
+    fun testDatasetSelectorChip_clearButtonClick_clearsFilterDirectly() {
+        var querySet = "title:Penny Black AND set:\"Victory\""
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = listOf(sampleDataset1, sampleDataset2),
+                searchQuery = querySet,
+                totalCount = 42L,
+                onSetSearchQuery = { querySet = it },
+                onShowSaveDataset = {},
+                onShowManageDatasets = {},
+            )
+        }
+
+        // Verify dataset name displayed and clear button exists
+        composeTestRule.onNodeWithText("Filter: Penny Black Study").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear filter").assertIsDisplayed()
+
+        // Clicking the clear button clears the filter while preserving cascading set filter
+        composeTestRule.onNodeWithContentDescription("Clear filter").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("set:\"Victory\"", querySet)
+        // Menu should not be open
+        composeTestRule.onNodeWithText("Manage Saved Filters...").assertDoesNotExist()
     }
 
     @Test
