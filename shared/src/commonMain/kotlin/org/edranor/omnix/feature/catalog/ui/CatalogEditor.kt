@@ -17,12 +17,19 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,12 +37,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
+import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -86,63 +97,25 @@ fun CatalogEditor(
         onAddClick = { onSetAdding(true) },
         onEditClick = { onSetEditing(it) },
         onDeleteClick = { onAttemptDelete(it) },
-        dialogContent = {
+        selectedItem = editingCatalog,
+        onRowClick = { onSetEditing(it) },
+        inspectorContent =
             if (isAdding || editingCatalog != null) {
-                var code by remember(isAdding, editingCatalog) { mutableStateOf(editingCatalog?.code ?: "") }
-                var name by remember(isAdding, editingCatalog) { mutableStateOf(editingCatalog?.name ?: "") }
-                var isPricingCatalog by remember(isAdding, editingCatalog) {
-                    mutableStateOf(editingCatalog?.isPricingCatalog ?: true)
-                }
-
-                AlertDialog(
-                    onDismissRequest = {
-                        onSetAdding(false)
-                        onSetEditing(null)
-                    },
-                    title = { Text(if (isAdding) "Add Publisher" else "Edit Publisher") },
-                    text = {
-                        Column {
-                            OutlinedTextField(
-                                value = code,
-                                onValueChange = { code = it },
-                                label = { Text(stringResource(Res.string.code_e_g_sg)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
-                            )
-                            OutlinedTextField(
-                                value = name,
-                                onValueChange = { name = it },
-                                label = { Text(stringResource(Res.string.name)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
-                            )
-                            androidx.compose.foundation.layout.Row(
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                androidx.compose.material3.Checkbox(
-                                    checked = isPricingCatalog,
-                                    onCheckedChange = { isPricingCatalog = it },
-                                )
-                                Text(
-                                    text = "Valuation / Pricing Catalog",
-                                    modifier = Modifier.padding(start = Dimens.paddingSmall),
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        Button(onClick = { onSave(code, name, isPricingCatalog) }) { Text(stringResource(Res.string.save)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = {
+                {
+                    CatalogInspectorPane(
+                        isAdding = isAdding,
+                        editingCatalog = editingCatalog,
+                        onClose = {
                             onSetAdding(false)
                             onSetEditing(null)
-                        }) { Text(stringResource(Res.string.cancel)) }
-                    },
-                )
-            }
-
+                        },
+                        onSave = onSave,
+                    )
+                }
+            } else {
+                null
+            },
+        dialogContent = {
             if (deletingCatalog != null) {
                 AlertDialog(
                     onDismissRequest = onCancelDelete,
@@ -169,4 +142,81 @@ fun CatalogEditor(
             }
         },
     )
+}
+
+@Composable
+private fun CatalogInspectorPane(
+    isAdding: Boolean,
+    editingCatalog: PublisherModel?,
+    onClose: () -> Unit,
+    onSave: (code: String, name: String, isPricingCatalog: Boolean) -> Unit,
+) {
+    var code by remember(isAdding, editingCatalog) { mutableStateOf(editingCatalog?.code ?: "") }
+    var name by remember(isAdding, editingCatalog) { mutableStateOf(editingCatalog?.name ?: "") }
+    var isPricingCatalog by remember(isAdding, editingCatalog) {
+        mutableStateOf(editingCatalog?.isPricingCatalog ?: true)
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        DesktopInspectorHeader(
+            title = if (isAdding) "Add Publisher" else "Edit Publisher",
+            subtitle = if (isAdding) "Add a stamp/coin catalog publisher" else "Publisher: ${editingCatalog?.name}",
+            onClose = onClose,
+        )
+
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+        ) {
+            DesktopFormField(
+                label = stringResource(Res.string.code_e_g_sg),
+                value = code,
+                onValueChange = { code = it },
+                placeholder = "e.g. SG",
+            )
+
+            DesktopFormField(
+                label = stringResource(Res.string.name),
+                value = name,
+                onValueChange = { name = it },
+                placeholder = "e.g. Stanley Gibbons",
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { isPricingCatalog = !isPricingCatalog }
+                        .padding(vertical = Dimens.paddingSmall),
+            ) {
+                Checkbox(
+                    checked = isPricingCatalog,
+                    onCheckedChange = { isPricingCatalog = it },
+                )
+                Column(modifier = Modifier.padding(start = Dimens.paddingSmall)) {
+                    Text(
+                        text = "Valuation / Pricing Catalog",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = "Used for item market valuation and catalog pricing lookups.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = { onSave(code, name, isPricingCatalog) },
+            saveText = if (isAdding) "Add Publisher" else "Save Changes",
+            saveEnabled = code.isNotBlank() && name.isNotBlank(),
+        )
+    }
 }

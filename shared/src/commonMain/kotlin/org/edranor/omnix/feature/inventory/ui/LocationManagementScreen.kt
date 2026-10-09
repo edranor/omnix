@@ -19,15 +19,18 @@ package org.edranor.omnix.feature.inventory.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,8 +39,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
+import org.edranor.omnix.ui.components.DesktopInspectorHeader
 
 /**
  * Editor component for viewing, creating, updating, and deleting physical inventory locations.
@@ -54,7 +64,7 @@ fun LocationEditor(
     onEdit: (id: String, name: String, type: String, parentId: String?, categoryId: String?) -> Unit,
     onDelete: (id: String) -> Unit,
 ) {
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddInspector by remember { mutableStateOf(false) }
     var locationToEdit by remember { mutableStateOf<LocationModel?>(null) }
     var locationToDelete by remember { mutableStateOf<LocationModel?>(null) }
 
@@ -73,39 +83,59 @@ fun LocationEditor(
         title = "Manage Locations",
         items = locations,
         columns = columns,
-        onAddClick = { showAddDialog = true },
-        onEditClick = { locationToEdit = it },
+        selectedItem = locationToEdit,
+        onRowClick = {
+            showAddInspector = false
+            locationToEdit = it
+        },
+        onAddClick = {
+            locationToEdit = null
+            showAddInspector = true
+        },
+        onEditClick = {
+            showAddInspector = false
+            locationToEdit = it
+        },
         onDeleteClick = { locationToDelete = it },
+        inspectorWidth = 380.dp,
+        inspectorContent =
+            if (showAddInspector || locationToEdit != null) {
+                {
+                    val currentLocToEdit = locationToEdit
+                    val forbiddenIds =
+                        remember(currentLocToEdit?.id, locations) {
+                            if (currentLocToEdit != null) {
+                                getDescendantLocationIds(currentLocToEdit.id, locations) + currentLocToEdit.id
+                            } else {
+                                emptySet()
+                            }
+                        }
+                    val availableParents =
+                        remember(locations, forbiddenIds) {
+                            locations.filter { it.id !in forbiddenIds }
+                        }
+                    LocationInspectorPane(
+                        initialLocation = currentLocToEdit,
+                        availableLocations = availableParents,
+                        onClose = {
+                            showAddInspector = false
+                            locationToEdit = null
+                        },
+                        onSave = { name, type, parentId, categoryId ->
+                            if (currentLocToEdit == null) {
+                                onAdd(name, type, parentId, categoryId)
+                            } else {
+                                onEdit(currentLocToEdit.id, name, type, parentId, categoryId)
+                            }
+                            showAddInspector = false
+                            locationToEdit = null
+                        },
+                    )
+                }
+            } else {
+                null
+            },
         dialogContent = {
-            if (showAddDialog) {
-                LocationDialog(
-                    initialLocation = null,
-                    availableLocations = locations,
-                    onDismiss = { showAddDialog = false },
-                    onSave = { name, type, parentId, categoryId ->
-                        onAdd(name, type, parentId, categoryId)
-                        showAddDialog = false
-                    },
-                )
-            }
-
-            val currentLocToEdit = locationToEdit
-            if (currentLocToEdit != null) {
-                val forbiddenIds =
-                    remember(currentLocToEdit.id, locations) {
-                        getDescendantLocationIds(currentLocToEdit.id, locations) + currentLocToEdit.id
-                    }
-                LocationDialog(
-                    initialLocation = currentLocToEdit,
-                    availableLocations = locations.filter { it.id !in forbiddenIds },
-                    onDismiss = { locationToEdit = null },
-                    onSave = { name, type, parentId, categoryId ->
-                        onEdit(currentLocToEdit.id, name, type, parentId, categoryId)
-                        locationToEdit = null
-                    },
-                )
-            }
-
             val currentLocToDelete = locationToDelete
             if (currentLocToDelete != null) {
                 AlertDialog(
@@ -130,6 +160,124 @@ fun LocationEditor(
 private val LOCATION_TYPE_PRESETS = listOf("Album", "Page", "Binder", "Stockbook", "Box", "Shelf", "Safe")
 
 /**
+ * Desktop side inspector pane for creating or modifying a physical storage location.
+ *
+ * @param initialLocation The existing location being edited, or null when adding a new one.
+ * @param availableLocations Candidate locations that can serve as the parent location.
+ * @param onClose Callback invoked when closing without saving.
+ * @param onSave Callback invoked when saving location changes.
+ * @param modifier Modifier for styling.
+ */
+@Composable
+fun LocationInspectorPane(
+    initialLocation: LocationModel?,
+    availableLocations: List<LocationModel> = emptyList(),
+    onClose: () -> Unit,
+    onSave: (name: String, type: String, parentLocationId: String?, categoryId: String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var name by remember(initialLocation) { mutableStateOf(initialLocation?.name ?: "") }
+    var type by remember(initialLocation) { mutableStateOf(initialLocation?.type ?: "Album") }
+    var parentLocationId by remember(initialLocation) { mutableStateOf(initialLocation?.parentLocationId) }
+    var categoryId by remember(initialLocation) { mutableStateOf(initialLocation?.categoryId ?: "") }
+    var parentDropdownExpanded by remember { mutableStateOf(false) }
+    var typeDropdownExpanded by remember { mutableStateOf(false) }
+
+    val focusRequester = remember { FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(initialLocation) {
+        focusRequester.requestFocus()
+    }
+
+    val typePresets = LOCATION_TYPE_PRESETS
+    val selectedParent = availableLocations.find { it.id == parentLocationId }
+    val parentDisplayText = selectedParent?.let { it.fullPath ?: it.name } ?: "None (Top Level)"
+
+    val saveAction = {
+        onSave(name.trim(), type.trim(), parentLocationId, categoryId.trim().ifBlank { null })
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        DesktopInspectorHeader(
+            title = if (initialLocation == null) "Add Location" else "Edit Location",
+            subtitle = if (initialLocation == null) "Define a physical storage location" else "Location: ${initialLocation.name}",
+            onClose = onClose,
+        )
+
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+        ) {
+            DesktopFormField(
+                label = "Location Name *",
+                value = name,
+                onValueChange = { name = it },
+                placeholder = "e.g. Album 1, Page 5, Box A",
+                focusRequester = focusRequester,
+            )
+
+            DesktopDropdownField(
+                label = "Parent Location",
+                value = parentDisplayText,
+                expanded = parentDropdownExpanded,
+                onExpandedChange = { parentDropdownExpanded = it },
+            ) {
+                DropdownMenuItem(
+                    text = { Text("None (Top Level)") },
+                    onClick = {
+                        parentLocationId = null
+                        parentDropdownExpanded = false
+                    },
+                )
+                availableLocations.forEach { loc ->
+                    DropdownMenuItem(
+                        text = { Text(loc.fullPath ?: loc.name) },
+                        onClick = {
+                            parentLocationId = loc.id
+                            parentDropdownExpanded = false
+                        },
+                    )
+                }
+            }
+
+            DesktopDropdownField(
+                label = "Location Type *",
+                value = type,
+                expanded = typeDropdownExpanded,
+                onExpandedChange = { typeDropdownExpanded = it },
+            ) {
+                typePresets.forEach { preset ->
+                    DropdownMenuItem(
+                        text = { Text(preset) },
+                        onClick = {
+                            type = preset
+                            typeDropdownExpanded = false
+                        },
+                    )
+                }
+            }
+
+            DesktopFormField(
+                label = "Category ID (optional)",
+                value = categoryId,
+                onValueChange = { categoryId = it },
+                placeholder = "e.g. stamps, coins",
+            )
+        }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = saveAction,
+            saveText = if (initialLocation == null) "Add Location" else "Save Changes",
+            saveEnabled = name.isNotBlank() && type.isNotBlank(),
+        )
+    }
+}
+
+/**
  * Dialog for creating or modifying a physical storage location.
  *
  * @param initialLocation The existing location being edited, or null when adding a new one.
@@ -137,7 +285,6 @@ private val LOCATION_TYPE_PRESETS = listOf("Album", "Page", "Binder", "Stockbook
  * @param onDismiss Callback invoked when dismissing the dialog without saving.
  * @param onSave Callback invoked when saving location changes.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocationDialog(
     initialLocation: LocationModel?,
@@ -145,120 +292,20 @@ fun LocationDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, type: String, parentLocationId: String?, categoryId: String?) -> Unit,
 ) {
-    var name by remember { mutableStateOf(initialLocation?.name ?: "") }
-    var type by remember { mutableStateOf(initialLocation?.type ?: "Album") }
-    var parentLocationId by remember { mutableStateOf(initialLocation?.parentLocationId) }
-    var categoryId by remember { mutableStateOf(initialLocation?.categoryId ?: "") }
-    var parentDropdownExpanded by remember { mutableStateOf(false) }
-    var typeDropdownExpanded by remember { mutableStateOf(false) }
-
-    val typePresets = LOCATION_TYPE_PRESETS
-
-    val selectedParent = availableLocations.find { it.id == parentLocationId }
-    val parentDisplayText = selectedParent?.let { it.fullPath ?: it.name } ?: "None (Top Level)"
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initialLocation == null) "Add Location" else "Edit Location") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Location Name (e.g. Album 1, Page 5)") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = parentDropdownExpanded,
-                    onExpandedChange = { parentDropdownExpanded = it },
-                ) {
-                    OutlinedTextField(
-                        value = parentDisplayText,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Parent Location") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = parentDropdownExpanded) },
-                        modifier =
-                            Modifier.fillMaxWidth().menuAnchor(
-                                type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                            ),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = parentDropdownExpanded,
-                        onDismissRequest = { parentDropdownExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("None (Top Level)") },
-                            onClick = {
-                                parentLocationId = null
-                                parentDropdownExpanded = false
-                            },
-                        )
-                        availableLocations.forEach { loc ->
-                            DropdownMenuItem(
-                                text = { Text(loc.fullPath ?: loc.name) },
-                                onClick = {
-                                    parentLocationId = loc.id
-                                    parentDropdownExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
-
-                ExposedDropdownMenuBox(
-                    expanded = typeDropdownExpanded,
-                    onExpandedChange = { typeDropdownExpanded = it },
-                ) {
-                    OutlinedTextField(
-                        value = type,
-                        onValueChange = { type = it },
-                        label = { Text("Location Type (e.g. Album, Page, Box)") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeDropdownExpanded) },
-                        modifier =
-                            Modifier.fillMaxWidth().menuAnchor(
-                                type = ExposedDropdownMenuAnchorType.PrimaryEditable,
-                            ),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = typeDropdownExpanded,
-                        onDismissRequest = { typeDropdownExpanded = false },
-                    ) {
-                        typePresets.forEach { preset ->
-                            DropdownMenuItem(
-                                text = { Text(preset) },
-                                onClick = {
-                                    type = preset
-                                    typeDropdownExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = categoryId,
-                    onValueChange = { categoryId = it },
-                    label = { Text("Category ID (e.g. stamps, coins - optional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(name.trim(), type.trim(), parentLocationId, categoryId.trim().ifBlank { null }) },
-                enabled = name.isNotBlank() && type.isNotBlank(),
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.width(420.dp).heightIn(max = 560.dp),
+        ) {
+            LocationInspectorPane(
+                initialLocation = initialLocation,
+                availableLocations = availableLocations,
+                onClose = onDismiss,
+                onSave = onSave,
+            )
+        }
+    }
 }
 
 /**

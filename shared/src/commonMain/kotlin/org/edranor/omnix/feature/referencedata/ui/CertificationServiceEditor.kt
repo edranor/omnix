@@ -19,17 +19,15 @@ package org.edranor.omnix.feature.referencedata.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,19 +38,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CertificationServiceModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
+import org.edranor.omnix.ui.components.DesktopInspectorHeader
 
 /**
  * Composable for managing third-party certification and grading services in reference data.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CertificationServiceEditor(
     services: List<CertificationServiceModel>,
@@ -108,60 +109,55 @@ fun CertificationServiceEditor(
         onAddClick = { onSetAdding(true) },
         onEditClick = { onSetEditing(it) },
         onDeleteClick = { onAttemptDelete(it) },
+        selectedItem = editingService,
+        onRowClick = { onSetEditing(it) },
         headerContent = {
             if (categories.isNotEmpty()) {
-                ExposedDropdownMenuBox(
+                val currentFilterText =
+                    categories.find { it.id == selectedCategoryFilter }?.name ?: "All Categories"
+                DesktopDropdownField(
+                    label = "Filter by Category",
+                    value = currentFilterText,
                     expanded = categoryFilterExpanded,
-                    onExpandedChange = { categoryFilterExpanded = !categoryFilterExpanded },
-                    modifier = Modifier.padding(bottom = Dimens.paddingMedium),
+                    onExpandedChange = { categoryFilterExpanded = it },
+                    modifier = Modifier.width(220.dp),
                 ) {
-                    val currentFilterText =
-                        categories.find { it.id == selectedCategoryFilter }?.name ?: "All Categories"
-                    OutlinedTextField(
-                        value = currentFilterText,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Filter by Category") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryFilterExpanded) },
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true),
+                    DropdownMenuItem(
+                        text = { Text("All Categories") },
+                        onClick = {
+                            selectedCategoryFilter = null
+                            categoryFilterExpanded = false
+                        },
                     )
-                    ExposedDropdownMenu(
-                        expanded = categoryFilterExpanded,
-                        onDismissRequest = { categoryFilterExpanded = false },
-                    ) {
+                    categories.forEach { category ->
                         DropdownMenuItem(
-                            text = { Text("All Categories") },
+                            text = { Text(category.name) },
                             onClick = {
-                                selectedCategoryFilter = null
+                                selectedCategoryFilter = category.id
                                 categoryFilterExpanded = false
                             },
                         )
-                        categories.forEach { category ->
-                            DropdownMenuItem(
-                                text = { Text(category.name) },
-                                onClick = {
-                                    selectedCategoryFilter = category.id
-                                    categoryFilterExpanded = false
-                                },
-                            )
-                        }
                     }
                 }
             }
         },
-        dialogContent = {
+        inspectorContent =
             if (isAdding || editingService != null) {
-                CertificationServiceDialog(
-                    service = editingService,
-                    categories = categories,
-                    onDismiss = {
-                        onSetAdding(false)
-                        onSetEditing(null)
-                    },
-                    onSave = onSave,
-                )
-            }
-
+                {
+                    CertificationServiceInspectorPane(
+                        service = editingService,
+                        categories = categories,
+                        onClose = {
+                            onSetAdding(false)
+                            onSetEditing(null)
+                        },
+                        onSave = onSave,
+                    )
+                }
+            } else {
+                null
+            },
+        dialogContent = {
             deletingService?.let { service ->
                 AlertDialog(
                     onDismissRequest = onCancelDelete,
@@ -196,12 +192,11 @@ fun CertificationServiceEditor(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CertificationServiceDialog(
+private fun CertificationServiceInspectorPane(
     service: CertificationServiceModel?,
     categories: List<CategoryModel>,
-    onDismiss: () -> Unit,
+    onClose: () -> Unit,
     onSave: (code: String, name: String, categoryId: String?, websiteUrl: String?, verificationUrlPattern: String?) -> Unit,
 ) {
     var code by remember { mutableStateOf(service?.code ?: "") }
@@ -218,110 +213,98 @@ private fun CertificationServiceDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (service != null) "Edit Certification Service" else "Add Certification Service") },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
-                verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-            ) {
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it.uppercase() },
-                    label = { Text("Service Code (e.g. PSA, PCGS)") },
-                    enabled = service == null,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Full Name (e.g. Professional Sports Authenticator)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
+    Column(modifier = Modifier.fillMaxSize()) {
+        DesktopInspectorHeader(
+            title = if (service == null) "Add Certification Service" else "Edit Certification Service",
+            subtitle = if (service == null) "Register grading service (e.g. PSA, PCGS)" else "Service: ${service.name}",
+            onClose = onClose,
+        )
 
-                if (categories.isNotEmpty()) {
-                    ExposedDropdownMenuBox(
-                        expanded = categoryDropdownExpanded,
-                        onExpandedChange = { categoryDropdownExpanded = !categoryDropdownExpanded },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        val selectedCategoryText =
-                            categories.find { it.id == selectedCategoryId }?.name ?: "All Categories (Universal)"
-                        OutlinedTextField(
-                            value = selectedCategoryText,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Specialized Category") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryDropdownExpanded) },
-                            modifier =
-                                Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                                    .fillMaxWidth(),
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+        ) {
+            DesktopFormField(
+                label = "Service Code",
+                value = code,
+                onValueChange = { code = it.uppercase() },
+                placeholder = "e.g. PSA, PCGS, CGC",
+                readOnly = service != null,
+                focusRequester = focusRequester,
+            )
+
+            DesktopFormField(
+                label = "Full Name",
+                value = name,
+                onValueChange = { name = it },
+                placeholder = "e.g. Professional Sports Authenticator",
+            )
+
+            if (categories.isNotEmpty()) {
+                val selectedCategoryText =
+                    categories.find { it.id == selectedCategoryId }?.name ?: "All Categories (Universal)"
+                DesktopDropdownField(
+                    label = "Specialized Category",
+                    value = selectedCategoryText,
+                    expanded = categoryDropdownExpanded,
+                    onExpandedChange = { categoryDropdownExpanded = it },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("All Categories (Universal)") },
+                        onClick = {
+                            selectedCategoryId = null
+                            categoryDropdownExpanded = false
+                        },
+                    )
+                    categories.forEach { category ->
+                        DropdownMenuItem(
+                            text = { Text(category.name) },
+                            onClick = {
+                                selectedCategoryId = category.id
+                                categoryDropdownExpanded = false
+                            },
                         )
-                        ExposedDropdownMenu(
-                            expanded = categoryDropdownExpanded,
-                            onDismissRequest = { categoryDropdownExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("All Categories (Universal)") },
-                                onClick = {
-                                    selectedCategoryId = null
-                                    categoryDropdownExpanded = false
-                                },
-                            )
-                            categories.forEach { category ->
-                                DropdownMenuItem(
-                                    text = { Text(category.name) },
-                                    onClick = {
-                                        selectedCategoryId = category.id
-                                        categoryDropdownExpanded = false
-                                    },
-                                )
-                            }
-                        }
                     }
                 }
+            }
 
-                OutlinedTextField(
-                    value = websiteUrl,
-                    onValueChange = { websiteUrl = it },
-                    label = { Text("Website URL (Optional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
+            DesktopFormField(
+                label = "Website URL (Optional)",
+                value = websiteUrl,
+                onValueChange = { websiteUrl = it },
+                placeholder = "e.g. https://www.psacard.com",
+            )
+
+            DesktopFormField(
+                label = "Verification URL Pattern (Optional)",
+                value = verificationUrlPattern,
+                onValueChange = { verificationUrlPattern = it },
+                placeholder = "e.g. https://www.psacard.com/cert/{certNumber}",
+            )
+            Text(
+                text = "Use {certNumber} token for live cert lookups.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = {
+                onSave(
+                    code.trim(),
+                    name.trim(),
+                    selectedCategoryId,
+                    websiteUrl.trim().takeIf { it.isNotBlank() },
+                    verificationUrlPattern.trim().takeIf { it.isNotBlank() },
                 )
-                OutlinedTextField(
-                    value = verificationUrlPattern,
-                    onValueChange = { verificationUrlPattern = it },
-                    label = { Text("Verification Lookup URL Pattern (Optional)") },
-                    supportingText = { Text("Use {certNumber} for the cert ID, e.g. https://www.psacard.com/cert/{certNumber}") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(
-                        code.trim(),
-                        name.trim(),
-                        selectedCategoryId,
-                        websiteUrl.trim().takeIf { it.isNotBlank() },
-                        verificationUrlPattern.trim().takeIf { it.isNotBlank() },
-                    )
-                },
-                enabled = code.isNotBlank() && name.isNotBlank(),
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
+            },
+            saveText = if (service == null) "Add Service" else "Save Changes",
+            saveEnabled = code.isNotBlank() && name.isNotBlank(),
+        )
+    }
 }

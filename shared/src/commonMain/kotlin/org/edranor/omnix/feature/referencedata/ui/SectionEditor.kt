@@ -50,7 +50,7 @@ import org.edranor.omnix.feature.catalog.domain.SectionDateUtils
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
-import org.edranor.omnix.ui.components.CreateEditSectionDialog
+import org.edranor.omnix.ui.components.CreateEditSectionInspectorPane
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.formatSectionYears
@@ -354,32 +354,39 @@ fun SectionEditor(
         onAddClick = { onSetAdding(true) },
         onEditClick = { onSetEditing(it) },
         onDeleteClick = { onAttemptDelete(it) },
-        dialogContent = {
+        selectedItem = editingSection,
+        onRowClick = { onSetEditing(it) },
+        inspectorWidth = 460.dp,
+        inspectorContent =
             if (isAdding || editingSection != null) {
-                val activeCat = categories.find { it.id == (editingSection?.categoryId ?: activeCategoryId) }
-                val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
-                CreateEditSectionDialog(
-                    initialSection = editingSection,
-                    categoryId = activeCategoryId ?: categories.firstOrNull()?.id ?: "",
-                    categoryName = activeCatName,
-                    countryId = activeSingleCountryId ?: "",
-                    countryGroupId = activeGroupId,
-                    countries = countries,
-                    countryGroups = countryGroups,
-                    categories = categories,
-                    availableSections = sections,
-                    onDismissRequest = {
-                        onSetAdding(false)
-                        onSetEditing(null)
-                    },
-                    onSave = { saved ->
-                        onSave(saved)
-                        onSetAdding(false)
-                        onSetEditing(null)
-                    },
-                )
-            }
-
+                {
+                    val activeCat = categories.find { it.id == (editingSection?.categoryId ?: activeCategoryId) }
+                    val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
+                    CreateEditSectionInspectorPane(
+                        initialSection = editingSection,
+                        categoryId = activeCategoryId ?: categories.firstOrNull()?.id ?: "",
+                        categoryName = activeCatName,
+                        countryId = activeSingleCountryId ?: "",
+                        countryGroupId = activeGroupId,
+                        countries = countries,
+                        countryGroups = countryGroups,
+                        categories = categories,
+                        availableSections = sections,
+                        onDismissRequest = {
+                            onSetAdding(false)
+                            onSetEditing(null)
+                        },
+                        onSave = { saved ->
+                            onSave(saved)
+                            onSetAdding(false)
+                            onSetEditing(null)
+                        },
+                    )
+                }
+            } else {
+                null
+            },
+        dialogContent = {
             if (deletingSection != null) {
                 val hasChildren = sections.any { it.parentSectionId == deletingSection.id }
                 val deleteWarning =

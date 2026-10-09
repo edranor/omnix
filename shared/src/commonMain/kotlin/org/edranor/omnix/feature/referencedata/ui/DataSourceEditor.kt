@@ -17,12 +17,14 @@
 
 package org.edranor.omnix.feature.referencedata.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,17 +35,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
+import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -92,95 +91,39 @@ fun DataSourceEditor(
         onAddClick = { onSetAdding(true) },
         onEditClick = { onSetEditing(it) },
         onDeleteClick = { onAttemptDelete(it) },
-        dialogContent = {
+        selectedItem = editingDataSource,
+        onRowClick = { onSetEditing(it) },
+        inspectorContent =
             if (isAdding || editingDataSource != null) {
-                var id by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.id ?: "") }
-                var name by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.name ?: "") }
-                var code by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.code ?: "") }
-
-                val isValid = id.isNotBlank() && name.isNotBlank()
-                val isEditing = editingDataSource != null
-
-                val focusRequester = remember { FocusRequester() }
-                LaunchedEffect(Unit) {
-                    focusRequester.requestFocus()
-                }
-
-                AlertDialog(
-                    onDismissRequest = {
-                        onSetAdding(false)
-                        onSetEditing(null)
-                    },
-                    title = { Text(if (isAdding) "Add Data Source" else "Edit Data Source") },
-                    text = {
-                        Column {
-                            OutlinedTextField(
-                                value = id,
-                                onValueChange = { id = it },
-                                label = { Text("ID (e.g. src_custom)") },
-                                singleLine = true,
-                                enabled = !isEditing,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = Dimens.paddingSmall)
-                                        .focusRequester(focusRequester),
-                            )
-                            OutlinedTextField(
-                                value = name,
-                                onValueChange = { name = it },
-                                label = { Text("Name") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
-                            )
-                            OutlinedTextField(
-                                value = code,
-                                onValueChange = { code = it },
-                                label = { Text("Code (optional)") },
-                                singleLine = true,
-                                modifier =
-                                    Modifier.fillMaxWidth().onKeyEvent {
-                                        if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
-                                            if (isValid) {
-                                                onSave(id, name, code.takeIf { it.isNotBlank() })
-                                            }
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    },
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = { onSave(id, name, code.takeIf { it.isNotBlank() }) },
-                            enabled = isValid,
-                        ) {
-                            Text(stringResource(Res.string.save))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = {
+                {
+                    DataSourceInspectorPane(
+                        isAdding = isAdding,
+                        editingDataSource = editingDataSource,
+                        onClose = {
                             onSetAdding(false)
                             onSetEditing(null)
-                        }) {
-                            Text(stringResource(Res.string.cancel))
-                        }
-                    },
-                )
-            }
-
+                        },
+                        onSave = onSave,
+                    )
+                }
+            } else {
+                null
+            },
+        dialogContent = {
             if (deletingDataSource != null) {
                 AlertDialog(
                     onDismissRequest = onCancelDelete,
-                    title = { Text("Confirm Delete") },
+                    title = { Text("Delete Data Source") },
                     text = { Text("Are you sure you want to delete '${deletingDataSource.name}'?") },
                     confirmButton = {
-                        Button(onClick = onConfirmDelete) { Text("Delete") }
+                        Button(onClick = onConfirmDelete) {
+                            Text(stringResource(Res.string.delete))
+                        }
                     },
                     dismissButton = {
-                        TextButton(onClick = onCancelDelete) { Text("Cancel") }
+                        TextButton(onClick = onCancelDelete) {
+                            Text(stringResource(Res.string.cancel))
+                        }
                     },
                 )
             }
@@ -188,13 +131,82 @@ fun DataSourceEditor(
             if (appError != null) {
                 AlertDialog(
                     onDismissRequest = onClearError,
-                    title = { Text("Error") },
+                    title = { Text(stringResource(Res.string.error)) },
                     text = { Text(appError) },
                     confirmButton = {
-                        TextButton(onClick = onClearError) { Text("OK") }
+                        TextButton(onClick = onClearError) {
+                            Text(stringResource(Res.string.ok))
+                        }
                     },
                 )
             }
         },
     )
+}
+
+@Composable
+private fun DataSourceInspectorPane(
+    isAdding: Boolean,
+    editingDataSource: DataSourceModel?,
+    onClose: () -> Unit,
+    onSave: (id: String, name: String, code: String?) -> Unit,
+) {
+    var id by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.id ?: "") }
+    var name by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.name ?: "") }
+    var code by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.code ?: "") }
+
+    val isValid = id.isNotBlank() && name.isNotBlank()
+    val isEditing = editingDataSource != null
+
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        DesktopInspectorHeader(
+            title = if (isAdding) "Add Data Source" else "Edit Data Source",
+            subtitle = if (isAdding) "Register a new external data source" else "Data Source: ${editingDataSource?.name}",
+            onClose = onClose,
+        )
+
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+        ) {
+            DesktopFormField(
+                label = "ID",
+                value = id,
+                onValueChange = { id = it },
+                placeholder = "e.g. src_custom",
+                readOnly = isEditing,
+                focusRequester = focusRequester,
+            )
+
+            DesktopFormField(
+                label = "Name",
+                value = name,
+                onValueChange = { name = it },
+                placeholder = "e.g. Colnect Online",
+            )
+
+            DesktopFormField(
+                label = "Code (optional)",
+                value = code,
+                onValueChange = { code = it },
+                placeholder = "e.g. CLN",
+            )
+        }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = { onSave(id, name, code.takeIf { it.isNotBlank() }) },
+            saveText = if (isAdding) "Add Data Source" else "Save Changes",
+            saveEnabled = isValid,
+        )
+    }
 }

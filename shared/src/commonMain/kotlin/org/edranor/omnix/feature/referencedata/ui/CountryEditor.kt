@@ -17,13 +17,19 @@
 
 package org.edranor.omnix.feature.referencedata.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,15 +38,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
@@ -48,32 +49,35 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
+import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * A Composable that provides a UI for managing countries.
+ * Composable screen for managing countries and their category-specific default publishers.
  *
  * It uses a [CrudListEditor] to display a list of countries and provides
- * functionality to add, edit, and delete countries, as well as managing
- * default catalogs per category for a country.
+ * functionality to add, edit, and delete countries, as well as assign
+ * default publishers per category.
  *
- * @param countries The list of countries to display.
- * @param catalogs The list of available catalogs to select as defaults.
- * @param categories The list of available categories for assigning default catalogs.
- * @param editingCountry The country currently being edited, or null if none.
- * @param deletingCountry The country currently staged for deletion, or null if none.
- * @param isAdding Whether the user is currently adding a new country.
- * @param appError An optional error message to display in a dialog.
- * @param countryDefaultCatalogs A map of category IDs to their default catalog IDs for the country being edited.
+ * @param countries The list of all countries to display.
+ * @param catalogs The list of available publishers/catalogs for assignment.
+ * @param categories The list of categories for which default publishers can be assigned.
+ * @param editingCountry The country currently being edited, or null if not editing.
+ * @param deletingCountry The country pending deletion confirmation, or null if not deleting.
+ * @param isAdding Flag indicating if the user is in the process of adding a new country.
+ * @param appError Error message to display, if any.
+ * @param countryDefaultCatalogs Map of category IDs to default publisher IDs for the editing country.
  * @param onSetAdding Callback to toggle the adding state.
  * @param onSetEditing Callback to set or clear the country being edited.
- * @param onAttemptDelete Callback when the user initiates a deletion of a country.
- * @param onConfirmDelete Callback when the user confirms the deletion.
- * @param onCancelDelete Callback to cancel an ongoing deletion.
- * @param onSave Callback to save a country with its name, code, display name, and default catalogs mapping.
+ * @param onAttemptDelete Callback when deletion of a country is initiated.
+ * @param onConfirmDelete Callback when country deletion is confirmed.
+ * @param onCancelDelete Callback to cancel country deletion.
+ * @param onSave Callback to save the country details and its category-default publisher mappings.
  * @param onClearError Callback to dismiss the error dialog.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CountryEditor(
@@ -84,7 +88,7 @@ fun CountryEditor(
     deletingCountry: CountryModel?,
     isAdding: Boolean,
     appError: String?,
-    countryDefaultCatalogs: Map<String, String>,
+    countryDefaultCatalogs: Map<String, String?>,
     onSetAdding: (Boolean) -> Unit,
     onSetEditing: (CountryModel?) -> Unit,
     onAttemptDelete: (CountryModel) -> Unit,
@@ -112,134 +116,28 @@ fun CountryEditor(
         onAddClick = { onSetAdding(true) },
         onEditClick = { onSetEditing(it) },
         onDeleteClick = { onAttemptDelete(it) },
-        dialogContent = {
+        selectedItem = editingCountry,
+        onRowClick = { onSetEditing(it) },
+        inspectorContent =
             if (isAdding || editingCountry != null) {
-                var name by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.name ?: "") }
-                var code by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.code ?: "") }
-                var displayName by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.displayName ?: "") }
-
-                var defaultCatalogs by remember(isAdding, editingCountry, countryDefaultCatalogs) {
-                    mutableStateOf(countryDefaultCatalogs)
-                }
-
-                val focusRequester = remember { FocusRequester() }
-                LaunchedEffect(Unit) {
-                    focusRequester.requestFocus()
-                }
-
-                AlertDialog(
-                    onDismissRequest = {
-                        onSetAdding(false)
-                        onSetEditing(null)
-                    },
-                    title = { Text(if (isAdding) "Add Country" else "Edit Country") },
-                    text = {
-                        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.paddingMedium)) {
-                            OutlinedTextField(
-                                value = name,
-                                onValueChange = { name = it },
-                                label = { Text(stringResource(Res.string.full_name_e_g_united_kingdom)) },
-                                singleLine = true,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .focusRequester(focusRequester),
-                            )
-                            OutlinedTextField(
-                                value = code,
-                                onValueChange = { code = it },
-                                label = { Text(stringResource(Res.string.iso_code_e_g_gb)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            OutlinedTextField(
-                                value = displayName,
-                                onValueChange = { displayName = it },
-                                label = { Text(stringResource(Res.string.display_name_e_g_uk)) },
-                                singleLine = true,
-                                modifier =
-                                    Modifier.fillMaxWidth().onKeyEvent {
-                                        if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
-                                            onSave(name, code, displayName, defaultCatalogs)
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    },
-                            )
-
-                            categories.forEach { category ->
-                                var dropdownExpanded by remember { mutableStateOf(false) }
-                                val currentCatalogId = defaultCatalogs[category.id]
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text("${category.name} Default:", modifier = Modifier.weight(1f))
-                                    androidx.compose.material3.ExposedDropdownMenuBox(
-                                        expanded = dropdownExpanded,
-                                        onExpandedChange = { dropdownExpanded = !dropdownExpanded },
-                                        modifier = Modifier.weight(2f),
-                                    ) {
-                                        val selectedCode = catalogs.find { it.id == currentCatalogId }?.code ?: "None"
-                                        OutlinedTextField(
-                                            value = selectedCode,
-                                            onValueChange = {},
-                                            readOnly = true,
-                                            trailingIcon = {
-                                                androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(
-                                                    expanded = dropdownExpanded,
-                                                )
-                                            },
-                                            colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                            modifier =
-                                                Modifier.fillMaxWidth().menuAnchor(
-                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                                ),
-                                        )
-                                        ExposedDropdownMenu(
-                                            expanded = dropdownExpanded,
-                                            onDismissRequest = { dropdownExpanded = false },
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(Res.string.none)) },
-                                                onClick = {
-                                                    val newMap = defaultCatalogs.toMutableMap()
-                                                    newMap.remove(category.id)
-                                                    defaultCatalogs = newMap
-                                                    dropdownExpanded = false
-                                                },
-                                            )
-                                            catalogs.forEach { cat ->
-                                                DropdownMenuItem(
-                                                    text = { Text("${cat.code} - ${cat.name}") },
-                                                    onClick = {
-                                                        val newMap = defaultCatalogs.toMutableMap()
-                                                        newMap[category.id] = cat.id
-                                                        defaultCatalogs = newMap
-                                                        dropdownExpanded = false
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        Button(onClick = { onSave(name, code, displayName, defaultCatalogs) }) { Text(stringResource(Res.string.save)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = {
+                {
+                    CountryInspectorPane(
+                        isAdding = isAdding,
+                        editingCountry = editingCountry,
+                        catalogs = catalogs,
+                        categories = categories,
+                        countryDefaultCatalogs = countryDefaultCatalogs,
+                        onClose = {
                             onSetAdding(false)
                             onSetEditing(null)
-                        }) { Text(stringResource(Res.string.cancel)) }
-                    },
-                )
-            }
-
+                        },
+                        onSave = onSave,
+                    )
+                }
+            } else {
+                null
+            },
+        dialogContent = {
             if (deletingCountry != null) {
                 AlertDialog(
                     onDismissRequest = onCancelDelete,
@@ -266,4 +164,120 @@ fun CountryEditor(
             }
         },
     )
+}
+
+@Composable
+private fun CountryInspectorPane(
+    isAdding: Boolean,
+    editingCountry: CountryModel?,
+    catalogs: List<PublisherModel>,
+    categories: List<CategoryModel>,
+    countryDefaultCatalogs: Map<String, String?>,
+    onClose: () -> Unit,
+    onSave: (name: String, code: String, displayName: String, defaultCatalogs: Map<String, String?>) -> Unit,
+) {
+    var name by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.name ?: "") }
+    var code by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.code ?: "") }
+    var displayName by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.displayName ?: "") }
+
+    var defaultCatalogs by remember(isAdding, editingCountry, countryDefaultCatalogs) {
+        mutableStateOf(countryDefaultCatalogs)
+    }
+
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        DesktopInspectorHeader(
+            title = if (isAdding) "Add Country" else "Edit Country",
+            subtitle = if (isAdding) "Register a new country" else "Country: ${editingCountry?.name}",
+            onClose = onClose,
+        )
+
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+        ) {
+            DesktopFormField(
+                label = stringResource(Res.string.full_name_e_g_united_kingdom),
+                value = name,
+                onValueChange = { name = it },
+                placeholder = "e.g. United Kingdom",
+                focusRequester = focusRequester,
+            )
+
+            DesktopFormField(
+                label = stringResource(Res.string.iso_code_e_g_gb),
+                value = code,
+                onValueChange = { code = it },
+                placeholder = "e.g. GB",
+            )
+
+            DesktopFormField(
+                label = stringResource(Res.string.display_name_e_g_uk),
+                value = displayName,
+                onValueChange = { displayName = it },
+                placeholder = "e.g. UK",
+            )
+
+            if (categories.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                Text(
+                    text = "Default Catalogs by Category",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+
+                categories.forEach { category ->
+                    var dropdownExpanded by remember { mutableStateOf(false) }
+                    val currentCatalogId = defaultCatalogs[category.id]
+                    val selectedCatalog = catalogs.find { it.id == currentCatalogId }
+                    val displayValue = if (selectedCatalog != null) "${selectedCatalog.code} - ${selectedCatalog.name}" else "None"
+
+                    DesktopDropdownField(
+                        label = "${category.name} Default Catalog",
+                        value = displayValue,
+                        expanded = dropdownExpanded,
+                        onExpandedChange = { dropdownExpanded = it },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.none)) },
+                            onClick = {
+                                val newMap = defaultCatalogs.toMutableMap()
+                                newMap.remove(category.id)
+                                defaultCatalogs = newMap
+                                dropdownExpanded = false
+                            },
+                        )
+                        catalogs.forEach { cat ->
+                            DropdownMenuItem(
+                                text = { Text("${cat.code} - ${cat.name}") },
+                                onClick = {
+                                    val newMap = defaultCatalogs.toMutableMap()
+                                    newMap[category.id] = cat.id
+                                    defaultCatalogs = newMap
+                                    dropdownExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = { onSave(name, code, displayName, defaultCatalogs) },
+            saveText = if (isAdding) "Add Country" else "Save Changes",
+            saveEnabled = name.isNotBlank() && code.isNotBlank(),
+        )
+    }
 }

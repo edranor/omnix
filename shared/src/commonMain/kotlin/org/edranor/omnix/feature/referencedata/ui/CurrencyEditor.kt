@@ -21,14 +21,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,18 +41,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
+import org.edranor.omnix.ui.components.DesktopInspectorHeader
 
 /**
- * A Composable that provides a UI for managing currency rates in reference data.
+ * Screen for managing ISO currencies and exchange rates in system reference data.
  *
  * Uses [CrudListEditor] to render the table and handle adding, editing, and deleting currencies.
+ *
+ * @param currencies The list of currencies to display.
+ * @param editingCurrency The currency currently being edited, or null if none.
+ * @param deletingCurrency The currency currently being deleted, or null if none.
+ * @param isAdding Whether the user is currently adding a new currency.
+ * @param appError An optional error message to display in an alert dialog.
+ * @param onSetAdding Callback to toggle the adding state.
+ * @param onSetEditing Callback to set or clear the currently editing currency.
+ * @param onAttemptDelete Callback to initiate deletion of a currency.
+ * @param onConfirmDelete Callback to confirm the deletion of a currency.
+ * @param onCancelDelete Callback to cancel the deletion of a currency.
+ * @param onSave Callback to save a currency.
+ * @param onClearError Callback to dismiss the error dialog.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -80,13 +95,13 @@ fun CurrencyEditor(
             CrudColumn<CurrencyModel>("Symbol", 1f) {
                 Text(it.symbol ?: "-")
             },
-            CrudColumn<CurrencyModel>("Rate to Base", 1.2f) {
+            CrudColumn<CurrencyModel>("Rate to Base", 1.5f) {
                 Text(it.rateToBase.toString())
             },
             CrudColumn<CurrencyModel>("Base Currency", 1.5f) {
                 if (it.isBase) {
                     Text(
-                        "Base Currency",
+                        "Base",
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
                     )
@@ -103,129 +118,25 @@ fun CurrencyEditor(
         onAddClick = { onSetAdding(true) },
         onEditClick = { onSetEditing(it) },
         onDeleteClick = { onAttemptDelete(it) },
-        dialogContent = {
+        selectedItem = editingCurrency,
+        onRowClick = { onSetEditing(it) },
+        inspectorContent =
             if (isAdding || editingCurrency != null) {
-                var code by remember(isAdding, editingCurrency) {
-                    mutableStateOf(editingCurrency?.code ?: "")
+                {
+                    CurrencyInspectorPane(
+                        isAdding = isAdding,
+                        editingCurrency = editingCurrency,
+                        onClose = {
+                            onSetAdding(false)
+                            onSetEditing(null)
+                        },
+                        onSave = onSave,
+                    )
                 }
-                var name by remember(isAdding, editingCurrency) {
-                    mutableStateOf(editingCurrency?.name ?: "")
-                }
-                var symbol by remember(isAdding, editingCurrency) {
-                    mutableStateOf(editingCurrency?.symbol ?: "")
-                }
-                var rateToBaseStr by remember(isAdding, editingCurrency) {
-                    mutableStateOf(editingCurrency?.rateToBase?.toString() ?: "1.0")
-                }
-                var isBase by remember(isAdding, editingCurrency) {
-                    mutableStateOf(editingCurrency?.isBase ?: false)
-                }
-
-                val focusRequester = remember { FocusRequester() }
-                LaunchedEffect(Unit) {
-                    if (isAdding) {
-                        focusRequester.requestFocus()
-                    }
-                }
-
-                AlertDialog(
-                    onDismissRequest = {
-                        onSetAdding(false)
-                        onSetEditing(null)
-                    },
-                    title = { Text(if (isAdding) "Add Currency" else "Edit Currency") },
-                    text = {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-                        ) {
-                            OutlinedTextField(
-                                value = code,
-                                onValueChange = { if (isAdding) code = it.take(3).uppercase() },
-                                label = { Text("Currency Code (e.g. USD)") },
-                                readOnly = !isAdding,
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                            )
-                            OutlinedTextField(
-                                value = name,
-                                onValueChange = { name = it },
-                                label = { Text("Name (e.g. US Dollar)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            OutlinedTextField(
-                                value = symbol,
-                                onValueChange = { symbol = it },
-                                label = { Text("Symbol (e.g. $)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            OutlinedTextField(
-                                value = if (isBase) "1.0" else rateToBaseStr,
-                                onValueChange = { if (!isBase) rateToBaseStr = it },
-                                label = { Text("Rate to Base Currency") },
-                                readOnly = isBase,
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            val isCurrentBase = editingCurrency?.isBase == true
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = !isCurrentBase) {
-                                            isBase = !isBase
-                                            if (isBase) rateToBaseStr = "1.0"
-                                        }
-                                        .padding(vertical = Dimens.paddingExtraSmall),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = isBase,
-                                    onCheckedChange = {
-                                        if (!isCurrentBase) {
-                                            isBase = it
-                                            if (it) rateToBaseStr = "1.0"
-                                        }
-                                    },
-                                    enabled = !isCurrentBase,
-                                )
-                                Text(
-                                    if (isCurrentBase) {
-                                        "Portfolio Base Currency (Designate another currency to change)"
-                                    } else {
-                                        "Set as Portfolio Base Currency"
-                                    },
-                                    modifier = Modifier.padding(start = Dimens.paddingSmall),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                val rate = if (isBase) 1.0 else (rateToBaseStr.toDoubleOrNull() ?: 1.0)
-                                onSave(code, name, symbol.takeIf { it.isNotBlank() }, rate, isBase)
-                            },
-                        ) {
-                            Text("Save")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = {
-                                onSetAdding(false)
-                                onSetEditing(null)
-                            },
-                        ) {
-                            Text("Cancel")
-                        }
-                    },
-                )
-            }
-
+            } else {
+                null
+            },
+        dialogContent = {
             if (deletingCurrency != null) {
                 AlertDialog(
                     onDismissRequest = onCancelDelete,
@@ -252,4 +163,134 @@ fun CurrencyEditor(
             }
         },
     )
+}
+
+@Composable
+private fun CurrencyInspectorPane(
+    isAdding: Boolean,
+    editingCurrency: CurrencyModel?,
+    onClose: () -> Unit,
+    onSave: (code: String, name: String, symbol: String?, rateToBase: Double, isBase: Boolean) -> Unit,
+) {
+    var code by remember(isAdding, editingCurrency) {
+        mutableStateOf(editingCurrency?.code ?: "")
+    }
+    var name by remember(isAdding, editingCurrency) {
+        mutableStateOf(editingCurrency?.name ?: "")
+    }
+    var symbol by remember(isAdding, editingCurrency) {
+        mutableStateOf(editingCurrency?.symbol ?: "")
+    }
+    var rateToBaseStr by remember(isAdding, editingCurrency) {
+        mutableStateOf(editingCurrency?.rateToBase?.toString() ?: "1.0")
+    }
+    var isBase by remember(isAdding, editingCurrency) {
+        mutableStateOf(editingCurrency?.isBase ?: false)
+    }
+
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (isAdding) {
+            focusRequester.requestFocus()
+        }
+    }
+
+    val isCurrentBase = editingCurrency?.isBase == true
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        DesktopInspectorHeader(
+            title = if (isAdding) "Add Currency" else "Edit Currency",
+            subtitle = if (isAdding) "Define a new currency & exchange rate" else "Currency: ${editingCurrency?.code}",
+            onClose = onClose,
+        )
+
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+        ) {
+            DesktopFormField(
+                label = "Currency Code (ISO)",
+                value = code,
+                onValueChange = { if (isAdding) code = it.take(3).uppercase() },
+                placeholder = "e.g. USD, EUR, GBP",
+                readOnly = !isAdding,
+                focusRequester = focusRequester,
+            )
+
+            DesktopFormField(
+                label = "Currency Name",
+                value = name,
+                onValueChange = { name = it },
+                placeholder = "e.g. US Dollar",
+            )
+
+            DesktopFormField(
+                label = "Symbol",
+                value = symbol,
+                onValueChange = { symbol = it },
+                placeholder = "e.g. $, €, £",
+            )
+
+            DesktopFormField(
+                label = "Rate to Base Currency",
+                value = if (isBase) "1.0" else rateToBaseStr,
+                onValueChange = { if (!isBase) rateToBaseStr = it },
+                placeholder = "e.g. 1.25",
+                readOnly = isBase,
+            )
+
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !isCurrentBase) {
+                            isBase = !isBase
+                            if (isBase) rateToBaseStr = "1.0"
+                        }
+                        .padding(vertical = Dimens.paddingExtraSmall),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = isBase,
+                    onCheckedChange = {
+                        if (!isCurrentBase) {
+                            isBase = it
+                            if (it) rateToBaseStr = "1.0"
+                        }
+                    },
+                    enabled = !isCurrentBase,
+                )
+                Column(modifier = Modifier.padding(start = Dimens.paddingSmall)) {
+                    Text(
+                        text =
+                            if (isCurrentBase) {
+                                "Portfolio Base Currency (Designate another currency to change)"
+                            } else {
+                                "Set as Portfolio Base Currency"
+                            },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = "Valuations and totals across the application will convert to this base.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = {
+                val rate = if (isBase) 1.0 else (rateToBaseStr.toDoubleOrNull() ?: 1.0)
+                onSave(code, name, symbol.takeIf { it.isNotBlank() }, rate, isBase)
+            },
+            saveText = if (isAdding) "Add Currency" else "Save Changes",
+            saveEnabled = code.isNotBlank() && name.isNotBlank(),
+        )
+    }
 }

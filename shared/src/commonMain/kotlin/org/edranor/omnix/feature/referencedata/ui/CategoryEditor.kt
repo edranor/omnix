@@ -17,27 +17,37 @@
 
 package org.edranor.omnix.feature.referencedata.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
@@ -45,6 +55,10 @@ import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
+import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -239,17 +253,48 @@ fun CategoryEditor(
         onAddClick = { onSetAdding(true) },
         onEditClick = { onSetEditing(it) },
         onDeleteClick = { onAttemptDelete(it) },
+        selectedItem = editingCategory,
+        onRowClick = { onSetEditing(it) },
         customActions = { category ->
             org.edranor.omnix.ui.components.TooltipIconButton(
                 text = "Manage Schema",
                 onClick = { directSchemaEditCategory = category },
             ) {
-                androidx.compose.material3.Icon(
+                Icon(
                     Icons.Outlined.Code,
                     contentDescription = "Manage Schema",
                 )
             }
         },
+        inspectorContent =
+            if (isAdding || editingCategory != null) {
+                {
+                    CategoryInspectorPane(
+                        isAdding = isAdding,
+                        editingCategory = editingCategory,
+                        catalogs = catalogs,
+                        onClose = {
+                            onSetAdding(false)
+                            onSetEditing(null)
+                        },
+                        onSave = { code, name, schemaDefinition, defaultCatalogId, displayName ->
+                            onSave(
+                                code,
+                                name,
+                                schemaDefinition,
+                                defaultCatalogId,
+                                false,
+                                editingCategory?.inventorySchemaDefinition,
+                                displayName.takeIf { it.isNotBlank() },
+                            )
+                        },
+                        onValidateSchema = onValidateSchema,
+                        onOpenSchema = { cat -> directSchemaEditCategory = cat },
+                    )
+                }
+            } else {
+                null
+            },
         dialogContent = {
             directSchemaEditCategory?.let { cat ->
                 SchemaEditorWrapper(
@@ -262,141 +307,6 @@ fun CategoryEditor(
                         onSetEditing(cat)
                         onSave(cat.code ?: "", cat.name, newSchema, cat.defaultCatalogId, reapply, newInventorySchema, cat.displayName)
                         directSchemaEditCategory = null
-                    },
-                )
-            }
-
-            if (isAdding || editingCategory != null) {
-                var code by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.code ?: "") }
-                var name by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.name ?: "") }
-                var displayName by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.displayName ?: "") }
-                var schemaDefinition by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.schemaDefinition ?: "[]") }
-                var defaultCatalogId by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.defaultCatalogId) }
-                var dropdownExpanded by remember { mutableStateOf(false) }
-                var jsonError by remember { mutableStateOf<String?>(null) }
-
-                val focusRequester = remember { FocusRequester() }
-                androidx.compose.runtime.LaunchedEffect(isAdding, editingCategory) {
-                    focusRequester.requestFocus()
-                }
-
-                val saveAction = {
-                    jsonError = null
-                    if (schemaDefinition.isNotBlank() && schemaDefinition != "[]" && !onValidateSchema(schemaDefinition)) {
-                        jsonError = "Invalid Schema Definition"
-                    } else {
-                        onSave(
-                            code,
-                            name,
-                            schemaDefinition,
-                            defaultCatalogId,
-                            false,
-                            editingCategory?.inventorySchemaDefinition,
-                            displayName.takeIf { it.isNotBlank() },
-                        )
-                    }
-                }
-
-                AlertDialog(
-                    onDismissRequest = {
-                        onSetAdding(false)
-                        onSetEditing(null)
-                    },
-                    title = { Text(if (isAdding) "Add Category" else "Edit Category") },
-                    text = {
-                        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.paddingMedium)) {
-                            OutlinedTextField(
-                                value = code,
-                                onValueChange = { code = it },
-                                label = { Text("Code (e.g. stamps)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            )
-
-                            OutlinedTextField(
-                                value = name,
-                                onValueChange = { name = it },
-                                label = { Text(stringResource(Res.string.name_e_g_stamps)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            )
-
-                            OutlinedTextField(
-                                value = displayName,
-                                onValueChange = { displayName = it },
-                                label = { Text("Display Name (optional)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { saveAction() }),
-                            )
-                            val coroutineScope = rememberCoroutineScope()
-
-                            androidx.compose.material3.ExposedDropdownMenuBox(
-                                expanded = dropdownExpanded,
-                                onExpandedChange = { dropdownExpanded = !dropdownExpanded },
-                            ) {
-                                val c = catalogs.find { it.id == defaultCatalogId }
-                                val selectedCode = if (c != null) "${c.name} (${c.code})" else "None"
-                                OutlinedTextField(
-                                    value = selectedCode,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Default Catalog") },
-                                    trailingIcon = {
-                                        androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(
-                                            expanded = dropdownExpanded,
-                                        )
-                                    },
-                                    colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                    modifier =
-                                        Modifier.fillMaxWidth().menuAnchor(
-                                            type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                        ),
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = dropdownExpanded,
-                                    onDismissRequest = { dropdownExpanded = false },
-                                ) {
-                                    androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text(stringResource(Res.string.none)) },
-                                        onClick = {
-                                            defaultCatalogId = null
-                                            dropdownExpanded = false
-                                        },
-                                    )
-                                    catalogs.forEach { cat ->
-                                        androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("${cat.name} (${cat.code})") },
-                                            onClick = {
-                                                defaultCatalogId = cat.id
-                                                dropdownExpanded = false
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-
-                            jsonError?.let { error ->
-                                Text(
-                                    text = error,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = { saveAction() },
-                        ) { Text(stringResource(Res.string.save)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = {
-                            onSetAdding(false)
-                            onSetEditing(null)
-                        }) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }
@@ -427,4 +337,141 @@ fun CategoryEditor(
             }
         },
     )
+}
+
+@Composable
+private fun CategoryInspectorPane(
+    isAdding: Boolean,
+    editingCategory: CategoryModel?,
+    catalogs: List<PublisherModel>,
+    onClose: () -> Unit,
+    onSave: (
+        code: String,
+        name: String,
+        schemaDefinition: String,
+        defaultCatalogId: String?,
+        displayName: String,
+    ) -> Unit,
+    onValidateSchema: (String) -> Boolean,
+    onOpenSchema: (CategoryModel) -> Unit,
+) {
+    var code by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.code ?: "") }
+    var name by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.name ?: "") }
+    var displayName by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.displayName ?: "") }
+    val schemaDefinition by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.schemaDefinition ?: "[]") }
+    var defaultCatalogId by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.defaultCatalogId) }
+    var dropdownExpanded by remember { mutableStateOf(false) }
+    var jsonError by remember { mutableStateOf<String?>(null) }
+
+    val focusRequester = remember { FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(isAdding, editingCategory) {
+        focusRequester.requestFocus()
+    }
+
+    val saveAction = {
+        jsonError = null
+        if (schemaDefinition.isNotBlank() && schemaDefinition != "[]" && !onValidateSchema(schemaDefinition)) {
+            jsonError = "Invalid Schema Definition"
+        } else {
+            onSave(
+                code,
+                name,
+                schemaDefinition,
+                defaultCatalogId,
+                displayName,
+            )
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        DesktopInspectorHeader(
+            title = if (isAdding) "Add Category" else "Edit Category",
+            subtitle = if (isAdding) "Define a new catalog category" else "Category: ${editingCategory?.name}",
+            onClose = onClose,
+        )
+
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+        ) {
+            DesktopFormField(
+                label = "Code",
+                value = code,
+                onValueChange = { code = it },
+                placeholder = "e.g. stamps",
+                focusRequester = focusRequester,
+            )
+
+            DesktopFormField(
+                label = stringResource(Res.string.name_e_g_stamps),
+                value = name,
+                onValueChange = { name = it },
+                placeholder = "e.g. Stamps",
+            )
+
+            DesktopFormField(
+                label = "Display Name (optional)",
+                value = displayName,
+                onValueChange = { displayName = it },
+                placeholder = "e.g. Postage Stamps",
+            )
+
+            val selectedCatalog = catalogs.find { it.id == defaultCatalogId }
+            val selectedCatalogName = if (selectedCatalog != null) "${selectedCatalog.name} (${selectedCatalog.code})" else "None"
+            DesktopDropdownField(
+                label = "Default Catalog",
+                value = selectedCatalogName,
+                expanded = dropdownExpanded,
+                onExpandedChange = { dropdownExpanded = it },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.none)) },
+                    onClick = {
+                        defaultCatalogId = null
+                        dropdownExpanded = false
+                    },
+                )
+                catalogs.forEach { cat ->
+                    DropdownMenuItem(
+                        text = { Text("${cat.name} (${cat.code})") },
+                        onClick = {
+                            defaultCatalogId = cat.id
+                            dropdownExpanded = false
+                        },
+                    )
+                }
+            }
+
+            if (editingCategory != null) {
+                OutlinedButton(
+                    onClick = { onOpenSchema(editingCategory) },
+                    modifier = Modifier.fillMaxWidth().height(36.dp),
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Icon(Icons.Outlined.Code, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Manage Schema Definition", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+
+            if (jsonError != null) {
+                Text(
+                    text = jsonError ?: "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = saveAction,
+            saveText = if (isAdding) "Add Category" else "Save Changes",
+            saveEnabled = code.isNotBlank() && name.isNotBlank(),
+        )
+    }
 }

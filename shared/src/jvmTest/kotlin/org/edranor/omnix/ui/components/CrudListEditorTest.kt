@@ -91,4 +91,39 @@ class CrudListEditorTest {
         composeTestRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Delete"))[0].performClick()
         assertTrue(deleteClicked)
     }
+
+    @Test
+    fun testCrudListEditor_rendersInspectorPanelWhenActive() {
+        var rowClicked: TestItem? = null
+        val items =
+            listOf(
+                TestItem(1, "Item A"),
+                TestItem(2, "Item B"),
+            )
+        val columns =
+            listOf(
+                CrudColumn<TestItem>("ID", 0.3f) { Text(it.id.toString()) },
+                CrudColumn<TestItem>("Name", 0.7f) { Text(it.name) },
+            )
+
+        composeTestRule.setContent {
+            CrudListEditor(
+                title = "Test List",
+                items = items,
+                columns = columns,
+                selectedItem = items[0],
+                onRowClick = { rowClicked = it },
+                inspectorContent = {
+                    Text("Inspector Panel Active")
+                },
+            )
+        }
+
+        // Verify Inspector is rendered
+        composeTestRule.onNodeWithText("Inspector Panel Active").assertIsDisplayed()
+
+        // Verify row click triggers callback
+        composeTestRule.onNodeWithText("Item B").performClick()
+        assertTrue(rowClicked?.id == 2)
+    }
 }
