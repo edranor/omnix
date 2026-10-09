@@ -1,6 +1,7 @@
 package org.edranor.omnix.feature.catalog.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import omnix.shared.generated.resources.*
@@ -101,14 +104,20 @@ fun ColumnSettingsRow(
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall).bringIntoViewRequester(bringIntoViewRequester),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp)
+                .bringIntoViewRequester(bringIntoViewRequester),
+        shape = RoundedCornerShape(6.dp),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface,
             ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         elevation =
             CardDefaults.cardElevation(
-                defaultElevation = if (isDragging) 8.dp else 1.dp,
+                defaultElevation = if (isDragging) 6.dp else 0.dp,
             ),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -125,18 +134,19 @@ fun ColumnSettingsRow(
                                 }
                             }
                         }
-                        .padding(Dimens.paddingSmall),
-                verticalAlignment = Alignment.Top,
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = Icons.Outlined.DragIndicator,
                     contentDescription = "Drag to reorder",
-                    modifier = dragHandleModifier.padding(top = 2.dp, end = Dimens.paddingSmall),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = dragHandleModifier.padding(end = 6.dp).size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 )
                 Text(
                     text = column.title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
                     color = if (isChecked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
@@ -145,26 +155,32 @@ fun ColumnSettingsRow(
                 TooltipIconButton(
                     text = "Remove Field",
                     onClick = { onColumnToggle(column) },
-                    modifier = Modifier.padding(end = 4.dp).size(32.dp),
+                    modifier = Modifier.padding(end = 2.dp).size(28.dp),
                 ) {
                     Icon(
                         Icons.Outlined.RemoveCircleOutline,
                         contentDescription = "Remove Field",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     )
                 }
-                IconButton(onClick = {
-                    isExpanded = !isExpanded
-                    if (isExpanded) {
-                        coroutineScope.launch {
-                            kotlinx.coroutines.delay(200)
-                            bringIntoViewRequester.bringIntoView()
+                IconButton(
+                    onClick = {
+                        isExpanded = !isExpanded
+                        if (isExpanded) {
+                            coroutineScope.launch {
+                                kotlinx.coroutines.delay(200)
+                                bringIntoViewRequester.bringIntoView()
+                            }
                         }
-                    }
-                }, modifier = Modifier.size(32.dp)) {
+                    },
+                    modifier = Modifier.size(28.dp),
+                ) {
                     Icon(
                         if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                         contentDescription = "Expand",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -175,9 +191,9 @@ fun ColumnSettingsRow(
                 Column(
                     modifier = Modifier.fillMaxWidth().alpha(if (isChecked) 1f else 0.5f),
                 ) {
-                    androidx.compose.material3.HorizontalDivider(
+                    HorizontalDivider(
                         modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                     )
 
                     Column(
@@ -185,10 +201,10 @@ fun ColumnSettingsRow(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(
-                                    start = 48.dp,
-                                    end = Dimens.paddingSmall,
-                                    top = Dimens.paddingSmall,
-                                    bottom = Dimens.paddingMedium,
+                                    start = 12.dp,
+                                    end = 12.dp,
+                                    top = 6.dp,
+                                    bottom = 8.dp,
                                 ),
                     ) {
                         // Label Override Row
@@ -200,7 +216,7 @@ fun ColumnSettingsRow(
                                 text = "Label: ",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(60.dp),
+                                modifier = Modifier.width(52.dp),
                             )
                             androidx.compose.foundation.text.BasicTextField(
                                 value = abbreviation ?: "",
@@ -211,8 +227,8 @@ fun ColumnSettingsRow(
                                     Modifier
                                         .weight(1f)
                                         .background(
-                                            MaterialTheme.colorScheme.surfaceVariant,
-                                            androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                            RoundedCornerShape(4.dp),
                                         )
                                         .padding(horizontal = Dimens.paddingExtraSmall, vertical = 6.dp),
                                 decorationBox = { innerTextField ->
@@ -231,7 +247,7 @@ fun ColumnSettingsRow(
                         }
 
                         if (isCardLayout) {
-                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                            Spacer(modifier = Modifier.height(6.dp))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -240,6 +256,7 @@ fun ColumnSettingsRow(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.clickable { onWrapChange(column, !wrap) },
                                 ) {
                                     Checkbox(
                                         checked = wrap,
@@ -249,12 +266,12 @@ fun ColumnSettingsRow(
                                         text = "Wrap",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.clickable { onWrapChange(column, !wrap) },
                                     )
                                 }
 
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.clickable { onReserveSpaceChange(column, !reserveSpace) },
                                 ) {
                                     Checkbox(
                                         checked = reserveSpace,
@@ -264,7 +281,6 @@ fun ColumnSettingsRow(
                                         text = "Reserve Space",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.clickable { onReserveSpaceChange(column, !reserveSpace) },
                                     )
                                 }
 
@@ -272,18 +288,18 @@ fun ColumnSettingsRow(
                                     TooltipIconButton(
                                         text = stringResource(Res.string.repeat_field_in_body_layout),
                                         onClick = { onToggleRepeatInBody(column) },
-                                        modifier = Modifier.size(32.dp),
+                                        modifier = Modifier.size(28.dp),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.ContentCopy,
                                             contentDescription = "Repeat in body",
-                                            modifier = Modifier.size(20.dp),
+                                            modifier = Modifier.size(18.dp),
                                             tint =
                                                 if (isRepeatedInBody) {
                                                     MaterialTheme.colorScheme.primary
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                                        alpha = 0.3f,
+                                                        alpha = 0.35f,
                                                     )
                                                 },
                                         )
@@ -293,7 +309,7 @@ fun ColumnSettingsRow(
                         }
 
                         if (showAdvancedSettings) {
-                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                            Spacer(modifier = Modifier.height(6.dp))
 
                             // Alignment and Body Repeat Row
                             Row(
@@ -306,30 +322,30 @@ fun ColumnSettingsRow(
                                         text = "Align: ",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.width(60.dp),
+                                        modifier = Modifier.width(52.dp),
                                     )
-                                    IconButton(onClick = { onColumnAlignmentToggle(column) }, modifier = Modifier.size(32.dp)) {
+                                    IconButton(onClick = { onColumnAlignmentToggle(column) }, modifier = Modifier.size(28.dp)) {
                                         when (align) {
                                             ColumnAlignment.Center ->
                                                 Icon(
                                                     Icons.Outlined.FormatAlignCenter,
                                                     "Center",
                                                     tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(20.dp),
+                                                    modifier = Modifier.size(18.dp),
                                                 )
                                             ColumnAlignment.Right ->
                                                 Icon(
                                                     Icons.AutoMirrored.Filled.FormatAlignRight,
                                                     "Right",
                                                     tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(20.dp),
+                                                    modifier = Modifier.size(18.dp),
                                                 )
                                             else ->
                                                 Icon(
                                                     Icons.AutoMirrored.Filled.FormatAlignLeft,
                                                     "Left",
                                                     tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(20.dp),
+                                                    modifier = Modifier.size(18.dp),
                                                 )
                                         }
                                     }
@@ -339,18 +355,18 @@ fun ColumnSettingsRow(
                                     TooltipIconButton(
                                         text = stringResource(Res.string.repeat_field_in_body_layout),
                                         onClick = { onToggleRepeatInBody(column) },
-                                        modifier = Modifier.size(32.dp),
+                                        modifier = Modifier.size(28.dp),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.ContentCopy,
                                             contentDescription = "Repeat in body",
-                                            modifier = Modifier.size(20.dp),
+                                            modifier = Modifier.size(18.dp),
                                             tint =
                                                 if (isRepeatedInBody) {
                                                     MaterialTheme.colorScheme.primary
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                                        alpha = 0.3f,
+                                                        alpha = 0.35f,
                                                     )
                                                 },
                                         )
@@ -358,7 +374,7 @@ fun ColumnSettingsRow(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                            Spacer(modifier = Modifier.height(4.dp))
 
                             // Width Row
                             Row(
@@ -369,7 +385,7 @@ fun ColumnSettingsRow(
                                     text = "Width: ",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.width(60.dp),
+                                    modifier = Modifier.width(52.dp),
                                 )
                                 androidx.compose.material3.Slider(
                                     value = weight,

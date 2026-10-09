@@ -4,18 +4,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
+import org.edranor.omnix.ui.components.table.LayoutMode
 
 /**
  * Top header action bar for the column settings panel.
@@ -26,6 +33,7 @@ import org.edranor.omnix.ui.components.TooltipIconButton
  * @param onResetToBlueprint Callback to reset layout to the blueprint.
  * @param onToggleSide Callback to dock the panel to the opposite side.
  * @param modifier The layout modifier.
+ * @param layoutMode The current layout mode.
  */
 @Composable
 fun ColumnSettingsPanelHeader(
@@ -35,30 +43,52 @@ fun ColumnSettingsPanelHeader(
     onResetToBlueprint: () -> Unit,
     onToggleSide: () -> Unit,
     modifier: Modifier = Modifier,
+    layoutMode: LayoutMode = LayoutMode.TABLE,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+        modifier = modifier.fillMaxWidth().padding(bottom = Dimens.spacingSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (panelOnLeft) {
-            TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
-                Icon(imageVector = Icons.Outlined.ChevronLeft, contentDescription = "Collapse Panel")
-            }
-        }
+        Icon(
+            imageVector = Icons.Outlined.Tune,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(end = 8.dp).size(20.dp),
+        )
+        Text(
+            text = "Layout Settings",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         Spacer(modifier = Modifier.weight(1f))
         TooltipIconButton(text = "Open Custom Fields Editor", onClick = onOpenSchemaEditor) {
-            Icon(imageVector = Icons.Outlined.Code, contentDescription = "Open Custom Fields Editor")
+            Icon(
+                imageVector = Icons.Outlined.Code,
+                contentDescription = "Open Custom Fields Editor",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         TooltipIconButton(text = "Reset to Blueprint", onClick = onResetToBlueprint) {
-            Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Reset to Blueprint")
+            Icon(
+                imageVector = Icons.Outlined.Refresh,
+                contentDescription = "Reset to Blueprint",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         TooltipIconButton(text = "Switch Sides", onClick = onToggleSide) {
-            Icon(imageVector = Icons.Outlined.SwapHoriz, contentDescription = "Switch Sides")
+            Icon(
+                imageVector = Icons.Outlined.SwapHoriz,
+                contentDescription = "Switch Sides",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        if (!panelOnLeft) {
-            TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
-                Icon(imageVector = Icons.Outlined.ChevronRight, contentDescription = "Collapse Panel")
-            }
+        TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
+            Icon(
+                imageVector = if (panelOnLeft) Icons.Outlined.ChevronLeft else Icons.Outlined.ChevronRight,
+                contentDescription = "Collapse Panel",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

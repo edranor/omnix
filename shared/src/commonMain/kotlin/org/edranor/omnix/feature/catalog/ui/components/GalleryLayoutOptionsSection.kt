@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.ui.ColumnSettingsEvents
 import org.edranor.omnix.feature.catalog.ui.ColumnSettingsState
 import org.edranor.omnix.theme.Dimens
@@ -45,32 +47,41 @@ fun GalleryLayoutOptionsSection(
     var slidersExpanded by remember { mutableStateOf(true) }
 
     Column(modifier = modifier) {
-        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            modifier = Modifier.padding(vertical = Dimens.spacingSmall),
+        )
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .clickable { slidersExpanded = !slidersExpanded }
-                    .padding(vertical = Dimens.paddingSmall),
+                    .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Gallery Layout Options", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Gallery Layout Options",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             Icon(
                 imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 contentDescription = if (slidersExpanded) "Collapse" else "Expand",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
         AnimatedVisibility(visible = slidersExpanded) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
                 ImageBackgroundDropdown(
                     currentValue = state.galleryImageBackground,
                     onValueChange = events.onGalleryImageBackgroundChange,
                 )
-                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
                 GalleryCaptionSelector(
                     label = "Primary Caption",
@@ -79,7 +90,7 @@ fun GalleryLayoutOptionsSection(
                     onFieldIdChange = events.onGalleryCaptionFieldIdChange,
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
                 GalleryCaptionSelector(
                     label = "Secondary Caption",
@@ -88,7 +99,7 @@ fun GalleryLayoutOptionsSection(
                     onFieldIdChange = events.onGalleryCaptionFieldIdChange2,
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
                 GalleryCaptionSelector(
                     label = "Tertiary Caption",
@@ -97,9 +108,9 @@ fun GalleryLayoutOptionsSection(
                     onFieldIdChange = events.onGalleryCaptionFieldIdChange3,
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+                Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
-                Text("Item Size: ${state.galleryItemSize.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                Text("Item Size: ${state.galleryItemSize.toInt()} dp", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.galleryItemSize,
                     onValueChange = events.onGalleryItemSizeChange,
@@ -107,7 +118,7 @@ fun GalleryLayoutOptionsSection(
                     modifier = Modifier.height(Dimens.sliderHeight),
                 )
 
-                Text("Row Spacing: ${state.galleryRowSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                Text("Row Spacing: ${state.galleryRowSpacing.toInt()} dp", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.galleryRowSpacing,
                     onValueChange = events.onGalleryRowSpacingChange,
@@ -115,7 +126,7 @@ fun GalleryLayoutOptionsSection(
                     modifier = Modifier.height(Dimens.sliderHeight),
                 )
 
-                Text("Column Spacing: ${state.galleryColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                Text("Column Spacing: ${state.galleryColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.galleryColumnSpacing,
                     onValueChange = events.onGalleryColumnSpacingChange,
@@ -133,7 +144,7 @@ fun GalleryLayoutOptionsSection(
                             )
                         },
                 ) {
-                    Text("Break Rows on Shape Change", style = MaterialTheme.typography.bodyMedium)
+                    Text("Break Rows on Shape Change", style = MaterialTheme.typography.bodySmall)
                     Checkbox(
                         checked = state.galleryBreakRowOnShapeChange,
                         onCheckedChange = { events.onGalleryBreakRowOnShapeChange(it) },
@@ -141,6 +152,9 @@ fun GalleryLayoutOptionsSection(
                 }
             }
         }
-        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            modifier = Modifier.padding(vertical = Dimens.spacingSmall),
+        )
     }
 }

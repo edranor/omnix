@@ -21,12 +21,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.ui.components.CardLayoutOptionsSection
 import org.edranor.omnix.feature.catalog.ui.components.ColumnSettingsFieldsSection
@@ -221,11 +221,23 @@ fun ColumnSettingsPanel(
     state: ColumnSettingsState,
     events: ColumnSettingsEvents,
 ) {
-    Card(
-        modifier = Modifier.width(Dimens.settingsPanelWidth).fillMaxHeight(),
-        elevation = CardDefaults.cardElevation(defaultElevation = Dimens.settingsPanelElevation),
-        shape = RoundedCornerShape(0.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background),
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    Surface(
+        modifier =
+            Modifier
+                .width(Dimens.settingsPanelWidth)
+                .fillMaxHeight()
+                .drawBehind {
+                    val strokeWidth = 1.dp.toPx()
+                    val x = if (state.panelOnLeft) size.width - strokeWidth / 2 else strokeWidth / 2
+                    drawLine(
+                        color = borderColor,
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
+                        strokeWidth = strokeWidth,
+                    )
+                },
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
             ColumnSettingsPanelHeader(
@@ -234,6 +246,7 @@ fun ColumnSettingsPanel(
                 onOpenSchemaEditor = events.onOpenSchemaEditor,
                 onResetToBlueprint = events.onResetToBlueprint,
                 onToggleSide = events.onToggleSide,
+                layoutMode = state.layoutMode,
             )
 
             when (state.layoutMode) {

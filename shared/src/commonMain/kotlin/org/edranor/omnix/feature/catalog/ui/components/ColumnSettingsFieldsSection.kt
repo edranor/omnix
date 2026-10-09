@@ -30,12 +30,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.Res
 import omnix.shared.generated.resources.visible_fields
 import org.edranor.omnix.feature.catalog.ui.ColumnSettingsEvents
 import org.edranor.omnix.feature.catalog.ui.ColumnSettingsState
-import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.table.LayoutMode
 import org.edranor.omnix.ui.components.table.TableColumn
@@ -73,159 +73,170 @@ fun ColumnSettingsFieldsSection(
     var fieldsExpanded by remember { mutableStateOf(true) }
 
     Column(modifier = modifier) {
-        if (state.layoutMode == LayoutMode.CARD) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { fieldsExpanded = !fieldsExpanded }
-                        .padding(vertical = Dimens.paddingSmall),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier =
+                    if (state.layoutMode == LayoutMode.CARD) {
+                        Modifier.clickable { fieldsExpanded = !fieldsExpanded }
+                    } else {
+                        Modifier
+                    },
             ) {
-                Text(stringResource(Res.string.visible_fields), style = MaterialTheme.typography.titleSmall)
-                Icon(
-                    imageVector = if (fieldsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = if (fieldsExpanded) "Collapse" else "Expand",
+                Text(
+                    text = stringResource(Res.string.visible_fields),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
+                if (state.layoutMode == LayoutMode.CARD) {
+                    Icon(
+                        imageVector = if (fieldsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = if (fieldsExpanded) "Collapse" else "Expand",
+                        modifier = Modifier.padding(start = 4.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-        } else {
-            fieldsExpanded = true
+
+            Box {
+                var addMenuExpanded by remember { mutableStateOf(false) }
+                TooltipIconButton(text = "Add Field", onClick = { addMenuExpanded = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = "Add Field",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = addMenuExpanded,
+                    onDismissRequest = { addMenuExpanded = false },
+                    modifier = Modifier.heightIn(max = 400.dp),
+                ) {
+                    val addableColumnsList =
+                        state.availableColumns.filter {
+                            !state.visibleColumns.contains(it)
+                        }.sortedBy { it.title.lowercase() }
+                    if (addableColumnsList.isEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text("No more fields to add") },
+                            onClick = { addMenuExpanded = false },
+                        )
+                    } else {
+                        addableColumnsList.forEach { col ->
+                            DropdownMenuItem(
+                                text = { Text("  + ${col.title}") },
+                                onClick = {
+                                    events.onToggle(col)
+                                    addMenuExpanded = false
+                                },
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    DropdownMenuItem(
+                        text = { Text("  + Spacer") },
+                        onClick = {
+                            events.onAddSpacer()
+                            addMenuExpanded = false
+                        },
+                    )
+                }
+            }
         }
 
         AnimatedVisibility(
             visible = fieldsExpanded,
             modifier = Modifier.weight(1f),
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    Box {
-                        var addMenuExpanded by remember { mutableStateOf(false) }
-                        TooltipIconButton(text = "Add Field", onClick = { addMenuExpanded = true }) {
-                            Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Field")
-                        }
+            val displayColumns = state.visibleColumns
 
-                        DropdownMenu(
-                            expanded = addMenuExpanded,
-                            onDismissRequest = { addMenuExpanded = false },
-                            modifier = Modifier.heightIn(max = 400.dp),
-                        ) {
-                            val addableColumnsList =
-                                state.availableColumns.filter {
-                                    !state.visibleColumns.contains(it)
-                                }.sortedBy { it.title.lowercase() }
-                            if (addableColumnsList.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text("No more fields to add") },
-                                    onClick = { addMenuExpanded = false },
-                                )
+            LazyColumn(
+                state = lazyListState,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                itemsIndexed(displayColumns, key = { _, col -> col.id }) { _, column ->
+                    ReorderableItem(reorderableState, key = column.id) { isDragging ->
+                        val isChecked = state.visibleColumns.contains(column)
+
+                        val titleEligibleColumns =
+                            if (state.layoutMode == LayoutMode.TABLE) {
+                                state.visibleColumns.filter { it.internalName != "variant" }
                             } else {
-                                addableColumnsList.forEach { col ->
-                                    DropdownMenuItem(
-                                        text = { Text("  + ${col.title}") },
-                                        onClick = {
-                                            events.onToggle(col)
-                                            addMenuExpanded = false
-                                        },
-                                    )
+                                state.visibleColumns.filter {
+                                    it.internalName != "variant" && it.internalName != "image"
                                 }
                             }
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("  + Spacer") },
-                                onClick = {
-                                    events.onAddSpacer()
-                                    addMenuExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
+                        val titleEligibleIndex = titleEligibleColumns.indexOf(column)
 
-                val displayColumns = state.visibleColumns
-
-                LazyColumn(
-                    state = lazyListState,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    itemsIndexed(displayColumns, key = { _, col -> col.id }) { _, column ->
-                        ReorderableItem(reorderableState, key = column.id) { isDragging ->
-                            val isChecked = state.visibleColumns.contains(column)
-
-                            val titleEligibleColumns =
+                        val isTitleField =
+                            if (titleEligibleIndex >= 0) {
                                 if (state.layoutMode == LayoutMode.TABLE) {
-                                    state.visibleColumns.filter { it.internalName != "variant" }
+                                    titleEligibleIndex < state.tableTitleFieldCount
                                 } else {
-                                    state.visibleColumns.filter {
-                                        it.internalName != "variant" && it.internalName != "image"
-                                    }
+                                    titleEligibleIndex < state.cardTitleFieldCount
                                 }
-                            val titleEligibleIndex = titleEligibleColumns.indexOf(column)
+                            } else {
+                                false
+                            }
+                        val isRepeatedInBody =
+                            if (state.layoutMode == LayoutMode.TABLE) {
+                                state.tableRepeatedTitleColumnIds.contains(column.id)
+                            } else {
+                                state.cardRepeatedTitleColumnIds.contains(column.id)
+                            }
 
-                            val isTitleField =
-                                if (titleEligibleIndex >= 0) {
-                                    if (state.layoutMode == LayoutMode.TABLE) {
-                                        titleEligibleIndex < state.tableTitleFieldCount
-                                    } else {
-                                        titleEligibleIndex < state.cardTitleFieldCount
-                                    }
-                                } else {
-                                    false
-                                }
-                            val isRepeatedInBody =
+                        val weight = state.columnWeights[column.id] ?: column.weight
+                        val align = state.columnAlignments[column.id] ?: column.alignment
+                        val abbreviation = state.columnAbbreviations[column.id]
+                        val mapping = (column as? TableColumn.CoreDetail)?.coreMapping ?: column.internalName
+                        val wrap =
+                            state.columnWraps[column.id]
+                                ?: state.columnWraps[column.internalName]
+                                ?: mapping?.let { state.columnWraps[it] }
+                                ?: column.wrap
+                        val reserveSpace =
+                            state.columnReserveSpaces[column.id]
+                                ?: state.columnReserveSpaces[column.internalName]
+                                ?: mapping?.let { state.columnReserveSpaces[it] }
+                                ?: column.reserveSpace
+
+                        ColumnSettingsRow(
+                            column = column,
+                            isChecked = isChecked,
+                            isTitleField = isTitleField,
+                            isRepeatedInBody = isRepeatedInBody,
+                            weight = weight,
+                            align = align,
+                            abbreviation = abbreviation,
+                            wrap = wrap,
+                            reserveSpace = reserveSpace,
+                            isCardLayout = state.layoutMode == LayoutMode.CARD,
+                            isDragging = isDragging,
+                            showAdvancedSettings = state.layoutMode == LayoutMode.TABLE,
+                            dragHandleModifier = Modifier.draggableHandle(),
+                            onColumnToggle = events.onToggle,
+                            onToggleRepeatInBody = { col ->
                                 if (state.layoutMode == LayoutMode.TABLE) {
-                                    state.tableRepeatedTitleColumnIds.contains(column.id)
+                                    events.onToggleTableRepeatTitleColumn(col)
                                 } else {
-                                    state.cardRepeatedTitleColumnIds.contains(column.id)
+                                    events.onToggleCardRepeatTitleColumn(col)
                                 }
-
-                            val weight = state.columnWeights[column.id] ?: column.weight
-                            val align = state.columnAlignments[column.id] ?: column.alignment
-                            val abbreviation = state.columnAbbreviations[column.id]
-                            val mapping = (column as? TableColumn.CoreDetail)?.coreMapping ?: column.internalName
-                            val wrap =
-                                state.columnWraps[column.id]
-                                    ?: state.columnWraps[column.internalName]
-                                    ?: mapping?.let { state.columnWraps[it] }
-                                    ?: column.wrap
-                            val reserveSpace =
-                                state.columnReserveSpaces[column.id]
-                                    ?: state.columnReserveSpaces[column.internalName]
-                                    ?: mapping?.let { state.columnReserveSpaces[it] }
-                                    ?: column.reserveSpace
-
-                            ColumnSettingsRow(
-                                column = column,
-                                isChecked = isChecked,
-                                isTitleField = isTitleField,
-                                isRepeatedInBody = isRepeatedInBody,
-                                weight = weight,
-                                align = align,
-                                abbreviation = abbreviation,
-                                wrap = wrap,
-                                reserveSpace = reserveSpace,
-                                isCardLayout = state.layoutMode == LayoutMode.CARD,
-                                isDragging = isDragging,
-                                showAdvancedSettings = state.layoutMode == LayoutMode.TABLE,
-                                dragHandleModifier = Modifier.draggableHandle(),
-                                onColumnToggle = events.onToggle,
-                                onToggleRepeatInBody = { col ->
-                                    if (state.layoutMode == LayoutMode.TABLE) {
-                                        events.onToggleTableRepeatTitleColumn(col)
-                                    } else {
-                                        events.onToggleCardRepeatTitleColumn(col)
-                                    }
-                                },
-                                onColumnWeightChange = events.onWeightChange,
-                                onColumnAlignmentToggle = events.onAlignmentToggle,
-                                onAbbreviationChange = events.onAbbreviationChange,
-                                onWrapChange = events.onWrapChange,
-                                onReserveSpaceChange = events.onReserveSpaceChange,
-                            )
-                        }
+                            },
+                            onColumnWeightChange = events.onWeightChange,
+                            onColumnAlignmentToggle = events.onAlignmentToggle,
+                            onAbbreviationChange = events.onAbbreviationChange,
+                            onWrapChange = events.onWrapChange,
+                            onReserveSpaceChange = events.onReserveSpaceChange,
+                        )
                     }
                 }
             }

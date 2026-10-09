@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.ui.ColumnSettingsEvents
 import org.edranor.omnix.feature.catalog.ui.ColumnSettingsState
 import org.edranor.omnix.theme.Dimens
@@ -45,26 +47,35 @@ fun CardLayoutOptionsSection(
     var slidersExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = modifier) {
-        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            modifier = Modifier.padding(vertical = Dimens.spacingSmall),
+        )
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .clickable { slidersExpanded = !slidersExpanded }
-                    .padding(vertical = Dimens.paddingSmall),
+                    .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Card Layout Options", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Card Layout Options",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             Icon(
                 imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 contentDescription = if (slidersExpanded) "Collapse" else "Expand",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
         AnimatedVisibility(visible = slidersExpanded) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text("Title Fields (top N): ${state.cardTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
+                Text("Title Fields (top N): ${state.cardTitleFieldCount}", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.cardTitleFieldCount.toFloat(),
                     onValueChange = { events.onCardTitleFieldCountChange(it.toInt()) },
@@ -73,9 +84,9 @@ fun CardLayoutOptionsSection(
                     modifier = Modifier.height(Dimens.sliderHeight),
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+                Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
-                Text("Title Font Size: ${state.cardTitleFontSize.toInt()} sp", style = MaterialTheme.typography.bodyMedium)
+                Text("Title Font Size: ${state.cardTitleFontSize.toInt()} sp", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.cardTitleFontSize,
                     onValueChange = events.onCardTitleFontSizeChange,
@@ -83,9 +94,9 @@ fun CardLayoutOptionsSection(
                     modifier = Modifier.height(Dimens.sliderHeight),
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+                Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
-                Text("Title Spacing: ${state.cardTitleSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                Text("Title Spacing: ${state.cardTitleSpacing.toInt()} dp", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.cardTitleSpacing,
                     onValueChange = events.onCardTitleSpacingChange,
@@ -93,9 +104,9 @@ fun CardLayoutOptionsSection(
                     modifier = Modifier.height(Dimens.sliderHeight),
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+                Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
-                Text("Max Wrap Height: ${state.cardMaxHeight.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                Text("Max Wrap Height: ${state.cardMaxHeight.toInt()} dp", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.cardMaxHeight,
                     onValueChange = events.onCardMaxHeightChange,
@@ -103,9 +114,9 @@ fun CardLayoutOptionsSection(
                     modifier = Modifier.height(Dimens.sliderHeight),
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+                Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
-                Text("Column Spacing: ${state.cardColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                Text("Column Spacing: ${state.cardColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.cardColumnSpacing,
                     onValueChange = events.onCardColumnSpacingChange,
@@ -113,9 +124,9 @@ fun CardLayoutOptionsSection(
                     modifier = Modifier.height(Dimens.sliderHeight),
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+                Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
-                Text("Column Width: ${state.cardColumnWidth.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                Text("Column Width: ${state.cardColumnWidth.toInt()} dp", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.cardColumnWidth,
                     onValueChange = events.onCardColumnWidthChange,
@@ -123,9 +134,9 @@ fun CardLayoutOptionsSection(
                     modifier = Modifier.height(Dimens.sliderHeight),
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+                Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
-                Text("Label Width: ${state.cardLabelWidth.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                Text("Label Width: ${state.cardLabelWidth.toInt()} dp", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.cardLabelWidth,
                     onValueChange = events.onCardLabelWidthChange,
@@ -133,12 +144,14 @@ fun CardLayoutOptionsSection(
                     modifier = Modifier.height(Dimens.sliderHeight),
                 )
 
+                Spacer(modifier = Modifier.height(4.dp))
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth().clickable { events.onToggleCardShowImages() },
                 ) {
-                    Text("Show Images", style = MaterialTheme.typography.bodyMedium)
+                    Text("Show Images", style = MaterialTheme.typography.bodySmall)
                     Checkbox(
                         checked = state.cardShowImages,
                         onCheckedChange = { events.onToggleCardShowImages() },
@@ -146,15 +159,15 @@ fun CardLayoutOptionsSection(
                 }
 
                 if (state.cardShowImages) {
-                    Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                    Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
                     ImageBackgroundDropdown(
                         currentValue = state.cardImageBackground,
                         onValueChange = events.onCardImageBackgroundChange,
                     )
-                    Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                    Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
-                    Text("Image Spacing: ${state.cardImageSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                    Text("Image Spacing: ${state.cardImageSpacing.toInt()} dp", style = MaterialTheme.typography.bodySmall)
                     Slider(
                         value = state.cardImageSpacing,
                         onValueChange = events.onCardImageSpacingChange,
@@ -162,9 +175,9 @@ fun CardLayoutOptionsSection(
                         modifier = Modifier.height(Dimens.sliderHeight),
                     )
 
-                    Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                    Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
-                    Text("Image Size: ${state.cardImageSize.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                    Text("Image Size: ${state.cardImageSize.toInt()} dp", style = MaterialTheme.typography.bodySmall)
                     Slider(
                         value = state.cardImageSize,
                         onValueChange = events.onCardImageSizeChange,
@@ -174,6 +187,9 @@ fun CardLayoutOptionsSection(
                 }
             }
         }
-        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            modifier = Modifier.padding(vertical = Dimens.spacingSmall),
+        )
     }
 }

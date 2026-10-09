@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.ui.ColumnSettingsEvents
 import org.edranor.omnix.feature.catalog.ui.ColumnSettingsState
 import org.edranor.omnix.theme.Dimens
@@ -44,34 +46,43 @@ fun TableLayoutOptionsSection(
     var slidersExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = modifier) {
-        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            modifier = Modifier.padding(vertical = Dimens.spacingSmall),
+        )
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .clickable { slidersExpanded = !slidersExpanded }
-                    .padding(vertical = Dimens.paddingSmall),
+                    .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Table Layout Options", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Table Layout Options",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             Icon(
                 imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 contentDescription = if (slidersExpanded) "Collapse" else "Expand",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
         AnimatedVisibility(visible = slidersExpanded) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
                 ImageBackgroundDropdown(
                     currentValue = state.tableImageBackground,
                     onValueChange = events.onTableImageBackgroundChange,
                 )
-                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
-                Text("Title Fields (top N): ${state.tableTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
+                Text("Title Fields (top N): ${state.tableTitleFieldCount}", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.tableTitleFieldCount.toFloat(),
                     onValueChange = { events.onTableTitleFieldCountChange(it.toInt()) },
@@ -80,9 +91,9 @@ fun TableLayoutOptionsSection(
                     modifier = Modifier.height(Dimens.sliderHeight),
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+                Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
-                Text("Column Spacing: ${state.tableColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                Text("Column Spacing: ${state.tableColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = state.tableColumnSpacing,
                     onValueChange = events.onTableColumnSpacingChange,
@@ -90,9 +101,12 @@ fun TableLayoutOptionsSection(
                     modifier = Modifier.height(Dimens.sliderHeight),
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                Spacer(modifier = Modifier.height(Dimens.spacingSmall))
             }
         }
-        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            modifier = Modifier.padding(vertical = Dimens.spacingSmall),
+        )
     }
 }
