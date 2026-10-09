@@ -9,8 +9,10 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.SortByAlpha
@@ -253,10 +255,12 @@ fun SchemaEditorView(
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Surface(
-            modifier = Modifier.width(600.dp).fillMaxHeight(0.9f),
-            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.width(620.dp).fillMaxHeight(0.9f),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            shadowElevation = 8.dp,
+            tonalElevation = 0.dp,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 val activeSaveBlueprint =
@@ -281,6 +285,8 @@ fun SchemaEditorView(
 
                 TabRow(
                     selectedTabIndex = activeTab.ordinal,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Tab(

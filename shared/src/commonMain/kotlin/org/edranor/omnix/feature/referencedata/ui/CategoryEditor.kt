@@ -996,30 +996,7 @@ private fun CategoryDetailView(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(36.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(
-                        onClick = onBack,
-                        shape = RoundedCornerShape(8.dp),
-                    ) {
-                        Text("Cancel")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = saveAction,
-                        enabled = isSaveEnabled,
-                        shape = RoundedCornerShape(8.dp),
-                    ) {
-                        Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isAdding) "Create Category" else "Save Changes")
-                    }
-                }
+                Spacer(modifier = Modifier.height(24.dp))
             }
         }
     }

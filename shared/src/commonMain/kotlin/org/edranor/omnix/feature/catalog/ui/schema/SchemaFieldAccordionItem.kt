@@ -11,8 +11,10 @@ package org.edranor.omnix.feature.catalog.ui.schema
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Visibility
@@ -51,9 +53,10 @@ fun SchemaFieldAccordionItem(
 
     Surface(
         modifier = modifier.fillMaxWidth().let { if (field.ignored) it.alpha(0.5f) else it },
-        tonalElevation = if (isExpanded) 4.dp else 1.dp,
-        shadowElevation = if (isExpanded) 4.dp else 1.dp,
-        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isExpanded) 0.8f else 0.4f)),
+        shadowElevation = if (isExpanded) 2.dp else 0.dp,
+        shape = RoundedCornerShape(8.dp),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Accordion Header
@@ -86,13 +89,14 @@ fun SchemaFieldAccordionItem(
 
                 // Type Badge
                 Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(4.dp),
                     modifier = Modifier.padding(end = 8.dp),
                 ) {
                     Text(
                         field.type.name,
                         style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
