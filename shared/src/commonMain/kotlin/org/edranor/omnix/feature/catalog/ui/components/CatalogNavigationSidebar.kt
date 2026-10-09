@@ -460,18 +460,31 @@ fun CatalogNavigationSidebar(
 }
 
 /**
+ * Checks whether the country itself (name, display name, or code) matches the filter string.
+ */
+internal fun matchesCatalogCountrySelf(
+    country: CountryModel,
+    filter: String,
+): Boolean {
+    val trimmed = filter.trim()
+    if (trimmed.isBlank()) return true
+    return country.name.contains(trimmed, ignoreCase = true) ||
+        (country.displayName?.contains(trimmed, ignoreCase = true) == true) ||
+        (country.code?.contains(trimmed, ignoreCase = true) == true)
+}
+
+/**
  * Checks whether a country or any of its sections match the filter string.
  */
-private fun matchesCatalogCountry(
+internal fun matchesCatalogCountry(
     country: CountryModel,
     filter: String,
     allSections: List<CatalogSectionModel>,
     countrySectionCounts: Map<String, Long> = emptyMap(),
 ): Boolean {
-    if (filter.isBlank()) return true
-    if (country.name.contains(filter, ignoreCase = true)) return true
-    if (country.displayName?.contains(filter, ignoreCase = true) == true) return true
-    if (country.code?.contains(filter, ignoreCase = true) == true) return true
+    val trimmed = filter.trim()
+    if (trimmed.isBlank()) return true
+    if (matchesCatalogCountrySelf(country, trimmed)) return true
     val cSections = allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
     return cSections.any { sec ->
         val count = countrySectionCounts[sec.id] ?: 0L
@@ -480,7 +493,7 @@ private fun matchesCatalogCountry(
         } else {
             val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
             val years = formatSectionYears(sec)
-            title.contains(filter, ignoreCase = true) || years.contains(filter, ignoreCase = true)
+            title.contains(trimmed, ignoreCase = true) || years.contains(trimmed, ignoreCase = true)
         }
     }
 }
@@ -488,7 +501,7 @@ private fun matchesCatalogCountry(
 /**
  * Hierarchy node representing a parent catalog section and its nested sub-sections.
  */
-private data class SectionHierarchyNode(
+internal data class SectionHierarchyNode(
     val section: CatalogSectionModel,
     val children: List<CatalogSectionModel>,
     val totalCount: Long,
@@ -497,13 +510,39 @@ private data class SectionHierarchyNode(
 /**
  * Checks whether a catalog section matches the filter query.
  */
-private fun matchesCatalogSection(
+internal fun matchesCatalogSection(
     sec: CatalogSectionModel,
     filterQuery: String,
 ): Boolean {
+    val trimmed = filterQuery.trim()
+    if (trimmed.isBlank()) return true
     val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
     val years = formatSectionYears(sec)
-    return title.contains(filterQuery, ignoreCase = true) || years.contains(filterQuery, ignoreCase = true)
+    return title.contains(trimmed, ignoreCase = true) || years.contains(trimmed, ignoreCase = true)
+}
+
+/**
+ * Filters section hierarchy nodes. If the country itself matched the query (e.g. searching "Great Britain"),
+ * all sections under that country are preserved. Otherwise, filters to matching sections.
+ */
+internal fun filterCatalogSectionNodes(
+    sectionNodes: List<SectionHierarchyNode>,
+    filterQuery: String,
+    countryMatchesSelf: Boolean,
+): List<SectionHierarchyNode> {
+    val trimmed = filterQuery.trim()
+    if (trimmed.isBlank() || countryMatchesSelf) return sectionNodes
+    return sectionNodes.mapNotNull { node ->
+        val rootMatches = matchesCatalogSection(node.section, trimmed)
+        val matchingChildren = node.children.filter { matchesCatalogSection(it, trimmed) }
+        if (rootMatches || matchingChildren.isNotEmpty()) {
+            node.copy(
+                children = if (rootMatches) node.children else matchingChildren,
+            )
+        } else {
+            null
+        }
+    }
 }
 
 /**
@@ -524,7 +563,9 @@ private fun CatalogCountryTreeBranch(
     indentLevel: Int,
     filterQuery: String,
 ) {
-    val isSearching = filterQuery.isNotBlank()
+    val trimmedFilter = filterQuery.trim()
+    val isSearching = trimmedFilter.isNotBlank()
+    val countryMatches = matchesCatalogCountrySelf(country, trimmedFilter)
     val isCountrySelected = selectedCountryId == country.id && selectedSectionId == null
     val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -574,22 +615,8 @@ private fun CatalogCountryTreeBranch(
         }
 
     val visibleNodes =
-        remember(sectionNodes, filterQuery) {
-            if (!isSearching) {
-                sectionNodes
-            } else {
-                sectionNodes.mapNotNull { node ->
-                    val rootMatches = matchesCatalogSection(node.section, filterQuery)
-                    val matchingChildren = node.children.filter { matchesCatalogSection(it, filterQuery) }
-                    if (rootMatches || matchingChildren.isNotEmpty()) {
-                        node.copy(
-                            children = if (rootMatches) node.children else matchingChildren,
-                        )
-                    } else {
-                        null
-                    }
-                }
-            }
+        remember(sectionNodes, trimmedFilter, countryMatches) {
+            filterCatalogSectionNodes(sectionNodes, trimmedFilter, countryMatches)
         }
 
     val hasChildren = visibleNodes.isNotEmpty()
