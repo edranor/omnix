@@ -262,7 +262,8 @@ fun CreateEditSectionInspectorPane(
 
     Column(modifier = modifier.fillMaxSize()) {
         DesktopInspectorHeader(
-            title = if (initialSection == null) "New Section" else "Edit Section",
+            parentTitle = "Sections",
+            title = if (initialSection == null) "New Section" else initialSection.name,
             subtitle = "Category: $effectiveCategoryName",
             onClose = onDismissRequest,
         )

@@ -112,7 +112,7 @@ fun CurrencyEditor(
         )
 
     CrudListEditor(
-        title = "Manage Currencies",
+        title = "Currencies",
         items = currencies,
         columns = columns,
         onAddClick = { onSetAdding(true) },
@@ -199,7 +199,8 @@ private fun CurrencyInspectorPane(
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopInspectorHeader(
-            title = if (isAdding) "Add Currency" else "Edit Currency",
+            parentTitle = "Currencies",
+            title = if (isAdding) "New Currency" else (editingCurrency?.name ?: editingCurrency?.code ?: "Edit Currency"),
             subtitle = if (isAdding) "Define a new currency & exchange rate" else "Currency: ${editingCurrency?.code}",
             onClose = onClose,
         )

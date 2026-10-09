@@ -80,7 +80,7 @@ fun LocationEditor(
         }
 
     org.edranor.omnix.ui.components.CrudListEditor(
-        title = "Manage Locations",
+        title = "Locations",
         items = locations,
         columns = columns,
         selectedItem = locationToEdit,
@@ -198,8 +198,9 @@ fun LocationInspectorPane(
 
     Column(modifier = modifier.fillMaxSize()) {
         DesktopInspectorHeader(
-            title = if (initialLocation == null) "Add Location" else "Edit Location",
-            subtitle = if (initialLocation == null) "Define a physical storage location" else "Location: ${initialLocation.name}",
+            parentTitle = "Locations",
+            title = if (initialLocation == null) "New Location" else initialLocation.name,
+            subtitle = if (initialLocation == null) "Define a physical storage location" else "Type: ${initialLocation.type}",
             onClose = onClose,
         )
 

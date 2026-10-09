@@ -110,7 +110,7 @@ fun CountryGroupsEditor(
         )
 
     CrudListEditor(
-        title = "Manage Country Groups",
+        title = "Country Groups",
         items = groups,
         columns = columns,
         actionsWeight = 0.8f,
@@ -209,7 +209,8 @@ private fun CountryGroupInspectorPane(
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopInspectorHeader(
-            title = if (initialGroup == null) "New Country Group" else "Edit Country Group",
+            parentTitle = "Country Groups",
+            title = if (initialGroup == null) "New Country Group" else initialGroup.name,
             subtitle = if (initialGroup == null) "Create a grouped jurisdiction" else "Group: ${initialGroup.name}",
             onClose = onDismissRequest,
         )

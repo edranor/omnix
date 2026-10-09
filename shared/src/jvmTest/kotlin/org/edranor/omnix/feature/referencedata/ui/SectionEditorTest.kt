@@ -119,7 +119,7 @@ class SectionEditorTest {
         }
 
         // Title and default filters
-        composeTestRule.onNodeWithText("Manage Sections").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sections").assertIsDisplayed()
         composeTestRule.onNodeWithText("All Categories").assertIsDisplayed()
         composeTestRule.onAllNodes(hasText("All Countries")).assertCountEquals(2)
 
@@ -292,7 +292,7 @@ class SectionEditorTest {
 
         // Country Groups section header and member count are displayed
         composeTestRule.onNodeWithText("Country Groups").assertIsDisplayed()
-        composeTestRule.onNodeWithText("2").assertIsDisplayed()
+        composeTestRule.onAllNodes(hasText("2")).assertCountEquals(2)
 
         // Click Commonwealth group item in menu
         composeTestRule.onAllNodes(hasText("Commonwealth"))[1].performClick()

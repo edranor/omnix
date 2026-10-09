@@ -142,7 +142,7 @@ fun DenominationEditor(
         )
 
     CrudListEditor(
-        title = "Manage Denominations",
+        title = "Denominations",
         items = denominations,
         columns = columns,
         selectedItem = editingSymbolDenomination,
@@ -433,7 +433,8 @@ fun DenominationInspectorPane(
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopInspectorHeader(
-            title = if (isAdding) "Add Denomination" else "Edit Details",
+            parentTitle = "Denominations",
+            title = if (isAdding) "New Denomination" else (editingDenomination?.name ?: "Edit Denomination"),
             subtitle = if (isAdding) "Define a new currency denomination" else "Denomination: ${editingDenomination?.name}",
             onClose = onClose,
         )

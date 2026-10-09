@@ -94,7 +94,6 @@ class CrudListEditorTest {
 
     @Test
     fun testCrudListEditor_rendersInspectorPanelWhenActive() {
-        var rowClicked: TestItem? = null
         val items =
             listOf(
                 TestItem(1, "Item A"),
@@ -112,15 +111,38 @@ class CrudListEditorTest {
                 items = items,
                 columns = columns,
                 selectedItem = items[0],
-                onRowClick = { rowClicked = it },
                 inspectorContent = {
                     Text("Inspector Panel Active")
                 },
             )
         }
 
-        // Verify Inspector is rendered
+        // Verify Inspector is rendered in drill-down view
         composeTestRule.onNodeWithText("Inspector Panel Active").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCrudListEditor_rowClickCallback() {
+        var rowClicked: TestItem? = null
+        val items =
+            listOf(
+                TestItem(1, "Item A"),
+                TestItem(2, "Item B"),
+            )
+        val columns =
+            listOf(
+                CrudColumn<TestItem>("ID", 0.3f) { Text(it.id.toString()) },
+                CrudColumn<TestItem>("Name", 0.7f) { Text(it.name) },
+            )
+
+        composeTestRule.setContent {
+            CrudListEditor(
+                title = "Test List",
+                items = items,
+                columns = columns,
+                onRowClick = { rowClicked = it },
+            )
+        }
 
         // Verify row click triggers callback
         composeTestRule.onNodeWithText("Item B").performClick()

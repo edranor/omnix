@@ -103,7 +103,7 @@ fun CertificationServiceEditor(
     var categoryFilterExpanded by remember { mutableStateOf(false) }
 
     CrudListEditor(
-        title = "Manage Certification Services",
+        title = "Certification Services",
         items = filteredServices,
         columns = columns,
         onAddClick = { onSetAdding(true) },
@@ -215,7 +215,8 @@ private fun CertificationServiceInspectorPane(
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopInspectorHeader(
-            title = if (service == null) "Add Certification Service" else "Edit Certification Service",
+            parentTitle = "Certification Services",
+            title = if (service == null) "New Certification Service" else service.name,
             subtitle = if (service == null) "Register grading service (e.g. PSA, PCGS)" else "Service: ${service.name}",
             onClose = onClose,
         )

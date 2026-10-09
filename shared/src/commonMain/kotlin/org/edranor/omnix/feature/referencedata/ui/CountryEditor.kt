@@ -110,7 +110,7 @@ fun CountryEditor(
         )
 
     CrudListEditor(
-        title = "Manage Countries",
+        title = "Countries",
         items = countries,
         columns = columns,
         onAddClick = { onSetAdding(true) },
@@ -191,7 +191,8 @@ private fun CountryInspectorPane(
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopInspectorHeader(
-            title = if (isAdding) "Add Country" else "Edit Country",
+            parentTitle = "Countries",
+            title = if (isAdding) "New Country" else (editingCountry?.name ?: "Edit Country"),
             subtitle = if (isAdding) "Register a new country" else "Country: ${editingCountry?.name}",
             onClose = onClose,
         )

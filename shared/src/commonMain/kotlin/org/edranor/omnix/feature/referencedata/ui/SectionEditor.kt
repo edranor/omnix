@@ -205,7 +205,7 @@ fun SectionEditor(
         )
 
     CrudListEditor(
-        title = "Manage Sections",
+        title = "Sections",
         items = filteredSections,
         columns = columns,
         actionsWeight = 1.2f,

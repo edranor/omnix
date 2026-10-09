@@ -91,7 +91,7 @@ fun CatalogEditor(
         )
 
     CrudListEditor(
-        title = "Manage Publishers",
+        title = "Publishers",
         items = catalogs,
         columns = columns,
         onAddClick = { onSetAdding(true) },
@@ -159,7 +159,8 @@ private fun CatalogInspectorPane(
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopInspectorHeader(
-            title = if (isAdding) "Add Publisher" else "Edit Publisher",
+            parentTitle = "Publishers",
+            title = if (isAdding) "New Publisher" else (editingCatalog?.name ?: "Edit Publisher"),
             subtitle = if (isAdding) "Add a stamp/coin catalog publisher" else "Publisher: ${editingCatalog?.name}",
             onClose = onClose,
         )

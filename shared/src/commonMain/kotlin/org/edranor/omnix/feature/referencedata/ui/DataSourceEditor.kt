@@ -85,7 +85,7 @@ fun DataSourceEditor(
         )
 
     CrudListEditor(
-        title = "Manage Data Sources",
+        title = "Data Sources",
         items = dataSources,
         columns = columns,
         onAddClick = { onSetAdding(true) },
@@ -165,7 +165,8 @@ private fun DataSourceInspectorPane(
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopInspectorHeader(
-            title = if (isAdding) "Add Data Source" else "Edit Data Source",
+            parentTitle = "Data Sources",
+            title = if (isAdding) "New Data Source" else (editingDataSource?.name ?: "Edit Data Source"),
             subtitle = if (isAdding) "Register a new external data source" else "Data Source: ${editingDataSource?.name}",
             onClose = onClose,
         )

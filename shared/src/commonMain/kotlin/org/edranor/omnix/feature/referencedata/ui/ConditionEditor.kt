@@ -107,7 +107,7 @@ fun ConditionEditor(
         )
 
     CrudListEditor(
-        title = "Manage Conditions",
+        title = "Conditions",
         items = filteredConditions,
         columns = columns,
         headerContent = {
@@ -206,7 +206,8 @@ private fun ConditionInspectorPane(
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopInspectorHeader(
-            title = if (isAdding) "Add Condition" else "Edit Condition",
+            parentTitle = "Conditions",
+            title = if (isAdding) "New Condition" else (editingCondition?.description ?: editingCondition?.code ?: "Edit Condition"),
             subtitle = if (isAdding) "Define a condition grade" else "Condition: ${editingCondition?.code}",
             onClose = onClose,
         )
