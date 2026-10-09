@@ -81,6 +81,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -183,7 +184,7 @@ fun AppNavigationDrawer(
             ModalNavigationDrawer(
                 drawerState = drawerState,
                 gesturesEnabled = currentDestination !is AppDestination.PageEditor,
-                scrimColor = Color.Black.copy(alpha = 0.25f),
+                scrimColor = Color.Transparent,
                 modifier =
                     Modifier
                         .fillMaxSize()
@@ -198,6 +199,7 @@ fun AppNavigationDrawer(
                             Modifier
                                 .width(Dimens.menuWidth)
                                 .fillMaxHeight()
+                                .shadow(elevation = 8.dp)
                                 .drawBehind {
                                     val strokeWidth = 1.dp.toPx()
                                     drawLine(
