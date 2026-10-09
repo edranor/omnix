@@ -238,8 +238,59 @@ class ImageExportUtilsTest {
         assertNull(ImageExportUtils.formatFallbackCaption("IMG_0042.jpg"))
         assertNull(ImageExportUtils.formatFallbackCaption("DSC_1234.png"))
         assertNull(ImageExportUtils.formatFallbackCaption("12345.jpg"))
+        assertNull(ImageExportUtils.formatFallbackCaption("clipped-image.jpg"))
+        assertNull(ImageExportUtils.formatFallbackCaption("clipped_image.png"))
+        assertNull(ImageExportUtils.formatFallbackCaption("clipped.jpg"))
         assertNull(ImageExportUtils.formatFallbackCaption(null))
         assertNull(ImageExportUtils.formatFallbackCaption(""))
         assertNull(ImageExportUtils.formatFallbackCaption("   "))
+    }
+
+    @Test
+    fun testCleanCaption_genericAndColnectCaptions_suppressed() {
+        assertNull(ImageExportUtils.cleanCaption("Colnect item 1548"))
+        assertNull(ImageExportUtils.cleanCaption("colnect item 1234"))
+        assertNull(ImageExportUtils.cleanCaption("Colnect 1548"))
+        assertNull(ImageExportUtils.cleanCaption("colnect-item-1548"))
+        assertNull(ImageExportUtils.cleanCaption("item 1548"))
+        assertNull(ImageExportUtils.cleanCaption("image"))
+        assertNull(ImageExportUtils.cleanCaption("photo"))
+        assertNull(ImageExportUtils.cleanCaption("pic"))
+        assertNull(ImageExportUtils.cleanCaption("thumbnail"))
+        assertNull(ImageExportUtils.cleanCaption("preview"))
+        assertNull(ImageExportUtils.cleanCaption("clipped-image"))
+        assertNull(ImageExportUtils.cleanCaption("clipped image"))
+        assertNull(ImageExportUtils.cleanCaption("clipped"))
+        assertNull(ImageExportUtils.cleanCaption(null))
+        assertNull(ImageExportUtils.cleanCaption(""))
+        assertNull(ImageExportUtils.cleanCaption("   "))
+
+        assertEquals("Front", ImageExportUtils.cleanCaption("Front"))
+        assertEquals("Reverse Specimen", ImageExportUtils.cleanCaption("  Reverse Specimen  "))
+        assertEquals("GB214", ImageExportUtils.cleanCaption("GB214"))
+    }
+
+    @Test
+    fun testResolveDisplayCaption() {
+        assertNull(ImageExportUtils.resolveDisplayCaption("Colnect item 1548", "clipped-image.jpg"))
+        assertNull(ImageExportUtils.resolveDisplayCaption("Colnect item 1548", null))
+        assertNull(ImageExportUtils.resolveDisplayCaption(null, "clipped-image.jpg"))
+        assertNull(ImageExportUtils.resolveDisplayCaption(null, null))
+        assertEquals("Front", ImageExportUtils.resolveDisplayCaption("Front", "colnect-12345-front.jpg"))
+        assertEquals("Front", ImageExportUtils.resolveDisplayCaption("Colnect item 1548", "colnect-12345-front.jpg"))
+        assertEquals("Front", ImageExportUtils.resolveDisplayCaption(null, "colnect-12345-front.jpg"))
+        assertEquals("Overprint Detail", ImageExportUtils.resolveDisplayCaption(null, "colnect-54321-overprint_detail.jpg"))
+    }
+
+    @Test
+    fun testBuildDefaultExportFileName_suppressesGenericClippedNameAndColnectCaption() {
+        val resultWithGenericClipped =
+            ImageExportUtils.buildDefaultExportFileName(
+                itemCatalogNumber = "GB214",
+                caption = "Colnect item 1548",
+                originalFilename = "clipped-image.jpg",
+                bytes = jpegHeader,
+            )
+        assertEquals("GB214.jpg", resultWithGenericClipped)
     }
 }

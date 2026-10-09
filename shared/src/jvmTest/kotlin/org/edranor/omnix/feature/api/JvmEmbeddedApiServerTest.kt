@@ -34,6 +34,7 @@ import java.net.http.HttpResponse
 import java.util.Base64
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class JvmEmbeddedApiServerTest {
@@ -730,5 +731,68 @@ class JvmEmbeddedApiServerTest {
             assertTrue(response.body().contains("\"success\":true"))
             assertTrue(response.body().contains("item-colnect-1234"))
             assertEquals("item-colnect-1234", clippedItemId)
+        }
+
+    @Test
+    fun testClipImageSanitizesGenericCaption() =
+        runBlocking {
+            activeItemTracker.setActiveItem(
+                ActiveItemInfo(
+                    id = "stamp-caption-test",
+                    title = "GB214 Penny Black",
+                    categoryId = "stamps",
+                ),
+            )
+            val dummyBytes = byteArrayOf(1, 2, 3)
+            val base64Data = Base64.getEncoder().encodeToString(dummyBytes)
+
+            // 1. Ingest with generic Colnect caption
+            val colnectPayload =
+                """
+                {
+                    "imageBase64": "$base64Data",
+                    "filename": "colnect-1548.jpg",
+                    "caption": "Colnect item 1548"
+                }
+                """.trimIndent()
+
+            val req1 =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(colnectPayload))
+                    .build()
+            val resp1 = client.send(req1, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, resp1.statusCode())
+
+            val images1 = imageRepository.getImagesForReferenceItem("stamp-caption-test").first()
+            assertEquals(1, images1.size)
+            assertNull(images1[0].caption, "Colnect item caption should be sanitized to null")
+
+            // 2. Ingest with meaningful custom caption (replace: false to append)
+            val customPayload =
+                """
+                {
+                    "imageBase64": "$base64Data",
+                    "filename": "detail.jpg",
+                    "caption": "Plate 1b Specimen",
+                    "replace": false
+                }
+                """.trimIndent()
+
+            val req2 =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(customPayload))
+                    .build()
+            val resp2 = client.send(req2, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, resp2.statusCode())
+
+            val images2 = imageRepository.getImagesForReferenceItem("stamp-caption-test").first()
+            assertEquals(2, images2.size)
+            val customImg = images2.find { it.originalFilename == "detail.jpg" }
+            assertNotNull(customImg)
+            assertEquals("Plate 1b Specimen", customImg.caption)
         }
 }

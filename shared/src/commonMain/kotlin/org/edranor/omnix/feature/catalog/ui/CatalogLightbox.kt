@@ -377,7 +377,7 @@ data class GalleryLightboxItem(
     val itemCatalogNumber: String? = null,
 ) {
     val displayCaption: String?
-        get() = caption?.takeIf { it.isNotBlank() } ?: ImageExportUtils.formatFallbackCaption(originalFilename)
+        get() = ImageExportUtils.resolveDisplayCaption(caption, originalFilename)
 }
 
 /**

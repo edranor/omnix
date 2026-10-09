@@ -19,13 +19,23 @@ package org.edranor.omnix.feature.catalog.ui
 
 private val ILLEGAL_CHARS_REGEX = Regex("[^a-zA-Z0-9._-]")
 private val UNDERSCORES_REGEX = Regex("_+")
-private val GENERIC_NAMES = setOf("image", "photo", "pic", "thumbnail", "preview")
+private val GENERIC_NAMES =
+    setOf("image", "photo", "pic", "thumbnail", "preview", "clipped", "clipped-image", "clipped_image")
 private val KNOWN_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif")
 
 private val SOURCE_ROOT_PREFIX_REGEX =
     Regex("^[a-zA-Z]+-(?:root|[^\\d_-]*\\d[a-zA-Z0-9_]*)(?:-(.+))?$", RegexOption.IGNORE_CASE)
 private val CAMERA_NAME_REGEX = Regex("^(?:IMG|DSC|SCAN|PHOTO|PIC)[_-]?\\d+$", RegexOption.IGNORE_CASE)
-private val EXTENDED_GENERIC_NAMES = setOf("image", "photo", "pic", "thumbnail", "preview", "img", "scan", "root")
+private val GENERIC_CAPTION_REGEX =
+    Regex(
+        "^(?:(?:colnect(?:[_\\s-]+item)?|item)[_\\s-]*\\d+|image|photo|pic|thumbnail|preview|clipped(?:[_\\s-]?image)?)$",
+        RegexOption.IGNORE_CASE,
+    )
+private val EXTENDED_GENERIC_NAMES =
+    setOf(
+        "image", "photo", "pic", "thumbnail", "preview", "img", "scan", "root",
+        "clipped", "clipped-image", "clipped_image", "clipped image",
+    )
 private val SEPARATOR_REGEX = Regex("[_\\-]+")
 private val WHITESPACE_REGEX = Regex("\\s+")
 
@@ -154,16 +164,52 @@ object ImageExportUtils {
             if (resolved != null) return resolved
         }
 
+        val cleanedCaption = cleanCaption(caption)
         val rawBase =
             listOfNotNull(
                 itemCatalogNumber?.trim()?.takeIf { it.isNotEmpty() },
-                caption?.trim()?.takeIf { it.isNotEmpty() },
+                cleanedCaption,
             ).joinToString("_")
 
         val sanitizedBase = sanitizeName(rawBase)
         val base = sanitizedBase.ifEmpty { "image" }
         val ext = detectImageExtension(bytes)
         return "$base.$ext"
+    }
+
+    /**
+     * Cleans an explicit caption by stripping whitespace and suppressing uninformative
+     * or generic captions (such as "Colnect item 1548", "image", "photo", "clipped-image").
+     *
+     * @param caption The raw caption string.
+     * @return Trimmed caption, or null if empty, blank, or generic.
+     */
+    fun cleanCaption(caption: String?): String? {
+        if (caption.isNullOrBlank()) return null
+        val trimmed = caption.trim()
+        if (GENERIC_CAPTION_REGEX.matches(trimmed)) return null
+        return trimmed
+    }
+
+    /**
+     * Resolves the user-facing display caption for an image.
+     *
+     * Prefers a cleaned explicit caption if provided. If absent or generic,
+     * falls back to a formatted descriptor extracted from the original filename
+     * (e.g. "Front", "Reverse", "Watermark"). Returns null if no informative
+     * caption or filename descriptor exists.
+     *
+     * @param caption Explicit caption if any.
+     * @param originalFilename The raw original filename or identifier if any.
+     * @return Meaningful caption string, or null if it should remain blank.
+     */
+    fun resolveDisplayCaption(
+        caption: String?,
+        originalFilename: String?,
+    ): String? {
+        val cleaned = cleanCaption(caption)
+        if (cleaned != null) return cleaned
+        return formatFallbackCaption(originalFilename)
     }
 
     /**
@@ -192,7 +238,7 @@ object ImageExportUtils {
                 .replace(WHITESPACE_REGEX, " ")
                 .trim()
 
-        if (cleaned.isEmpty()) return null
+        if (cleaned.isEmpty() || cleaned.lowercase() in EXTENDED_GENERIC_NAMES) return null
         return capitalizeWords(cleaned)
     }
 }

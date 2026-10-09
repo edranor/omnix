@@ -74,7 +74,7 @@ sealed interface UnifiedGalleryImage {
     val provenanceBadge: String
     val originalFilename: String? get() = null
     val displayCaption: String?
-        get() = caption?.takeIf { it.isNotBlank() } ?: ImageExportUtils.formatFallbackCaption(originalFilename)
+        get() = ImageExportUtils.resolveDisplayCaption(caption, originalFilename)
 
     /** Wrapper for reference catalog images. */
     data class Catalog(

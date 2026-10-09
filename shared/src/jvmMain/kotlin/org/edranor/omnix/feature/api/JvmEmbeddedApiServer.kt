@@ -32,6 +32,7 @@ import org.edranor.omnix.feature.ai.domain.GeminiAiService
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.ui.ImageExportUtils
 import java.io.OutputStream
 import java.net.Inet4Address
 import java.net.InetSocketAddress
@@ -535,7 +536,7 @@ class JvmEmbeddedApiServer(
         }
 
         val originalFilename = candidateFilename ?: "clipped-image.jpg"
-        val caption = request.caption?.trim()?.takeIf { it.isNotEmpty() }
+        val caption = ImageExportUtils.cleanCaption(request.caption)
         val (imageId, message) =
             saveOrUpdateImage(
                 targetItemId = targetItemId,
