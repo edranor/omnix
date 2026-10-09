@@ -41,7 +41,6 @@ import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopFormField
-import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.jetbrains.compose.resources.stringResource
 
@@ -104,6 +103,12 @@ fun DataSourceEditor(
                             onSetEditing(null)
                         },
                         onSave = onSave,
+                        onDelete =
+                            if (!isAdding && editingDataSource != null) {
+                                { onAttemptDelete(editingDataSource) }
+                            } else {
+                                null
+                            },
                     )
                 }
             } else {
@@ -150,6 +155,7 @@ private fun DataSourceInspectorPane(
     editingDataSource: DataSourceModel?,
     onClose: () -> Unit,
     onSave: (id: String, name: String, code: String?) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     var id by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.id ?: "") }
     var name by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.name ?: "") }
@@ -169,6 +175,11 @@ private fun DataSourceInspectorPane(
             title = if (isAdding) "New Data Source" else (editingDataSource?.name ?: "Edit Data Source"),
             subtitle = if (isAdding) "Register a new external data source" else "Data Source: ${editingDataSource?.name}",
             onClose = onClose,
+            onCancel = onClose,
+            onSave = { onSave(id, name, code.takeIf { it.isNotBlank() }) },
+            onDelete = onDelete,
+            saveText = if (isAdding) "Add Data Source" else "Save Changes",
+            saveEnabled = isValid,
         )
 
         Column(
@@ -202,12 +213,5 @@ private fun DataSourceInspectorPane(
                 placeholder = "e.g. CLN",
             )
         }
-
-        DesktopInspectorFooter(
-            onCancel = onClose,
-            onSave = { onSave(id, name, code.takeIf { it.isNotBlank() }) },
-            saveText = if (isAdding) "Add Data Source" else "Save Changes",
-            saveEnabled = isValid,
-        )
     }
 }

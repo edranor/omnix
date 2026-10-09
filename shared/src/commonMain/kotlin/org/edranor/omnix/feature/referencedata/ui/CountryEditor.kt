@@ -24,12 +24,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
@@ -51,7 +54,6 @@ import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
-import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.jetbrains.compose.resources.stringResource
 
@@ -104,9 +106,37 @@ fun CountryEditor(
 ) {
     val columns =
         listOf(
-            CrudColumn<CountryModel>("Name", 2f) { Text(it.name) },
-            CrudColumn<CountryModel>("Code", 1f) { Text(it.code ?: "-") },
-            CrudColumn<CountryModel>("Display Name", 1f) { Text(it.displayName ?: "-") },
+            CrudColumn<CountryModel>("Name", 2f) {
+                Text(it.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            CrudColumn<CountryModel>("Code", 1f) {
+                it.code?.takeIf { c -> c.isNotBlank() }?.let { c ->
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                    ) {
+                        Text(
+                            text = c,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                } ?: Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+            },
+            CrudColumn<CountryModel>("Display Name", 1f) {
+                Text(
+                    text = it.displayName?.takeIf { d -> d.isNotBlank() } ?: "—",
+                    color =
+                        if (it.displayName.isNullOrBlank()) {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
         )
 
     CrudListEditor(
@@ -132,6 +162,12 @@ fun CountryEditor(
                             onSetEditing(null)
                         },
                         onSave = onSave,
+                        onDelete =
+                            if (!isAdding && editingCountry != null) {
+                                { onAttemptDelete(editingCountry) }
+                            } else {
+                                null
+                            },
                     )
                 }
             } else {
@@ -175,6 +211,7 @@ private fun CountryInspectorPane(
     countryDefaultCatalogs: Map<String, String?>,
     onClose: () -> Unit,
     onSave: (name: String, code: String, displayName: String, defaultCatalogs: Map<String, String?>) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     var name by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.name ?: "") }
     var code by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.code ?: "") }
@@ -195,6 +232,11 @@ private fun CountryInspectorPane(
             title = if (isAdding) "New Country" else (editingCountry?.name ?: "Edit Country"),
             subtitle = if (isAdding) "Register a new country" else "Country: ${editingCountry?.name}",
             onClose = onClose,
+            onCancel = onClose,
+            onSave = { onSave(name, code, displayName, defaultCatalogs) },
+            onDelete = onDelete,
+            saveEnabled = name.isNotBlank() && code.isNotBlank(),
+            saveText = if (isAdding) "Create Country" else "Save Changes",
         )
 
         Column(
@@ -273,12 +315,5 @@ private fun CountryInspectorPane(
                 }
             }
         }
-
-        DesktopInspectorFooter(
-            onCancel = onClose,
-            onSave = { onSave(name, code, displayName, defaultCatalogs) },
-            saveText = if (isAdding) "Add Country" else "Save Changes",
-            saveEnabled = name.isNotBlank() && code.isNotBlank(),
-        )
     }
 }

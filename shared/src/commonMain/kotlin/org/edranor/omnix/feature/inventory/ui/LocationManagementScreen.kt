@@ -46,7 +46,6 @@ import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
-import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 
 /**
@@ -130,6 +129,12 @@ fun LocationEditor(
                             showAddInspector = false
                             locationToEdit = null
                         },
+                        onDelete =
+                            if (currentLocToEdit != null) {
+                                { locationToDelete = currentLocToEdit }
+                            } else {
+                                null
+                            },
                     )
                 }
             } else {
@@ -166,6 +171,7 @@ private val LOCATION_TYPE_PRESETS = listOf("Album", "Page", "Binder", "Stockbook
  * @param availableLocations Candidate locations that can serve as the parent location.
  * @param onClose Callback invoked when closing without saving.
  * @param onSave Callback invoked when saving location changes.
+ * @param onDelete Callback invoked when deleting the location.
  * @param modifier Modifier for styling.
  */
 @Composable
@@ -174,6 +180,7 @@ fun LocationInspectorPane(
     availableLocations: List<LocationModel> = emptyList(),
     onClose: () -> Unit,
     onSave: (name: String, type: String, parentLocationId: String?, categoryId: String?) -> Unit,
+    onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var name by remember(initialLocation) { mutableStateOf(initialLocation?.name ?: "") }
@@ -202,6 +209,11 @@ fun LocationInspectorPane(
             title = if (initialLocation == null) "New Location" else initialLocation.name,
             subtitle = if (initialLocation == null) "Define a physical storage location" else "Type: ${initialLocation.type}",
             onClose = onClose,
+            onCancel = onClose,
+            onSave = saveAction,
+            onDelete = onDelete,
+            saveText = if (initialLocation == null) "Add Location" else "Save Changes",
+            saveEnabled = name.isNotBlank() && type.isNotBlank(),
         )
 
         Column(
@@ -268,13 +280,6 @@ fun LocationInspectorPane(
                 placeholder = "e.g. stamps, coins",
             )
         }
-
-        DesktopInspectorFooter(
-            onCancel = onClose,
-            onSave = saveAction,
-            saveText = if (initialLocation == null) "Add Location" else "Save Changes",
-            saveEnabled = name.isNotBlank() && type.isNotBlank(),
-        )
     }
 }
 

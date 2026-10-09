@@ -46,7 +46,6 @@ import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
-import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.jetbrains.compose.resources.stringResource
 
@@ -149,6 +148,12 @@ fun ConditionEditor(
                             onSetEditing(null)
                         },
                         onSave = onSave,
+                        onDelete =
+                            if (!isAdding && editingCondition != null) {
+                                { onAttemptDelete(editingCondition) }
+                            } else {
+                                null
+                            },
                     )
                 }
             } else {
@@ -191,6 +196,7 @@ private fun ConditionInspectorPane(
     defaultCategoryId: String?,
     onClose: () -> Unit,
     onSave: (code: String, description: String, categoryId: String?) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     var code by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.code ?: "") }
     var description by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.description ?: "") }
@@ -210,6 +216,11 @@ private fun ConditionInspectorPane(
             title = if (isAdding) "New Condition" else (editingCondition?.description ?: editingCondition?.code ?: "Edit Condition"),
             subtitle = if (isAdding) "Define a condition grade" else "Condition: ${editingCondition?.code}",
             onClose = onClose,
+            onCancel = onClose,
+            onSave = { onSave(code, description, selectedCategoryId) },
+            onDelete = onDelete,
+            saveEnabled = code.isNotBlank(),
+            saveText = if (isAdding) "Create Condition" else "Save Changes",
         )
 
         Column(
@@ -260,12 +271,5 @@ private fun ConditionInspectorPane(
                 placeholder = "e.g. Mint Never Hinged",
             )
         }
-
-        DesktopInspectorFooter(
-            onCancel = onClose,
-            onSave = { onSave(code, description, selectedCategoryId) },
-            saveText = if (isAdding) "Add Condition" else "Save Changes",
-            saveEnabled = code.isNotBlank(),
-        )
     }
 }

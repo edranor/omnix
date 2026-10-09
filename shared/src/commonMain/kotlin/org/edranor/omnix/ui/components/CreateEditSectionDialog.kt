@@ -69,6 +69,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @param availableSections List of available sections to choose from when assigning a parent section.
  * @param onDismissRequest Callback invoked when the pane is closed or cancelled.
  * @param onSave Callback invoked with the constructed [CatalogSectionModel] when confirmed.
+ * @param onDelete Callback invoked to delete the section.
  * @param modifier Modifier for styling.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,6 +86,7 @@ fun CreateEditSectionInspectorPane(
     availableSections: List<CatalogSectionModel> = emptyList(),
     onDismissRequest: () -> Unit,
     onSave: (CatalogSectionModel) -> Unit,
+    onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val availableCountryGroups = countryGroups
@@ -266,6 +268,11 @@ fun CreateEditSectionInspectorPane(
             title = if (initialSection == null) "New Section" else initialSection.name,
             subtitle = "Category: $effectiveCategoryName",
             onClose = onDismissRequest,
+            onCancel = onDismissRequest,
+            onSave = saveAction,
+            onDelete = onDelete,
+            saveText = if (initialSection == null) "Create Section" else "Save Changes",
+            saveEnabled = isSaveEnabled,
         )
 
         Column(
@@ -622,12 +629,6 @@ fun CreateEditSectionInspectorPane(
                 }
             }
         }
-
-        DesktopInspectorFooter(
-            onCancel = onDismissRequest,
-            onSave = saveAction,
-            saveEnabled = isSaveEnabled,
-        )
     }
 }
 
@@ -645,6 +646,7 @@ fun CreateEditSectionInspectorPane(
  * @param availableSections List of available sections.
  * @param onDismissRequest Dismiss callback.
  * @param onSave Save callback.
+ * @param onDelete Delete callback.
  */
 @Composable
 fun CreateEditSectionDialog(
@@ -659,6 +661,7 @@ fun CreateEditSectionDialog(
     availableSections: List<CatalogSectionModel> = emptyList(),
     onDismissRequest: () -> Unit,
     onSave: (CatalogSectionModel) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest) {
         androidx.compose.material3.Surface(
@@ -678,6 +681,7 @@ fun CreateEditSectionDialog(
                 availableSections = availableSections,
                 onDismissRequest = onDismissRequest,
                 onSave = onSave,
+                onDelete = onDelete,
             )
         }
     }

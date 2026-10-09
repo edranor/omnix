@@ -381,6 +381,12 @@ fun SectionEditor(
                             onSetAdding(false)
                             onSetEditing(null)
                         },
+                        onDelete =
+                            if (!isAdding && editingSection != null) {
+                                { onAttemptDelete(editingSection) }
+                            } else {
+                                null
+                            },
                     )
                 }
             } else {

@@ -70,7 +70,7 @@ class CrudListEditorTest {
         // Verify Title and Columns are displayed
         composeTestRule.onNodeWithText("Test List").assertIsDisplayed()
         composeTestRule.onNodeWithText("ID").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Name").assertIsDisplayed()
+        composeTestRule.onNodeWithText("NAME").assertIsDisplayed()
 
         // Verify Items are displayed
         composeTestRule.onNodeWithText("Item A").assertIsDisplayed()

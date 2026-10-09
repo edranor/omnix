@@ -44,6 +44,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -187,7 +188,7 @@ fun <T> CrudListEditor(
                 ) {
                     columns.forEach { col ->
                         Text(
-                            text = col.header,
+                            text = col.header.uppercase(),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -196,7 +197,7 @@ fun <T> CrudListEditor(
                     }
                     if (onEditClick != null || onDeleteClick != null || customActions != null) {
                         Text(
-                            text = stringResource(Res.string.actions),
+                            text = stringResource(Res.string.actions).uppercase(),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -239,9 +240,31 @@ fun <T> CrudListEditor(
                                         .padding(horizontal = 24.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                columns.forEach { col ->
-                                    Box(modifier = Modifier.weight(col.weight)) {
-                                        col.cellContent(item)
+                                ProvideTextStyle(
+                                    value =
+                                        MaterialTheme.typography.bodyMedium.copy(
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        ),
+                                ) {
+                                    columns.forEachIndexed { index, col ->
+                                        Box(
+                                            modifier = Modifier.weight(col.weight),
+                                            contentAlignment = Alignment.CenterStart,
+                                        ) {
+                                            if (index == 0) {
+                                                ProvideTextStyle(
+                                                    value =
+                                                        MaterialTheme.typography.bodyMedium.copy(
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                        ),
+                                                ) {
+                                                    col.cellContent(item)
+                                                }
+                                            } else {
+                                                col.cellContent(item)
+                                            }
+                                        }
                                     }
                                 }
                                 if (onEditClick != null || onDeleteClick != null || customActions != null) {

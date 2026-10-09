@@ -56,7 +56,6 @@ import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopFormField
-import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 
 /**
@@ -131,6 +130,12 @@ fun CountryGroupsEditor(
                             onSetEditing(null)
                         },
                         onSave = onSave,
+                        onDelete =
+                            if (!isAdding && editingGroup != null) {
+                                { onAttemptDelete(editingGroup) }
+                            } else {
+                                null
+                            },
                     )
                 }
             } else {
@@ -175,6 +180,7 @@ private fun CountryGroupInspectorPane(
     countries: List<CountryModel>,
     onDismissRequest: () -> Unit,
     onSave: (CountryGroupModel) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     var selectedTabIndex by remember { mutableStateOf(0) }
     var showOnlySelected by remember { mutableStateOf(false) }
@@ -213,6 +219,23 @@ private fun CountryGroupInspectorPane(
             title = if (initialGroup == null) "New Country Group" else initialGroup.name,
             subtitle = if (initialGroup == null) "Create a grouped jurisdiction" else "Group: ${initialGroup.name}",
             onClose = onDismissRequest,
+            onCancel = onDismissRequest,
+            onSave = {
+                val group =
+                    CountryGroupModel(
+                        id = initialGroup?.id ?: "",
+                        name = name.trim(),
+                        displayName = displayName.trim().takeIf { it.isNotBlank() },
+                        code = code.trim().takeIf { it.isNotBlank() },
+                        description = description.trim().takeIf { it.isNotBlank() },
+                        memberCountryIds = selectedCountryIds.toList().sorted(),
+                        createdAt = initialGroup?.createdAt,
+                    )
+                onSave(group)
+            },
+            onDelete = onDelete,
+            saveText = if (initialGroup == null) "Create Group" else "Save Changes",
+            saveEnabled = name.isNotBlank(),
         )
 
         PrimaryTabRow(
@@ -376,24 +399,5 @@ private fun CountryGroupInspectorPane(
                 }
             }
         }
-
-        DesktopInspectorFooter(
-            onCancel = onDismissRequest,
-            onSave = {
-                val group =
-                    CountryGroupModel(
-                        id = initialGroup?.id ?: "",
-                        name = name.trim(),
-                        displayName = displayName.trim().takeIf { it.isNotBlank() },
-                        code = code.trim().takeIf { it.isNotBlank() },
-                        description = description.trim().takeIf { it.isNotBlank() },
-                        memberCountryIds = selectedCountryIds.toList().sorted(),
-                        createdAt = initialGroup?.createdAt,
-                    )
-                onSave(group)
-            },
-            saveText = if (initialGroup == null) "Create Group" else "Save Changes",
-            saveEnabled = name.isNotBlank(),
-        )
     }
 }

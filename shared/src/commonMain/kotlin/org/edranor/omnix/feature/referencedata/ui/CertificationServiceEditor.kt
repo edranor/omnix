@@ -47,7 +47,6 @@ import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
-import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 
 /**
@@ -152,6 +151,12 @@ fun CertificationServiceEditor(
                             onSetEditing(null)
                         },
                         onSave = onSave,
+                        onDelete =
+                            if (!isAdding && editingService != null) {
+                                { onAttemptDelete(editingService) }
+                            } else {
+                                null
+                            },
                     )
                 }
             } else {
@@ -198,6 +203,7 @@ private fun CertificationServiceInspectorPane(
     categories: List<CategoryModel>,
     onClose: () -> Unit,
     onSave: (code: String, name: String, categoryId: String?, websiteUrl: String?, verificationUrlPattern: String?) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     var code by remember { mutableStateOf(service?.code ?: "") }
     var name by remember { mutableStateOf(service?.name ?: "") }
@@ -213,12 +219,27 @@ private fun CertificationServiceInspectorPane(
         }
     }
 
+    val saveAction = {
+        onSave(
+            code.trim(),
+            name.trim(),
+            selectedCategoryId,
+            websiteUrl.trim().takeIf { it.isNotBlank() },
+            verificationUrlPattern.trim().takeIf { it.isNotBlank() },
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopInspectorHeader(
             parentTitle = "Certification Services",
             title = if (service == null) "New Certification Service" else service.name,
             subtitle = if (service == null) "Register grading service (e.g. PSA, PCGS)" else "Service: ${service.name}",
             onClose = onClose,
+            onCancel = onClose,
+            onSave = saveAction,
+            onDelete = onDelete,
+            saveEnabled = code.isNotBlank() && name.isNotBlank(),
+            saveText = if (service == null) "Create Service" else "Save Changes",
         )
 
         Column(
@@ -292,20 +313,5 @@ private fun CertificationServiceInspectorPane(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-
-        DesktopInspectorFooter(
-            onCancel = onClose,
-            onSave = {
-                onSave(
-                    code.trim(),
-                    name.trim(),
-                    selectedCategoryId,
-                    websiteUrl.trim().takeIf { it.isNotBlank() },
-                    verificationUrlPattern.trim().takeIf { it.isNotBlank() },
-                )
-            },
-            saveText = if (service == null) "Add Service" else "Save Changes",
-            saveEnabled = code.isNotBlank() && name.isNotBlank(),
-        )
     }
 }

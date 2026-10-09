@@ -35,10 +35,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -59,13 +61,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
- * Header for a desktop inspector panel with breadcrumb navigation, title, optional subtitle, and back button.
+ * Header for a desktop inspector panel with breadcrumb navigation, title, optional subtitle, and actions.
  *
  * @param title Header title.
- * @param onClose Callback when back/close button is clicked.
+ * @param onClose Callback when back button is clicked.
  * @param modifier Modifier for styling.
  * @param subtitle Optional explanatory subtitle below title.
  * @param parentTitle Optional parent section title for breadcrumb navigation.
+ * @param onCancel Optional callback when cancel button is clicked.
+ * @param onSave Optional callback when save button is clicked.
+ * @param onDelete Optional callback when delete button is clicked.
+ * @param saveEnabled Whether the save button is enabled.
+ * @param saveText Text for the save button.
+ * @param deleteText Text for the delete button.
+ * @param actions Optional custom actions composable slot.
  */
 @Composable
 fun DesktopInspectorHeader(
@@ -74,6 +83,13 @@ fun DesktopInspectorHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     parentTitle: String? = null,
+    onCancel: (() -> Unit)? = null,
+    onSave: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+    saveEnabled: Boolean = true,
+    saveText: String = "Save",
+    deleteText: String = "Delete",
+    actions: @Composable (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -85,7 +101,7 @@ fun DesktopInspectorHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = false),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -132,6 +148,49 @@ fun DesktopInspectorHeader(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+            }
+
+            if (actions != null) {
+                actions()
+            } else if (onCancel != null || onSave != null || onDelete != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onDelete != null) {
+                        OutlinedButton(
+                            onClick = onDelete,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(deleteText, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    if (onCancel != null) {
+                        OutlinedButton(
+                            onClick = onCancel,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        ) {
+                            Text("Cancel", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    if (onSave != null) {
+                        Button(
+                            onClick = onSave,
+                            enabled = saveEnabled,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        ) {
+                            Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(saveText, style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
             }

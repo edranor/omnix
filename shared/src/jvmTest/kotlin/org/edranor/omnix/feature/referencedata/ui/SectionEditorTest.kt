@@ -129,7 +129,7 @@ class SectionEditorTest {
         assertTrue(addClicked)
 
         // Sections and scopes are displayed
-        composeTestRule.onNodeWithText("Display Name").assertIsDisplayed()
+        composeTestRule.onNodeWithText("DISPLAY NAME").assertIsDisplayed()
         composeTestRule.onNodeWithText("Universal Era").assertIsDisplayed()
         composeTestRule.onNodeWithText("Universal").assertIsDisplayed()
         composeTestRule.onNodeWithText("KGVI Commonwealth").assertIsDisplayed()
@@ -184,7 +184,7 @@ class SectionEditorTest {
         composeTestRule.onNodeWithText("Commonwealth (2)").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.onNodeWithText("Create Section").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals("King George VI", savedSection?.name)
@@ -333,7 +333,7 @@ class SectionEditorTest {
         composeTestRule.onNodeWithText("New Section").assertIsDisplayed()
         composeTestRule.onNodeWithText("Section Name *").performTextInput("QEII Omnibus")
 
-        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.onNodeWithText("Create Section").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals("QEII Omnibus", savedSection?.name)

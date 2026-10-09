@@ -25,11 +25,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,13 +41,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopFormField
-import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.jetbrains.compose.resources.stringResource
 
@@ -83,10 +87,24 @@ fun CatalogEditor(
 ) {
     val columns =
         listOf(
-            CrudColumn<PublisherModel>("Code", 1f) { Text(it.code) },
-            CrudColumn<PublisherModel>("Name", 2f) { Text(it.name) },
+            CrudColumn<PublisherModel>("Code", 1f) {
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                ) {
+                    Text(
+                        text = it.code,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            },
+            CrudColumn<PublisherModel>("Name", 2f) {
+                Text(it.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
             CrudColumn<PublisherModel>("Pricing", 1f) {
-                Text(if (it.isPricingCatalog) "Yes" else "No")
+                Text(if (it.isPricingCatalog) "Yes" else "No", maxLines = 1)
             },
         )
 
@@ -110,6 +128,12 @@ fun CatalogEditor(
                             onSetEditing(null)
                         },
                         onSave = onSave,
+                        onDelete =
+                            if (!isAdding && editingCatalog != null) {
+                                { onAttemptDelete(editingCatalog) }
+                            } else {
+                                null
+                            },
                     )
                 }
             } else {
@@ -150,6 +174,7 @@ private fun CatalogInspectorPane(
     editingCatalog: PublisherModel?,
     onClose: () -> Unit,
     onSave: (code: String, name: String, isPricingCatalog: Boolean) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     var code by remember(isAdding, editingCatalog) { mutableStateOf(editingCatalog?.code ?: "") }
     var name by remember(isAdding, editingCatalog) { mutableStateOf(editingCatalog?.name ?: "") }
@@ -163,6 +188,11 @@ private fun CatalogInspectorPane(
             title = if (isAdding) "New Publisher" else (editingCatalog?.name ?: "Edit Publisher"),
             subtitle = if (isAdding) "Add a stamp/coin catalog publisher" else "Publisher: ${editingCatalog?.name}",
             onClose = onClose,
+            onCancel = onClose,
+            onSave = { onSave(code, name, isPricingCatalog) },
+            onDelete = onDelete,
+            saveEnabled = code.isNotBlank() && name.isNotBlank(),
+            saveText = if (isAdding) "Create Publisher" else "Save Changes",
         )
 
         Column(
@@ -212,12 +242,5 @@ private fun CatalogInspectorPane(
                 }
             }
         }
-
-        DesktopInspectorFooter(
-            onCancel = onClose,
-            onSave = { onSave(code, name, isPricingCatalog) },
-            saveText = if (isAdding) "Add Publisher" else "Save Changes",
-            saveEnabled = code.isNotBlank() && name.isNotBlank(),
-        )
     }
 }

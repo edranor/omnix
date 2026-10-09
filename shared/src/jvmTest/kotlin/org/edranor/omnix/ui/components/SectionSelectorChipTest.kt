@@ -337,7 +337,7 @@ class SectionSelectorChipTest {
 
         composeTestRule.onNodeWithText("New Section").assertIsDisplayed()
         composeTestRule.onNodeWithText("Section Name *").performTextInput("Airmail")
-        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.onNodeWithText("Create Section").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals("Airmail", savedSection?.name)
@@ -372,7 +372,7 @@ class SectionSelectorChipTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Must be >= start year").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Create Section").assertIsNotEnabled()
         assertNull(savedSection)
     }
 
@@ -402,8 +402,8 @@ class SectionSelectorChipTest {
         composeTestRule.onNodeWithText("End Year").performTextInput("-27")
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Save").assertIsEnabled()
-        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.onNodeWithText("Create Section").assertIsEnabled()
+        composeTestRule.onNodeWithText("Create Section").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals("Roman Republic", savedSection?.name)
@@ -449,7 +449,7 @@ class SectionSelectorChipTest {
         composeTestRule.onNodeWithText("British Commonwealth (2)").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.onNodeWithText("Create Section").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals("King George VI", savedSection?.name)
