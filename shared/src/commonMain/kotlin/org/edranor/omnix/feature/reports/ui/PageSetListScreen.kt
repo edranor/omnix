@@ -19,11 +19,10 @@ package org.edranor.omnix.feature.reports.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,34 +34,34 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SpaceDashboard
-import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -85,17 +84,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetExportBundle
 import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
@@ -104,12 +105,9 @@ import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel
 import org.edranor.omnix.feature.reports.presentation.PageSetListViewModel
-import org.edranor.omnix.feature.reports.ui.components.PageSetCard
-import org.edranor.omnix.feature.reports.ui.components.PageSetPageCard
+import org.edranor.omnix.feature.reports.ui.components.FontFamilyDropdown
 import org.edranor.omnix.feature.reports.ui.components.PageSetTopAppBar
 import org.edranor.omnix.feature.reports.ui.dialogs.CreatePageSetDialog
-import org.edranor.omnix.feature.reports.ui.dialogs.EditPageAttributesDialog
-import org.edranor.omnix.feature.reports.ui.dialogs.EditPageSetDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.ExportPageSetDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.ImportPageSetConfirmationDialog
 import org.edranor.omnix.theme.Dimens
@@ -118,8 +116,19 @@ import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Unified desktop master-detail workspace screen for managing, configuring,
- * and designing printable page sets and their pages.
+ * Representation of selected node in the hierarchical tree sidebar.
+ */
+private sealed interface SelectedTreeItem {
+    /** Page set node selection. */
+    data class PageSetItem(val pageSetId: String) : SelectedTreeItem
+
+    /** Child page node selection. */
+    data class PageItem(val pageSetId: String, val pageId: String) : SelectedTreeItem
+}
+
+/**
+ * Desktop master-detail workspace screen with a hierarchical tree sidebar
+ * and a direct inline editor in the main body.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,34 +151,50 @@ fun PageSetListScreen(
     val pages by editorViewModel.pages.collectAsState()
     val editorMessage by editorViewModel.message.collectAsState()
 
-    var selectedPageSetId by remember { mutableStateOf(initialPageSetId) }
+    var selectedItem by remember {
+        mutableStateOf<SelectedTreeItem?>(initialPageSetId?.let { SelectedTreeItem.PageSetItem(it) })
+    }
+    val expandedPageSets = remember { mutableStateMapOf<String, Boolean>() }
     var searchQuery by remember { mutableStateOf("") }
 
     var showCreateDialog by remember { mutableStateOf(false) }
-    var pageSetToEdit by remember { mutableStateOf<PageSetModel?>(null) }
     var pageSetToDelete by remember { mutableStateOf<String?>(null) }
-    var pageToEdit by remember { mutableStateOf<PageModel?>(null) }
     var pageToDelete by remember { mutableStateOf<String?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     var exportSummary by remember { mutableStateOf<PageSetExportSummary?>(null) }
-    var exportPageSetId by remember { mutableStateOf<String?>(null) }
     var pendingImportBundle by remember { mutableStateOf<PageSetExportBundle?>(null) }
     var pendingImportPreview by remember { mutableStateOf<PageSetImportPreview?>(null) }
 
-    // Keep selected page set valid when page set collection changes
+    // Resolve current active page set ID from selection
+    val activePageSetId =
+        when (val item = selectedItem) {
+            is SelectedTreeItem.PageSetItem -> item.pageSetId
+            is SelectedTreeItem.PageItem -> item.pageSetId
+            null -> null
+        }
+
+    // Keep selection valid when page sets change
     LaunchedEffect(pageSets, initialPageSetId) {
-        if (selectedPageSetId == null || pageSets.none { it.id == selectedPageSetId }) {
-            selectedPageSetId =
+        if (activePageSetId == null || pageSets.none { it.id == activePageSetId }) {
+            val fallbackId =
                 initialPageSetId?.takeIf { id -> pageSets.any { it.id == id } }
                     ?: pageSets.firstOrNull()?.id
+            if (fallbackId != null) {
+                selectedItem = SelectedTreeItem.PageSetItem(fallbackId)
+                expandedPageSets[fallbackId] = true
+            } else {
+                selectedItem = null
+            }
         }
     }
 
-    LaunchedEffect(selectedPageSetId) {
-        selectedPageSetId?.let { id ->
+    // Load active page set in editorViewModel whenever active page set ID changes
+    LaunchedEffect(activePageSetId) {
+        activePageSetId?.let { id ->
+            expandedPageSets[id] = true
             editorViewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet(id))
         }
     }
@@ -275,48 +300,20 @@ fun PageSetListScreen(
         )
     }
 
-    pageSetToEdit?.let { editingSet ->
-        EditPageSetDialog(
-            pageSet = editingSet,
-            templates = templates,
-            customFonts = customFonts,
-            onSave = { updatedPageSet ->
-                viewModel.processIntent(PageSetListViewModel.Action.UpdatePageSet(updatedPageSet))
-                editorViewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePageSet(updatedPageSet))
-                pageSetToEdit = null
-            },
-            onDismiss = { pageSetToEdit = null },
-        )
-    }
-
-    pageToEdit?.let { page ->
-        val activeSet = pageSets.firstOrNull { it.id == selectedPageSetId } ?: editorPageSet
-        EditPageAttributesDialog(
-            page = page,
-            pageSet = activeSet,
-            templates = templates,
-            customFonts = customFonts,
-            onSave = { updatedPage ->
-                editorViewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(updatedPage))
-                pageToEdit = null
-            },
-            onDismiss = { pageToEdit = null },
-        )
-    }
-
     if (pageSetToDelete != null) {
         AlertDialog(
             onDismissRequest = { pageSetToDelete = null },
             title = { Text("Confirm Deletion") },
-            text = { Text("Are you sure you want to delete this page set? All child pages will be deleted. This cannot be undone.") },
+            text = { Text("Are you sure you want to delete this page set? All its pages will be removed. This cannot be undone.") },
             confirmButton = {
                 TextButton(onClick = {
                     val idToDelete = pageSetToDelete
                     pageSetToDelete = null
                     if (idToDelete != null) {
                         viewModel.processIntent(PageSetListViewModel.Action.DeletePageSet(idToDelete))
-                        if (selectedPageSetId == idToDelete) {
-                            selectedPageSetId = pageSets.firstOrNull { it.id != idToDelete }?.id
+                        if (activePageSetId == idToDelete) {
+                            val nextId = pageSets.firstOrNull { it.id != idToDelete }?.id
+                            selectedItem = nextId?.let { SelectedTreeItem.PageSetItem(it) }
                         }
                     }
                 }) {
@@ -335,13 +332,16 @@ fun PageSetListScreen(
         AlertDialog(
             onDismissRequest = { pageToDelete = null },
             title = { Text("Confirm Page Deletion") },
-            text = { Text("Are you sure you want to delete this page? All elements on this page will be lost.") },
+            text = { Text("Are you sure you want to delete this page? Its layouts and elements will be lost.") },
             confirmButton = {
                 TextButton(onClick = {
                     val pageId = pageToDelete
                     pageToDelete = null
                     if (pageId != null) {
                         editorViewModel.processIntent(PageSetEditorViewModel.Intent.DeletePage(pageId))
+                        if (selectedItem is SelectedTreeItem.PageItem && (selectedItem as SelectedTreeItem.PageItem).pageId == pageId) {
+                            selectedItem = activePageSetId?.let { SelectedTreeItem.PageSetItem(it) }
+                        }
                     }
                 }) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
@@ -358,23 +358,14 @@ fun PageSetListScreen(
     exportSummary?.let { summary ->
         ExportPageSetDialog(
             summary = summary,
-            onDismiss = {
-                exportSummary = null
-                exportPageSetId = null
-            },
+            onDismiss = { exportSummary = null },
             onExport = { includeBundle ->
-                val idToExport = exportPageSetId ?: selectedPageSetId
                 exportSummary = null
-                exportPageSetId = null
-                if (idToExport != null) {
-                    scope.launch {
-                        val exportResult =
-                            editorViewModel.exportPageSet(includeBundle)
-                                ?: viewModel.exportPageSet(idToExport, includeBundle)
-                        if (exportResult != null) {
-                            val (fileName, jsonContent) = exportResult
-                            exportLauncher(jsonContent, fileName)
-                        }
+                scope.launch {
+                    val exportResult = editorViewModel.exportPageSet(includeBundle)
+                    if (exportResult != null) {
+                        val (fileName, jsonContent) = exportResult
+                        exportLauncher(jsonContent, fileName)
                     }
                 }
             },
@@ -412,9 +403,9 @@ fun PageSetListScreen(
             }
         }
 
-    val activePageSet =
-        remember(pageSets, selectedPageSetId, editorPageSet) {
-            pageSets.firstOrNull { it.id == selectedPageSetId } ?: editorPageSet
+    val currentActivePageSet =
+        remember(pageSets, activePageSetId, editorPageSet) {
+            pageSets.firstOrNull { it.id == activePageSetId } ?: editorPageSet
         }
 
     Scaffold(
@@ -443,7 +434,7 @@ fun PageSetListScreen(
                     .fillMaxSize()
                     .padding(paddingValues),
         ) {
-            // Master Pane (Left Sidebar 270dp)
+            // Master Sidebar: Hierarchical Tree Pane (270dp)
             Surface(
                 modifier =
                     Modifier
@@ -457,7 +448,7 @@ fun PageSetListScreen(
                             .fillMaxSize()
                             .padding(Dimens.paddingMedium),
                 ) {
-                    // Search Bar
+                    // Search Filter
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -481,7 +472,7 @@ fun PageSetListScreen(
                                 IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(24.dp)) {
                                     Icon(
                                         imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Clear search",
+                                        contentDescription = "Clear",
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
@@ -502,7 +493,7 @@ fun PageSetListScreen(
 
                     Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
-                    // Quick Action Row: New Page Set + Import
+                    // Action buttons: New Page Set + Import
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
@@ -543,9 +534,8 @@ fun PageSetListScreen(
 
                     Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
-                    // Sidebar Section Label
                     Text(
-                        text = "PAGE SETS (${filteredPageSets.size})",
+                        text = "PAGE SETS & PAGES",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
@@ -555,7 +545,7 @@ fun PageSetListScreen(
 
                     Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
-                    // Page Sets List
+                    // Hierarchical Tree
                     if (filteredPageSets.isEmpty()) {
                         Box(
                             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -568,37 +558,224 @@ fun PageSetListScreen(
                             )
                         }
                     } else {
-                        val sidebarListState = rememberLazyListState()
+                        val treeListState = rememberLazyListState()
                         LazyColumn(
-                            state = sidebarListState,
+                            state = treeListState,
                             modifier =
                                 Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
-                                    .pageUpDownScroll(sidebarListState),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    .pageUpDownScroll(treeListState),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             items(filteredPageSets, key = { it.id }) { pageSet ->
-                                val isSelected = pageSet.id == selectedPageSetId
-                                PageSetCard(
-                                    pageSet = pageSet,
-                                    onViewPageSet = { id ->
-                                        selectedPageSetId = id
-                                        onViewPageSet?.invoke(id)
-                                    },
-                                    onEdit = { pageSetToEdit = it },
-                                    onDelete = { pageSetToDelete = it },
-                                    onExport = { set ->
-                                        scope.launch {
-                                            val summary = viewModel.getExportSummary(set.id)
-                                            if (summary != null) {
-                                                exportSummary = summary
-                                                exportPageSetId = set.id
+                                val isPageSetSelected =
+                                    selectedItem is SelectedTreeItem.PageSetItem &&
+                                        (selectedItem as SelectedTreeItem.PageSetItem).pageSetId == pageSet.id
+                                val isExpanded = expandedPageSets[pageSet.id] == true
+                                val isCurrentActive = pageSet.id == activePageSetId
+                                val pageList = if (isCurrentActive) pages else emptyList()
+
+                                // Page Set Row
+                                Surface(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedItem = SelectedTreeItem.PageSetItem(pageSet.id)
+                                                expandedPageSets[pageSet.id] = true
+                                                onViewPageSet?.invoke(pageSet.id)
+                                            },
+                                    shape = RoundedCornerShape(6.dp),
+                                    color =
+                                        if (isPageSetSelected) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerLow
+                                        },
+                                    border =
+                                        if (isPageSetSelected) {
+                                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                                        } else {
+                                            null
+                                        },
+                                ) {
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        IconButton(
+                                            onClick = {
+                                                expandedPageSets[pageSet.id] = !isExpanded
+                                                if (!isExpanded) {
+                                                    selectedItem = SelectedTreeItem.PageSetItem(pageSet.id)
+                                                }
+                                            },
+                                            modifier = Modifier.size(20.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector =
+                                                    if (isExpanded) {
+                                                        Icons.Outlined.ExpandLess
+                                                    } else {
+                                                        Icons.Outlined.ExpandMore
+                                                    },
+                                                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Icon(
+                                            imageVector = Icons.Outlined.AutoStories,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                            tint =
+                                                if (isPageSetSelected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = pageSet.name,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (isPageSetSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color =
+                                                if (isPageSetSelected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (isCurrentActive && pageList.isNotEmpty()) {
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                modifier = Modifier.padding(start = 4.dp),
+                                            ) {
+                                                Text(
+                                                    text = "${pageList.size}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                )
                                             }
                                         }
-                                    },
-                                    isSelected = isSelected,
-                                )
+                                    }
+                                }
+
+                                // Expanded Child Pages
+                                if (isExpanded) {
+                                    Column(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 24.dp, top = 2.dp, bottom = 4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        if (pageList.isEmpty()) {
+                                            Text(
+                                                text = "No pages",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                                modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                                            )
+                                        } else {
+                                            pageList.forEach { page ->
+                                                val isPageSelected =
+                                                    selectedItem is SelectedTreeItem.PageItem &&
+                                                        (selectedItem as SelectedTreeItem.PageItem).pageId == page.id
+
+                                                Surface(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .clickable {
+                                                                selectedItem = SelectedTreeItem.PageItem(pageSet.id, page.id)
+                                                            },
+                                                    shape = RoundedCornerShape(4.dp),
+                                                    color =
+                                                        if (isPageSelected) {
+                                                            MaterialTheme.colorScheme.primaryContainer
+                                                        } else {
+                                                            MaterialTheme.colorScheme.surface
+                                                        },
+                                                    border =
+                                                        if (isPageSelected) {
+                                                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                                                        } else {
+                                                            BorderStroke(
+                                                                1.dp,
+                                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                                            )
+                                                        },
+                                                ) {
+                                                    Row(
+                                                        modifier =
+                                                            Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.Description,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(14.dp),
+                                                            tint =
+                                                                if (isPageSelected) {
+                                                                    MaterialTheme.colorScheme.primary
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                                },
+                                                        )
+                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                        Text(
+                                                            text = page.name?.ifBlank { null } ?: "Page ${page.sequence}",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            fontWeight = if (isPageSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                            color =
+                                                                if (isPageSelected) {
+                                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.onSurface
+                                                                },
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Inline "+ Add Page"
+                                        TextButton(
+                                            onClick = {
+                                                editorViewModel.processIntent(PageSetEditorViewModel.Intent.AddPage(pageSet.id))
+                                            },
+                                            modifier = Modifier.fillMaxWidth().height(32.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Add,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Add Page",
+                                                style = MaterialTheme.typography.labelSmall,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -610,7 +787,7 @@ fun PageSetListScreen(
                     )
                     Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
-                    // Bottom Link to Template Management
+                    // Manage Templates Action
                     TextButton(
                         onClick = onManageTemplates,
                         modifier = Modifier.fillMaxWidth(),
@@ -637,7 +814,7 @@ fun PageSetListScreen(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
             )
 
-            // Detail Pane (Workspace for active Page Set)
+            // Detail Editor Pane
             Box(
                 modifier =
                     Modifier
@@ -645,344 +822,912 @@ fun PageSetListScreen(
                         .fillMaxHeight()
                         .background(MaterialTheme.colorScheme.background),
             ) {
-                if (activePageSet == null) {
-                    EmptyPageSetStudioView(onCreateFirst = { showCreateDialog = true })
-                } else {
-                    PageSetWorkspace(
-                        pageSet = activePageSet,
-                        pages = pages,
-                        onOpenPage = { pageId ->
-                            onOpenPage?.invoke(pageId, activePageSet.id)
-                                ?: onViewPageSet?.invoke(activePageSet.id)
-                        },
-                        onGeneratePdf = {
-                            editorViewModel.processIntent(PageSetEditorViewModel.Intent.GeneratePdf)
-                        },
-                        onAddPage = {
-                            editorViewModel.processIntent(PageSetEditorViewModel.Intent.AddPage(activePageSet.id))
-                        },
-                        onEditPageSet = { pageSetToEdit = activePageSet },
-                        onExportPageSet = {
-                            scope.launch {
-                                val summary =
-                                    editorViewModel.getExportSummary()
-                                        ?: viewModel.getExportSummary(activePageSet.id)
-                                if (summary != null) {
-                                    exportSummary = summary
-                                    exportPageSetId = activePageSet.id
-                                }
-                            }
-                        },
-                        onDeletePageSet = { pageSetToDelete = activePageSet.id },
-                        onEditPage = { pageToEdit = it },
-                        onDeletePage = { pageToDelete = it },
-                    )
+                when (val item = selectedItem) {
+                    is SelectedTreeItem.PageSetItem -> {
+                        val set = pageSets.firstOrNull { it.id == item.pageSetId } ?: currentActivePageSet
+                        if (set != null) {
+                            PageSetDetailEditor(
+                                pageSet = set,
+                                templates = templates,
+                                customFonts = customFonts,
+                                onSave = { updated ->
+                                    viewModel.processIntent(PageSetListViewModel.Action.UpdatePageSet(updated))
+                                    editorViewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePageSet(updated))
+                                },
+                                onGeneratePdf = {
+                                    editorViewModel.processIntent(PageSetEditorViewModel.Intent.GeneratePdf)
+                                },
+                                onAddPage = {
+                                    editorViewModel.processIntent(PageSetEditorViewModel.Intent.AddPage(set.id))
+                                },
+                                onExport = {
+                                    scope.launch {
+                                        val summary =
+                                            editorViewModel.getExportSummary()
+                                                ?: viewModel.getExportSummary(set.id)
+                                        if (summary != null) {
+                                            exportSummary = summary
+                                        }
+                                    }
+                                },
+                                onDelete = { pageSetToDelete = set.id },
+                            )
+                        } else {
+                            EmptyStudioPrompt(onCreate = { showCreateDialog = true })
+                        }
+                    }
+
+                    is SelectedTreeItem.PageItem -> {
+                        val set = pageSets.firstOrNull { it.id == item.pageSetId } ?: currentActivePageSet
+                        val page = pages.find { it.id == item.pageId }
+                        if (set != null && page != null) {
+                            PageDetailEditor(
+                                page = page,
+                                parentPageSet = set,
+                                templates = templates,
+                                customFonts = customFonts,
+                                onSave = { updatedPage ->
+                                    editorViewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(updatedPage))
+                                },
+                                onOpenPageDesigner = {
+                                    onOpenPage?.invoke(page.id, set.id)
+                                        ?: onViewPageSet?.invoke(set.id)
+                                },
+                                onDelete = { pageToDelete = page.id },
+                            )
+                        } else {
+                            EmptyStudioPrompt(onCreate = { showCreateDialog = true })
+                        }
+                    }
+
+                    null -> {
+                        EmptyStudioPrompt(onCreate = { showCreateDialog = true })
+                    }
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Direct inline editor for configuring a Page Set's properties, geometry, margins, and styles.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PageSetWorkspace(
+private fun PageSetDetailEditor(
     pageSet: PageSetModel,
-    pages: List<PageModel>,
-    onOpenPage: (String) -> Unit,
+    templates: List<String>,
+    customFonts: List<AlbumEasyCustomFont>,
+    onSave: (PageSetModel) -> Unit,
     onGeneratePdf: () -> Unit,
     onAddPage: () -> Unit,
-    onEditPageSet: () -> Unit,
-    onExportPageSet: () -> Unit,
-    onDeletePageSet: () -> Unit,
-    onEditPage: (PageModel) -> Unit,
-    onDeletePage: (String) -> Unit,
+    onExport: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val preset = PageSizePreset.fromDimensions(pageSet.pageWidth, pageSet.pageHeight)
+    var name by remember(pageSet.id) { mutableStateOf(pageSet.name) }
+    var header by remember(pageSet.id) { mutableStateOf(pageSet.header ?: "") }
+    var headerFont by remember(pageSet.id) { mutableStateOf(pageSet.headerFont ?: "TB") }
+    var headerFontSize by remember(pageSet.id) { mutableStateOf((pageSet.headerFontSize ?: 24.0).toString()) }
+    var selectedPreset by remember(pageSet.id) {
+        mutableStateOf(PageSizePreset.fromDimensions(pageSet.pageWidth, pageSet.pageHeight))
+    }
+    var width by remember(pageSet.id) { mutableStateOf((pageSet.pageWidth ?: 210.0).toString()) }
+    var height by remember(pageSet.id) { mutableStateOf((pageSet.pageHeight ?: 297.0).toString()) }
+    var topMargin by remember(pageSet.id) { mutableStateOf((pageSet.topMargin ?: 20.0).toString()) }
+    var bottomMargin by remember(pageSet.id) { mutableStateOf((pageSet.bottomMargin ?: 20.0).toString()) }
+    var leftMargin by remember(pageSet.id) { mutableStateOf((pageSet.leftMargin ?: 20.0).toString()) }
+    var rightMargin by remember(pageSet.id) { mutableStateOf((pageSet.rightMargin ?: 20.0).toString()) }
+    var hSpacing by remember(pageSet.id) { mutableStateOf((pageSet.horizontalSpacing ?: 5.0).toString()) }
+    var vSpacing by remember(pageSet.id) { mutableStateOf((pageSet.verticalSpacing ?: 5.0).toString()) }
+    var mountBorder by remember(pageSet.id) { mutableStateOf((pageSet.mountBorderSize ?: 0.5).toString()) }
+    var mountColor by remember(pageSet.id) { mutableStateOf(pageSet.mountColor ?: "Black") }
+    var templateFilename by remember(pageSet.id) { mutableStateOf(pageSet.templateFilename) }
+
+    var presetDropdownExpanded by remember { mutableStateOf(false) }
+    var templateDropdownExpanded by remember { mutableStateOf(false) }
+    var mountColorDropdownExpanded by remember { mutableStateOf(false) }
+
+    fun buildUpdatedModel(): PageSetModel {
+        return pageSet.copy(
+            name = name.ifBlank { pageSet.name },
+            header = header.ifBlank { null },
+            headerFont = headerFont,
+            headerFontSize = headerFontSize.toDoubleOrNull() ?: 24.0,
+            pageWidth = width.toDoubleOrNull() ?: pageSet.pageWidth,
+            pageHeight = height.toDoubleOrNull() ?: pageSet.pageHeight,
+            topMargin = topMargin.toDoubleOrNull() ?: pageSet.topMargin,
+            bottomMargin = bottomMargin.toDoubleOrNull() ?: pageSet.bottomMargin,
+            leftMargin = leftMargin.toDoubleOrNull() ?: pageSet.leftMargin,
+            rightMargin = rightMargin.toDoubleOrNull() ?: pageSet.rightMargin,
+            horizontalSpacing = hSpacing.toDoubleOrNull() ?: pageSet.horizontalSpacing,
+            verticalSpacing = vSpacing.toDoubleOrNull() ?: pageSet.verticalSpacing,
+            mountBorderSize = mountBorder.toDoubleOrNull() ?: pageSet.mountBorderSize,
+            mountColor = mountColor,
+            templateFilename = templateFilename,
+        )
+    }
 
     Column(
         modifier =
             modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spacingLarge),
     ) {
-        // Overview Header Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(Dimens.paddingLarge),
-            ) {
-                // Top row: Title + Actions Toolbar
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(44.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(10.dp),
-                                ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.AutoStories,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(Dimens.spacingMedium))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = pageSet.name,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        if (!pageSet.header.isNullOrBlank()) {
-                            Text(
-                                text = pageSet.header,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(Dimens.spacingMedium))
-
-                    // Action buttons
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                    ) {
-                        Button(
-                            onClick = onGeneratePdf,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.PictureAsPdf,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Generate PDF",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-
-                        FilledTonalButton(
-                            onClick = onAddPage,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Add Page",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = onEditPageSet,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Tune,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Settings",
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = onExportPageSet,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Download,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Export",
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
-
-                        TooltipIconButton(
-                            text = "Delete Page Set",
-                            onClick = onDeletePageSet,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Delete,
-                                contentDescription = "Delete Page Set",
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(Dimens.spacingMedium))
-
-                // Geometry Specs Chips
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    SpecChip(
-                        icon = Icons.Outlined.AspectRatio,
-                        label = "${preset.displayName} (${pageSet.pageWidth ?: preset.widthMm} × ${pageSet.pageHeight ?: preset.heightMm} mm)",
-                    )
-                    SpecChip(
-                        icon = Icons.Outlined.CropFree,
-                        label = "Margins: T:${pageSet.topMargin ?: 20.0} B:${pageSet.bottomMargin ?: 20.0} L:${pageSet.leftMargin ?: 20.0} R:${pageSet.rightMargin ?: 20.0} mm",
-                    )
-                    SpecChip(
-                        icon = Icons.Outlined.Description,
-                        label = "Template: ${pageSet.templateFilename ?: "None"}",
-                    )
-                    SpecChip(
-                        icon = Icons.Outlined.Palette,
-                        label = "Mount: ${pageSet.mountBorderSize ?: 0.5} mm • ${pageSet.mountColor ?: "Black"}",
-                    )
-                    SpecChip(
-                        icon = Icons.Outlined.SpaceDashboard,
-                        label = "Spacing: H:${pageSet.horizontalSpacing ?: 5.0} V:${pageSet.verticalSpacing ?: 5.0} mm",
-                    )
-                    SpecChip(
-                        icon = Icons.Outlined.TextFields,
-                        label = "Header: ${pageSet.headerFont ?: "TB"} ${pageSet.headerFontSize ?: 24.0}pt",
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
-
-        // Pages Section Header
+        // Detail Header & Action Toolbar
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "Pages (${pages.size})",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.width(Dimens.spacingSmall))
-            Text(
-                text = "• Click 'Design Page' to arrange stamps, images, and layout",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            if (pages.isNotEmpty()) {
-                TextButton(onClick = onAddPage) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = pageSet.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Page Set Configuration & Album Properties",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+            ) {
+                Button(
+                    onClick = onGeneratePdf,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Generate PDF", style = MaterialTheme.typography.labelLarge)
+                }
+
+                FilledTonalButton(
+                    onClick = onAddPage,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Add Page")
+                }
+
+                OutlinedButton(
+                    onClick = onExport,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Export")
+                }
+
+                TooltipIconButton(
+                    text = "Delete Page Set",
+                    onClick = onDelete,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = "Delete Page Set",
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+
+                Button(
+                    onClick = { onSave(buildUpdatedModel()) },
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Save Changes")
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(Dimens.spacingSmall))
+        // Section 1: General Settings
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            ) {
+                Text(
+                    text = "General Settings",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
 
-        // Pages Grid or Empty State
-        if (pages.isEmpty()) {
-            Card(
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Page Set Name") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+
+                    // Template dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = templateDropdownExpanded,
+                        onExpandedChange = { templateDropdownExpanded = it },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        OutlinedTextField(
+                            value = templateFilename ?: "None (Built-in Default)",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("AlbumEasy Template") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = templateDropdownExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = templateDropdownExpanded,
+                            onDismissRequest = { templateDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None (Built-in Default)") },
+                                onClick = {
+                                    templateFilename = null
+                                    templateDropdownExpanded = false
+                                },
+                            )
+                            templates.forEach { filename ->
+                                DropdownMenuItem(
+                                    text = { Text(filename) },
+                                    onClick = {
+                                        templateFilename = filename
+                                        templateDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = header,
+                    onValueChange = { header = it },
+                    label = { Text("Album Header Text (Optional)") },
+                    placeholder = { Text("Displayed at the top of pages") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+            }
+        }
+
+        // Section 2: Paper & Dimensions
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            ) {
+                Text(
+                    text = "Paper & Page Dimensions",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    // Preset dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = presetDropdownExpanded,
+                        onExpandedChange = { presetDropdownExpanded = it },
+                        modifier = Modifier.weight(1.5f),
+                    ) {
+                        OutlinedTextField(
+                            value = selectedPreset.displayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Page Size Preset") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = presetDropdownExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = presetDropdownExpanded,
+                            onDismissRequest = { presetDropdownExpanded = false },
+                        ) {
+                            PageSizePreset.entries.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.displayName) },
+                                    onClick = {
+                                        selectedPreset = preset
+                                        presetDropdownExpanded = false
+                                        if (preset != PageSizePreset.CUSTOM) {
+                                            width = preset.widthMm.toString()
+                                            height = preset.heightMm.toString()
+                                            topMargin = preset.topMarginMm.toString()
+                                            bottomMargin = preset.bottomMarginMm.toString()
+                                            leftMargin = preset.leftMarginMm.toString()
+                                            rightMargin = preset.rightMarginMm.toString()
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = width,
+                        onValueChange = {
+                            width = it
+                            selectedPreset = PageSizePreset.CUSTOM
+                        },
+                        label = { Text("Width (mm)") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+
+                    OutlinedTextField(
+                        value = height,
+                        onValueChange = {
+                            height = it
+                            selectedPreset = PageSizePreset.CUSTOM
+                        },
+                        label = { Text("Height (mm)") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                }
+            }
+        }
+
+        // Section 3: Margins
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            ) {
+                Text(
+                    text = "Page Margins (mm)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    OutlinedTextField(
+                        value = topMargin,
+                        onValueChange = { topMargin = it },
+                        label = { Text("Top Margin") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = bottomMargin,
+                        onValueChange = { bottomMargin = it },
+                        label = { Text("Bottom Margin") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = leftMargin,
+                        onValueChange = { leftMargin = it },
+                        label = { Text("Left (Binding)") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = rightMargin,
+                        onValueChange = { rightMargin = it },
+                        label = { Text("Right Margin") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                }
+            }
+        }
+
+        // Section 4: Mounts & Element Spacing
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            ) {
+                Text(
+                    text = "Mounts & Element Spacing",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    OutlinedTextField(
+                        value = mountBorder,
+                        onValueChange = { mountBorder = it },
+                        label = { Text("Mount Border (mm)") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+
+                    ExposedDropdownMenuBox(
+                        expanded = mountColorDropdownExpanded,
+                        onExpandedChange = { mountColorDropdownExpanded = it },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        OutlinedTextField(
+                            value = mountColor,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Mount Color") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = mountColorDropdownExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = mountColorDropdownExpanded,
+                            onDismissRequest = { mountColorDropdownExpanded = false },
+                        ) {
+                            listOf("Black", "Clear", "White").forEach { color ->
+                                DropdownMenuItem(
+                                    text = { Text(color) },
+                                    onClick = {
+                                        mountColor = color
+                                        mountColorDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = hSpacing,
+                        onValueChange = { hSpacing = it },
+                        label = { Text("Horizontal Spacing") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+
+                    OutlinedTextField(
+                        value = vSpacing,
+                        onValueChange = { vSpacing = it },
+                        label = { Text("Vertical Spacing") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                }
+            }
+        }
+
+        // Section 5: Typography
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            ) {
+                Text(
+                    text = "Header Typography",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    FontFamilyDropdown(
+                        fontFamily = headerFont,
+                        onFontFamilyChange = { headerFont = it },
+                        customFonts = customFonts,
+                        label = { Text("Header Font Family") },
+                        modifier = Modifier.weight(2f),
+                    )
+
+                    OutlinedTextField(
+                        value = headerFontSize,
+                        onValueChange = { headerFontSize = it },
+                        label = { Text("Font Size (pt)") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Direct inline editor for configuring a specific Page's attributes, overrides, and designer launcher.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PageDetailEditor(
+    page: PageModel,
+    parentPageSet: PageSetModel,
+    templates: List<String>,
+    customFonts: List<AlbumEasyCustomFont>,
+    onSave: (PageModel) -> Unit,
+    onOpenPageDesigner: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var pageName by remember(page.id) { mutableStateOf(page.name ?: "") }
+    var sequence by remember(page.id) { mutableStateOf(page.sequence.toString()) }
+    var templateFilename by remember(page.id) { mutableStateOf(page.templateFilename) }
+    var rowSpacing by remember(page.id) { mutableStateOf(page.rowSpacing?.toString() ?: "") }
+    var colSpacing by remember(page.id) { mutableStateOf(page.colSpacing?.toString() ?: "") }
+    var pageWidth by remember(page.id) { mutableStateOf(page.pageWidth?.toString() ?: "") }
+    var pageHeight by remember(page.id) { mutableStateOf(page.pageHeight?.toString() ?: "") }
+    var fontFamily by remember(page.id) { mutableStateOf(page.fontFamily ?: "") }
+    var fontSize by remember(page.id) { mutableStateOf(page.fontSize?.toString() ?: "") }
+
+    var templateDropdownExpanded by remember { mutableStateOf(false) }
+
+    fun buildUpdatedPage(): PageModel {
+        return page.copy(
+            name = pageName.ifBlank { null },
+            sequence = sequence.toLongOrNull() ?: page.sequence,
+            templateFilename = templateFilename,
+            rowSpacing = rowSpacing.toDoubleOrNull(),
+            colSpacing = colSpacing.toDoubleOrNull(),
+            pageWidth = pageWidth.toDoubleOrNull(),
+            pageHeight = pageHeight.toDoubleOrNull(),
+            fontFamily = fontFamily.ifBlank { null },
+            fontSize = fontSize.toDoubleOrNull(),
+        )
+    }
+
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spacingLarge),
+    ) {
+        // Detail Header & Action Toolbar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Page ${page.sequence}: ${page.name?.ifBlank { "Untitled" } ?: "Untitled"}",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Page within page set: ${parentPageSet.name}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+            ) {
+                Button(
+                    onClick = onOpenPageDesigner,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Open in Page Designer",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                TooltipIconButton(
+                    text = "Delete Page",
+                    onClick = onDelete,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = "Delete Page",
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+
+                Button(
+                    onClick = { onSave(buildUpdatedPage()) },
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Save Changes")
+                }
+            }
+        }
+
+        // Section 1: Page Information
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            ) {
+                Text(
+                    text = "Page Information",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    OutlinedTextField(
+                        value = pageName,
+                        onValueChange = { pageName = it },
+                        label = { Text("Page Name / Title") },
+                        placeholder = { Text("e.g. 1935 Silver Jubilee Issue") },
+                        modifier = Modifier.weight(2f),
+                        singleLine = true,
+                    )
+
+                    OutlinedTextField(
+                        value = sequence,
+                        onValueChange = { sequence = it },
+                        label = { Text("Sequence Order") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                }
+            }
+        }
+
+        // Section 2: Template & Spacing Overrides
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            ) {
+                Text(
+                    text = "Template & Spacing Overrides",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    ExposedDropdownMenuBox(
+                        expanded = templateDropdownExpanded,
+                        onExpandedChange = { templateDropdownExpanded = it },
+                        modifier = Modifier.weight(1.5f),
+                    ) {
+                        val defaultLabel = "Inherit (${parentPageSet.templateFilename ?: "None"})"
+                        OutlinedTextField(
+                            value = templateFilename ?: defaultLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Template Override") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = templateDropdownExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = templateDropdownExpanded,
+                            onDismissRequest = { templateDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(defaultLabel) },
+                                onClick = {
+                                    templateFilename = null
+                                    templateDropdownExpanded = false
+                                },
+                            )
+                            templates.forEach { filename ->
+                                DropdownMenuItem(
+                                    text = { Text(filename) },
+                                    onClick = {
+                                        templateFilename = filename
+                                        templateDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = colSpacing,
+                        onValueChange = { colSpacing = it },
+                        label = { Text("Col Spacing Override (mm)") },
+                        placeholder = { Text("Default: ${parentPageSet.horizontalSpacing ?: 5.0}") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+
+                    OutlinedTextField(
+                        value = rowSpacing,
+                        onValueChange = { rowSpacing = it },
+                        label = { Text("Row Spacing Override (mm)") },
+                        placeholder = { Text("Default: ${parentPageSet.verticalSpacing ?: 5.0}") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                }
+            }
+        }
+
+        // Section 3: Dimension Overrides
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            ) {
+                Text(
+                    text = "Dimensions Overrides (Optional)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    OutlinedTextField(
+                        value = pageWidth,
+                        onValueChange = { pageWidth = it },
+                        label = { Text("Page Width Override (mm)") },
+                        placeholder = { Text("Default: ${parentPageSet.pageWidth ?: 210.0}") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+
+                    OutlinedTextField(
+                        value = pageHeight,
+                        onValueChange = { pageHeight = it },
+                        label = { Text("Page Height Override (mm)") },
+                        placeholder = { Text("Default: ${parentPageSet.pageHeight ?: 297.0}") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                }
+            }
+        }
+
+        // Section 4: Font Overrides
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            ) {
+                Text(
+                    text = "Typography Overrides",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    FontFamilyDropdown(
+                        fontFamily = fontFamily,
+                        onFontFamilyChange = { fontFamily = it },
+                        customFonts = customFonts,
+                        label = { Text("Page Font Family") },
+                        defaultOptionLabel = "Inherit (${parentPageSet.headerFont ?: "TB"})",
+                        modifier = Modifier.weight(2f),
+                    )
+
+                    OutlinedTextField(
+                        value = fontSize,
+                        onValueChange = { fontSize = it },
+                        label = { Text("Font Size Override (pt)") },
+                        placeholder = { Text("Default: ${parentPageSet.headerFontSize ?: 24.0}") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                }
+            }
+        }
+
+        // Visual Layout Designer Launcher Callout
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+        ) {
+            Row(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                        .padding(Dimens.paddingMedium),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AutoStories,
-                        contentDescription = null,
-                        modifier = Modifier.size(56.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                    )
-                    Spacer(modifier = Modifier.height(Dimens.spacingMedium))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "No pages in this page set yet",
+                        text = "Page Visual Layout Designer",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Spacer(modifier = Modifier.height(Dimens.spacingSmall))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Add your first page to start arranging stamps, titles, and custom elements.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Arrange stamps, mounts, paragraphs, images, and custom boxes on this page.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(modifier = Modifier.height(Dimens.spacingMedium))
-                    Button(
-                        onClick = onAddPage,
-                        shape = RoundedCornerShape(8.dp),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Add First Page")
-                    }
                 }
-            }
-        } else {
-            val gridState = rememberLazyGridState()
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 250.dp),
-                state = gridState,
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-            ) {
-                items(pages, key = { it.id }) { page ->
-                    PageSetPageCard(
-                        page = page,
-                        onOpenPage = onOpenPage,
-                        onEditPage = onEditPage,
-                        onDeletePage = onDeletePage,
+
+                Spacer(modifier = Modifier.width(Dimens.spacingMedium))
+
+                Button(
+                    onClick = onOpenPageDesigner,
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Open Designer",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
@@ -991,8 +1736,8 @@ private fun PageSetWorkspace(
 }
 
 @Composable
-private fun EmptyPageSetStudioView(
-    onCreateFirst: () -> Unit,
+private fun EmptyStudioPrompt(
+    onCreate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -1006,62 +1751,30 @@ private fun EmptyPageSetStudioView(
         Icon(
             imageVector = Icons.Outlined.AutoStories,
             contentDescription = null,
-            modifier = Modifier.size(72.dp),
+            modifier = Modifier.size(64.dp),
             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
         )
-        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
+        Spacer(modifier = Modifier.height(Dimens.spacingMedium))
         Text(
-            text = "Welcome to Page Sets Studio",
-            style = MaterialTheme.typography.headlineSmall,
+            text = "Select a Page Set or Page to Edit",
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(modifier = Modifier.height(Dimens.spacingSmall))
         Text(
-            text = "Design printable album pages, configure custom geometry and margins, and generate print-ready PDFs.",
+            text = "Choose an item from the sidebar tree, or create a new page set to get started.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(Dimens.spacingLarge))
         Button(
-            onClick = onCreateFirst,
+            onClick = onCreate,
             shape = RoundedCornerShape(8.dp),
         ) {
             Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Create Your First Page Set")
-        }
-    }
-}
-
-@Composable
-private fun SpecChip(
-    icon: ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("New Page Set")
         }
     }
 }

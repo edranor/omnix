@@ -342,6 +342,17 @@ class PageSetListViewModel(
     }
 
     /**
+     * Retrieves pages belonging to a specific page set.
+     */
+    suspend fun getPagesForPageSet(pageSetId: String): List<org.edranor.omnix.feature.reports.domain.PageModel> {
+        return try {
+            pageSetRepository.getPagesForPageSet(pageSetId)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
      * Inspects a page set and calculates high-level statistics for export dialog confirmation.
      */
     suspend fun getExportSummary(pageSetId: String): PageSetExportSummary? {
