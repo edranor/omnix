@@ -207,19 +207,29 @@ fun SetsScreen(
                     },
                     actions = {
                         Button(
-                            onClick = { viewModel.onIntent(SetsViewModel.Intent.RunDiscovery) },
+                            onClick = {
+                                if (!state.isRunningDiscovery) {
+                                    viewModel.onIntent(SetsViewModel.Intent.RunDiscovery)
+                                }
+                            },
                             enabled = !state.isRunningDiscovery,
                             modifier = Modifier.height(36.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            colors =
+                                ButtonDefaults.buttonColors(
+                                    disabledContainerColor = MaterialTheme.colorScheme.primary,
+                                    disabledContentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
                         ) {
                             if (state.isRunningDiscovery) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp,
                                     color = MaterialTheme.colorScheme.onPrimary,
+                                    trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f),
                                 )
-                                Spacer(Modifier.width(6.dp))
-                                Text("Discover Sets", style = MaterialTheme.typography.labelMedium)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Discovering...", style = MaterialTheme.typography.labelMedium)
                             } else {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -959,15 +969,21 @@ private fun EmptySetsPlaceholder(
             enabled = !isDiscovering,
             modifier = Modifier.height(36.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            colors =
+                ButtonDefaults.buttonColors(
+                    disabledContainerColor = MaterialTheme.colorScheme.primary,
+                    disabledContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
         ) {
             if (isDiscovering) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
                     color = MaterialTheme.colorScheme.onPrimary,
+                    trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f),
                 )
-                Spacer(Modifier.width(6.dp))
-                Text("Discovering sets...", style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.width(8.dp))
+                Text("Discovering...", style = MaterialTheme.typography.labelMedium)
             } else {
                 Text("Discover Sets Now", style = MaterialTheme.typography.labelMedium)
             }
