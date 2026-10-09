@@ -54,46 +54,50 @@ class SetDiscoveryEngine(
             }
 
         val existingSetNames = existingSets.map { it.name.trim().lowercase() }.toSet()
-        val existingSetItemIds = mutableMapOf<String, Set<String>>()
-        for (set in existingSets) {
-            val items = queries.getCollectibleSetItems(set.id).executeAsList()
-            existingSetItemIds[set.id] = items.map { it.reference_item_id }.toSet()
-        }
+        val existingSetIds = existingSets.map { it.id }.toSet()
+        val allSetItemPairs = queries.getAllCollectibleSetItemPairs().executeAsList()
+        val existingSetItemSets =
+            allSetItemPairs
+                .filter { existingSetIds.contains(it.set_id) }
+                .groupBy({ it.set_id }, { it.reference_item_id })
+                .values
+                .map { it.toSet() }
 
         val candidates = mutableListOf<SuggestedSetCandidate>()
         candidates.addAll(discoverSeriesCandidates(categoryId))
         candidates.addAll(discoverCommemorativeCandidates(categoryId))
         candidates.addAll(discoverDatasetCandidates(categoryId))
 
-        return filterDuplicates(candidates, existingSetNames, existingSetItemIds.values.toList())
+        return filterDuplicates(candidates, existingSetNames, existingSetItemSets)
     }
 
     private fun discoverSeriesCandidates(categoryId: String?): List<SuggestedSetCandidate> {
+        val allSeriesItems = queries.getAllSeriesCandidateItems(categoryId).executeAsList()
+        val groups =
+            allSeriesItems
+                .filter { !it.series_name.isNullOrBlank() }
+                .groupBy {
+                    SeriesCandidateGroupKey(
+                        categoryId = it.category_id ?: "",
+                        countryId = it.country_id,
+                        seriesName = it.series_name!!.trim(),
+                    )
+                }
+
         val candidates = mutableListOf<SuggestedSetCandidate>()
-        val seriesRows = queries.getCandidatesBySeries(categoryId).executeAsList()
-        for (row in seriesRows) {
-            val seriesName = row.series_name ?: continue
-            val trimmedName = seriesName.trim()
-            if (trimmedName.isEmpty()) continue
-
-            val items =
-                queries.getItemsForSeriesCandidate(
-                    categoryId = row.category_id,
-                    countryId = row.country_id,
-                    seriesName = seriesName,
-                ).executeAsList()
-
+        for ((key, items) in groups) {
             if (items.size < 2) continue
 
+            val years = items.mapNotNull { it.issue_year }
             candidates.add(
                 SuggestedSetCandidate(
-                    name = trimmedName,
-                    categoryId = row.category_id ?: "",
-                    countryId = row.country_id,
+                    name = key.seriesName,
+                    categoryId = key.categoryId,
+                    countryId = key.countryId,
                     setType = "SERIES",
-                    description = "Discovered from catalog series '$trimmedName' (${items.size} items)",
-                    startYear = row.min_year,
-                    endYear = row.max_year,
+                    description = "Discovered from catalog series '${key.seriesName}' (${items.size} items)",
+                    startYear = years.minOrNull(),
+                    endYear = years.maxOrNull(),
                     items =
                         items.map {
                             ReferenceItemCandidate(
@@ -117,32 +121,33 @@ class SetDiscoveryEngine(
     }
 
     private fun discoverCommemorativeCandidates(categoryId: String?): List<SuggestedSetCandidate> {
+        val allCommemItems = queries.getAllCommemorativeCandidateItems(categoryId).executeAsList()
+        val groups =
+            allCommemItems
+                .filter { !it.issue_date.isNullOrBlank() }
+                .groupBy {
+                    CommemorativeCandidateGroupKey(
+                        categoryId = it.category_id ?: "",
+                        countryId = it.country_id,
+                        issueDate = it.issue_date!!.trim(),
+                    )
+                }
+
         val candidates = mutableListOf<SuggestedSetCandidate>()
-        val commemRows = queries.getCandidatesByCommemorativeDate(categoryId).executeAsList()
-        for (row in commemRows) {
-            val dateStr = row.issue_date ?: continue
-            val trimmedDate = dateStr.trim()
-            if (trimmedDate.isEmpty()) continue
-
-            val items =
-                queries.getItemsForCommemorativeCandidate(
-                    categoryId = row.category_id,
-                    countryId = row.country_id,
-                    issueDate = dateStr,
-                ).executeAsList()
-
+        for ((key, items) in groups) {
             if (items.size < 2) continue
 
-            val candidateName = "Commemorative Issue - $trimmedDate"
+            val years = items.mapNotNull { it.issue_year }
+            val candidateName = "Commemorative Issue - ${key.issueDate}"
             candidates.add(
                 SuggestedSetCandidate(
                     name = candidateName,
-                    categoryId = row.category_id ?: "",
-                    countryId = row.country_id,
+                    categoryId = key.categoryId,
+                    countryId = key.countryId,
                     setType = "COMMEMORATIVE",
-                    description = "Discovered commemorative release on $trimmedDate (${items.size} items)",
-                    startYear = row.min_year,
-                    endYear = row.max_year,
+                    description = "Discovered commemorative release on ${key.issueDate} (${items.size} items)",
+                    startYear = years.minOrNull(),
+                    endYear = years.maxOrNull(),
                     items =
                         items.map {
                             ReferenceItemCandidate(
@@ -281,3 +286,15 @@ class SetDiscoveryEngine(
         }
     }
 }
+
+private data class SeriesCandidateGroupKey(
+    val categoryId: String,
+    val countryId: String?,
+    val seriesName: String,
+)
+
+private data class CommemorativeCandidateGroupKey(
+    val categoryId: String,
+    val countryId: String?,
+    val issueDate: String,
+)

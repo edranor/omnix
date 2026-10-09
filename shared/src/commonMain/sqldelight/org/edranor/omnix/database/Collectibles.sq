@@ -2441,6 +2441,10 @@ DELETE FROM collectible_set_item WHERE set_id = ? AND reference_item_id = ?;
 clearCollectibleSetItems:
 DELETE FROM collectible_set_item WHERE set_id = ?;
 
+getAllCollectibleSetItemPairs:
+SELECT set_id, reference_item_id
+FROM collectible_set_item;
+
 getSetsForReferenceItem:
 SELECT cs.*
 FROM collectible_set_view cs
@@ -2559,6 +2563,70 @@ WHERE issue_date = :issueDate
   AND CAST(json_extract(details, '$.Emission') AS TEXT) = 'Commemorative'
   AND (:categoryId IS NULL OR category_id = :categoryId)
   AND (country_id = :countryId OR (country_id IS NULL AND :countryId IS NULL))
+ORDER BY
+    CASE WHEN catalog_code IS NULL OR trim(catalog_code) = '' THEN 1 ELSE 0 END,
+    COALESCE(catalog_code_prefix, '') ASC,
+    CASE WHEN catalog_code_number IS NULL THEN 1 ELSE 0 END ASC,
+    catalog_code_number ASC,
+    COALESCE(catalog_code_suffix, '') ASC,
+    catalog_code ASC,
+    issue_date_num ASC,
+    title ASC;
+
+getAllSeriesCandidateItems:
+SELECT
+    id,
+    category_id,
+    country_id,
+    title,
+    issue_year,
+    issue_date,
+    face_value,
+    face_value_num,
+    details,
+    catalog_code,
+    denomination_symbol,
+    denomination_is_symbol_prefix,
+    primary_image_path,
+    all_images_string,
+    CAST(json_extract(details, '$.Series') AS TEXT) AS series_name
+FROM reference_item_view
+WHERE details IS NOT NULL
+  AND json_extract(details, '$.Series') IS NOT NULL
+  AND trim(CAST(json_extract(details, '$.Series') AS TEXT)) != ''
+  AND (:categoryId IS NULL OR category_id = :categoryId)
+ORDER BY
+    CASE WHEN catalog_code IS NULL OR trim(catalog_code) = '' THEN 1 ELSE 0 END,
+    COALESCE(catalog_code_prefix, '') ASC,
+    CASE WHEN catalog_code_number IS NULL THEN 1 ELSE 0 END ASC,
+    catalog_code_number ASC,
+    COALESCE(catalog_code_suffix, '') ASC,
+    catalog_code ASC,
+    issue_date_num ASC,
+    title ASC;
+
+getAllCommemorativeCandidateItems:
+SELECT
+    id,
+    category_id,
+    country_id,
+    title,
+    issue_year,
+    issue_date,
+    face_value,
+    face_value_num,
+    details,
+    catalog_code,
+    denomination_symbol,
+    denomination_is_symbol_prefix,
+    primary_image_path,
+    all_images_string
+FROM reference_item_view
+WHERE issue_date IS NOT NULL
+  AND trim(issue_date) != ''
+  AND details IS NOT NULL
+  AND CAST(json_extract(details, '$.Emission') AS TEXT) = 'Commemorative'
+  AND (:categoryId IS NULL OR category_id = :categoryId)
 ORDER BY
     CASE WHEN catalog_code IS NULL OR trim(catalog_code) = '' THEN 1 ELSE 0 END,
     COALESCE(catalog_code_prefix, '') ASC,

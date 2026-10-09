@@ -327,6 +327,52 @@ class CollectibleSetRepositoryTest {
         }
 
     @Test
+    fun testAutoDiscoveryOfCommemorativeIssueCandidates() =
+        runTest {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "commem_1",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "2 1/2d Coronation",
+                issue_year = 1953,
+                issue_date = "1953-06-02",
+                issue_date_num = 19530602,
+                face_value = "2 1/2d",
+                face_value_num = 0.01,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = """{"Emission": "Commemorative"}""",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "commem_2",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "4d Coronation",
+                issue_year = 1953,
+                issue_date = "1953-06-02",
+                issue_date_num = 19530602,
+                face_value = "4d",
+                face_value_num = 0.017,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = """{"Emission": "Commemorative"}""",
+            )
+
+            val candidates = repository.discoverCandidates("cat1")
+            val commemCandidate = candidates.find { it.setType == "COMMEMORATIVE" }
+            assertNotNull(commemCandidate)
+            assertEquals("Commemorative Issue - 1953-06-02", commemCandidate.name)
+            assertEquals("co_gb", commemCandidate.countryId)
+            assertEquals(1953L, commemCandidate.startYear)
+            assertEquals(1953L, commemCandidate.endYear)
+            assertEquals(2, commemCandidate.items.size)
+            assertTrue(commemCandidate.items.any { it.id == "commem_1" })
+            assertTrue(commemCandidate.items.any { it.id == "commem_2" })
+        }
+
+    @Test
     fun testApplyAllocatedValuationsToPriceHistory() =
         runTest {
             val valuation =

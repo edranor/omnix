@@ -38,6 +38,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -150,6 +152,7 @@ internal fun CandidateReviewCard(
     onDismiss: () -> Unit,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
+    var isExpanded by remember { mutableStateOf(false) }
     val selectedItemIds =
         remember(candidate) {
             mutableStateMapOf<String, Boolean>().apply {
@@ -167,7 +170,11 @@ internal fun CandidateReviewCard(
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { isExpanded = !isExpanded }
+                        .padding(vertical = 4.dp),
             ) {
                 Text(
                     text = candidate.name,
@@ -211,52 +218,86 @@ internal fun CandidateReviewCard(
                         }
                     }
                 }
-            }
-            Spacer(Modifier.height(8.dp))
 
-            Text("Members (${candidate.items.size} items):", style = MaterialTheme.typography.labelMedium)
-            candidate.items.forEachIndexed { index, item ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Spacer(Modifier.weight(1f))
+
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(12.dp),
                 ) {
-                    Checkbox(
-                        checked = selectedItemIds[item.id] == true,
-                        onCheckedChange = { isChecked ->
-                            selectedItemIds[item.id] = isChecked
-                        },
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    val candidateRefItem = candidateReferenceItems[index]
-                    CatalogItemImage(
-                        item = candidateRefItem,
-                        imagePath = item.primaryImage,
-                        onLoadImageBlob = onLoadImageBlob,
-                        modifier = Modifier.size(36.dp),
-                        enableHoverZoom = false,
-                        enableLightbox = false,
-                        onImageClick = { lightboxItemIndex = index },
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    if (!item.catalogCode.isNullOrBlank()) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(4.dp),
-                        ) {
-                            Text(
-                                text = item.catalogCode,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                    }
+                    val itemCount = candidate.items.size
+                    val text = if (itemCount == 1) "1 item" else "$itemCount items"
                     Text(
-                        text = "${item.title} ${item.displayFaceValue?.let { "($it)" } ?: ""}".trim(),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f),
+                        text = text,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                Icon(
+                    imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = if (isExpanded) "Collapse members" else "Expand members",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            if (isExpanded) {
+                Spacer(Modifier.height(8.dp))
+                val selectedCount = selectedItemIds.values.count { it }
+                val membersLabel =
+                    if (selectedCount == candidate.items.size) {
+                        "Members (${candidate.items.size} items):"
+                    } else {
+                        "Members ($selectedCount of ${candidate.items.size} selected):"
+                    }
+                Text(membersLabel, style = MaterialTheme.typography.labelMedium)
+                candidate.items.forEachIndexed { index, item ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = selectedItemIds[item.id] == true,
+                            onCheckedChange = { isChecked ->
+                                selectedItemIds[item.id] = isChecked
+                            },
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        val candidateRefItem = candidateReferenceItems[index]
+                        CatalogItemImage(
+                            item = candidateRefItem,
+                            imagePath = item.primaryImage,
+                            onLoadImageBlob = onLoadImageBlob,
+                            modifier = Modifier.size(36.dp),
+                            enableHoverZoom = false,
+                            enableLightbox = false,
+                            onImageClick = { lightboxItemIndex = index },
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        if (!item.catalogCode.isNullOrBlank()) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(4.dp),
+                            ) {
+                                Text(
+                                    text = item.catalogCode,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            text = "${item.title} ${item.displayFaceValue?.let { "($it)" } ?: ""}".trim(),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 
