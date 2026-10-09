@@ -13,6 +13,7 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
 ## Table of Contents
 1. [Core Concepts: Catalog vs. Inventory](#1-core-concepts-catalog-vs-inventory)
 2. [Getting Started & Workspaces](#2-getting-started--workspaces)
+   - [System Requirements & Sizing](#system-requirements--sizing)
    - [Creating or Switching Databases](#creating-or-switching-databases)
    - [Navigating the App](#navigating-the-app)
 3. [Browsing & Finding Items](#3-browsing--finding-items)
@@ -78,6 +79,32 @@ flowchart LR
 ---
 
 ## 2. Getting Started & Workspaces
+
+### System Requirements & Sizing
+Omnix uses on-demand pagination and lazy image loading, allowing databases to comfortably exceed system RAM. Memory and storage drive performance across collection sizes:
+
+#### Desktop (Windows, macOS, Linux)
+
+| Component | Minimum | Recommended | Power Users (Large Catalogs) |
+|---|---|---|---|
+| **Memory (RAM)** | **8 GB** | **16 GB** | **32 GB or greater** |
+| **Target Scale** | Up to ~50,000 items with images | ~100,000 – 250,000 items with images | 500,000 – 1,000,000+ items with images |
+| **Storage** | SSD with 5–10 GB free space | Fast NVMe SSD with 20–40 GB free space | NVMe SSD with 100+ GB free space |
+| **OS** | Windows 10/11, macOS 12+, Linux | Windows 10/11, macOS 13+, Linux | Windows 10/11, macOS 14+, Linux |
+
+> [!TIP]
+> **SSD Recommendation**: An **SSD or NVMe drive** is strongly recommended over mechanical hard drives. Because images are stored as binary records inside the local SQLite database, fast random read speeds ensure instantaneous thumbnail rendering when scrolling rapidly.
+
+#### Apple iPad & iOS
+
+| Tier | iPad Models | RAM | Target Catalog Scale | User Experience |
+|---|---|:---:|---|---|
+| **Minimum** | **iPad 9th / 10th Gen**, **iPad mini 6**, **iPad Air 4** (A13–A15) | **3 – 4 GB** | Up to ~25,000 – 40,000 items with images (~3–4 GB DB) | Smooth browsing; keep imports to batches of 500–1,000 items to respect iOS memory limits. |
+| **Recommended** | **iPad Air (M1 / M2)**, **iPad Pro 11" / 13" (M1–M4)** (128GB–512GB) | **8 GB** | ~100,000 – 250,000 items with images (~10–25 GB DB) | **Optimal experience**: Instant visual search (<5 ms), seamless multitasking (Stage Manager / Split View). |
+| **Power User** | **iPad Pro (M1–M4)** (1 TB / 2 TB models) | **16 GB** | 500,000+ items with images (50+ GB DB) | Complete worldwide catalogs with desktop-equivalent database headroom. |
+
+* **Storage**: We recommend devices with at least **128 GB or 256 GB** storage to comfortably store large image-heavy collections alongside iPadOS system files.
+* **OS Version**: Requires **iPadOS 16.0** or later (iPadOS 17.0+ recommended). ProMotion 120Hz displays on iPad Pro provide ultra-smooth scrolling.
 
 ### Creating or Switching Databases
 Omnix stores all your collection data in local, self-contained database files (`.db`). You can create separate databases for different collections (for example, *British Stamps* vs. *Ancient Roman Coins*).

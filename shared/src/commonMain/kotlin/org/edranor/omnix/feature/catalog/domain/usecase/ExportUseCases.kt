@@ -34,15 +34,18 @@ class ExportUseCases(
      * @param categoryId Category ID filter.
      * @param query Search query expression.
      * @param sortQueryStr Sort order expression.
+     * @param onProgress Optional callback to report export formatting progress.
      * @return Generated CSV text, or null if exporter is unavailable.
      */
     suspend fun exportCsv(
         categoryId: String,
         query: String,
         sortQueryStr: String,
+        onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): String? {
+        onProgress?.invoke(0, 0, "Querying catalog records...")
         val allItems = getAllItemsForExport(categoryId, query, sortQueryStr)
-        return csvExporter?.exportCsv(allItems, categoryId)
+        return csvExporter?.exportCsv(allItems, categoryId, onProgress)
     }
 
     /**
@@ -55,6 +58,7 @@ class ExportUseCases(
      * @param datasetIds Optional set of dataset IDs to selectively export, or null for all.
      * @param includeSets Whether to include sets relevant to exported items.
      * @param includeSections Whether to include section definitions.
+     * @param onProgress Optional callback to report export preparation progress.
      * @return Generated JSON text, or null if exporter is unavailable.
      */
     suspend fun exportJson(
@@ -65,7 +69,9 @@ class ExportUseCases(
         datasetIds: Set<String>? = null,
         includeSets: Boolean = true,
         includeSections: Boolean = true,
+        onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): String? {
+        onProgress?.invoke(0, 0, "Querying catalog records...")
         val allItems = getAllItemsForExport(categoryId, query, sortQueryStr)
         return jsonExporter?.exportJson(
             items = allItems,
@@ -74,6 +80,7 @@ class ExportUseCases(
             datasetIds = datasetIds,
             includeSets = includeSets,
             includeSections = includeSections,
+            onProgress = onProgress,
         )
     }
 }

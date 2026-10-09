@@ -184,6 +184,7 @@ class JsonExporter(
      * @param datasetIds Optional set of dataset IDs to selectively export, or null for all.
      * @param includeSets If `true`, serializes sets containing any of the exported items.
      * @param includeSections If `true`, serializes section taxonomy definitions referenced by exported items or sets.
+     * @param onProgress Optional callback to report export preparation progress.
      * @return Formatted JSON string representing the export payload.
      */
     @OptIn(ExperimentalEncodingApi::class)
@@ -194,10 +195,11 @@ class JsonExporter(
         datasetIds: Set<String>? = null,
         includeSets: Boolean = true,
         includeSections: Boolean = true,
+        onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): String {
         val categoryName = categoriesRepository.getAllCategories().first().find { it.id == categoryId }?.name ?: "Unknown"
 
-        val exportItems = buildExportItems(items, includeImages)
+        val exportItems = buildExportItems(items, includeImages, onProgress)
 
         val settingsMap = databaseSettingsRepository.getAllSettings()
 
@@ -290,6 +292,7 @@ class JsonExporter(
                 encodeDefaults = true
             }
 
+        onProgress?.invoke(items.size, items.size, "Encoding JSON payload...")
         return json.encodeToString(exportData)
     }
 
@@ -298,12 +301,16 @@ class JsonExporter(
      *
      * @param items List of reference items to enrich.
      * @param includeImages Whether to embed image records as Base-64.
+     * @param onProgress Optional callback to report export item preparation progress.
      * @return List of [OmnixExportItem].
      */
     suspend fun buildExportItems(
         items: List<ReferenceItemModel>,
         includeImages: Boolean = true,
+        onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): List<OmnixExportItem> {
+        val total = items.size
+        onProgress?.invoke(0, total, "Loading reference definitions...")
         val categories = categoriesRepository.getAllCategories().first()
         val categoryMap = categories.associateBy { it.id }
 
@@ -319,7 +326,12 @@ class JsonExporter(
         val publishers = publishersRepository.getAllPublishers().first()
         val publisherMap = publishers.associateBy { it.id }
 
-        return items.map { item ->
+        return items.mapIndexed { index, item ->
+            onProgress?.invoke(
+                index + 1,
+                total,
+                if (includeImages) "Exporting item ${index + 1} of $total (including images)..." else "Exporting item ${index + 1} of $total...",
+            )
             val category = item.categoryId?.value?.let { categoryMap[it] }
             val exportCategory =
                 category?.let {

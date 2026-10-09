@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.getFormattedTimestamp
@@ -100,10 +101,15 @@ fun ExportDialog(
         }
 
     var isExporting by remember { mutableStateOf(false) }
+    var exportProgressCurrent by remember { mutableStateOf(0) }
+    var exportProgressTotal by remember { mutableStateOf(0) }
+    var exportProgressMessage by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (!isExporting) onDismiss()
+        },
         title = { Text("Export Data") },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -120,6 +126,7 @@ fun ExportDialog(
                                     selected = (selectedScope == ExportScope.CURRENT_VIEW),
                                     onClick = { selectedScope = ExportScope.CURRENT_VIEW },
                                     role = Role.RadioButton,
+                                    enabled = !isExporting,
                                 )
                                 .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.Top,
@@ -127,6 +134,7 @@ fun ExportDialog(
                         RadioButton(
                             selected = (selectedScope == ExportScope.CURRENT_VIEW),
                             onClick = null,
+                            enabled = !isExporting,
                             modifier = Modifier.padding(top = 2.dp),
                         )
                         Column(modifier = Modifier.padding(start = 8.dp)) {
@@ -153,6 +161,7 @@ fun ExportDialog(
                                     selected = (selectedScope == ExportScope.ALL_ITEMS),
                                     onClick = { selectedScope = ExportScope.ALL_ITEMS },
                                     role = Role.RadioButton,
+                                    enabled = !isExporting,
                                 )
                                 .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.Top,
@@ -160,6 +169,7 @@ fun ExportDialog(
                         RadioButton(
                             selected = (selectedScope == ExportScope.ALL_ITEMS),
                             onClick = null,
+                            enabled = !isExporting,
                             modifier = Modifier.padding(top = 2.dp),
                         )
                         Column(modifier = Modifier.padding(start = 8.dp)) {
@@ -192,6 +202,7 @@ fun ExportDialog(
                                 selected = (selectedFormat == ExportFormat.CSV),
                                 onClick = { selectedFormat = ExportFormat.CSV },
                                 role = Role.RadioButton,
+                                enabled = !isExporting,
                             )
                             .padding(end = 24.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -199,6 +210,7 @@ fun ExportDialog(
                         RadioButton(
                             selected = (selectedFormat == ExportFormat.CSV),
                             onClick = null,
+                            enabled = !isExporting,
                         )
                         Text(
                             text = "CSV",
@@ -213,12 +225,14 @@ fun ExportDialog(
                                 selected = (selectedFormat == ExportFormat.JSON),
                                 onClick = { selectedFormat = ExportFormat.JSON },
                                 role = Role.RadioButton,
+                                enabled = !isExporting,
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
                             selected = (selectedFormat == ExportFormat.JSON),
                             onClick = null,
+                            enabled = !isExporting,
                         )
                         Text(
                             text = "JSON",
@@ -239,6 +253,7 @@ fun ExportDialog(
                         Checkbox(
                             checked = includeImages,
                             onCheckedChange = { includeImages = it },
+                            enabled = !isExporting,
                         )
                         Text(
                             text = "Include Images",
@@ -261,6 +276,7 @@ fun ExportDialog(
                         Checkbox(
                             checked = includeSavedFilters,
                             onCheckedChange = { includeSavedFilters = it },
+                            enabled = !isExporting,
                         )
                         Text(
                             text = "Include Saved Filters",
@@ -283,6 +299,7 @@ fun ExportDialog(
                         Checkbox(
                             checked = includeRelevantSets,
                             onCheckedChange = { includeRelevantSets = it },
+                            enabled = !isExporting,
                         )
                         Text(
                             text = "Include Relevant Sets",
@@ -311,6 +328,7 @@ fun ExportDialog(
                         Checkbox(
                             checked = includeSectionDefinitions,
                             onCheckedChange = { includeSectionDefinitions = it },
+                            enabled = !isExporting,
                         )
                         Text(
                             text = "Include Section Definitions",
@@ -327,15 +345,75 @@ fun ExportDialog(
                         )
                     }
                 }
+
+                if (isExporting) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Card(
+                        colors =
+                            CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = exportProgressMessage.ifBlank { "Exporting data..." },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (exportProgressTotal > 0) {
+                                    val percent =
+                                        ((exportProgressCurrent.toFloat() / exportProgressTotal.toFloat()) * 100)
+                                            .toInt()
+                                            .coerceIn(0, 100)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "$percent% ($exportProgressCurrent / $exportProgressTotal)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            if (exportProgressTotal > 0) {
+                                val progressFraction =
+                                    (exportProgressCurrent.toFloat() / exportProgressTotal.toFloat()).coerceIn(0f, 1f)
+                                LinearProgressIndicator(
+                                    progress = { progressFraction },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                                )
+                            } else {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     isExporting = true
+                    exportProgressCurrent = 0
+                    exportProgressTotal = 0
+                    exportProgressMessage = "Preparing export..."
                     scope.launch {
                         val isCurrentView = (selectedScope == ExportScope.CURRENT_VIEW)
                         val exportQuery = if (isCurrentView) null else ""
+                        val progressCallback: (Int, Int, String) -> Unit = { current, total, message ->
+                            exportProgressCurrent = current
+                            exportProgressTotal = total
+                            exportProgressMessage = message
+                        }
 
                         val content =
                             if (selectedFormat == ExportFormat.JSON) {
@@ -351,9 +429,13 @@ fun ExportDialog(
                                     query = exportQuery,
                                     includeSets = includeRelevantSets,
                                     includeSections = includeSectionDefinitions,
+                                    onProgress = progressCallback,
                                 )
                             } else {
-                                viewModel.exportCsv(query = exportQuery)
+                                viewModel.exportCsv(
+                                    query = exportQuery,
+                                    onProgress = progressCallback,
+                                )
                             }
 
                         if (content != null) {
@@ -382,21 +464,29 @@ fun ExportDialog(
                 },
                 enabled = !isExporting,
             ) {
-                val countToDisplay =
-                    if (selectedScope == ExportScope.CURRENT_VIEW) {
-                        currentViewCount
-                    } else {
-                        categoryTotalCount
-                    }
-                val buttonText =
-                    if (isExporting) {
-                        "Exporting..."
-                    } else if (countToDisplay != null) {
-                        "Export ($countToDisplay)"
-                    } else {
-                        "Export"
-                    }
-                Text(buttonText)
+                if (isExporting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Exporting...")
+                } else {
+                    val countToDisplay =
+                        if (selectedScope == ExportScope.CURRENT_VIEW) {
+                            currentViewCount
+                        } else {
+                            categoryTotalCount
+                        }
+                    val buttonText =
+                        if (countToDisplay != null) {
+                            "Export ($countToDisplay)"
+                        } else {
+                            "Export"
+                        }
+                    Text(buttonText)
+                }
             }
         },
         dismissButton = {

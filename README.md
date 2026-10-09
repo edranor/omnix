@@ -82,6 +82,35 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - [**Developer & Architecture Guide**](docs/DEVELOPER_GUIDE.md): In-depth guide to Clean Architecture, KMP structure, SQLDelight database views, and coding conventions.
 - [**Pre-Release System Test Checklist**](docs/SYSTEM_TEST_CHECKLIST.md): Standardized 12-step smoke test and comprehensive pre-release verification audit.
 
+## System Requirements & Sizing Guidelines
+
+Omnix uses on-demand pagination and lazy image loading, allowing SQLite databases to comfortably exceed system RAM. However, physical memory and storage speed dictate how large catalogs perform:
+
+### Desktop (Windows, macOS, Linux)
+
+| Component | Minimum | Recommended | Power Users (Large Catalogs) |
+|---|---|---|---|
+| **Memory (RAM)** | **8 GB** | **16 GB** | **32 GB or greater** |
+| **Target Scale** | Up to ~50,000 items with images | ~100,000 – 250,000 items with images | 500,000 – 1,000,000+ items with images |
+| **Storage** | SSD with 5–10 GB free space | Fast NVMe SSD with 20–40 GB free space | NVMe SSD with 100+ GB free space |
+| **OS** | Windows 10/11, macOS 12+, Linux | Windows 10/11, macOS 13+, Linux | Windows 10/11, macOS 14+, Linux |
+
+> [!TIP]
+> **Storage Recommendation**: An **SSD / NVMe drive** is strongly recommended. Omnix stores image blobs inside the local SQLite database; on mechanical HDDs, random seek times can cause visible hitching when scrolling rapidly through large collections.
+
+### Apple iPad & iOS
+
+Omnix runs natively via Kotlin/Native on Apple Silicon, taking full advantage of iPadOS hardware acceleration and integrated NVMe flash storage:
+
+| Tier | iPad Models | RAM | Target Catalog Scale | User Experience |
+|---|---|:---:|---|---|
+| **Minimum** | **iPad 9th / 10th Gen**, **iPad mini 6**, **iPad Air 4** (A13–A15) | **3 – 4 GB** | Up to ~25,000 – 40,000 items with images (~3–4 GB DB) | Smooth browsing; keep imports to batches of 500–1,000 items to respect iOS memory limits. |
+| **Recommended** | **iPad Air (M1 / M2)**, **iPad Pro 11" / 13" (M1–M4)** (128GB–512GB) | **8 GB** | ~100,000 – 250,000 items with images (~10–25 GB DB) | **Optimal experience**: Instant visual search (<5 ms), seamless multitasking (Stage Manager / Split View). |
+| **Power User** | **iPad Pro (M1–M4)** (1 TB / 2 TB models) | **16 GB** | 500,000+ items with images (50+ GB DB) | Complete worldwide catalogs with desktop-equivalent database headroom. |
+
+* **Storage**: We recommend devices with at least **128 GB or 256 GB** storage to comfortably store large image-heavy collections alongside iPadOS system files.
+* **OS Version**: Requires **iPadOS 16.0** or later (iPadOS 17.0+ recommended). ProMotion 120Hz displays on iPad Pro provide ultra-smooth scrolling.
+
 ## Project Structure
 
 * [/iosApp](./iosApp/iosApp) contains the iOS application entry point.

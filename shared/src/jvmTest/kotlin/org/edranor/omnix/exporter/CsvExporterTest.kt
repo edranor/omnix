@@ -32,6 +32,7 @@ import org.edranor.omnix.feature.referencedata.data.CountriesRepository
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CsvExporterTest {
@@ -93,5 +94,46 @@ class CsvExporterTest {
             assertTrue(csv.contains("Test Stamp"))
             assertTrue(csv.contains("2024"))
             assertTrue(csv.contains("Red"))
+        }
+
+    @Test
+    fun testExportCsvWithProgressCallback() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val item1 =
+                ReferenceItemModel(
+                    id = "csv_prog_1",
+                    categoryId = CategoryId("stamps"),
+                    title = "CSV Progress Stamp 1",
+                    issueYear = 2024,
+                    details = emptyMap(),
+                )
+            val item2 =
+                ReferenceItemModel(
+                    id = "csv_prog_2",
+                    categoryId = CategoryId("stamps"),
+                    title = "CSV Progress Stamp 2",
+                    issueYear = 2024,
+                    details = emptyMap(),
+                )
+
+            val progressUpdates = mutableListOf<Triple<Int, Int, String>>()
+            val csv =
+                exporter.exportCsv(
+                    items = listOf(item1, item2),
+                    categoryId = catId,
+                    onProgress = { current, total, message ->
+                        progressUpdates.add(Triple(current, total, message))
+                    },
+                )
+
+            assertTrue(csv.contains("CSV Progress Stamp 1"))
+            assertTrue(progressUpdates.isNotEmpty())
+            assertEquals(0, progressUpdates.first().first)
+            assertEquals(2, progressUpdates.first().second)
+            val lastUpdate = progressUpdates.last()
+            assertEquals(2, lastUpdate.first)
+            assertEquals(2, lastUpdate.second)
+            assertTrue(lastUpdate.third.contains("Formatting row 2 of 2"))
         }
 }

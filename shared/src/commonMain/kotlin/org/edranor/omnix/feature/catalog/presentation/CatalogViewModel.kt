@@ -1096,10 +1096,13 @@ class CatalogViewModel(
     }
 
     /** Exports catalog search results to CSV format for the given query, or effective view query if null. */
-    suspend fun exportCsv(query: String? = null): String? {
+    suspend fun exportCsv(
+        query: String? = null,
+        onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
+    ): String? {
         val catId = _state.value.activeCategoryId ?: return null
         val effectiveQuery = query ?: getEffectiveSearchQuery()
-        return exportUseCases?.exportCsv(catId, effectiveQuery, _state.value.sortQuery)
+        return exportUseCases?.exportCsv(catId, effectiveQuery, _state.value.sortQuery, onProgress)
     }
 
     /** Exports catalog search results to JSON format for the given query, or effective view query if null. */
@@ -1109,6 +1112,7 @@ class CatalogViewModel(
         query: String? = null,
         includeSets: Boolean = true,
         includeSections: Boolean = true,
+        onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): String? {
         val catId = _state.value.activeCategoryId ?: return null
         val effectiveQuery = query ?: getEffectiveSearchQuery()
@@ -1120,6 +1124,7 @@ class CatalogViewModel(
             datasetIds = datasetIds,
             includeSets = includeSets,
             includeSections = includeSections,
+            onProgress = onProgress,
         )
     }
 

@@ -34,6 +34,7 @@ import org.edranor.omnix.feature.referencedata.data.CountriesRepository
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -366,5 +367,64 @@ class JsonExporterTest {
 
             assertFalse(json.contains("\"sets\": ["))
             assertFalse(json.contains("\"sections\": ["))
+        }
+
+    @Test
+    fun testExportJsonWithProgressCallback() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val item1 =
+                ReferenceItemModel(
+                    id = "item_progress_1",
+                    categoryId = CategoryId("stamps"),
+                    title = "Progress Stamp 1",
+                    issueYear = 2020,
+                    details = emptyMap(),
+                )
+            val item2 =
+                ReferenceItemModel(
+                    id = "item_progress_2",
+                    categoryId = CategoryId("stamps"),
+                    title = "Progress Stamp 2",
+                    issueYear = 2021,
+                    details = emptyMap(),
+                )
+
+            val progressUpdates = mutableListOf<Triple<Int, Int, String>>()
+            val json =
+                exporter.exportJson(
+                    items = listOf(item1, item2),
+                    categoryId = catId,
+                    onProgress = { current, total, message ->
+                        progressUpdates.add(Triple(current, total, message))
+                    },
+                )
+
+            assertTrue(json.isNotBlank())
+            assertTrue(progressUpdates.isNotEmpty(), "Progress updates should have been reported")
+            assertEquals(0, progressUpdates.first().first)
+            assertEquals(2, progressUpdates.first().second)
+            assertTrue(
+                progressUpdates.any { it.third == "Exporting item 1 of 2 (including images)..." },
+                "Expected progress update with '(including images)...'",
+            )
+            val lastUpdate = progressUpdates.last()
+            assertEquals(2, lastUpdate.first)
+            assertEquals(2, lastUpdate.second)
+            assertTrue(lastUpdate.third.contains("Encoding", ignoreCase = true) || lastUpdate.third.contains("JSON", ignoreCase = true))
+
+            val progressWithoutImages = mutableListOf<Triple<Int, Int, String>>()
+            exporter.exportJson(
+                items = listOf(item1, item2),
+                categoryId = catId,
+                includeImages = false,
+                onProgress = { current, total, message ->
+                    progressWithoutImages.add(Triple(current, total, message))
+                },
+            )
+            assertTrue(
+                progressWithoutImages.any { it.third == "Exporting item 1 of 2..." },
+                "Expected progress update without images",
+            )
         }
 }

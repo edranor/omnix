@@ -61,12 +61,15 @@ class CsvExporter(
      *
      * @param items List of reference items to export.
      * @param categoryId Unique identifier of the items' category.
+     * @param onProgress Optional callback to report CSV export formatting progress.
      * @return Formatted CSV string containing headers, metadata, and row records.
      */
     suspend fun exportCsv(
         items: List<ReferenceItemModel>,
         categoryId: String,
+        onProgress: ((current: Int, total: Int, message: String) -> Unit)? = null,
     ): String {
+        onProgress?.invoke(0, items.size, "Preparing CSV export...")
         val categoryName = categoriesRepository.getAllCategories().first().find { it.id == categoryId }?.name ?: "Unknown"
 
         val allKeys = items.flatMap { it.details.keys }.distinct().sorted()
@@ -113,7 +116,9 @@ class CsvExporter(
         val publishers = publishersRepository.getAllPublishers().first()
         val publisherMap = publishers.associateBy { it.id }
 
-        for (item in items) {
+        val total = items.size
+        for ((index, item) in items.withIndex()) {
+            onProgress?.invoke(index + 1, total, "Formatting row ${index + 1} of $total...")
             val row = mutableListOf<String>()
             row.add(item.id)
             row.add(item.title)
