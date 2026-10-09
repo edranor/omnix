@@ -339,6 +339,13 @@ interface ReferenceItemsRepository {
     ): String?
 
     /**
+     * Backfills missing catalog section IDs for reference items matching temporal sections.
+     *
+     * @param categoryId Optional category ID filter. When null, backfills all categories.
+     */
+    suspend fun backfillSectionIds(categoryId: String? = null)
+
+    /**
      * Retrieves all dynamic detail field keys present in items belonging to the specified category.
      *
      * @param categoryId Category ID to inspect.

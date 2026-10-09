@@ -23,7 +23,6 @@ import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 
 /**
@@ -51,7 +50,7 @@ fun TooltipIconButton(
                 positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
             ),
         tooltip = { PlainTooltip { Text(text) } },
-        state = rememberTooltipState(),
+        state = rememberDelayedTooltipState(),
     ) {
         IconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
             icon()

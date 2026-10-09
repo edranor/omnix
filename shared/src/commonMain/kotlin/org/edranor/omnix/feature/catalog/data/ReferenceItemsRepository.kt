@@ -593,6 +593,12 @@ class ReferenceItemsRepositoryImpl(
         ).executeAsOneOrNull()?.id
     }
 
+    override suspend fun backfillSectionIds(categoryId: String?) {
+        withContext(dispatcher) {
+            queries.backfillSectionIdsForCategory(categoryId)
+        }
+    }
+
     override fun insertReferenceItem(item: ReferenceItemModel) {
         val resolvedSectionId =
             item.sectionId ?: if (item.categoryId != null && (item.issueDateNum != null || item.issueYear != null)) {

@@ -205,4 +205,16 @@ interface SettingsRepository {
 
     /** Updates the port number for the embedded local API server. */
     fun updateApiServerPort(port: Int)
+
+    /** Observable state determining if the catalog sections navigation sidebar is visible. */
+    val catalogSidebarVisible: StateFlow<Boolean>
+
+    /** Updates the visibility state of the catalog sections navigation sidebar. */
+    fun updateCatalogSidebarVisible(visible: Boolean)
+
+    /** Observable state determining if the inventory sections navigation sidebar is visible. */
+    val inventorySidebarVisible: StateFlow<Boolean>
+
+    /** Updates the visibility state of the inventory sections navigation sidebar. */
+    fun updateInventorySidebarVisible(visible: Boolean)
 }

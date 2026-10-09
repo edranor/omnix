@@ -1384,4 +1384,151 @@ class CatalogViewModelTest {
             assertEquals(1L, counts["co-gb" to "sec-qv-counts"])
             assertNull(counts["co-sr" to "sec-qv-counts"])
         }
+
+    @Test
+    fun testActiveCategory_backfillsMissingSectionIds_soSidebarMatchesQueryResults() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat-qv-sync", "sync", "Sync", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co-gb-sync", "Great Britain", "GB", "Great Britain")
+
+            val sectionRepo =
+                org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(
+                    database = database,
+                    dispatcher = testDispatcher,
+                )
+
+            val qvSection =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec-qv-sync",
+                    categoryId = "cat-qv-sync",
+                    countryId = null,
+                    parentSectionId = null,
+                    name = "Queen Victoria",
+                    displayName = "QV",
+                    code = "QV",
+                    startYear = 1840,
+                    endYear = 1901,
+                    sortOrder = 1,
+                    sectionType = "TEMPORAL",
+                    description = "QV",
+                )
+            sectionRepo.saveSection(qvSection)
+
+            val countryModel =
+                org.edranor.omnix.feature.referencedata.domain.CountryModel(
+                    id = "co-gb-sync",
+                    name = "Great Britain",
+                    code = "GB",
+                )
+
+            // 2 items with explicit section
+            for (i in 1..2) {
+                repository.insertReferenceItem(
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                        id = "item-explicit-$i",
+                        categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat-qv-sync"),
+                        countryId = org.edranor.omnix.feature.catalog.domain.CountryId("co-gb-sync"),
+                        sectionId = "sec-qv-sync",
+                        title = "QV Explicit $i",
+                        issueYear = 1850,
+                    ),
+                )
+            }
+
+            // 37 items with NULL section_id inserted directly (e.g. imported prior to section creation)
+            for (i in 1..37) {
+                database.collectiblesQueries.insertReferenceItem(
+                    id = "item-unassigned-$i",
+                    category_id = "cat-qv-sync",
+                    country_id = "co-gb-sync",
+                    title = "QV Unassigned $i",
+                    issue_year = 1880,
+                    issue_date = null,
+                    issue_date_num = null,
+                    face_value = null,
+                    face_value_num = null,
+                    denomination_id = null,
+                    data_source_id = null,
+                    data_source_item_id = null,
+                    details = "{}",
+                )
+            }
+
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    catalogSectionRepository = sectionRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
+                )
+            advanceUntilIdle()
+
+            viewModel.setActiveCategory("cat-qv-sync")
+            advanceUntilIdle()
+
+            // 1. Verify sidebar badge count is 39 (not 2!)
+            val counts = viewModel.state.value.itemCountsByCountryAndSection
+            assertEquals(39L, counts["co-gb-sync" to "sec-qv-sync"])
+
+            // 2. Select QV section and verify the items retrieved match the 39 count
+            viewModel.selectCountryAndSection(countryModel, qvSection)
+            advanceUntilIdle()
+
+            assertEquals(39L, viewModel.state.value.totalItems)
+            assertEquals(39, viewModel.state.value.items?.size)
+        }
+
+    @Test
+    fun testRememberSidebarCollapsedState() =
+        runTest(testDispatcher) {
+            val coreSchemaManager =
+                org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                    databaseSettingsRepository,
+                    settingsRepository,
+                )
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager = coreSchemaManager,
+                )
+            advanceUntilIdle()
+
+            // Default state is visible
+            assertTrue(viewModel.state.value.isSidebarVisible)
+            assertTrue(settingsRepository.catalogSidebarVisible.value)
+
+            // Toggle collapses sidebar
+            viewModel.toggleSidebar()
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.isSidebarVisible)
+            assertFalse(settingsRepository.catalogSidebarVisible.value)
+
+            // Explicit setSidebarVisible
+            viewModel.setSidebarVisible(true)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.isSidebarVisible)
+            assertTrue(settingsRepository.catalogSidebarVisible.value)
+
+            // New ViewModel restores the persisted state
+            viewModel.setSidebarVisible(false)
+            advanceUntilIdle()
+            val newViewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager = coreSchemaManager,
+                )
+            advanceUntilIdle()
+            assertFalse(newViewModel.state.value.isSidebarVisible)
+        }
 }

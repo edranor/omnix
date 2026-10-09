@@ -1549,4 +1549,66 @@ class InventoryRepositoryTest {
 
             job.cancel()
         }
+
+    @Test
+    fun testInventoryItemCounts_byCountryAndSection() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "{}", "{}", null)
+            database.collectiblesQueries.insertCountry("c_uk", "Great Britain", null, null)
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_qv",
+                category_id = "cat_stamps",
+                country_id = "c_uk",
+                parent_section_id = null,
+                name = "Queen Victoria",
+                display_name = "QV",
+                code = null,
+                start_year = 1837L,
+                end_year = 1901L,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 0L,
+                section_type = "TEMPORAL",
+                description = null,
+            )
+            database.collectiblesQueries.insertReferenceItemWithSection(
+                id = "ref_1",
+                category_id = "cat_stamps",
+                country_id = "c_uk",
+                section_id = "sec_qv",
+                title = "Penny Black",
+                issue_year = 1840L,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            val invItem =
+                InventoryItemModel(
+                    id = "inv_1",
+                    referenceItemId = "ref_1",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                )
+            repository.insertInventoryItem(invItem)
+
+            val byCountry = repository.getInventoryItemCountsByCountry("cat_stamps").first()
+            val bySection = repository.getInventoryItemCountsBySection("cat_stamps").first()
+            val byBoth = repository.getInventoryItemCountsByCountryAndSection("cat_stamps").first()
+
+            assertEquals(1L, byCountry["c_uk"])
+            assertEquals(1L, bySection["sec_qv"])
+            assertEquals(1L, byBoth[Pair("c_uk", "sec_qv")])
+        }
 }

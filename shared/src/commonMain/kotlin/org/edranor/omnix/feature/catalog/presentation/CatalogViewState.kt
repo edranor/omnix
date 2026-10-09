@@ -39,6 +39,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @property itemCountsByCountryAndSection Item counts mapped by (country ID to section ID).
  * @property countries Available countries for filtering.
  * @property countryGroups Available country groups for filtering.
+ * @property isSidebarVisible Whether the sections navigation sidebar is visible or collapsed.
  */
 data class CatalogViewState(
     val customTools: List<CustomTool> = emptyList(),
@@ -71,4 +72,5 @@ data class CatalogViewState(
     val itemCountsByCountryAndSection: Map<Pair<String?, String>, Long> = emptyMap(),
     val countries: List<CountryModel> = emptyList(),
     val countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
+    val isSidebarVisible: Boolean = true,
 )

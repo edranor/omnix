@@ -274,6 +274,22 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         upsertSetting("api_server_port", port.toString())
         _apiServerPort.value = port
     }
+
+    private val _catalogSidebarVisible = MutableStateFlow(getSetting("catalog_sidebar_visible", "true").toBooleanStrictOrNull() ?: true)
+    override val catalogSidebarVisible: StateFlow<Boolean> = _catalogSidebarVisible.asStateFlow()
+
+    override fun updateCatalogSidebarVisible(visible: Boolean) {
+        upsertSetting("catalog_sidebar_visible", visible.toString())
+        _catalogSidebarVisible.value = visible
+    }
+
+    private val _inventorySidebarVisible = MutableStateFlow(getSetting("inventory_sidebar_visible", "true").toBooleanStrictOrNull() ?: true)
+    override val inventorySidebarVisible: StateFlow<Boolean> = _inventorySidebarVisible.asStateFlow()
+
+    override fun updateInventorySidebarVisible(visible: Boolean) {
+        upsertSetting("inventory_sidebar_visible", visible.toString())
+        _inventorySidebarVisible.value = visible
+    }
 }
 
 fun SettingsRepository(settings: Settings): SettingsRepository = SettingsRepositoryImpl(settings)

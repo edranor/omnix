@@ -139,7 +139,7 @@ class CatalogViewModel(
 ) : ViewModel() {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
-    private val _state = MutableStateFlow(CatalogViewState())
+    private val _state = MutableStateFlow(CatalogViewState(isSidebarVisible = settingsRepository.catalogSidebarVisible.value))
     val state: StateFlow<CatalogViewState> = _state.asStateFlow()
 
     val collectibleSets: StateFlow<List<CollectibleSetModel>> =
@@ -234,6 +234,11 @@ class CatalogViewModel(
         observeCollectibleSets()
         observeItemCountsAndEvents()
         observeItemCounts()
+        viewModelScope.launch {
+            settingsRepository.catalogSidebarVisible.collect { visible ->
+                reduce(CatalogAction.SidebarVisibilityChanged(visible))
+            }
+        }
     }
 
     private fun observeCategories() {
@@ -350,6 +355,7 @@ class CatalogViewModel(
         viewModelScope.launch {
             _state.map { it.activeCategoryId }.distinctUntilChanged()
                 .flatMapLatest { catId ->
+                    repository.backfillSectionIds(catId)
                     combine(
                         repository.getItemCountsByCountry(catId),
                         repository.getItemCountsBySection(catId),
@@ -554,6 +560,15 @@ class CatalogViewModel(
             }
             is CatalogIntent.DismissAiIdentificationDialog -> reduce(CatalogAction.SetAiIdentification(null, null))
             is CatalogIntent.SetAiIdentification -> reduce(CatalogAction.SetAiIdentification(intent.data, intent.queryImageBase64))
+            is CatalogIntent.SetSidebarVisible -> {
+                settingsRepository.updateCatalogSidebarVisible(intent.visible)
+                reduce(CatalogAction.SidebarVisibilityChanged(intent.visible))
+            }
+            is CatalogIntent.ToggleSidebar -> {
+                val next = !_state.value.isSidebarVisible
+                settingsRepository.updateCatalogSidebarVisible(next)
+                reduce(CatalogAction.SidebarVisibilityChanged(next))
+            }
         }
     }
 
@@ -664,6 +679,7 @@ class CatalogViewModel(
                         aiQueryImageBase64 = action.queryImageBase64,
                         showAiIdentificationDialog = action.data != null,
                     )
+                is CatalogAction.SidebarVisibilityChanged -> currentState.copy(isSidebarVisible = action.visible)
                 else -> currentState
             }
         }
@@ -764,11 +780,18 @@ class CatalogViewModel(
         section: CatalogSectionModel?,
     ) = processIntent(CatalogIntent.SelectCountryAndSection(country, section))
 
+    /** Sets the visibility of the sections navigation sidebar. */
+    fun setSidebarVisible(visible: Boolean) = processIntent(CatalogIntent.SetSidebarVisible(visible))
+
+    /** Toggles the visibility of the sections navigation sidebar. */
+    fun toggleSidebar() = processIntent(CatalogIntent.ToggleSidebar)
+
     /** Persists a catalog section and selects it. */
     fun saveSection(section: CatalogSectionModel) {
         viewModelScope.launch {
             val repo = catalogSectionRepository ?: return@launch
             val savedId = repo.saveSection(section)
+            repository.backfillSectionIds(section.categoryId)
             selectSection(section.copy(id = savedId))
         }
     }

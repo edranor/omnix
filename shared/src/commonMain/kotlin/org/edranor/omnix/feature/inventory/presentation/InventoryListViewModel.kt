@@ -68,8 +68,12 @@ import org.edranor.omnix.ui.components.removeSetFilter
  * @property selectedSectionId ID of the currently active catalog section filter, or null if all sections.
  * @property selectedSetId Identifier of the currently selected set filter, or null if all sets.
  * @property catalogSections Available catalog sections for the active category and country.
+ * @property allSections All catalog sections for the active category across all countries.
  * @property countries Available countries for filtering.
  * @property countryGroups Available country groups for filtering.
+ * @property itemCountsByCountry Inventory item counts mapped by country ID (or null for unassigned).
+ * @property itemCountsBySection Inventory item counts mapped by catalog section ID.
+ * @property itemCountsByCountryAndSection Inventory item counts mapped by (country ID to section ID).
  * @property sortQuery Order-by clause for sorting results.
  * @property refreshTrigger Monotonically increasing counter to trigger query re-executions.
  * @property dynamicDetails Discovered dynamic schema attribute keys across items in the active category.
@@ -78,6 +82,7 @@ import org.edranor.omnix.ui.components.removeSetFilter
  * @property searchChips Parsed search filter chips for visual rendering.
  * @property customTools List of custom tools available for inventory actions.
  * @property runningToolName Name of the custom tool currently executing, or null if idle.
+ * @property isSidebarVisible Whether the sections navigation sidebar is visible or collapsed.
  */
 data class InventoryListViewState(
     val searchQuery: String = "",
@@ -89,8 +94,12 @@ data class InventoryListViewState(
     val selectedSectionId: String? = null,
     val selectedSetId: String? = null,
     val catalogSections: List<CatalogSectionModel> = emptyList(),
+    val allSections: List<CatalogSectionModel> = emptyList(),
     val countries: List<CountryModel> = emptyList(),
     val countryGroups: List<CountryGroupModel> = emptyList(),
+    val itemCountsByCountry: Map<String?, Long> = emptyMap(),
+    val itemCountsBySection: Map<String, Long> = emptyMap(),
+    val itemCountsByCountryAndSection: Map<Pair<String?, String>, Long> = emptyMap(),
     val sortQuery: String = "",
     val refreshTrigger: Int = 0,
     val dynamicDetails: List<String> = emptyList(),
@@ -99,6 +108,7 @@ data class InventoryListViewState(
     val searchChips: List<Any> = emptyList(),
     val customTools: List<CustomTool> = emptyList(),
     val runningToolName: String? = null,
+    val isSidebarVisible: Boolean = true,
 )
 
 /**
@@ -123,7 +133,7 @@ data class InventoryListViewState(
  * @param countryGroupRepository Optional repository for querying country groups.
  * @param appEventBus Event bus for database and reference item updates.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class InventoryListViewModel(
     private val repository: InventoryRepository,
     private val categoriesRepository: CategoriesRepository,
@@ -154,7 +164,7 @@ class InventoryListViewModel(
     private val _uiEvents = MutableSharedFlow<String>()
     val uiEvents: SharedFlow<String> = _uiEvents.asSharedFlow()
 
-    private val _state = MutableStateFlow(InventoryListViewState())
+    private val _state = MutableStateFlow(InventoryListViewState(isSidebarVisible = settingsRepository.inventorySidebarVisible.value))
 
     /**
      * Observable state flow representing current inventory list UI state.
@@ -322,6 +332,40 @@ class InventoryListViewModel(
         viewModelScope.launch {
             customToolsManager?.tools?.collect { tools ->
                 _state.update { it.copy(customTools = tools) }
+            }
+        }
+        viewModelScope.launch {
+            _state.map { it.activeCategoryId }.distinctUntilChanged()
+                .flatMapLatest { catId ->
+                    if (catId != null) {
+                        catalogSectionRepository?.getSectionsByCategory(catId) ?: flowOf(emptyList())
+                    } else {
+                        catalogSectionRepository?.getAllSections() ?: flowOf(emptyList())
+                    }
+                }.collect { sections ->
+                    _state.update { it.copy(allSections = sections) }
+                }
+        }
+        viewModelScope.launch {
+            _state.map { it.activeCategoryId }.distinctUntilChanged()
+                .flatMapLatest { catId ->
+                    referenceItemsRepository.backfillSectionIds(catId)
+                    combine(
+                        repository.getInventoryItemCountsByCountry(catId),
+                        repository.getInventoryItemCountsBySection(catId),
+                        repository.getInventoryItemCountsByCountryAndSection(catId),
+                    ) { byCountry, bySection, byCountryAndSection ->
+                        Triple(byCountry, bySection, byCountryAndSection)
+                    }
+                }.collect { (byCountry, bySection, byCountryAndSection) ->
+                    _state.update {
+                        reduce(it, Action.ItemCountsUpdated(byCountry, bySection, byCountryAndSection))
+                    }
+                }
+        }
+        viewModelScope.launch {
+            settingsRepository.inventorySidebarVisible.collect { visible ->
+                _state.update { reduce(it, Action.SidebarVisibilityChanged(visible)) }
             }
         }
     }
@@ -650,6 +694,12 @@ class InventoryListViewModel(
         /** Sets the active catalog section filter. */
         data class SelectSection(val section: CatalogSectionModel?) : Intent
 
+        /** Sets active country and catalog section filters simultaneously. */
+        data class SelectCountryAndSection(
+            val country: CountryModel?,
+            val section: CatalogSectionModel?,
+        ) : Intent
+
         /** Sets the active collectible set filter. */
         data class SelectSet(val set: CollectibleSetModel?) : Intent
 
@@ -688,6 +738,12 @@ class InventoryListViewModel(
 
         /** Executes a custom tool in bulk across reference items. */
         data class ExecuteToolOnMultiple(val tool: CustomTool, val items: List<ReferenceItemModel>) : Intent
+
+        /** Sets visibility of the sections navigation sidebar. */
+        data class SetSidebarVisible(val visible: Boolean) : Intent
+
+        /** Toggles visibility of the sections navigation sidebar. */
+        data object ToggleSidebar : Intent
     }
 
     /**
@@ -727,8 +783,21 @@ class InventoryListViewModel(
         /** Updates selected section ID in state. */
         data class SectionSelected(val sectionId: String?) : Action
 
+        /** Updates selected country and section IDs simultaneously in state. */
+        data class CountryAndSectionSelected(val countryId: String?, val sectionId: String?) : Action
+
         /** Updates selected set ID in state. */
         data class SetSelected(val setId: String?) : Action
+
+        /** Updates inventory item counts in state. */
+        data class ItemCountsUpdated(
+            val byCountry: Map<String?, Long>,
+            val bySection: Map<String, Long>,
+            val byCountryAndSection: Map<Pair<String?, String>, Long>,
+        ) : Action
+
+        /** Updates sidebar visibility state. */
+        data class SidebarVisibilityChanged(val visible: Boolean) : Action
     }
 
     /**
@@ -747,9 +816,23 @@ class InventoryListViewModel(
     fun selectSection(section: CatalogSectionModel?) = processIntent(Intent.SelectSection(section))
 
     /**
+     * Sets active country and catalog section filters simultaneously.
+     */
+    fun selectCountryAndSection(
+        country: CountryModel?,
+        section: CatalogSectionModel?,
+    ) = processIntent(Intent.SelectCountryAndSection(country, section))
+
+    /**
      * Sets the active collectible set filter.
      */
     fun selectSet(set: CollectibleSetModel?) = processIntent(Intent.SelectSet(set))
+
+    /** Sets visibility of the sections navigation sidebar. */
+    fun setSidebarVisible(visible: Boolean) = processIntent(Intent.SetSidebarVisible(visible))
+
+    /** Toggles visibility of the sections navigation sidebar. */
+    fun toggleSidebar() = processIntent(Intent.ToggleSidebar)
 
     /** Persists a catalog section and selects it. */
     fun saveSection(section: CatalogSectionModel) {
@@ -770,6 +853,13 @@ class InventoryListViewModel(
 
     private fun handleSelectSection(section: CatalogSectionModel?) {
         _state.update { reduce(it, Action.SectionSelected(section?.id)) }
+    }
+
+    private fun handleSelectCountryAndSection(
+        country: CountryModel?,
+        section: CatalogSectionModel?,
+    ) {
+        _state.update { reduce(it, Action.CountryAndSectionSelected(country?.id, section?.id)) }
     }
 
     private fun handleSelectSet(set: CollectibleSetModel?) {
@@ -805,6 +895,7 @@ class InventoryListViewModel(
             is Intent.SelectCountry -> handleSelectCountry(intent.country)
             is Intent.SelectCountryGroup -> handleSelectCountryGroup(intent.countryGroup)
             is Intent.SelectSection -> handleSelectSection(intent.section)
+            is Intent.SelectCountryAndSection -> handleSelectCountryAndSection(intent.country, intent.section)
             is Intent.SelectSet -> handleSelectSet(intent.set)
             is Intent.SetSortQuery -> _state.update { reduce(it, Action.SortQueryUpdated(intent.query)) }
             is Intent.Refresh -> _state.update { reduce(it, Action.Refreshed) }
@@ -840,6 +931,15 @@ class InventoryListViewModel(
             is Intent.BulkUpdateLocation -> bulkUpdateLocation(intent.locationId, intent.onSuccess, intent.onError)
             is Intent.ExecuteTool -> executeTool(intent.tool, intent.item)
             is Intent.ExecuteToolOnMultiple -> executeToolOnMultiple(intent.tool, intent.items)
+            is Intent.SetSidebarVisible -> {
+                settingsRepository.updateInventorySidebarVisible(intent.visible)
+                _state.update { reduce(it, Action.SidebarVisibilityChanged(intent.visible)) }
+            }
+            is Intent.ToggleSidebar -> {
+                val next = !_state.value.isSidebarVisible
+                settingsRepository.updateInventorySidebarVisible(next)
+                _state.update { reduce(it, Action.SidebarVisibilityChanged(next)) }
+            }
         }
     }
 
@@ -924,6 +1024,19 @@ class InventoryListViewModel(
                     selectedSectionId = action.sectionId,
                     selectedSetId = null,
                 )
+            is Action.CountryAndSectionSelected ->
+                state.copy(
+                    selectedCountryId = action.countryId,
+                    selectedCountryGroupId = null,
+                    selectedSectionId = action.sectionId,
+                    selectedSetId = null,
+                )
+            is Action.ItemCountsUpdated ->
+                state.copy(
+                    itemCountsByCountry = action.byCountry,
+                    itemCountsBySection = action.bySection,
+                    itemCountsByCountryAndSection = action.byCountryAndSection,
+                )
             is Action.SetSelected -> {
                 val cleanedQuery = org.edranor.omnix.ui.components.removeSetFilter(state.searchQuery)
                 if (cleanedQuery != state.searchQuery) {
@@ -938,6 +1051,8 @@ class InventoryListViewModel(
                     state.copy(selectedSetId = action.setId)
                 }
             }
+            is Action.SidebarVisibilityChanged ->
+                state.copy(isSidebarVisible = action.visible)
         }
     }
 

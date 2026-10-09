@@ -350,6 +350,9 @@ class OmnixCsvImporter(
         }
 
         variantsRepository?.normalizeMinorVariantRoots()
+        for (catId in dynamicKeysPerCategory.keys) {
+            referenceItemsRepository.backfillSectionIds(catId)
+        }
 
         return ImportResult(importedCount, errors, settingsMap)
     }

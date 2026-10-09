@@ -1982,4 +1982,84 @@ class ReferenceItemsRepositoryTest {
             assertEquals(2L, globalSectionCounts["sec_qv"])
             assertEquals(1L, globalSectionCounts["sec_kgv"])
         }
+
+    @Test
+    fun testBackfillSectionIds_populatesMissingSectionIdsAndHarmonizesCounts() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps_backfill", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "Great Britain")
+
+            // Insert section QV (1840 - 1901)
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_qv_bf",
+                category_id = "cat_stamps_backfill",
+                country_id = null,
+                parent_section_id = null,
+                name = "Queen Victoria",
+                display_name = "QV",
+                code = "QV",
+                start_year = 1840,
+                end_year = 1901,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = "QV",
+            )
+
+            // 2 items with explicit section
+            for (i in 1..2) {
+                repository.insertReferenceItem(
+                    ReferenceItemModel(
+                        id = "ri_explicit_$i",
+                        categoryId = CategoryId("cat_stamps_backfill"),
+                        countryId = CountryId("co_gb"),
+                        sectionId = "sec_qv_bf",
+                        title = "QV Explicit $i",
+                        issueYear = 1850,
+                    ),
+                )
+            }
+
+            // 37 items with NULL section_id inserted directly (simulating pre-section import)
+            for (i in 1..37) {
+                database.collectiblesQueries.insertReferenceItem(
+                    id = "ri_unassigned_$i",
+                    category_id = "cat_stamps_backfill",
+                    country_id = "co_gb",
+                    title = "QV Unassigned $i",
+                    issue_year = 1880,
+                    issue_date = null,
+                    issue_date_num = null,
+                    face_value = null,
+                    face_value_num = null,
+                    denomination_id = null,
+                    data_source_id = null,
+                    data_source_item_id = null,
+                    details = "{}",
+                )
+            }
+
+            // Before backfill, only the 2 explicit items are counted
+            val countsBefore = repository.getItemCountsByCountryAndSection("cat_stamps_backfill").first()
+            assertEquals(2L, countsBefore["co_gb" to "sec_qv_bf"])
+
+            // Execute backfill
+            repository.backfillSectionIds("cat_stamps_backfill")
+
+            // After backfill, all 39 items are counted
+            val countsAfter = repository.getItemCountsByCountryAndSection("cat_stamps_backfill").first()
+            assertEquals(39L, countsAfter["co_gb" to "sec_qv_bf"])
+
+            // Verify individual item has its section_id populated
+            val sampleItem = repository.getReferenceItemById("ri_unassigned_1").first()
+            assertNotNull(sampleItem)
+            assertEquals("sec_qv_bf", sampleItem.sectionId)
+        }
 }

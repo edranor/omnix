@@ -1228,6 +1228,37 @@ WHERE (:categoryId IS NULL OR ri.category_id = :categoryId)
   AND ri.section_id IS NOT NULL
 GROUP BY COALESCE(ri.country_id, sec.country_id), ri.section_id;
 
+getInventoryItemCountsByCountry:
+SELECT 
+    COALESCE(ri.country_id, sec.country_id) AS country_id, 
+    COUNT(*) AS item_count
+FROM inventory_item ii
+LEFT JOIN reference_item ri ON ii.reference_item_id = ri.id
+LEFT JOIN catalog_section sec ON ri.section_id = sec.id
+WHERE (:categoryId IS NULL OR ri.category_id = :categoryId)
+GROUP BY COALESCE(ri.country_id, sec.country_id);
+
+getInventoryItemCountsBySection:
+SELECT ri.section_id, COUNT(*) AS item_count
+FROM inventory_item ii
+JOIN reference_item ri ON ii.reference_item_id = ri.id
+WHERE (:categoryId IS NULL OR ri.category_id = :categoryId)
+  AND ri.section_id IS NOT NULL
+GROUP BY ri.section_id;
+
+getInventoryItemCountsByCountryAndSection:
+SELECT 
+    COALESCE(ri.country_id, sec.country_id) AS country_id,
+    ri.section_id,
+    COUNT(*) AS item_count
+FROM inventory_item ii
+JOIN reference_item ri ON ii.reference_item_id = ri.id
+LEFT JOIN catalog_section sec ON ri.section_id = sec.id
+WHERE (:categoryId IS NULL OR ri.category_id = :categoryId)
+  AND ri.section_id IS NOT NULL
+GROUP BY COALESCE(ri.country_id, sec.country_id), ri.section_id;
+
+
 searchReferenceItemsPaged:
 SELECT *
 FROM reference_item_view
@@ -2317,6 +2348,53 @@ WHERE id = ?;
 
 deleteCatalogSection:
 DELETE FROM catalog_section WHERE id = ?;
+
+backfillSectionIdsForCategory:
+UPDATE reference_item
+SET section_id = (
+    SELECT cs.id
+    FROM catalog_section cs
+    WHERE cs.category_id = reference_item.category_id
+      AND (cs.country_id = reference_item.country_id OR reference_item.country_id IS NULL OR cs.country_id IS NULL)
+      AND (cs.section_type = 'TEMPORAL' OR cs.section_type = '' OR cs.section_type IS NULL)
+      AND (
+          (reference_item.issue_date_num IS NOT NULL
+           AND reference_item.issue_date_num >= COALESCE(cs.effective_start_date_num, cs.start_date_num, CASE WHEN cs.start_year >= 1000 AND cs.start_year <= 9999 THEN cs.start_year * 10000 + 101 ELSE NULL END)
+           AND (COALESCE(cs.effective_end_date_num, cs.end_date_num, CASE WHEN cs.end_year >= 1000 AND cs.end_year <= 9999 THEN cs.end_year * 10000 + 1231 ELSE NULL END) IS NULL
+                OR reference_item.issue_date_num <= COALESCE(cs.effective_end_date_num, cs.end_date_num, CASE WHEN cs.end_year >= 1000 AND cs.end_year <= 9999 THEN cs.end_year * 10000 + 1231 ELSE NULL END)))
+          OR
+          (reference_item.issue_date_num IS NULL AND COALESCE(cs.effective_start_date_num / 10000, cs.start_year) IS NOT NULL
+           AND reference_item.issue_year >= COALESCE(cs.effective_start_date_num / 10000, cs.start_year)
+           AND (COALESCE(cs.effective_end_date_num / 10000, cs.end_year) IS NULL
+                OR reference_item.issue_year <= COALESCE(cs.effective_end_date_num / 10000, cs.end_year)))
+      )
+    ORDER BY 
+      CASE WHEN cs.country_id IS NOT NULL THEN 0 ELSE 1 END,
+      CASE WHEN cs.parent_section_id IS NOT NULL THEN 0 ELSE 1 END,
+      COALESCE(cs.effective_start_date_num, cs.start_date_num, cs.start_year * 10000) DESC
+    LIMIT 1
+)
+WHERE (:categoryId IS NULL OR category_id = :categoryId)
+  AND section_id IS NULL
+  AND (issue_date_num IS NOT NULL OR issue_year IS NOT NULL)
+  AND EXISTS (
+    SELECT 1
+    FROM catalog_section cs
+    WHERE cs.category_id = reference_item.category_id
+      AND (cs.country_id = reference_item.country_id OR reference_item.country_id IS NULL OR cs.country_id IS NULL)
+      AND (cs.section_type = 'TEMPORAL' OR cs.section_type = '' OR cs.section_type IS NULL)
+      AND (
+          (reference_item.issue_date_num IS NOT NULL
+           AND reference_item.issue_date_num >= COALESCE(cs.effective_start_date_num, cs.start_date_num, CASE WHEN cs.start_year >= 1000 AND cs.start_year <= 9999 THEN cs.start_year * 10000 + 101 ELSE NULL END)
+           AND (COALESCE(cs.effective_end_date_num, cs.end_date_num, CASE WHEN cs.end_year >= 1000 AND cs.end_year <= 9999 THEN cs.end_year * 10000 + 1231 ELSE NULL END) IS NULL
+                OR reference_item.issue_date_num <= COALESCE(cs.effective_end_date_num, cs.end_date_num, CASE WHEN cs.end_year >= 1000 AND cs.end_year <= 9999 THEN cs.end_year * 10000 + 1231 ELSE NULL END)))
+          OR
+          (reference_item.issue_date_num IS NULL AND COALESCE(cs.effective_start_date_num / 10000, cs.start_year) IS NOT NULL
+           AND reference_item.issue_year >= COALESCE(cs.effective_start_date_num / 10000, cs.start_year)
+           AND (COALESCE(cs.effective_end_date_num / 10000, cs.end_year) IS NULL
+                OR reference_item.issue_year <= COALESCE(cs.effective_end_date_num / 10000, cs.end_year)))
+      )
+  );
 
 getAllCountryGroups:
 SELECT * FROM country_group

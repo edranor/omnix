@@ -25,6 +25,7 @@ import org.edranor.omnix.feature.inventory.domain.LocationModel
 /**
  * Domain interface for managing inventory items and locations.
  */
+@Suppress("TooManyFunctions")
 interface InventoryRepository {
     /**
      * Observes an inventory item by its unique ID.
@@ -307,4 +308,28 @@ interface InventoryRepository {
     fun getInventoryImagesForReferenceItem(
         referenceItemId: String,
     ): Flow<List<org.edranor.omnix.feature.inventory.domain.OwnedCopyImageModel>>
+
+    /**
+     * Observes inventory item counts grouped by country ID (or null for unassigned).
+     *
+     * @param categoryId Optional category ID filter.
+     * @return Flow emitting map of country ID (nullable) to inventory item count.
+     */
+    fun getInventoryItemCountsByCountry(categoryId: String?): Flow<Map<String?, Long>>
+
+    /**
+     * Observes inventory item counts grouped by catalog section ID.
+     *
+     * @param categoryId Optional category ID filter.
+     * @return Flow emitting map of section ID to inventory item count.
+     */
+    fun getInventoryItemCountsBySection(categoryId: String?): Flow<Map<String, Long>>
+
+    /**
+     * Observes inventory item counts grouped by (country ID to section ID).
+     *
+     * @param categoryId Optional category ID filter.
+     * @return Flow emitting map of (country ID to section ID) to inventory item count.
+     */
+    fun getInventoryItemCountsByCountryAndSection(categoryId: String?): Flow<Map<Pair<String?, String>, Long>>
 }

@@ -78,6 +78,7 @@ import org.edranor.omnix.feature.catalog.ui.components.CatalogSettingsSidePanel
 import org.edranor.omnix.feature.catalog.ui.components.MobileCameraDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.*
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.findActiveSet
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -284,7 +285,7 @@ fun CatalogScreen(
             cardColumnAbbreviations
         }
 
-    var isSidebarVisible by remember { mutableStateOf(true) }
+    val isSidebarVisible = state.isSidebarVisible
     var isDrawerOpen by remember { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -442,7 +443,7 @@ fun CatalogScreen(
                     },
                     onToggleSidebar = {
                         if (isWideScreen) {
-                            isSidebarVisible = !isSidebarVisible
+                            viewModel.toggleSidebar()
                         } else {
                             isDrawerOpen = !isDrawerOpen
                         }
@@ -473,7 +474,7 @@ fun CatalogScreen(
                                 onSelectCountry = { country -> viewModel.selectCountry(country) },
                                 onSelectCountryGroup = { group -> viewModel.selectCountryGroup(group) },
                                 onSelectSection = { country, section -> viewModel.selectCountryAndSection(country, section) },
-                                onCloseSidebar = { isSidebarVisible = false },
+                                onCloseSidebar = { viewModel.setSidebarVisible(false) },
                                 modifier = Modifier.width(280.dp).fillMaxHeight(),
                             )
                             VerticalDivider(
@@ -483,7 +484,7 @@ fun CatalogScreen(
                             )
                         } else {
                             Surface(
-                                onClick = { isSidebarVisible = true },
+                                onClick = { viewModel.setSidebarVisible(true) },
                                 modifier = Modifier.width(36.dp).fillMaxHeight(),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                             ) {
@@ -491,8 +492,9 @@ fun CatalogScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     contentAlignment = Alignment.TopCenter,
                                 ) {
-                                    IconButton(
-                                        onClick = { isSidebarVisible = true },
+                                    TooltipIconButton(
+                                        text = "Show Sections sidebar",
+                                        onClick = { viewModel.setSidebarVisible(true) },
                                         modifier = Modifier.padding(top = 8.dp).size(28.dp),
                                     ) {
                                         Icon(

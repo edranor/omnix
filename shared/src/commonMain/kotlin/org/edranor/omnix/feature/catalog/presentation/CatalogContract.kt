@@ -207,6 +207,16 @@ sealed interface CatalogIntent {
         val data: org.edranor.omnix.core.domain.tools.AiIdentificationData?,
         val queryImageBase64: String? = null,
     ) : CatalogIntent
+
+    /**
+     * Intent to set the visibility of the sections navigation sidebar.
+     */
+    data class SetSidebarVisible(val visible: Boolean) : CatalogIntent
+
+    /**
+     * Intent to toggle the visibility of the sections navigation sidebar.
+     */
+    data object ToggleSidebar : CatalogIntent
 }
 
 /**
@@ -287,4 +297,7 @@ sealed interface CatalogAction {
     data class CountryGroupsUpdated(
         val countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel>,
     ) : CatalogAction
+
+    /** Updates sidebar visibility state. */
+    data class SidebarVisibilityChanged(val visible: Boolean) : CatalogAction
 }

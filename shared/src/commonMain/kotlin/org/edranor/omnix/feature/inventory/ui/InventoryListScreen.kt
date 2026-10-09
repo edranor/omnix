@@ -18,18 +18,30 @@
 package org.edranor.omnix.feature.inventory.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,10 +52,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.ui.components.CatalogBottomAppBar
+import org.edranor.omnix.feature.catalog.ui.components.CatalogNavigationSidebar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
@@ -56,6 +72,7 @@ import org.edranor.omnix.feature.inventory.ui.components.InventorySettingsPanel
 import org.edranor.omnix.feature.inventory.ui.components.InventoryTopAppBar
 import org.edranor.omnix.feature.inventory.ui.components.InventoryViewSwitcher
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.table.TableColumn
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -143,6 +160,8 @@ fun InventoryListScreen(
     var showBulkStatusDialog by remember { mutableStateOf(false) }
     var showBulkTransferLocationDialog by remember { mutableStateOf(false) }
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
+    val isSidebarVisible = viewState.isSidebarVisible
+    var isDrawerOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.uiEvents.collect { message ->
@@ -205,270 +224,403 @@ fun InventoryListScreen(
         onShowBulkDeleteDialogChange = { showBulkDeleteDialog = it },
     )
 
-    Scaffold(
-        snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = MaterialTheme.shapes.medium,
-                )
-            }
-        },
-        bottomBar = {
-            CatalogBottomAppBar(
-                savedDatasets = savedDatasets,
-                searchQuery = searchQuery,
-                categories = categories,
-                activeCategoryId = activeCategoryId,
-                activeDatabaseName = activeDatabaseName,
-                totalCount = totalCount,
-                databaseTotalItems = databaseTotalItems,
-                runningToolName = viewState.runningToolName,
-                collectibleSets = collectibleSets,
-                selectedSetId = viewState.selectedSetId,
-                countries = viewState.countries,
-                countryGroups = viewState.countryGroups,
-                selectedCountryId = viewState.selectedCountryId,
-                selectedCountryGroupId = viewState.selectedCountryGroupId,
-                catalogSections = viewState.catalogSections,
-                selectedSectionId = viewState.selectedSectionId,
-            )
-        },
-        topBar = {
-            InventoryTopAppBar(
-                categories = categories,
-                activeCategoryId = activeCategoryId,
-                savedDatasets = savedDatasets,
-                searchQuery = searchQuery,
-                sortQuery = sortQuery,
-                totalCount = totalCount,
-                customTools = viewState.customTools,
-                onOpenDrawer = onOpenDrawer,
-                onQuickSwitch = onQuickSwitch,
-                onSetActiveCategory = { catId ->
-                    viewModel.processIntent(
-                        InventoryListViewModel.Intent.SetActiveCategory(catId),
-                    )
-                },
-                onSetSearchQuery = { query ->
-                    viewModel.processIntent(
-                        InventoryListViewModel.Intent.SetSearchQuery(query),
-                    )
-                },
-                onSetSortQuery = { sort ->
-                    viewModel.processIntent(
-                        InventoryListViewModel.Intent.SetSortQuery(sort),
-                    )
-                },
-                onShowManageDatasets = { showManageDatasetsDialog = true },
-                onShowSaveDataset = { showSaveDatasetDialog = true },
-                onToggleSearchBar = {
-                    showSearchBar = !showSearchBar
-                    if (showSearchBar) {
-                        showSettingsPanel = false
-                        showSchemaEditor = false
-                    }
-                },
-                onToggleSortBar = {
-                    showSortBar = !showSortBar
-                    if (showSortBar) {
-                        showSettingsPanel = false
-                        showSchemaEditor = false
-                    }
-                },
-                onToggleSettingsPanel = {
-                    showSettingsPanel = !showSettingsPanel
-                    if (showSettingsPanel) {
-                        showSearchBar = false
-                        showSortBar = false
-                    } else {
-                        showSchemaEditor = false
-                    }
-                },
-                onSetLayoutMode = { mode ->
-                    layoutViewModel.layoutManager.setLayoutMode(mode)
-                    showSettingsPanel = false
-                    showSchemaEditor = false
-                },
-                onShowBulkStatus = { showBulkStatusDialog = true },
-                onShowBulkTransferLocation = { showBulkTransferLocationDialog = true },
-                onBulkAddToPageSet = {
-                    coroutineScope.launch {
-                        val matchingItems = viewModel.getAllMatchingItems()
-                        val toAdd =
-                            matchingItems.mapNotNull {
-                                it.referenceItem?.id ?: it.inventoryItem.referenceItemId
-                            }.filter { it.isNotBlank() }
-                        if (toAdd.isNotEmpty()) {
-                            bulkAddToPageSetReferenceItemIds = toAdd
-                        } else {
-                            snackbarHostState.showSnackbar("No valid items to add to page set")
-                        }
-                    }
-                },
-                onExecuteBulkTool = { tool ->
-                    coroutineScope.launch {
-                        val matchingItems = viewModel.getAllMatchingItems()
-                        val refItems = matchingItems.mapNotNull { it.referenceItem }
-                        if (refItems.isNotEmpty()) {
-                            viewModel.executeToolOnMultiple(tool, refItems)
-                        }
-                    }
-                },
-                onShowBulkDelete = { showBulkDeleteDialog = true },
-                onBack = onBack,
-                collectibleSets = collectibleSets,
-                selectedSetId = viewState.selectedSetId,
-                onSelectSet = { viewModel.selectSet(it) },
-                countries = viewState.countries,
-                countryGroups = viewState.countryGroups,
-                selectedCountryId = viewState.selectedCountryId,
-                selectedCountryGroupId = viewState.selectedCountryGroupId,
-                catalogSections = viewState.catalogSections,
-                selectedSectionId = viewState.selectedSectionId,
-                onSelectCountry = { viewModel.selectCountry(it) },
-                onSelectCountryGroup = { viewModel.selectCountryGroup(it) },
-                onSelectSection = { viewModel.selectSection(it) },
-                onSaveSection = { viewModel.saveSection(it) },
-                onNavigateToSets = onNavigateToSets,
-            )
-        },
-    ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            val layoutMode = layoutState.layoutMode
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isWideScreen = maxWidth >= 768.dp
 
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                AnimatedVisibility(visible = showSearchBar) {
-                    CatalogSearchBar(
-                        searchQuery = searchQuery,
-                        searchChips = viewState.searchChips,
-                        searchModeRawText = searchModeRawText,
-                        onSearchModeRawTextChange = { searchModeRawText = it },
-                        onSearchQueryChange = { newFilterQuery ->
-                            viewModel.processIntent(
-                                InventoryListViewModel.Intent.SetSearchQuery(newFilterQuery),
-                            )
-                        },
-                        onShowAdvancedSearch = { showAdvancedSearch = true },
-                        onClose = { showSearchBar = false },
+        Scaffold(
+            snackbarHost = {
+                SnackbarHost(hostState = snackbarHostState) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = MaterialTheme.shapes.medium,
                     )
                 }
-
-                AnimatedVisibility(visible = showSortBar) {
-                    CatalogSortBar(
-                        sortQuery = sortQuery,
-                        sortChips = viewState.sortChips,
-                        sortModeRawText = sortModeRawText,
-                        onSortModeRawTextChange = { sortModeRawText = it },
-                        onSortQueryChange = {
-                            viewModel.processIntent(
-                                InventoryListViewModel.Intent.SetSortQuery(it),
-                            )
-                        },
-                        onShowAdvancedSort = { showAdvancedSort = true },
-                        onClose = { showSortBar = false },
-                    )
-                }
-
-                val currentItems = items
-                if (currentItems == null) {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
-                } else if (currentItems.isEmpty()) {
-                    Text(
-                        text = "No inventory items found.",
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(16.dp),
-                    )
-                } else {
-                    val onOpenInventoryItem: (String) -> Unit = { id ->
-                        currentItems.find { it.id == id }?.let { item ->
-                            editingStatusOverride = null
-                            editingInventoryItem = item
-                        }
-                    }
-                    val onTransferToOwned: (String) -> Unit = { id ->
-                        currentItems.find { it.id == id }?.let { item ->
-                            editingInventoryItem = item
-                            editingStatusOverride = InventoryStatus.OWNED
-                        }
-                    }
-                    val onTransferToWishlist: (String) -> Unit = { id ->
-                        currentItems.find { it.id == id }?.let { item ->
-                            editingInventoryItem = item
-                            editingStatusOverride = InventoryStatus.WANTED
-                        }
-                    }
-
-                    InventoryViewSwitcher(
-                        layoutMode = layoutMode,
-                        layoutState = layoutState,
-                        currentItems = currentItems,
-                        customTools = viewState.customTools,
-                        onNextPage = {
-                            viewModel.processIntent(
-                                InventoryListViewModel.Intent.SetPage(currentPage + 1),
-                            )
-                        },
-                        onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                        onDeleteInventoryItem = { id -> viewModel.deleteInventoryItem(id) },
-                        onExcludeFromView = { id ->
-                            viewModel.processIntent(
-                                InventoryListViewModel.Intent.ExcludeFromView(id),
-                            )
-                            coroutineScope.launch {
-                                val result =
-                                    snackbarHostState.showSnackbar(
-                                        message = "Excluded item from view",
-                                        actionLabel = "Undo",
-                                        duration = androidx.compose.material3.SnackbarDuration.Short,
-                                    )
-                                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                                    viewModel.processIntent(
-                                        InventoryListViewModel.Intent.UndoExcludeFromView(id),
-                                    )
-                                }
-                            }
-                        },
-                        onOpenInventoryItem = onOpenInventoryItem,
-                        onTransferToOwned = onTransferToOwned,
-                        onTransferToWishlist = onTransferToWishlist,
-                        onAddToAlbum = { id ->
-                            val item = currentItems.find { it.id == id }
-                            item?.referenceItem?.id?.let { refId ->
-                                referenceItemIdForPageSet = refId
-                            }
-                        },
-                        onExecuteTool = { tool, refItem -> viewModel.executeTool(tool, refItem) },
-                        autoFocus = !showSearchBar,
-                    )
-                }
-            }
-
-            if (showSettingsPanel) {
-                InventorySettingsPanel(
-                    layoutState = layoutState,
-                    layoutViewModel = layoutViewModel,
-                    viewModel = viewModel,
-                    activeCategoryId = activeCategoryId,
+            },
+            bottomBar = {
+                CatalogBottomAppBar(
+                    savedDatasets = savedDatasets,
+                    searchQuery = searchQuery,
                     categories = categories,
-                    snackbarHostState = snackbarHostState,
-                    coroutineScope = coroutineScope,
-                    showSchemaEditor = showSchemaEditor,
-                    onShowSchemaEditorChange = { showSchemaEditor = it },
-                    panelOnLeft = panelOnLeft,
-                    onTogglePanelSide = { panelOnLeft = !panelOnLeft },
-                    onClose = {
+                    activeCategoryId = activeCategoryId,
+                    activeDatabaseName = activeDatabaseName,
+                    totalCount = totalCount,
+                    databaseTotalItems = databaseTotalItems,
+                    runningToolName = viewState.runningToolName,
+                    collectibleSets = collectibleSets,
+                    selectedSetId = viewState.selectedSetId,
+                    countries = viewState.countries,
+                    countryGroups = viewState.countryGroups,
+                    selectedCountryId = viewState.selectedCountryId,
+                    selectedCountryGroupId = viewState.selectedCountryGroupId,
+                    catalogSections = viewState.catalogSections,
+                    selectedSectionId = viewState.selectedSectionId,
+                )
+            },
+            topBar = {
+                InventoryTopAppBar(
+                    categories = categories,
+                    activeCategoryId = activeCategoryId,
+                    savedDatasets = savedDatasets,
+                    searchQuery = searchQuery,
+                    sortQuery = sortQuery,
+                    totalCount = totalCount,
+                    customTools = viewState.customTools,
+                    onOpenDrawer = onOpenDrawer,
+                    onQuickSwitch = onQuickSwitch,
+                    onSetActiveCategory = { catId ->
+                        viewModel.processIntent(
+                            InventoryListViewModel.Intent.SetActiveCategory(catId),
+                        )
+                    },
+                    onSetSearchQuery = { query ->
+                        viewModel.processIntent(
+                            InventoryListViewModel.Intent.SetSearchQuery(query),
+                        )
+                    },
+                    onSetSortQuery = { sort ->
+                        viewModel.processIntent(
+                            InventoryListViewModel.Intent.SetSortQuery(sort),
+                        )
+                    },
+                    onShowManageDatasets = { showManageDatasetsDialog = true },
+                    onShowSaveDataset = { showSaveDatasetDialog = true },
+                    onToggleSearchBar = {
+                        showSearchBar = !showSearchBar
+                        if (showSearchBar) {
+                            showSettingsPanel = false
+                            showSchemaEditor = false
+                        }
+                    },
+                    onToggleSortBar = {
+                        showSortBar = !showSortBar
+                        if (showSortBar) {
+                            showSettingsPanel = false
+                            showSchemaEditor = false
+                        }
+                    },
+                    onToggleSettingsPanel = {
+                        showSettingsPanel = !showSettingsPanel
+                        if (showSettingsPanel) {
+                            showSearchBar = false
+                            showSortBar = false
+                        } else {
+                            showSchemaEditor = false
+                        }
+                    },
+                    onSetLayoutMode = { mode ->
+                        layoutViewModel.layoutManager.setLayoutMode(mode)
                         showSettingsPanel = false
                         showSchemaEditor = false
                     },
+                    onShowBulkStatus = { showBulkStatusDialog = true },
+                    onShowBulkTransferLocation = { showBulkTransferLocationDialog = true },
+                    onBulkAddToPageSet = {
+                        coroutineScope.launch {
+                            val matchingItems = viewModel.getAllMatchingItems()
+                            val toAdd =
+                                matchingItems.mapNotNull {
+                                    it.referenceItem?.id ?: it.inventoryItem.referenceItemId
+                                }.filter { it.isNotBlank() }
+                            if (toAdd.isNotEmpty()) {
+                                bulkAddToPageSetReferenceItemIds = toAdd
+                            } else {
+                                snackbarHostState.showSnackbar("No valid items to add to page set")
+                            }
+                        }
+                    },
+                    onExecuteBulkTool = { tool ->
+                        coroutineScope.launch {
+                            val matchingItems = viewModel.getAllMatchingItems()
+                            val refItems = matchingItems.mapNotNull { it.referenceItem }
+                            if (refItems.isNotEmpty()) {
+                                viewModel.executeToolOnMultiple(tool, refItems)
+                            }
+                        }
+                    },
+                    onShowBulkDelete = { showBulkDeleteDialog = true },
+                    onBack = onBack,
+                    collectibleSets = collectibleSets,
+                    selectedSetId = viewState.selectedSetId,
+                    onSelectSet = { viewModel.selectSet(it) },
+                    countries = viewState.countries,
+                    countryGroups = viewState.countryGroups,
+                    selectedCountryId = viewState.selectedCountryId,
+                    selectedCountryGroupId = viewState.selectedCountryGroupId,
+                    catalogSections = viewState.catalogSections,
+                    selectedSectionId = viewState.selectedSectionId,
+                    onSelectCountry = { viewModel.selectCountry(it) },
+                    onSelectCountryGroup = { viewModel.selectCountryGroup(it) },
+                    onSelectSection = { viewModel.selectSection(it) },
+                    onSaveSection = { viewModel.saveSection(it) },
+                    onNavigateToSets = onNavigateToSets,
+                    onToggleSidebar = {
+                        if (isWideScreen) {
+                            viewModel.toggleSidebar()
+                        } else {
+                            isDrawerOpen = !isDrawerOpen
+                        }
+                    },
+                    isSidebarActive = if (isWideScreen) isSidebarVisible else isDrawerOpen,
                 )
+            },
+        ) { paddingValues ->
+            Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (isWideScreen) {
+                        if (isSidebarVisible) {
+                            CatalogNavigationSidebar(
+                                countries = viewState.countries,
+                                countryGroups = viewState.countryGroups,
+                                selectedCountryId = viewState.selectedCountryId,
+                                selectedCountryGroupId = viewState.selectedCountryGroupId,
+                                selectedSectionId = viewState.selectedSectionId,
+                                allSections = viewState.allSections.ifEmpty { viewState.catalogSections },
+                                totalItemsCount = totalCount,
+                                itemCountsByCountry = viewState.itemCountsByCountry,
+                                itemCountsBySection = viewState.itemCountsBySection,
+                                itemCountsByCountryAndSection = viewState.itemCountsByCountryAndSection,
+                                onSelectAll = {
+                                    viewModel.selectCountryAndSection(null, null)
+                                    viewModel.selectCountryGroup(null)
+                                },
+                                onSelectCountry = { country -> viewModel.selectCountry(country) },
+                                onSelectCountryGroup = { group -> viewModel.selectCountryGroup(group) },
+                                onSelectSection = { country, section -> viewModel.selectCountryAndSection(country, section) },
+                                onCloseSidebar = { viewModel.setSidebarVisible(false) },
+                                modifier = Modifier.width(280.dp).fillMaxHeight(),
+                            )
+                            VerticalDivider(
+                                modifier = Modifier.fillMaxHeight(),
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
+                        } else {
+                            Surface(
+                                onClick = { viewModel.setSidebarVisible(true) },
+                                modifier = Modifier.width(36.dp).fillMaxHeight(),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.TopCenter,
+                                ) {
+                                    TooltipIconButton(
+                                        text = "Show Sections sidebar",
+                                        onClick = { viewModel.setSidebarVisible(true) },
+                                        modifier = Modifier.padding(top = 8.dp).size(28.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
+                                            contentDescription = "Show Sections sidebar",
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                            VerticalDivider(
+                                modifier = Modifier.fillMaxHeight(),
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        val layoutMode = layoutState.layoutMode
+
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            AnimatedVisibility(visible = showSearchBar) {
+                                CatalogSearchBar(
+                                    searchQuery = searchQuery,
+                                    searchChips = viewState.searchChips,
+                                    searchModeRawText = searchModeRawText,
+                                    onSearchModeRawTextChange = { searchModeRawText = it },
+                                    onSearchQueryChange = { newFilterQuery ->
+                                        viewModel.processIntent(
+                                            InventoryListViewModel.Intent.SetSearchQuery(newFilterQuery),
+                                        )
+                                    },
+                                    onShowAdvancedSearch = { showAdvancedSearch = true },
+                                    onClose = { showSearchBar = false },
+                                )
+                            }
+
+                            AnimatedVisibility(visible = showSortBar) {
+                                CatalogSortBar(
+                                    sortQuery = sortQuery,
+                                    sortChips = viewState.sortChips,
+                                    sortModeRawText = sortModeRawText,
+                                    onSortModeRawTextChange = { sortModeRawText = it },
+                                    onSortQueryChange = {
+                                        viewModel.processIntent(
+                                            InventoryListViewModel.Intent.SetSortQuery(it),
+                                        )
+                                    },
+                                    onShowAdvancedSort = { showAdvancedSort = true },
+                                    onClose = { showSortBar = false },
+                                )
+                            }
+
+                            val currentItems = items
+                            if (currentItems == null) {
+                                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
+                            } else if (currentItems.isEmpty()) {
+                                Text(
+                                    text = "No inventory items found.",
+                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(16.dp),
+                                )
+                            } else {
+                                val onOpenInventoryItem: (String) -> Unit = { id ->
+                                    currentItems.find { it.id == id }?.let { item ->
+                                        editingStatusOverride = null
+                                        editingInventoryItem = item
+                                    }
+                                }
+                                val onTransferToOwned: (String) -> Unit = { id ->
+                                    currentItems.find { it.id == id }?.let { item ->
+                                        editingInventoryItem = item
+                                        editingStatusOverride = InventoryStatus.OWNED
+                                    }
+                                }
+                                val onTransferToWishlist: (String) -> Unit = { id ->
+                                    currentItems.find { it.id == id }?.let { item ->
+                                        editingInventoryItem = item
+                                        editingStatusOverride = InventoryStatus.WANTED
+                                    }
+                                }
+
+                                InventoryViewSwitcher(
+                                    layoutMode = layoutMode,
+                                    layoutState = layoutState,
+                                    currentItems = currentItems,
+                                    customTools = viewState.customTools,
+                                    onNextPage = {
+                                        viewModel.processIntent(
+                                            InventoryListViewModel.Intent.SetPage(currentPage + 1),
+                                        )
+                                    },
+                                    onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                                    onDeleteInventoryItem = { id -> viewModel.deleteInventoryItem(id) },
+                                    onExcludeFromView = { id ->
+                                        viewModel.processIntent(
+                                            InventoryListViewModel.Intent.ExcludeFromView(id),
+                                        )
+                                        coroutineScope.launch {
+                                            val result =
+                                                snackbarHostState.showSnackbar(
+                                                    message = "Excluded item from view",
+                                                    actionLabel = "Undo",
+                                                    duration = androidx.compose.material3.SnackbarDuration.Short,
+                                                )
+                                            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                                viewModel.processIntent(
+                                                    InventoryListViewModel.Intent.UndoExcludeFromView(id),
+                                                )
+                                            }
+                                        }
+                                    },
+                                    onOpenInventoryItem = onOpenInventoryItem,
+                                    onTransferToOwned = onTransferToOwned,
+                                    onTransferToWishlist = onTransferToWishlist,
+                                    onAddToAlbum = { id ->
+                                        val item = currentItems.find { it.id == id }
+                                        item?.referenceItem?.id?.let { refId ->
+                                            referenceItemIdForPageSet = refId
+                                        }
+                                    },
+                                    onExecuteTool = { tool, refItem -> viewModel.executeTool(tool, refItem) },
+                                    autoFocus = !showSearchBar,
+                                )
+                            }
+                        }
+
+                        if (showSettingsPanel) {
+                            InventorySettingsPanel(
+                                layoutState = layoutState,
+                                layoutViewModel = layoutViewModel,
+                                viewModel = viewModel,
+                                activeCategoryId = activeCategoryId,
+                                categories = categories,
+                                snackbarHostState = snackbarHostState,
+                                coroutineScope = coroutineScope,
+                                showSchemaEditor = showSchemaEditor,
+                                onShowSchemaEditorChange = { showSchemaEditor = it },
+                                panelOnLeft = panelOnLeft,
+                                onTogglePanelSide = { panelOnLeft = !panelOnLeft },
+                                onClose = {
+                                    showSettingsPanel = false
+                                    showSchemaEditor = false
+                                },
+                            )
+                        }
+                    }
+                }
+
+                if (!isWideScreen && isDrawerOpen) {
+                    Dialog(
+                        onDismissRequest = { isDrawerOpen = false },
+                        properties = DialogProperties(usePlatformDefaultWidth = false),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.45f))
+                                    .clickable { isDrawerOpen = false },
+                        ) {
+                            Surface(
+                                modifier =
+                                    Modifier
+                                        .width(300.dp)
+                                        .fillMaxHeight()
+                                        .clickable(enabled = false) {},
+                                color = MaterialTheme.colorScheme.surface,
+                                shadowElevation = 8.dp,
+                            ) {
+                                CatalogNavigationSidebar(
+                                    countries = viewState.countries,
+                                    countryGroups = viewState.countryGroups,
+                                    selectedCountryId = viewState.selectedCountryId,
+                                    selectedCountryGroupId = viewState.selectedCountryGroupId,
+                                    selectedSectionId = viewState.selectedSectionId,
+                                    allSections = viewState.allSections.ifEmpty { viewState.catalogSections },
+                                    totalItemsCount = totalCount,
+                                    itemCountsByCountry = viewState.itemCountsByCountry,
+                                    itemCountsBySection = viewState.itemCountsBySection,
+                                    itemCountsByCountryAndSection = viewState.itemCountsByCountryAndSection,
+                                    onSelectAll = {
+                                        viewModel.selectCountryAndSection(null, null)
+                                        viewModel.selectCountryGroup(null)
+                                        isDrawerOpen = false
+                                    },
+                                    onSelectCountry = { country ->
+                                        viewModel.selectCountry(country)
+                                        isDrawerOpen = false
+                                    },
+                                    onSelectCountryGroup = { group ->
+                                        viewModel.selectCountryGroup(group)
+                                        isDrawerOpen = false
+                                    },
+                                    onSelectSection = { country, section ->
+                                        viewModel.selectCountryAndSection(country, section)
+                                        isDrawerOpen = false
+                                    },
+                                    onCloseSidebar = { isDrawerOpen = false },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

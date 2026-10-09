@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -718,15 +719,16 @@ class InventoryListScreenTest {
             composeTestRule.waitForIdle()
 
             // Find search text field
-            val textField = composeTestRule.onNode(hasSetTextAction())
+            val searchTextFieldMatcher = hasSetTextAction() and !hasText("Filter tree...", substring = true)
+            val textField = composeTestRule.onNode(searchTextFieldMatcher)
             textField.performClick()
             textField.assertIsFocused()
             textField.performTextInput("P")
             composeTestRule.waitForIdle()
             // Check focus after first keystroke
-            composeTestRule.onNode(hasSetTextAction()).assertIsFocused()
-            composeTestRule.onNode(hasSetTextAction()).performTextInput("e")
+            composeTestRule.onNode(searchTextFieldMatcher).assertIsFocused()
+            composeTestRule.onNode(searchTextFieldMatcher).performTextInput("e")
             composeTestRule.waitForIdle()
-            composeTestRule.onNode(hasSetTextAction()).assertIsFocused()
+            composeTestRule.onNode(searchTextFieldMatcher).assertIsFocused()
         }
 }

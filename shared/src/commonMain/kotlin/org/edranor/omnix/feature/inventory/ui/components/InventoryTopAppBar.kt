@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
@@ -79,6 +80,7 @@ import org.edranor.omnix.ui.components.DatasetSelectorChip
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
 import org.edranor.omnix.ui.components.SectionSelectorChip
 import org.edranor.omnix.ui.components.SetSelectorChip
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.table.LayoutMode
 
 /**
@@ -126,6 +128,8 @@ fun InventoryTopAppBar(
     onSaveSection: ((CatalogSectionModel) -> Unit)? = null,
     sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     onNavigateToSets: (() -> Unit)? = null,
+    onToggleSidebar: (() -> Unit)? = null,
+    isSidebarActive: Boolean = false,
 ) {
     TopAppBar(
         title = {
@@ -212,22 +216,36 @@ fun InventoryTopAppBar(
                 navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ),
         navigationIcon = {
-            if (onBack != null) {
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
-                    tooltip = { PlainTooltip { Text("Back") } },
-                    state = rememberTooltipState(),
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
-                        )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) {
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                        tooltip = { PlainTooltip { Text("Back") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "Back",
+                            )
+                        }
+                    }
+                } else {
+                    IconButton(onClick = onOpenDrawer) {
+                        Icon(Icons.Outlined.Menu, contentDescription = "Menu")
                     }
                 }
-            } else {
-                IconButton(onClick = onOpenDrawer) {
-                    Icon(Icons.Outlined.Menu, contentDescription = "Menu")
+                if (onToggleSidebar != null) {
+                    TooltipIconButton(
+                        text = if (isSidebarActive) "Hide Sections sidebar" else "Show Sections sidebar",
+                        onClick = onToggleSidebar,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
+                            contentDescription = if (isSidebarActive) "Hide Sections sidebar" else "Show Sections sidebar",
+                            tint = if (isSidebarActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         },

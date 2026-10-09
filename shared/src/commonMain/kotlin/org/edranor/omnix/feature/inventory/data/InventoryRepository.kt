@@ -42,6 +42,7 @@ import org.edranor.omnix.feature.catalog.data.toDomainModel as toReferenceItemDo
 
 typealias InventoryRepository = org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 
+@Suppress("TooManyFunctions")
 class InventoryRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -740,6 +741,34 @@ class InventoryRepositoryImpl(
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    override fun getInventoryItemCountsByCountry(categoryId: String?): Flow<Map<String?, Long>> {
+        return queries.getInventoryItemCountsByCountry(categoryId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                list.associate { it.country_id to it.item_count }
+            }
+    }
+
+    override fun getInventoryItemCountsBySection(categoryId: String?): Flow<Map<String, Long>> {
+        return queries.getInventoryItemCountsBySection(categoryId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                list.filter { it.section_id != null }.associate { it.section_id!! to it.item_count }
+            }
+    }
+
+    override fun getInventoryItemCountsByCountryAndSection(categoryId: String?): Flow<Map<Pair<String?, String>, Long>> {
+        return queries.getInventoryItemCountsByCountryAndSection(categoryId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                list.filter { it.section_id != null }
+                    .associate { (it.country_id to it.section_id!!) to it.item_count }
+            }
     }
 }
 

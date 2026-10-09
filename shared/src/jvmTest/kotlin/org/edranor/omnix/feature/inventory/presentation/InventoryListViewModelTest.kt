@@ -802,4 +802,77 @@ class InventoryListViewModelTest {
                 )
             }
         }
+
+    @Test
+    fun testSelectCountryAndSection_andObserveItemCounts() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("c_uk", "Great Britain", "GB", "United Kingdom")
+            val dispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+            val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(database, dispatcher)
+            val sectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database, dispatcher)
+            val setRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database, dispatcher)
+
+            val section =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_qv",
+                    categoryId = "cat_stamps",
+                    countryId = "c_uk",
+                    name = "Queen Victoria",
+                    displayName = "QV",
+                    sortOrder = 0L,
+                )
+            sectionRepo.saveSection(section)
+
+            val viewModel =
+                InventoryListViewModel(
+                    repository = inventoryRepository,
+                    categoriesRepository = categoriesRepository,
+                    referenceItemsRepository = referenceItemsRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager = coreSchemaManager,
+                    countriesRepository = countriesRepo,
+                    catalogSectionRepository = sectionRepo,
+                    setRepository = setRepo,
+                )
+            advanceUntilIdle()
+
+            val country = org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "c_uk", name = "United Kingdom")
+
+            viewModel.selectCountryAndSection(country, section)
+            advanceUntilIdle()
+
+            assertEquals("c_uk", viewModel.state.value.selectedCountryId)
+            assertEquals("sec_qv", viewModel.state.value.selectedSectionId)
+        }
+
+    @Test
+    fun testRememberSidebarCollapsedState() =
+        runTest {
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // Default state is visible
+            assertTrue(viewModel.state.value.isSidebarVisible)
+            assertTrue(settingsRepository.inventorySidebarVisible.value)
+
+            // Toggle collapses sidebar
+            viewModel.toggleSidebar()
+            advanceUntilIdle()
+            kotlin.test.assertFalse(viewModel.state.value.isSidebarVisible)
+            kotlin.test.assertFalse(settingsRepository.inventorySidebarVisible.value)
+
+            // Explicit setSidebarVisible
+            viewModel.setSidebarVisible(true)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.isSidebarVisible)
+            assertTrue(settingsRepository.inventorySidebarVisible.value)
+
+            // New ViewModel restores the persisted state
+            viewModel.setSidebarVisible(false)
+            advanceUntilIdle()
+            val newViewModel = createViewModel()
+            advanceUntilIdle()
+            kotlin.test.assertFalse(newViewModel.state.value.isSidebarVisible)
+        }
 }

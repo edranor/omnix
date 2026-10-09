@@ -107,6 +107,7 @@ import org.edranor.omnix.feature.catalog.ui.dialogs.SetMembersDialog
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.CategorySelectorChip
 import org.edranor.omnix.ui.components.CreateEditSectionDialog
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.formatSectionYears
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -188,7 +189,8 @@ fun SetsScreen(
                                 )
                             }
                             val isSidebarActive = if (isWideScreen) isSidebarVisible else isDrawerOpen
-                            IconButton(
+                            TooltipIconButton(
+                                text = if (isSidebarActive) "Hide Sections sidebar" else "Show Sections sidebar",
                                 onClick = {
                                     if (isWideScreen) {
                                         isSidebarVisible = !isSidebarVisible

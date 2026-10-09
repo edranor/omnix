@@ -456,6 +456,7 @@ class OmnixJsonImporter(
         }
 
         variantsRepository?.normalizeMinorVariantRoots()
+        referenceItemsRepository.backfillSectionIds(null)
 
         if (importedCount > 0 && notifyOnCompletion) {
             appEventBus.notifyReferenceItemUpdated()

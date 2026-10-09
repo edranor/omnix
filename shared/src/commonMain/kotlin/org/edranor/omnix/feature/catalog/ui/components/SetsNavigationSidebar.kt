@@ -54,7 +54,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -74,8 +73,10 @@ import org.edranor.omnix.feature.catalog.domain.SetCompletenessResult
 import org.edranor.omnix.feature.catalog.presentation.SetsViewModel
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.formatSectionStartYear
 import org.edranor.omnix.ui.components.formatSectionYears
+import org.edranor.omnix.ui.components.rememberDelayedTooltipState
 
 /**
  * Hierarchical tree sidebar navigation for collectible sets, organizing
@@ -178,12 +179,27 @@ fun SetsNavigationSidebar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
+                    if (onCloseSidebar != null) {
+                        TooltipIconButton(
+                            text = "Collapse sidebar",
+                            onClick = onCloseSidebar,
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
+                                contentDescription = "Collapse sidebar",
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     Text(
                         text = "Sections",
                         style = MaterialTheme.typography.titleMedium,
@@ -192,7 +208,8 @@ fun SetsNavigationSidebar(
                     )
                 }
                 if (onCloseSidebar != null) {
-                    IconButton(
+                    TooltipIconButton(
+                        text = "Collapse sidebar",
                         onClick = onCloseSidebar,
                         modifier = Modifier.size(28.dp),
                     ) {
@@ -790,7 +807,7 @@ private fun TreeItemRow(
                                     positioning = TooltipAnchorPosition.Above,
                                 ),
                             tooltip = { PlainTooltip { Text(tooltip) } },
-                            state = rememberTooltipState(),
+                            state = rememberDelayedTooltipState(),
                         ) {
                             titleComposable()
                         }
