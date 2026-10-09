@@ -264,7 +264,7 @@ class InventoryTopAppBarTest {
         composeTestRule.onNodeWithText("Inventory").assertIsDisplayed()
         composeTestRule.onNodeWithText("Great Britain").assertDoesNotExist()
         composeTestRule.onNodeWithText("KGVI").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Wilding Definitives").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Set: Wilding Definitives").assertIsDisplayed()
     }
 
     @Test

@@ -424,7 +424,7 @@ class CatalogTopAppBarTest {
         composeTestRule.onNodeWithText("Catalog").assertIsDisplayed()
         composeTestRule.onNodeWithText("Great Britain").assertDoesNotExist()
         composeTestRule.onNodeWithText("KGVI").assertDoesNotExist()
-        composeTestRule.onNodeWithText("1935 Jubilee").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Set: 1935 Jubilee").assertIsDisplayed()
     }
 
     @Test

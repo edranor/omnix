@@ -98,13 +98,13 @@ class SetSelectorChipTest {
             )
         }
 
-        // Pill should show set name without count, no clear button, and dropdown arrow
-        composeTestRule.onNodeWithText("1935 Silver Jubilee").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Clear set filter").assertDoesNotExist()
+        // Pill should show set name with prefix, clear button, and dropdown arrow
+        composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear set filter").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Select set").assertIsDisplayed()
 
         // Clicking the pill opens dropdown, selecting "All sets" clears the filter
-        composeTestRule.onNodeWithText("1935 Silver Jubilee").performClick()
+        composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("All sets").performClick()
@@ -126,7 +126,7 @@ class SetSelectorChipTest {
         }
 
         // Click to open dropdown
-        composeTestRule.onNodeWithText("1935 Silver Jubilee").performClick()
+        composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee").performClick()
         composeTestRule.waitForIdle()
 
         // Select Wilding Definitives
@@ -149,7 +149,7 @@ class SetSelectorChipTest {
         }
 
         // Click to open dropdown
-        composeTestRule.onNodeWithText("1935 Silver Jubilee").performClick()
+        composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee").performClick()
         composeTestRule.waitForIdle()
 
         // Select All sets
@@ -157,6 +157,35 @@ class SetSelectorChipTest {
         composeTestRule.waitForIdle()
 
         assertEquals("year:1935", selectedQuery)
+    }
+
+    @Test
+    fun testSetSelectorChip_clearButtonClick_clearsSetFilterDirectly() {
+        var selectedQuery = "year:1935 AND set:\"1935 Silver Jubilee\""
+        var selectedSet: CollectibleSetModel? = sampleSet1
+
+        composeTestRule.setContent {
+            SetSelectorChip(
+                collectibleSets = listOf(sampleSet1, sampleSet2),
+                searchQuery = selectedQuery,
+                selectedSetId = selectedSet?.id,
+                onSelectSet = { selectedSet = it },
+                onSetSearchQuery = { selectedQuery = it },
+            )
+        }
+
+        // Pill should show "Set: 1935 Silver Jubilee" and clear button
+        composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear set filter").assertIsDisplayed()
+
+        // Clicking the clear button directly clears the set filter without opening dropdown
+        composeTestRule.onNodeWithContentDescription("Clear set filter").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(null, selectedSet)
+        assertEquals("year:1935", selectedQuery)
+        // Menu should not be open
+        composeTestRule.onNodeWithText("Manage Sets...").assertDoesNotExist()
     }
 
     @Test
@@ -562,10 +591,10 @@ class SetSelectorChipTest {
         }
 
         // Chip should show the active set
-        composeTestRule.onNodeWithText("KGVI - Arms").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Set: KGVI - Arms").assertIsDisplayed()
 
         // Click to open dropdown
-        composeTestRule.onNodeWithText("KGVI - Arms").performClick()
+        composeTestRule.onNodeWithText("Set: KGVI - Arms").performClick()
         composeTestRule.waitForIdle()
 
         // Click "All sets"

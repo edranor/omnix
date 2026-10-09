@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -196,7 +198,7 @@ fun SetSelectorChip(
             BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         }
 
-    val labelText = currentSet?.name ?: "All Sets"
+    val labelText = if (currentSet != null) "Set: ${currentSet.name}" else "All Sets"
 
     val tooltipText =
         if (currentSet != null) {
@@ -241,8 +243,27 @@ fun SetSelectorChip(
                         fontWeight = if (isSetActive) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.widthIn(max = 200.dp),
                     )
+                    if (isSetActive) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        onSelectSet?.invoke(null)
+                                        clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
+                                    },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Clear set filter",
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
                     Icon(
                         imageVector = Icons.Outlined.ArrowDropDown,
                         contentDescription = "Select set",
