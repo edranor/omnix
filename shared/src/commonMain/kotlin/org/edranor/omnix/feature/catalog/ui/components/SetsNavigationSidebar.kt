@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -163,7 +164,7 @@ fun SetsNavigationSidebar(
         }
 
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier.fillMaxHeight(),
     ) {
         Column(
@@ -227,6 +228,11 @@ fun SetsNavigationSidebar(
                 value = filterQuery,
                 onValueChange = { filterQuery = it },
                 placeholder = { Text("Filter tree...", style = MaterialTheme.typography.bodySmall) },
+                colors =
+                    OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    ),
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Outlined.Search,

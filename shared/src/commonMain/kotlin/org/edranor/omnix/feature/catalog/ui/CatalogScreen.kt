@@ -486,7 +486,7 @@ fun CatalogScreen(
                             Surface(
                                 onClick = { viewModel.setSidebarVisible(true) },
                                 modifier = Modifier.width(36.dp).fillMaxHeight(),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
                             ) {
                                 Box(
                                     modifier = Modifier.fillMaxSize(),
