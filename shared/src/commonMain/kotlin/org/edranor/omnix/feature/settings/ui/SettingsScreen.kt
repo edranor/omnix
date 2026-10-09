@@ -251,7 +251,7 @@ fun SettingsScreen(
                     Modifier
                         .width(220.dp)
                         .fillMaxHeight(),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 Column(
                     modifier =

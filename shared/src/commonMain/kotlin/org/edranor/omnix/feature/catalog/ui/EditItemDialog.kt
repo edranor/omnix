@@ -448,8 +448,7 @@ fun EditItemDialog(
                     Row(modifier = Modifier.fillMaxSize()) {
                         Surface(
                             modifier = Modifier.width(Dimens.sidePanelWidth).fillMaxHeight(),
-                            color = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 1.dp,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
                             Column(
                                 modifier =
