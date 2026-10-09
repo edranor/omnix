@@ -17,14 +17,19 @@
 
 package org.edranor.omnix.ui.components.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.ui.navigation.AppDestination
 import org.edranor.omnix.ui.navigation.NavigationStack
 import org.junit.Rule
@@ -455,5 +460,46 @@ class AppNavigationDrawerTest {
         assertTrue(nav.popBack())
         assertEquals(AppDestination.Catalog, nav.currentDestination)
         assertFalse(nav.popBack())
+    }
+
+    @Test
+    fun testAppNavigationDrawer_opensBetweenTopAndBottomBoundsWithoutObscuringOutside() {
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = {},
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+                topPadding = 64.dp,
+                bottomPadding = 48.dp,
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Text(
+                        "Top Header Bar",
+                        modifier = Modifier.align(Alignment.TopStart),
+                    )
+                    Text(
+                        "Bottom Status Bar",
+                        modifier = Modifier.align(Alignment.BottomStart),
+                    )
+                }
+            }
+        }
+
+        // Both Top Header Bar and Bottom Status Bar must still be present and findable
+        composeTestRule.onNodeWithText("Top Header Bar").assertExists()
+        composeTestRule.onNodeWithText("Bottom Status Bar").assertExists()
+
+        // The drawer content ("Omnix Menu") must be positioned below the Top Header Bar
+        val headerBounds = composeTestRule.onNodeWithText("Top Header Bar").fetchSemanticsNode().boundsInRoot
+        val drawerTitleBounds = composeTestRule.onNodeWithText("Omnix Menu").fetchSemanticsNode().boundsInRoot
+        val statusBarBounds = composeTestRule.onNodeWithText("Bottom Status Bar").fetchSemanticsNode().boundsInRoot
+
+        assertTrue(drawerTitleBounds.top >= headerBounds.bottom)
+        assertTrue(drawerTitleBounds.bottom <= statusBarBounds.top)
     }
 }

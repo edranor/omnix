@@ -279,9 +279,8 @@ fun SetSelectorChip(
                     searchFilter = ""
                     if (onSelectSet != null) {
                         onSelectSet(null)
-                    } else {
-                        clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
                     }
+                    clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
                 },
             )
 
@@ -373,6 +372,7 @@ fun SetSelectorChip(
                                     searchFilter = ""
                                     if (onSelectSet != null) {
                                         onSelectSet(set)
+                                        clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
                                     } else {
                                         applySetFilter(searchQuery, set.name, onSetSearchQuery)
                                     }
@@ -395,6 +395,7 @@ fun SetSelectorChip(
                             searchFilter = ""
                             if (onSelectSet != null) {
                                 onSelectSet(set)
+                                clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
                             } else {
                                 applySetFilter(searchQuery, set.name, onSetSearchQuery)
                             }
@@ -447,6 +448,7 @@ fun SetSelectorChip(
                 onSelectSet = { set ->
                     if (onSelectSet != null) {
                         onSelectSet(set)
+                        clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
                     } else if (set != null) {
                         applySetFilter(searchQuery, set.name, onSetSearchQuery)
                     } else {
@@ -574,11 +576,29 @@ internal fun extractSetToken(query: String): String? {
     return setRegex.find(query)?.value
 }
 
-internal fun removeSetFilter(query: String): String {
+internal fun removeSetFilter(
+    query: String,
+    activeSet: CollectibleSetModel? = null,
+): String {
     if (query.isBlank()) return ""
+    var updated = query
+    if (activeSet != null) {
+        if (activeSet.name.isNotBlank()) {
+            val escapedName = Regex.escape(activeSet.name)
+            val nameRegex =
+                Regex("(set|set_name|set\\.name)\\s*[:=]\\s*(\"?$escapedName\"?|'$escapedName')", RegexOption.IGNORE_CASE)
+            updated = updated.replace(nameRegex, "")
+        }
+        if (activeSet.id.isNotBlank()) {
+            val escapedId = Regex.escape(activeSet.id)
+            val idRegex =
+                Regex("(set_id|set\\.id)\\s*[:=]\\s*(\"?$escapedId\"?|'$escapedId')", RegexOption.IGNORE_CASE)
+            updated = updated.replace(idRegex, "")
+        }
+    }
     val setRegex =
         Regex("(set|set_name|set\\.name|set_id|set\\.id)\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|\\S+)", RegexOption.IGNORE_CASE)
-    var updated = query.replace(setRegex, "").trim()
+    updated = updated.replace(setRegex, "").trim()
     var prev: String
     do {
         prev = updated
@@ -632,7 +652,7 @@ internal fun clearSetFilter(
     activeSet: CollectibleSetModel?,
     onSetSearchQuery: (String) -> Unit,
 ) {
-    onSetSearchQuery(removeSetFilter(currentQuery))
+    onSetSearchQuery(removeSetFilter(currentQuery, activeSet))
 }
 
 /**

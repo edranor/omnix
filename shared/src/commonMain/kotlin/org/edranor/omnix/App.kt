@@ -202,7 +202,11 @@ fun App(
                     when (val dest = currentDestination) {
                         is AppDestination.Catalog ->
                             CatalogScreen(
-                                onOpenDrawer = { scope.launch { drawerState.open() } },
+                                onOpenDrawer = {
+                                    scope.launch {
+                                        if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                    }
+                                },
                                 onBack =
                                     if (dest.hasReturnPath) {
                                         { navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog) }
@@ -231,7 +235,11 @@ fun App(
 
                         is AppDestination.Inventory ->
                             org.edranor.omnix.feature.inventory.ui.InventoryListScreen(
-                                onOpenDrawer = { scope.launch { drawerState.open() } },
+                                onOpenDrawer = {
+                                    scope.launch {
+                                        if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                    }
+                                },
                                 onBack =
                                     if (dest.hasReturnPath) {
                                         { navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog) }

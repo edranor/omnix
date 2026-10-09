@@ -537,4 +537,58 @@ class SetSelectorChipTest {
         assertEquals(null, selectedSetId)
         assertTrue(dismissed)
     }
+
+    @Test
+    fun testSetSelectorChip_whenSetSelectedAndOnSelectSetProvided_allSetsClearsBothSetAndSearchQuery() {
+        val kgviArmsSet =
+            CollectibleSetModel(
+                id = "set-arms",
+                categoryId = "cat-1",
+                name = "KGVI - Arms",
+                memberItemsCount = 6,
+            )
+
+        var selectedSet: CollectibleSetModel? = kgviArmsSet
+        var query = "set:\"KGVI - Arms\""
+
+        composeTestRule.setContent {
+            SetSelectorChip(
+                collectibleSets = listOf(kgviArmsSet),
+                searchQuery = query,
+                selectedSetId = selectedSet?.id,
+                onSelectSet = { selectedSet = it },
+                onSetSearchQuery = { query = it },
+            )
+        }
+
+        // Chip should show the active set
+        composeTestRule.onNodeWithText("KGVI - Arms").assertIsDisplayed()
+
+        // Click to open dropdown
+        composeTestRule.onNodeWithText("KGVI - Arms").performClick()
+        composeTestRule.waitForIdle()
+
+        // Click "All sets"
+        composeTestRule.onNodeWithText("All sets").performClick()
+        composeTestRule.waitForIdle()
+
+        // Both onSelectSet(null) and onSetSearchQuery("") should have fired
+        assertEquals(null, selectedSet)
+        assertEquals("", query)
+    }
+
+    @Test
+    fun testRemoveSetFilter_withHyphenatedNameAndActiveSet() {
+        val armsSet =
+            CollectibleSetModel(
+                id = "set-arms-123",
+                categoryId = "cat-1",
+                name = "KGVI - Arms",
+            )
+
+        assertEquals("", removeSetFilter("set:\"KGVI - Arms\"", armsSet))
+        assertEquals("", removeSetFilter("set:KGVI - Arms", armsSet))
+        assertEquals("", removeSetFilter("set_id:\"set-arms-123\"", armsSet))
+        assertEquals("year:1951", removeSetFilter("year:1951 AND set:\"KGVI - Arms\"", armsSet))
+    }
 }

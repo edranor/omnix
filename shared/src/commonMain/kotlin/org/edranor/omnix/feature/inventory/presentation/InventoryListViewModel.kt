@@ -924,7 +924,20 @@ class InventoryListViewModel(
                     selectedSectionId = action.sectionId,
                     selectedSetId = null,
                 )
-            is Action.SetSelected -> state.copy(selectedSetId = action.setId)
+            is Action.SetSelected -> {
+                val cleanedQuery = org.edranor.omnix.ui.components.removeSetFilter(state.searchQuery)
+                if (cleanedQuery != state.searchQuery) {
+                    val filter =
+                        queryFilterCoordinator.onSearchQueryUpdated(
+                            state.toQueryFilterState(),
+                            cleanedQuery,
+                            persist = false,
+                        )
+                    state.applyQueryFilter(filter).copy(selectedSetId = action.setId)
+                } else {
+                    state.copy(selectedSetId = action.setId)
+                }
+            }
         }
     }
 

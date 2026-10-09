@@ -586,7 +586,7 @@ class CatalogViewModel(
                         selectedSectionId = action.sectionId,
                         selectedSetId = null,
                     )
-                is CatalogAction.SetSelected -> currentState.copy(selectedSetId = action.setId)
+                is CatalogAction.SetSelected -> handleReduceSetSelected(currentState, action.setId)
                 is CatalogAction.CatalogSectionsUpdated -> currentState.copy(catalogSections = action.sections)
                 is CatalogAction.CountriesUpdated -> currentState.copy(countries = action.countries)
                 is CatalogAction.CountryGroupsUpdated -> currentState.copy(countryGroups = action.countryGroups)
@@ -619,6 +619,24 @@ class CatalogViewModel(
                         showAiIdentificationDialog = action.data != null,
                     )
             }
+        }
+    }
+
+    private fun handleReduceSetSelected(
+        currentState: CatalogViewState,
+        setId: String?,
+    ): CatalogViewState {
+        val cleanedQuery = org.edranor.omnix.ui.components.removeSetFilter(currentState.searchQuery)
+        return if (cleanedQuery != currentState.searchQuery) {
+            val filter =
+                queryFilterCoordinator.onSearchQueryUpdated(
+                    currentState.toQueryFilterState(),
+                    cleanedQuery,
+                    persist = false,
+                )
+            currentState.applyQueryFilter(filter).copy(selectedSetId = setId)
+        } else {
+            currentState.copy(selectedSetId = setId)
         }
     }
 

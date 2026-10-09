@@ -1247,4 +1247,35 @@ class CatalogViewModelTest {
             assertEquals(65, viewModel.getScrollPosition(LayoutMode.TABLE).index)
             assertEquals(120, viewModel.getScrollPosition(LayoutMode.TABLE).offset)
         }
+
+    @Test
+    fun testSelectSet_clearsSetFilterFromSearchQuery() =
+        runTest(testDispatcher) {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
+                )
+            advanceUntilIdle()
+
+            // Simulate navigation from Sets screen with set:"KGVI - Arms"
+            viewModel.processIntent(CatalogIntent.SetSearchQuery("set:\"KGVI - Arms\""))
+            advanceUntilIdle()
+            assertEquals("set:\"KGVI - Arms\"", viewModel.state.value.searchQuery)
+
+            // User selects "All sets"
+            viewModel.selectSet(null)
+            advanceUntilIdle()
+
+            assertEquals(null, viewModel.state.value.selectedSetId)
+            assertEquals("", viewModel.state.value.searchQuery)
+        }
 }

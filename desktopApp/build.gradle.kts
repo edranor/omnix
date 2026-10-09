@@ -30,7 +30,15 @@ compose.desktop {
             packageName = "org.edranor.omnix"
             packageVersion = "0.9.0"
 
-            modules("java.sql")
+            modules(
+                "java.sql",
+                "java.net.http",
+                "jdk.httpserver",
+                "java.prefs",
+                "jdk.unsupported",
+                "java.naming",
+                "java.management",
+            )
         }
     }
 }
