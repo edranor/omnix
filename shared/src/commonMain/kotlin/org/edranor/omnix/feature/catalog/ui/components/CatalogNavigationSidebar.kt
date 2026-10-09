@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.outlined.ChevronLeft
@@ -64,7 +66,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
@@ -107,6 +115,7 @@ fun CatalogNavigationSidebar(
     var filterQuery by remember { mutableStateOf("") }
     val trimmedFilter = filterQuery.trim()
     val isSearching = trimmedFilter.isNotBlank()
+    val parsedFilter = remember(filterQuery) { parseSidebarFilterQuery(filterQuery) }
 
     val sectionCountsByCountry =
         remember(itemCountsByCountryAndSection) {
@@ -148,6 +157,44 @@ fun CatalogNavigationSidebar(
                 visibleCountries.filter { it.id !in allGroupedCountryIds }
             }
         }
+
+    val activateBestMatch = {
+        if (trimmedFilter.equals("All Items", ignoreCase = true)) {
+            onSelectAll()
+        } else if (isSearching) {
+            val matchingCountries =
+                visibleCountries.filter { country ->
+                    matchesCatalogCountry(
+                        country = country,
+                        parsedFilter = parsedFilter,
+                        allSections = allSections,
+                        countrySectionCounts = sectionCountsByCountry[country.id].orEmpty(),
+                        selectedCountryId = selectedCountryId,
+                    )
+                }
+            val countrySectionsMap =
+                matchingCountries.associate { country ->
+                    val countrySections =
+                        allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
+                            .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+                    val counts =
+                        sectionCountsByCountry[country.id]
+                            ?: if (sectionCountsByCountry.isEmpty()) itemCountsBySection else emptyMap()
+                    val rawNodes = buildCountrySectionNodes(countrySections, counts, selectedSectionId)
+                    val countryMatchesSelf = matchesCatalogCountrySelf(country, parsedFilter.countryQuery ?: trimmedFilter)
+                    val filteredNodes = filterCatalogSectionNodes(rawNodes, parsedFilter, countryMatchesSelf)
+                    country.id to filteredNodes
+                }
+            val target = findBestSidebarNavigationTarget(matchingCountries, countrySectionsMap, parsedFilter)
+            if (target != null) {
+                if (target.section != null) {
+                    onSelectSection(target.country, target.section)
+                } else {
+                    onSelectCountry(target.country)
+                }
+            }
+        }
+    }
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -239,7 +286,22 @@ fun CatalogNavigationSidebar(
                 singleLine = true,
                 shape = RoundedCornerShape(8.dp),
                 textStyle = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { activateBestMatch() }),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp, vertical = 4.dp)
+                        .onKeyEvent { keyEvent ->
+                            if (keyEvent.type == KeyEventType.KeyDown &&
+                                (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter)
+                            ) {
+                                activateBestMatch()
+                                true
+                            } else {
+                                false
+                            }
+                        },
             )
 
             Spacer(Modifier.height(2.dp))
@@ -277,9 +339,13 @@ fun CatalogNavigationSidebar(
 
                     val groupMatchesSelf =
                         !isSearching ||
-                            group.name.contains(trimmedFilter, ignoreCase = true) ||
-                            (group.displayName?.contains(trimmedFilter, ignoreCase = true) == true) ||
-                            (group.code?.contains(trimmedFilter, ignoreCase = true) == true)
+                            (
+                                !parsedFilter.isPathQuery && (
+                                    group.name.contains(trimmedFilter, ignoreCase = true) ||
+                                        (group.displayName?.contains(trimmedFilter, ignoreCase = true) == true) ||
+                                        (group.code?.contains(trimmedFilter, ignoreCase = true) == true)
+                                )
+                            )
 
                     val visibleGroupCountries =
                         if (!isSearching || groupMatchesSelf) {
@@ -288,9 +354,10 @@ fun CatalogNavigationSidebar(
                             groupCountries.filter { country ->
                                 matchesCatalogCountry(
                                     country = country,
-                                    filter = trimmedFilter,
+                                    parsedFilter = parsedFilter,
                                     allSections = allSections,
                                     countrySectionCounts = sectionCountsByCountry[country.id].orEmpty(),
+                                    selectedCountryId = selectedCountryId,
                                 )
                             }
                         }
@@ -371,9 +438,10 @@ fun CatalogNavigationSidebar(
                         ungroupedCountries.filter { country ->
                             matchesCatalogCountry(
                                 country = country,
-                                filter = trimmedFilter,
+                                parsedFilter = parsedFilter,
                                 allSections = allSections,
                                 countrySectionCounts = sectionCountsByCountry[country.id].orEmpty(),
+                                selectedCountryId = selectedCountryId,
                             )
                         }
                     }
@@ -460,6 +528,58 @@ fun CatalogNavigationSidebar(
 }
 
 /**
+ * Parsed components of a sidebar navigation search/filter query.
+ */
+internal data class ParsedSidebarFilter(
+    val rawQuery: String,
+    val isPathQuery: Boolean,
+    val countryQuery: String?,
+    val sectionQuery: String?,
+)
+
+private val PATH_DELIMITERS = listOf('|', '/', '>')
+private val ROMAN_NUMERAL_REGEX =
+    Regex("^(?=[MDCLXVI])M*(C[MD]|D?C*)(X[CL]|L?X*)(I[XV]|V?I*)$", RegexOption.IGNORE_CASE)
+
+internal fun isRomanNumeral(word: String): Boolean {
+    if (word.isBlank()) return false
+    return ROMAN_NUMERAL_REGEX.matches(word)
+}
+
+internal fun extractSectionAcronym(name: String): String {
+    val words = name.trim().split(Regex("[\\s_\\-]+")).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return ""
+    return words.joinToString("") { word ->
+        if (isRomanNumeral(word)) {
+            word.uppercase()
+        } else {
+            word.first().uppercase()
+        }
+    }
+}
+
+internal fun parseSidebarFilterQuery(query: String): ParsedSidebarFilter {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) {
+        return ParsedSidebarFilter(rawQuery = query, isPathQuery = false, countryQuery = null, sectionQuery = null)
+    }
+
+    val delimiter = PATH_DELIMITERS.firstOrNull { trimmed.contains(it) }
+    if (delimiter == null) {
+        return ParsedSidebarFilter(rawQuery = query, isPathQuery = false, countryQuery = trimmed, sectionQuery = trimmed)
+    }
+
+    val left = trimmed.substringBefore(delimiter).trim()
+    val right = trimmed.substringAfter(delimiter).trim()
+    return ParsedSidebarFilter(
+        rawQuery = query,
+        isPathQuery = true,
+        countryQuery = left.ifEmpty { null },
+        sectionQuery = right.ifEmpty { null },
+    )
+}
+
+/**
  * Checks whether the country itself (name, display name, or code) matches the filter string.
  */
 internal fun matchesCatalogCountrySelf(
@@ -474,26 +594,63 @@ internal fun matchesCatalogCountrySelf(
 }
 
 /**
- * Checks whether a country or any of its sections match the filter string.
+ * Checks whether a country or any of its sections match the filter query.
  */
 internal fun matchesCatalogCountry(
     country: CountryModel,
     filter: String,
     allSections: List<CatalogSectionModel>,
     countrySectionCounts: Map<String, Long> = emptyMap(),
+    selectedCountryId: String? = null,
 ): Boolean {
-    val trimmed = filter.trim()
-    if (trimmed.isBlank()) return true
-    if (matchesCatalogCountrySelf(country, trimmed)) return true
+    val parsed = parseSidebarFilterQuery(filter)
+    return matchesCatalogCountry(country, parsed, allSections, countrySectionCounts, selectedCountryId)
+}
+
+internal fun matchesCatalogCountry(
+    country: CountryModel,
+    parsedFilter: ParsedSidebarFilter,
+    allSections: List<CatalogSectionModel>,
+    countrySectionCounts: Map<String, Long> = emptyMap(),
+    selectedCountryId: String? = null,
+): Boolean {
+    if (!parsedFilter.isPathQuery) {
+        val query = parsedFilter.rawQuery.trim()
+        if (query.isBlank()) return true
+        if (matchesCatalogCountrySelf(country, query)) return true
+        val cSections = allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
+        return cSections.any { sec ->
+            val count = countrySectionCounts[sec.id] ?: 0L
+            if (countrySectionCounts.isNotEmpty() && count == 0L) {
+                false
+            } else {
+                matchesCatalogSection(sec, query)
+            }
+        }
+    }
+
+    val cQuery = parsedFilter.countryQuery
+    val sQuery = parsedFilter.sectionQuery
+
+    if (cQuery != null) {
+        if (!matchesCatalogCountrySelf(country, cQuery)) return false
+    } else {
+        if (selectedCountryId != null && country.id != selectedCountryId) {
+            return false
+        }
+    }
+
+    if (sQuery == null) {
+        return true
+    }
+
     val cSections = allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
     return cSections.any { sec ->
         val count = countrySectionCounts[sec.id] ?: 0L
         if (countrySectionCounts.isNotEmpty() && count == 0L) {
             false
         } else {
-            val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
-            val years = formatSectionYears(sec)
-            title.contains(trimmed, ignoreCase = true) || years.contains(trimmed, ignoreCase = true)
+            matchesCatalogSection(sec, sQuery)
         }
     }
 }
@@ -508,7 +665,7 @@ internal data class SectionHierarchyNode(
 )
 
 /**
- * Checks whether a catalog section matches the filter query.
+ * Checks whether a catalog section matches the filter query by title, years, code, id, or acronym.
  */
 internal fun matchesCatalogSection(
     sec: CatalogSectionModel,
@@ -518,23 +675,62 @@ internal fun matchesCatalogSection(
     if (trimmed.isBlank()) return true
     val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
     val years = formatSectionYears(sec)
-    return title.contains(trimmed, ignoreCase = true) || years.contains(trimmed, ignoreCase = true)
+    if (title.contains(trimmed, ignoreCase = true) || years.contains(trimmed, ignoreCase = true)) return true
+    if (sec.code?.contains(trimmed, ignoreCase = true) == true) return true
+    if (sec.id.contains(trimmed, ignoreCase = true)) return true
+
+    val nameAcronym = extractSectionAcronym(sec.name)
+    if (nameAcronym.isNotEmpty() && nameAcronym.contains(trimmed, ignoreCase = true)) return true
+
+    if (sec.displayName != null) {
+        val dispAcronym = extractSectionAcronym(sec.displayName)
+        if (dispAcronym.isNotEmpty() && dispAcronym.contains(trimmed, ignoreCase = true)) return true
+    }
+
+    return false
 }
 
 /**
- * Filters section hierarchy nodes. If the country itself matched the query (e.g. searching "Great Britain"),
- * all sections under that country are preserved. Otherwise, filters to matching sections.
+ * Filters section hierarchy nodes.
  */
 internal fun filterCatalogSectionNodes(
     sectionNodes: List<SectionHierarchyNode>,
     filterQuery: String,
     countryMatchesSelf: Boolean,
 ): List<SectionHierarchyNode> {
-    val trimmed = filterQuery.trim()
-    if (trimmed.isBlank() || countryMatchesSelf) return sectionNodes
+    val parsed = parseSidebarFilterQuery(filterQuery)
+    return filterCatalogSectionNodes(sectionNodes, parsed, countryMatchesSelf)
+}
+
+internal fun filterCatalogSectionNodes(
+    sectionNodes: List<SectionHierarchyNode>,
+    parsedFilter: ParsedSidebarFilter,
+    countryMatchesSelf: Boolean,
+): List<SectionHierarchyNode> {
+    if (!parsedFilter.isPathQuery) {
+        val query = parsedFilter.rawQuery.trim()
+        if (query.isBlank() || countryMatchesSelf) return sectionNodes
+        return sectionNodes.mapNotNull { node ->
+            val rootMatches = matchesCatalogSection(node.section, query)
+            val matchingChildren = node.children.filter { matchesCatalogSection(it, query) }
+            if (rootMatches || matchingChildren.isNotEmpty()) {
+                node.copy(
+                    children = if (rootMatches) node.children else matchingChildren,
+                )
+            } else {
+                null
+            }
+        }
+    }
+
+    val sQuery = parsedFilter.sectionQuery
+    if (sQuery.isNullOrBlank()) {
+        return sectionNodes
+    }
+
     return sectionNodes.mapNotNull { node ->
-        val rootMatches = matchesCatalogSection(node.section, trimmed)
-        val matchingChildren = node.children.filter { matchesCatalogSection(it, trimmed) }
+        val rootMatches = matchesCatalogSection(node.section, sQuery)
+        val matchingChildren = node.children.filter { matchesCatalogSection(it, sQuery) }
         if (rootMatches || matchingChildren.isNotEmpty()) {
             node.copy(
                 children = if (rootMatches) node.children else matchingChildren,
@@ -543,6 +739,141 @@ internal fun filterCatalogSectionNodes(
             null
         }
     }
+}
+
+/**
+ * Builds the hierarchical section nodes for a country (root sections with nested sub-sections).
+ */
+internal fun buildCountrySectionNodes(
+    countrySections: List<CatalogSectionModel>,
+    itemCountsBySection: Map<String, Long>,
+    selectedSectionId: String?,
+): List<SectionHierarchyNode> {
+    val roots =
+        countrySections
+            .filter { it.parentSectionId.isNullOrBlank() }
+            .sortedWith(SectionDateUtils.SECTION_COMPARATOR)
+    val childrenByParent =
+        countrySections
+            .filter { !it.parentSectionId.isNullOrBlank() }
+            .groupBy { it.parentSectionId!! }
+    val rootIds = roots.map { it.id }.toSet()
+    val orphans =
+        countrySections
+            .filter { !it.parentSectionId.isNullOrBlank() && it.parentSectionId !in rootIds }
+            .sortedWith(SectionDateUtils.SECTION_COMPARATOR)
+
+    return (roots + orphans).mapNotNull { root ->
+        val directCount = itemCountsBySection[root.id] ?: 0L
+        val allChildren =
+            childrenByParent[root.id]
+                ?.sortedWith(SectionDateUtils.SECTION_COMPARATOR)
+                .orEmpty()
+        val children =
+            allChildren.filter { child ->
+                (itemCountsBySection[child.id] ?: 0L) > 0L || child.id == selectedSectionId
+            }
+        val childrenCount = allChildren.sumOf { itemCountsBySection[it.id] ?: 0L }
+        val totalCount = directCount + childrenCount
+
+        val isRootSelected = root.id == selectedSectionId
+        val hasSelectedChild = allChildren.any { it.id == selectedSectionId }
+
+        if (totalCount > 0L || isRootSelected || hasSelectedChild) {
+            SectionHierarchyNode(
+                section = root,
+                children = children,
+                totalCount = totalCount,
+            )
+        } else {
+            null
+        }
+    }
+}
+
+internal data class TreeNavigationTarget(
+    val country: CountryModel,
+    val section: CatalogSectionModel?,
+)
+
+private fun collectVisibleCountrySections(
+    visibleCountries: List<CountryModel>,
+    countrySectionsMap: Map<String, List<SectionHierarchyNode>>,
+): List<Pair<CountryModel, CatalogSectionModel>> {
+    val result = mutableListOf<Pair<CountryModel, CatalogSectionModel>>()
+    for (country in visibleCountries) {
+        val nodes = countrySectionsMap[country.id].orEmpty()
+        for (node in nodes) {
+            result.add(country to node.section)
+            for (child in node.children) {
+                result.add(country to child)
+            }
+        }
+    }
+    return result
+}
+
+/**
+ * Finds the best matching navigation target in the tree when Enter is pressed in the filter input.
+ */
+internal fun findBestSidebarNavigationTarget(
+    visibleCountries: List<CountryModel>,
+    countrySectionsMap: Map<String, List<SectionHierarchyNode>>,
+    parsedFilter: ParsedSidebarFilter,
+): TreeNavigationTarget? {
+    if (visibleCountries.isEmpty()) return null
+
+    val trimmedRaw = parsedFilter.rawQuery.trim()
+
+    // If user searched a plain country query (e.g. "Great Britain" or "GB"), prioritize selecting the country
+    if (!parsedFilter.isPathQuery && trimmedRaw.isNotBlank()) {
+        val exactCountryMatch =
+            visibleCountries.firstOrNull { country ->
+                country.name.equals(trimmedRaw, ignoreCase = true) ||
+                    country.displayName?.equals(trimmedRaw, ignoreCase = true) == true ||
+                    country.code?.equals(trimmedRaw, ignoreCase = true) == true
+            }
+        if (exactCountryMatch != null) {
+            return TreeNavigationTarget(exactCountryMatch, null)
+        }
+    }
+
+    val sectionQuery = if (parsedFilter.isPathQuery) parsedFilter.sectionQuery else trimmedRaw.takeIf { it.isNotBlank() }
+
+    // If there is a section query, look for matching sections
+    if (!sectionQuery.isNullOrBlank()) {
+        val allVisibleSections = collectVisibleCountrySections(visibleCountries, countrySectionsMap)
+        if (allVisibleSections.isNotEmpty()) {
+            // 1. Try exact match on code, acronym, or title
+            val exactMatch =
+                allVisibleSections.firstOrNull { (_, sec) ->
+                    sec.code?.equals(sectionQuery, ignoreCase = true) == true ||
+                        extractSectionAcronym(sec.name).equals(sectionQuery, ignoreCase = true) ||
+                        (sec.displayName != null && extractSectionAcronym(sec.displayName).equals(sectionQuery, ignoreCase = true)) ||
+                        sec.name.equals(sectionQuery, ignoreCase = true) ||
+                        (sec.displayName?.equals(sectionQuery, ignoreCase = true) == true)
+                }
+            if (exactMatch != null) {
+                return TreeNavigationTarget(exactMatch.first, exactMatch.second)
+            }
+
+            // 2. Try partial match on section (preferring sections that directly match)
+            val partialMatch =
+                allVisibleSections.firstOrNull { (_, sec) ->
+                    matchesCatalogSection(sec, sectionQuery)
+                }
+            if (partialMatch != null) {
+                return TreeNavigationTarget(partialMatch.first, partialMatch.second)
+            }
+
+            // 3. Return first visible section
+            return TreeNavigationTarget(allVisibleSections.first().first, allVisibleSections.first().second)
+        }
+    }
+
+    // Default: target the first visible country
+    val country = visibleCountries.first()
+    return TreeNavigationTarget(country, null)
 }
 
 /**
@@ -565,58 +896,20 @@ private fun CatalogCountryTreeBranch(
 ) {
     val trimmedFilter = filterQuery.trim()
     val isSearching = trimmedFilter.isNotBlank()
-    val countryMatches = matchesCatalogCountrySelf(country, trimmedFilter)
+    val parsedFilter = remember(filterQuery) { parseSidebarFilterQuery(filterQuery) }
+    val countryMatches = matchesCatalogCountrySelf(country, parsedFilter.countryQuery ?: trimmedFilter)
     val isCountrySelected = selectedCountryId == country.id && selectedSectionId == null
     val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
 
     // Build hierarchical tree nodes: root sections with their child sub-sections
     val sectionNodes =
         remember(countrySections, itemCountsBySection, selectedSectionId) {
-            val roots =
-                countrySections
-                    .filter { it.parentSectionId.isNullOrBlank() }
-                    .sortedWith(SectionDateUtils.SECTION_COMPARATOR)
-            val childrenByParent =
-                countrySections
-                    .filter { !it.parentSectionId.isNullOrBlank() }
-                    .groupBy { it.parentSectionId!! }
-            val rootIds = roots.map { it.id }.toSet()
-            val orphans =
-                countrySections
-                    .filter { !it.parentSectionId.isNullOrBlank() && it.parentSectionId !in rootIds }
-                    .sortedWith(SectionDateUtils.SECTION_COMPARATOR)
-
-            (roots + orphans).mapNotNull { root ->
-                val directCount = itemCountsBySection[root.id] ?: 0L
-                val allChildren =
-                    childrenByParent[root.id]
-                        ?.sortedWith(SectionDateUtils.SECTION_COMPARATOR)
-                        .orEmpty()
-                val children =
-                    allChildren.filter { child ->
-                        (itemCountsBySection[child.id] ?: 0L) > 0L || child.id == selectedSectionId
-                    }
-                val childrenCount = allChildren.sumOf { itemCountsBySection[it.id] ?: 0L }
-                val totalCount = directCount + childrenCount
-
-                val isRootSelected = root.id == selectedSectionId
-                val hasSelectedChild = allChildren.any { it.id == selectedSectionId }
-
-                if (totalCount > 0L || isRootSelected || hasSelectedChild) {
-                    SectionHierarchyNode(
-                        section = root,
-                        children = children,
-                        totalCount = totalCount,
-                    )
-                } else {
-                    null
-                }
-            }
+            buildCountrySectionNodes(countrySections, itemCountsBySection, selectedSectionId)
         }
 
     val visibleNodes =
-        remember(sectionNodes, trimmedFilter, countryMatches) {
-            filterCatalogSectionNodes(sectionNodes, trimmedFilter, countryMatches)
+        remember(sectionNodes, parsedFilter, countryMatches) {
+            filterCatalogSectionNodes(sectionNodes, parsedFilter, countryMatches)
         }
 
     val hasChildren = visibleNodes.isNotEmpty()

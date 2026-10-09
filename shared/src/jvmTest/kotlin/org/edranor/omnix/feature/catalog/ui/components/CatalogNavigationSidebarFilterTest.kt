@@ -170,4 +170,180 @@ class CatalogNavigationSidebarFilterTest {
         val filteredNone = filterCatalogSectionNodes(nodes, "Germany", countryMatchesSelf = false)
         assertTrue(filteredNone.isEmpty())
     }
+
+    private val ke8Section =
+        CatalogSectionModel(
+            id = "sec-ke8",
+            categoryId = "stamps",
+            countryId = "c-gb",
+            name = "King Edward VIII",
+            displayName = null,
+            startYear = 1936L,
+            endYear = 1936L,
+            sortOrder = 4L,
+        )
+
+    @Test
+    fun testParseSidebarFilterQuery() {
+        val pathPipe = parseSidebarFilterQuery("Great Britain | KEVIII")
+        assertTrue(pathPipe.isPathQuery)
+        assertEquals("Great Britain", pathPipe.countryQuery)
+        assertEquals("KEVIII", pathPipe.sectionQuery)
+
+        val pathSlash = parseSidebarFilterQuery("GB / KEVIII")
+        assertTrue(pathSlash.isPathQuery)
+        assertEquals("GB", pathSlash.countryQuery)
+        assertEquals("KEVIII", pathSlash.sectionQuery)
+
+        val pathArrow = parseSidebarFilterQuery("GB > KEVIII")
+        assertTrue(pathArrow.isPathQuery)
+        assertEquals("GB", pathArrow.countryQuery)
+        assertEquals("KEVIII", pathArrow.sectionQuery)
+
+        val continueFromSelected = parseSidebarFilterQuery("| KEVIII")
+        assertTrue(continueFromSelected.isPathQuery)
+        assertEquals(null, continueFromSelected.countryQuery)
+        assertEquals("KEVIII", continueFromSelected.sectionQuery)
+
+        val countryWithTrailingDelimiter = parseSidebarFilterQuery("Great Britain | ")
+        assertTrue(countryWithTrailingDelimiter.isPathQuery)
+        assertEquals("Great Britain", countryWithTrailingDelimiter.countryQuery)
+        assertEquals(null, countryWithTrailingDelimiter.sectionQuery)
+
+        val plainQuery = parseSidebarFilterQuery("Great Britain")
+        assertFalse(plainQuery.isPathQuery)
+        assertEquals("Great Britain", plainQuery.countryQuery)
+        assertEquals("Great Britain", plainQuery.sectionQuery)
+
+        val emptyQuery = parseSidebarFilterQuery("   ")
+        assertFalse(emptyQuery.isPathQuery)
+        assertEquals(null, emptyQuery.countryQuery)
+        assertEquals(null, emptyQuery.sectionQuery)
+    }
+
+    @Test
+    fun testRomanNumeralsAndAcronymExtraction() {
+        assertTrue(isRomanNumeral("I"))
+        assertTrue(isRomanNumeral("II"))
+        assertTrue(isRomanNumeral("V"))
+        assertTrue(isRomanNumeral("VI"))
+        assertTrue(isRomanNumeral("VII"))
+        assertTrue(isRomanNumeral("VIII"))
+        assertFalse(isRomanNumeral("King"))
+        assertFalse(isRomanNumeral("Victoria"))
+
+        assertEquals("KEVIII", extractSectionAcronym("King Edward VIII"))
+        assertEquals("QV", extractSectionAcronym("Queen Victoria"))
+        assertEquals("QEII", extractSectionAcronym("Queen Elizabeth II"))
+        assertEquals("KGV", extractSectionAcronym("King George V"))
+        assertEquals("KGVI", extractSectionAcronym("King George VI"))
+        assertEquals("MD", extractSectionAcronym("Machin Definitives"))
+    }
+
+    @Test
+    fun testMatchesCatalogSection() {
+        // Matches by exact acronym
+        assertTrue(matchesCatalogSection(ke8Section, "KEVIII"))
+        assertTrue(matchesCatalogSection(ke8Section, "keviii"))
+        assertTrue(matchesCatalogSection(qvSection, "QV"))
+
+        // Matches by name / year
+        assertTrue(matchesCatalogSection(ke8Section, "Edward"))
+        assertTrue(matchesCatalogSection(ke8Section, "1936"))
+        assertTrue(matchesCatalogSection(qvSection, "Victoria"))
+
+        // Mismatches
+        assertFalse(matchesCatalogSection(ke8Section, "Elizabeth"))
+        assertFalse(matchesCatalogSection(qvSection, "KEVIII"))
+    }
+
+    @Test
+    fun testMatchesCatalogCountry_scopedPathQuery() {
+        val allSections = listOf(qvSection, jubileeSection, edwardSection, ke8Section)
+
+        // Path query: "Great Britain | KEVIII" matches GB but not France
+        val gbKe8Query = parseSidebarFilterQuery("Great Britain | KEVIII")
+        assertTrue(matchesCatalogCountry(gbCountry, gbKe8Query, allSections))
+        assertFalse(matchesCatalogCountry(franceCountry, gbKe8Query, allSections))
+
+        // Continuation query "| KEVIII" with selectedCountryId
+        val continuationQuery = parseSidebarFilterQuery("| KEVIII")
+        assertTrue(
+            matchesCatalogCountry(
+                country = gbCountry,
+                parsedFilter = continuationQuery,
+                allSections = allSections,
+                selectedCountryId = "c-gb",
+            ),
+        )
+        assertFalse(
+            matchesCatalogCountry(
+                country = franceCountry,
+                parsedFilter = continuationQuery,
+                allSections = allSections,
+                selectedCountryId = "c-gb",
+            ),
+        )
+
+        // Continuation query "| KEVIII" when selectedCountry is France -> neither matches
+        assertFalse(
+            matchesCatalogCountry(
+                country = franceCountry,
+                parsedFilter = continuationQuery,
+                allSections = allSections,
+                selectedCountryId = "c-fr",
+            ),
+        )
+    }
+
+    @Test
+    fun testFilterCatalogSectionNodes_withPathQuery() {
+        val qvNode = SectionHierarchyNode(section = qvSection, children = listOf(jubileeSection), totalCount = 42L)
+        val edwardNode = SectionHierarchyNode(section = edwardSection, children = emptyList(), totalCount = 15L)
+        val ke8Node = SectionHierarchyNode(section = ke8Section, children = emptyList(), totalCount = 8L)
+        val nodes = listOf(qvNode, edwardNode, ke8Node)
+
+        // Scoped query for KEVIII should narrow strictly to ke8Node
+        val pathFilter = parseSidebarFilterQuery("Great Britain | KEVIII")
+        val filtered = filterCatalogSectionNodes(nodes, pathFilter, countryMatchesSelf = true)
+        assertEquals(1, filtered.size)
+        assertEquals("sec-ke8", filtered[0].section.id)
+
+        // Scoped query without section ("Great Britain | ") should keep all nodes
+        val countryOnlyPath = parseSidebarFilterQuery("Great Britain | ")
+        val allRetained = filterCatalogSectionNodes(nodes, countryOnlyPath, countryMatchesSelf = true)
+        assertEquals(3, allRetained.size)
+    }
+
+    @Test
+    fun testFindBestSidebarNavigationTarget() {
+        val qvNode = SectionHierarchyNode(section = qvSection, children = listOf(jubileeSection), totalCount = 42L)
+        val edwardNode = SectionHierarchyNode(section = edwardSection, children = emptyList(), totalCount = 15L)
+        val ke8Node = SectionHierarchyNode(section = ke8Section, children = emptyList(), totalCount = 8L)
+        val countryNodesMap = mapOf(gbCountry.id to listOf(qvNode, edwardNode, ke8Node))
+
+        // 1. Plain country query navigates directly to country
+        val plainFilter = parseSidebarFilterQuery("Great Britain")
+        val targetCountry = findBestSidebarNavigationTarget(listOf(gbCountry), countryNodesMap, plainFilter)
+        assertEquals(gbCountry.id, targetCountry?.country?.id)
+        assertEquals(null, targetCountry?.section)
+
+        // 2. Path query with acronym "Great Britain | KEVIII" targets section directly
+        val pathFilter = parseSidebarFilterQuery("Great Britain | KEVIII")
+        val targetSection = findBestSidebarNavigationTarget(listOf(gbCountry), countryNodesMap, pathFilter)
+        assertEquals(gbCountry.id, targetSection?.country?.id)
+        assertEquals("sec-ke8", targetSection?.section?.id)
+
+        // 3. Continuation query "| KEVIII" targets section directly
+        val continueFilter = parseSidebarFilterQuery("| KEVIII")
+        val targetContinue = findBestSidebarNavigationTarget(listOf(gbCountry), countryNodesMap, continueFilter)
+        assertEquals(gbCountry.id, targetContinue?.country?.id)
+        assertEquals("sec-ke8", targetContinue?.section?.id)
+
+        // 4. Sub-section partial match: query for "Jubilee" targets Jubilee sub-section rather than parent QV
+        val jubileeFilter = parseSidebarFilterQuery("| Jubilee")
+        val targetJubilee = findBestSidebarNavigationTarget(listOf(gbCountry), countryNodesMap, jubileeFilter)
+        assertEquals(gbCountry.id, targetJubilee?.country?.id)
+        assertEquals("sec-jubilee", targetJubilee?.section?.id)
+    }
 }
