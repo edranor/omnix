@@ -353,11 +353,12 @@ class CatalogViewModel(
                     combine(
                         repository.getItemCountsByCountry(catId),
                         repository.getItemCountsBySection(catId),
-                    ) { byCountry, bySection ->
-                        Pair(byCountry, bySection)
+                        repository.getItemCountsByCountryAndSection(catId),
+                    ) { byCountry, bySection, byCountryAndSection ->
+                        Triple(byCountry, bySection, byCountryAndSection)
                     }
-                }.collect { (byCountry, bySection) ->
-                    reduce(CatalogAction.ItemCountsUpdated(byCountry, bySection))
+                }.collect { (byCountry, bySection, byCountryAndSection) ->
+                    reduce(CatalogAction.ItemCountsUpdated(byCountry, bySection, byCountryAndSection))
                 }
         }
     }
@@ -587,6 +588,7 @@ class CatalogViewModel(
                 currentState.copy(
                     itemCountsByCountry = action.byCountry,
                     itemCountsBySection = action.bySection,
+                    itemCountsByCountryAndSection = action.byCountryAndSection,
                 )
             is CatalogAction.CountriesUpdated -> currentState.copy(countries = action.countries)
             is CatalogAction.CountryGroupsUpdated -> currentState.copy(countryGroups = action.countryGroups)

@@ -85,7 +85,8 @@ fun CatalogNavigationSidebar(
     allSections: List<CatalogSectionModel>,
     totalItemsCount: Long,
     itemCountsByCountry: Map<String?, Long>,
-    itemCountsBySection: Map<String, Long>,
+    itemCountsBySection: Map<String, Long> = emptyMap(),
+    itemCountsByCountryAndSection: Map<Pair<String?, String>, Long> = emptyMap(),
     onSelectAll: () -> Unit,
     onSelectCountry: (CountryModel) -> Unit,
     onSelectCountryGroup: (CountryGroupModel) -> Unit,
@@ -98,6 +99,13 @@ fun CatalogNavigationSidebar(
     var filterQuery by remember { mutableStateOf("") }
     val trimmedFilter = filterQuery.trim()
     val isSearching = trimmedFilter.isNotBlank()
+
+    val sectionCountsByCountry =
+        remember(itemCountsByCountryAndSection) {
+            itemCountsByCountryAndSection.entries
+                .groupBy({ it.key.first }, { it.key.second to it.value })
+                .mapValues { (_, entries) -> entries.toMap() }
+        }
 
     // Filter countries that have items (or show all if no item counts exist yet)
     val visibleCountries =
@@ -254,7 +262,12 @@ fun CatalogNavigationSidebar(
                             groupCountries
                         } else {
                             groupCountries.filter { country ->
-                                matchesCatalogCountry(country, trimmedFilter, allSections)
+                                matchesCatalogCountry(
+                                    country = country,
+                                    filter = trimmedFilter,
+                                    allSections = allSections,
+                                    countrySectionCounts = sectionCountsByCountry[country.id].orEmpty(),
+                                )
                             }
                         }
 
@@ -299,11 +312,15 @@ fun CatalogNavigationSidebar(
                                                 expandedCountries[country.id] ?: (selectedCountryId == country.id)
                                             }
 
+                                        val countrySectionCounts =
+                                            sectionCountsByCountry[country.id]
+                                                ?: if (sectionCountsByCountry.isEmpty()) itemCountsBySection else emptyMap()
+
                                         CatalogCountryTreeBranch(
                                             country = country,
                                             countryCount = countryCount,
                                             countrySections = countrySections,
-                                            itemCountsBySection = itemCountsBySection,
+                                            itemCountsBySection = countrySectionCounts,
                                             selectedCountryId = selectedCountryId,
                                             selectedSectionId = selectedSectionId,
                                             isExpanded = isCountryExpanded,
@@ -328,7 +345,12 @@ fun CatalogNavigationSidebar(
                         ungroupedCountries
                     } else {
                         ungroupedCountries.filter { country ->
-                            matchesCatalogCountry(country, trimmedFilter, allSections)
+                            matchesCatalogCountry(
+                                country = country,
+                                filter = trimmedFilter,
+                                allSections = allSections,
+                                countrySectionCounts = sectionCountsByCountry[country.id].orEmpty(),
+                            )
                         }
                     }
 
@@ -344,12 +366,16 @@ fun CatalogNavigationSidebar(
                             expandedCountries[country.id] ?: (selectedCountryId == country.id)
                         }
 
+                    val countrySectionCounts =
+                        sectionCountsByCountry[country.id]
+                            ?: if (sectionCountsByCountry.isEmpty()) itemCountsBySection else emptyMap()
+
                     item(key = "country_${country.id}") {
                         CatalogCountryTreeBranch(
                             country = country,
                             countryCount = countryCount,
                             countrySections = countrySections,
-                            itemCountsBySection = itemCountsBySection,
+                            itemCountsBySection = countrySectionCounts,
                             selectedCountryId = selectedCountryId,
                             selectedSectionId = selectedSectionId,
                             isExpanded = isCountryExpanded,
@@ -416,6 +442,7 @@ private fun matchesCatalogCountry(
     country: CountryModel,
     filter: String,
     allSections: List<CatalogSectionModel>,
+    countrySectionCounts: Map<String, Long> = emptyMap(),
 ): Boolean {
     if (filter.isBlank()) return true
     if (country.name.contains(filter, ignoreCase = true)) return true
@@ -423,9 +450,14 @@ private fun matchesCatalogCountry(
     if (country.code?.contains(filter, ignoreCase = true) == true) return true
     val cSections = allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
     return cSections.any { sec ->
-        val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
-        val years = formatSectionYears(sec)
-        title.contains(filter, ignoreCase = true) || years.contains(filter, ignoreCase = true)
+        val count = countrySectionCounts[sec.id] ?: 0L
+        if (countrySectionCounts.isNotEmpty() && count == 0L) {
+            false
+        } else {
+            val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
+            val years = formatSectionYears(sec)
+            title.contains(filter, ignoreCase = true) || years.contains(filter, ignoreCase = true)
+        }
     }
 }
 
@@ -474,7 +506,7 @@ private fun CatalogCountryTreeBranch(
 
     // Build hierarchical tree nodes: root sections with their child sub-sections
     val sectionNodes =
-        remember(countrySections, itemCountsBySection) {
+        remember(countrySections, itemCountsBySection, selectedSectionId) {
             val roots =
                 countrySections
                     .filter { it.parentSectionId.isNullOrBlank() }
@@ -489,18 +521,31 @@ private fun CatalogCountryTreeBranch(
                     .filter { !it.parentSectionId.isNullOrBlank() && it.parentSectionId !in rootIds }
                     .sortedWith(SectionDateUtils.SECTION_COMPARATOR)
 
-            (roots + orphans).map { root ->
-                val children =
+            (roots + orphans).mapNotNull { root ->
+                val directCount = itemCountsBySection[root.id] ?: 0L
+                val allChildren =
                     childrenByParent[root.id]
                         ?.sortedWith(SectionDateUtils.SECTION_COMPARATOR)
                         .orEmpty()
-                val directCount = itemCountsBySection[root.id] ?: 0L
-                val childrenCount = children.sumOf { itemCountsBySection[it.id] ?: 0L }
-                SectionHierarchyNode(
-                    section = root,
-                    children = children,
-                    totalCount = directCount + childrenCount,
-                )
+                val children =
+                    allChildren.filter { child ->
+                        (itemCountsBySection[child.id] ?: 0L) > 0L || child.id == selectedSectionId
+                    }
+                val childrenCount = allChildren.sumOf { itemCountsBySection[it.id] ?: 0L }
+                val totalCount = directCount + childrenCount
+
+                val isRootSelected = root.id == selectedSectionId
+                val hasSelectedChild = allChildren.any { it.id == selectedSectionId }
+
+                if (totalCount > 0L || isRootSelected || hasSelectedChild) {
+                    SectionHierarchyNode(
+                        section = root,
+                        children = children,
+                        totalCount = totalCount,
+                    )
+                } else {
+                    null
+                }
             }
         }
 

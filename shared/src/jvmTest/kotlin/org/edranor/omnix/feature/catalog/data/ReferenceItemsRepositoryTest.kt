@@ -1880,4 +1880,106 @@ class ReferenceItemsRepositoryTest {
             assertNotNull(explicitItem)
             assertEquals("sec_explicit_override", explicitItem.sectionId)
         }
+
+    @Test
+    fun testItemCountsByCountryAndSection_properlyScopesCountsPerCountry() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "Great Britain")
+            database.collectiblesQueries.insertCountry("co_sr", "Southern Rhodesia", "SR", "Southern Rhodesia")
+
+            // Insert universal sections (country_id = null)
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_qv",
+                category_id = "cat_stamps",
+                country_id = null,
+                parent_section_id = null,
+                name = "Queen Victoria",
+                display_name = "QV",
+                code = "QV",
+                start_year = 1840,
+                end_year = 1901,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = "QV",
+            )
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_kgv",
+                category_id = "cat_stamps",
+                country_id = null,
+                parent_section_id = null,
+                name = "King George V",
+                display_name = "KGV",
+                code = "KGV",
+                start_year = 1910,
+                end_year = 1936,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 2,
+                section_type = "TEMPORAL",
+                description = "KGV",
+            )
+
+            // Insert 2 items for Great Britain in QV
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "ri_gb_1",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("co_gb"),
+                    sectionId = "sec_qv",
+                    title = "Penny Black",
+                ),
+            )
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "ri_gb_2",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("co_gb"),
+                    sectionId = "sec_qv",
+                    title = "2d Blue",
+                ),
+            )
+
+            // Insert 1 item for Southern Rhodesia in KGV
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "ri_sr_1",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("co_sr"),
+                    sectionId = "sec_kgv",
+                    title = "SR 1924 1/2d KGV",
+                ),
+            )
+
+            val countsByCountryAndSection = repository.getItemCountsByCountryAndSection("cat_stamps").first()
+
+            // Great Britain QV should be 2
+            assertEquals(2L, countsByCountryAndSection["co_gb" to "sec_qv"])
+            // Southern Rhodesia KGV should be 1
+            assertEquals(1L, countsByCountryAndSection["co_sr" to "sec_kgv"])
+
+            // Southern Rhodesia must NOT be credited with QV items (should be null / 0)
+            assertEquals(null, countsByCountryAndSection["co_sr" to "sec_qv"])
+            // Great Britain must NOT be credited with SR KGV items (should be null / 0)
+            assertEquals(null, countsByCountryAndSection["co_gb" to "sec_kgv"])
+
+            // Verify global count function still aggregates across all countries
+            val globalSectionCounts = repository.getItemCountsBySection("cat_stamps").first()
+            assertEquals(2L, globalSectionCounts["sec_qv"])
+            assertEquals(1L, globalSectionCounts["sec_kgv"])
+        }
 }

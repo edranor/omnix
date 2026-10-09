@@ -36,6 +36,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @property allSections All catalog sections across all countries for the active category.
  * @property itemCountsByCountry Item counts mapped by country ID (or null for unassigned).
  * @property itemCountsBySection Item counts mapped by section ID.
+ * @property itemCountsByCountryAndSection Item counts mapped by (country ID to section ID).
  * @property countries Available countries for filtering.
  * @property countryGroups Available country groups for filtering.
  */
@@ -67,6 +68,7 @@ data class CatalogViewState(
     val allSections: List<CatalogSectionModel> = emptyList(),
     val itemCountsByCountry: Map<String?, Long> = emptyMap(),
     val itemCountsBySection: Map<String, Long> = emptyMap(),
+    val itemCountsByCountryAndSection: Map<Pair<String?, String>, Long> = emptyMap(),
     val countries: List<CountryModel> = emptyList(),
     val countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
 )

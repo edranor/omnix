@@ -1321,4 +1321,67 @@ class CatalogViewModelTest {
             assertNull(viewModel.state.value.selectedCountryId)
             assertNull(viewModel.state.value.selectedSectionId)
         }
+
+    @Test
+    fun testItemCountsByCountryAndSection_updatesState() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat-counts", "counts", "Counts", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co-gb", "Great Britain", "GB", "Great Britain")
+            database.collectiblesQueries.insertCountry("co-sr", "Southern Rhodesia", "SR", "Southern Rhodesia")
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec-qv-counts",
+                category_id = "cat-counts",
+                country_id = null,
+                parent_section_id = null,
+                name = "Queen Victoria",
+                display_name = "QV",
+                code = "QV",
+                start_year = 1840,
+                end_year = 1901,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = null,
+            )
+
+            // 1 item for GB in QV
+            repository.insertReferenceItem(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "item-gb-1",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat-counts"),
+                    countryId = org.edranor.omnix.feature.catalog.domain.CountryId("co-gb"),
+                    sectionId = "sec-qv-counts",
+                    title = "GB Stamp",
+                ),
+            )
+
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
+                )
+            advanceUntilIdle()
+
+            viewModel.setActiveCategory("cat-counts")
+            advanceUntilIdle()
+
+            val counts = viewModel.state.value.itemCountsByCountryAndSection
+            assertEquals(1L, counts["co-gb" to "sec-qv-counts"])
+            assertNull(counts["co-sr" to "sec-qv-counts"])
+        }
 }

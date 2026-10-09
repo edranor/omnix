@@ -465,6 +465,7 @@ fun CatalogScreen(
                                 totalItemsCount = databaseTotalItems ?: totalCount,
                                 itemCountsByCountry = state.itemCountsByCountry,
                                 itemCountsBySection = state.itemCountsBySection,
+                                itemCountsByCountryAndSection = state.itemCountsByCountryAndSection,
                                 onSelectAll = {
                                     viewModel.selectCountryAndSection(null, null)
                                     viewModel.selectCountryGroup(null)
@@ -808,6 +809,7 @@ fun CatalogScreen(
                                         totalItemsCount = databaseTotalItems ?: totalCount,
                                         itemCountsByCountry = state.itemCountsByCountry,
                                         itemCountsBySection = state.itemCountsBySection,
+                                        itemCountsByCountryAndSection = state.itemCountsByCountryAndSection,
                                         onSelectAll = {
                                             viewModel.selectCountryAndSection(null, null)
                                             viewModel.selectCountryGroup(null)

@@ -277,6 +277,7 @@ sealed interface CatalogAction {
     data class ItemCountsUpdated(
         val byCountry: Map<String?, Long>,
         val bySection: Map<String, Long>,
+        val byCountryAndSection: Map<Pair<String?, String>, Long> = emptyMap(),
     ) : CatalogAction
 
     /** Updates the list of available countries. */
