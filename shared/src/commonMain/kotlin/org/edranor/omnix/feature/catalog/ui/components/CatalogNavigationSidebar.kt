@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.catalog.domain.SectionDateUtils
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.formatSectionYears
@@ -429,6 +430,27 @@ private fun matchesCatalogCountry(
 }
 
 /**
+ * Hierarchy node representing a parent catalog section and its nested sub-sections.
+ */
+private data class SectionHierarchyNode(
+    val section: CatalogSectionModel,
+    val children: List<CatalogSectionModel>,
+    val totalCount: Long,
+)
+
+/**
+ * Checks whether a catalog section matches the filter query.
+ */
+private fun matchesCatalogSection(
+    sec: CatalogSectionModel,
+    filterQuery: String,
+): Boolean {
+    val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
+    val years = formatSectionYears(sec)
+    return title.contains(filterQuery, ignoreCase = true) || years.contains(filterQuery, ignoreCase = true)
+}
+
+/**
  * Sub-branch of the tree rendering a Country and its nested Catalog Sections.
  */
 @Composable
@@ -448,19 +470,60 @@ private fun CatalogCountryTreeBranch(
 ) {
     val isSearching = filterQuery.isNotBlank()
     val isCountrySelected = selectedCountryId == country.id && selectedSectionId == null
+    val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
 
-    val visibleSections =
-        if (!isSearching) {
-            countrySections
-        } else {
-            countrySections.filter { sec ->
-                val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
-                val years = formatSectionYears(sec)
-                title.contains(filterQuery, ignoreCase = true) || years.contains(filterQuery, ignoreCase = true)
+    // Build hierarchical tree nodes: root sections with their child sub-sections
+    val sectionNodes =
+        remember(countrySections, itemCountsBySection) {
+            val roots =
+                countrySections
+                    .filter { it.parentSectionId.isNullOrBlank() }
+                    .sortedWith(SectionDateUtils.SECTION_COMPARATOR)
+            val childrenByParent =
+                countrySections
+                    .filter { !it.parentSectionId.isNullOrBlank() }
+                    .groupBy { it.parentSectionId!! }
+            val rootIds = roots.map { it.id }.toSet()
+            val orphans =
+                countrySections
+                    .filter { !it.parentSectionId.isNullOrBlank() && it.parentSectionId !in rootIds }
+                    .sortedWith(SectionDateUtils.SECTION_COMPARATOR)
+
+            (roots + orphans).map { root ->
+                val children =
+                    childrenByParent[root.id]
+                        ?.sortedWith(SectionDateUtils.SECTION_COMPARATOR)
+                        .orEmpty()
+                val directCount = itemCountsBySection[root.id] ?: 0L
+                val childrenCount = children.sumOf { itemCountsBySection[it.id] ?: 0L }
+                SectionHierarchyNode(
+                    section = root,
+                    children = children,
+                    totalCount = directCount + childrenCount,
+                )
             }
         }
 
-    val hasChildren = visibleSections.isNotEmpty()
+    val visibleNodes =
+        remember(sectionNodes, filterQuery) {
+            if (!isSearching) {
+                sectionNodes
+            } else {
+                sectionNodes.mapNotNull { node ->
+                    val rootMatches = matchesCatalogSection(node.section, filterQuery)
+                    val matchingChildren = node.children.filter { matchesCatalogSection(it, filterQuery) }
+                    if (rootMatches || matchingChildren.isNotEmpty()) {
+                        node.copy(
+                            children = if (rootMatches) node.children else matchingChildren,
+                        )
+                    } else {
+                        null
+                    }
+                }
+            }
+        }
+
+    val hasChildren = visibleNodes.isNotEmpty()
 
     Column(modifier = Modifier.fillMaxWidth()) {
         CatalogTreeItemRow(
@@ -476,27 +539,69 @@ private fun CatalogCountryTreeBranch(
         )
 
         if (isExpanded && hasChildren) {
-            visibleSections.forEach { section ->
-                val sectionCount = itemCountsBySection[section.id] ?: 0L
-                val isSectionSelected = selectedCountryId == country.id && selectedSectionId == section.id
-                val sectionYears = formatSectionYears(section)
-                val fullSectionTitle =
-                    if (sectionYears.isNotBlank()) {
-                        "${section.displayName?.takeIf { it.isNotBlank() } ?: section.name} ($sectionYears)"
+            visibleNodes.forEach { node ->
+                val rootSection = node.section
+                val hasSubSections = node.children.isNotEmpty()
+                val hasSelectedChild = node.children.any { it.id == selectedSectionId }
+                val isNodeExpanded =
+                    if (isSearching || hasSelectedChild) {
+                        true
                     } else {
-                        section.displayName?.takeIf { it.isNotBlank() } ?: section.name
+                        expandedSections[rootSection.id] ?: true
+                    }
+
+                val isRootSelected = selectedCountryId == country.id && selectedSectionId == rootSection.id
+                val rootYears = formatSectionYears(rootSection)
+                val rootTitle = rootSection.displayName?.takeIf { it.isNotBlank() } ?: rootSection.name
+                val fullRootTitle =
+                    if (rootYears.isNotBlank()) {
+                        "$rootTitle ($rootYears)"
+                    } else {
+                        rootTitle
                     }
 
                 CatalogTreeItemRow(
-                    title = fullSectionTitle,
-                    icon = Icons.Outlined.Folder,
-                    count = sectionCount,
-                    isSelected = isSectionSelected,
+                    title = fullRootTitle,
+                    icon = if (hasSubSections && isNodeExpanded) Icons.Outlined.FolderOpen else Icons.Outlined.Folder,
+                    count = node.totalCount,
+                    isSelected = isRootSelected,
                     indentLevel = indentLevel + 1,
-                    hasChildren = false,
-                    isExpanded = false,
-                    onClick = { onSelectSection(country, section) },
+                    hasChildren = hasSubSections,
+                    isExpanded = isNodeExpanded,
+                    onToggleExpand =
+                        if (hasSubSections) {
+                            { expandedSections[rootSection.id] = !isNodeExpanded }
+                        } else {
+                            null
+                        },
+                    onClick = { onSelectSection(country, rootSection) },
                 )
+
+                if (isNodeExpanded && hasSubSections) {
+                    node.children.forEach { child ->
+                        val childCount = itemCountsBySection[child.id] ?: 0L
+                        val isChildSelected = selectedCountryId == country.id && selectedSectionId == child.id
+                        val childYears = formatSectionYears(child)
+                        val childTitle = child.displayName?.takeIf { it.isNotBlank() } ?: child.name
+                        val fullChildTitle =
+                            if (childYears.isNotBlank()) {
+                                "↳ $childTitle ($childYears)"
+                            } else {
+                                "↳ $childTitle"
+                            }
+
+                        CatalogTreeItemRow(
+                            title = fullChildTitle,
+                            icon = Icons.Outlined.Folder,
+                            count = childCount,
+                            isSelected = isChildSelected,
+                            indentLevel = indentLevel + 2,
+                            hasChildren = false,
+                            isExpanded = false,
+                            onClick = { onSelectSection(country, child) },
+                        )
+                    }
+                }
             }
         }
     }
