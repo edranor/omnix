@@ -756,7 +756,11 @@ private fun SetCard(
                         set.displayCountry?.takeIf { it.isNotBlank() }?.let { add(it) }
                         set.sectionName?.let { add(it) }
                         if (set.startYear != null && set.endYear != null) {
-                            add("${set.startYear}–${set.endYear}")
+                            if (set.startYear == set.endYear) {
+                                add("${set.startYear}")
+                            } else {
+                                add("${set.startYear}–${set.endYear}")
+                            }
                         } else if (set.startYear != null) {
                             add("${set.startYear}")
                         }
@@ -1026,7 +1030,7 @@ private fun SectionHeader(
             val subtitle =
                 when {
                     section?.startYear != null && section.endYear != null ->
-                        "${section.startYear}–${section.endYear}"
+                        if (section.startYear == section.endYear) "${section.startYear}" else "${section.startYear}–${section.endYear}"
                     section?.startYear != null ->
                         "From ${section.startYear}"
                     else -> null

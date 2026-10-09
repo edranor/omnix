@@ -319,7 +319,11 @@ private fun formatSetSubtitle(set: CollectibleSetModel): String =
         set.displayCountry?.takeIf { it.isNotBlank() }?.let { add(it) }
         set.sectionName?.let { add(it) }
         if (set.startYear != null && set.endYear != null) {
-            add("${set.startYear}–${set.endYear}")
+            if (set.startYear == set.endYear) {
+                add("${set.startYear}")
+            } else {
+                add("${set.startYear}–${set.endYear}")
+            }
         } else if (set.startYear != null) {
             add("${set.startYear}")
         }

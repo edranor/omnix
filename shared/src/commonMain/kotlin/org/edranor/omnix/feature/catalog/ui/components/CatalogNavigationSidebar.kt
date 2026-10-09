@@ -42,13 +42,19 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -66,6 +72,7 @@ import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.SectionDateUtils
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.ui.components.formatSectionStartYear
 import org.edranor.omnix.ui.components.formatSectionYears
 
 /**
@@ -597,16 +604,19 @@ private fun CatalogCountryTreeBranch(
 
                 val isRootSelected = selectedCountryId == country.id && selectedSectionId == rootSection.id
                 val rootYears = formatSectionYears(rootSection)
+                val rootStartYear = formatSectionStartYear(rootSection)
                 val rootTitle = rootSection.displayName?.takeIf { it.isNotBlank() } ?: rootSection.name
                 val fullRootTitle =
-                    if (rootYears.isNotBlank()) {
-                        "$rootTitle ($rootYears)"
+                    if (!rootStartYear.isNullOrBlank()) {
+                        "$rootTitle ($rootStartYear)"
                     } else {
                         rootTitle
                     }
+                val rootTooltip = if (rootYears.isNotBlank()) "$rootTitle: $rootYears" else rootTitle
 
                 CatalogTreeItemRow(
                     title = fullRootTitle,
+                    tooltip = rootTooltip,
                     icon = if (hasSubSections && isNodeExpanded) Icons.Outlined.FolderOpen else Icons.Outlined.Folder,
                     count = node.totalCount,
                     isSelected = isRootSelected,
@@ -627,16 +637,19 @@ private fun CatalogCountryTreeBranch(
                         val childCount = itemCountsBySection[child.id] ?: 0L
                         val isChildSelected = selectedCountryId == country.id && selectedSectionId == child.id
                         val childYears = formatSectionYears(child)
+                        val childStartYear = formatSectionStartYear(child)
                         val childTitle = child.displayName?.takeIf { it.isNotBlank() } ?: child.name
                         val fullChildTitle =
-                            if (childYears.isNotBlank()) {
-                                "↳ $childTitle ($childYears)"
+                            if (!childStartYear.isNullOrBlank()) {
+                                "↳ $childTitle ($childStartYear)"
                             } else {
                                 "↳ $childTitle"
                             }
+                        val childTooltip = if (childYears.isNotBlank()) "$childTitle: $childYears" else childTitle
 
                         CatalogTreeItemRow(
                             title = fullChildTitle,
+                            tooltip = childTooltip,
                             icon = Icons.Outlined.Folder,
                             count = childCount,
                             isSelected = isChildSelected,
@@ -655,6 +668,7 @@ private fun CatalogCountryTreeBranch(
 /**
  * Reusable row item for tree navigation nodes.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CatalogTreeItemRow(
     title: String,
@@ -664,6 +678,7 @@ private fun CatalogTreeItemRow(
     indentLevel: Int = 0,
     hasChildren: Boolean = false,
     isExpanded: Boolean = false,
+    tooltip: String? = null,
     onToggleExpand: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -727,14 +742,31 @@ private fun CatalogTreeItemRow(
                     tint = if (isSelected) MaterialTheme.colorScheme.primary else contentColor.copy(alpha = 0.8f),
                 )
 
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = contentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                val titleComposable = @Composable {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (!tooltip.isNullOrBlank()) {
+                    TooltipBox(
+                        positionProvider =
+                            TooltipDefaults.rememberTooltipPositionProvider(
+                                positioning = TooltipAnchorPosition.Above,
+                            ),
+                        tooltip = { PlainTooltip { Text(tooltip) } },
+                        state = rememberTooltipState(),
+                    ) {
+                        titleComposable()
+                    }
+                } else {
+                    titleComposable()
+                }
             }
 
             if (count != null) {

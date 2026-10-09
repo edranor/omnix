@@ -330,11 +330,20 @@ fun formatSectionYears(section: CatalogSectionModel): String {
             (end != null && end.removePrefix("-").contains('-'))
     val separator = if (hasDateDetails) " to " else "–"
     return when {
-        start != null && end != null -> "$start$separator$end"
+        start != null && end != null -> if (start == end) start else "$start$separator$end"
         start != null -> if (hasDateDetails) "$start to present" else "$start–present"
         end != null -> "until $end"
         else -> ""
     }
+}
+
+/** Formats the start year of a section into a display string (e.g. "1910"), or null if no start date is defined. */
+fun formatSectionStartYear(section: CatalogSectionModel): String? {
+    val year = section.startYear ?: (section.startDateNum?.let { it / 10000 })
+    if (year != null) return year.toString()
+    val date = section.startDate?.takeIf { it.isNotBlank() } ?: return null
+    val match = Regex("""\b(-?\d{1,4})\b""").find(date)
+    return match?.value ?: date
 }
 
 /** Extracts a section or section_id filter token from a query string. */

@@ -136,6 +136,58 @@ class SectionSelectorChipTest {
                 endYear = -27,
             )
         assertEquals("-509–-27", formatSectionYears(bceSection))
+
+        val sameYearSection =
+            CatalogSectionModel(
+                id = "s-1965",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "1965 Issues",
+                startYear = 1965,
+                endYear = 1965,
+            )
+        assertEquals("1965", formatSectionYears(sameYearSection))
+    }
+
+    @Test
+    fun testFormatSectionStartYear() {
+        assertEquals("1900", formatSectionStartYear(section1))
+        assertEquals("1951", formatSectionStartYear(section2))
+        assertNull(formatSectionStartYear(CatalogSectionModel("s3", "cat", "c", "General", null, null)))
+
+        val fullDateSection =
+            CatalogSectionModel(
+                id = "s-edward",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Edward VIII",
+                startYear = null,
+                endYear = null,
+                startDate = "1936-01-20",
+                endDate = "1936-12-11",
+            )
+        assertEquals("1936", formatSectionStartYear(fullDateSection))
+
+        val dateNumSection =
+            CatalogSectionModel(
+                id = "s-num",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Date Num",
+                startDateNum = 19100506L,
+            )
+        assertEquals("1910", formatSectionStartYear(dateNumSection))
+
+        val bceSection =
+            CatalogSectionModel(
+                id = "s-rome",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Roman Republic",
+                startYear = -509,
+                endYear = -27,
+            )
+        assertEquals("-509", formatSectionStartYear(bceSection))
     }
 
     @Test
