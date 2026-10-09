@@ -1046,4 +1046,46 @@ class SetsViewModelTest {
             assertEquals(1, univState.sets.size)
             assertEquals("1911 Harrison & Sons Printings", univState.sets[0].set.name)
         }
+
+    @Test
+    fun testSelectCountryGroupFiltersSets() =
+        runTest {
+            val gbSet =
+                CollectibleSetModel(
+                    id = "set_gb",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    sectionId = null,
+                    name = "GB Wildings",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(gbSet, listOf("item_1")))
+
+            val usSet =
+                CollectibleSetModel(
+                    id = "set_us",
+                    categoryId = "cat1",
+                    countryId = "co_us",
+                    sectionId = null,
+                    name = "US Presidents",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(usSet, listOf("item_1")))
+
+            val commonwealthGroup =
+                org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                    id = "grp_commonwealth",
+                    name = "British Commonwealth",
+                    memberCountryIds = listOf("co_gb", "co_sr"),
+                )
+
+            viewModel.selectCountryGroup(commonwealthGroup)
+            val state = viewModel.state.value
+            assertEquals("grp_commonwealth", state.selectedCountryGroupId)
+            assertEquals(1, state.sets.size)
+            assertEquals("GB Wildings", state.sets[0].set.name)
+
+            viewModel.selectCountryGroup(null)
+            val clearedState = viewModel.state.value
+            assertNull(clearedState.selectedCountryGroupId)
+            assertEquals(2, clearedState.sets.size)
+        }
 }

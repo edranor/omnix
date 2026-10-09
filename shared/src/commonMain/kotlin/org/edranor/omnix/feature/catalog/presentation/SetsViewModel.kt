@@ -327,6 +327,7 @@ class SetsViewModel(
         groupId: String?,
         sectionId: String?,
         sections: List<CatalogSectionModel>,
+        countryGroups: List<CountryGroupModel> = _state.value.countryGroups,
     ): Pair<List<SetCompletenessResult>, Map<CatalogSectionModel?, List<SetCompletenessResult>>> {
         val effectiveSections =
             if (_state.value.allSections.isNotEmpty()) {
@@ -338,7 +339,7 @@ class SetsViewModel(
         if (countryId != null) {
             filtered = filtered.filter { setMatchesCountry(it.set, countryId, effectiveSections) }
         } else if (groupId != null) {
-            val group = _state.value.countryGroups.find { it.id == groupId }
+            val group = countryGroups.find { it.id == groupId }
             val memberIds = group?.memberCountryIds?.toSet() ?: emptySet()
             filtered = filtered.filter { setMatchesGroup(it.set, memberIds, effectiveSections) }
         }
@@ -457,6 +458,12 @@ class SetsViewModel(
     private fun handleSelectCountryGroup(countryGroup: CountryGroupModel?) {
         val newGroupId = countryGroup?.id
         _state.update { current ->
+            val updatedGroups =
+                if (countryGroup != null && current.countryGroups.none { it.id == countryGroup.id }) {
+                    current.countryGroups + countryGroup
+                } else {
+                    current.countryGroups
+                }
             val (filtered, grouped) =
                 filterAndGroupSets(
                     current.allSets,
@@ -464,8 +471,10 @@ class SetsViewModel(
                     newGroupId,
                     null,
                     current.catalogSections,
+                    updatedGroups,
                 )
             current.copy(
+                countryGroups = updatedGroups,
                 selectedCountryId = null,
                 selectedCountryGroupId = newGroupId,
                 selectedSectionId = null,

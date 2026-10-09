@@ -32,23 +32,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,9 +72,10 @@ import org.edranor.omnix.ui.components.formatSectionYears
 
 /**
  * Hierarchical tree sidebar navigation for collectible sets, organizing
- * sets by Country -> Catalog Section / Era -> Sets.
+ * sets by Country Group -> Country -> Catalog Section / Era -> Sets.
  *
- * Designed to provide a desktop-class and iPad-ergonomic master-detail navigation.
+ * Designed to provide a desktop-class and iPad-ergonomic master-detail navigation
+ * with quick search and collapsible hierarchy.
  */
 @Composable
 fun SetsNavigationSidebar(
@@ -91,6 +96,9 @@ fun SetsNavigationSidebar(
 ) {
     val expandedCountries = remember { mutableStateMapOf<String, Boolean>() }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
+    var filterQuery by remember { mutableStateOf("") }
+    val trimmedFilter = filterQuery.trim()
+    val isSearching = trimmedFilter.isNotBlank()
 
     // Group all sets by country
     val setsByCountryId =
@@ -123,6 +131,29 @@ fun SetsNavigationSidebar(
             setsByCountryId[null] ?: emptyList()
         }
 
+    // Filter country groups that contain member countries with sets
+    val visibleCountryGroups =
+        remember(countryGroups, visibleCountries) {
+            countryGroups.filter { group ->
+                val memberSet = group.memberCountryIds.toSet()
+                visibleCountries.any { it.id in memberSet }
+            }.sortedBy { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+        }
+
+    val allGroupedCountryIds =
+        remember(visibleCountryGroups) {
+            visibleCountryGroups.flatMap { it.memberCountryIds }.toSet()
+        }
+
+    val ungroupedCountries =
+        remember(visibleCountries, allGroupedCountryIds, visibleCountryGroups) {
+            if (visibleCountryGroups.isEmpty()) {
+                visibleCountries
+            } else {
+                visibleCountries.filter { it.id !in allGroupedCountryIds }
+            }
+        }
+
     Surface(
         color = MaterialTheme.colorScheme.surface,
         modifier = modifier.fillMaxHeight(),
@@ -132,7 +163,7 @@ fun SetsNavigationSidebar(
         ) {
             // Header: Title and optional close button
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -167,6 +198,39 @@ fun SetsNavigationSidebar(
                 }
             }
 
+            // Quick Search / Filter Input
+            OutlinedTextField(
+                value = filterQuery,
+                onValueChange = { filterQuery = it },
+                placeholder = { Text("Filter tree...", style = MaterialTheme.typography.bodySmall) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                trailingIcon = {
+                    if (filterQuery.isNotBlank()) {
+                        IconButton(
+                            onClick = { filterQuery = "" },
+                            modifier = Modifier.size(20.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Clear,
+                                contentDescription = "Clear search",
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(8.dp),
+                textStyle = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
+            )
+
             Spacer(Modifier.height(2.dp))
 
             // Navigation Tree List
@@ -175,112 +239,165 @@ fun SetsNavigationSidebar(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 // Root: "All Sets"
-                val isAllSelected = selectedCountryId == null && selectedCountryGroupId == null && selectedSectionId == null
-                item(key = "__all_sets__") {
-                    TreeItemRow(
-                        title = "All Sets",
-                        icon = Icons.Outlined.FolderOpen,
-                        count = allSets.size,
-                        isSelected = isAllSelected,
-                        indentLevel = 0,
-                        onClick = onSelectAll,
-                    )
+                val showAllSets = !isSearching || "All Sets".contains(trimmedFilter, ignoreCase = true)
+                if (showAllSets) {
+                    val isAllSelected = selectedCountryId == null && selectedCountryGroupId == null && selectedSectionId == null
+                    item(key = "__all_sets__") {
+                        TreeItemRow(
+                            title = "All Sets",
+                            icon = Icons.Outlined.FolderOpen,
+                            count = allSets.size,
+                            isSelected = isAllSelected,
+                            indentLevel = 0,
+                            onClick = onSelectAll,
+                        )
+                    }
+
+                    item(key = "__divider__") {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    }
                 }
 
-                item(key = "__divider__") {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                }
+                // Render Country Groups
+                visibleCountryGroups.forEach { group ->
+                    val memberSet = group.memberCountryIds.toSet()
+                    val groupCountries = visibleCountries.filter { it.id in memberSet }
+                    val groupSetsCount = groupCountries.sumOf { setsByCountryId[it.id]?.size ?: 0 }
 
-                // Country items
-                items(
-                    count = visibleCountries.size,
-                    key = { index -> visibleCountries[index].id },
-                ) { index ->
-                    val country = visibleCountries[index]
-                    val countrySets = setsByCountryId[country.id] ?: emptyList()
-                    val isCountrySelected = selectedCountryId == country.id && selectedSectionId == null
-                    val isExpanded = expandedCountries[country.id] ?: (selectedCountryId == country.id)
+                    val groupMatchesSelf =
+                        !isSearching ||
+                            group.name.contains(trimmedFilter, ignoreCase = true) ||
+                            (group.displayName?.contains(trimmedFilter, ignoreCase = true) == true) ||
+                            (group.code?.contains(trimmedFilter, ignoreCase = true) == true)
 
-                    // Sections for this country
-                    val countrySections =
-                        remember(allSections, country.id) {
-                            allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
-                                .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+                    val visibleGroupCountries =
+                        if (!isSearching || groupMatchesSelf) {
+                            groupCountries
+                        } else {
+                            groupCountries.filter { country ->
+                                matchesCountry(country, trimmedFilter, allSections)
+                            }
                         }
 
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        TreeItemRow(
-                            title = country.displayName?.takeIf { it.isNotBlank() } ?: country.name,
-                            icon = Icons.Outlined.Public,
-                            count = countrySets.size,
-                            isSelected = isCountrySelected,
-                            indentLevel = 0,
-                            hasChildren = countrySections.isNotEmpty(),
-                            isExpanded = isExpanded,
-                            onToggleExpand = {
-                                expandedCountries[country.id] = !isExpanded
-                            },
-                            onClick = {
-                                onSelectCountry(country)
-                            },
-                        )
-
-                        // If expanded, show sections that have sets
-                        if (isExpanded) {
-                            countrySections.forEach { section ->
-                                val sectionSets =
-                                    countrySets.filter { result ->
-                                        val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, allSections)
-                                        resolved?.id == section.id || result.set.sectionId == section.id
-                                    }
-                                if (sectionSets.isNotEmpty()) {
-                                    val isSectionSelected = selectedCountryId == country.id && selectedSectionId == section.id
-                                    val years = formatSectionYears(section)
-                                    val sectionTitle =
-                                        section.displayName?.takeIf { it.isNotBlank() } ?: section.name
-
-                                    TreeItemRow(
-                                        title = sectionTitle,
-                                        subtitle = if (years.isNotBlank()) years else null,
-                                        icon = Icons.Outlined.Folder,
-                                        count = sectionSets.size,
-                                        isSelected = isSectionSelected,
-                                        indentLevel = 1,
-                                        onClick = {
-                                            onSelectSection(country, section)
-                                        },
-                                    )
-                                }
+                    if (visibleGroupCountries.isNotEmpty() || groupMatchesSelf) {
+                        val isGroupExpanded =
+                            if (isSearching) {
+                                true
+                            } else {
+                                expandedGroups[group.id] ?: (selectedCountryGroupId == group.id || (selectedCountryId != null && memberSet.contains(selectedCountryId)))
                             }
 
-                            // Unassigned section within country
-                            val unassignedSets =
-                                countrySets.filter { result ->
-                                    val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, allSections)
-                                    resolved == null && result.set.sectionId == null
-                                }
-                            if (unassignedSets.isNotEmpty()) {
+                        val isGroupSelected = selectedCountryGroupId == group.id && selectedCountryId == null && selectedSectionId == null
+
+                        item(key = "group_${group.id}") {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 TreeItemRow(
-                                    title = "Other Sets",
-                                    icon = Icons.Outlined.Folder,
-                                    count = unassignedSets.size,
-                                    isSelected = selectedCountryId == country.id && selectedSectionId == null,
-                                    indentLevel = 1,
+                                    title = group.displayName?.takeIf { it.isNotBlank() } ?: group.name,
+                                    icon = Icons.Outlined.Language,
+                                    count = groupSetsCount,
+                                    isSelected = isGroupSelected,
+                                    indentLevel = 0,
+                                    hasChildren = visibleGroupCountries.isNotEmpty(),
+                                    isExpanded = isGroupExpanded,
+                                    onToggleExpand = {
+                                        expandedGroups[group.id] = !isGroupExpanded
+                                    },
                                     onClick = {
-                                        onSelectCountry(country)
+                                        onSelectCountryGroup(group)
                                     },
                                 )
+
+                                if (isGroupExpanded) {
+                                    visibleGroupCountries.forEach { country ->
+                                        val countrySets = setsByCountryId[country.id] ?: emptyList()
+                                        val countrySections =
+                                            allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
+                                                .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+                                        val isCountryExpanded =
+                                            if (isSearching) {
+                                                true
+                                            } else {
+                                                expandedCountries[country.id] ?: (selectedCountryId == country.id)
+                                            }
+
+                                        CountryTreeBranch(
+                                            country = country,
+                                            countrySets = countrySets,
+                                            countrySections = countrySections,
+                                            selectedCountryId = selectedCountryId,
+                                            selectedSectionId = selectedSectionId,
+                                            isExpanded = isCountryExpanded,
+                                            onToggleExpand = {
+                                                expandedCountries[country.id] = !isCountryExpanded
+                                            },
+                                            onSelectCountry = onSelectCountry,
+                                            onSelectSection = onSelectSection,
+                                            sectionResolutionEngine = sectionResolutionEngine,
+                                            allSections = allSections,
+                                            indentLevel = 1,
+                                            filterQuery = filterQuery,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
+                // Render Ungrouped Countries
+                val visibleUngroupedCountries =
+                    if (!isSearching) {
+                        ungroupedCountries
+                    } else {
+                        ungroupedCountries.filter { country ->
+                            matchesCountry(country, trimmedFilter, allSections)
+                        }
+                    }
+
+                visibleUngroupedCountries.forEach { country ->
+                    val countrySets = setsByCountryId[country.id] ?: emptyList()
+                    val countrySections =
+                        allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
+                            .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+                    val isCountryExpanded =
+                        if (isSearching) {
+                            true
+                        } else {
+                            expandedCountries[country.id] ?: (selectedCountryId == country.id)
+                        }
+
+                    item(key = "country_${country.id}") {
+                        CountryTreeBranch(
+                            country = country,
+                            countrySets = countrySets,
+                            countrySections = countrySections,
+                            selectedCountryId = selectedCountryId,
+                            selectedSectionId = selectedSectionId,
+                            isExpanded = isCountryExpanded,
+                            onToggleExpand = {
+                                expandedCountries[country.id] = !isCountryExpanded
+                            },
+                            onSelectCountry = onSelectCountry,
+                            onSelectSection = onSelectSection,
+                            sectionResolutionEngine = sectionResolutionEngine,
+                            allSections = allSections,
+                            indentLevel = 0,
+                            filterQuery = filterQuery,
+                        )
+                    }
+                }
+
                 // Unassigned Country Sets
-                if (unassignedCountrySets.isNotEmpty()) {
+                val unassignedTitle = "Other / Universal Sets"
+                val showUnassigned =
+                    unassignedCountrySets.isNotEmpty() &&
+                        (!isSearching || unassignedTitle.contains(trimmedFilter, ignoreCase = true))
+
+                if (showUnassigned) {
                     val isUniversalSelected = selectedCountryId == SetsViewModel.UNIVERSAL_COUNTRY_ID
                     item(key = "__unassigned_country__") {
                         TreeItemRow(
-                            title = "Other / Universal Sets",
+                            title = unassignedTitle,
                             icon = Icons.Outlined.Folder,
                             count = unassignedCountrySets.size,
                             isSelected = isUniversalSelected,
@@ -289,6 +406,164 @@ fun SetsNavigationSidebar(
                         )
                     }
                 }
+
+                val hasAnyMatches =
+                    showAllSets ||
+                        visibleCountryGroups.isNotEmpty() ||
+                        visibleUngroupedCountries.isNotEmpty() ||
+                        showUnassigned
+                if (isSearching && !hasAnyMatches) {
+                    item(key = "__no_matches__") {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "No matching items",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Checks whether a country or any of its sections match the filter string.
+ */
+private fun matchesCountry(
+    country: CountryModel,
+    filter: String,
+    allSections: List<CatalogSectionModel>,
+): Boolean {
+    if (filter.isBlank()) return true
+    if (country.name.contains(filter, ignoreCase = true)) return true
+    if (country.displayName?.contains(filter, ignoreCase = true) == true) return true
+    if (country.code?.contains(filter, ignoreCase = true) == true) return true
+    val cSections = allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
+    return cSections.any { sec ->
+        val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
+        val years = formatSectionYears(sec)
+        title.contains(filter, ignoreCase = true) || years.contains(filter, ignoreCase = true)
+    }
+}
+
+/**
+ * Branch representing a single country and its nested sections.
+ */
+@Composable
+private fun CountryTreeBranch(
+    country: CountryModel,
+    countrySets: List<SetCompletenessResult>,
+    countrySections: List<CatalogSectionModel>,
+    selectedCountryId: String?,
+    selectedSectionId: String?,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onSelectCountry: (CountryModel) -> Unit,
+    onSelectSection: (CountryModel?, CatalogSectionModel) -> Unit,
+    sectionResolutionEngine: SectionResolutionEngine,
+    allSections: List<CatalogSectionModel>,
+    indentLevel: Int,
+    filterQuery: String,
+    modifier: Modifier = Modifier,
+) {
+    val trimmedFilter = filterQuery.trim()
+    val isSearching = trimmedFilter.isNotBlank()
+
+    val countryTitle = country.displayName?.takeIf { it.isNotBlank() } ?: country.name
+    val countryMatchesSelf =
+        !isSearching ||
+            country.name.contains(trimmedFilter, ignoreCase = true) ||
+            (country.displayName?.contains(trimmedFilter, ignoreCase = true) == true) ||
+            (country.code?.contains(trimmedFilter, ignoreCase = true) == true)
+
+    // Sections for this country that have sets
+    val sectionsWithSets =
+        remember(countrySections, countrySets, allSections) {
+            countrySections.mapNotNull { section ->
+                val sectionSets =
+                    countrySets.filter { result ->
+                        val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, allSections)
+                        resolved?.id == section.id || result.set.sectionId == section.id
+                    }
+                if (sectionSets.isNotEmpty()) section to sectionSets else null
+            }
+        }
+
+    val visibleSections =
+        if (!isSearching || countryMatchesSelf) {
+            sectionsWithSets
+        } else {
+            sectionsWithSets.filter { (sec, _) ->
+                val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
+                val years = formatSectionYears(sec)
+                title.contains(trimmedFilter, ignoreCase = true) || years.contains(trimmedFilter, ignoreCase = true)
+            }
+        }
+
+    // Unassigned section within country
+    val unassignedSets =
+        remember(countrySets, allSections) {
+            countrySets.filter { result ->
+                val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, allSections)
+                resolved == null && result.set.sectionId == null
+            }
+        }
+    val showUnassigned =
+        unassignedSets.isNotEmpty() &&
+            (!isSearching || countryMatchesSelf || "Other Sets".contains(trimmedFilter, ignoreCase = true))
+
+    val hasChildren = visibleSections.isNotEmpty() || showUnassigned
+    val isCountrySelected = selectedCountryId == country.id && selectedSectionId == null
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        TreeItemRow(
+            title = countryTitle,
+            icon = Icons.Outlined.Public,
+            count = countrySets.size,
+            isSelected = isCountrySelected,
+            indentLevel = indentLevel,
+            hasChildren = hasChildren,
+            isExpanded = isExpanded,
+            onToggleExpand = onToggleExpand,
+            onClick = { onSelectCountry(country) },
+        )
+
+        // If expanded, show sections that have sets
+        if (isExpanded) {
+            visibleSections.forEach { (section, sectionSets) ->
+                val isSectionSelected = selectedCountryId == country.id && selectedSectionId == section.id
+                val years = formatSectionYears(section)
+                val sectionTitle = section.displayName?.takeIf { it.isNotBlank() } ?: section.name
+
+                TreeItemRow(
+                    title = sectionTitle,
+                    subtitle = if (years.isNotBlank()) years else null,
+                    icon = Icons.Outlined.Folder,
+                    count = sectionSets.size,
+                    isSelected = isSectionSelected,
+                    indentLevel = indentLevel + 1,
+                    onClick = {
+                        onSelectSection(country, section)
+                    },
+                )
+            }
+
+            if (showUnassigned) {
+                TreeItemRow(
+                    title = "Other Sets",
+                    icon = Icons.Outlined.Folder,
+                    count = unassignedSets.size,
+                    isSelected = selectedCountryId == country.id && selectedSectionId == null,
+                    indentLevel = indentLevel + 1,
+                    onClick = {
+                        onSelectCountry(country)
+                    },
+                )
             }
         }
     }
@@ -325,7 +600,7 @@ private fun TreeItemRow(
             MaterialTheme.colorScheme.onSurface
         }
 
-    val leadingPadding = (indentLevel * 18).dp
+    val leadingPadding = (indentLevel * 16).dp
 
     Surface(
         color = containerColor,
