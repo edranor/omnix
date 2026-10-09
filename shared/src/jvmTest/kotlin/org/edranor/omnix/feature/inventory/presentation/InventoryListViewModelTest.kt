@@ -875,4 +875,90 @@ class InventoryListViewModelTest {
             advanceUntilIdle()
             kotlin.test.assertFalse(newViewModel.state.value.isSidebarVisible)
         }
+
+    @Test
+    fun testInventoryListViewModel_getFieldSuggestions_scopesByActiveSection() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps_inv", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb_inv", "Great Britain", "GB", "United Kingdom")
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_qeii_inv",
+                category_id = "cat_stamps_inv",
+                country_id = "co_gb_inv",
+                parent_section_id = null,
+                name = "QEII",
+                display_name = "Queen Elizabeth II",
+                code = "QEII",
+                start_year = 1952,
+                end_year = 2022,
+                start_date = null,
+                end_date = null,
+                start_date_num = 19520206,
+                end_date_num = 20220908,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = 19520206,
+                effective_end_date_num = 20220908,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = null,
+            )
+
+            // Insert 1840 item and 1953 item
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_1840",
+                category_id = "cat_stamps_inv",
+                country_id = "co_gb_inv",
+                title = "Penny Black",
+                issue_year = 1840,
+                issue_date = "1840-05-06",
+                issue_date_num = 18400506,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_1953",
+                category_id = "cat_stamps_inv",
+                country_id = "co_gb_inv",
+                title = "Coronation",
+                issue_year = 1953,
+                issue_date = "1953-06-03",
+                issue_date_num = 19530603,
+                face_value = "2.5d",
+                face_value_num = 2.5,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            val viewModel = createViewModel()
+            viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory("cat_stamps_inv"))
+            advanceUntilIdle()
+
+            // All years returned without section
+            val allYears = viewModel.getFieldSuggestions("year", "")
+            assertEquals(listOf("1840", "1953"), allYears)
+
+            // Select QEII section
+            val section =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_qeii_inv",
+                    categoryId = "cat_stamps_inv",
+                    countryId = "co_gb_inv",
+                    name = "QEII",
+                    startYear = 1952,
+                    endYear = 2022,
+                )
+            viewModel.selectSection(section)
+            advanceUntilIdle()
+
+            // Scoped years only
+            val qeiiYears = viewModel.getFieldSuggestions("year", "")
+            assertEquals(listOf("1953"), qeiiYears)
+        }
 }

@@ -181,3 +181,33 @@ class QueryFilterCoordinator(
         )
     }
 }
+
+/** Returns true if the query field specifies a country or country group attribute. */
+internal fun isCountryScopeField(field: String): Boolean {
+    val clean = field.trim().lowercase().replace(" ", "_")
+    return clean == "country" || clean == "country_name" || clean == "country.name" ||
+        clean == "country_id" || clean == "country.id" ||
+        clean == "country_display_name" || clean == "country.display_name" ||
+        clean == "country_short_name" || clean == "country.short_name" ||
+        clean == "country_code" || clean == "country.code" ||
+        clean == "country_group" || clean == "countrygroup" ||
+        clean == "country_group_name" || clean == "country_group.name" ||
+        clean == "country_group_id" || clean == "countrygroup_id" || clean == "country_group.id"
+}
+
+/** Returns true if the query field specifies a catalog section attribute. */
+internal fun isSectionScopeField(field: String): Boolean {
+    val clean = field.trim().lowercase().replace(" ", "_")
+    return clean == "section" || clean == "section_name" || clean == "section.name" ||
+        clean == "section_id" || clean == "section.id" ||
+        clean == "section_display_name" || clean == "section.display_name" ||
+        clean == "catalog_section"
+}
+
+/** Returns true if the query field specifies a collectible set attribute. */
+internal fun isSetScopeField(field: String): Boolean {
+    val clean = field.trim().lowercase().replace(" ", "_")
+    return clean == "set" || clean == "set_name" || clean == "set.name" ||
+        clean == "set_id" || clean == "set.id" ||
+        clean == "collectible_set"
+}

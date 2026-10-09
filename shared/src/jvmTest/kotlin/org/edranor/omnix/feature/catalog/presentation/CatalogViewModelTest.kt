@@ -1531,4 +1531,147 @@ class CatalogViewModelTest {
             advanceUntilIdle()
             assertFalse(newViewModel.state.value.isSidebarVisible)
         }
+
+    @Test
+    fun testCatalogViewModel_getFieldSuggestions_scopesByActiveSectionAndCountry() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_qv",
+                category_id = "cat_stamps",
+                country_id = "co_gb",
+                parent_section_id = null,
+                name = "Queen Victoria",
+                display_name = "Queen Victoria",
+                code = "QV",
+                start_year = 1840,
+                end_year = 1901,
+                start_date = null,
+                end_date = null,
+                start_date_num = 18400506,
+                end_date_num = 19010122,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = 18400506,
+                effective_end_date_num = 19010122,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = null,
+            )
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_qeii",
+                category_id = "cat_stamps",
+                country_id = "co_gb",
+                parent_section_id = null,
+                name = "QEII",
+                display_name = "Queen Elizabeth II",
+                code = "QEII",
+                start_year = 1952,
+                end_year = 2022,
+                start_date = null,
+                end_date = null,
+                start_date_num = 19520206,
+                end_date_num = 20220908,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = 19520206,
+                effective_end_date_num = 20220908,
+                sort_order = 2,
+                section_type = "TEMPORAL",
+                description = null,
+            )
+
+            // Insert QV item (1840)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_qv",
+                category_id = "cat_stamps",
+                country_id = "co_gb",
+                title = "Penny Black",
+                issue_year = 1840,
+                issue_date = "1840-05-06",
+                issue_date_num = 18400506,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            // Insert QEII items (1953, 1966)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_qeii_1",
+                category_id = "cat_stamps",
+                country_id = "co_gb",
+                title = "Coronation 1953",
+                issue_year = 1953,
+                issue_date = "1953-06-03",
+                issue_date_num = 19530603,
+                face_value = "2.5d",
+                face_value_num = 2.5,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_qeii_2",
+                category_id = "cat_stamps",
+                country_id = "co_gb",
+                title = "World Cup 1966",
+                issue_year = 1966,
+                issue_date = "1966-06-01",
+                issue_date_num = 19660601,
+                face_value = "4d",
+                face_value_num = 4.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            viewModel.setActiveCategory("cat_stamps")
+            runCurrent()
+
+            // Without section selected, all years in category are returned
+            val allYears = viewModel.getFieldSuggestions("year", "")
+            assertEquals(listOf("1840", "1953", "1966"), allYears)
+
+            // Select QEII section
+            val qeii =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_qeii",
+                    categoryId = "cat_stamps",
+                    countryId = "co_gb",
+                    name = "QEII",
+                    startYear = 1952,
+                    endYear = 2022,
+                )
+            viewModel.selectSection(qeii)
+            runCurrent()
+
+            // With QEII selected, only QEII years are returned
+            val qeiiYears = viewModel.getFieldSuggestions("year", "")
+            assertEquals(listOf("1953", "1966"), qeiiYears)
+            assertFalse(qeiiYears.contains("1840"))
+
+            // Requesting section suggestions when section is active should not self-restrict
+            val sections = viewModel.getFieldSuggestions("section", "")
+            assertTrue(sections.contains("Queen Victoria"))
+            assertTrue(sections.contains("QEII"))
+        }
 }

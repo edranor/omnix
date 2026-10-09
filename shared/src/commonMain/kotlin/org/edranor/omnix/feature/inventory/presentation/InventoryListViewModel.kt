@@ -42,6 +42,9 @@ import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordinator
 import org.edranor.omnix.feature.catalog.presentation.QueryFilterCoordinator
 import org.edranor.omnix.feature.catalog.presentation.QueryFilterState
+import org.edranor.omnix.feature.catalog.presentation.isCountryScopeField
+import org.edranor.omnix.feature.catalog.presentation.isSectionScopeField
+import org.edranor.omnix.feature.catalog.presentation.isSetScopeField
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
@@ -1268,7 +1271,7 @@ class InventoryListViewModel(
     }
 
     /**
-     * Retrieves autocomplete suggestions for a given field and prefix query.
+     * Retrieves autocomplete suggestions for a given field and prefix query within active category and cascading scopes.
      *
      * @param field Name of the field to suggest values for.
      * @param query Search prefix text.
@@ -1278,8 +1281,17 @@ class InventoryListViewModel(
         field: String,
         query: String,
     ): List<String> {
-        val catId = _state.value.activeCategoryId
-        return referenceItemsRepository.getFieldSuggestions(field, query, catId)
+        val s = _state.value
+        val effective =
+            InventoryEffectiveScope(
+                query = query,
+                categoryId = s.activeCategoryId,
+                countryId = if (isCountryScopeField(field)) null else s.selectedCountryId,
+                countryGroupId = if (isCountryScopeField(field)) null else s.selectedCountryGroupId,
+                sectionId = if (isSectionScopeField(field)) null else s.selectedSectionId,
+                setId = if (isSetScopeField(field)) null else s.selectedSetId,
+            ).toEffectiveQuery()
+        return referenceItemsRepository.getFieldSuggestions(field, effective, s.activeCategoryId)
     }
 
     /**

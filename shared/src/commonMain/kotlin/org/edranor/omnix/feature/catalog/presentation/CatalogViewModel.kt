@@ -1056,13 +1056,22 @@ class CatalogViewModel(
         }
     }
 
-    /** Returns autocomplete field value suggestions for a query. */
+    /** Returns autocomplete field value suggestions for a query within active category and cascading scopes. */
     suspend fun getFieldSuggestions(
         field: String,
         queryString: String,
     ): List<String> {
-        val categoryId = _state.value.activeCategoryId
-        return repository.getFieldSuggestions(field, queryString, categoryId)
+        val s = _state.value
+        val effective =
+            CatalogEffectiveScope(
+                query = queryString,
+                categoryId = s.activeCategoryId,
+                countryId = if (isCountryScopeField(field)) null else s.selectedCountryId,
+                countryGroupId = if (isCountryScopeField(field)) null else s.selectedCountryGroupId,
+                sectionId = if (isSectionScopeField(field)) null else s.selectedSectionId,
+                setId = if (isSetScopeField(field)) null else s.selectedSetId,
+            ).toEffectiveQuery()
+        return repository.getFieldSuggestions(field, effective, s.activeCategoryId)
     }
 
     private fun handleLoadVariants(
