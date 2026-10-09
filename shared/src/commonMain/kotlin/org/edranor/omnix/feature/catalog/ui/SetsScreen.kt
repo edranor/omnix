@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -44,9 +45,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.outlined.MergeType
+import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
@@ -54,6 +55,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Public
@@ -104,9 +106,7 @@ import org.edranor.omnix.feature.catalog.ui.dialogs.MergeSetDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.SetMembersDialog
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.CategorySelectorChip
-import org.edranor.omnix.ui.components.CountrySelectorChip
 import org.edranor.omnix.ui.components.CreateEditSectionDialog
-import org.edranor.omnix.ui.components.SectionSelectorChip
 import org.edranor.omnix.ui.components.formatSectionYears
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -177,39 +177,6 @@ fun SetsScreen(
                                     },
                                 )
                             }
-                            if (state.countries.size + state.countryGroups.size > 1) {
-                                CountrySelectorChip(
-                                    countries = state.countries,
-                                    countryGroups = state.countryGroups,
-                                    selectedCountryId = state.selectedCountryId,
-                                    selectedCountryGroupId = state.selectedCountryGroupId,
-                                    onSelectCountry = { country ->
-                                        viewModel.onIntent(SetsViewModel.Intent.SelectCountry(country))
-                                    },
-                                    onSelectCountryGroup = { group ->
-                                        viewModel.onIntent(SetsViewModel.Intent.SelectCountryGroup(group))
-                                    },
-                                )
-                            }
-                            if (state.catalogSections.isNotEmpty()) {
-                                val activeCat = state.categories.find { it.id == state.selectedCategoryId }
-                                val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
-                                SectionSelectorChip(
-                                    catalogSections = state.catalogSections,
-                                    selectedCountryId = state.selectedCountryId,
-                                    selectedSectionId = state.selectedSectionId,
-                                    categoryId = state.selectedCategoryId,
-                                    categoryName = activeCatName,
-                                    countries = state.countries,
-                                    countryGroups = state.countryGroups,
-                                    onSelectSection = { section ->
-                                        viewModel.onIntent(SetsViewModel.Intent.SelectSection(section))
-                                    },
-                                    onSaveSection = { section ->
-                                        viewModel.saveSection(section)
-                                    },
-                                )
-                            }
                         }
                     },
                     navigationIcon = {
@@ -231,8 +198,8 @@ fun SetsScreen(
                                 },
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.AccountTree,
-                                    contentDescription = if (isSidebarActive) "Collapse hierarchy sidebar" else "Expand hierarchy sidebar",
+                                    imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
+                                    contentDescription = if (isSidebarActive) "Hide Sections sidebar" else "Show Sections sidebar",
                                     tint = if (isSidebarActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -325,6 +292,34 @@ fun SetsScreen(
                                 thickness = 1.dp,
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                             )
+                        } else {
+                            Surface(
+                                onClick = { isSidebarVisible = true },
+                                modifier = Modifier.width(36.dp).fillMaxHeight(),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.TopCenter,
+                                ) {
+                                    IconButton(
+                                        onClick = { isSidebarVisible = true },
+                                        modifier = Modifier.padding(top = 8.dp).size(28.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
+                                            contentDescription = "Show Sections sidebar",
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                            VerticalDivider(
+                                modifier = Modifier.fillMaxHeight(),
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
                         }
                         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             SetsListContent(
@@ -392,6 +387,7 @@ fun SetsScreen(
                             onClearSection = { viewModel.onIntent(SetsViewModel.Intent.SelectSection(null)) },
                             onSelectCountry = { country -> viewModel.selectCountry(country) },
                             onDiscover = { viewModel.onIntent(SetsViewModel.Intent.RunDiscovery) },
+                            onOpenDrawer = { isDrawerOpen = true },
                         )
 
                         if (isDrawerOpen) {
@@ -1002,6 +998,12 @@ private fun SectionHeader(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f, fill = false),
             ) {
+                Icon(
+                    imageVector = if (isExpanded) Icons.Outlined.FolderOpen else Icons.Outlined.Folder,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
@@ -1083,26 +1085,49 @@ private fun SetsListContent(
     onClearSection: () -> Unit,
     onSelectCountry: (CountryModel) -> Unit,
     onDiscover: () -> Unit,
+    onOpenDrawer: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            placeholder = { Text("Filter sets by name or code...", style = MaterialTheme.typography.bodySmall) },
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
-            trailingIcon = {
-                if (searchQuery.isNotBlank()) {
-                    IconButton(onClick = { onSearchQueryChange("") }, modifier = Modifier.size(20.dp)) {
-                        Icon(Icons.Outlined.Clear, contentDescription = "Clear search", modifier = Modifier.size(14.dp))
-                    }
-                }
-            },
-            singleLine = true,
+        Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            textStyle = MaterialTheme.typography.bodySmall,
-            shape = RoundedCornerShape(8.dp),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (onOpenDrawer != null) {
+                OutlinedButton(
+                    onClick = onOpenDrawer,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Sections", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
+                placeholder = { Text("Filter sets by name or code...", style = MaterialTheme.typography.bodySmall) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                trailingIcon = {
+                    if (searchQuery.isNotBlank()) {
+                        IconButton(onClick = { onSearchQueryChange("") }, modifier = Modifier.size(20.dp)) {
+                            Icon(Icons.Outlined.Clear, contentDescription = "Clear search", modifier = Modifier.size(14.dp))
+                        }
+                    }
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                textStyle = MaterialTheme.typography.bodySmall,
+                shape = RoundedCornerShape(8.dp),
+            )
+        }
 
         if (state.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

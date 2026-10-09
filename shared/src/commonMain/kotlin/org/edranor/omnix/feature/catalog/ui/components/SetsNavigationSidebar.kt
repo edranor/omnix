@@ -33,26 +33,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -92,7 +88,6 @@ fun SetsNavigationSidebar(
     onCloseSidebar: (() -> Unit)? = null,
     sectionResolutionEngine: SectionResolutionEngine = remember { SectionResolutionEngine() },
 ) {
-    var treeSearchQuery by remember { mutableStateOf("") }
     val expandedCountries = remember { mutableStateMapOf<String, Boolean>() }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -113,19 +108,12 @@ fun SetsNavigationSidebar(
             map
         }
 
-    // Filter countries that have sets, or match the tree search query
+    // Filter countries that have sets
     val visibleCountries =
-        remember(countries, setsByCountryId, treeSearchQuery) {
-            val list =
-                countries.filter { country ->
-                    val hasSets = (setsByCountryId[country.id]?.size ?: 0) > 0
-                    val matchesQuery =
-                        treeSearchQuery.isBlank() ||
-                            country.name.contains(treeSearchQuery, ignoreCase = true) ||
-                            country.displayName?.contains(treeSearchQuery, ignoreCase = true) == true
-                    (hasSets || treeSearchQuery.isNotBlank()) && matchesQuery
-                }
-            list.sortedBy { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+        remember(countries, setsByCountryId) {
+            countries
+                .filter { country -> (setsByCountryId[country.id]?.size ?: 0) > 0 }
+                .sortedBy { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
         }
 
     // Sets without any assigned country
@@ -143,7 +131,7 @@ fun SetsNavigationSidebar(
         ) {
             // Header: Title and optional close button
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -152,13 +140,13 @@ fun SetsNavigationSidebar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.AccountTree,
+                        imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = "Hierarchy",
+                        text = "Sections",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -178,44 +166,7 @@ fun SetsNavigationSidebar(
                 }
             }
 
-            // Quick search filter for tree
-            OutlinedTextField(
-                value = treeSearchQuery,
-                onValueChange = { treeSearchQuery = it },
-                placeholder = {
-                    Text(
-                        "Search tree...",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
-                trailingIcon = {
-                    if (treeSearchQuery.isNotBlank()) {
-                        IconButton(
-                            onClick = { treeSearchQuery = "" },
-                            modifier = Modifier.size(20.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Clear,
-                                contentDescription = "Clear search",
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                textStyle = MaterialTheme.typography.bodySmall,
-                shape = RoundedCornerShape(8.dp),
-            )
-
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
 
             // Navigation Tree List
             LazyColumn(
@@ -247,12 +198,7 @@ fun SetsNavigationSidebar(
                     val country = visibleCountries[index]
                     val countrySets = setsByCountryId[country.id] ?: emptyList()
                     val isCountrySelected = selectedCountryId == country.id && selectedSectionId == null
-                    val isExpanded =
-                        if (treeSearchQuery.isNotBlank()) {
-                            true
-                        } else {
-                            (expandedCountries[country.id] ?: (selectedCountryId == country.id))
-                        }
+                    val isExpanded = expandedCountries[country.id] ?: (selectedCountryId == country.id)
 
                     // Sections for this country
                     val countrySections =
