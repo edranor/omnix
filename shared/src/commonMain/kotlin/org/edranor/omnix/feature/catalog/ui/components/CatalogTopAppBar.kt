@@ -59,6 +59,7 @@ import org.edranor.omnix.ui.components.CategorySelectorChip
 import org.edranor.omnix.ui.components.DatasetSelectorChip
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
 import org.edranor.omnix.ui.components.SetSelectorChip
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.ViewSwitcherSegmentedControl
 import org.edranor.omnix.ui.components.table.LayoutMode
 import org.jetbrains.compose.resources.stringResource
@@ -183,7 +184,10 @@ fun CatalogTopAppBar(
                     }
                 }
                 if (onToggleSidebar != null) {
-                    IconButton(onClick = onToggleSidebar) {
+                    TooltipIconButton(
+                        text = if (isSidebarActive) "Hide Sections sidebar" else "Show Sections sidebar",
+                        onClick = onToggleSidebar,
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
                             contentDescription = if (isSidebarActive) "Hide Sections sidebar" else "Show Sections sidebar",
@@ -324,7 +328,10 @@ fun CatalogTopAppBar(
             }
 
             Box {
-                IconButton(onClick = { showMoreActionsMenu = true }) {
+                TooltipIconButton(
+                    text = "More options",
+                    onClick = { showMoreActionsMenu = true },
+                ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "More options",

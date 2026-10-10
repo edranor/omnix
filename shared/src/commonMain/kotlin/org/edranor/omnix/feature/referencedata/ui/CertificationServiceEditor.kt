@@ -47,6 +47,7 @@ import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 
 /**
@@ -235,11 +236,6 @@ private fun CertificationServiceInspectorPane(
             title = if (service == null) "New Certification Service" else service.name,
             subtitle = if (service == null) "Register grading service (e.g. PSA, PCGS)" else "Service: ${service.name}",
             onClose = onClose,
-            onCancel = onClose,
-            onSave = saveAction,
-            onDelete = onDelete,
-            saveEnabled = code.isNotBlank() && name.isNotBlank(),
-            saveText = if (service == null) "Create Service" else "Save Changes",
         )
 
         Column(
@@ -313,5 +309,13 @@ private fun CertificationServiceInspectorPane(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = saveAction,
+            onDelete = onDelete,
+            saveEnabled = code.isNotBlank() && name.isNotBlank(),
+            saveText = if (service == null) "Create Service" else "Save Changes",
+        )
     }
 }

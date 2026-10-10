@@ -39,10 +39,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
@@ -164,7 +163,7 @@ fun <T> CrudListEditor(
                         }
                     }
                     if (onAddClick != null) {
-                        Button(
+                        FilledTonalButton(
                             onClick = onAddClick,
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -275,7 +274,8 @@ fun <T> CrudListEditor(
                                     ) {
                                         customActions?.invoke(this, item)
                                         if (onEditClick != null) {
-                                            IconButton(
+                                            TooltipIconButton(
+                                                text = "Edit",
                                                 onClick = { onEditClick(item) },
                                                 modifier = Modifier.size(32.dp),
                                             ) {
@@ -288,14 +288,15 @@ fun <T> CrudListEditor(
                                             }
                                         }
                                         if (onDeleteClick != null) {
-                                            IconButton(
+                                            TooltipIconButton(
+                                                text = "Delete",
                                                 onClick = { onDeleteClick(item) },
                                                 modifier = Modifier.size(32.dp),
                                             ) {
                                                 Icon(
                                                     Icons.Outlined.Delete,
                                                     contentDescription = "Delete",
-                                                    tint = MaterialTheme.colorScheme.error,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(16.dp),
                                                 )
                                             }

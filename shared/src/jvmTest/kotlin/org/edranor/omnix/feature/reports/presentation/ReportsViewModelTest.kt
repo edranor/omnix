@@ -556,4 +556,37 @@ class ReportsViewModelTest {
             assertEquals("title DESC", state.executedSortQueryOverride)
             assertNotNull(state.executionResult)
         }
+
+    @Test
+    fun testFilterByFavorites() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            val all = viewModel.state.value.allReports
+            assertTrue(all.isNotEmpty())
+            val target = all.first()
+
+            assertFalse(viewModel.state.value.showOnlyFavorites)
+
+            viewModel.toggleFavorite(target.id)
+            advanceUntilIdle()
+
+            val updatedAll = viewModel.state.value.allReports
+            val favReport = updatedAll.first { it.id == target.id }
+            assertTrue(favReport.isFavorite)
+
+            viewModel.selectFavoritesOnly(true)
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertTrue(state.showOnlyFavorites)
+            assertNull(state.selectedReportType)
+            assertTrue(state.filteredReports.isNotEmpty())
+            assertTrue(state.filteredReports.all { it.isFavorite })
+            assertTrue(state.filteredReports.any { it.id == target.id })
+
+            viewModel.selectReportType(null)
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.showOnlyFavorites)
+        }
 }

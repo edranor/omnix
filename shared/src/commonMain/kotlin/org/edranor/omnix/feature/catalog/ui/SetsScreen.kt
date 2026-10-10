@@ -25,7 +25,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,7 +44,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.outlined.MergeType
-import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Add
@@ -57,6 +55,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Inventory
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
@@ -67,6 +66,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -90,8 +90,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessResult
@@ -119,6 +117,8 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param initialCategoryId Optional initial category ID to filter sets by.
  * @param onViewInCatalog Optional callback to view set items in Catalog.
  * @param onViewInInventory Optional callback to view set items in Inventory.
+ * @param onOpenDrawer Optional callback to open navigation drawer.
+ * @param backLabel Label text for the back navigation button.
  * @param viewModel Injected [SetsViewModel].
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,6 +128,8 @@ fun SetsScreen(
     initialCategoryId: String? = null,
     onViewInCatalog: ((CollectibleSetModel) -> Unit)? = null,
     onViewInInventory: ((CollectibleSetModel) -> Unit)? = null,
+    onOpenDrawer: (() -> Unit)? = null,
+    backLabel: String = "Back",
     viewModel: SetsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -148,536 +150,400 @@ fun SetsScreen(
         }
     }
 
-    var isSidebarVisible by remember { mutableStateOf(true) }
-    var isDrawerOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWideScreen = maxWidth >= 720.dp
-
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "Sets",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            if (state.categories.size > 1) {
-                                CategorySelectorChip(
-                                    categories = state.categories,
-                                    activeCategoryId = state.selectedCategoryId,
-                                    onSelectCategory = { catId ->
-                                        viewModel.onIntent(SetsViewModel.Intent.SelectCategory(catId))
-                                    },
-                                )
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onBack) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                )
-                            }
-                            val isSidebarActive = if (isWideScreen) isSidebarVisible else isDrawerOpen
-                            TooltipIconButton(
-                                text = if (isSidebarActive) "Hide Sections sidebar" else "Show Sections sidebar",
-                                onClick = {
-                                    if (isWideScreen) {
-                                        isSidebarVisible = !isSidebarVisible
-                                    } else {
-                                        isDrawerOpen = !isDrawerOpen
-                                    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "Sets",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        if (state.categories.size > 1) {
+                            CategorySelectorChip(
+                                categories = state.categories,
+                                activeCategoryId = state.selectedCategoryId,
+                                onSelectCategory = { catId ->
+                                    viewModel.onIntent(SetsViewModel.Intent.SelectCategory(catId))
                                 },
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
-                                    contentDescription = if (isSidebarActive) "Hide Sections sidebar" else "Show Sections sidebar",
-                                    tint = if (isSidebarActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        Button(
-                            onClick = {
-                                if (!state.isRunningDiscovery) {
-                                    viewModel.onIntent(SetsViewModel.Intent.RunDiscovery)
-                                }
-                            },
-                            enabled = !state.isRunningDiscovery,
-                            modifier = Modifier.height(36.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            colors =
-                                ButtonDefaults.buttonColors(
-                                    disabledContainerColor = MaterialTheme.colorScheme.primary,
-                                    disabledContentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                        ) {
-                            if (state.isRunningDiscovery) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text("Discovering...", style = MaterialTheme.typography.labelMedium)
-                            } else {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Discover Sets", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        OutlinedButton(
-                            onClick = {
-                                viewModel.onIntent(
-                                    SetsViewModel.Intent.SetEditingSet(
-                                        CollectibleSetModel(
-                                            id = "",
-                                            categoryId = state.selectedCategoryId ?: state.categories.firstOrNull()?.id ?: "",
-                                            countryId = state.selectedCountryId,
-                                            sectionId = state.selectedSectionId,
-                                            name = "",
-                                        ),
-                                    ),
-                                )
-                            },
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("New Set")
-                        }
-                        Spacer(Modifier.width(8.dp))
-                    },
-                )
-            },
-        ) { paddingValues ->
-            Box(
-                modifier = Modifier.fillMaxSize().padding(paddingValues),
-            ) {
-                var setToDelete by remember { mutableStateOf<CollectibleSetModel?>(null) }
-
-                val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
-                val hierarchicalSetsBySection =
-                    remember(state.setsBySection) {
-                        state.setsBySection.mapValues { (_, setsInSection) ->
-                            org.edranor.omnix.feature.catalog.domain.CollectibleSetUtils.buildHierarchicalList(
-                                setsInSection,
-                            ) { it.set }
+                            )
                         }
                     }
-                val hierarchicalSets =
-                    remember(state.sets) {
+                },
+                navigationIcon = {
+                    if (onOpenDrawer != null) {
+                        TooltipIconButton(
+                            text = "Main Menu",
+                            onClick = onOpenDrawer,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Menu,
+                                contentDescription = "Main Menu",
+                            )
+                        }
+                    } else {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    OutlinedButton(
+                        onClick = {
+                            if (!state.isRunningDiscovery) {
+                                viewModel.onIntent(SetsViewModel.Intent.RunDiscovery)
+                            }
+                        },
+                        enabled = !state.isRunningDiscovery,
+                        modifier = Modifier.height(36.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    ) {
+                        if (state.isRunningDiscovery) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Discovering...", style = MaterialTheme.typography.labelMedium)
+                        } else {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Discover Sets", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    FilledTonalButton(
+                        onClick = {
+                            viewModel.onIntent(
+                                SetsViewModel.Intent.SetEditingSet(
+                                    CollectibleSetModel(
+                                        id = "",
+                                        categoryId = state.selectedCategoryId ?: state.categories.firstOrNull()?.id ?: "",
+                                        countryId = state.selectedCountryId,
+                                        sectionId = state.selectedSectionId,
+                                        name = "",
+                                    ),
+                                ),
+                            )
+                        },
+                        modifier = Modifier.height(36.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("New Set", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                },
+            )
+        },
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+        ) {
+            var setToDelete by remember { mutableStateOf<CollectibleSetModel?>(null) }
+
+            val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
+            val hierarchicalSetsBySection =
+                remember(state.setsBySection) {
+                    state.setsBySection.mapValues { (_, setsInSection) ->
                         org.edranor.omnix.feature.catalog.domain.CollectibleSetUtils.buildHierarchicalList(
-                            state.sets,
+                            setsInSection,
                         ) { it.set }
                     }
-
-                if (isWideScreen) {
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        if (isSidebarVisible) {
-                            SetsNavigationSidebar(
-                                countries = state.countries,
-                                countryGroups = state.countryGroups,
-                                selectedCountryId = state.selectedCountryId,
-                                selectedCountryGroupId = state.selectedCountryGroupId,
-                                selectedSectionId = state.selectedSectionId,
-                                allSets = state.allSets,
-                                allSections = state.allSections.ifEmpty { state.catalogSections },
-                                onSelectAll = { viewModel.selectCountryAndSection(null, null) },
-                                onSelectCountry = { country -> viewModel.selectCountry(country) },
-                                onSelectCountryGroup = { group -> viewModel.selectCountryGroup(group) },
-                                onSelectSection = { country, section -> viewModel.selectCountryAndSection(country, section) },
-                                onCloseSidebar = { isSidebarVisible = false },
-                                modifier = Modifier.width(280.dp).fillMaxHeight(),
-                            )
-                            VerticalDivider(
-                                modifier = Modifier.fillMaxHeight(),
-                                thickness = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            )
-                        } else {
-                            Surface(
-                                onClick = { isSidebarVisible = true },
-                                modifier = Modifier.width(36.dp).fillMaxHeight(),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            ) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.TopCenter,
-                                ) {
-                                    IconButton(
-                                        onClick = { isSidebarVisible = true },
-                                        modifier = Modifier.padding(top = 8.dp).size(28.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
-                                            contentDescription = "Show Sections sidebar",
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                }
-                            }
-                            VerticalDivider(
-                                modifier = Modifier.fillMaxHeight(),
-                                thickness = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            )
-                        }
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                            SetsListContent(
-                                state = state,
-                                hierarchicalSets = hierarchicalSets,
-                                hierarchicalSetsBySection = hierarchicalSetsBySection,
-                                expandedSections = expandedSections,
-                                searchQuery = searchQuery,
-                                onSearchQueryChange = { searchQuery = it },
-                                onViewInCatalog = onViewInCatalog,
-                                onViewInInventory = onViewInInventory,
-                                onSelectSet = { id -> viewModel.onIntent(SetsViewModel.Intent.SelectSet(id)) },
-                                onEditSet = { set -> viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(set)) },
-                                onMergeSet = { set -> setForMerging = set },
-                                onDeleteSet = { set -> setToDelete = set },
-                                onEditSection = { sec -> editingSection = sec },
-                                onAddSetToSection = { sec ->
-                                    viewModel.onIntent(
-                                        SetsViewModel.Intent.SetEditingSet(
-                                            CollectibleSetModel(
-                                                id = "",
-                                                categoryId = sec.categoryId.ifBlank { state.selectedCategoryId ?: "" },
-                                                countryId = sec.countryId.takeIf { !it.isNullOrBlank() } ?: state.selectedCountryId,
-                                                sectionId = sec.id,
-                                                name = "",
-                                            ),
-                                        ),
-                                    )
-                                },
-                                onClearSection = { viewModel.onIntent(SetsViewModel.Intent.SelectSection(null)) },
-                                onSelectCountry = { country -> viewModel.selectCountry(country) },
-                                onClearCountry = { viewModel.selectCountryAndSection(null, null) },
-                                onDiscover = { viewModel.onIntent(SetsViewModel.Intent.RunDiscovery) },
-                            )
-                        }
-                    }
-                } else {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        SetsListContent(
-                            state = state,
-                            hierarchicalSets = hierarchicalSets,
-                            hierarchicalSetsBySection = hierarchicalSetsBySection,
-                            expandedSections = expandedSections,
-                            searchQuery = searchQuery,
-                            onSearchQueryChange = { searchQuery = it },
-                            onViewInCatalog = onViewInCatalog,
-                            onViewInInventory = onViewInInventory,
-                            onSelectSet = { id -> viewModel.onIntent(SetsViewModel.Intent.SelectSet(id)) },
-                            onEditSet = { set -> viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(set)) },
-                            onMergeSet = { set -> setForMerging = set },
-                            onDeleteSet = { set -> setToDelete = set },
-                            onEditSection = { sec -> editingSection = sec },
-                            onAddSetToSection = { sec ->
-                                viewModel.onIntent(
-                                    SetsViewModel.Intent.SetEditingSet(
-                                        CollectibleSetModel(
-                                            id = "",
-                                            categoryId = sec.categoryId.ifBlank { state.selectedCategoryId ?: "" },
-                                            countryId = sec.countryId.takeIf { !it.isNullOrBlank() } ?: state.selectedCountryId,
-                                            sectionId = sec.id,
-                                            name = "",
-                                        ),
-                                    ),
-                                )
-                            },
-                            onClearSection = { viewModel.onIntent(SetsViewModel.Intent.SelectSection(null)) },
-                            onSelectCountry = { country -> viewModel.selectCountry(country) },
-                            onClearCountry = { viewModel.selectCountryAndSection(null, null) },
-                            onDiscover = { viewModel.onIntent(SetsViewModel.Intent.RunDiscovery) },
-                            onOpenDrawer = { isDrawerOpen = true },
-                        )
-
-                        if (isDrawerOpen) {
-                            Dialog(
-                                onDismissRequest = { isDrawerOpen = false },
-                                properties = DialogProperties(usePlatformDefaultWidth = false),
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .background(Color.Black.copy(alpha = 0.45f))
-                                            .clickable { isDrawerOpen = false },
-                                ) {
-                                    Surface(
-                                        modifier =
-                                            Modifier
-                                                .width(300.dp)
-                                                .fillMaxHeight()
-                                                .clickable(enabled = false) {},
-                                        color = MaterialTheme.colorScheme.surface,
-                                        shadowElevation = 8.dp,
-                                    ) {
-                                        SetsNavigationSidebar(
-                                            countries = state.countries,
-                                            countryGroups = state.countryGroups,
-                                            selectedCountryId = state.selectedCountryId,
-                                            selectedCountryGroupId = state.selectedCountryGroupId,
-                                            selectedSectionId = state.selectedSectionId,
-                                            allSets = state.allSets,
-                                            allSections = state.allSections.ifEmpty { state.catalogSections },
-                                            onSelectAll = {
-                                                viewModel.selectCountryAndSection(null, null)
-                                                isDrawerOpen = false
-                                            },
-                                            onSelectCountry = { country ->
-                                                viewModel.selectCountry(country)
-                                                isDrawerOpen = false
-                                            },
-                                            onSelectCountryGroup = { group ->
-                                                viewModel.selectCountryGroup(group)
-                                                isDrawerOpen = false
-                                            },
-                                            onSelectSection = { country, section ->
-                                                viewModel.selectCountryAndSection(country, section)
-                                                isDrawerOpen = false
-                                            },
-                                            onCloseSidebar = { isDrawerOpen = false },
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                }
+            val hierarchicalSets =
+                remember(state.sets) {
+                    org.edranor.omnix.feature.catalog.domain.CollectibleSetUtils.buildHierarchicalList(
+                        state.sets,
+                    ) { it.set }
                 }
 
-                // Error snackbar / alert
-                state.appError?.let { err ->
-                    AlertDialog(
-                        onDismissRequest = { viewModel.onIntent(SetsViewModel.Intent.ClearError) },
-                        title = { Text("Error") },
-                        text = { Text(err) },
-                        confirmButton = {
-                            TextButton(onClick = { viewModel.onIntent(SetsViewModel.Intent.ClearError) }) {
-                                Text("OK")
-                            }
-                        },
-                    )
-                }
-
-                if (editingSection != null) {
-                    val activeCat = state.categories.find { it.id == (editingSection?.categoryId ?: state.selectedCategoryId) }
-                    val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
-                    CreateEditSectionDialog(
-                        initialSection = editingSection,
-                        categoryId = state.selectedCategoryId ?: "",
-                        categoryName = activeCatName,
-                        countryId = state.selectedCountryId ?: "",
-                        countries = state.countries,
-                        countryGroups = state.countryGroups,
-                        categories = state.categories,
-                        availableSections = state.catalogSections,
-                        onDismissRequest = { editingSection = null },
-                        onSave = { updatedSection ->
-                            viewModel.saveSection(updatedSection)
-                            editingSection = null
-                        },
-                    )
-                }
-
-                // Discovered Sets Review Sheet
-                if (state.isDiscoveryQueueOpen) {
-                    DiscoveryQueueDialog(
-                        queue = state.discoveryQueue,
-                        onConfirm = { candidate, items ->
-                            viewModel.onIntent(SetsViewModel.Intent.ConfirmCandidate(candidate, items))
-                        },
-                        onDismissCandidate = { candidate ->
-                            viewModel.onIntent(SetsViewModel.Intent.DismissCandidate(candidate))
-                        },
-                        onConfirmAll = {
-                            viewModel.onIntent(SetsViewModel.Intent.ConfirmAllCandidates)
-                        },
-                        onClose = { viewModel.onIntent(SetsViewModel.Intent.CloseDiscoveryQueue) },
-                        onLoadImageBlob = onLoadImageBlob,
-                    )
-                }
-
-                // Selected Set Members Dialog
-                state.selectedSet?.let { selSet ->
-                    SetMembersDialog(
-                        set = selSet,
-                        items = state.selectedSetItems,
-                        allocatedValues = state.allocatedValues,
-                        onClose = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(null)) },
-                        onRemoveItem = { viewModel.onIntent(SetsViewModel.Intent.RemoveItemFromSet(selSet.id, it)) },
-                        onOpenAddItems = {
-                            viewModel.onIntent(SetsViewModel.Intent.SetAddingItems(true))
-                        },
-                        onLoadImageBlob = onLoadImageBlob,
+            Row(modifier = Modifier.fillMaxSize()) {
+                SetsNavigationSidebar(
+                    countries = state.countries,
+                    countryGroups = state.countryGroups,
+                    selectedCountryId = state.selectedCountryId,
+                    selectedCountryGroupId = state.selectedCountryGroupId,
+                    selectedSectionId = state.selectedSectionId,
+                    allSets = state.allSets,
+                    allSections = state.allSections.ifEmpty { state.catalogSections },
+                    onSelectAll = { viewModel.selectCountryAndSection(null, null) },
+                    onSelectCountry = { country -> viewModel.selectCountry(country) },
+                    onSelectCountryGroup = { group -> viewModel.selectCountryGroup(group) },
+                    onSelectSection = { country, section -> viewModel.selectCountryAndSection(country, section) },
+                    onBack = onBack,
+                    backLabel = backLabel,
+                    modifier = Modifier.width(280.dp).fillMaxHeight(),
+                )
+                VerticalDivider(
+                    modifier = Modifier.fillMaxHeight(),
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                )
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    SetsListContent(
+                        state = state,
+                        hierarchicalSets = hierarchicalSets,
+                        hierarchicalSetsBySection = hierarchicalSetsBySection,
+                        expandedSections = expandedSections,
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = { searchQuery = it },
                         onViewInCatalog = onViewInCatalog,
                         onViewInInventory = onViewInInventory,
-                    )
-                }
-
-                // Delete Set Confirmation Dialog
-                setToDelete?.let { set ->
-                    val hasSubSets = state.sets.any { it.set.parentSetId == set.id }
-                    val deleteWarning =
-                        if (hasSubSets) {
-                            "Are you sure you want to delete \"${set.name}\"? Warning: This set has child sub-sets which will also be deleted. (Catalog items will remain intact)."
-                        } else {
-                            "Are you sure you want to delete \"${set.name}\"? This removes the set definition, but will not delete any items from your catalog."
-                        }
-                    AlertDialog(
-                        onDismissRequest = { setToDelete = null },
-                        title = { Text("Delete Set") },
-                        text = { Text(deleteWarning) },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    viewModel.onIntent(SetsViewModel.Intent.DeleteSet(set.id))
-                                    if (state.selectedSet?.id == set.id) {
-                                        viewModel.onIntent(SetsViewModel.Intent.SelectSet(null))
-                                    }
-                                    setToDelete = null
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                            ) {
-                                Text("Delete")
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { setToDelete = null }) {
-                                Text("Cancel")
-                            }
-                        },
-                    )
-                }
-
-                // Create / Edit Set Dialog
-                if (state.isEditingSet) {
-                    state.editingSet?.let { editingSet ->
-                        EditSetDialog(
-                            set = editingSet,
-                            categories = state.categories,
-                            countries = state.countries,
-                            allSections = state.allSections,
-                            allSets = state.sets.map { it.set },
-                            onSave = { updatedSet, openMembers ->
-                                viewModel.onIntent(
-                                    SetsViewModel.Intent.SaveSet(
-                                        set = updatedSet,
-                                        openMembers = openMembers,
-                                    ),
-                                )
-                            },
-                            onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(null)) },
-                        )
-                    }
-                }
-
-                // Add Valuation Dialog
-                if (state.isAddingValuation) {
-                    state.selectedSet?.let { selSet ->
-                        AddValuationDialog(
-                            setId = selSet.id,
-                            defaultCurrency = state.baseCurrency,
-                            onSave = { valModel, publish ->
-                                viewModel.onIntent(SetsViewModel.Intent.SaveValuation(valModel, publish))
-                            },
-                            onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetAddingValuation(false)) },
-                        )
-                    }
-                }
-
-                // Add Items to Set Dialog (Unified Item Picker with Search & Saved Filters)
-                if (state.isAddItemsDialogOpen) {
-                    state.selectedSet?.let { selSet ->
-                        val existingMemberItemIds =
-                            remember(state.selectedSetItems) {
-                                state.selectedSetItems.map { it.referenceItemId }.toSet()
-                            }
-                        val targetCatId = selSet.categoryId.ifBlank { state.selectedCategoryId }
-                        val dynamicDetailFields =
-                            remember(state.candidateItems) {
-                                state.candidateItems.flatMap { it.details.keys }.distinct().sorted()
-                            }
-                        AddItemsToSetDialog(
-                            setName = selSet.name,
-                            targetCategoryId = targetCatId,
-                            candidateItems = state.candidateItems,
-                            isLoadingCandidates = state.isLoadingCandidates,
-                            savedFilters = state.savedDatasets,
-                            existingMemberItemIds = existingMemberItemIds,
-                            onFilterChanged = { filterQuery, sortQuery ->
-                                viewModel.onIntent(
-                                    SetsViewModel.Intent.LoadCandidateItems(
-                                        categoryId = targetCatId,
-                                        filterQuery = filterQuery,
-                                        sortQuery = sortQuery,
-                                    ),
-                                )
-                            },
-                            onAddSelected = { itemIds ->
-                                viewModel.onIntent(SetsViewModel.Intent.AddItemsToSet(selSet.id, itemIds))
-                            },
-                            onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetAddingItems(false)) },
-                            onLoadImageBlob = onLoadImageBlob,
-                            fetchSuggestions = { field, prefix ->
-                                viewModel.fetchFieldSuggestions(field, prefix, targetCatId)
-                            },
-                            fetchMatchCount = { query ->
-                                viewModel.fetchMatchCount(query, targetCatId)
-                            },
-                            dynamicDetailFields = dynamicDetailFields,
-                        )
-                    }
-                }
-
-                // Status message dialog
-                state.statusMessage?.let { msg ->
-                    AlertDialog(
-                        onDismissRequest = { viewModel.onIntent(SetsViewModel.Intent.ClearStatusMessage) },
-                        title = { Text("Update Successful") },
-                        text = { Text(msg) },
-                        confirmButton = {
-                            TextButton(onClick = { viewModel.onIntent(SetsViewModel.Intent.ClearStatusMessage) }) {
-                                Text("OK")
-                            }
-                        },
-                    )
-                }
-
-                if (setForMerging != null) {
-                    val source = setForMerging!!
-                    MergeSetDialog(
-                        sourceSet = source,
-                        allSets = state.allSets.map { it.set },
-                        onDismissRequest = { setForMerging = null },
-                        onConfirmMerge = { targetSetId, sourceSetId, preserveTargetMetadata ->
+                        onSelectSet = { id -> viewModel.onIntent(SetsViewModel.Intent.SelectSet(id)) },
+                        onEditSet = { set -> viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(set)) },
+                        onMergeSet = { set -> setForMerging = set },
+                        onDeleteSet = { set -> setToDelete = set },
+                        onEditSection = { sec -> editingSection = sec },
+                        onAddSetToSection = { sec ->
                             viewModel.onIntent(
-                                SetsViewModel.Intent.MergeSets(
-                                    targetSetId = targetSetId,
-                                    sourceSetId = sourceSetId,
-                                    preserveTargetMetadata = preserveTargetMetadata,
+                                SetsViewModel.Intent.SetEditingSet(
+                                    CollectibleSetModel(
+                                        id = "",
+                                        categoryId = sec.categoryId.ifBlank { state.selectedCategoryId ?: "" },
+                                        countryId = sec.countryId.takeIf { !it.isNullOrBlank() } ?: state.selectedCountryId,
+                                        sectionId = sec.id,
+                                        name = "",
+                                    ),
                                 ),
                             )
-                            setForMerging = null
                         },
+                        onClearSection = { viewModel.onIntent(SetsViewModel.Intent.SelectSection(null)) },
+                        onSelectCountry = { country -> viewModel.selectCountry(country) },
+                        onClearCountry = { viewModel.selectCountryAndSection(null, null) },
+                        onDiscover = { viewModel.onIntent(SetsViewModel.Intent.RunDiscovery) },
                     )
                 }
+            }
+
+            // Error snackbar / alert
+            state.appError?.let { err ->
+                AlertDialog(
+                    onDismissRequest = { viewModel.onIntent(SetsViewModel.Intent.ClearError) },
+                    title = { Text("Error") },
+                    text = { Text(err) },
+                    confirmButton = {
+                        TextButton(onClick = { viewModel.onIntent(SetsViewModel.Intent.ClearError) }) {
+                            Text("OK")
+                        }
+                    },
+                )
+            }
+
+            if (editingSection != null) {
+                val activeCat = state.categories.find { it.id == (editingSection?.categoryId ?: state.selectedCategoryId) }
+                val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
+                CreateEditSectionDialog(
+                    initialSection = editingSection,
+                    categoryId = state.selectedCategoryId ?: "",
+                    categoryName = activeCatName,
+                    countryId = state.selectedCountryId ?: "",
+                    countries = state.countries,
+                    countryGroups = state.countryGroups,
+                    categories = state.categories,
+                    availableSections = state.catalogSections,
+                    onDismissRequest = { editingSection = null },
+                    onSave = { updatedSection ->
+                        viewModel.saveSection(updatedSection)
+                        editingSection = null
+                    },
+                )
+            }
+
+            // Discovered Sets Review Sheet
+            if (state.isDiscoveryQueueOpen) {
+                DiscoveryQueueDialog(
+                    queue = state.discoveryQueue,
+                    onConfirm = { candidate, items ->
+                        viewModel.onIntent(SetsViewModel.Intent.ConfirmCandidate(candidate, items))
+                    },
+                    onDismissCandidate = { candidate ->
+                        viewModel.onIntent(SetsViewModel.Intent.DismissCandidate(candidate))
+                    },
+                    onConfirmAll = {
+                        viewModel.onIntent(SetsViewModel.Intent.ConfirmAllCandidates)
+                    },
+                    onClose = { viewModel.onIntent(SetsViewModel.Intent.CloseDiscoveryQueue) },
+                    onLoadImageBlob = onLoadImageBlob,
+                )
+            }
+
+            // Selected Set Members Dialog
+            state.selectedSet?.let { selSet ->
+                SetMembersDialog(
+                    set = selSet,
+                    items = state.selectedSetItems,
+                    allocatedValues = state.allocatedValues,
+                    onClose = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(null)) },
+                    onRemoveItem = { viewModel.onIntent(SetsViewModel.Intent.RemoveItemFromSet(selSet.id, it)) },
+                    onOpenAddItems = {
+                        viewModel.onIntent(SetsViewModel.Intent.SetAddingItems(true))
+                    },
+                    onLoadImageBlob = onLoadImageBlob,
+                    onViewInCatalog = onViewInCatalog,
+                    onViewInInventory = onViewInInventory,
+                )
+            }
+
+            // Delete Set Confirmation Dialog
+            setToDelete?.let { set ->
+                val hasSubSets = state.sets.any { it.set.parentSetId == set.id }
+                val deleteWarning =
+                    if (hasSubSets) {
+                        "Are you sure you want to delete \"${set.name}\"? Warning: This set has child sub-sets which will also be deleted. (Catalog items will remain intact)."
+                    } else {
+                        "Are you sure you want to delete \"${set.name}\"? This removes the set definition, but will not delete any items from your catalog."
+                    }
+                AlertDialog(
+                    onDismissRequest = { setToDelete = null },
+                    title = { Text("Delete Set") },
+                    text = { Text(deleteWarning) },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                viewModel.onIntent(SetsViewModel.Intent.DeleteSet(set.id))
+                                if (state.selectedSet?.id == set.id) {
+                                    viewModel.onIntent(SetsViewModel.Intent.SelectSet(null))
+                                }
+                                setToDelete = null
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        ) {
+                            Text("Delete")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { setToDelete = null }) {
+                            Text("Cancel")
+                        }
+                    },
+                )
+            }
+
+            // Create / Edit Set Dialog
+            if (state.isEditingSet) {
+                state.editingSet?.let { editingSet ->
+                    EditSetDialog(
+                        set = editingSet,
+                        categories = state.categories,
+                        countries = state.countries,
+                        allSections = state.allSections,
+                        allSets = state.sets.map { it.set },
+                        onSave = { updatedSet, openMembers ->
+                            viewModel.onIntent(
+                                SetsViewModel.Intent.SaveSet(
+                                    set = updatedSet,
+                                    openMembers = openMembers,
+                                ),
+                            )
+                        },
+                        onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(null)) },
+                    )
+                }
+            }
+
+            // Add Valuation Dialog
+            if (state.isAddingValuation) {
+                state.selectedSet?.let { selSet ->
+                    AddValuationDialog(
+                        setId = selSet.id,
+                        defaultCurrency = state.baseCurrency,
+                        onSave = { valModel, publish ->
+                            viewModel.onIntent(SetsViewModel.Intent.SaveValuation(valModel, publish))
+                        },
+                        onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetAddingValuation(false)) },
+                    )
+                }
+            }
+
+            // Add Items to Set Dialog (Unified Item Picker with Search & Saved Filters)
+            if (state.isAddItemsDialogOpen) {
+                state.selectedSet?.let { selSet ->
+                    val existingMemberItemIds =
+                        remember(state.selectedSetItems) {
+                            state.selectedSetItems.map { it.referenceItemId }.toSet()
+                        }
+                    val targetCatId = selSet.categoryId.ifBlank { state.selectedCategoryId }
+                    val dynamicDetailFields =
+                        remember(state.candidateItems) {
+                            state.candidateItems.flatMap { it.details.keys }.distinct().sorted()
+                        }
+                    AddItemsToSetDialog(
+                        setName = selSet.name,
+                        targetCategoryId = targetCatId,
+                        candidateItems = state.candidateItems,
+                        isLoadingCandidates = state.isLoadingCandidates,
+                        savedFilters = state.savedDatasets,
+                        existingMemberItemIds = existingMemberItemIds,
+                        onFilterChanged = { filterQuery, sortQuery ->
+                            viewModel.onIntent(
+                                SetsViewModel.Intent.LoadCandidateItems(
+                                    categoryId = targetCatId,
+                                    filterQuery = filterQuery,
+                                    sortQuery = sortQuery,
+                                ),
+                            )
+                        },
+                        onAddSelected = { itemIds ->
+                            viewModel.onIntent(SetsViewModel.Intent.AddItemsToSet(selSet.id, itemIds))
+                        },
+                        onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetAddingItems(false)) },
+                        onLoadImageBlob = onLoadImageBlob,
+                        fetchSuggestions = { field, prefix ->
+                            viewModel.fetchFieldSuggestions(field, prefix, targetCatId)
+                        },
+                        fetchMatchCount = { query ->
+                            viewModel.fetchMatchCount(query, targetCatId)
+                        },
+                        dynamicDetailFields = dynamicDetailFields,
+                    )
+                }
+            }
+
+            // Status message dialog
+            state.statusMessage?.let { msg ->
+                AlertDialog(
+                    onDismissRequest = { viewModel.onIntent(SetsViewModel.Intent.ClearStatusMessage) },
+                    title = { Text("Update Successful") },
+                    text = { Text(msg) },
+                    confirmButton = {
+                        TextButton(onClick = { viewModel.onIntent(SetsViewModel.Intent.ClearStatusMessage) }) {
+                            Text("OK")
+                        }
+                    },
+                )
+            }
+
+            if (setForMerging != null) {
+                val source = setForMerging!!
+                MergeSetDialog(
+                    sourceSet = source,
+                    allSets = state.allSets.map { it.set },
+                    onDismissRequest = { setForMerging = null },
+                    onConfirmMerge = { targetSetId, sourceSetId, preserveTargetMetadata ->
+                        viewModel.onIntent(
+                            SetsViewModel.Intent.MergeSets(
+                                targetSetId = targetSetId,
+                                sourceSetId = sourceSetId,
+                                preserveTargetMetadata = preserveTargetMetadata,
+                            ),
+                        )
+                        setForMerging = null
+                    },
+                )
             }
         }
     }
@@ -795,7 +661,8 @@ private fun SetCard(
                 InlineCompletenessMeter(result)
 
                 if (onManageMembers != null) {
-                    IconButton(
+                    TooltipIconButton(
+                        text = "Manage Set Members",
                         onClick = onManageMembers,
                         modifier = Modifier.size(32.dp),
                     ) {
@@ -808,7 +675,8 @@ private fun SetCard(
                     }
                 }
                 if (onViewInCatalog != null) {
-                    IconButton(
+                    TooltipIconButton(
+                        text = "View in Catalog",
                         onClick = { onViewInCatalog(set) },
                         modifier = Modifier.size(32.dp),
                     ) {
@@ -821,7 +689,8 @@ private fun SetCard(
                     }
                 }
                 if (onViewInInventory != null) {
-                    IconButton(
+                    TooltipIconButton(
+                        text = "View in Inventory",
                         onClick = { onViewInInventory(set) },
                         modifier = Modifier.size(32.dp),
                     ) {
@@ -834,7 +703,8 @@ private fun SetCard(
                     }
                 }
                 if (onEdit != null) {
-                    IconButton(
+                    TooltipIconButton(
+                        text = "Edit Set",
                         onClick = onEdit,
                         modifier = Modifier.size(32.dp),
                     ) {
@@ -847,7 +717,8 @@ private fun SetCard(
                     }
                 }
                 if (onMerge != null) {
-                    IconButton(
+                    TooltipIconButton(
+                        text = "Merge Set",
                         onClick = onMerge,
                         modifier = Modifier.size(32.dp),
                     ) {
@@ -860,7 +731,8 @@ private fun SetCard(
                     }
                 }
                 if (onDelete != null) {
-                    IconButton(
+                    TooltipIconButton(
+                        text = "Delete Set",
                         onClick = onDelete,
                         modifier = Modifier.size(32.dp),
                     ) {
@@ -1130,7 +1002,6 @@ private fun SetsListContent(
     onSelectCountry: (CountryModel) -> Unit,
     onClearCountry: () -> Unit,
     onDiscover: () -> Unit,
-    onOpenDrawer: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -1139,22 +1010,6 @@ private fun SetsListContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (onOpenDrawer != null) {
-                OutlinedButton(
-                    onClick = onOpenDrawer,
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                    modifier = Modifier.height(40.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Sections", style = MaterialTheme.typography.labelMedium)
-                }
-            }
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,

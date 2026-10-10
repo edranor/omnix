@@ -18,42 +18,44 @@
 package org.edranor.omnix.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +68,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.changedToUp
@@ -80,6 +85,8 @@ import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.core.utils.RangeSelectionHelper
 import org.edranor.omnix.core.utils.RangeSelectionState
 import org.edranor.omnix.feature.settings.domain.CustomScriptModel
@@ -95,6 +102,7 @@ import org.edranor.omnix.ui.components.pageUpDownScroll
  * @param title Dialog heading text.
  * @param availableFiles List of file names available in the transfer directory.
  * @param directoryPath Optional directory path string being scanned for files.
+ * @param initialCategory Optional category name to pre-select in the sidebar by default.
  * @param customScripts List of user-configured custom scripts available for preprocessing.
  * @param onBrowseDirectory Optional callback to open a directory chooser to select a different import folder.
  * @param onDismiss Callback invoked when the dialog is dismissed without selection.
@@ -106,6 +114,7 @@ fun SelectFileDialog(
     title: String,
     availableFiles: List<String>,
     directoryPath: String? = null,
+    initialCategory: String? = null,
     customScripts: List<CustomScriptModel> = emptyList(),
     onBrowseDirectory: (() -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -114,7 +123,7 @@ fun SelectFileDialog(
     var selectedFiles by remember { mutableStateOf(setOf<String>()) }
     var anchorIndex by remember { mutableStateOf<Int?>(null) }
     var searchQuery by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var isSearchFocused by remember { mutableStateOf(false) }
     var formatFilter by remember { mutableStateOf("All") }
     var selectedScriptId by remember { mutableStateOf<Long?>(null) }
     var scriptDropdownExpanded by remember { mutableStateOf(false) }
@@ -133,6 +142,11 @@ fun SelectFileDialog(
         remember(fileItems) {
             fileItems.mapNotNull { it.category }.distinct().sorted()
         }
+    var selectedCategory by remember(fileItems, initialCategory) {
+        mutableStateOf(
+            availableCategories.firstOrNull { it.equals(initialCategory, ignoreCase = true) },
+        )
+    }
     val availableFormats =
         remember(fileItems) {
             fileItems.map { it.format }.distinct().sorted()
@@ -171,22 +185,36 @@ fun SelectFileDialog(
             }
         }
 
-    AlertDialog(
-        modifier = Modifier.width(860.dp).heightIn(max = 720.dp),
-        shape = RoundedCornerShape(16.dp),
+    Dialog(
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
-        title = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .fillMaxWidth(0.92f)
+                    .widthIn(min = 1000.dp, max = 1300.dp)
+                    .height(760.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp).fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // Top Header
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
+
                 if (!directoryPath.isNullOrBlank() || onBrowseDirectory != null) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -226,363 +254,461 @@ fun SelectFileDialog(
                         }
                     }
                 }
-            }
-        },
-        text = {
-            if (fileItems.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        "No data files found in folder.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (onBrowseDirectory != null) {
-                        Button(onClick = onBrowseDirectory, shape = RoundedCornerShape(8.dp)) {
-                            Text("Choose Different Folder...")
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                if (fileItems.isEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f).padding(vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            "No data files found in folder.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (onBrowseDirectory != null) {
+                            Button(onClick = onBrowseDirectory, shape = RoundedCornerShape(8.dp)) {
+                                Text("Choose Different Folder...")
+                            }
                         }
                     }
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // Search Bar
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search by title, country, series, or filename...") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Outlined.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { searchQuery = "" },
-                                    modifier = Modifier.size(24.dp),
+                } else {
+                    val hasCategories = availableCategories.isNotEmpty()
+                    val hasFormats = availableFormats.size > 1
+                    val showSidebar = hasCategories || hasFormats
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        if (showSidebar) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                                modifier = Modifier.width(240.dp).fillMaxHeight(),
+                            ) {
+                                Column(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .padding(8.dp)
+                                            .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = "CATEGORIES",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+
+                                    SidebarFilterItem(
+                                        label = "All Files",
+                                        count = fileItems.size,
+                                        isSelected = selectedCategory == null,
+                                        onClick = { selectedCategory = null },
+                                    )
+
+                                    availableCategories.forEach { cat ->
+                                        val count = fileItems.count { it.category == cat }
+                                        SidebarFilterItem(
+                                            label = cat,
+                                            count = count,
+                                            isSelected = selectedCategory == cat,
+                                            onClick = {
+                                                selectedCategory = if (selectedCategory == cat) null else cat
+                                            },
+                                        )
+                                    }
+
+                                    if (hasFormats) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        HorizontalDivider(
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                                        )
+                                        Text(
+                                            text = "FORMAT",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+
+                                        listOf("All", "CSV", "JSON").filter { it == "All" || it in availableFormats }.forEach { fmt ->
+                                            val count =
+                                                if (fmt == "All") {
+                                                    fileItems.size
+                                                } else {
+                                                    fileItems.count { it.format.equals(fmt, ignoreCase = true) }
+                                                }
+                                            SidebarFilterItem(
+                                                label = fmt,
+                                                count = count,
+                                                isSelected = formatFilter == fmt,
+                                                onClick = { formatFilter = fmt },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            // Compact 36.dp Search Bar
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().height(36.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                color =
+                                    if (isSearchFocused) {
+                                        MaterialTheme.colorScheme.surface
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                                    },
+                                border =
+                                    BorderStroke(
+                                        width = 1.dp,
+                                        color =
+                                            if (isSearchFocused) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                            },
+                                    ),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
-                                        Icons.Outlined.Clear,
-                                        contentDescription = "Clear search",
+                                        imageVector = Icons.Outlined.Search,
+                                        contentDescription = "Search",
                                         modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    BasicTextField(
+                                        value = searchQuery,
+                                        onValueChange = { searchQuery = it },
+                                        modifier =
+                                            Modifier
+                                                .weight(1f)
+                                                .onFocusChanged { isSearchFocused = it.isFocused },
+                                        singleLine = true,
+                                        textStyle =
+                                            MaterialTheme.typography.bodyMedium.copy(
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            ),
+                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                        decorationBox = { innerTextField ->
+                                            if (searchQuery.isEmpty()) {
+                                                Text(
+                                                    text = "Search by title, country, series, or filename...",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                                )
+                                            }
+                                            innerTextField()
+                                        },
+                                    )
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(
+                                            onClick = { searchQuery = "" },
+                                            modifier = Modifier.size(24.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Clear,
+                                                contentDescription = "Clear search",
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Selection Summary & Batch Actions Bar
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = "${selectedFiles.size} of ${filteredItems.size} selected",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color =
+                                            if (selectedFiles.isNotEmpty()) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                    )
+                                    Text(
+                                        text = "• Shift+Click range, Ctrl/Cmd+Click toggle",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                    )
+                                }
+
+                                val filteredSet = filteredItems.map { it.rawFileName }.toSet()
+                                val allFilteredSelected = filteredSet.isNotEmpty() && selectedFiles.containsAll(filteredSet)
+                                TextButton(
+                                    onClick = {
+                                        selectedFiles =
+                                            if (allFilteredSelected) {
+                                                selectedFiles - filteredSet
+                                            } else {
+                                                selectedFiles + filteredSet
+                                            }
+                                        anchorIndex = null
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = if (allFilteredSelected) "Deselect Visible" else "Select Visible",
+                                        style = MaterialTheme.typography.labelMedium,
                                     )
                                 }
                             }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp),
-                    )
 
-                    // Category & Format Filter Chips
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        FilterChip(
-                            selected = selectedCategory == null,
-                            onClick = { selectedCategory = null },
-                            label = { Text("All (${fileItems.size})", style = MaterialTheme.typography.labelSmall) },
-                        )
-                        availableCategories.forEach { cat ->
-                            val count = fileItems.count { it.category == cat }
-                            FilterChip(
-                                selected = selectedCategory == cat,
-                                onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
-                                label = { Text("$cat ($count)", style = MaterialTheme.typography.labelSmall) },
-                            )
-                        }
-
-                        if (availableFormats.size > 1) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            listOf("All", "CSV", "JSON").filter { it == "All" || it in availableFormats }.forEach { fmt ->
-                                FilterChip(
-                                    selected = formatFilter == fmt,
-                                    onClick = { formatFilter = fmt },
-                                    label = { Text(fmt, style = MaterialTheme.typography.labelSmall) },
-                                )
-                            }
-                        }
-                    }
-
-                    // Selection Summary & Batch Actions Bar
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = "${selectedFiles.size} of ${filteredItems.size} selected",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color =
-                                    if (selectedFiles.isNotEmpty()) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                            )
-                            Text(
-                                text = "• Shift+Click range, Ctrl/Cmd+Click toggle",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                            )
-                        }
-
-                        val filteredSet = filteredItems.map { it.rawFileName }.toSet()
-                        val allFilteredSelected = filteredSet.isNotEmpty() && selectedFiles.containsAll(filteredSet)
-                        TextButton(
-                            onClick = {
-                                selectedFiles =
-                                    if (allFilteredSelected) {
-                                        selectedFiles - filteredSet
-                                    } else {
-                                        selectedFiles + filteredSet
-                                    }
-                                anchorIndex = null
-                            },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = if (allFilteredSelected) "Deselect Visible" else "Select Visible",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                    }
-
-                    // File List
-                    if (filteredItems.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().height(200.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                "No files match your search criteria.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        val listState = rememberLazyListState()
-                        LazyColumn(
-                            state = listState,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 240.dp, max = 380.dp)
-                                    .pageUpDownScroll(listState),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            items(filteredItems.size, key = { filteredItems[it].rawFileName }) { index ->
-                                val item = filteredItems[index]
-                                val isSelected = selectedFiles.contains(item.rawFileName)
-
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color =
-                                        if (isSelected) {
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.15f)
-                                        },
-                                    border =
-                                        BorderStroke(
-                                            width = 1.dp,
-                                            color =
-                                                if (isSelected) {
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                                                } else {
-                                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                                                },
-                                        ),
+                            // File List
+                            if (filteredItems.isEmpty()) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        "No files match your search criteria.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            } else {
+                                val listState = rememberLazyListState()
+                                LazyColumn(
+                                    state = listState,
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .pointerHoverIcon(PointerIcon.Hand)
-                                            .onSelectionClick { isShift, isCtrlOrCmd ->
-                                                val rawNames = filteredItems.map { it.rawFileName }
-                                                val result =
-                                                    RangeSelectionHelper.handleItemClick(
-                                                        items = rawNames,
-                                                        clickedIndex = index,
-                                                        currentState = RangeSelectionState(selectedFiles, anchorIndex),
-                                                        isShift = isShift,
-                                                        isCtrlOrCmd = isCtrlOrCmd,
-                                                    )
-                                                selectedFiles = result.selected
-                                                anchorIndex = result.anchorIndex
-                                            },
+                                            .weight(1f)
+                                            .pageUpDownScroll(listState),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Checkbox(
-                                            checked = isSelected,
-                                            onCheckedChange = null,
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
+                                    items(filteredItems.size, key = { filteredItems[it].rawFileName }) { index ->
+                                        val item = filteredItems[index]
+                                        val isSelected = selectedFiles.contains(item.rawFileName)
 
-                                        item.category?.let { cat ->
-                                            Surface(
-                                                shape = RoundedCornerShape(4.dp),
-                                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                                modifier = Modifier.padding(end = 10.dp),
-                                            ) {
-                                                Text(
-                                                    text = cat.uppercase(),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                )
-                                            }
-                                        }
-
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = item.title,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color =
+                                                if (isSelected) {
+                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.15f)
+                                                },
+                                            border =
+                                                BorderStroke(
+                                                    width = 1.dp,
+                                                    color =
+                                                        if (isSelected) {
+                                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                                                        } else {
+                                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                                        },
+                                                ),
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .pointerHoverIcon(PointerIcon.Hand)
+                                                    .onSelectionClick { isShift, isCtrlOrCmd ->
+                                                        val rawNames = filteredItems.map { it.rawFileName }
+                                                        val result =
+                                                            RangeSelectionHelper.handleItemClick(
+                                                                items = rawNames,
+                                                                clickedIndex = index,
+                                                                currentState = RangeSelectionState(selectedFiles, anchorIndex),
+                                                                isShift = isShift,
+                                                                isCtrlOrCmd = isCtrlOrCmd,
+                                                            )
+                                                        selectedFiles = result.selected
+                                                        anchorIndex = result.anchorIndex
+                                                    },
+                                        ) {
                                             Row(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             ) {
-                                                val country = item.country
-                                                if (!country.isNullOrBlank()) {
-                                                    Text(
-                                                        text = country,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = MaterialTheme.colorScheme.primary,
-                                                    )
-                                                    Text(
-                                                        text = "•",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.outlineVariant,
-                                                    )
-                                                }
-                                                Text(
-                                                    text = item.rawFileName,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f, fill = false),
+                                                Checkbox(
+                                                    checked = isSelected,
+                                                    onCheckedChange = null,
                                                 )
+                                                Spacer(modifier = Modifier.width(10.dp))
+
+                                                item.category?.let { cat ->
+                                                    Surface(
+                                                        shape = RoundedCornerShape(4.dp),
+                                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                                        modifier = Modifier.padding(end = 10.dp),
+                                                    ) {
+                                                        Text(
+                                                            text = cat.uppercase(),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        )
+                                                    }
+                                                }
+
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = item.title,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    ) {
+                                                        val country = item.country
+                                                        if (!country.isNullOrBlank()) {
+                                                            Text(
+                                                                text = country,
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                fontWeight = FontWeight.Medium,
+                                                                color = MaterialTheme.colorScheme.primary,
+                                                            )
+                                                            Text(
+                                                                text = "•",
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.outlineVariant,
+                                                            )
+                                                        }
+                                                        Text(
+                                                            text = item.rawFileName,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f, fill = false),
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
-                    }
 
-                    // Optional Custom JS Script Selector
-                    if (customScripts.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "Importer Script:",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Box {
-                                val activeScript = customScripts.find { it.id == selectedScriptId }
-                                val scriptLabel = activeScript?.name ?: "Auto-detect / Built-in"
-                                OutlinedButton(
-                                    onClick = { scriptDropdownExpanded = true },
-                                    shape = RoundedCornerShape(6.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(30.dp),
+                            // Optional Custom JS Script Selector
+                            if (customScripts.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Text(scriptLabel, style = MaterialTheme.typography.labelSmall)
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(
-                                        imageVector = Icons.Outlined.ArrowDropDown,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
+                                    Text(
+                                        text = "Importer Script:",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                }
-                                DropdownMenu(
-                                    expanded = scriptDropdownExpanded,
-                                    onDismissRequest = { scriptDropdownExpanded = false },
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("Auto-detect / Built-in") },
-                                        onClick = {
-                                            selectedScriptId = null
-                                            scriptDropdownExpanded = false
-                                        },
-                                    )
-                                    customScripts.forEach { script ->
-                                        DropdownMenuItem(
-                                            text = { Text(script.name) },
-                                            onClick = {
-                                                selectedScriptId = script.id
-                                                scriptDropdownExpanded = false
-                                            },
-                                        )
+                                    Box {
+                                        val activeScript = customScripts.find { it.id == selectedScriptId }
+                                        val scriptLabel = activeScript?.name ?: "Auto-detect / Built-in"
+                                        OutlinedButton(
+                                            onClick = { scriptDropdownExpanded = true },
+                                            shape = RoundedCornerShape(6.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.height(30.dp),
+                                        ) {
+                                            Text(scriptLabel, style = MaterialTheme.typography.labelSmall)
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Icon(
+                                                imageVector = Icons.Outlined.ArrowDropDown,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = scriptDropdownExpanded,
+                                            onDismissRequest = { scriptDropdownExpanded = false },
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Auto-detect / Built-in") },
+                                                onClick = {
+                                                    selectedScriptId = null
+                                                    scriptDropdownExpanded = false
+                                                },
+                                            )
+                                            customScripts.forEach { script ->
+                                                DropdownMenuItem(
+                                                    text = { Text(script.name) },
+                                                    onClick = {
+                                                        selectedScriptId = script.id
+                                                        scriptDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                // Bottom Action Buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text("Cancel", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            val orderedSelection = fileItems.map { it.rawFileName }.filter { it in selectedFiles }
+                            onFileSelected(orderedSelection, selectedScriptId)
+                        },
+                        enabled = selectedFiles.isNotEmpty(),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.FileDownload,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (selectedFiles.isEmpty()) "Import" else "Import (${selectedFiles.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val orderedSelection = fileItems.map { it.rawFileName }.filter { it in selectedFiles }
-                    onFileSelected(orderedSelection, selectedScriptId)
-                },
-                enabled = selectedFiles.isNotEmpty(),
-                shape = RoundedCornerShape(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.FileDownload,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (selectedFiles.isEmpty()) "Import" else "Import (${selectedFiles.size})",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        },
-        dismissButton = {
-            OutlinedButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(8.dp),
-            ) {
-                Text("Cancel", style = MaterialTheme.typography.labelMedium)
-            }
-        },
-    )
+        }
+    }
 }
 
 private fun isAwtShiftDown(event: java.awt.event.InputEvent): Boolean =
@@ -666,6 +792,86 @@ private fun Modifier.onSelectionClick(onClick: (Boolean, Boolean) -> Unit): Modi
                 val isShift = isShiftActive(downModifiers, upModifiers, downNative, upNative, windowInfo)
                 val isCtrlOrCmd = isCtrlOrCmdActive(downModifiers, upModifiers, downNative, upNative, windowInfo)
                 currentOnClick(isShift, isCtrlOrCmd)
+            }
+        }
+    }
+}
+
+/**
+ * Renders an interactive sidebar navigation item for selecting categories or format filters.
+ *
+ * @param label Category or format filter name.
+ * @param count Number of matching data files.
+ * @param isSelected Whether this filter item is currently active.
+ * @param onClick Callback triggered when the filter item is clicked.
+ * @param modifier Optional Compose modifier.
+ */
+@Composable
+private fun SidebarFilterItem(
+    label: String,
+    count: Int,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val backgroundColor =
+        if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            Color.Transparent
+        }
+    val contentColor =
+        if (isSelected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = backgroundColor,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color =
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                    },
+            ) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color =
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                )
             }
         }
     }

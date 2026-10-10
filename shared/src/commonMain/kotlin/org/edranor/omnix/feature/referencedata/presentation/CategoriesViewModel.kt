@@ -100,6 +100,7 @@ class CategoriesViewModel(
             val reapplySchema: Boolean = false,
             val inventorySchemaDefinition: String? = null,
             val displayName: String? = null,
+            val closeOnSave: Boolean = true,
         ) : Intent
 
         /** Triggers schema reapplication for all items within a category. */
@@ -161,6 +162,7 @@ class CategoriesViewModel(
                     intent.reapplySchema,
                     intent.inventorySchemaDefinition,
                     intent.displayName,
+                    intent.closeOnSave,
                 )
             is Intent.TriggerReapplySchema -> triggerReapplySchema(intent.categoryId)
         }
@@ -292,9 +294,11 @@ class CategoriesViewModel(
         reapplySchema: Boolean = false,
         inventorySchemaDefinition: String? = null,
         displayName: String? = null,
+        closeOnSave: Boolean = true,
     ) {
         viewModelScope.launch {
             try {
+                var updatedCategory: CategoryModel? = null
                 withContext(defaultDispatcher) {
                     if (_state.value.isAddingCategory) {
                         repository.addCategory(
@@ -304,6 +308,9 @@ class CategoriesViewModel(
                             defaultCatalogId = defaultCatalogId,
                             displayName = displayName,
                         )
+                        if (!closeOnSave) {
+                            updatedCategory = repository.getCategoryByCodeOrName(code) ?: repository.getCategoryByCodeOrName(name)
+                        }
                     } else {
                         _state.value.editingCategory?.let { category ->
                             repository.updateCategory(
@@ -318,11 +325,17 @@ class CategoriesViewModel(
                             if (reapplySchema) {
                                 triggerReapplySchema(category.id)
                             }
+                            updatedCategory = repository.getCategoryById(category.id)
                         }
                     }
                 }
-                updateState(Action.SetAddingCategory(false))
-                updateState(Action.SetEditingCategory(null))
+                if (closeOnSave) {
+                    updateState(Action.SetAddingCategory(false))
+                    updateState(Action.SetEditingCategory(null))
+                } else if (updatedCategory != null) {
+                    updateState(Action.SetAddingCategory(false))
+                    updateState(Action.SetEditingCategory(updatedCategory))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

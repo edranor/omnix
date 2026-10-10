@@ -122,17 +122,71 @@ sealed class AppDestination {
             get() = returnDestination != null
     }
 
-    /** Destination for the global reference data management screen. */
-    data object ReferenceData : AppDestination()
+    /**
+     * Destination for the global reference data management screen.
+     *
+     * @property returnDestination Optional destination to navigate back to upon returning from reference data.
+     */
+    open class ReferenceData(
+        open val returnDestination: AppDestination? = null,
+    ) : AppDestination() {
+        companion object : ReferenceData(null)
 
-    /** Destination for global application settings. */
-    data object Settings : AppDestination()
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is ReferenceData) return false
+            return returnDestination == other.returnDestination
+        }
+
+        override fun hashCode(): Int = returnDestination?.hashCode() ?: 0
+
+        override fun toString(): String = "ReferenceData(returnDestination=$returnDestination)"
+    }
+
+    /**
+     * Destination for global application settings.
+     *
+     * @property returnDestination Optional destination to navigate back to upon returning from settings.
+     */
+    open class Settings(
+        open val returnDestination: AppDestination? = null,
+    ) : AppDestination() {
+        companion object : Settings(null)
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Settings) return false
+            return returnDestination == other.returnDestination
+        }
+
+        override fun hashCode(): Int = returnDestination?.hashCode() ?: 0
+
+        override fun toString(): String = "Settings(returnDestination=$returnDestination)"
+    }
 
     /** Destination for the custom transformation rules management screen. */
     data object TransformationRules : AppDestination()
 
-    /** Destination for category grading scale defaults. */
-    data object DefaultGrading : AppDestination()
+    /**
+     * Destination for category grading scale defaults.
+     *
+     * @property returnDestination Optional destination to navigate back to upon returning from default grading.
+     */
+    open class DefaultGrading(
+        open val returnDestination: AppDestination? = null,
+    ) : AppDestination() {
+        companion object : DefaultGrading(null)
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is DefaultGrading) return false
+            return returnDestination == other.returnDestination
+        }
+
+        override fun hashCode(): Int = returnDestination?.hashCode() ?: 0
+
+        override fun toString(): String = "DefaultGrading(returnDestination=$returnDestination)"
+    }
 
     /** Destination for layout blueprint import and export screen. */
     data object BlueprintManager : AppDestination()
@@ -173,18 +227,44 @@ sealed class AppDestination {
      * Destination for templated reports and static website creator.
      *
      * @property initialCategoryId Optional initial category ID to filter by.
+     * @property returnDestination Optional destination to navigate back to upon closing or returning from reports.
      */
-    data class Reports(val initialCategoryId: String? = null) : AppDestination()
+    data class Reports(
+        val initialCategoryId: String? = null,
+        val returnDestination: AppDestination? = null,
+    ) : AppDestination()
 
-    /** Destination for the page sets list screen. */
-    data object PageSets : AppDestination()
+    /**
+     * Destination for the page sets list screen.
+     *
+     * @property returnDestination Optional destination to navigate back to upon returning from page sets.
+     */
+    open class PageSets(
+        open val returnDestination: AppDestination? = null,
+    ) : AppDestination() {
+        companion object : PageSets(null)
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is PageSets) return false
+            return returnDestination == other.returnDestination
+        }
+
+        override fun hashCode(): Int = returnDestination?.hashCode() ?: 0
+
+        override fun toString(): String = "PageSets(returnDestination=$returnDestination)"
+    }
 
     /**
      * Destination for editing a specific page set.
      *
      * @property pageSetId Unique identifier of the page set being edited.
+     * @property returnDestination Optional destination to navigate back to upon returning from page set editor.
      */
-    data class PageSetEditor(val pageSetId: String) : AppDestination()
+    data class PageSetEditor(
+        val pageSetId: String,
+        val returnDestination: AppDestination? = null,
+    ) : AppDestination()
 
     /**
      * Destination for editing a specific printable page within a page set.

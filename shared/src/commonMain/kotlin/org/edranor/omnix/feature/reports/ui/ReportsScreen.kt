@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
@@ -64,11 +65,11 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -126,6 +127,8 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun ReportsScreen(
     onBack: () -> Unit,
+    onOpenDrawer: (() -> Unit)? = null,
+    backLabel: String = "Back",
     initialCategoryId: String? = null,
     onExportRequested: ((content: String, defaultFileName: String) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -154,15 +157,24 @@ fun ReportsScreen(
             TopAppBar(
                 title = { Text("Reports") },
                 navigationIcon = {
-                    ReportTooltipIconButton(
-                        tooltip = "Back",
-                        onClick = onBack,
-                    ) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                    if (onOpenDrawer != null) {
+                        ReportTooltipIconButton(
+                            tooltip = "Main Menu",
+                            onClick = onOpenDrawer,
+                        ) {
+                            Icon(Icons.Outlined.Menu, contentDescription = "Main Menu")
+                        }
+                    } else {
+                        ReportTooltipIconButton(
+                            tooltip = backLabel,
+                            onClick = onBack,
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = backLabel)
+                        }
                     }
                 },
                 actions = {
-                    Button(
+                    FilledTonalButton(
                         onClick = { viewModel.startCreateReport() },
                         modifier = Modifier.padding(end = 12.dp),
                     ) {
@@ -218,6 +230,38 @@ fun ReportsScreen(
                             .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    NavigationDrawerItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = backLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        selected = false,
+                        onClick = onBack,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.height(44.dp),
+                        colors =
+                            NavigationDrawerItemDefaults.colors(
+                                unselectedContainerColor = Color.Transparent,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
                     val relevantReports =
                         remember(state.allReports, state.selectedCategoryId) {
                             if (state.selectedCategoryId == null) {
@@ -229,7 +273,7 @@ fun ReportsScreen(
                             }
                         }
 
-                    val allSelected = state.selectedReportType == null
+                    val allSelected = state.selectedReportType == null && !state.showOnlyFavorites
                     NavigationDrawerItem(
                         icon = {
                             Icon(
@@ -261,6 +305,55 @@ fun ReportsScreen(
                         },
                         selected = allSelected,
                         onClick = { viewModel.selectReportType(null) },
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.height(44.dp),
+                        colors =
+                            NavigationDrawerItemDefaults.colors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                unselectedContainerColor = Color.Transparent,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                    )
+
+                    val favoritesSelected = state.showOnlyFavorites
+                    val favoriteCount =
+                        remember(relevantReports) {
+                            relevantReports.count { it.isFavorite }
+                        }
+                    NavigationDrawerItem(
+                        icon = {
+                            Icon(
+                                imageVector = if (favoritesSelected) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "Favorites",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (favoritesSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        badge = {
+                            Text(
+                                text = favoriteCount.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color =
+                                    if (favoritesSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                            )
+                        },
+                        selected = favoritesSelected,
+                        onClick = { viewModel.selectFavoritesOnly(true) },
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.height(44.dp),
                         colors =
@@ -534,7 +627,7 @@ fun ReportsScreen(
                     }
                 } else {
                     val groupedReports =
-                        remember(state.filteredReports) {
+                        remember(state.filteredReports, state.selectedReportType, state.showOnlyFavorites) {
                             val handledTypes = ReportType.entries.toSet()
                             val knownGroups =
                                 ReportType.entries.mapNotNull { type ->
@@ -542,10 +635,19 @@ fun ReportsScreen(
                                     if (inGroup.isNotEmpty()) type.displayName to inGroup else null
                                 }
                             val otherReports = state.filteredReports.filter { it.reportType !in handledTypes }
-                            if (otherReports.isNotEmpty()) {
-                                knownGroups + ("Other" to otherReports)
+                            val baseGroups =
+                                if (otherReports.isNotEmpty()) {
+                                    knownGroups + ("Other" to otherReports)
+                                } else {
+                                    knownGroups
+                                }
+
+                            val isShowingAllReports = state.selectedReportType == null && !state.showOnlyFavorites
+                            val favoriteReports = state.filteredReports.filter { it.isFavorite }
+                            if (isShowingAllReports && favoriteReports.isNotEmpty()) {
+                                listOf("Favorites" to favoriteReports) + baseGroups
                             } else {
-                                knownGroups
+                                baseGroups
                             }
                         }
 
@@ -561,7 +663,7 @@ fun ReportsScreen(
                                     count = reportsInGroup.size,
                                 )
                             }
-                            items(reportsInGroup, key = { it.id }) { report ->
+                            items(reportsInGroup, key = { "${groupName}_${it.id}" }) { report ->
                                 ReportCard(
                                     report = report,
                                     isRunning = state.isRunningReport && state.runningReportName == report.name,
@@ -882,7 +984,7 @@ fun ReportCard(
                             Icon(
                                 Icons.Outlined.Delete,
                                 contentDescription = "Delete Report",
-                                tint = MaterialTheme.colorScheme.error,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp),
                             )
                         }

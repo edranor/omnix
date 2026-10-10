@@ -568,6 +568,61 @@ class SetSelectorChipTest {
     }
 
     @Test
+    fun testSetPickerDialog_sidebarSectionNavigationAndFooterCount() {
+        val sec1 =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec-1",
+                categoryId = "cat-1",
+                name = "George VI",
+            )
+        val sec2 =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec-2",
+                categoryId = "cat-1",
+                name = "Elizabeth II",
+            )
+
+        val set1 = sampleSet1.copy(id = "s1", name = "1937 Coronation", sectionId = "sec-1")
+        val set2 = sampleSet2.copy(id = "s2", name = "1953 Coronation", sectionId = "sec-2")
+        val set3 = sampleSet2.copy(id = "s3", name = "1953 Wildings", sectionId = "sec-2")
+
+        composeTestRule.setContent {
+            SetPickerDialog(
+                collectibleSets = listOf(set1, set2, set3),
+                selectedSetId = null,
+                availableSections = listOf(sec1, sec2),
+                onSelectSet = {},
+                onDismissRequest = {},
+            )
+        }
+
+        // Sidebar headers and items
+        composeTestRule.onNodeWithText("SECTIONS").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All Sections").assertIsDisplayed()
+        composeTestRule.onNodeWithText("George VI").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Elizabeth II").assertIsDisplayed()
+
+        // Footer count
+        composeTestRule.onNodeWithText("Showing 3 of 3 sets").assertIsDisplayed()
+
+        // Filter to Elizabeth II in sidebar
+        composeTestRule.onNodeWithText("Elizabeth II").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Showing 2 of 3 sets").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1953 Coronation").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1953 Wildings").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1937 Coronation").assertDoesNotExist()
+
+        // Click All Sections to reset filter
+        composeTestRule.onNodeWithText("All Sections").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Showing 3 of 3 sets").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1937 Coronation").assertIsDisplayed()
+    }
+
+    @Test
     fun testSetSelectorChip_whenSetSelectedAndOnSelectSetProvided_allSetsClearsBothSetAndSearchQuery() {
         val kgviArmsSet =
             CollectibleSetModel(

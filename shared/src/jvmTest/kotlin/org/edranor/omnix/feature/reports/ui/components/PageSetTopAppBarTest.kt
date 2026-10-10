@@ -67,4 +67,23 @@ class PageSetTopAppBarTest {
         composeTestRule.waitForIdle()
         assertTrue(createPageSetClicked)
     }
+
+    @Test
+    fun testPageSetTopAppBar_rendersHamburgerMenu_whenOnOpenDrawerProvided() {
+        var drawerOpened = false
+
+        composeTestRule.setContent {
+            PageSetTopAppBar(
+                onManageTemplates = {},
+                onCreatePageSet = {},
+                onBack = {},
+                onOpenDrawer = { drawerOpened = true },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Main Menu").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Main Menu").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(drawerOpened)
+    }
 }

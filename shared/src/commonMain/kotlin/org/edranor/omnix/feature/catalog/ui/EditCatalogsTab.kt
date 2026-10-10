@@ -15,35 +15,59 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-@file:Suppress("ktlint:standard:max-line-length")
-
 package org.edranor.omnix.feature.catalog.ui
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.*
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.TooltipIconButton
 
+/**
+ * A tab content composable that allows managing the catalog references for an item.
+ */
 @Composable
 fun EditCatalogsTab(
-    catalogsList: MutableList<org.edranor.omnix.feature.catalog.domain.CatalogReference>,
+    catalogsList: MutableList<CatalogReference>,
     publishers: List<PublisherModel>,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var selectedPublisher: PublisherModel? by remember { mutableStateOf(null) }
     var newCatalogCode by remember { mutableStateOf("") }
-    var catalogToDelete by remember { mutableStateOf<org.edranor.omnix.feature.catalog.domain.CatalogReference?>(null) }
+    var catalogToDelete by remember { mutableStateOf<CatalogReference?>(null) }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
@@ -55,48 +79,43 @@ fun EditCatalogsTab(
         val availablePublishers = publishers.filter { pub -> !catalogsList.any { it.code == pub.id } }
         Row(
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Bottom,
         ) {
-            Box {
-                OutlinedButton(
-                    onClick = { expanded = true },
-                    enabled = availablePublishers.isNotEmpty(),
-                ) {
-                    val displayedName = availablePublishers.find { it.id == selectedPublisher?.id }?.name
-                    Text(displayedName ?: if (availablePublishers.isNotEmpty()) "Select Publisher" else "No more publishers")
-                }
-                DropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false },
-                ) {
-                    availablePublishers.forEach { publisher ->
-                        DropdownMenuItem(
-                            text = { Text(publisher.name) },
-                            onClick = {
-                                selectedPublisher = publisher
-                                expanded = false
-                            },
-                        )
-                    }
+            val displayedName = availablePublishers.find { it.id == selectedPublisher?.id }?.name ?: ""
+            DesktopDropdownField(
+                label = "Publisher",
+                value = displayedName,
+                placeholder = if (availablePublishers.isNotEmpty()) "Select Publisher" else "No more publishers",
+                expanded = expanded,
+                onExpandedChange = { if (availablePublishers.isNotEmpty()) expanded = it },
+                modifier = Modifier.width(220.dp),
+            ) {
+                availablePublishers.forEach { publisher ->
+                    DropdownMenuItem(
+                        text = { Text(publisher.name) },
+                        onClick = {
+                            selectedPublisher = publisher
+                            expanded = false
+                        },
+                    )
                 }
             }
 
-            OutlinedTextField(
+            DesktopFormField(
+                label = "Catalog Ref",
                 value = newCatalogCode,
                 onValueChange = { newCatalogCode = it },
-                label = { Text("Catalog Ref") },
-                modifier = Modifier.width(250.dp),
+                modifier = Modifier.width(220.dp),
                 singleLine = true,
             )
 
-            Button(
+            FilledTonalButton(
                 onClick = {
                     val pub = selectedPublisher
                     if (pub != null && newCatalogCode.isNotBlank()) {
-                        // Avoid duplicates
                         if (!catalogsList.any { it.code == pub.id }) {
                             catalogsList.add(
-                                org.edranor.omnix.feature.catalog.domain.CatalogReference(
+                                CatalogReference(
                                     code = pub.id,
                                     name = pub.name,
                                     value = newCatalogCode,
@@ -108,7 +127,15 @@ fun EditCatalogsTab(
                     }
                 },
                 enabled = selectedPublisher != null && newCatalogCode.isNotBlank(),
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
                 Text("Add")
             }
         }
@@ -119,8 +146,8 @@ fun EditCatalogsTab(
         if (catalogsList.isEmpty()) {
             Text("No catalog references found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 320.dp),
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 320.dp),
                 verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                 horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
             ) {
@@ -131,17 +158,25 @@ fun EditCatalogsTab(
                         horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OutlinedTextField(
+                        DesktopFormField(
+                            label = catalog.name,
                             value = catalog.value,
                             onValueChange = { newValue ->
                                 catalogsList[index] = catalog.copy(value = newValue)
                             },
-                            label = { Text(catalog.name) },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
                             trailingIcon = {
-                                IconButton(onClick = { catalogToDelete = catalog }) {
-                                    Icon(androidx.compose.material.icons.Icons.Outlined.Delete, contentDescription = "Remove")
+                                TooltipIconButton(
+                                    text = "Remove",
+                                    onClick = { catalogToDelete = catalog },
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Delete,
+                                        contentDescription = "Remove",
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
                                 }
                             },
                         )
@@ -151,23 +186,23 @@ fun EditCatalogsTab(
         }
 
         if (catalogToDelete != null) {
-            androidx.compose.material3.AlertDialog(
+            AlertDialog(
                 onDismissRequest = { catalogToDelete = null },
                 title = { Text("Delete Catalog Reference") },
                 text = { Text("Are you sure you want to remove this catalog reference? This will take effect when you save the item.") },
                 confirmButton = {
-                    androidx.compose.material3.TextButton(onClick = {
+                    TextButton(onClick = {
                         val index = catalogsList.indexOf(catalogToDelete)
                         if (index >= 0) {
                             catalogsList.removeAt(index)
                         }
                         catalogToDelete = null
                     }) {
-                        Text("Delete")
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
                     }
                 },
                 dismissButton = {
-                    androidx.compose.material3.TextButton(onClick = { catalogToDelete = null }) {
+                    TextButton(onClick = { catalogToDelete = null }) {
                         Text("Cancel")
                     }
                 },

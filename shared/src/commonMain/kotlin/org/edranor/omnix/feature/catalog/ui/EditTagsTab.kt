@@ -15,36 +15,67 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-@file:Suppress("ktlint:standard:max-line-length")
-
 package org.edranor.omnix.feature.catalog.ui
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.runtime.*
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.FieldDataType
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
 
+/**
+ * A tab content composable that allows managing the tags for an item.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditTagsTab(
-    detailsList: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, String>>,
+    detailsList: SnapshotStateList<Pair<String, String>>,
     autocompleteValues: Map<String, List<String>>,
-    validationRules: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
-    onUpdateSchema: ((List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) -> Unit)? = null,
+    validationRules: List<FieldDefinition>,
+    onUpdateSchema: ((List<FieldDefinition>) -> Unit)? = null,
 ) {
     val tagFields =
         remember(validationRules) {
             val fields =
                 validationRules.filter {
-                    it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS && !it.ignored
+                    it.type == FieldDataType.TAGS && !it.ignored
                 }.map { it.name }
             if (fields.isEmpty()) listOf("Themes") else fields
         }
@@ -75,21 +106,21 @@ fun EditTagsTab(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
             ) {
-                Text("Editing Field:")
-                Box {
-                    OutlinedButton(onClick = { expanded = true }) {
-                        Text(selectedField)
-                    }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        tagFields.forEach { field ->
-                            DropdownMenuItem(
-                                text = { Text(field) },
-                                onClick = {
-                                    selectedField = field
-                                    expanded = false
-                                },
-                            )
-                        }
+                DesktopDropdownField(
+                    label = "Editing Field",
+                    value = selectedField,
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                    modifier = Modifier.width(240.dp),
+                ) {
+                    tagFields.forEach { field ->
+                        DropdownMenuItem(
+                            text = { Text(field) },
+                            onClick = {
+                                selectedField = field
+                                expanded = false
+                            },
+                        )
                     }
                 }
             }
@@ -98,9 +129,10 @@ fun EditTagsTab(
         if (assignedTags.isNotEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                shape = RoundedCornerShape(10.dp),
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
@@ -110,7 +142,7 @@ fun EditTagsTab(
                         text = "ASSIGNED TAGS (Click to remove)",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
-                        letterSpacing = androidx.compose.ui.unit.TextUnit(1.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
                     )
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -118,7 +150,7 @@ fun EditTagsTab(
                         verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                     ) {
                         assignedTags.forEach { tag ->
-                            androidx.compose.material3.FilterChip(
+                            FilterChip(
                                 selected = true,
                                 onClick = { updateTags(assignedTags - tag) },
                                 label = { Text(tag) },
@@ -132,9 +164,10 @@ fun EditTagsTab(
         if (availableTags.isNotEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                shape = MaterialTheme.shapes.medium,
+                shape = RoundedCornerShape(10.dp),
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
@@ -144,7 +177,7 @@ fun EditTagsTab(
                         text = "UNASSIGNED TAGS (Click to add)",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = androidx.compose.ui.unit.TextUnit(1.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
                     )
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -152,7 +185,7 @@ fun EditTagsTab(
                         verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                     ) {
                         availableTags.forEach { tag ->
-                            androidx.compose.material3.FilterChip(
+                            FilterChip(
                                 selected = false,
                                 onClick = { updateTags(assignedTags + tag) },
                                 label = { Text(tag) },
@@ -166,17 +199,17 @@ fun EditTagsTab(
         var newTag by remember { mutableStateOf("") }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
         ) {
-            OutlinedTextField(
+            DesktopFormField(
+                label = "Create New Tag",
                 value = newTag,
                 onValueChange = { newTag = it },
-                label = { Text("Create New Tag") },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
             )
-            Button(
+            FilledTonalButton(
                 onClick = {
                     if (newTag.isNotBlank() && newTag !in assignedTags) {
                         updateTags(assignedTags + newTag.trim())
@@ -184,13 +217,17 @@ fun EditTagsTab(
                     }
                 },
                 enabled = newTag.isNotBlank(),
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
                 Text("Add")
             }
         }
     }
 }
-
-/**
- * A tab content composable that allows managing the catalog references for an item.
- */

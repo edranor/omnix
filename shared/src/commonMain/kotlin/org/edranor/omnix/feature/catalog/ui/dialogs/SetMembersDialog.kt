@@ -45,9 +45,9 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +80,7 @@ import org.edranor.omnix.feature.catalog.domain.SetCompletenessEvaluator
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
 import org.edranor.omnix.feature.catalog.ui.CatalogLightbox
 import org.edranor.omnix.feature.catalog.ui.formatPrice
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Dialog displaying all member items belonging to a collectible set.
@@ -219,7 +220,7 @@ internal fun SetMembersDialog(
                         text = "Member Reference Items (${items.size})",
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    TextButton(onClick = onOpenAddItems) {
+                    FilledTonalButton(onClick = onOpenAddItems) {
                         Icon(
                             Icons.Outlined.Add,
                             contentDescription = null,
@@ -250,7 +251,7 @@ internal fun SetMembersDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Spacer(Modifier.height(8.dp))
-                                Button(onClick = onOpenAddItems) {
+                                FilledTonalButton(onClick = onOpenAddItems) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Add Items")
@@ -342,7 +343,10 @@ internal fun SetMembersDialog(
                                     }
                                 }
 
-                                IconButton(onClick = { onRemoveItem(item.referenceItemId) }) {
+                                TooltipIconButton(
+                                    text = "Remove item from set",
+                                    onClick = { onRemoveItem(item.referenceItemId) },
+                                ) {
                                     Icon(
                                         Icons.Default.Delete,
                                         contentDescription = "Remove item from set",

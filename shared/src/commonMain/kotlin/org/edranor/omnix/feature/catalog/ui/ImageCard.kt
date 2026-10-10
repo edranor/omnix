@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.utils.decodeImageBitmap
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Card component for displaying and managing an individual image in a gallery.
@@ -150,7 +151,11 @@ fun ImageCard(
                 CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentEnforcement provides false) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (onMoveLeft != null) {
-                            IconButton(onClick = onMoveLeft, modifier = Modifier.size(28.dp).align(Alignment.CenterStart)) {
+                            TooltipIconButton(
+                                text = "Move Left",
+                                onClick = onMoveLeft,
+                                modifier = Modifier.size(28.dp).align(Alignment.CenterStart),
+                            ) {
                                 Icon(
                                     Icons.AutoMirrored.Outlined.ArrowBack,
                                     contentDescription = "Move Left",
@@ -252,7 +257,11 @@ fun ImageCard(
                                     }
                                 }
                             }
-                            IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                            TooltipIconButton(
+                                text = "Delete",
+                                onClick = onDelete,
+                                modifier = Modifier.size(28.dp),
+                            ) {
                                 Icon(
                                     imageVector = androidx.compose.material.icons.Icons.Outlined.Delete,
                                     contentDescription = "Delete",
@@ -262,7 +271,11 @@ fun ImageCard(
                         }
 
                         if (onMoveRight != null) {
-                            IconButton(onClick = onMoveRight, modifier = Modifier.size(28.dp).align(Alignment.CenterEnd)) {
+                            TooltipIconButton(
+                                text = "Move Right",
+                                onClick = onMoveRight,
+                                modifier = Modifier.size(28.dp).align(Alignment.CenterEnd),
+                            ) {
                                 Icon(
                                     Icons.AutoMirrored.Outlined.ArrowForward,
                                     contentDescription = "Move Right",

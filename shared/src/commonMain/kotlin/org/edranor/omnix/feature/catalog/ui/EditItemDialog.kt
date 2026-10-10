@@ -15,13 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-@file:Suppress("ktlint:standard:max-line-length")
-
 package org.edranor.omnix.feature.catalog.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AltRoute
@@ -31,10 +41,29 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,6 +74,7 @@ import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 private val EDIT_ITEM_TABS = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
 
@@ -380,69 +410,79 @@ fun EditItemDialog(
             ),
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(1f),
-            shape = androidx.compose.ui.graphics.RectangleShape,
-            color = MaterialTheme.colorScheme.background,
+            modifier =
+                Modifier
+                    .fillMaxWidth(0.92f)
+                    .fillMaxHeight(0.92f)
+                    .padding(16.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                val colorScheme = MaterialTheme.colorScheme
-                val headerGradientColors =
-                    remember(colorScheme.primaryContainer, colorScheme.surfaceVariant) {
-                        listOf(colorScheme.primaryContainer, colorScheme.surfaceVariant)
-                    }
                 // Header
                 Row(
                     modifier =
-                        Modifier.fillMaxWidth().height(64.dp).background(
-                            androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                colors = headerGradientColors,
-                            ),
-                        ).padding(horizontal = Dimens.paddingLarge),
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        "Edit Item",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TooltipBox(
-                            positionProvider =
-                                TooltipDefaults.rememberTooltipPositionProvider(
-                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                ),
-                            tooltip = { PlainTooltip { Text("Detail Layout Settings") } },
-                            state = rememberTooltipState(),
-                        ) {
-                            androidx.compose.material3.IconButton(onClick = { isSchemaEditMode = !isSchemaEditMode }) {
-                                androidx.compose.material3.Icon(
-                                    androidx.compose.material.icons.Icons.Outlined.DisplaySettings,
-                                    contentDescription = "Detail Layout Settings",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Edit Item",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        val subtitle =
+                            listOfNotNull(
+                                item.title.takeIf { it.isNotBlank() },
+                                item.catalogCode ?: item.defaultCatalogFullName,
+                                item.categoryName,
+                            ).filter { it.isNotBlank() }.joinToString(" • ")
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        TooltipBox(
-                            positionProvider =
-                                TooltipDefaults.rememberTooltipPositionProvider(
-                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                ),
-                            tooltip = { PlainTooltip { Text("Close") } },
-                            state = rememberTooltipState(),
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TooltipIconButton(
+                            text = "Detail Layout Settings",
+                            onClick = { isSchemaEditMode = !isSchemaEditMode },
                         ) {
-                            androidx.compose.material3.IconButton(onClick = attemptClose) {
-                                androidx.compose.material3.Icon(
-                                    androidx.compose.material.icons.Icons.Outlined.Close,
-                                    contentDescription = "Close",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Outlined.DisplaySettings,
+                                contentDescription = "Detail Layout Settings",
+                                tint =
+                                    if (isSchemaEditMode) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                            )
+                        }
+                        TooltipIconButton(
+                            text = "Close",
+                            onClick = attemptClose,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Close",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     Row(modifier = Modifier.fillMaxSize()) {
@@ -523,13 +563,14 @@ fun EditItemDialog(
                                                 onTabChanged?.invoke(tabs[index])
                                             }
                                         },
+                                        shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                             }
                         }
 
-                        VerticalDivider()
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                         Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(Dimens.paddingLarge)) {
                             when (selectedTabIndex) {
@@ -679,19 +720,25 @@ fun EditItemDialog(
                 }
 
                 // Footer
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
+                        modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
-                            TextButton(onClick = attemptClose, enabled = !isSchemaEditMode) { Text("Cancel") }
+                            OutlinedButton(
+                                onClick = attemptClose,
+                                enabled = !isSchemaEditMode,
+                                shape = RoundedCornerShape(8.dp),
+                            ) {
+                                Text("Cancel")
+                            }
                             Button(
                                 onClick = {
                                     val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
@@ -736,7 +783,14 @@ fun EditItemDialog(
                                     )
                                 },
                                 enabled = isFormValid && !isSchemaEditMode,
+                                shape = RoundedCornerShape(8.dp),
                             ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Save,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text("Save")
                             }
                         }

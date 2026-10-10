@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.inventory.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,12 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,13 +42,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
 import kotlin.math.roundToInt
 
 /**
  * Renders financial acquisition details including currency selector, purchase price,
  * additional costs, market valuation, gain/loss badge, and vendor.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InventoryFinancialsSection(
     selectedStatus: InventoryStatus,
@@ -93,48 +90,36 @@ fun InventoryFinancialsSection(
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
             verticalAlignment = Alignment.Top,
         ) {
-            ExposedDropdownMenuBox(
+            DesktopDropdownField(
+                label = "Currency",
+                value = currency,
                 expanded = currencyExpanded,
-                onExpandedChange = { currencyExpanded = !currencyExpanded },
+                onExpandedChange = { currencyExpanded = it },
                 modifier = Modifier.weight(1f),
             ) {
-                OutlinedTextField(
-                    value = currency,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Currency") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = currencyExpanded) },
-                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                )
-                ExposedDropdownMenu(
-                    expanded = currencyExpanded,
-                    onDismissRequest = { currencyExpanded = false },
-                ) {
-                    currencies.forEach { currCode ->
-                        DropdownMenuItem(
-                            text = { Text(currCode) },
-                            onClick = {
-                                onCurrencyChange(currCode)
-                                currencyExpanded = false
-                            },
-                        )
-                    }
+                currencies.forEach { currCode ->
+                    DropdownMenuItem(
+                        text = { Text(currCode) },
+                        onClick = {
+                            onCurrencyChange(currCode)
+                            currencyExpanded = false
+                        },
+                    )
                 }
             }
 
-            OutlinedTextField(
+            DesktopFormField(
+                label = if (selectedStatus == InventoryStatus.WANTED) "Max Price" else "Purchase Price",
                 value = purchasePriceStr,
                 onValueChange = onPurchasePriceChange,
-                label = { Text(if (selectedStatus == InventoryStatus.WANTED) "Max Price" else "Purchase Price") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1.2f),
             )
 
-            OutlinedTextField(
+            DesktopFormField(
+                label = "Additional Costs",
                 value = costAdditionalStr,
                 onValueChange = onCostAdditionalChange,
-                label = { Text("Additional Costs") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1.2f),
             )
@@ -145,8 +130,9 @@ fun InventoryFinancialsSection(
         if (purchaseVal != null || costAddVal > 0.0) {
             val totalCost = (purchaseVal ?: 0.0) + costAddVal
             Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -162,7 +148,7 @@ fun InventoryFinancialsSection(
                         "$currency ${((totalCost * 100).roundToInt() / 100.0)}",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -172,18 +158,18 @@ fun InventoryFinancialsSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
-            OutlinedTextField(
+            DesktopFormField(
+                label = "Original Price (Foreign)",
                 value = originalPurchasePriceStr,
                 onValueChange = onOriginalPurchasePriceChange,
-                label = { Text("Original Price (Foreign)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f),
             )
 
-            OutlinedTextField(
+            DesktopFormField(
+                label = "Original Currency",
                 value = originalCurrencyStr,
                 onValueChange = onOriginalCurrencyChange,
-                label = { Text("Original Currency") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -193,18 +179,18 @@ fun InventoryFinancialsSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
-            OutlinedTextField(
+            DesktopFormField(
+                label = "Acquisition Date (YYYY-MM-DD)",
                 value = acquisitionDateStr,
                 onValueChange = onAcquisitionDateChange,
-                label = { Text("Acquisition Date (YYYY-MM-DD)") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
 
-            OutlinedTextField(
+            DesktopFormField(
+                label = "Acquired From",
                 value = acquiredFromStr,
                 onValueChange = onAcquiredFromChange,
-                label = { Text("Acquired From") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -225,21 +211,22 @@ fun InventoryFinancialsSection(
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
+            DesktopFormField(
+                label = "Current Value",
                 value = currentValueStr,
                 onValueChange = onCurrentValueChange,
-                label = { Text("Current Value") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f),
             )
 
             if (showUnrealized) {
                 val totalCost = (purchaseVal ?: 0.0) + costAddVal
-                val unrealized = currentVal!! - totalCost
+                val unrealized = currentVal - totalCost
                 val isGain = unrealized >= 0
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                     modifier = Modifier.weight(1f),
                 ) {
                     Row(

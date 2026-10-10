@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.inventory.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopFormField
 import kotlin.math.roundToInt
 
 /**
@@ -72,7 +73,10 @@ fun InventoryDispositionSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
     ) {
-        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 4.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        )
         Text(
             if (selectedStatus == InventoryStatus.TRADED) "Trade Disposition" else "Sale Disposition",
             style = MaterialTheme.typography.titleSmall,
@@ -83,26 +87,18 @@ fun InventoryDispositionSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
-            OutlinedTextField(
+            DesktopFormField(
+                label = if (selectedStatus == InventoryStatus.TRADED) "Trade Credit / Realized Value" else "Sold Price",
                 value = soldPriceStr,
                 onValueChange = onSoldPriceChange,
-                label = {
-                    Text(
-                        if (selectedStatus == InventoryStatus.TRADED) "Trade Credit / Realized Value" else "Sold Price",
-                    )
-                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f),
             )
 
-            OutlinedTextField(
+            DesktopFormField(
+                label = if (selectedStatus == InventoryStatus.TRADED) "Trade Date (YYYY-MM-DD)" else "Sold Date (YYYY-MM-DD)",
                 value = soldDateStr,
                 onValueChange = onSoldDateChange,
-                label = {
-                    Text(
-                        if (selectedStatus == InventoryStatus.TRADED) "Trade Date (YYYY-MM-DD)" else "Sold Date (YYYY-MM-DD)",
-                    )
-                },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -115,9 +111,22 @@ fun InventoryDispositionSection(
             val totalCost = (purchaseVal ?: 0.0) + costAddVal
             val realized = soldVal - totalCost
             val isGain = realized >= 0
+            val containerColor =
+                if (isGain) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                } else {
+                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
+                }
+            val borderColor =
+                if (isGain) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                } else {
+                    MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+                }
             Surface(
-                color = if (isGain) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                color = containerColor,
                 shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, borderColor),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -144,26 +153,18 @@ fun InventoryDispositionSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
-            OutlinedTextField(
+            DesktopFormField(
+                label = if (selectedStatus == InventoryStatus.TRADED) "Trade Details / Counterparty" else "Sold To (Buyer)",
                 value = soldToStr,
                 onValueChange = onSoldToChange,
-                label = {
-                    Text(
-                        if (selectedStatus == InventoryStatus.TRADED) "Trade Details / Counterparty" else "Sold To (Buyer)",
-                    )
-                },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
 
-            OutlinedTextField(
+            DesktopFormField(
+                label = if (selectedStatus == InventoryStatus.TRADED) "Trade Notes" else "Buyer / Disposition Notes",
                 value = dispositionNotesStr,
                 onValueChange = onDispositionNotesChange,
-                label = {
-                    Text(
-                        if (selectedStatus == InventoryStatus.TRADED) "Trade Notes" else "Buyer / Disposition Notes",
-                    )
-                },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )

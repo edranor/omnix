@@ -23,20 +23,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,11 +38,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.FieldDataType
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Renders an editor component for dynamic schema-driven attributes.
@@ -58,7 +53,6 @@ import org.edranor.omnix.theme.Dimens
  * @param rule Optional field definition providing display label, type, and validation rules.
  * @param state Form state containing current values and update callbacks.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DynamicFieldEditor(
     key: String,
@@ -136,7 +130,8 @@ fun DynamicFieldEditor(
                         modifier = Modifier.weight(1f),
                     )
                 } else {
-                    OutlinedTextField(
+                    DesktopFormField(
+                        label = rule?.label ?: key,
                         value = value,
                         onValueChange = { newValue: String ->
                             if (index != -1) {
@@ -145,10 +140,8 @@ fun DynamicFieldEditor(
                                 state.detailsList.add(key to newValue)
                             }
                         },
-                        label = { Text(rule?.label ?: key) },
                         modifier = Modifier.weight(1f),
-                        enabled = !isTagsField,
-                        readOnly = isReadOnly,
+                        readOnly = isReadOnly || isTagsField,
                         trailingIcon = {
                             if (isReadOnly) {
                                 Icon(
@@ -160,26 +153,16 @@ fun DynamicFieldEditor(
                         },
                         singleLine = true,
                         isError = isError,
-                        supportingText = {
-                            if (isTagsField) {
-                                Text("Edit in Tags Tab")
-                            } else {
-                                errorMsg?.let { Text(it) }
-                            }
-                        },
-                        keyboardOptions =
-                            if (rule?.type == FieldDataType.NUMBER) {
-                                KeyboardOptions(keyboardType = KeyboardType.Number)
-                            } else {
-                                KeyboardOptions.Default
-                            },
+                        errorMessage = if (isTagsField) null else errorMsg,
+                        helperText = if (isTagsField) "Edit in Tags Tab" else null,
                     )
                 }
             }
         }
 
         if (isRemovable && !isReadOnly && index != -1) {
-            IconButton(
+            TooltipIconButton(
+                text = "Remove field",
                 onClick = { state.detailsList.removeAt(index) },
                 modifier = Modifier.size(24.dp),
             ) {
@@ -203,36 +186,29 @@ private fun BlankFieldSelector(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        OutlinedButton(
-            onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraSmall,
-        ) {
-            Text("Select Field")
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            unusedKeys.sorted().forEach { availableKey ->
-                DropdownMenuItem(
-                    text = { Text(availableKey) },
-                    onClick = {
-                        if (index != -1) {
-                            state.detailsList[index] = availableKey to value
-                        } else {
-                            state.detailsList.add(availableKey to value)
-                        }
-                        expanded = false
-                    },
-                )
-            }
+    DesktopDropdownField(
+        label = "Field",
+        value = if (value.isBlank()) "Select Field" else value,
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = modifier,
+    ) {
+        unusedKeys.sorted().forEach { availableKey ->
+            DropdownMenuItem(
+                text = { Text(availableKey) },
+                onClick = {
+                    if (index != -1) {
+                        state.detailsList[index] = availableKey to value
+                    } else {
+                        state.detailsList.add(availableKey to value)
+                    }
+                    expanded = false
+                },
+            )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ListFieldDropdown(
     key: String,
@@ -253,98 +229,74 @@ private fun ListFieldDropdown(
             ?: (rule.label?.let { state.autocompleteValues[it] })
             ?: emptyList()
 
-    ExposedDropdownMenuBox(
+    DesktopDropdownField(
+        label = rule.label ?: key,
+        value = value,
         expanded = expanded,
         onExpandedChange = {
             if (!isReadOnly) expanded = it
         },
+        readOnly = isReadOnly,
+        isError = isError,
+        errorMessage = errorMsg,
+        trailingIcon = {
+            if (isReadOnly) {
+                Icon(
+                    Icons.Outlined.Lock,
+                    contentDescription = "Read Only",
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        },
         modifier = modifier,
     ) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(rule.label ?: key) },
-            trailingIcon = {
-                if (isReadOnly) {
-                    Icon(
-                        Icons.Outlined.Lock,
-                        contentDescription = "Read Only",
-                        modifier = Modifier.size(16.dp),
+        if (value.isNotBlank() && !isReadOnly) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        "Clear selection",
+                        color = MaterialTheme.colorScheme.error,
                     )
-                } else {
-                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
-                }
-            },
-            modifier =
-                if (isReadOnly) {
-                    Modifier.fillMaxWidth()
-                } else {
-                    Modifier
-                        .menuAnchor(
-                            type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                        )
-                        .fillMaxWidth()
                 },
-            isError = isError,
-            supportingText = { errorMsg?.let { Text(it) } },
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            if (value.isNotBlank() && !isReadOnly) {
+                onClick = {
+                    if (index != -1) {
+                        state.detailsList[index] = key to ""
+                    } else {
+                        state.detailsList.add(key to "")
+                    }
+                    expanded = false
+                },
+            )
+        }
+        if (listOptions.isEmpty()) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        "No suggestions",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                onClick = {},
+                enabled = false,
+            )
+        } else {
+            listOptions.forEach { opt ->
                 DropdownMenuItem(
-                    text = {
-                        Text(
-                            "Clear selection",
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
+                    text = { Text(opt) },
                     onClick = {
                         if (index != -1) {
-                            state.detailsList[index] = key to ""
+                            state.detailsList[index] = key to opt
                         } else {
-                            state.detailsList.add(key to "")
+                            state.detailsList.add(key to opt)
                         }
                         expanded = false
                     },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )
-            }
-            if (listOptions.isEmpty()) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            "No suggestions",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    onClick = {},
-                    enabled = false,
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
-            } else {
-                listOptions.forEach { opt ->
-                    DropdownMenuItem(
-                        text = { Text(opt) },
-                        onClick = {
-                            if (index != -1) {
-                                state.detailsList[index] = key to opt
-                            } else {
-                                state.detailsList.add(key to opt)
-                            }
-                            expanded = false
-                        },
-                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                    )
-                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AutocompleteFieldDropdown(
     key: String,
@@ -368,15 +320,9 @@ private fun AutocompleteFieldDropdown(
             allOptions
         }
 
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = {
-            expanded = it
-            if (!it) isTyping = false
-        },
-        modifier = modifier,
-    ) {
-        OutlinedTextField(
+    Box(modifier = modifier) {
+        DesktopFormField(
+            label = rule.label ?: key,
             value = value,
             onValueChange = { newValue: String ->
                 if (index != -1) {
@@ -387,7 +333,9 @@ private fun AutocompleteFieldDropdown(
                 isTyping = true
                 expanded = true
             },
-            label = { Text(rule.label ?: key) },
+            readOnly = isReadOnly,
+            isError = isError,
+            errorMessage = errorMsg,
             trailingIcon = {
                 if (isReadOnly) {
                     Icon(
@@ -395,56 +343,43 @@ private fun AutocompleteFieldDropdown(
                         contentDescription = "Read Only",
                         modifier = Modifier.size(16.dp),
                     )
-                } else {
-                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                 }
             },
-            modifier =
-                if (isReadOnly) {
-                    Modifier.fillMaxWidth()
-                } else {
-                    Modifier
-                        .menuAnchor(
-                            type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
-                        )
-                        .fillMaxWidth()
-                },
-            enabled = true,
-            readOnly = isReadOnly,
-            singleLine = true,
-            isError = isError,
-            supportingText = { errorMsg?.let { Text(it) } },
         )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            if (suggestions.isEmpty()) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            "No suggestions",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    onClick = {},
-                    enabled = false,
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
-            } else {
-                suggestions.forEach { selectionOption ->
+        if (!isReadOnly) {
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = {
+                    expanded = false
+                    isTyping = false
+                },
+            ) {
+                if (suggestions.isEmpty()) {
                     DropdownMenuItem(
-                        text = { Text(selectionOption) },
-                        onClick = {
-                            if (index != -1) {
-                                state.detailsList[index] = key to selectionOption
-                            } else {
-                                state.detailsList.add(key to selectionOption)
-                            }
-                            expanded = false
+                        text = {
+                            Text(
+                                "No suggestions",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         },
-                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                        onClick = {},
+                        enabled = false,
                     )
+                } else {
+                    suggestions.forEach { selectionOption ->
+                        DropdownMenuItem(
+                            text = { Text(selectionOption) },
+                            onClick = {
+                                if (index != -1) {
+                                    state.detailsList[index] = key to selectionOption
+                                } else {
+                                    state.detailsList.add(key to selectionOption)
+                                }
+                                expanded = false
+                                isTyping = false
+                            },
+                        )
+                    }
                 }
             }
         }

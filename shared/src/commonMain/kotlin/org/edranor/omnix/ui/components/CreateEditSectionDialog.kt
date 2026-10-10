@@ -32,14 +32,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
@@ -72,7 +68,6 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @param onDelete Callback invoked to delete the section.
  * @param modifier Modifier for styling.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateEditSectionInspectorPane(
     initialSection: CatalogSectionModel? = null,
@@ -268,11 +263,6 @@ fun CreateEditSectionInspectorPane(
             title = if (initialSection == null) "New Section" else initialSection.name,
             subtitle = "Category: $effectiveCategoryName",
             onClose = onDismissRequest,
-            onCancel = onDismissRequest,
-            onSave = saveAction,
-            onDelete = onDelete,
-            saveText = if (initialSection == null) "Create Section" else "Save Changes",
-            saveEnabled = isSaveEnabled,
         )
 
         Column(
@@ -281,135 +271,46 @@ fun CreateEditSectionInspectorPane(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(org.edranor.omnix.theme.Dimens.paddingMedium),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Section Name *") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            OutlinedTextField(
-                value = displayName,
-                onValueChange = { displayName = it },
-                label = { Text("Display Name (Short Name)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            OutlinedTextField(
-                value = code,
-                onValueChange = { code = it },
-                label = { Text("Code (Optional)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                OutlinedTextField(
-                    value = startDateText,
-                    onValueChange = { startDateText = it },
-                    label = { Text("Start Year") },
-                    placeholder = { Text("YYYY or YYYY-MM-DD") },
-                    isError = !isStartDateValid,
-                    supportingText =
-                        if (!isStartDateValid) {
-                            { Text("Invalid date format") }
-                        } else {
-                            null
-                        },
-                    singleLine = true,
+                DesktopFormField(
+                    label = "Section Name *",
+                    value = name,
+                    onValueChange = { name = it },
+                    placeholder = "e.g. Queen Elizabeth II",
                     modifier = Modifier.weight(1f),
                 )
-                OutlinedTextField(
-                    value = endDateText,
-                    onValueChange = { endDateText = it },
-                    label = { Text("End Year") },
-                    placeholder = { Text("YYYY or YYYY-MM-DD") },
-                    isError = !isEndDateValid || !isDateRangeValid,
-                    supportingText =
-                        when {
-                            !isEndDateValid -> {
-                                { Text("Invalid date format") }
-                            }
-                            !isDateRangeValid -> {
-                                { Text("Must be >= start year") }
-                            }
-                            else -> null
-                        },
-                    singleLine = true,
+                DesktopFormField(
+                    label = "Code (Optional)",
+                    value = code,
+                    onValueChange = { code = it },
+                    placeholder = "e.g. QE2",
                     modifier = Modifier.weight(1f),
                 )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                OutlinedTextField(
-                    value = effectiveStartDateText,
-                    onValueChange = { effectiveStartDateText = it },
-                    label = { Text("Effective Start Date (Optional)") },
-                    placeholder = { Text("YYYY or YYYY-MM-DD") },
-                    isError = !isEffStartDateValid,
-                    supportingText =
-                        if (!isEffStartDateValid) {
-                            { Text("Invalid date format") }
-                        } else {
-                            { Text("Overrides start for stamp filtering") }
-                        },
-                    singleLine = true,
+                DesktopFormField(
+                    label = "Display Name (Short Name)",
+                    value = displayName,
+                    onValueChange = { displayName = it },
+                    placeholder = "e.g. QEII",
                     modifier = Modifier.weight(1f),
                 )
-                OutlinedTextField(
-                    value = effectiveEndDateText,
-                    onValueChange = { effectiveEndDateText = it },
-                    label = { Text("Effective End Date (Optional)") },
-                    placeholder = { Text("YYYY or YYYY-MM-DD") },
-                    isError = !isEffEndDateValid || !isEffDateRangeValid,
-                    supportingText =
-                        when {
-                            !isEffEndDateValid -> {
-                                { Text("Invalid date format") }
-                            }
-                            !isEffDateRangeValid -> {
-                                { Text("Must be >= effective start") }
-                            }
-                            else -> {
-                                { Text("Overrides end for stamp filtering") }
-                            }
-                        },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            ExposedDropdownMenuBox(
-                expanded = typeExpanded,
-                onExpandedChange = { typeExpanded = !typeExpanded },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                OutlinedTextField(
+                DesktopDropdownField(
+                    label = "Section Type",
                     value = sectionType,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Section Type") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
-                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                    modifier =
-                        Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                )
-                ExposedDropdownMenu(
                     expanded = typeExpanded,
-                    onDismissRequest = { typeExpanded = false },
+                    onExpandedChange = { typeExpanded = it },
+                    modifier = Modifier.weight(1f),
                 ) {
                     sectionTypes.forEach { type ->
                         DropdownMenuItem(
@@ -423,63 +324,113 @@ fun CreateEditSectionInspectorPane(
                 }
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                DesktopFormField(
+                    label = "Start Year",
+                    value = startDateText,
+                    onValueChange = { startDateText = it },
+                    placeholder = "YYYY or YYYY-MM-DD",
+                    isError = !isStartDateValid,
+                    errorMessage = if (!isStartDateValid) "Invalid date format" else null,
+                    modifier = Modifier.weight(1f),
+                )
+                DesktopFormField(
+                    label = "End Year",
+                    value = endDateText,
+                    onValueChange = { endDateText = it },
+                    placeholder = "YYYY or YYYY-MM-DD",
+                    isError = !isEndDateValid || !isDateRangeValid,
+                    errorMessage =
+                        when {
+                            !isEndDateValid -> "Invalid date format"
+                            !isDateRangeValid -> "Must be >= start year"
+                            else -> null
+                        },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                DesktopFormField(
+                    label = "Effective Start Date (Optional)",
+                    value = effectiveStartDateText,
+                    onValueChange = { effectiveStartDateText = it },
+                    placeholder = "YYYY or YYYY-MM-DD",
+                    isError = !isEffStartDateValid,
+                    errorMessage = if (!isEffStartDateValid) "Invalid date format" else null,
+                    helperText = if (isEffStartDateValid) "Overrides start for stamp filtering" else null,
+                    modifier = Modifier.weight(1f),
+                )
+                DesktopFormField(
+                    label = "Effective End Date (Optional)",
+                    value = effectiveEndDateText,
+                    onValueChange = { effectiveEndDateText = it },
+                    placeholder = "YYYY or YYYY-MM-DD",
+                    isError = !isEffEndDateValid || !isEffDateRangeValid,
+                    errorMessage =
+                        when {
+                            !isEffEndDateValid -> "Invalid date format"
+                            !isEffDateRangeValid -> "Must be >= effective start"
+                            else -> null
+                        },
+                    helperText = if (isEffEndDateValid && isEffDateRangeValid) "Overrides end for stamp filtering" else null,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
             if (candidateParentSections.isNotEmpty()) {
                 val selectedParent = candidateParentSections.firstOrNull { it.id == selectedParentSectionId }
                 val parentLabel = selectedParent?.name ?: "None (Top-Level Section)"
-                ExposedDropdownMenuBox(
+                DesktopDropdownField(
+                    label = "Parent Section (Optional)",
+                    value = parentLabel,
                     expanded = parentDropdownExpanded,
-                    onExpandedChange = { parentDropdownExpanded = !parentDropdownExpanded },
+                    onExpandedChange = { parentDropdownExpanded = it },
+                    helperText = "Nest this section under a parent era or category",
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    OutlinedTextField(
-                        value = parentLabel,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Parent Section (Optional)") },
-                        supportingText = { Text("Nest this section under a parent era or category") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = parentDropdownExpanded) },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier =
-                            Modifier
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth(),
+                    DropdownMenuItem(
+                        text = { Text("None (Top-Level Section)") },
+                        onClick = {
+                            selectedParentSectionId = null
+                            parentDropdownExpanded = false
+                        },
                     )
-                    ExposedDropdownMenu(
-                        expanded = parentDropdownExpanded,
-                        onDismissRequest = { parentDropdownExpanded = false },
-                    ) {
+                    candidateParentSections.forEach { parentSec ->
                         DropdownMenuItem(
-                            text = { Text("None (Top-Level Section)") },
+                            text = { Text(parentSec.name) },
                             onClick = {
-                                selectedParentSectionId = null
+                                selectedParentSectionId = parentSec.id
                                 parentDropdownExpanded = false
                             },
                         )
-                        candidateParentSections.forEach { parentSec ->
-                            DropdownMenuItem(
-                                text = { Text(parentSec.name) },
-                                onClick = {
-                                    selectedParentSectionId = parentSec.id
-                                    parentDropdownExpanded = false
-                                },
-                            )
-                        }
                     }
                 }
             }
 
-            OutlinedTextField(
+            DesktopFormField(
+                label = "Description (Optional)",
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Description (Optional)") },
-                maxLines = 3,
+                placeholder = "e.g. Postage stamps issued during the reign...",
+                singleLine = false,
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 4.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
             Text(
                 text = "Country Scope",
                 style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
             )
 
             Row(
@@ -561,11 +512,11 @@ fun CreateEditSectionInspectorPane(
                     }
 
                     if (showCountryPicker) {
-                        OutlinedTextField(
+                        DesktopFormField(
+                            label = "Filter Countries",
                             value = countryFilterText,
                             onValueChange = { countryFilterText = it },
-                            placeholder = { Text("Filter countries...") },
-                            singleLine = true,
+                            placeholder = "Filter countries...",
                             modifier = Modifier.fillMaxWidth(),
                         )
                         val displayedCountries =
@@ -629,6 +580,14 @@ fun CreateEditSectionInspectorPane(
                 }
             }
         }
+
+        DesktopInspectorFooter(
+            onCancel = onDismissRequest,
+            onSave = saveAction,
+            onDelete = onDelete,
+            saveEnabled = isSaveEnabled,
+            saveText = if (initialSection == null) "Create Section" else "Save Changes",
+        )
     }
 }
 

@@ -30,7 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LibraryAdd
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -88,7 +88,7 @@ fun InventoryTab(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Button(onClick = handleAdd) {
+                FilledTonalButton(onClick = handleAdd) {
                     Icon(
                         imageVector = Icons.Outlined.LibraryAdd,
                         contentDescription = "Add to Collection",
@@ -121,7 +121,7 @@ fun InventoryTab(
                 color = MaterialTheme.colorScheme.primary,
                 letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
             )
-            Button(onClick = handleAdd) {
+            FilledTonalButton(onClick = handleAdd) {
                 Icon(
                     imageVector = Icons.Outlined.LibraryAdd,
                     contentDescription = "Add to Collection",

@@ -17,19 +17,55 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.getFormattedTimestamp
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
+import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Defines the supported data export formats.
@@ -52,7 +88,6 @@ enum class ExportScope {
  * @param onDismiss Callback invoked to close the dialog.
  * @param onExportRequested Callback invoked when the export is ready, providing the file content and name.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Suppress("FunctionName")
 @Composable
 fun ExportDialog(
@@ -106,393 +141,560 @@ fun ExportDialog(
     var exportProgressMessage by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = {
             if (!isExporting) onDismiss()
         },
-        title = { Text("Export Data") },
-        text = {
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = false,
+            ),
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .width(620.dp)
+                    .padding(16.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text("Select export scope:", style = MaterialTheme.typography.titleSmall)
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
-                    // Option 1: Current View
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = (selectedScope == ExportScope.CURRENT_VIEW),
-                                    onClick = { selectedScope = ExportScope.CURRENT_VIEW },
-                                    role = Role.RadioButton,
-                                    enabled = !isExporting,
-                                )
-                                .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        RadioButton(
-                            selected = (selectedScope == ExportScope.CURRENT_VIEW),
-                            onClick = null,
-                            enabled = !isExporting,
-                            modifier = Modifier.padding(top = 2.dp),
+                // Header
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Export Data",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Column(modifier = Modifier.padding(start = 8.dp)) {
-                            Text(
-                                text = "Current View ($currentViewCount items)",
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = currentViewSubtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        Text(
+                            text = "Category: $catName",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // Option 2: All Items
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = (selectedScope == ExportScope.ALL_ITEMS),
-                                    onClick = { selectedScope = ExportScope.ALL_ITEMS },
-                                    role = Role.RadioButton,
-                                    enabled = !isExporting,
-                                )
-                                .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.Top,
+                    TooltipIconButton(
+                        text = "Close",
+                        onClick = { if (!isExporting) onDismiss() },
                     ) {
-                        RadioButton(
-                            selected = (selectedScope == ExportScope.ALL_ITEMS),
-                            onClick = null,
-                            enabled = !isExporting,
-                            modifier = Modifier.padding(top = 2.dp),
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Column(modifier = Modifier.padding(start = 8.dp)) {
-                            val totalText =
-                                if (categoryTotalCount != null) {
-                                    "All Items in $catName ($categoryTotalCount items)"
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                // Content Body
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    // Export Scope Section
+                    Text(
+                        text = "Export Scope",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth().selectableGroup(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        // Current View Card
+                        val isCurrentView = selectedScope == ExportScope.CURRENT_VIEW
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color =
+                                if (isCurrentView) {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
                                 } else {
-                                    "All Items in $catName"
-                                }
-                            Text(
-                                text = totalText,
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = "Exports all records across all countries and sections in $catName",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-                Text("Format:", style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier
-                            .height(48.dp)
-                            .selectable(
-                                selected = (selectedFormat == ExportFormat.CSV),
-                                onClick = { selectedFormat = ExportFormat.CSV },
-                                role = Role.RadioButton,
-                                enabled = !isExporting,
-                            )
-                            .padding(end = 24.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = (selectedFormat == ExportFormat.CSV),
-                            onClick = null,
-                            enabled = !isExporting,
-                        )
-                        Text(
-                            text = "CSV",
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    Row(
-                        Modifier
-                            .height(48.dp)
-                            .selectable(
-                                selected = (selectedFormat == ExportFormat.JSON),
-                                onClick = { selectedFormat = ExportFormat.JSON },
-                                role = Role.RadioButton,
-                                enabled = !isExporting,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = (selectedFormat == ExportFormat.JSON),
-                            onClick = null,
-                            enabled = !isExporting,
-                        )
-                        Text(
-                            text = "JSON",
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
-
-                if (selectedFormat == ExportFormat.JSON) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("JSON Options:", style = MaterialTheme.typography.titleSmall)
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = includeImages,
-                            onCheckedChange = { includeImages = it },
-                            enabled = !isExporting,
-                        )
-                        Text(
-                            text = "Include Images",
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    if (includeImages) {
-                        Text(
-                            text = "Note: Ensure you have the right to distribute any copyrighted images included in this export.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 36.dp, top = 2.dp, bottom = 4.dp),
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = includeSavedFilters,
-                            onCheckedChange = { includeSavedFilters = it },
-                            enabled = !isExporting,
-                        )
-                        Text(
-                            text = "Include Saved Filters",
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    if (includeSavedFilters) {
-                        Text(
-                            text = "Note: Saved search filters for this category will be bundled in the export.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 36.dp, top = 2.dp, bottom = 4.dp),
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = includeRelevantSets,
-                            onCheckedChange = { includeRelevantSets = it },
-                            enabled = !isExporting,
-                        )
-                        Text(
-                            text = "Include Relevant Sets",
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    if (includeRelevantSets) {
-                        val setNote =
-                            if (selectedScope == ExportScope.CURRENT_VIEW) {
-                                "Note: Only sets containing items from the current view will be included, and member links are limited to exported items."
-                            } else {
-                                "Note: All sets containing items in this category will be included with their member items."
-                            }
-                        Text(
-                            text = setNote,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 36.dp, top = 2.dp, bottom = 4.dp),
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = includeSectionDefinitions,
-                            onCheckedChange = { includeSectionDefinitions = it },
-                            enabled = !isExporting,
-                        )
-                        Text(
-                            text = "Include Section Definitions",
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    if (includeSectionDefinitions) {
-                        Text(
-                            text = "Note: Only catalog section taxonomy definitions referenced by exported items or sets will be included.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 36.dp, top = 2.dp, bottom = 4.dp),
-                        )
-                    }
-                }
-
-                if (isExporting) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Card(
-                        colors =
-                            CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                            border =
+                                BorderStroke(
+                                    1.dp,
+                                    if (isCurrentView) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    },
+                                ),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = isCurrentView,
+                                        onClick = { selectedScope = ExportScope.CURRENT_VIEW },
+                                        role = Role.RadioButton,
+                                        enabled = !isExporting,
+                                    ),
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = exportProgressMessage.ifBlank { "Exporting data..." },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.weight(1f, fill = false),
+                                RadioButton(
+                                    selected = isCurrentView,
+                                    onClick = null,
+                                    enabled = !isExporting,
                                 )
-                                if (exportProgressTotal > 0) {
-                                    val percent =
-                                        ((exportProgressCurrent.toFloat() / exportProgressTotal.toFloat()) * 100)
-                                            .toInt()
-                                            .coerceIn(0, 100)
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "$percent% ($exportProgressCurrent / $exportProgressTotal)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        text = "Current View ($currentViewCount items)",
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = currentViewSubtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            if (exportProgressTotal > 0) {
-                                val progressFraction =
-                                    (exportProgressCurrent.toFloat() / exportProgressTotal.toFloat()).coerceIn(0f, 1f)
-                                LinearProgressIndicator(
-                                    progress = { progressFraction },
-                                    modifier = Modifier.fillMaxWidth().height(6.dp),
-                                )
-                            } else {
-                                LinearProgressIndicator(
-                                    modifier = Modifier.fillMaxWidth().height(6.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    isExporting = true
-                    exportProgressCurrent = 0
-                    exportProgressTotal = 0
-                    exportProgressMessage = "Preparing export..."
-                    scope.launch {
-                        val isCurrentView = (selectedScope == ExportScope.CURRENT_VIEW)
-                        val exportQuery = if (isCurrentView) null else ""
-                        val progressCallback: (Int, Int, String) -> Unit = { current, total, message ->
-                            exportProgressCurrent = current
-                            exportProgressTotal = total
-                            exportProgressMessage = message
                         }
 
-                        val content =
-                            if (selectedFormat == ExportFormat.JSON) {
-                                val targetDatasetIds =
-                                    if (includeSavedFilters && datasetsViewModel != null) {
-                                        datasetsViewModel.savedDatasets.value.map { it.id }.toSet()
-                                    } else {
-                                        emptySet()
-                                    }
-                                viewModel.exportJson(
-                                    includeImages = includeImages,
-                                    datasetIds = targetDatasetIds,
-                                    query = exportQuery,
-                                    includeSets = includeRelevantSets,
-                                    includeSections = includeSectionDefinitions,
-                                    onProgress = progressCallback,
-                                )
-                            } else {
-                                viewModel.exportCsv(
-                                    query = exportQuery,
-                                    onProgress = progressCallback,
-                                )
-                            }
-
-                        if (content != null) {
-                            val timestamp = getFormattedTimestamp()
-                            val extension = if (selectedFormat == ExportFormat.JSON) "json" else "csv"
-                            val scopeDescriptor =
-                                if (isCurrentView) {
-                                    if (scopeParts.isNotEmpty()) {
-                                        scopeParts.joinToString("_")
-                                            .replace(" ", "_")
-                                            .replace("\"", "")
-                                            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                                            .trim('_')
-                                    } else {
-                                        "view"
-                                    }
+                        // All Items Card
+                        val isAllItems = selectedScope == ExportScope.ALL_ITEMS
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color =
+                                if (isAllItems) {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
                                 } else {
-                                    "all"
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                            border =
+                                BorderStroke(
+                                    1.dp,
+                                    if (isAllItems) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    },
+                                ),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = isAllItems,
+                                        onClick = { selectedScope = ExportScope.ALL_ITEMS },
+                                        role = Role.RadioButton,
+                                        enabled = !isExporting,
+                                    ),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = isAllItems,
+                                    onClick = null,
+                                    enabled = !isExporting,
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    val totalText =
+                                        if (categoryTotalCount != null) {
+                                            "All Items in $catName ($categoryTotalCount items)"
+                                        } else {
+                                            "All Items in $catName"
+                                        }
+                                    Text(
+                                        text = totalText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = "Exports all records across all countries and sections in $catName",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                            val fileName = "omnix_${catName.lowercase()}_${scopeDescriptor}_$timestamp.$extension"
-                            onExportRequested(content, fileName)
+                            }
                         }
-                        isExporting = false
-                        onDismiss()
                     }
-                },
-                enabled = !isExporting,
-            ) {
-                if (isExporting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
+
+                    // Format Section
+                    Text(
+                        text = "Format",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Exporting...")
-                } else {
-                    val countToDisplay =
-                        if (selectedScope == ExportScope.CURRENT_VIEW) {
-                            currentViewCount
-                        } else {
-                            categoryTotalCount
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        listOf(
+                            ExportFormat.CSV to "CSV",
+                            ExportFormat.JSON to "JSON",
+                        ).forEach { (format, label) ->
+                            val isSelected = selectedFormat == format
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color =
+                                    if (isSelected) {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                border =
+                                    BorderStroke(
+                                        1.dp,
+                                        if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                        },
+                                    ),
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .selectable(
+                                            selected = isSelected,
+                                            onClick = { selectedFormat = format },
+                                            role = Role.RadioButton,
+                                            enabled = !isExporting,
+                                        ),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(
+                                        selected = isSelected,
+                                        onClick = null,
+                                        enabled = !isExporting,
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = if (format == ExportFormat.CSV) "Tabular spreadsheet" else "Structured archive",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    val buttonText =
-                        if (countToDisplay != null) {
-                            "Export ($countToDisplay)"
-                        } else {
-                            "Export"
+                    }
+
+                    // JSON Options Section
+                    if (selectedFormat == ExportFormat.JSON) {
+                        Text(
+                            text = "JSON Archive Options",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Checkbox(
+                                        checked = includeImages,
+                                        onCheckedChange = { includeImages = it },
+                                        enabled = !isExporting,
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "Include Images",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                        Text(
+                                            text = "Embeds specimen photos as Base64. Ensure you have the right to distribute copyrighted images.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Checkbox(
+                                        checked = includeSavedFilters,
+                                        onCheckedChange = { includeSavedFilters = it },
+                                        enabled = !isExporting,
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "Include Saved Filters",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                        Text(
+                                            text = "Bundles saved search definitions for this category in the export.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Checkbox(
+                                        checked = includeRelevantSets,
+                                        onCheckedChange = { includeRelevantSets = it },
+                                        enabled = !isExporting,
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "Include Relevant Sets",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                        val setNote =
+                                            if (selectedScope == ExportScope.CURRENT_VIEW) {
+                                                "Only sets containing items from the current view will be included."
+                                            } else {
+                                                "All sets containing items in this category will be included with member links."
+                                            }
+                                        Text(
+                                            text = setNote,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Checkbox(
+                                        checked = includeSectionDefinitions,
+                                        onCheckedChange = { includeSectionDefinitions = it },
+                                        enabled = !isExporting,
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "Include Section Definitions",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                        Text(
+                                            text = "Bundles taxonomy section definitions referenced by exported items.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    Text(buttonText)
+                    }
+
+                    // Progress Section
+                    if (isExporting) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = exportProgressMessage.ifBlank { "Exporting data..." },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (exportProgressTotal > 0) {
+                                        val percent =
+                                            ((exportProgressCurrent.toFloat() / exportProgressTotal.toFloat()) * 100)
+                                                .toInt()
+                                                .coerceIn(0, 100)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "$percent% ($exportProgressCurrent / $exportProgressTotal)",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                if (exportProgressTotal > 0) {
+                                    val progressFraction =
+                                        (exportProgressCurrent.toFloat() / exportProgressTotal.toFloat()).coerceIn(0f, 1f)
+                                    LinearProgressIndicator(
+                                        progress = { progressFraction },
+                                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                                    )
+                                } else {
+                                    LinearProgressIndicator(
+                                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Pinned Footer
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            enabled = !isExporting,
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text("Cancel")
+                        }
+
+                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+
+                        Button(
+                            onClick = {
+                                isExporting = true
+                                exportProgressCurrent = 0
+                                exportProgressTotal = 0
+                                exportProgressMessage = "Preparing export..."
+                                scope.launch {
+                                    val isCurrentView = (selectedScope == ExportScope.CURRENT_VIEW)
+                                    val exportQuery = if (isCurrentView) null else ""
+                                    val progressCallback: (Int, Int, String) -> Unit = { current, total, message ->
+                                        exportProgressCurrent = current
+                                        exportProgressTotal = total
+                                        exportProgressMessage = message
+                                    }
+
+                                    val content =
+                                        if (selectedFormat == ExportFormat.JSON) {
+                                            val targetDatasetIds =
+                                                if (includeSavedFilters && datasetsViewModel != null) {
+                                                    datasetsViewModel.savedDatasets.value.map { it.id }.toSet()
+                                                } else {
+                                                    emptySet()
+                                                }
+                                            viewModel.exportJson(
+                                                includeImages = includeImages,
+                                                datasetIds = targetDatasetIds,
+                                                query = exportQuery,
+                                                includeSets = includeRelevantSets,
+                                                includeSections = includeSectionDefinitions,
+                                                onProgress = progressCallback,
+                                            )
+                                        } else {
+                                            viewModel.exportCsv(
+                                                query = exportQuery,
+                                                onProgress = progressCallback,
+                                            )
+                                        }
+
+                                    if (content != null) {
+                                        val timestamp = getFormattedTimestamp()
+                                        val extension = if (selectedFormat == ExportFormat.JSON) "json" else "csv"
+                                        val scopeDescriptor =
+                                            if (isCurrentView) {
+                                                if (scopeParts.isNotEmpty()) {
+                                                    scopeParts.joinToString("_")
+                                                        .replace(" ", "_")
+                                                        .replace("\"", "")
+                                                        .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                                        .trim('_')
+                                                } else {
+                                                    "view"
+                                                }
+                                            } else {
+                                                "all"
+                                            }
+                                        val fileName = "omnix_${catName.lowercase()}_${scopeDescriptor}_$timestamp.$extension"
+                                        onExportRequested(content, fileName)
+                                    }
+                                    isExporting = false
+                                    onDismiss()
+                                }
+                            },
+                            enabled = !isExporting,
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            if (isExporting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Exporting...")
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Upload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                val countToDisplay =
+                                    if (selectedScope == ExportScope.CURRENT_VIEW) {
+                                        currentViewCount
+                                    } else {
+                                        categoryTotalCount
+                                    }
+                                val buttonText =
+                                    if (countToDisplay != null) {
+                                        "Export ($countToDisplay)"
+                                    } else {
+                                        "Export"
+                                    }
+                                Text(buttonText)
+                            }
+                        }
+                    }
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isExporting) {
-                Text("Cancel")
-            }
-        },
-    )
+        }
+    }
 }

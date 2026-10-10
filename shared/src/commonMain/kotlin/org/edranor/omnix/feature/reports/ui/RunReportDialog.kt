@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Button
@@ -45,16 +48,13 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -75,6 +76,10 @@ import org.edranor.omnix.feature.reports.domain.ReportExecutionResult
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
 import org.edranor.omnix.feature.reports.domain.ReportTargetType
 import org.edranor.omnix.feature.reports.domain.ReportType
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.SetPickerDialog
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Dialog for configuring and running a report, selecting scope/target, override filter,
@@ -119,7 +124,7 @@ fun RunReportDialog(
 ) {
     var datasetMenuExpanded by remember { mutableStateOf(false) }
     var targetTypeMenuExpanded by remember { mutableStateOf(false) }
-    var targetSetMenuExpanded by remember { mutableStateOf(false) }
+    var showSetPicker by remember { mutableStateOf(false) }
     var pageSetMenuExpanded by remember { mutableStateOf(false) }
     var showSortBuilder by remember { mutableStateOf(false) }
 
@@ -160,27 +165,35 @@ fun RunReportDialog(
     val canRun = executionResult == null || hasParametersChanged
     val isOutputCurrent = executionResult != null && !hasParametersChanged && !isRunning
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            modifier = modifier.widthIn(min = 600.dp, max = 880.dp).padding(16.dp),
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+            modifier =
+                modifier
+                    .widthIn(min = 620.dp, max = 840.dp)
+                    .fillMaxWidth(0.70f)
+                    .heightIn(max = 760.dp)
+                    .padding(16.dp),
         ) {
             Column(
                 modifier =
                     Modifier
-                        .padding(24.dp)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
             ) {
-                // Header Row
+                // Header (Fixed at top)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             text = "Run Report: ${report.name}",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
@@ -206,46 +219,42 @@ fun RunReportDialog(
                                 textColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        if (!report.description.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = report.description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                    IconButton(onClick = onDismiss) {
+                    TooltipIconButton(
+                        text = "Close",
+                        onClick = onDismiss,
+                    ) {
                         Icon(Icons.Outlined.Close, contentDescription = "Close Run Report")
                     }
                 }
 
-                if (!report.description.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = report.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 1. Data Target Scope Selector
-                Text(
-                    text = "Data Scope (Target)",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                ExposedDropdownMenuBox(
-                    expanded = targetTypeMenuExpanded,
-                    onExpandedChange = { targetTypeMenuExpanded = it },
-                    modifier = Modifier.fillMaxWidth(),
+                // Scrollable Content Area (Middle)
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 12.dp),
                 ) {
-                    OutlinedTextField(
+                    // 1. Data Target Scope Selector
+                    DesktopDropdownField(
+                        label = "Data Scope (Target)",
                         value = activeTargetType.displayName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Scope") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetTypeMenuExpanded) },
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(
                         expanded = targetTypeMenuExpanded,
-                        onDismissRequest = { targetTypeMenuExpanded = false },
+                        onExpandedChange = { targetTypeMenuExpanded = it },
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         ReportTargetType.entries.forEach { target ->
                             DropdownMenuItem(
@@ -258,71 +267,69 @@ fun RunReportDialog(
                             )
                         }
                     }
-                }
 
-                // If Scope is SET, show set picker
-                if (activeTargetType == ReportTargetType.SET) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    val selectedSetName = collectibleSets.find { it.id == activeTargetSetId }?.name ?: "Select Set..."
-                    ExposedDropdownMenuBox(
-                        expanded = targetSetMenuExpanded,
-                        onExpandedChange = { targetSetMenuExpanded = it },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        OutlinedTextField(
-                            value = selectedSetName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Target Set") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetSetMenuExpanded) },
-                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = targetSetMenuExpanded,
-                            onDismissRequest = { targetSetMenuExpanded = false },
+                    // If Scope is SET, show set picker with Browse Sets button and Clear button
+                    if (activeTargetType == ReportTargetType.SET) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val currentSet = collectibleSets.find { it.id == activeTargetSetId }
+                        val currentSetName =
+                            currentSet?.let { s ->
+                                val country = s.countryDisplayName?.takeIf { it.isNotBlank() } ?: s.countryName
+                                if (!country.isNullOrBlank()) "${s.name} ($country)" else s.name
+                            } ?: ""
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
                         ) {
-                            if (collectibleSets.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text("No collectible sets found") },
-                                    onClick = { targetSetMenuExpanded = false },
-                                    enabled = false,
+                            DesktopFormField(
+                                label = "Target Set",
+                                value = currentSetName,
+                                placeholder = "Click Browse to select a set...",
+                                readOnly = true,
+                                onValueChange = {},
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedButton(
+                                onClick = { showSetPicker = true },
+                                modifier = Modifier.height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                shape = RoundedCornerShape(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FolderOpen,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
                                 )
-                            } else {
-                                collectibleSets.forEach { set ->
-                                    DropdownMenuItem(
-                                        text = { Text(set.name) },
-                                        onClick = {
-                                            activeTargetSetId = set.id
-                                            onSelectTargetSetIdOverride?.invoke(set.id)
-                                            targetSetMenuExpanded = false
-                                        },
-                                    )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Browse Sets...")
+                            }
+                            if (activeTargetSetId != null) {
+                                TextButton(
+                                    onClick = {
+                                        activeTargetSetId = null
+                                        onSelectTargetSetIdOverride?.invoke(null)
+                                    },
+                                    modifier = Modifier.height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                ) {
+                                    Text("Clear")
                                 }
                             }
                         }
                     }
-                }
 
-                // If Scope is PAGE_SET, show page set picker
-                if (activeTargetType == ReportTargetType.PAGE_SET) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    val selectedPageSetName = pageSets.find { it.id == activePageSetId }?.name ?: "Select Exhibit..."
-                    ExposedDropdownMenuBox(
-                        expanded = pageSetMenuExpanded,
-                        onExpandedChange = { pageSetMenuExpanded = it },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        OutlinedTextField(
+                    // If Scope is PAGE_SET, show page set picker
+                    if (activeTargetType == ReportTargetType.PAGE_SET) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val selectedPageSetName = pageSets.find { it.id == activePageSetId }?.name ?: "Select Exhibit..."
+                        DesktopDropdownField(
+                            label = "Digital Exhibit (Page Set)",
                             value = selectedPageSetName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Digital Exhibit (Page Set)") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = pageSetMenuExpanded) },
-                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                        )
-                        ExposedDropdownMenu(
                             expanded = pageSetMenuExpanded,
-                            onDismissRequest = { pageSetMenuExpanded = false },
+                            onExpandedChange = { pageSetMenuExpanded = it },
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             pageSets.forEach { ps ->
                                 DropdownMenuItem(
@@ -336,33 +343,16 @@ fun RunReportDialog(
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                // 2. Filter Selector
-                Text(
-                    text = "Dataset Override",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                ExposedDropdownMenuBox(
-                    expanded = datasetMenuExpanded,
-                    onExpandedChange = { datasetMenuExpanded = it },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    OutlinedTextField(
+                    // 2. Filter Selector
+                    DesktopDropdownField(
+                        label = "Dataset Override",
                         value = currentDatasetDisplay,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Saved Filter Query") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(
                         expanded = datasetMenuExpanded,
-                        onDismissRequest = { datasetMenuExpanded = false },
+                        onExpandedChange = { datasetMenuExpanded = it },
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         DropdownMenuItem(
                             text = { Text("Template Default ($templateDatasetName)") },
@@ -390,109 +380,92 @@ fun RunReportDialog(
                             )
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // 3. Sort Order Section
-                Text(
-                    text = "Sort Order",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedTextField(
-                        value = activeSortQuery,
-                        onValueChange = {
-                            activeSortQuery = it
-                            onSelectSortQueryOverride?.invoke(it)
-                        },
-                        label = { Text("Item Sort Order") },
-                        placeholder = { Text("Natural sequence / template default") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                    )
-                    OutlinedButton(
-                        onClick = { showSortBuilder = true },
-                        modifier = Modifier.padding(top = 8.dp),
-                    ) {
-                        Text("Sort Builder")
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    val defaultLabel = report.sortQuery?.ifBlank { null } ?: "Natural Sequence"
-                    OutlinedButton(
-                        onClick = {
-                            val reset = report.sortQuery ?: ""
-                            activeSortQuery = reset
-                            onSelectSortQueryOverride?.invoke(reset)
-                        },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.height(28.dp),
-                    ) {
-                        Text("Reset: $defaultLabel", style = MaterialTheme.typography.labelSmall)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            activeSortQuery = "catalog_code ASC"
-                            onSelectSortQueryOverride?.invoke("catalog_code ASC")
-                        },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.height(28.dp),
-                    ) {
-                        Text("Catalog Code", style = MaterialTheme.typography.labelSmall)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            activeSortQuery = "issue_year ASC, catalog_code ASC"
-                            onSelectSortQueryOverride?.invoke("issue_year ASC, catalog_code ASC")
-                        },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.height(28.dp),
-                    ) {
-                        Text("Year", style = MaterialTheme.typography.labelSmall)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            activeSortQuery = "current_value DESC"
-                            onSelectSortQueryOverride?.invoke("current_value DESC")
-                        },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.height(28.dp),
-                    ) {
-                        Text("Valuation DESC", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-
-                // If Page Set Report, show page set picker
-                if (report.reportType == ReportType.PAGE_SET) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    val selectedPageSetName = pageSets.find { it.id == activePageSetId }?.name ?: "Select Exhibit..."
-                    ExposedDropdownMenuBox(
-                        expanded = pageSetMenuExpanded,
-                        onExpandedChange = { pageSetMenuExpanded = it },
+
+                    // 3. Sort Order Section
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
                     ) {
-                        OutlinedTextField(
-                            value = selectedPageSetName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Digital Exhibit (Page Set)") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = pageSetMenuExpanded) },
-                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        DesktopFormField(
+                            label = "Sort Order",
+                            value = activeSortQuery,
+                            onValueChange = {
+                                activeSortQuery = it
+                                onSelectSortQueryOverride?.invoke(it)
+                            },
+                            placeholder = "Natural sequence / template default",
+                            modifier = Modifier.weight(1f),
                         )
-                        ExposedDropdownMenu(
+                        OutlinedButton(
+                            onClick = { showSortBuilder = true },
+                            modifier = Modifier.height(36.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        ) {
+                            Text("Sort Builder")
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        val defaultLabel = report.sortQuery?.ifBlank { null } ?: "Natural Sequence"
+                        OutlinedButton(
+                            onClick = {
+                                val reset = report.sortQuery ?: ""
+                                activeSortQuery = reset
+                                onSelectSortQueryOverride?.invoke(reset)
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp),
+                        ) {
+                            Text("Reset: $defaultLabel", style = MaterialTheme.typography.labelSmall)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                activeSortQuery = "catalog_code ASC"
+                                onSelectSortQueryOverride?.invoke("catalog_code ASC")
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp),
+                        ) {
+                            Text("Catalog Code", style = MaterialTheme.typography.labelSmall)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                activeSortQuery = "issue_year ASC, catalog_code ASC"
+                                onSelectSortQueryOverride?.invoke("issue_year ASC, catalog_code ASC")
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp),
+                        ) {
+                            Text("Year", style = MaterialTheme.typography.labelSmall)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                activeSortQuery = "current_value DESC"
+                                onSelectSortQueryOverride?.invoke("current_value DESC")
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp),
+                        ) {
+                            Text("Valuation DESC", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+
+                    // If Page Set Report, show page set picker
+                    if (report.reportType == ReportType.PAGE_SET && activeTargetType != ReportTargetType.PAGE_SET) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val selectedPageSetName = pageSets.find { it.id == activePageSetId }?.name ?: "Select Exhibit..."
+                        DesktopDropdownField(
+                            label = "Digital Exhibit (Page Set)",
+                            value = selectedPageSetName,
                             expanded = pageSetMenuExpanded,
-                            onDismissRequest = { pageSetMenuExpanded = false },
+                            onExpandedChange = { pageSetMenuExpanded = it },
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             pageSets.forEach { ps ->
                                 DropdownMenuItem(
@@ -506,104 +479,105 @@ fun RunReportDialog(
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable { triggerCompletionHooks = !triggerCompletionHooks },
-                ) {
-                    Checkbox(
-                        checked = triggerCompletionHooks,
-                        onCheckedChange = { triggerCompletionHooks = it },
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "Trigger completion hooks",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = "Fires 'On Report Completed' lifecycle hooks for custom tools and plugins",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                // Short Output Preview section (when execution result is available)
-                if (executionResult != null) {
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Summary Banner Card
-                    Card(
-                        colors =
-                            CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            ),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable { triggerCompletionHooks = !triggerCompletionHooks },
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                        Checkbox(
+                            checked = triggerCompletionHooks,
+                            onCheckedChange = { triggerCompletionHooks = it },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = "Trigger completion hooks",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = "Fires 'On Report Completed' lifecycle hooks for custom tools and plugins",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    // Short Output Preview section (when execution result is available)
+                    if (executionResult != null) {
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        // Summary Banner Card
+                        Card(
+                            colors =
+                                CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        text = "Generated ${executionResult.itemCount} items",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    if (hasParametersChanged) {
-                                        BadgeChip(
-                                            text = "Out of date",
-                                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                                            textColor = MaterialTheme.colorScheme.onErrorContainer,
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "Generated ${executionResult.itemCount} items",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                         )
+                                        if (hasParametersChanged) {
+                                            BadgeChip(
+                                                text = "Out of date",
+                                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                                textColor = MaterialTheme.colorScheme.onErrorContainer,
+                                            )
+                                        }
                                     }
+                                    Text(
+                                        text = executionResult.generatedAt,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
+                                val dest =
+                                    executionResult.generatedFilePath
+                                        ?: executionResult.generatedDirectoryPath
+                                        ?: "In-memory output"
                                 Text(
-                                    text = executionResult.generatedAt,
+                                    text = dest,
                                     style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                 )
                             }
-                            val dest =
-                                executionResult.generatedFilePath
-                                    ?: executionResult.generatedDirectoryPath
-                                    ?: "In-memory output"
-                            Text(
-                                text = dest,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                            )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Action Buttons Row (FlowRow ensuring Close button never clips)
-                FlowRow(
+                // Action Buttons Row (Fixed at bottom)
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedButton(onClick = onDismiss) {
                         Text("Close")
                     }
 
-                    FlowRow(
+                    Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        verticalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (executionResult != null) {
                             if (executionResult.executionMode == ReportExecutionMode.DIRECTORY_BUNDLE || executionResult.generatedDirectoryPath != null) {
@@ -675,6 +649,28 @@ fun RunReportDialog(
                 showSortBuilder = false
             },
             showInventoryFields = true,
+        )
+    }
+
+    if (showSetPicker) {
+        val filteredSetsForCategory =
+            remember(collectibleSets, report.categoryId) {
+                if (report.categoryId != null) {
+                    collectibleSets.filter { it.categoryId == report.categoryId }
+                } else {
+                    collectibleSets
+                }
+            }
+
+        SetPickerDialog(
+            collectibleSets = filteredSetsForCategory,
+            selectedSetId = activeTargetSetId,
+            onSelectSet = { set ->
+                activeTargetSetId = set?.id
+                onSelectTargetSetIdOverride?.invoke(set?.id)
+                showSetPicker = false
+            },
+            onDismissRequest = { showSetPicker = false },
         )
     }
 }

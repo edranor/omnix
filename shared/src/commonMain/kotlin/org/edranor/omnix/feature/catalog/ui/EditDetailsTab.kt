@@ -17,22 +17,30 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -88,9 +96,10 @@ private fun EditDetailsSectionCard(
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = RoundedCornerShape(10.dp),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium)) {
             EditSectionHeader(
@@ -192,14 +201,25 @@ private fun EditSectionHeader(
                             } == true
                         }
                 }
-            if (unusedKeys.isNotEmpty()) {
-                TextButton(
-                    onClick = { state.detailsList.add(unusedKeys.first() to "") },
-                ) { Text("Add Custom Field") }
-            } else {
-                TextButton(
-                    onClick = { state.detailsList.add("Field ${state.detailsList.size + 1}" to "") },
-                ) { Text("Add Custom Field") }
+            val onAdd: () -> Unit = {
+                if (unusedKeys.isNotEmpty()) {
+                    state.detailsList.add(unusedKeys.first() to "")
+                } else {
+                    state.detailsList.add("Field ${state.detailsList.size + 1}" to "")
+                }
+            }
+            FilledTonalButton(
+                onClick = onAdd,
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Add Custom Field")
             }
         }
     }

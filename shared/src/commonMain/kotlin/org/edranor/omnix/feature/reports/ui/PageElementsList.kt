@@ -50,11 +50,15 @@ import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -82,6 +86,7 @@ import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.onPointerEvent
 import org.edranor.omnix.ui.components.pageUpDownScroll
+import org.edranor.omnix.ui.components.rememberDelayedTooltipState
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -438,7 +443,6 @@ fun PageElementsList(
                                         }
                                     },
                                     icon = Icons.Outlined.Delete,
-                                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
                                 )
                             }
                         }
@@ -449,6 +453,7 @@ fun PageElementsList(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ElementCompactActionButton(
     text: String,
@@ -458,17 +463,26 @@ private fun ElementCompactActionButton(
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-        IconButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.size(24.dp),
+        TooltipBox(
+            positionProvider =
+                TooltipDefaults.rememberTooltipPositionProvider(
+                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                ),
+            tooltip = { PlainTooltip { Text(text) } },
+            state = rememberDelayedTooltipState(),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = text,
-                modifier = Modifier.size(15.dp),
-                tint = tint,
-            )
+            IconButton(
+                onClick = onClick,
+                enabled = enabled,
+                modifier = Modifier.size(24.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = text,
+                    modifier = Modifier.size(15.dp),
+                    tint = tint,
+                )
+            }
         }
     }
 }

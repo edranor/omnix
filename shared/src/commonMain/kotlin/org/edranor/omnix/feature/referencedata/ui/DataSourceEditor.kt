@@ -41,6 +41,7 @@ import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.jetbrains.compose.resources.stringResource
 
@@ -175,11 +176,6 @@ private fun DataSourceInspectorPane(
             title = if (isAdding) "New Data Source" else (editingDataSource?.name ?: "Edit Data Source"),
             subtitle = if (isAdding) "Register a new external data source" else "Data Source: ${editingDataSource?.name}",
             onClose = onClose,
-            onCancel = onClose,
-            onSave = { onSave(id, name, code.takeIf { it.isNotBlank() }) },
-            onDelete = onDelete,
-            saveText = if (isAdding) "Add Data Source" else "Save Changes",
-            saveEnabled = isValid,
         )
 
         Column(
@@ -213,5 +209,13 @@ private fun DataSourceInspectorPane(
                 placeholder = "e.g. CLN",
             )
         }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = { onSave(id, name, code.takeIf { it.isNotBlank() }) },
+            onDelete = onDelete,
+            saveText = if (isAdding) "Add Data Source" else "Save Changes",
+            saveEnabled = isValid,
+        )
     }
 }

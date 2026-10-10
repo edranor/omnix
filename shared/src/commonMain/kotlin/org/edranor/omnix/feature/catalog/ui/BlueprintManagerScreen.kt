@@ -35,8 +35,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Upload
@@ -48,7 +48,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
@@ -80,6 +79,7 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.presentation.BlueprintConfigSelection
 import org.edranor.omnix.feature.catalog.presentation.BlueprintManagerViewModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Modern desktop master-detail screen for importing and exporting UI layout blueprints
@@ -131,12 +131,18 @@ fun BlueprintManagerScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("UI Layouts") },
-                actions = {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Close")
+                navigationIcon = {
+                    TooltipIconButton(
+                        text = "Back",
+                        onClick = onClose,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                        )
                     }
                 },
+                title = { Text("UI Layouts") },
                 modifier =
                     Modifier.background(
                         androidx.compose.ui.graphics.Brush.horizontalGradient(

@@ -31,12 +31,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -87,7 +86,7 @@ fun SetsTab(
                 )
                 if (onAddToSet != null) {
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = onAddToSet) {
+                    FilledTonalButton(onClick = onAddToSet) {
                         Icon(Icons.Outlined.Add, contentDescription = null)
                         Spacer(Modifier.padding(horizontal = 4.dp))
                         Text("Add to Set")
@@ -115,7 +114,7 @@ fun SetsTab(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (onAddToSet != null) {
-                    OutlinedButton(onClick = onAddToSet) {
+                    FilledTonalButton(onClick = onAddToSet) {
                         Icon(Icons.Outlined.Add, contentDescription = null)
                         Spacer(Modifier.padding(horizontal = 4.dp))
                         Text("Add to Set")

@@ -35,7 +35,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Card representation of a single [PageSetModel] item in [PageSetListScreen].
@@ -132,7 +132,11 @@ fun PageSetCard(
                 )
             }
             if (onExport != null) {
-                IconButton(onClick = { onExport(pageSet) }, modifier = Modifier.size(28.dp)) {
+                TooltipIconButton(
+                    text = "Export Page Set",
+                    onClick = { onExport(pageSet) },
+                    modifier = Modifier.size(28.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.Download,
                         contentDescription = "Export Page Set",
@@ -141,7 +145,11 @@ fun PageSetCard(
                     )
                 }
             }
-            IconButton(onClick = { onEdit(pageSet) }, modifier = Modifier.size(28.dp)) {
+            TooltipIconButton(
+                text = "Edit Page Set",
+                onClick = { onEdit(pageSet) },
+                modifier = Modifier.size(28.dp),
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = "Edit Page Set",
@@ -149,12 +157,16 @@ fun PageSetCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = { onDelete(pageSet.id) }, modifier = Modifier.size(28.dp)) {
+            TooltipIconButton(
+                text = "Delete Page Set",
+                onClick = { onDelete(pageSet.id) },
+                modifier = Modifier.size(28.dp),
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,
                     contentDescription = "Delete Page Set",
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.error,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

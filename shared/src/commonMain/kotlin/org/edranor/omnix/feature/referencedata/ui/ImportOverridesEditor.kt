@@ -38,11 +38,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -60,7 +60,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
@@ -95,6 +94,7 @@ import org.edranor.omnix.feature.referencedata.domain.LocationSeed
 import org.edranor.omnix.feature.referencedata.domain.PublisherSeed
 import org.edranor.omnix.feature.referencedata.presentation.ImportOverridesViewModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -140,6 +140,17 @@ fun ImportOverridesEditor(
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    TooltipIconButton(
+                        text = "Back",
+                        onClick = onClose,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                        )
+                    }
+                },
                 title = { Text("Global Import Configuration") },
                 actions = {
                     if (selectedFile != null) {
@@ -156,13 +167,11 @@ fun ImportOverridesEditor(
                             )
                         }
                     }
-                    IconButton(
+                    TooltipIconButton(
+                        text = "Save Changes",
                         onClick = { viewModel.processIntent(ImportOverridesViewModel.Action.SaveCurrent) },
                     ) {
                         Icon(Icons.Outlined.Save, contentDescription = "Save Changes")
-                    }
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Close")
                     }
                 },
                 modifier =
@@ -267,7 +276,8 @@ fun ImportOverridesEditor(
                             }
                         }
 
-                        IconButton(
+                        TooltipIconButton(
+                            text = "New Profile",
                             onClick = { showNewFileDialog = true },
                             modifier = Modifier.size(36.dp),
                         ) {
@@ -731,7 +741,8 @@ private fun MapEditor(
                                 modifier = Modifier.weight(1f),
                             )
 
-                            IconButton(
+                            TooltipIconButton(
+                                text = "Edit",
                                 onClick = {
                                     editingKey = k
                                     keyInput = k
@@ -747,7 +758,8 @@ private fun MapEditor(
                                 )
                             }
 
-                            IconButton(
+                            TooltipIconButton(
+                                text = "Remove",
                                 onClick = {
                                     val newMap = map.toMutableMap()
                                     newMap.remove(k)
@@ -764,7 +776,7 @@ private fun MapEditor(
                                     imageVector = Icons.Outlined.Delete,
                                     contentDescription = "Remove",
                                     modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -1003,7 +1015,8 @@ private fun PublisherListEditor(
                                 },
                             modifier = Modifier.width(80.dp),
                         )
-                        IconButton(
+                        TooltipIconButton(
+                            text = "Edit",
                             onClick = {
                                 editingIndex = index
                                 codeInput = item.code
@@ -1019,7 +1032,8 @@ private fun PublisherListEditor(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        IconButton(
+                        TooltipIconButton(
+                            text = "Remove",
                             onClick = {
                                 val newList = items.toMutableList().apply { removeAt(index) }
                                 if (editingIndex == index) {
@@ -1035,7 +1049,7 @@ private fun PublisherListEditor(
                                 Icons.Outlined.Delete,
                                 contentDescription = "Remove",
                                 modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.error,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -1352,7 +1366,8 @@ private fun CategoryListEditor(
                                     },
                                 modifier = Modifier.weight(1.2f),
                             )
-                            IconButton(
+                            TooltipIconButton(
+                                text = "Edit",
                                 onClick = {
                                     editingIndex = index
                                     nameInput = item.name
@@ -1368,7 +1383,8 @@ private fun CategoryListEditor(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            IconButton(
+                            TooltipIconButton(
+                                text = "Remove",
                                 onClick = {
                                     val newList = items.toMutableList()
                                     newList.removeAt(index)
@@ -1386,7 +1402,7 @@ private fun CategoryListEditor(
                                     imageVector = Icons.Outlined.Delete,
                                     contentDescription = "Remove",
                                     modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -1654,7 +1670,8 @@ private fun CountryListEditor(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1.5f),
                             )
-                            IconButton(
+                            TooltipIconButton(
+                                text = "Edit",
                                 onClick = {
                                     editingIndex = index
                                     nameInput = item.name
@@ -1670,7 +1687,8 @@ private fun CountryListEditor(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            IconButton(
+                            TooltipIconButton(
+                                text = "Remove",
                                 onClick = {
                                     val newList = items.toMutableList()
                                     newList.removeAt(index)
@@ -1688,7 +1706,7 @@ private fun CountryListEditor(
                                     imageVector = Icons.Outlined.Delete,
                                     contentDescription = "Remove",
                                     modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -2077,7 +2095,8 @@ private fun DenominationListEditor(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(2f),
                             )
-                            IconButton(
+                            TooltipIconButton(
+                                text = "Edit",
                                 onClick = {
                                     editingIndex = index
                                     countryInput = item.countryName
@@ -2096,7 +2115,8 @@ private fun DenominationListEditor(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            IconButton(
+                            TooltipIconButton(
+                                text = "Remove",
                                 onClick = {
                                     val newList = items.toMutableList()
                                     newList.removeAt(index)
@@ -2117,7 +2137,7 @@ private fun DenominationListEditor(
                                     imageVector = Icons.Outlined.Delete,
                                     contentDescription = "Remove",
                                     modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -2340,7 +2360,8 @@ private fun LocationListEditor(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
-                            IconButton(
+                            TooltipIconButton(
+                                text = "Edit",
                                 onClick = {
                                     editingIndex = index
                                     nameInput = item.name
@@ -2355,7 +2376,8 @@ private fun LocationListEditor(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            IconButton(
+                            TooltipIconButton(
+                                text = "Remove",
                                 onClick = {
                                     val newList = items.toMutableList()
                                     newList.removeAt(index)
@@ -2372,7 +2394,7 @@ private fun LocationListEditor(
                                     imageVector = Icons.Outlined.Delete,
                                     contentDescription = "Remove",
                                     modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }

@@ -17,7 +17,6 @@
 
 package org.edranor.omnix.feature.settings.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,36 +31,30 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -72,6 +65,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,9 +73,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.edranor.omnix.feature.catalog.domain.FieldDataType
@@ -89,7 +85,13 @@ import org.edranor.omnix.feature.inventory.domain.ConditionGradeDefault
 import org.edranor.omnix.feature.inventory.domain.InventoryFieldDefinition
 import org.edranor.omnix.feature.settings.presentation.DefaultGradingIntent
 import org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel
-import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.CrudColumn
+import org.edranor.omnix.ui.components.CrudListEditor
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
+import org.edranor.omnix.ui.components.DesktopInspectorHeader
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -100,6 +102,8 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun DefaultGradingScreen(
     onNavigateBack: () -> Unit,
+    onOpenDrawer: (() -> Unit)? = null,
+    backLabel: String = "Back",
     viewModel: DefaultGradingViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -135,20 +139,42 @@ fun DefaultGradingScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    if (onOpenDrawer != null) {
+                        TooltipIconButton(
+                            text = "Main Menu",
+                            onClick = onOpenDrawer,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Menu,
+                                contentDescription = "Main Menu",
+                            )
+                        }
+                    } else {
+                        TooltipIconButton(
+                            text = backLabel,
+                            onClick = onNavigateBack,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = backLabel,
+                            )
+                        }
+                    }
+                },
                 title = { Text("Grading Schemas") },
                 actions = {
-                    IconButton(
+                    TooltipIconButton(
+                        text = "Add Category Blueprint",
                         onClick = { showAddCategoryDialog = true },
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = "Add Category Blueprint")
                     }
-                    IconButton(
+                    TooltipIconButton(
+                        text = "Reset to Factory Defaults",
                         onClick = { showResetConfirmDialog = true },
                     ) {
                         Icon(Icons.Outlined.RestartAlt, contentDescription = "Reset to Factory Defaults")
-                    }
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Close")
                     }
                 },
                 modifier =
@@ -188,6 +214,39 @@ fun DefaultGradingScreen(
                             .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    NavigationDrawerItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = backLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        selected = false,
+                        onClick = onNavigateBack,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.height(44.dp),
+                        colors =
+                            NavigationDrawerItemDefaults.colors(
+                                unselectedContainerColor = Color.Transparent,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+
                     Text(
                         text = "CATEGORIES",
                         style = MaterialTheme.typography.labelSmall,
@@ -316,16 +375,15 @@ fun DefaultGradingScreen(
             onDismissRequest = { showAddCategoryDialog = false },
             title = { Text("Add Category Blueprint") },
             text = {
-                OutlinedTextField(
+                DesktopFormField(
+                    label = "Category Name *",
                     value = newCatName,
                     onValueChange = { newCatName = it },
-                    label = { Text("Category Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "e.g. Banknotes, Postcards",
                 )
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         val trimmed = newCatName.trim().lowercase()
                         if (trimmed.isNotBlank()) {
@@ -340,6 +398,7 @@ fun DefaultGradingScreen(
                             showAddCategoryDialog = false
                         }
                     },
+                    enabled = newCatName.trim().isNotBlank(),
                 ) {
                     Text("Add")
                 }
@@ -427,695 +486,601 @@ private fun CategoryBlueprintDetailPane(
     onSaveFields: (List<InventoryFieldDefinition>) -> Unit,
     onDeleteCategory: () -> Unit,
 ) {
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by remember(category) { mutableStateOf(0) }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(Dimens.paddingLarge),
-    ) {
-        // Header Section
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column {
-                Text(
-                    text = category.replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "Factory blueprints applied when this category is created or reset.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    var isAddingCondition by remember(category) { mutableStateOf(false) }
+    var editingCondition by remember(category) { mutableStateOf<ConditionGradeDefault?>(null) }
+    var deletingCondition by remember(category) { mutableStateOf<ConditionGradeDefault?>(null) }
 
-            OutlinedButton(
-                onClick = onDeleteCategory,
-                colors =
-                    androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Delete,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Delete Blueprint")
-            }
-        }
+    var isAddingField by remember(category) { mutableStateOf(false) }
+    var editingField by remember(category) { mutableStateOf<InventoryFieldDefinition?>(null) }
+    var deletingField by remember(category) { mutableStateOf<InventoryFieldDefinition?>(null) }
 
-        Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-
-        // Info Banner
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+    if (isAddingCondition || editingCondition != null) {
+        ConditionGradeInspectorPane(
+            isAdding = isAddingCondition,
+            condition = editingCondition,
+            category = category,
+            onClose = {
+                isAddingCondition = false
+                editingCondition = null
+            },
+            onSave = { code, description ->
+                val updatedList = conditions.toMutableList()
+                val newCondition = ConditionGradeDefault(code, description)
+                val index = if (editingCondition != null) updatedList.indexOf(editingCondition) else -1
+                if (index >= 0) {
+                    updatedList[index] = newCondition
+                } else {
+                    updatedList.add(newCondition)
+                }
+                onSaveConditions(updatedList)
+                isAddingCondition = false
+                editingCondition = null
+            },
+            onDelete =
+                if (!isAddingCondition && editingCondition != null) {
+                    { deletingCondition = editingCondition }
+                } else {
+                    null
+                },
+        )
+    } else if (isAddingField || editingField != null) {
+        InventoryFieldInspectorPane(
+            isAdding = isAddingField,
+            field = editingField,
+            category = category,
+            onClose = {
+                isAddingField = false
+                editingField = null
+            },
+            onSave = { name, label, type, allowedValues, required ->
+                val updatedList = fields.toMutableList()
+                val newField =
+                    editingField?.copy(
+                        name = name,
+                        label = label ?: name,
+                        type = type,
+                        allowed_values = allowedValues,
+                        required = required,
+                    ) ?: InventoryFieldDefinition(
+                        name = name,
+                        label = label ?: name,
+                        type = type,
+                        allowed_values = allowedValues,
+                        required = required,
+                    )
+                val index = if (editingField != null) updatedList.indexOf(editingField) else -1
+                if (index >= 0) {
+                    updatedList[index] = newField
+                } else {
+                    updatedList.add(newField)
+                }
+                onSaveFields(updatedList)
+                isAddingField = false
+                editingField = null
+            },
+            onDelete =
+                if (!isAddingField && editingField != null) {
+                    { deletingField = editingField }
+                } else {
+                    null
+                },
+        )
+    } else {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Header Section
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "These seed blueprints define the default condition scales and custom inventory attributes for new categories.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-
-        // Tab Selector
-        PrimaryTabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = Color.Transparent,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = { Text("Conditions (${conditions.size})") },
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text("Advanced Fields (${fields.size})") },
-            )
-        }
-
-        Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-
-        // Tab Content
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            if (selectedTab == 0) {
-                ConditionsEditorTab(
-                    conditions = conditions,
-                    onSave = onSaveConditions,
-                )
-            } else {
-                AdvancedFieldsEditorTab(
-                    fields = fields,
-                    onSave = onSaveFields,
-                )
-            }
-        }
-    }
-}
-
-/**
- * Embedded tab for adding, editing, and reordering Condition Grades.
- */
-@Composable
-private fun ConditionsEditorTab(
-    conditions: List<ConditionGradeDefault>,
-    onSave: (List<ConditionGradeDefault>) -> Unit,
-) {
-    var editingIndex by remember { mutableStateOf<Int?>(null) }
-    var codeInput by remember { mutableStateOf("") }
-    var descInput by remember { mutableStateOf("") }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Compact 36dp Input Bar
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // Code Input
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                    modifier = Modifier.width(130.dp).height(36.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (codeInput.isEmpty()) {
-                            Text(
-                                text = "Code (e.g. MNH)",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            )
-                        }
-                        BasicTextField(
-                            value = codeInput,
-                            onValueChange = { codeInput = it },
-                            singleLine = true,
-                            textStyle =
-                                MaterialTheme.typography.bodyMedium.copy(
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                Column {
+                    Text(
+                        text = category.replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Factory blueprints applied when this category is created or reset.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
-                // Description Input
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                    modifier = Modifier.weight(1f).height(36.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (descInput.isEmpty()) {
-                            Text(
-                                text = "Description (e.g. Mint Never Hinged)",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            )
-                        }
-                        BasicTextField(
-                            value = descInput,
-                            onValueChange = { descInput = it },
-                            singleLine = true,
-                            textStyle =
-                                MaterialTheme.typography.bodyMedium.copy(
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-
-                // Commit Button
-                Button(
-                    onClick = {
-                        val trimmedCode = codeInput.trim()
-                        val trimmedDesc = descInput.trim()
-                        if (trimmedCode.isNotBlank() && trimmedDesc.isNotBlank()) {
-                            val targetIndex = editingIndex
-                            val updatedList = conditions.toMutableList()
-                            val item = ConditionGradeDefault(trimmedCode, trimmedDesc)
-
-                            if (targetIndex != null && targetIndex in updatedList.indices) {
-                                updatedList[targetIndex] = item
-                            } else {
-                                updatedList.add(item)
-                            }
-
-                            onSave(updatedList)
-                            codeInput = ""
-                            descInput = ""
-                            editingIndex = null
-                        }
-                    },
-                    modifier = Modifier.height(36.dp),
-                    shape = RoundedCornerShape(6.dp),
-                    enabled = codeInput.isNotBlank() && descInput.isNotBlank(),
+                OutlinedButton(
+                    onClick = onDeleteCategory,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) {
                     Icon(
-                        imageVector = if (editingIndex != null) Icons.Outlined.Save else Icons.Outlined.Add,
+                        imageVector = Icons.Outlined.Delete,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (editingIndex != null) "Update" else "Add")
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Delete Blueprint")
                 }
+            }
 
-                if (editingIndex != null) {
-                    OutlinedButton(
-                        onClick = {
-                            editingIndex = null
-                            codeInput = ""
-                            descInput = ""
-                        },
-                        modifier = Modifier.height(36.dp),
-                        shape = RoundedCornerShape(6.dp),
-                    ) {
-                        Text("Cancel")
-                    }
+            // Info Banner
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "These seed blueprints define the default condition scales and custom inventory attributes for new categories.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Tab Selector
+            PrimaryTabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = Color.Transparent,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+            ) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text("Conditions (${conditions.size})") },
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text("Advanced Fields (${fields.size})") },
+                )
+            }
+
+            // Tab Content
+            Box(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+            ) {
+                if (selectedTab == 0) {
+                    val conditionColumns =
+                        listOf(
+                            CrudColumn<ConditionGradeDefault>("Code", 1.2f) {
+                                Text(
+                                    text = it.code,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            },
+                            CrudColumn<ConditionGradeDefault>("Description", 3f) {
+                                Text(it.description)
+                            },
+                        )
+
+                    CrudListEditor(
+                        title = "Condition Grades",
+                        items = conditions,
+                        columns = conditionColumns,
+                        onAddClick = { isAddingCondition = true },
+                        onEditClick = { editingCondition = it },
+                        onDeleteClick = { deletingCondition = it },
+                        onRowClick = { editingCondition = it },
+                    )
+                } else {
+                    val fieldColumns =
+                        listOf(
+                            CrudColumn<InventoryFieldDefinition>("Field Name", 2f) {
+                                Column {
+                                    Text(
+                                        text = it.label ?: it.name,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    if (it.label != null && it.label != it.name) {
+                                        Text(
+                                            text = "Key: ${it.name}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            },
+                            CrudColumn<InventoryFieldDefinition>("Type", 1.2f) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                ) {
+                                    Text(
+                                        text =
+                                            if (it.type == FieldDataType.LIST) {
+                                                "Dropdown"
+                                            } else {
+                                                it.type.name.replaceFirstChar { char -> char.uppercase() }
+                                            },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            },
+                            CrudColumn<InventoryFieldDefinition>("Allowed Values", 2.5f) {
+                                Text(
+                                    text = it.allowed_values?.joinToString(", ") ?: "—",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            CrudColumn<InventoryFieldDefinition>("Required", 1f) {
+                                Text(
+                                    text = if (it.required) "Yes" else "No",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color =
+                                        if (it.required) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                )
+                            },
+                        )
+
+                    CrudListEditor(
+                        title = "Inventory Fields",
+                        items = fields,
+                        columns = fieldColumns,
+                        onAddClick = { isAddingField = true },
+                        onEditClick = { editingField = it },
+                        onDeleteClick = { deletingField = it },
+                        onRowClick = { editingField = it },
+                    )
                 }
             }
         }
+    }
 
-        // List of Conditions
-        if (conditions.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize().weight(1f),
-                contentAlignment = Alignment.Center,
+    // Confirmation dialogs
+    deletingCondition?.let { condition ->
+        AlertDialog(
+            onDismissRequest = { deletingCondition = null },
+            title = { Text("Delete Condition Grade") },
+            text = {
+                Text("Are you sure you want to delete '${condition.code}' (${condition.description})?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val updated = conditions.filter { it != condition }
+                        onSaveConditions(updated)
+                        if (editingCondition == condition) {
+                            editingCondition = null
+                            isAddingCondition = false
+                        }
+                        deletingCondition = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingCondition = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    deletingField?.let { field ->
+        AlertDialog(
+            onDismissRequest = { deletingField = null },
+            title = { Text("Delete Inventory Field") },
+            text = {
+                Text("Are you sure you want to delete '${field.label ?: field.name}'?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val updated = fields.filter { it != field }
+                        onSaveFields(updated)
+                        if (editingField == field) {
+                            editingField = null
+                            isAddingField = false
+                        }
+                        deletingField = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingField = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+/**
+ * Separate screen inspector pane for creating and editing a Condition Grade.
+ */
+@Composable
+private fun ConditionGradeInspectorPane(
+    isAdding: Boolean,
+    condition: ConditionGradeDefault?,
+    category: String,
+    onClose: () -> Unit,
+    onSave: (code: String, description: String) -> Unit,
+    onDelete: (() -> Unit)? = null,
+) {
+    var code by remember(isAdding, condition) { mutableStateOf(condition?.code ?: "") }
+    var description by remember(isAdding, condition) { mutableStateOf(condition?.description ?: "") }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight(),
+        ) {
+            DesktopInspectorHeader(
+                parentTitle = "${category.replaceFirstChar { it.uppercase() }} Conditions",
+                title = if (isAdding) "New Condition Grade" else (condition?.code ?: "Edit Condition"),
+                subtitle =
+                    if (isAdding) {
+                        "Define a default condition grade for ${category.replaceFirstChar { it.uppercase() }}"
+                    } else {
+                        condition?.description ?: "Condition grade specification"
+                    },
+                onClose = onClose,
+            )
+
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(
-                    text = "No condition grades defined for this category.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                DesktopFormField(
+                    label = "Grade Code *",
+                    value = code,
+                    onValueChange = { code = it },
+                    placeholder = "e.g. MNH, MH, USED, VF",
+                    focusRequester = focusRequester,
+                )
+
+                DesktopFormField(
+                    label = "Description *",
+                    value = description,
+                    onValueChange = { description = it },
+                    placeholder = "e.g. Mint Never Hinged",
                 )
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                itemsIndexed(conditions) { index, condition ->
-                    val isEditingThis = editingIndex == index
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors =
-                            CardDefaults.cardColors(
-                                containerColor =
-                                    if (isEditingThis) {
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerLowest
-                                    },
-                            ),
-                        border =
-                            BorderStroke(
-                                1.dp,
-                                if (isEditingThis) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                },
-                            ),
-                        shape = RoundedCornerShape(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = condition.code,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.width(100.dp),
-                            )
 
-                            Text(
-                                text = condition.description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f),
-                            )
-
-                            IconButton(
-                                onClick = {
-                                    editingIndex = index
-                                    codeInput = condition.code
-                                    descInput = condition.description
-                                },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "Edit Condition",
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    val updated = conditions.toMutableList().apply { removeAt(index) }
-                                    if (editingIndex == index) {
-                                        editingIndex = null
-                                        codeInput = ""
-                                        descInput = ""
-                                    }
-                                    onSave(updated)
-                                },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = "Delete Condition",
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
+            DesktopInspectorFooter(
+                onCancel = onClose,
+                onSave = {
+                    val trimmedCode = code.trim()
+                    val trimmedDesc = description.trim()
+                    if (trimmedCode.isNotBlank() && trimmedDesc.isNotBlank()) {
+                        onSave(trimmedCode, trimmedDesc)
                     }
-                }
-            }
+                },
+                onDelete = onDelete,
+                saveEnabled = code.trim().isNotBlank() && description.trim().isNotBlank(),
+                saveText = if (isAdding) "Add Condition" else "Save Changes",
+            )
         }
     }
 }
 
 /**
- * Embedded tab for adding and editing category-specific Advanced Inventory Fields.
+ * Separate screen inspector pane for creating and editing a custom Inventory Field definition.
  */
 @Composable
-private fun AdvancedFieldsEditorTab(
-    fields: List<InventoryFieldDefinition>,
-    onSave: (List<InventoryFieldDefinition>) -> Unit,
+private fun InventoryFieldInspectorPane(
+    isAdding: Boolean,
+    field: InventoryFieldDefinition?,
+    category: String,
+    onClose: () -> Unit,
+    onSave: (name: String, label: String?, type: FieldDataType, allowedValues: List<String>?, required: Boolean) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
-    var editingIndex by remember { mutableStateOf<Int?>(null) }
-    var nameInput by remember { mutableStateOf("") }
-    var selectedType by remember { mutableStateOf(FieldDataType.TEXT) }
-    var allowedValuesInput by remember { mutableStateOf("") }
+    var name by remember(isAdding, field) { mutableStateOf(field?.name ?: "") }
+    var label by remember(isAdding, field) { mutableStateOf(field?.label ?: "") }
+    var selectedType by remember(isAdding, field) { mutableStateOf(field?.type ?: FieldDataType.TEXT) }
+    var allowedValuesText by remember(isAdding, field) {
+        mutableStateOf(field?.allowed_values?.joinToString(", ") ?: "")
+    }
+    var required by remember(isAdding, field) { mutableStateOf(field?.required ?: false) }
     var typeDropdownExpanded by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Compact 36dp Input Bar
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-        ) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // Field Name Input
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                        modifier = Modifier.weight(1f).height(36.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            if (nameInput.isEmpty()) {
-                                Text(
-                                    text = "Field Name (e.g. Gum, Strike, Luster)",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                )
-                            }
-                            BasicTextField(
-                                value = nameInput,
-                                onValueChange = { nameInput = it },
-                                singleLine = true,
-                                textStyle =
-                                    MaterialTheme.typography.bodyMedium.copy(
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
 
-                    // Field Type Selector (36dp)
-                    Box {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                            modifier =
-                                Modifier
-                                    .width(140.dp)
-                                    .height(36.dp)
-                                    .clickable { typeDropdownExpanded = true },
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = if (selectedType == FieldDataType.LIST) "Dropdown" else selectedType.name.replaceFirstChar { it.uppercase() },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Icon(
-                                    imageVector = Icons.Outlined.ArrowDropDown,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-
-                        DropdownMenu(
-                            expanded = typeDropdownExpanded,
-                            onDismissRequest = { typeDropdownExpanded = false },
-                        ) {
-                            listOf(FieldDataType.TEXT, FieldDataType.LIST, FieldDataType.NUMBER).forEach { type ->
-                                val typeLabel =
-                                    if (type == FieldDataType.LIST) {
-                                        "Dropdown (List)"
-                                    } else {
-                                        type.name.replaceFirstChar { it.uppercase() }
-                                    }
-                                DropdownMenuItem(
-                                    text = { Text(typeLabel) },
-                                    onClick = {
-                                        selectedType = type
-                                        typeDropdownExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    // Add / Update Button
-                    Button(
-                        onClick = {
-                            val trimmedName = nameInput.trim()
-                            if (trimmedName.isNotBlank()) {
-                                val allowedVals =
-                                    if (selectedType == FieldDataType.LIST) {
-                                        allowedValuesInput.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                                    } else {
-                                        null
-                                    }
-
-                                val field =
-                                    InventoryFieldDefinition(
-                                        name = trimmedName,
-                                        type = selectedType,
-                                        allowed_values = allowedVals,
-                                    )
-
-                                val updatedList = fields.toMutableList()
-                                val targetIndex = editingIndex
-                                if (targetIndex != null && targetIndex in updatedList.indices) {
-                                    updatedList[targetIndex] = field
-                                } else {
-                                    updatedList.add(field)
-                                }
-
-                                onSave(updatedList)
-                                nameInput = ""
-                                allowedValuesInput = ""
-                                selectedType = FieldDataType.TEXT
-                                editingIndex = null
-                            }
-                        },
-                        modifier = Modifier.height(36.dp),
-                        shape = RoundedCornerShape(6.dp),
-                        enabled = nameInput.isNotBlank(),
-                    ) {
-                        Icon(
-                            imageVector = if (editingIndex != null) Icons.Outlined.Save else Icons.Outlined.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (editingIndex != null) "Update" else "Add Field")
-                    }
-
-                    if (editingIndex != null) {
-                        OutlinedButton(
-                            onClick = {
-                                editingIndex = null
-                                nameInput = ""
-                                allowedValuesInput = ""
-                                selectedType = FieldDataType.TEXT
-                            },
-                            modifier = Modifier.height(36.dp),
-                            shape = RoundedCornerShape(6.dp),
-                        ) {
-                            Text("Cancel")
-                        }
-                    }
-                }
-
-                // If Dropdown type is selected, show allowed values input
-                if (selectedType == FieldDataType.LIST) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth().height(36.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            if (allowedValuesInput.isEmpty()) {
-                                Text(
-                                    text = "Allowed Values (comma separated, e.g. Superb, XF, VF, F, VG)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                )
-                            }
-                            BasicTextField(
-                                value = allowedValuesInput,
-                                onValueChange = { allowedValuesInput = it },
-                                singleLine = true,
-                                textStyle =
-                                    MaterialTheme.typography.bodySmall.copy(
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-                }
-            }
+    val typeLabel =
+        when (selectedType) {
+            FieldDataType.LIST -> "Dropdown (List)"
+            FieldDataType.TEXT -> "Text"
+            FieldDataType.NUMBER -> "Number"
+            else -> selectedType.name.replaceFirstChar { it.uppercase() }
         }
 
-        // List of Fields
-        if (fields.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize().weight(1f),
-                contentAlignment = Alignment.Center,
+    val isValid =
+        name.trim().isNotBlank() &&
+            (selectedType != FieldDataType.LIST || allowedValuesText.trim().isNotBlank())
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight(),
+        ) {
+            DesktopInspectorHeader(
+                parentTitle = "${category.replaceFirstChar { it.uppercase() }} Inventory Fields",
+                title = if (isAdding) "New Inventory Field" else (field?.label ?: field?.name ?: "Edit Field"),
+                subtitle =
+                    if (isAdding) {
+                        "Define custom inventory attribute for ${category.replaceFirstChar { it.uppercase() }}"
+                    } else {
+                        "Field key: ${field?.name}"
+                    },
+                onClose = onClose,
+            )
+
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(
-                    text = "No custom inventory attributes configured for this category.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                DesktopFormField(
+                    label = "Field Name (Key) *",
+                    value = name,
+                    onValueChange = { name = it },
+                    placeholder = "e.g. centering, gum_condition, strike",
+                    focusRequester = focusRequester,
+                    helperText = "Internal key identifying this field",
                 )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                itemsIndexed(fields) { index, field ->
-                    val isEditingThis = editingIndex == index
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors =
-                            CardDefaults.cardColors(
-                                containerColor =
-                                    if (isEditingThis) {
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerLowest
-                                    },
-                            ),
-                        border =
-                            BorderStroke(
-                                1.dp,
-                                if (isEditingThis) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                },
-                            ),
-                        shape = RoundedCornerShape(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = field.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                    ) {
-                                        Text(
-                                            text = if (field.type == FieldDataType.LIST) "Dropdown" else field.type.name,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                }
 
-                                if (!field.allowed_values.isNullOrEmpty()) {
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = "Values: " + field.allowed_values.joinToString(", "),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
+                DesktopFormField(
+                    label = "Display Label",
+                    value = label,
+                    onValueChange = { label = it },
+                    placeholder = "e.g. Centering Grade, Gum Condition (optional)",
+                    helperText = "Human-readable label shown in item inspector",
+                )
 
-                            IconButton(
-                                onClick = {
-                                    editingIndex = index
-                                    nameInput = field.name
-                                    selectedType = field.type
-                                    allowedValuesInput = field.allowed_values?.joinToString(", ") ?: ""
-                                },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "Edit Field",
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                DesktopDropdownField(
+                    label = "Data Type *",
+                    value = typeLabel,
+                    expanded = typeDropdownExpanded,
+                    onExpandedChange = { typeDropdownExpanded = it },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Text") },
+                        onClick = {
+                            selectedType = FieldDataType.TEXT
+                            typeDropdownExpanded = false
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Dropdown (List)") },
+                        onClick = {
+                            selectedType = FieldDataType.LIST
+                            typeDropdownExpanded = false
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Number") },
+                        onClick = {
+                            selectedType = FieldDataType.NUMBER
+                            typeDropdownExpanded = false
+                        },
+                    )
+                }
 
-                            IconButton(
-                                onClick = {
-                                    val updated = fields.toMutableList().apply { removeAt(index) }
-                                    if (editingIndex == index) {
-                                        editingIndex = null
-                                        nameInput = ""
-                                        allowedValuesInput = ""
-                                        selectedType = FieldDataType.TEXT
-                                    }
-                                    onSave(updated)
-                                },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = "Delete Field",
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
+                if (selectedType == FieldDataType.LIST) {
+                    DesktopFormField(
+                        label = "Allowed Values (comma-separated) *",
+                        value = allowedValuesText,
+                        onValueChange = { allowedValuesText = it },
+                        placeholder = "e.g. Superb, XF, VF, F, VG",
+                        helperText = "Enter options separated by commas",
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { required = !required }
+                            .padding(vertical = 4.dp),
+                ) {
+                    Checkbox(
+                        checked = required,
+                        onCheckedChange = { required = it },
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "Required Field",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "Item cannot be saved without a value for this field",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
+
+            DesktopInspectorFooter(
+                onCancel = onClose,
+                onSave = {
+                    val trimmedName = name.trim()
+                    if (isValid) {
+                        val allowedVals =
+                            if (selectedType == FieldDataType.LIST) {
+                                allowedValuesText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                            } else {
+                                null
+                            }
+                        onSave(trimmedName, label.trim().ifBlank { null }, selectedType, allowedVals, required)
+                    }
+                },
+                onDelete = onDelete,
+                saveEnabled = isValid,
+                saveText = if (isAdding) "Add Field" else "Save Changes",
+            )
         }
     }
 }

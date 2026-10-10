@@ -23,14 +23,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -38,11 +35,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,10 +45,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
+import org.edranor.omnix.feature.settings.ui.dialogs.EditPathSettingDialog
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 import kotlin.math.roundToInt
@@ -272,7 +267,6 @@ private fun GeneralPathSettingRow(
     modifier: Modifier = Modifier,
 ) {
     var isEditingManualPath by remember { mutableStateOf(false) }
-    var manualPathInput by remember { mutableStateOf(path) }
 
     Row(
         modifier =
@@ -312,7 +306,6 @@ private fun GeneralPathSettingRow(
             TooltipIconButton(
                 text = "Edit $title path manually",
                 onClick = {
-                    manualPathInput = path
                     isEditingManualPath = true
                 },
                 modifier = Modifier.size(32.dp),
@@ -339,48 +332,20 @@ private fun GeneralPathSettingRow(
     }
 
     if (isEditingManualPath) {
-        AlertDialog(
-            onDismissRequest = { isEditingManualPath = false },
-            title = { Text("Edit $title") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Enter executable path or leave blank for default system editor:",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(
-                        value = manualPathInput,
-                        onValueChange = { manualPathInput = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text(defaultPath) },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions =
-                            KeyboardActions(
-                                onDone = {
-                                    onUpdatePath(manualPathInput.trim())
-                                    isEditingManualPath = false
-                                },
-                            ),
-                    )
-                }
+        EditPathSettingDialog(
+            title = "Edit $title",
+            path = path,
+            defaultPath = defaultPath,
+            description = "Enter executable path or leave blank for default system editor.",
+            onBrowse = {
+                onBrowse()
+                isEditingManualPath = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onUpdatePath(manualPathInput.trim())
-                        isEditingManualPath = false
-                    },
-                ) {
-                    Text("Save")
-                }
+            onConfirm = {
+                onUpdatePath(it)
+                isEditingManualPath = false
             },
-            dismissButton = {
-                TextButton(onClick = { isEditingManualPath = false }) {
-                    Text("Cancel")
-                }
-            },
+            onDismiss = { isEditingManualPath = false },
         )
     }
 }

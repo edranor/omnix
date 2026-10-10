@@ -95,4 +95,99 @@ class DefaultGradingViewModelTest {
         assertTrue(restored.defaultConditionsByCategory.containsKey("coin"))
         assertFalse(restored.defaultConditionsByCategory.containsKey("custom"))
     }
+
+    @Test
+    fun testAddUpdateAndRemoveBlueprintCondition() {
+        val manager = CategoryGradingDefaultsManager(null)
+        val viewModel = DefaultGradingViewModel(manager)
+
+        val initialConfig = viewModel.state.value.config
+        val stampConditions = (initialConfig.defaultConditionsByCategory["stamp"] ?: emptyList()).toMutableList()
+
+        // Add
+        val newCondition = ConditionGradeDefault("SPECIMEN", "Specimen Copy")
+        stampConditions.add(newCondition)
+        var updatedConfig =
+            initialConfig.copy(
+                defaultConditionsByCategory = initialConfig.defaultConditionsByCategory + ("stamp" to stampConditions),
+            )
+        viewModel.processIntent(DefaultGradingIntent.UpdateConfig(updatedConfig))
+        viewModel.processIntent(DefaultGradingIntent.SaveConfig)
+
+        assertTrue(viewModel.state.value.config.defaultConditionsByCategory["stamp"]!!.any { it.code == "SPECIMEN" })
+
+        // Update
+        val index = stampConditions.indexOfFirst { it.code == "SPECIMEN" }
+        stampConditions[index] = ConditionGradeDefault("SPECIMEN", "Specimen Copy (Official)")
+        updatedConfig =
+            initialConfig.copy(
+                defaultConditionsByCategory = initialConfig.defaultConditionsByCategory + ("stamp" to stampConditions),
+            )
+        viewModel.processIntent(DefaultGradingIntent.UpdateConfig(updatedConfig))
+        viewModel.processIntent(DefaultGradingIntent.SaveConfig)
+
+        val updatedCondition = viewModel.state.value.config.defaultConditionsByCategory["stamp"]!!.first { it.code == "SPECIMEN" }
+        assertEquals("Specimen Copy (Official)", updatedCondition.description)
+
+        // Delete
+        stampConditions.removeAt(index)
+        updatedConfig =
+            initialConfig.copy(
+                defaultConditionsByCategory = initialConfig.defaultConditionsByCategory + ("stamp" to stampConditions),
+            )
+        viewModel.processIntent(DefaultGradingIntent.UpdateConfig(updatedConfig))
+        viewModel.processIntent(DefaultGradingIntent.SaveConfig)
+
+        assertFalse(viewModel.state.value.config.defaultConditionsByCategory["stamp"]!!.any { it.code == "SPECIMEN" })
+    }
+
+    @Test
+    fun testAddUpdateAndRemoveBlueprintInventoryField() {
+        val manager = CategoryGradingDefaultsManager(null)
+        val viewModel = DefaultGradingViewModel(manager)
+
+        val initialConfig = viewModel.state.value.config
+        val coinFields = (initialConfig.defaultInventorySchemaByCategory["coin"] ?: emptyList()).toMutableList()
+
+        // Add
+        val newField =
+            InventoryFieldDefinition(
+                name = "patina",
+                label = "Patina / Toning",
+                allowed_values = listOf("Rainbow", "Golden", "Dark", "None"),
+            )
+        coinFields.add(newField)
+        var updatedConfig =
+            initialConfig.copy(
+                defaultInventorySchemaByCategory = initialConfig.defaultInventorySchemaByCategory + ("coin" to coinFields),
+            )
+        viewModel.processIntent(DefaultGradingIntent.UpdateConfig(updatedConfig))
+        viewModel.processIntent(DefaultGradingIntent.SaveConfig)
+
+        assertTrue(viewModel.state.value.config.defaultInventorySchemaByCategory["coin"]!!.any { it.name == "patina" })
+
+        // Update
+        val index = coinFields.indexOfFirst { it.name == "patina" }
+        coinFields[index] = newField.copy(label = "Surface Patina")
+        updatedConfig =
+            initialConfig.copy(
+                defaultInventorySchemaByCategory = initialConfig.defaultInventorySchemaByCategory + ("coin" to coinFields),
+            )
+        viewModel.processIntent(DefaultGradingIntent.UpdateConfig(updatedConfig))
+        viewModel.processIntent(DefaultGradingIntent.SaveConfig)
+
+        val updatedField = viewModel.state.value.config.defaultInventorySchemaByCategory["coin"]!!.first { it.name == "patina" }
+        assertEquals("Surface Patina", updatedField.label)
+
+        // Delete
+        coinFields.removeAt(index)
+        updatedConfig =
+            initialConfig.copy(
+                defaultInventorySchemaByCategory = initialConfig.defaultInventorySchemaByCategory + ("coin" to coinFields),
+            )
+        viewModel.processIntent(DefaultGradingIntent.UpdateConfig(updatedConfig))
+        viewModel.processIntent(DefaultGradingIntent.SaveConfig)
+
+        assertFalse(viewModel.state.value.config.defaultInventorySchemaByCategory["coin"]!!.any { it.name == "patina" })
+    }
 }

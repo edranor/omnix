@@ -132,4 +132,51 @@ class CategoriesViewModelTest {
             val finalVal = viewModel.state.value.isAddingCategory
             assertTrue(finalVal == true || finalVal == false)
         }
+
+    @Test
+    fun testSaveCategoryWithCloseOnSaveFalseKeepsEditingCategory() =
+        runTest {
+            val catId = repository.ensureCategoryExists(code = "stamps", name = "Stamps", defaultCatalogId = null)
+            val cat = repository.getCategoryById(catId)!!
+            viewModel.processIntent(CategoriesViewModel.Intent.SetEditingCategory(cat))
+
+            viewModel.processIntent(
+                CategoriesViewModel.Intent.SaveCategory(
+                    code = "stamps",
+                    name = "Stamps Updated",
+                    schemaDefinition = "[{\"name\":\"perf\",\"type\":\"text\",\"required\":false}]",
+                    defaultCatalogId = null,
+                    closeOnSave = false,
+                ),
+            )
+            advanceUntilIdle()
+
+            val editing = viewModel.state.value.editingCategory
+            assertFalse(viewModel.state.value.isAddingCategory)
+            assertTrue(editing != null)
+            assertEquals("Stamps Updated", editing.name)
+            assertTrue(editing.schemaDefinition.contains("perf"))
+        }
+
+    @Test
+    fun testSaveCategoryWithCloseOnSaveTrueClearsEditingCategory() =
+        runTest {
+            val catId = repository.ensureCategoryExists(code = "coins", name = "Coins", defaultCatalogId = null)
+            val cat = repository.getCategoryById(catId)!!
+            viewModel.processIntent(CategoriesViewModel.Intent.SetEditingCategory(cat))
+
+            viewModel.processIntent(
+                CategoriesViewModel.Intent.SaveCategory(
+                    code = "coins",
+                    name = "Coins Updated",
+                    schemaDefinition = "[]",
+                    defaultCatalogId = null,
+                    closeOnSave = true,
+                ),
+            )
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.editingCategory)
+            assertFalse(viewModel.state.value.isAddingCategory)
+        }
 }

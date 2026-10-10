@@ -124,7 +124,7 @@ fun PageSetPageCard(
                             imageVector = Icons.Outlined.Delete,
                             contentDescription = "Delete Page",
                             modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.error,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

@@ -38,22 +38,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -80,6 +77,9 @@ import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
+import org.edranor.omnix.ui.components.DesktopInspectorHeader
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.jetbrains.compose.resources.stringResource
 
 private val categoryJson = Json { ignoreUnknownKeys = true }
@@ -256,6 +256,7 @@ fun CategoryEditor(
         reapplySchema: Boolean,
         inventorySchemaDefinition: String?,
         displayName: String?,
+        closeOnSave: Boolean,
     ) -> Unit,
     onInferSchema: suspend (categoryId: String, currentSchema: String) -> String,
     onClearError: () -> Unit,
@@ -303,7 +304,6 @@ fun CategoryEditor(
             onFetchOrphanKeys = onFetchOrphanKeys,
             onClose = { directSchemaEditCategory = null },
             onSave = { newSchema, newInventorySchema, reapply ->
-                onSetEditing(cat)
                 onSave(
                     cat.code ?: "",
                     cat.name,
@@ -312,6 +312,7 @@ fun CategoryEditor(
                     reapply,
                     newInventorySchema,
                     cat.displayName,
+                    false,
                 )
                 directSchemaEditCategory = null
             },
@@ -422,7 +423,11 @@ private fun CategoryListView(
                         },
                         trailingIcon = {
                             if (filterText.isNotEmpty()) {
-                                IconButton(onClick = { onFilterChange("") }, modifier = Modifier.size(24.dp)) {
+                                TooltipIconButton(
+                                    text = "Clear",
+                                    onClick = { onFilterChange("") },
+                                    modifier = Modifier.size(24.dp),
+                                ) {
                                     Icon(
                                         Icons.Outlined.Clear,
                                         contentDescription = "Clear",
@@ -438,7 +443,7 @@ private fun CategoryListView(
                     )
                 }
 
-                Button(
+                FilledTonalButton(
                     onClick = onAddCategory,
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -476,7 +481,7 @@ private fun CategoryListView(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    Button(onClick = onAddCategory, shape = RoundedCornerShape(8.dp)) {
+                    FilledTonalButton(onClick = onAddCategory, shape = RoundedCornerShape(8.dp)) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Add Category")
@@ -644,7 +649,8 @@ private fun CategoryListView(
                                 horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                IconButton(
+                                TooltipIconButton(
+                                    text = "Edit",
                                     onClick = { onEditCategory(cat) },
                                     modifier = Modifier.size(32.dp),
                                 ) {
@@ -655,14 +661,15 @@ private fun CategoryListView(
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
-                                IconButton(
+                                TooltipIconButton(
+                                    text = "Delete",
                                     onClick = { onAttemptDelete(cat) },
                                     modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
                                         Icons.Outlined.Delete,
                                         contentDescription = "Delete",
-                                        tint = MaterialTheme.colorScheme.error,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
@@ -693,15 +700,16 @@ private fun CategoryDetailView(
         reapplySchema: Boolean,
         inventorySchemaDefinition: String?,
         displayName: String?,
+        closeOnSave: Boolean,
     ) -> Unit,
     onAttemptDelete: (CategoryModel) -> Unit,
     onOpenSchema: (CategoryModel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var code by remember(category, isAdding) { mutableStateOf(category?.code ?: "") }
-    var name by remember(category, isAdding) { mutableStateOf(category?.name ?: "") }
-    var displayName by remember(category, isAdding) { mutableStateOf(category?.displayName ?: "") }
-    var defaultCatalogId by remember(category, isAdding) { mutableStateOf(category?.defaultCatalogId) }
+    var code by remember(category?.id, isAdding) { mutableStateOf(category?.code ?: "") }
+    var name by remember(category?.id, isAdding) { mutableStateOf(category?.name ?: "") }
+    var displayName by remember(category?.id, isAdding) { mutableStateOf(category?.displayName ?: "") }
+    var defaultCatalogId by remember(category?.id, isAdding) { mutableStateOf(category?.defaultCatalogId) }
     var dropdownExpanded by remember { mutableStateOf(false) }
 
     val focusRequester = remember { FocusRequester() }
@@ -732,105 +740,25 @@ private fun CategoryDetailView(
             false,
             category?.inventorySchemaDefinition,
             displayName.trim().takeIf { it.isNotBlank() },
+            true,
         )
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Breadcrumb Top Navigation Bar
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back to categories",
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(
-                    onClick = onBack,
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = "Categories",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                Text(
-                    text = "/",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
-                Spacer(modifier = Modifier.width(2.dp))
-                Text(
-                    text = if (isAdding) "New Category" else category?.name.orEmpty(),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (!isAdding && category != null) {
-                    OutlinedButton(
-                        onClick = { onAttemptDelete(category) },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Delete", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-                OutlinedButton(
-                    onClick = onBack,
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                ) {
-                    Text("Cancel", style = MaterialTheme.typography.labelMedium)
-                }
-                Button(
-                    onClick = saveAction,
-                    enabled = isSaveEnabled,
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                ) {
-                    Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        if (isAdding) "Create Category" else "Save Changes",
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        DesktopInspectorHeader(
+            title = if (isAdding) "New Category" else (category?.name ?: "Edit Category"),
+            subtitle = if (isAdding) "Create a new collectible category" else "Category: ${category?.name}",
+        )
 
         // Detail Content Body
         Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.TopCenter,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentAlignment = Alignment.TopStart,
         ) {
             Column(
                 modifier =
                     Modifier
-                        .widthIn(max = 720.dp)
+                        .widthIn(max = 760.dp)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 24.dp, vertical = 24.dp),
@@ -855,23 +783,23 @@ private fun CategoryDetailView(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     DesktopFormField(
-                        label = "Code *",
-                        value = code,
-                        onValueChange = { code = it },
-                        placeholder = "e.g. stamps",
-                        focusRequester = focusRequester,
-                        modifier = Modifier.weight(1f),
-                    )
-                    DesktopFormField(
                         label = stringResource(Res.string.name_e_g_stamps),
                         value = name,
                         onValueChange = { name = it },
                         placeholder = "e.g. Stamps",
-                        modifier = Modifier.weight(1.5f),
+                        focusRequester = focusRequester,
+                        modifier = Modifier.weight(1f),
+                    )
+                    DesktopFormField(
+                        label = "Code *",
+                        value = code,
+                        onValueChange = { code = it },
+                        placeholder = "e.g. stamps",
+                        modifier = Modifier.weight(1f),
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -983,7 +911,7 @@ private fun CategoryDetailView(
                                 }
                             }
 
-                            Button(
+                            OutlinedButton(
                                 onClick = { onOpenSchema(category) },
                                 shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -999,5 +927,18 @@ private fun CategoryDetailView(
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
+
+        DesktopInspectorFooter(
+            onCancel = onBack,
+            onSave = saveAction,
+            onDelete =
+                if (!isAdding && category != null) {
+                    { onAttemptDelete(category) }
+                } else {
+                    null
+                },
+            saveEnabled = isSaveEnabled,
+            saveText = if (isAdding) "Create Category" else "Save Changes",
+        )
     }
 }

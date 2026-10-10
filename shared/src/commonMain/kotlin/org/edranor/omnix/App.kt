@@ -180,7 +180,13 @@ fun App(
                 AppNavigationDrawer(
                     drawerState = drawerState,
                     currentDestination = currentDestination,
-                    onNavigate = { navigationStack.navigateTo(it) },
+                    onNavigate = {
+                        if (it is AppDestination.Catalog) {
+                            navigationStack.resetTo(AppDestination.Catalog)
+                        } else {
+                            navigationStack.navigateTo(it)
+                        }
+                    },
                     databaseActions =
                         DrawerDatabaseActions(
                             onImportRequested = onImportRequested,
@@ -270,11 +276,17 @@ fun App(
                                 onExportRequested = onExportRequested,
                                 onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Catalog) },
                             )
-                        is AppDestination.Sets ->
+                        is AppDestination.Sets -> {
                             org.edranor.omnix.feature.catalog.ui.SetsScreen(
+                                onOpenDrawer = {
+                                    scope.launch {
+                                        if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                    }
+                                },
                                 onBack = {
                                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                                 },
+                                backLabel = "Back",
                                 initialCategoryId = dest.initialCategoryId,
                                 onViewInCatalog = { set ->
                                     navigationStack.navigateTo(
@@ -295,45 +307,76 @@ fun App(
                                     )
                                 },
                             )
-                        is AppDestination.ReferenceData ->
+                        }
+                        is AppDestination.ReferenceData -> {
                             ReferenceDataScreen(
+                                onOpenDrawer = {
+                                    scope.launch {
+                                        if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                    }
+                                },
                                 onBack = {
-                                    navigationStack.popBack(fallback = AppDestination.Catalog)
+                                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                                 },
+                                backLabel = "Back",
                             )
-                        is AppDestination.DefaultGrading ->
+                        }
+                        is AppDestination.DefaultGrading -> {
                             org.edranor.omnix.feature.settings.ui.DefaultGradingScreen(
-                                onNavigateBack = {
-                                    navigationStack.popBack(fallback = AppDestination.Catalog)
+                                onOpenDrawer = {
+                                    scope.launch {
+                                        if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                    }
                                 },
+                                onNavigateBack = {
+                                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
+                                },
+                                backLabel = "Back",
                             )
+                        }
                         is AppDestination.BlueprintManager ->
                             org.edranor.omnix.feature.catalog.ui.BlueprintManagerScreen(
                                 viewModel = org.koin.compose.viewmodel.koinViewModel(),
                                 modifier = Modifier.fillMaxSize(),
                                 onClose = { navigationStack.popBack(fallback = AppDestination.Catalog) },
                             )
-                        is AppDestination.Settings ->
+                        is AppDestination.Settings -> {
                             SettingsScreen(
-                                onBack = {
-                                    navigationStack.popBack(fallback = AppDestination.Catalog)
+                                onOpenDrawer = {
+                                    scope.launch {
+                                        if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                    }
                                 },
+                                onBack = {
+                                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
+                                },
+                                backLabel = "Back",
                                 onManageRules = { navigationStack.navigateTo(AppDestination.TransformationRules) },
                                 onSelectDirectory = onSelectDirectory,
                                 onSelectFile = onSelectFile,
                             )
+                        }
                         is AppDestination.Templates ->
                             org.edranor.omnix.feature.reports.ui.TemplateManagementScreen(
                                 onBack = {
                                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                                 },
                             )
-                        is AppDestination.Reports ->
+                        is AppDestination.Reports -> {
                             org.edranor.omnix.feature.reports.ui.ReportsScreen(
-                                onBack = { navigationStack.popBack(fallback = AppDestination.Catalog) },
+                                onOpenDrawer = {
+                                    scope.launch {
+                                        if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                    }
+                                },
+                                onBack = {
+                                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
+                                },
+                                backLabel = "Back",
                                 initialCategoryId = dest.initialCategoryId,
                                 onExportRequested = onExportRequested,
                             )
+                        }
                         is AppDestination.TransformationRules ->
                             org.edranor.omnix.feature.catalog.ui.TransformationRulesScreen(onBack = {
                                 navigationStack.popBack(fallback = AppDestination.Settings)
@@ -363,31 +406,47 @@ fun App(
                                     )
                                 },
                             )
-                        is AppDestination.PageSets ->
+                        is AppDestination.PageSets -> {
                             org.edranor.omnix.feature.reports.ui.PageSetListScreen(
-                                onBack = { navigationStack.popBack(fallback = AppDestination.Catalog) },
+                                onOpenDrawer = {
+                                    scope.launch {
+                                        if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                    }
+                                },
+                                onBack = {
+                                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
+                                },
+                                backLabel = "Back",
                                 onOpenPage = { pageId, pageSetId ->
                                     navigationStack.navigateTo(AppDestination.PageEditor(pageId, pageSetId))
                                 },
                                 onManageTemplates = {
                                     navigationStack.navigateTo(
-                                        AppDestination.Templates(returnDestination = AppDestination.PageSets),
+                                        AppDestination.Templates(returnDestination = AppDestination.PageSets(dest.returnDestination)),
                                     )
                                 },
                             )
-                        is AppDestination.PageSetEditor ->
+                        }
+                        is AppDestination.PageSetEditor -> {
                             org.edranor.omnix.feature.reports.ui.PageSetListScreen(
                                 initialPageSetId = dest.pageSetId,
-                                onBack = { navigationStack.popBack(fallback = AppDestination.Catalog) },
+                                onOpenDrawer = {
+                                    scope.launch {
+                                        if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                    }
+                                },
+                                onBack = { navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog) },
+                                backLabel = "Back",
                                 onOpenPage = { pageId, pageSetId ->
                                     navigationStack.navigateTo(AppDestination.PageEditor(pageId, pageSetId))
                                 },
                                 onManageTemplates = {
                                     navigationStack.navigateTo(
-                                        AppDestination.Templates(returnDestination = AppDestination.PageSets),
+                                        AppDestination.Templates(returnDestination = AppDestination.PageSets(dest.returnDestination)),
                                     )
                                 },
                             )
+                        }
                         is AppDestination.PageEditor ->
                             org.edranor.omnix.feature.reports.ui.PageEditorScreen(
                                 pageId = dest.pageId,

@@ -50,6 +50,7 @@ import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.jetbrains.compose.resources.stringResource
 
@@ -188,11 +189,6 @@ private fun CatalogInspectorPane(
             title = if (isAdding) "New Publisher" else (editingCatalog?.name ?: "Edit Publisher"),
             subtitle = if (isAdding) "Add a stamp/coin catalog publisher" else "Publisher: ${editingCatalog?.name}",
             onClose = onClose,
-            onCancel = onClose,
-            onSave = { onSave(code, name, isPricingCatalog) },
-            onDelete = onDelete,
-            saveEnabled = code.isNotBlank() && name.isNotBlank(),
-            saveText = if (isAdding) "Create Publisher" else "Save Changes",
         )
 
         Column(
@@ -242,5 +238,13 @@ private fun CatalogInspectorPane(
                 }
             }
         }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = { onSave(code, name, isPricingCatalog) },
+            onDelete = onDelete,
+            saveEnabled = code.isNotBlank() && name.isNotBlank(),
+            saveText = if (isAdding) "Create Publisher" else "Save Changes",
+        )
     }
 }

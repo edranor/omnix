@@ -37,18 +37,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -76,6 +76,7 @@ import org.edranor.omnix.feature.catalog.domain.TransformationRule
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesIntent
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -130,16 +131,27 @@ fun TransformationRulesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    TooltipIconButton(
+                        text = "Back",
+                        onClick = onBack,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                        )
+                    }
+                },
                 title = { Text("Data Transformation Rules") },
                 actions = {
-                    IconButton(onClick = {
-                        editingRule = null
-                        showEditDialog = true
-                    }) {
+                    TooltipIconButton(
+                        text = "Add Rule",
+                        onClick = {
+                            editingRule = null
+                            showEditDialog = true
+                        },
+                    ) {
                         Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Rule")
-                    }
-                    IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
                     }
                 },
                 modifier =
@@ -203,7 +215,7 @@ fun TransformationRulesScreen(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(
+                        FilledTonalButton(
                             onClick = {
                                 editingRule = null
                                 showEditDialog = true
@@ -284,7 +296,11 @@ private fun RuleCard(
                 }
 
                 Row {
-                    IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+                    TooltipIconButton(
+                        text = "Edit",
+                        onClick = onEdit,
+                        modifier = Modifier.size(32.dp),
+                    ) {
                         Icon(
                             Icons.Outlined.Edit,
                             contentDescription = "Edit",
@@ -292,12 +308,16 @@ private fun RuleCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    TooltipIconButton(
+                        text = "Delete",
+                        onClick = onDelete,
+                        modifier = Modifier.size(32.dp),
+                    ) {
                         Icon(
                             Icons.Outlined.Delete,
                             contentDescription = "Delete",
                             modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.error,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

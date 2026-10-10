@@ -26,16 +26,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
+import org.edranor.omnix.feature.settings.ui.dialogs.EditPathSettingDialog
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 
@@ -320,34 +317,22 @@ private fun LocationSettingRow(
     }
 
     if (isEditingManualPath) {
-        AlertDialog(
-            onDismissRequest = { isEditingManualPath = false },
-            title = { Text("Edit $title Path") },
-            text = {
-                OutlinedTextField(
-                    value = manualPathInput,
-                    onValueChange = { manualPathInput = it },
-                    label = { Text("Folder Path") },
-                    placeholder = { Text(defaultPath) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onUpdatePath(manualPathInput.trim())
-                        isEditingManualPath = false
-                    },
-                ) {
-                    Text("Save")
+        EditPathSettingDialog(
+            title = "Edit $title Path",
+            path = path,
+            defaultPath = defaultPath,
+            description = "Specify the filesystem directory for $title.",
+            onBrowse = {
+                onSelectDirectory("Select $title Location", path.ifEmpty { defaultPath }) { newPath ->
+                    onUpdatePath(newPath)
+                    isEditingManualPath = false
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { isEditingManualPath = false }) {
-                    Text("Cancel")
-                }
+            onConfirm = {
+                onUpdatePath(it)
+                isEditingManualPath = false
             },
+            onDismiss = { isEditingManualPath = false },
         )
     }
 }

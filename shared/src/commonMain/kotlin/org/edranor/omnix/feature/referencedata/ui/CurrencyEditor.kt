@@ -47,6 +47,7 @@ import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 
 /**
@@ -209,14 +210,6 @@ private fun CurrencyInspectorPane(
             title = if (isAdding) "New Currency" else (editingCurrency?.name ?: editingCurrency?.code ?: "Edit Currency"),
             subtitle = if (isAdding) "Define a new currency & exchange rate" else "Currency: ${editingCurrency?.code}",
             onClose = onClose,
-            onCancel = onClose,
-            onSave = {
-                val rate = if (isBase) 1.0 else (rateToBaseStr.toDoubleOrNull() ?: 1.0)
-                onSave(code, name, symbol.takeIf { it.isNotBlank() }, rate, isBase)
-            },
-            onDelete = onDelete,
-            saveText = if (isAdding) "Add Currency" else "Save Changes",
-            saveEnabled = code.isNotBlank() && name.isNotBlank(),
         )
 
         Column(
@@ -297,5 +290,16 @@ private fun CurrencyInspectorPane(
                 }
             }
         }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = {
+                val rate = if (isBase) 1.0 else (rateToBaseStr.toDoubleOrNull() ?: 1.0)
+                onSave(code, name, symbol.takeIf { it.isNotBlank() }, rate, isBase)
+            },
+            onDelete = onDelete,
+            saveText = if (isAdding) "Add Currency" else "Save Changes",
+            saveEnabled = code.isNotBlank() && name.isNotBlank(),
+        )
     }
 }

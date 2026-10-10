@@ -43,9 +43,9 @@ data class ImportFileInfo(
 object ImportFileNameParser {
     private val COLNECT_PATTERN = Regex("""^[a-z]{2}_([a-zA-Z0-9_]+)_csv_list_(.*)$""", RegexOption.IGNORE_CASE)
 
-    private val COLNECT_SUBTYPE_REGEX =
+    private val FILTER_BOUNDARY_REGEX =
         Regex(
-            """_(series|theme|napkin_type|publisher|year|item_type|catalog|distribution|currency|material|face_value|tag|mint|composition|period|subtype|csv_include_minor)(?:_\d+)?-?""",
+            """_(series|theme|napkin_type|publisher|year|item_type|catalog|distribution|currency|material|face_value|tag|mint|composition|period|subtype|csv_include_minor)""",
             RegexOption.IGNORE_CASE,
         )
 
@@ -54,6 +54,15 @@ object ImportFileNameParser {
     private val DATE_RANGE_7E_REGEX = Regex("""(\d{4})7E(\d{4}|Today|present)""", RegexOption.IGNORE_CASE)
 
     private val MINOR_FLAG_REGEX = Regex("""_csv_include_minor_(?:true|false)""", RegexOption.IGNORE_CASE)
+
+    private val YEAR_PARAM_REGEX =
+        Regex("""(?:^|_)year_(\d{4}(?:7E(?:\d{4}|Today|present))?|\d{4}(?:-\d{4})?)""", RegexOption.IGNORE_CASE)
+
+    private val PRIMARY_TAG_PREFIX =
+        Regex(
+            """^(?:_)?(?:series|theme|napkin_type|publisher|item_type|catalog|distribution|currency|material|face_value|tag|mint|composition|period|subtype)(?:_\d+)?-?""",
+            RegexOption.IGNORE_CASE,
+        )
 
     private val SECONDARY_TAG_REGEX = Regex("""_(?:publisher|series|theme|tag)_\d+-?""", RegexOption.IGNORE_CASE)
 
@@ -103,11 +112,11 @@ object ImportFileNameParser {
         var country: String? = null
         if (working.startsWith("country_", ignoreCase = true)) {
             working = COLNECT_COUNTRY_PREFIX.replaceFirst(working, "")
-            val subTypeMatch = COLNECT_SUBTYPE_REGEX.find(working)
-            if (subTypeMatch != null) {
-                val rawCountry = working.substring(0, subTypeMatch.range.first)
+            val boundaryMatch = FILTER_BOUNDARY_REGEX.find(working)
+            if (boundaryMatch != null) {
+                val rawCountry = working.substring(0, boundaryMatch.range.first)
                 country = formatCountryName(rawCountry)
-                working = working.substring(subTypeMatch.range.last + 1)
+                working = working.substring(boundaryMatch.range.first)
             } else {
                 country = formatCountryName(working)
                 return Pair(country, "All $categoryName")
@@ -124,6 +133,21 @@ object ImportFileNameParser {
         // Remove trailing minor flag
         text = MINOR_FLAG_REGEX.replace(text, "")
 
+        // Extract and format year parameter if present
+        var extractedYear: String? = null
+        val yearMatch = YEAR_PARAM_REGEX.find(text)
+        if (yearMatch != null) {
+            val rawYearVal = yearMatch.groupValues[1]
+            extractedYear =
+                DATE_RANGE_7E_REGEX.replace(rawYearVal) { match ->
+                    "${match.groupValues[1]}–${match.groupValues[2]}"
+                }
+            text = YEAR_PARAM_REGEX.replace(text, "")
+        }
+
+        // Remove primary tag prefix (e.g. ^_series_1234-)
+        text = PRIMARY_TAG_PREFIX.replaceFirst(text, "")
+
         // Replace 7E in date ranges (e.g. 19527E1970 -> 1952–1970)
         text =
             DATE_RANGE_7E_REGEX.replace(text) { match ->
@@ -139,8 +163,26 @@ object ImportFileNameParser {
         // Replace single underscores with spaces
         text = text.replace('_', ' ')
 
-        // Collapse whitespace
-        return text.replace(Regex("""\s+"""), " ").trim()
+        // Collapse whitespace and trim hyphens/spaces
+        text = text.replace(Regex("""\s+"""), " ").trim().trim('-', ' ')
+
+        return when {
+            text.isNotBlank() && extractedYear != null -> {
+                if (text.contains(extractedYear)) {
+                    text
+                } else {
+                    "$text ($extractedYear)"
+                }
+            }
+            text.isBlank() && extractedYear != null -> {
+                if (extractedYear.contains("–") || extractedYear.contains("-")) {
+                    "Years $extractedYear"
+                } else {
+                    "Year $extractedYear"
+                }
+            }
+            else -> text
+        }
     }
 
     private fun formatCountryName(rawCountry: String): String {

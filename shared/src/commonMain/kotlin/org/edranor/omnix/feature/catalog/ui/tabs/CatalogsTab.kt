@@ -33,12 +33,11 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,6 +59,7 @@ import org.edranor.omnix.feature.catalog.ui.DetailFieldData
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Tab displaying alphanumeric catalog references and published catalog valuation prices for a reference item.
@@ -127,7 +127,7 @@ fun CatalogsTab(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                Button(
+                FilledTonalButton(
                     onClick = {
                         priceToEdit = null
                         showDialog = true
@@ -233,7 +233,8 @@ fun CatalogsTab(
                                         color = MaterialTheme.colorScheme.primary,
                                     )
 
-                                    IconButton(
+                                    TooltipIconButton(
+                                        text = "Edit Price",
                                         onClick = {
                                             priceToEdit = price
                                             showDialog = true
@@ -242,13 +243,14 @@ fun CatalogsTab(
                                         Icon(Icons.Outlined.Edit, contentDescription = "Edit Price")
                                     }
 
-                                    IconButton(
+                                    TooltipIconButton(
+                                        text = "Delete Price",
                                         onClick = { priceToDelete = price },
                                     ) {
                                         Icon(
                                             Icons.Outlined.Delete,
                                             contentDescription = "Delete Price",
-                                            tint = MaterialTheme.colorScheme.error,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }

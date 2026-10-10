@@ -27,10 +27,26 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.utils.PebbleTemplateEngine
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.inventory.data.InventoryRepositoryImpl
+import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.reports.data.BuiltInReports
+import org.edranor.omnix.feature.reports.data.ReportsRepositoryImpl
+import org.edranor.omnix.feature.reports.domain.GenerateReportUseCase
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
 import org.edranor.omnix.feature.reports.domain.ReportExecutionResult
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
+import org.edranor.omnix.feature.reports.domain.ReportTargetType
+import org.edranor.omnix.feature.reports.presentation.ReportsViewModel
 import org.edranor.omnix.feature.reports.ui.dialogs.TemplateEditorDialog
 import org.junit.Rule
 import org.junit.Test
@@ -844,6 +860,258 @@ class ReportsScreenTest {
         org.edranor.omnix.feature.reports.domain.ReportType.entries.forEach { type ->
             val icon = getReportTypeIcon(type)
             assertTrue(icon.name.isNotBlank())
+        }
+    }
+
+    @Test
+    fun testReportEditorDialogSpecificSetSelectionViaPicker() {
+        var savedReport: org.edranor.omnix.feature.reports.domain.ReportDefinitionModel? = null
+
+        val sampleSets =
+            listOf(
+                CollectibleSetModel(
+                    id = "set-gb-1",
+                    name = "Penny Black 1840",
+                    categoryId = "cat-1",
+                    countryId = "c-gb",
+                    countryDisplayName = "Great Britain",
+                    memberItemsCount = 4,
+                ),
+                CollectibleSetModel(
+                    id = "set-us-1",
+                    name = "Inverted Jenny 1918",
+                    categoryId = "cat-1",
+                    countryId = "c-us",
+                    countryDisplayName = "United States",
+                    memberItemsCount = 1,
+                ),
+            )
+
+        composeTestRule.setContent {
+            ReportEditorDialog(
+                report =
+                    BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                        targetType = ReportTargetType.SET,
+                        targetSetId = null,
+                    ),
+                isNew = false,
+                categories = emptyList(),
+                savedDatasets = emptyList(),
+                collectibleSets = sampleSets,
+                onSave = { savedReport = it },
+                onDismiss = {},
+            )
+        }
+
+        // Switch to Data tab
+        composeTestRule.onNodeWithText("Data").performClick()
+        composeTestRule.onNodeWithText("Browse Sets...").assertIsDisplayed().performClick()
+
+        // Verify SetPickerDialog opens and shows both sets
+        composeTestRule.onNodeWithText("Select Collectible Set").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Penny Black 1840").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Inverted Jenny 1918").assertIsDisplayed()
+
+        // Filter by Country dropdown
+        composeTestRule.onNodeWithText("All Countries").performClick()
+        composeTestRule.onNodeWithText("Great Britain").performClick()
+
+        // Penny Black should remain, Inverted Jenny should be filtered out
+        composeTestRule.onNodeWithText("Penny Black 1840").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Inverted Jenny 1918").assertDoesNotExist()
+
+        // Select Penny Black
+        composeTestRule.onNodeWithText("Penny Black 1840").performClick()
+
+        // Verify picker closed and Target Set field now shows the selected set
+        composeTestRule.onNodeWithText("Penny Black 1840 (Great Britain)").assertIsDisplayed()
+
+        // Save Changes
+        composeTestRule.onNodeWithText("Save Changes").assertIsEnabled().performClick()
+
+        val result = assertNotNull(savedReport)
+        assertEquals("set-gb-1", result.targetSetId)
+    }
+
+    @Test
+    fun testRunReportDialogSpecificSetSelectionViaPicker() {
+        var runTargetSetId: String? = null
+
+        val sampleSets =
+            listOf(
+                CollectibleSetModel(
+                    id = "set-gb-1",
+                    name = "Penny Black 1840",
+                    categoryId = "cat-1",
+                    countryId = "c-gb",
+                    countryDisplayName = "Great Britain",
+                    memberItemsCount = 4,
+                ),
+                CollectibleSetModel(
+                    id = "set-us-1",
+                    name = "Inverted Jenny 1918",
+                    categoryId = "cat-1",
+                    countryId = "c-us",
+                    countryDisplayName = "United States",
+                    memberItemsCount = 1,
+                ),
+            )
+
+        composeTestRule.setContent {
+            RunReportDialog(
+                report =
+                    BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                        targetType = ReportTargetType.SET,
+                        targetSetId = null,
+                    ),
+                isRunning = false,
+                executionResult = null,
+                savedDatasets = emptyList(),
+                selectedDatasetOverrideId = null,
+                collectibleSets = sampleSets,
+                onSelectDatasetOverride = {},
+                onRun = { _, _, _, _, targetSetIdOverride, _ ->
+                    runTargetSetId = targetSetIdOverride
+                },
+                onOpenInBrowser = {},
+                onOpenFolder = {},
+                onDismiss = {},
+            )
+        }
+
+        // Browse Sets button should be displayed
+        composeTestRule.onNodeWithText("Browse Sets...").assertIsDisplayed().performClick()
+
+        // Verify SetPickerDialog opens and shows sets
+        composeTestRule.onNodeWithText("Select Collectible Set").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Penny Black 1840").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Inverted Jenny 1918").assertIsDisplayed()
+
+        // Filter by Country dropdown
+        composeTestRule.onNodeWithText("All Countries").performClick()
+        composeTestRule.onNodeWithText("United States").performClick()
+
+        // Inverted Jenny should remain, Penny Black should be filtered out
+        composeTestRule.onNodeWithText("Inverted Jenny 1918").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Penny Black 1840").assertDoesNotExist()
+
+        // Select Inverted Jenny
+        composeTestRule.onNodeWithText("Inverted Jenny 1918").performClick()
+
+        // Verify picker closed and Target Set field now shows the selected set
+        composeTestRule.onNodeWithText("Inverted Jenny 1918 (United States)").assertIsDisplayed()
+
+        // Run Report
+        composeTestRule.onNodeWithText("Run Report").assertIsEnabled().performClick()
+
+        assertEquals("set-us-1", runTargetSetId)
+    }
+
+    private fun createTestReportsViewModel(
+        database: OmnixDatabase,
+        driver: JdbcSqliteDriver,
+    ): ReportsViewModel {
+        val testDispatcher = UnconfinedTestDispatcher()
+        val reportsRepository = ReportsRepositoryImpl(database, testDispatcher)
+        val categoriesRepository =
+            CategoriesRepository(
+                database = database,
+                categoryGradingDefaultsManager = org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                databaseSettingsRepository = null,
+                dispatcher = testDispatcher,
+            )
+        val inventoryRepo = InventoryRepositoryImpl(database, testDispatcher, driver)
+        val refItemsRepo = ReferenceItemsRepository(database, driver, testDispatcher)
+        val savedDatasetsRepo = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database, testDispatcher)
+        val collectibleSetRepo =
+            org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(
+                database = database,
+                dispatcher = testDispatcher,
+                savedDatasetsRepository = savedDatasetsRepo,
+                referenceItemsRepository = refItemsRepo,
+            )
+        val generateReportUseCase =
+            GenerateReportUseCase(
+                inventoryRepository = inventoryRepo,
+                referenceItemsRepository = refItemsRepo,
+                savedDatasetsRepository = savedDatasetsRepo,
+                collectibleSetRepository = collectibleSetRepo,
+                currenciesRepository = null,
+                imageRepository = null,
+                templateEngine = PebbleTemplateEngine(),
+                externalToolsLauncher = ExternalToolsLauncher(),
+                dispatcher = testDispatcher,
+            )
+        return ReportsViewModel(
+            reportsRepository = reportsRepository,
+            generateReportUseCase = generateReportUseCase,
+            categoriesRepository = categoriesRepository,
+            externalToolsLauncher = ExternalToolsLauncher(),
+            savedDatasetsRepository = savedDatasetsRepo,
+            collectibleSetRepository = collectibleSetRepo,
+        )
+    }
+
+    @Test
+    fun testReportsScreenHeaderAndSidebarNavigation() {
+        val testDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
+        try {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val viewModel = createTestReportsViewModel(database, driver)
+
+            var drawerOpened = false
+            var backClicked = false
+
+            composeTestRule.setContent {
+                ReportsScreen(
+                    onBack = { backClicked = true },
+                    onOpenDrawer = { drawerOpened = true },
+                    backLabel = "Back",
+                    viewModel = viewModel,
+                )
+            }
+
+            // Verify header has Main Menu button and clicking it triggers onOpenDrawer
+            composeTestRule.onNodeWithContentDescription("Main Menu").assertIsDisplayed().performClick()
+            assertTrue(drawerOpened)
+
+            // Verify sidebar has "Back" item and clicking it triggers onBack
+            composeTestRule.onNodeWithText("Back").assertIsDisplayed().performClick()
+            assertTrue(backClicked)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun testReportsScreenCustomBackLabelAndDirectBackNavigation() {
+        val testDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
+        try {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val viewModel = createTestReportsViewModel(database, driver)
+
+            var backClicked = false
+
+            composeTestRule.setContent {
+                ReportsScreen(
+                    onBack = { backClicked = true },
+                    onOpenDrawer = null,
+                    backLabel = "Back",
+                    viewModel = viewModel,
+                )
+            }
+
+            // When onOpenDrawer is null, top bar shows the back arrow with tooltip backLabel
+            composeTestRule.onNodeWithContentDescription("Back").assertIsDisplayed().performClick()
+            assertTrue(backClicked)
+        } finally {
+            Dispatchers.resetMain()
         }
     }
 }

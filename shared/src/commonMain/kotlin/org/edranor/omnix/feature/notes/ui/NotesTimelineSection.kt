@@ -36,10 +36,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,6 +56,7 @@ import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.notes.domain.ItemNoteModel
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * A reverse-chronological timeline UI section displaying dated notes for an item.
@@ -113,7 +113,7 @@ fun NotesTimelineSection(
                 }
             }
 
-            Button(
+            FilledTonalButton(
                 onClick = { isCreatingNewNote = true },
             ) {
                 Icon(
@@ -145,7 +145,7 @@ fun NotesTimelineSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = { isCreatingNewNote = true },
                     ) {
                         Icon(imageVector = Icons.Default.Add, contentDescription = null)
@@ -255,18 +255,24 @@ private fun NoteCard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onEdit) {
+                    TooltipIconButton(
+                        text = "Edit Note",
+                        onClick = onEdit,
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Edit,
                             contentDescription = "Edit Note",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = onDelete) {
+                    TooltipIconButton(
+                        text = "Delete Note",
+                        onClick = onDelete,
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Delete,
                             contentDescription = "Delete Note",
-                            tint = MaterialTheme.colorScheme.error,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

@@ -330,10 +330,20 @@ fun FrameWindowScope.DesktopApp(
                         remember(showImportDialog) {
                             if (showImportDialog) customScriptRepo.getAllScripts() else emptyList()
                         }
+                    val activeCategoryName =
+                        remember(showImportDialog, databaseRestartTrigger) {
+                            val activeCatId = databaseSettingsRepo.getSetting("last_active_category_id", null)
+                            activeCatId?.let { id ->
+                                database.collectiblesQueries.getCategorySummaryById(id).executeAsOneOrNull()?.let { summary ->
+                                    summary.display_name?.takeIf { it.isNotBlank() } ?: summary.name
+                                }
+                            }
+                        }
                     SelectFileDialog(
                         title = "Select Data File to Import",
                         availableFiles = files,
                         directoryPath = activeImportLocation,
+                        initialCategory = activeCategoryName,
                         customScripts = customScriptsList,
                         onBrowseDirectory = {
                             appOrchestrator.handleDirectorySelection(

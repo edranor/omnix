@@ -1,8 +1,12 @@
 package org.edranor.omnix.feature.settings.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
@@ -10,11 +14,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.settings.domain.CustomScriptModel
 import org.edranor.omnix.feature.settings.presentation.CustomScriptsIntent
 import org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel
+import org.edranor.omnix.ui.components.DesktopFormField
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -48,13 +55,13 @@ fun CustomScriptsSettingsPanel(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Button(
+            FilledTonalButton(
                 onClick = {
                     editingScript = CustomScriptModel(0, "", "")
                     isEditing = true
                 },
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = "Add", tint = Color.Black)
+                Icon(Icons.Outlined.Add, contentDescription = "Add")
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Add Script")
             }
@@ -194,104 +201,172 @@ fun CustomScriptEditorDialog(
         }
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (script.id == 0L) "Add Script" else "Edit Script") },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+            modifier =
+                Modifier
+                    .widthIn(min = 540.dp, max = 640.dp)
+                    .fillMaxWidth(0.55f)
+                    .padding(16.dp),
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Script Name") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
+                // Pinned Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = filePath,
-                        onValueChange = {
-                            filePath = it
-                            errorMessage = null
-                        },
-                        label = { Text("Load from File (Absolute Path)") },
-                        modifier = Modifier.weight(1f),
-                        isError = errorMessage != null,
-                        supportingText =
-                            errorMessage?.let { errorText ->
-                                {
-                                    Text(
-                                        text = errorText,
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
-                                }
-                            },
-                        trailingIcon =
-                            if (onSelectFile != null) {
-                                {
-                                    TooltipIconButton(
-                                        text = "Browse script file",
-                                        onClick = {
-                                            onSelectFile("Select Script File", filePath) { selectedPath ->
-                                                handleFileLoaded(selectedPath)
-                                            }
-                                        },
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.Folder,
-                                            contentDescription = "Browse Script File",
-                                        )
-                                    }
-                                }
-                            } else {
-                                null
-                            },
+                    Text(
+                        text = if (script.id == 0L) "Add Custom Script" else "Edit Custom Script",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Button(
-                        onClick = {
-                            if (filePath.isNotBlank()) {
-                                handleFileLoaded(filePath)
-                            } else if (onSelectFile != null) {
-                                onSelectFile("Select Script File", filePath) { selectedPath ->
-                                    handleFileLoaded(selectedPath)
-                                }
-                            }
-                        },
-                        enabled = filePath.isNotBlank() || onSelectFile != null,
+                    TooltipIconButton(
+                        text = "Close",
+                        onClick = onDismiss,
+                        modifier = Modifier.size(32.dp),
                     ) {
-                        Text("Load")
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
 
-                OutlinedTextField(
-                    value = content,
-                    onValueChange = { content = it },
-                    label = { Text("Javascript Content") },
-                    modifier = Modifier.fillMaxWidth().height(200.dp),
-                    maxLines = 10,
-                )
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Scrollable Body
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    DesktopFormField(
+                        label = "Script Name",
+                        value = name,
+                        onValueChange = { name = it },
+                        placeholder = "e.g. MyCustomImporter",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        DesktopFormField(
+                            label = "Load from File (Absolute Path)",
+                            value = filePath,
+                            onValueChange = {
+                                filePath = it
+                                errorMessage = null
+                            },
+                            placeholder = "Select or enter file path...",
+                            isError = errorMessage != null,
+                            errorMessage = errorMessage,
+                            modifier = Modifier.weight(1f),
+                        )
+
+                        if (onSelectFile != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    onSelectFile("Select Script File", filePath) { selectedPath ->
+                                        handleFileLoaded(selectedPath)
+                                    }
+                                },
+                                modifier = Modifier.padding(top = 22.dp).height(36.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Folder,
+                                    contentDescription = "Browse Script File",
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Browse", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                if (filePath.isNotBlank()) {
+                                    handleFileLoaded(filePath)
+                                } else if (onSelectFile != null) {
+                                    onSelectFile("Select Script File", filePath) { selectedPath ->
+                                        handleFileLoaded(selectedPath)
+                                    }
+                                }
+                            },
+                            enabled = filePath.isNotBlank() || onSelectFile != null,
+                            modifier = Modifier.padding(top = 22.dp).height(36.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                        ) {
+                            Text("Load", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+
+                    DesktopFormField(
+                        label = "Javascript Content",
+                        value = content,
+                        onValueChange = { content = it },
+                        placeholder = "Enter Javascript code...",
+                        singleLine = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Pinned Footer
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    ) {
+                        Text("Cancel", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            onSave(CustomScriptModel(script.id, name.trim(), content))
+                        },
+                        enabled = name.isNotBlank() && content.isNotBlank(),
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    ) {
+                        Text("Save", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(CustomScriptModel(script.id, name, content))
-                },
-                enabled = name.isNotBlank() && content.isNotBlank(),
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
+        }
+    }
 }

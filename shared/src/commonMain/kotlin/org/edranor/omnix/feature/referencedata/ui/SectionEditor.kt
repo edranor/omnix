@@ -20,19 +20,14 @@ package org.edranor.omnix.feature.referencedata.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,6 +48,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.CreateEditSectionInspectorPane
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
+import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.formatSectionYears
 
 /**
@@ -215,137 +211,113 @@ fun SectionEditor(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 var categoryExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
+                val activeCat = categories.find { it.id == activeCategoryId }
+                val catName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name ?: "All Categories"
+                DesktopDropdownField(
+                    label = "Category",
+                    value = catName,
                     expanded = categoryExpanded,
-                    onExpandedChange = { categoryExpanded = !categoryExpanded },
-                    modifier = Modifier.width(220.dp),
+                    onExpandedChange = { categoryExpanded = it },
+                    modifier = Modifier.width(200.dp),
                 ) {
-                    val activeCat = categories.find { it.id == activeCategoryId }
-                    val catName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name ?: "All Categories"
-                    OutlinedTextField(
-                        value = catName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Category") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    DropdownMenuItem(
+                        text = { Text("All Categories") },
+                        onClick = {
+                            onSelectCategory(null)
+                            categoryExpanded = false
+                        },
                     )
-                    ExposedDropdownMenu(
-                        expanded = categoryExpanded,
-                        onDismissRequest = { categoryExpanded = false },
-                    ) {
+                    categories.forEach { cat ->
+                        val displayName = cat.displayName?.takeIf { it.isNotBlank() } ?: cat.name
                         DropdownMenuItem(
-                            text = { Text("All Categories") },
+                            text = { Text(displayName) },
                             onClick = {
-                                onSelectCategory(null)
+                                onSelectCategory(cat.id)
                                 categoryExpanded = false
                             },
                         )
-                        categories.forEach { cat ->
-                            val displayName = cat.displayName?.takeIf { it.isNotBlank() } ?: cat.name
-                            DropdownMenuItem(
-                                text = { Text(displayName) },
-                                onClick = {
-                                    onSelectCategory(cat.id)
-                                    categoryExpanded = false
-                                },
-                            )
-                        }
                     }
                 }
 
                 var countryExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
+                val activeCountry = if (activeGroup == null) countries.find { it.id == activeSingleCountryId } else null
+                val countryName =
+                    activeGroup?.displayName?.takeIf { it.isNotBlank() } ?: activeGroup?.name
+                        ?: activeCountry?.displayName?.takeIf { it.isNotBlank() } ?: activeCountry?.name
+                        ?: "All Countries"
+                DesktopDropdownField(
+                    label = "Country",
+                    value = countryName,
                     expanded = countryExpanded,
-                    onExpandedChange = { countryExpanded = !countryExpanded },
-                    modifier = Modifier.width(220.dp),
+                    onExpandedChange = { countryExpanded = it },
+                    modifier = Modifier.width(200.dp),
                 ) {
-                    val activeCountry = if (activeGroup == null) countries.find { it.id == activeSingleCountryId } else null
-                    val countryName =
-                        activeGroup?.displayName?.takeIf { it.isNotBlank() } ?: activeGroup?.name
-                            ?: activeCountry?.displayName?.takeIf { it.isNotBlank() } ?: activeCountry?.name
-                            ?: "All Countries"
-                    OutlinedTextField(
-                        value = countryName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Country") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryExpanded) },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    DropdownMenuItem(
+                        text = { Text("All Countries") },
+                        onClick = {
+                            onSelectCountry(null)
+                            countryExpanded = false
+                        },
                     )
-                    ExposedDropdownMenu(
-                        expanded = countryExpanded,
-                        onDismissRequest = { countryExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("All Countries") },
-                            onClick = {
-                                onSelectCountry(null)
-                                countryExpanded = false
-                            },
+                    if (sortedGroups.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text(
+                            text = "Country Groups",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         )
+                        sortedGroups.forEach { group ->
+                            val displayName = group.displayName?.takeIf { it.isNotBlank() } ?: group.name
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = displayName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (group.memberCountryIds.isNotEmpty()) {
+                                        Text(
+                                            text = "${group.memberCountryIds.size}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    onSelectCountry("group:${group.id}")
+                                    countryExpanded = false
+                                },
+                            )
+                        }
+                    }
+                    if (sortedCountries.isNotEmpty()) {
+                        HorizontalDivider()
                         if (sortedGroups.isNotEmpty()) {
-                            HorizontalDivider()
                             Text(
-                                text = "Country Groups",
+                                text = "Countries",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                             )
-                            sortedGroups.forEach { group ->
-                                val displayName = group.displayName?.takeIf { it.isNotBlank() } ?: group.name
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = displayName,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    },
-                                    trailingIcon = {
-                                        if (group.memberCountryIds.isNotEmpty()) {
-                                            Text(
-                                                text = "${group.memberCountryIds.size}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        onSelectCountry("group:${group.id}")
-                                        countryExpanded = false
-                                    },
-                                )
-                            }
                         }
-                        if (sortedCountries.isNotEmpty()) {
-                            HorizontalDivider()
-                            if (sortedGroups.isNotEmpty()) {
-                                Text(
-                                    text = "Countries",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                )
-                            }
-                            sortedCountries.forEach { c ->
-                                val displayName = c.displayName?.takeIf { it.isNotBlank() } ?: c.name
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = displayName,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    },
-                                    onClick = {
-                                        onSelectCountry(c.id)
-                                        countryExpanded = false
-                                    },
-                                )
-                            }
+                        sortedCountries.forEach { c ->
+                            val displayName = c.displayName?.takeIf { it.isNotBlank() } ?: c.name
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = displayName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                onClick = {
+                                    onSelectCountry(c.id)
+                                    countryExpanded = false
+                                },
+                            )
                         }
                     }
                 }

@@ -193,7 +193,7 @@ fun AlbumEasyCustomFontsSettingsPanel(
                                     Icon(
                                         Icons.Outlined.Delete,
                                         contentDescription = "Delete ${font.alias}",
-                                        tint = MaterialTheme.colorScheme.error,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }

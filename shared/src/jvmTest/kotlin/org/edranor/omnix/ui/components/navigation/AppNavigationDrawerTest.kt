@@ -176,7 +176,7 @@ class AppNavigationDrawerTest {
 
         composeTestRule.onNodeWithText("Page Sets").performClick()
         composeTestRule.waitForIdle()
-        assertEquals(AppDestination.PageSets, navigatedDestination)
+        assertEquals(AppDestination.PageSets(), navigatedDestination)
         assertTrue(drawerState.isClosed)
     }
 
@@ -204,7 +204,7 @@ class AppNavigationDrawerTest {
 
         composeTestRule.onNodeWithText("Page Templates").performClick()
         composeTestRule.waitForIdle()
-        assertEquals(AppDestination.Templates(returnDestination = AppDestination.Catalog), navigatedDestination)
+        assertEquals(AppDestination.Templates(), navigatedDestination)
         assertTrue(drawerState.isClosed)
     }
 

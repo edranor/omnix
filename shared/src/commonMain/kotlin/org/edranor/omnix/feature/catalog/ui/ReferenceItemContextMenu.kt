@@ -349,7 +349,7 @@ fun ReferenceItemContextMenu(
                         onDelete()
                     },
                 ) {
-                    Text(if (isRemove) "Remove" else "Delete", color = MaterialTheme.colorScheme.error)
+                    Text(if (isRemove) "Remove" else "Delete")
                 }
             },
             dismissButton = {

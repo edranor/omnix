@@ -364,7 +364,11 @@ fun AppNavigationDrawer(
                                         )
                                     },
                                     selected = currentDestination is AppDestination.Sets,
-                                    onClick = { closeDrawerAnd { onNavigate(AppDestination.Sets()) } },
+                                    onClick = {
+                                        closeDrawerAnd {
+                                            onNavigate(AppDestination.Sets())
+                                        }
+                                    },
                                     shape = RoundedCornerShape(6.dp),
                                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
@@ -389,7 +393,11 @@ fun AppNavigationDrawer(
                                         )
                                     },
                                     selected = isPageSetsSelected,
-                                    onClick = { closeDrawerAnd { onNavigate(AppDestination.PageSets) } },
+                                    onClick = {
+                                        closeDrawerAnd {
+                                            onNavigate(AppDestination.PageSets())
+                                        }
+                                    },
                                     shape = RoundedCornerShape(6.dp),
                                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
@@ -412,7 +420,7 @@ fun AppNavigationDrawer(
                                     selected = currentDestination is AppDestination.Templates,
                                     onClick = {
                                         closeDrawerAnd {
-                                            onNavigate(AppDestination.Templates(returnDestination = AppDestination.Catalog))
+                                            onNavigate(AppDestination.Templates())
                                         }
                                     },
                                     shape = RoundedCornerShape(6.dp),
@@ -437,7 +445,11 @@ fun AppNavigationDrawer(
                                     )
                                 },
                                 selected = currentDestination is AppDestination.Reports,
-                                onClick = { closeDrawerAnd { onNavigate(AppDestination.Reports()) } },
+                                onClick = {
+                                    closeDrawerAnd {
+                                        onNavigate(AppDestination.Reports())
+                                    }
+                                },
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
@@ -662,7 +674,11 @@ fun AppNavigationDrawer(
                                         )
                                     },
                                     selected = currentDestination == AppDestination.ReferenceData,
-                                    onClick = { closeDrawerAnd { onNavigate(AppDestination.ReferenceData) } },
+                                    onClick = {
+                                        closeDrawerAnd {
+                                            onNavigate(AppDestination.ReferenceData())
+                                        }
+                                    },
                                     shape = RoundedCornerShape(6.dp),
                                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
@@ -683,7 +699,11 @@ fun AppNavigationDrawer(
                                         )
                                     },
                                     selected = currentDestination == AppDestination.DefaultGrading,
-                                    onClick = { closeDrawerAnd { onNavigate(AppDestination.DefaultGrading) } },
+                                    onClick = {
+                                        closeDrawerAnd {
+                                            onNavigate(AppDestination.DefaultGrading())
+                                        }
+                                    },
                                     shape = RoundedCornerShape(6.dp),
                                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
@@ -809,7 +829,11 @@ fun AppNavigationDrawer(
                                     )
                                 },
                                 selected = currentDestination == AppDestination.Settings,
-                                onClick = { closeDrawerAnd { onNavigate(AppDestination.Settings) } },
+                                onClick = {
+                                    closeDrawerAnd {
+                                        onNavigate(AppDestination.Settings())
+                                    }
+                                },
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,

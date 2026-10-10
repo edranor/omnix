@@ -293,12 +293,8 @@ fun DeleteDatabaseDialog(
                                 dbToDelete = null
                             },
                             enabled = confirmDbName == dbToDelete,
-                            colors =
-                                androidx.compose.material.ButtonDefaults.buttonColors(
-                                    backgroundColor = androidx.compose.ui.graphics.Color.Red,
-                                ),
                         ) {
-                            Text("Delete", color = androidx.compose.ui.graphics.Color.White)
+                            Text("Delete")
                         }
                     },
                     dismissButton = {
@@ -362,7 +358,7 @@ fun DeleteDataFileDialog(
                                 androidx.compose.material.TextButton(onClick = {
                                     fileToDelete = file
                                 }) {
-                                    androidx.compose.material.Text("Delete", color = androidx.compose.ui.graphics.Color.Red)
+                                    androidx.compose.material.Text("Delete")
                                 }
                             }
                         }
@@ -383,11 +379,6 @@ fun DeleteDataFileDialog(
                                 fileToDelete?.let { onFileDeleted(it) }
                                 fileToDelete = null
                             },
-                            colors =
-                                androidx.compose.material.ButtonDefaults.buttonColors(
-                                    backgroundColor = androidx.compose.ui.graphics.Color.Red,
-                                    contentColor = androidx.compose.ui.graphics.Color.White,
-                                ),
                         ) {
                             Text("Delete")
                         }

@@ -57,6 +57,7 @@ import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.jetbrains.compose.resources.stringResource
@@ -444,11 +445,6 @@ fun DenominationInspectorPane(
             title = if (isAdding) "New Denomination" else (editingDenomination?.name ?: "Edit Denomination"),
             subtitle = if (isAdding) "Define a new currency denomination" else "Denomination: ${editingDenomination?.name}",
             onClose = onClose,
-            onCancel = onClose,
-            onSave = saveAction,
-            onDelete = onDelete,
-            saveText = if (isAdding) "Add Denomination" else "Save Changes",
-            saveEnabled = isSaveEnabled,
         )
 
         Column(
@@ -523,5 +519,13 @@ fun DenominationInspectorPane(
                 )
             }
         }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = saveAction,
+            onDelete = onDelete,
+            saveText = if (isAdding) "Add Denomination" else "Save Changes",
+            saveEnabled = isSaveEnabled,
+        )
     }
 }

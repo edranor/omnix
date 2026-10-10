@@ -74,7 +74,8 @@ fun TemplateEditorDialog(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
             modifier =
                 modifier
                     .widthIn(min = 700.dp, max = 1200.dp)

@@ -30,6 +30,7 @@ import org.edranor.omnix.feature.catalog.presentation.BulkAddToInventoryOptions
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 @Composable
 fun DeleteDatasetDialog(
@@ -201,7 +202,8 @@ fun ManageDatasetsDialog(
                                 }
                                 Row {
                                     if (onExportClick != null) {
-                                        IconButton(
+                                        TooltipIconButton(
+                                            text = "Export Filter",
                                             onClick = { onExportClick(setOf(dataset.id)) },
                                         ) {
                                             Icon(
@@ -210,7 +212,8 @@ fun ManageDatasetsDialog(
                                             )
                                         }
                                     }
-                                    IconButton(
+                                    TooltipIconButton(
+                                        text = "Rename Filter",
                                         onClick = { onRenameClick(dataset) },
                                     ) {
                                         Icon(
@@ -218,7 +221,8 @@ fun ManageDatasetsDialog(
                                             contentDescription = "Rename Filter",
                                         )
                                     }
-                                    IconButton(
+                                    TooltipIconButton(
+                                        text = "Delete Filter",
                                         onClick = { onDeleteClick(dataset) },
                                     ) {
                                         Icon(

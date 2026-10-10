@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -44,19 +45,33 @@ fun PageSetTopAppBar(
     onManageTemplates: () -> Unit,
     onCreatePageSet: () -> Unit,
     onBack: () -> Unit,
+    onOpenDrawer: (() -> Unit)? = null,
+    backLabel: String = "Back",
     onImportPageSet: (() -> Unit)? = null,
 ) {
     TopAppBar(
         title = { Text("Page Sets") },
         navigationIcon = {
-            TooltipIconButton(
-                text = "Back",
-                onClick = onBack,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Back",
-                )
+            if (onOpenDrawer != null) {
+                TooltipIconButton(
+                    text = "Main Menu",
+                    onClick = onOpenDrawer,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Menu,
+                        contentDescription = "Main Menu",
+                    )
+                }
+            } else {
+                TooltipIconButton(
+                    text = backLabel,
+                    onClick = onBack,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = backLabel,
+                    )
+                }
             }
         },
         actions = {

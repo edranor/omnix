@@ -46,6 +46,7 @@ import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 
 /**
@@ -209,11 +210,6 @@ fun LocationInspectorPane(
             title = if (initialLocation == null) "New Location" else initialLocation.name,
             subtitle = if (initialLocation == null) "Define a physical storage location" else "Type: ${initialLocation.type}",
             onClose = onClose,
-            onCancel = onClose,
-            onSave = saveAction,
-            onDelete = onDelete,
-            saveText = if (initialLocation == null) "Add Location" else "Save Changes",
-            saveEnabled = name.isNotBlank() && type.isNotBlank(),
         )
 
         Column(
@@ -280,6 +276,14 @@ fun LocationInspectorPane(
                 placeholder = "e.g. stamps, coins",
             )
         }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = saveAction,
+            onDelete = onDelete,
+            saveEnabled = name.isNotBlank() && type.isNotBlank(),
+            saveText = if (initialLocation == null) "Add Location" else "Save Changes",
+        )
     }
 }
 

@@ -19,31 +19,36 @@
 
 package org.edranor.omnix.feature.catalog.ui.dialogs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,11 +56,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Dialog for creating or editing a collectible set definition.
@@ -131,45 +143,99 @@ internal fun EditSetDialog(
     val isNew = set.id.isBlank()
     val isSaveEnabled = name.isNotBlank()
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.widthIn(min = 480.dp, max = 560.dp),
-        title = { Text(if (isNew) "Create Set" else "Edit Set") },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Set Name") },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+            modifier =
+                Modifier
+                    .widthIn(min = 640.dp, max = 800.dp)
+                    .fillMaxWidth(0.70f)
+                    .heightIn(max = 760.dp)
+                    .padding(16.dp),
+        ) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
+            ) {
+                // Pinned Header
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it },
-                    label = { Text("Code / Catalog Ref") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-
-                // Category selector
-                if (categories.isNotEmpty()) {
-                    val selectedCategory = categories.firstOrNull { it.id == selectedCategoryId }
-                    ExposedDropdownMenuBox(
-                        expanded = categoryDropdownExpanded,
-                        onExpandedChange = { categoryDropdownExpanded = it },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (isNew) "Create Set" else "Edit Set",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    TooltipIconButton(
+                        text = "Close",
+                        onClick = onDismiss,
+                        modifier = Modifier.size(32.dp),
                     ) {
-                        OutlinedTextField(
-                            value = selectedCategory?.name ?: "Select Category",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Category") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryDropdownExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        ExposedDropdownMenu(
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                // Scrollable Body (2-column layout with Desktop form controls)
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Row 1: Set Name + Code / Catalog Ref
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        DesktopFormField(
+                            label = "Set Name *",
+                            value = name,
+                            onValueChange = { name = it },
+                            placeholder = "e.g. Birds of North America",
+                            modifier = Modifier.weight(2f),
+                        )
+                        DesktopFormField(
+                            label = "Code / Catalog Ref",
+                            value = code,
+                            onValueChange = { code = it },
+                            placeholder = "e.g. BNA-1982",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    // Row 2: Category + Country
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        // Category selector
+                        val selectedCategory = categories.firstOrNull { it.id == selectedCategoryId }
+                        DesktopDropdownField(
+                            label = "Category",
+                            value = selectedCategory?.name ?: "Select Category",
                             expanded = categoryDropdownExpanded,
-                            onDismissRequest = { categoryDropdownExpanded = false },
+                            onExpandedChange = { categoryDropdownExpanded = it },
+                            modifier = Modifier.weight(1f),
                         ) {
                             categories.forEach { cat ->
                                 DropdownMenuItem(
@@ -181,129 +247,98 @@ internal fun EditSetDialog(
                                 )
                             }
                         }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
 
-                // Country selector
-                val selectedCountry = countries.firstOrNull { it.id == selectedCountryId }
-                ExposedDropdownMenuBox(
-                    expanded = countryDropdownExpanded,
-                    onExpandedChange = { countryDropdownExpanded = it },
-                ) {
-                    OutlinedTextField(
-                        value = selectedCountry?.effectiveDisplayName ?: "None / Unassigned",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Country") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryDropdownExpanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = countryDropdownExpanded,
-                        onDismissRequest = { countryDropdownExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("None / Unassigned") },
-                            onClick = {
-                                selectedCountryId = ""
-                                selectedSectionId = null
-                                countryDropdownExpanded = false
-                            },
-                        )
-                        countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
+                        // Country selector
+                        val selectedCountry = countries.firstOrNull { it.id == selectedCountryId }
+                        DesktopDropdownField(
+                            label = "Country",
+                            value = selectedCountry?.effectiveDisplayName ?: "None / Unassigned",
+                            expanded = countryDropdownExpanded,
+                            onExpandedChange = { countryDropdownExpanded = it },
+                            modifier = Modifier.weight(1f),
+                        ) {
                             DropdownMenuItem(
-                                text = { Text(country.effectiveDisplayName) },
+                                text = { Text("None / Unassigned") },
                                 onClick = {
-                                    if (selectedCountryId != country.id) {
-                                        selectedCountryId = country.id
-                                        selectedSectionId = null
-                                    }
+                                    selectedCountryId = ""
+                                    selectedSectionId = null
                                     countryDropdownExpanded = false
                                 },
                             )
+                            countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
+                                DropdownMenuItem(
+                                    text = { Text(country.effectiveDisplayName) },
+                                    onClick = {
+                                        if (selectedCountryId != country.id) {
+                                            selectedCountryId = country.id
+                                            selectedSectionId = null
+                                        }
+                                        countryDropdownExpanded = false
+                                    },
+                                )
+                            }
                         }
                     }
-                }
-                Spacer(Modifier.height(8.dp))
 
-                // Section selector
-                val selectedSection = availableSectionsForSet.firstOrNull { it.id == selectedSectionId }
-                val sectionDisplayTitle =
-                    when {
-                        selectedSectionId == null -> "Auto-resolve by year"
-                        selectedSection != null -> selectedSection.name
-                        else -> "Auto-resolve by year"
-                    }
-                ExposedDropdownMenuBox(
-                    expanded = sectionDropdownExpanded,
-                    onExpandedChange = { if (selectedCountryId.isNotBlank()) sectionDropdownExpanded = it },
-                ) {
-                    OutlinedTextField(
-                        value = if (selectedCountryId.isBlank()) "Select Country first" else sectionDisplayTitle,
-                        onValueChange = {},
-                        readOnly = true,
-                        enabled = selectedCountryId.isNotBlank(),
-                        label = { Text("Catalog Section") },
-                        trailingIcon = {
-                            if (selectedCountryId.isNotBlank()) {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = sectionDropdownExpanded)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = sectionDropdownExpanded,
-                        onDismissRequest = { sectionDropdownExpanded = false },
+                    // Row 3: Catalog Section + Parent Set
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("Auto-resolve by year") },
-                            onClick = {
-                                selectedSectionId = null
-                                sectionDropdownExpanded = false
+                        // Section selector
+                        val selectedSection = availableSectionsForSet.firstOrNull { it.id == selectedSectionId }
+                        val sectionDisplayTitle =
+                            when {
+                                selectedCountryId.isBlank() -> "Select Country first"
+                                selectedSectionId == null -> "Auto-resolve by year"
+                                selectedSection != null -> selectedSection.name
+                                else -> "Auto-resolve by year"
+                            }
+                        DesktopDropdownField(
+                            label = "Catalog Section",
+                            value = sectionDisplayTitle,
+                            expanded = sectionDropdownExpanded,
+                            onExpandedChange = {
+                                if (selectedCountryId.isNotBlank()) sectionDropdownExpanded = it
                             },
-                        )
-                        availableSectionsForSet.forEach { sec ->
-                            val range =
-                                when {
-                                    sec.startYear != null && sec.endYear != null -> " (${sec.startYear} - ${sec.endYear})"
-                                    sec.startYear != null -> " (From ${sec.startYear})"
-                                    else -> ""
-                                }
+                            modifier = Modifier.weight(1f),
+                        ) {
                             DropdownMenuItem(
-                                text = { Text("${sec.name}$range") },
+                                text = { Text("Auto-resolve by year") },
                                 onClick = {
-                                    selectedSectionId = sec.id
+                                    selectedSectionId = null
                                     sectionDropdownExpanded = false
                                 },
                             )
+                            availableSectionsForSet.forEach { sec ->
+                                val range =
+                                    when {
+                                        sec.startYear != null && sec.endYear != null -> " (${sec.startYear} - ${sec.endYear})"
+                                        sec.startYear != null -> " (From ${sec.startYear})"
+                                        else -> ""
+                                    }
+                                DropdownMenuItem(
+                                    text = { Text("${sec.name}$range") },
+                                    onClick = {
+                                        selectedSectionId = sec.id
+                                        sectionDropdownExpanded = false
+                                    },
+                                )
+                            }
                         }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
 
-                // Parent Set selector
-                if (candidateParentSets.isNotEmpty() || selectedParentSetId != null) {
-                    val selectedParentSet =
-                        candidateParentSets.firstOrNull { it.id == selectedParentSetId }
-                            ?: allSets.firstOrNull { it.id == selectedParentSetId }
-                    val parentSetDisplayTitle = selectedParentSet?.name ?: "None (Top-Level Set)"
+                        // Parent Set selector
+                        val selectedParentSet =
+                            candidateParentSets.firstOrNull { it.id == selectedParentSetId }
+                                ?: allSets.firstOrNull { it.id == selectedParentSetId }
+                        val parentSetDisplayTitle = selectedParentSet?.name ?: "None (Top-Level Set)"
 
-                    ExposedDropdownMenuBox(
-                        expanded = parentSetDropdownExpanded,
-                        onExpandedChange = { parentSetDropdownExpanded = it },
-                    ) {
-                        OutlinedTextField(
+                        DesktopDropdownField(
+                            label = "Parent Set (Optional)",
                             value = parentSetDisplayTitle,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Parent Set (Optional)") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = parentSetDropdownExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                        )
-                        ExposedDropdownMenu(
                             expanded = parentSetDropdownExpanded,
-                            onDismissRequest = { parentSetDropdownExpanded = false },
+                            onExpandedChange = { parentSetDropdownExpanded = it },
+                            modifier = Modifier.weight(1f),
                         ) {
                             DropdownMenuItem(
                                 text = { Text("None (Top-Level Set)") },
@@ -329,77 +364,135 @@ internal fun EditSetDialog(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+
+                    // Row 4: Set Type + Expected Items Count
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        DesktopFormField(
+                            label = "Set Type",
+                            value = setType,
+                            onValueChange = { setType = it },
+                            placeholder = "e.g. SERIES, DEFINITIVE, COMMEMORATIVE",
+                            modifier = Modifier.weight(1f),
+                        )
+                        DesktopFormField(
+                            label = "Expected Items Count",
+                            value = expectedCountText,
+                            onValueChange = { expectedCountText = it },
+                            placeholder = "e.g. 12",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    // Row 5: Start Year + End Year
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        DesktopFormField(
+                            label = "Start Year",
+                            value = startYearText,
+                            onValueChange = { startYearText = it },
+                            placeholder = "YYYY",
+                            modifier = Modifier.weight(1f),
+                        )
+                        DesktopFormField(
+                            label = "End Year",
+                            value = endYearText,
+                            onValueChange = { endYearText = it },
+                            placeholder = "YYYY",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    // Row 6: Description (full width matching DesktopFormField)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Description",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 3.dp),
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp, max = 96.dp),
+                        ) {
+                            BasicTextField(
+                                value = description,
+                                onValueChange = { description = it },
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
+                                decorationBox = { innerTextField ->
+                                    if (description.isEmpty()) {
+                                        Text(
+                                            text = "Optional description or background notes...",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                        )
+                                    }
+                                    innerTextField()
+                                },
+                            )
+                        }
+                    }
                 }
 
-                OutlinedTextField(
-                    value = setType,
-                    onValueChange = { setType = it },
-                    label = { Text("Set Type (SERIES, COMMEMORATIVE, etc.)") },
+                // Pinned Footer
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = expectedCountText,
-                    onValueChange = { expectedCountText = it },
-                    label = { Text("Expected Items Count") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = startYearText,
-                        onValueChange = { startYearText = it },
-                        label = { Text("Start Year") },
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = endYearText,
-                        onValueChange = { endYearText = it },
-                        label = { Text("End Year") },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Description") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                )
-            }
-        },
-        confirmButton = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedButton(
-                    onClick = { onSave(buildUpdatedSet(), true) },
-                    enabled = isSaveEnabled,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.List,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (isNew) "Save & Add Members" else "Save & Open Members")
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onDismiss) {
-                        Text("Cancel")
-                    }
-                    Button(
-                        onClick = { onSave(buildUpdatedSet(), false) },
+                    OutlinedButton(
+                        onClick = { onSave(buildUpdatedSet(), true) },
                         enabled = isSaveEnabled,
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     ) {
-                        Text("Save")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.List,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (isNew) "Save & Add Members" else "Save & Open Members",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.height(36.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                        ) {
+                            Text("Cancel", style = MaterialTheme.typography.labelMedium)
+                        }
+                        Button(
+                            onClick = { onSave(buildUpdatedSet(), false) },
+                            enabled = isSaveEnabled,
+                            modifier = Modifier.height(36.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                        ) {
+                            Text("Save", style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
             }
-        },
-    )
+        }
+    }
 }

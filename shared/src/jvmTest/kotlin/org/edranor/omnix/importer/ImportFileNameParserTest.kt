@@ -131,4 +131,59 @@ class ImportFileNameParserTest {
         assertEquals("Stamps", info.category)
         assertEquals("CSV", info.format)
     }
+
+    @Test
+    fun testParseColnectStampsYearSingle() {
+        val fileName = "en_stamps_csv_list_country_268-Southern_Rhodesia_year_1951.csv"
+        val info = ImportFileNameParser.parse(fileName)
+
+        assertEquals("Stamps", info.category)
+        assertEquals("Southern Rhodesia", info.country)
+        assertEquals("Year 1951", info.title)
+        assertEquals("CSV", info.format)
+    }
+
+    @Test
+    fun testParseColnectStampsYearLongCountry() {
+        val fileName = "en_stamps_csv_list_country_224-United_Kingdom_of_Great_Britain_Northern_Ireland_year_1896.csv"
+        val info = ImportFileNameParser.parse(fileName)
+
+        assertEquals("Stamps", info.category)
+        assertEquals("United Kingdom", info.country)
+        assertEquals("Year 1896", info.title)
+        assertEquals("CSV", info.format)
+    }
+
+    @Test
+    fun testParseColnectStampsYearRange() {
+        val fileName = "en_stamps_csv_list_country_224-United_Kingdom_of_Great_Britain_Northern_Ireland_year_19527E1970.csv"
+        val info = ImportFileNameParser.parse(fileName)
+
+        assertEquals("Stamps", info.category)
+        assertEquals("United Kingdom", info.country)
+        assertEquals("Years 1952–1970", info.title)
+        assertEquals("CSV", info.format)
+    }
+
+    @Test
+    fun testParseColnectStampsSeriesAndYear() {
+        val fileName = "en_stamps_csv_list_country_224-United_Kingdom_of_Great_Britain_Northern_Ireland_series_123-Definitives_year_1951.csv"
+        val info = ImportFileNameParser.parse(fileName)
+
+        assertEquals("Stamps", info.category)
+        assertEquals("United Kingdom", info.country)
+        assertEquals("Definitives (1951)", info.title)
+        assertEquals("CSV", info.format)
+    }
+
+    @Test
+    fun testParseColnectStampsYearWithMinorFlag() {
+        val fileName = "en_stamps_csv_list_country_224-United_Kingdom_of_Great_Britain_Northern_Ireland_year_1900_csv_include_minor_true.csv"
+        val info = ImportFileNameParser.parse(fileName)
+
+        assertEquals("Stamps", info.category)
+        assertEquals("United Kingdom", info.country)
+        assertEquals("Year 1900", info.title)
+        assertEquals("CSV", info.format)
+    }
 }

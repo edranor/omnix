@@ -53,6 +53,7 @@ import org.edranor.omnix.feature.reports.domain.ReportType
  * @property collectibleSets List of available collectible sets for scope configuration.
  * @property selectedCategoryId Currently selected category ID filter (or null for all).
  * @property selectedReportType Currently selected report type filter (or null for all).
+ * @property showOnlyFavorites True if only favorite reports should be displayed.
  * @property searchQuery Active textual search query.
  * @property isRunningReport True if report execution is in-progress.
  * @property runningReportName Name of report currently executing.
@@ -85,6 +86,7 @@ data class ReportsViewState(
     val collectibleSets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel> = emptyList(),
     val selectedCategoryId: String? = null,
     val selectedReportType: ReportType? = null,
+    val showOnlyFavorites: Boolean = false,
     val searchQuery: String = "",
     val isRunningReport: Boolean = false,
     val runningReportName: String? = null,
@@ -145,7 +147,14 @@ class ReportsViewModel(
                         compareBy({ it.reportType.ordinal }, { it.name.lowercase() }),
                     )
                 _state.update { current ->
-                    val filtered = applyFilters(reports, current.selectedCategoryId, current.selectedReportType, current.searchQuery)
+                    val filtered =
+                        applyFilters(
+                            reports,
+                            current.selectedCategoryId,
+                            current.selectedReportType,
+                            current.showOnlyFavorites,
+                            current.searchQuery,
+                        )
                     current.copy(
                         allReports = sortedReports,
                         filteredReports = filtered,
@@ -195,7 +204,14 @@ class ReportsViewModel(
     /** Sets or clears the category filter. */
     fun selectCategory(categoryId: String?) {
         _state.update { current ->
-            val filtered = applyFilters(current.allReports, categoryId, current.selectedReportType, current.searchQuery)
+            val filtered =
+                applyFilters(
+                    current.allReports,
+                    categoryId,
+                    current.selectedReportType,
+                    current.showOnlyFavorites,
+                    current.searchQuery,
+                )
             current.copy(selectedCategoryId = categoryId, filteredReports = filtered)
         }
     }
@@ -203,15 +219,44 @@ class ReportsViewModel(
     /** Sets or clears the report type filter. */
     fun selectReportType(reportType: ReportType?) {
         _state.update { current ->
-            val filtered = applyFilters(current.allReports, current.selectedCategoryId, reportType, current.searchQuery)
-            current.copy(selectedReportType = reportType, filteredReports = filtered)
+            val filtered =
+                applyFilters(
+                    current.allReports,
+                    current.selectedCategoryId,
+                    reportType,
+                    showOnlyFavorites = false,
+                    current.searchQuery,
+                )
+            current.copy(selectedReportType = reportType, showOnlyFavorites = false, filteredReports = filtered)
+        }
+    }
+
+    /** Sets or clears the favorites-only filter. */
+    fun selectFavoritesOnly(onlyFavorites: Boolean = true) {
+        _state.update { current ->
+            val filtered =
+                applyFilters(
+                    current.allReports,
+                    current.selectedCategoryId,
+                    reportType = null,
+                    showOnlyFavorites = onlyFavorites,
+                    searchQuery = current.searchQuery,
+                )
+            current.copy(showOnlyFavorites = onlyFavorites, selectedReportType = null, filteredReports = filtered)
         }
     }
 
     /** Updates the textual search query. */
     fun setSearchQuery(query: String) {
         _state.update { current ->
-            val filtered = applyFilters(current.allReports, current.selectedCategoryId, current.selectedReportType, query)
+            val filtered =
+                applyFilters(
+                    current.allReports,
+                    current.selectedCategoryId,
+                    current.selectedReportType,
+                    current.showOnlyFavorites,
+                    query,
+                )
             current.copy(searchQuery = query, filteredReports = filtered)
         }
     }
@@ -621,19 +666,21 @@ class ReportsViewModel(
         reports: List<ReportDefinitionModel>,
         categoryId: String?,
         reportType: ReportType?,
+        showOnlyFavorites: Boolean,
         searchQuery: String,
     ): List<ReportDefinitionModel> {
         val query = searchQuery.trim().lowercase()
         return reports.filter { report ->
             val matchCategory = categoryId == null || report.categoryId == null || report.categoryId == categoryId
             val matchType = reportType == null || report.reportType == reportType
+            val matchFavorite = !showOnlyFavorites || report.isFavorite
             val matchQuery =
                 query.isEmpty() ||
                     report.name.lowercase().contains(query) ||
                     (report.description?.lowercase()?.contains(query) == true) ||
                     report.reportType.displayName.lowercase().contains(query) ||
                     report.outputFormat.name.lowercase().contains(query)
-            matchCategory && matchType && matchQuery
+            matchCategory && matchType && matchFavorite && matchQuery
         }.sortedWith(
             compareBy(
                 { it.reportType.ordinal },

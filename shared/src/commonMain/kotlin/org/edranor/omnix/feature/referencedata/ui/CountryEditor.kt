@@ -54,6 +54,7 @@ import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.DesktopInspectorFooter
 import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.jetbrains.compose.resources.stringResource
 
@@ -232,11 +233,6 @@ private fun CountryInspectorPane(
             title = if (isAdding) "New Country" else (editingCountry?.name ?: "Edit Country"),
             subtitle = if (isAdding) "Register a new country" else "Country: ${editingCountry?.name}",
             onClose = onClose,
-            onCancel = onClose,
-            onSave = { onSave(name, code, displayName, defaultCatalogs) },
-            onDelete = onDelete,
-            saveEnabled = name.isNotBlank() && code.isNotBlank(),
-            saveText = if (isAdding) "Create Country" else "Save Changes",
         )
 
         Column(
@@ -315,5 +311,13 @@ private fun CountryInspectorPane(
                 }
             }
         }
+
+        DesktopInspectorFooter(
+            onCancel = onClose,
+            onSave = { onSave(name, code, displayName, defaultCatalogs) },
+            onDelete = onDelete,
+            saveEnabled = name.isNotBlank() && code.isNotBlank(),
+            saveText = if (isAdding) "Create Country" else "Save Changes",
+        )
     }
 }

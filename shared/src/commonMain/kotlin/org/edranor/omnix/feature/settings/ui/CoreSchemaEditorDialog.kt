@@ -432,13 +432,11 @@ fun CoreSchemaEditorDialog(
                                     Icons.Outlined.Delete,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.error,
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     "Clear DB Override",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.error,
                                 )
                             }
                         }

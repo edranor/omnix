@@ -15,77 +15,82 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-@file:Suppress("ktlint:standard:max-line-length")
-
 package org.edranor.omnix.feature.catalog.ui
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.*
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.TooltipIconButton
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+/**
+ * Renders an input row for variant parent or primary relationships with data source selection and reference search.
+ */
 @Composable
 fun VariantInputRow(
     label: String,
     sourceId: String,
     sourceRef: String,
-    dataSources: List<org.edranor.omnix.feature.referencedata.domain.DataSourceModel>,
+    dataSources: List<DataSourceModel>,
     onChange: (String, String) -> Unit,
     onSearch: () -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         var expanded by remember { mutableStateOf(false) }
         val currentDataSource = dataSources.find { it.id == sourceId }
         val displayText = currentDataSource?.name ?: sourceId.takeIf { it.isNotBlank() } ?: "Select Source"
 
-        androidx.compose.material3.ExposedDropdownMenuBox(
+        DesktopDropdownField(
+            label = "$label Source",
+            value = displayText,
             expanded = expanded,
             onExpandedChange = { expanded = it },
             modifier = Modifier.weight(1f),
         ) {
-            OutlinedTextField(
-                value = displayText,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("$label Source") },
-                trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                modifier =
-                    Modifier.menuAnchor(
-                        type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                    ).fillMaxWidth(),
-            )
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-            ) {
-                dataSources.forEach { ds ->
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(ds.name) },
-                        onClick = {
-                            onChange(ds.id, sourceRef)
-                            expanded = false
-                        },
-                    )
-                }
+            dataSources.forEach { ds ->
+                DropdownMenuItem(
+                    text = { Text(ds.name) },
+                    onClick = {
+                        onChange(ds.id, sourceRef)
+                        expanded = false
+                    },
+                )
             }
         }
 
-        OutlinedTextField(
+        DesktopFormField(
+            label = "Reference ID",
             value = sourceRef,
             onValueChange = { onChange(sourceId, it) },
-            label = { Text("Reference ID") },
             singleLine = true,
             modifier = Modifier.weight(1f),
             trailingIcon = {
-                androidx.compose.material3.IconButton(onClick = onSearch) {
-                    androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Outlined.Search,
+                TooltipIconButton(
+                    text = "Search Catalog",
+                    onClick = onSearch,
+                    modifier = Modifier.size(24.dp),
+                ) {
+                    Icon(
+                        Icons.Outlined.Search,
                         contentDescription = "Search Catalog",
                     )
                 }

@@ -297,7 +297,10 @@ fun InventoryTopAppBar(
 
             var showMoreActionsMenu by remember { mutableStateOf(false) }
             Box {
-                IconButton(onClick = { showMoreActionsMenu = true }) {
+                TooltipIconButton(
+                    text = "More options",
+                    onClick = { showMoreActionsMenu = true },
+                ) {
                     Icon(
                         Icons.Default.MoreVert,
                         contentDescription = "More options",

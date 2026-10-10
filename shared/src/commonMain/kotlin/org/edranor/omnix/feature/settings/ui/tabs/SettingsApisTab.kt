@@ -17,39 +17,45 @@
 
 package org.edranor.omnix.feature.settings.ui.tabs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,16 +63,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.feature.api.ApiServerStatus
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopFormField
 import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
@@ -219,42 +229,105 @@ fun SettingsApisTab(
                     }
 
                     if (isEditingPort) {
-                        AlertDialog(
+                        Dialog(
                             onDismissRequest = { isEditingPort = false },
-                            title = { Text("Configure API Server Port") },
-                            text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        text = "Enter TCP port number (1024 - 65535, default 8765):",
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                    OutlinedTextField(
+                            properties = DialogProperties(usePlatformDefaultWidth = false),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp,
+                                shadowElevation = 8.dp,
+                                modifier =
+                                    Modifier
+                                        .widthIn(min = 440.dp, max = 500.dp)
+                                        .fillMaxWidth(0.45f)
+                                        .padding(16.dp),
+                            ) {
+                                Column(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 24.dp, vertical = 18.dp),
+                                ) {
+                                    // Pinned Header
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "Configure API Server Port",
+                                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        TooltipIconButton(
+                                            text = "Close",
+                                            onClick = { isEditingPort = false },
+                                            modifier = Modifier.size(32.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Close,
+                                                contentDescription = "Close",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    val parsed = portInput.toIntOrNull()
+                                    val isPortValid = parsed != null && parsed in 1024..65535
+
+                                    DesktopFormField(
+                                        label = "Port Number",
                                         value = portInput,
                                         onValueChange = { portInput = it.filter { ch -> ch.isDigit() }.take(5) },
-                                        singleLine = true,
-                                        label = { Text("Port") },
+                                        placeholder = "8765",
+                                        helperText = if (isPortValid) "TCP port number (1024 - 65535, default 8765)" else null,
+                                        isError = portInput.isNotBlank() && !isPortValid,
+                                        errorMessage = if (portInput.isNotBlank() && !isPortValid) "Port must be a valid number between 1024 and 65535" else null,
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
-                                }
-                            },
-                            confirmButton = {
-                                TextButton(
-                                    onClick = {
-                                        val parsed = portInput.toIntOrNull()
-                                        if (parsed != null && parsed in 1024..65535) {
-                                            onUpdateApiServerPort(parsed)
+
+                                    Spacer(modifier = Modifier.height(18.dp))
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                    Spacer(modifier = Modifier.height(14.dp))
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { isEditingPort = false },
+                                            modifier = Modifier.height(36.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                        ) {
+                                            Text("Cancel", style = MaterialTheme.typography.labelMedium)
                                         }
-                                        isEditingPort = false
-                                    },
-                                ) {
-                                    Text("Save")
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Button(
+                                            onClick = {
+                                                if (parsed != null && isPortValid) {
+                                                    onUpdateApiServerPort(parsed)
+                                                    isEditingPort = false
+                                                }
+                                            },
+                                            enabled = isPortValid,
+                                            modifier = Modifier.height(36.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                        ) {
+                                            Text("Save", style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
                                 }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = { isEditingPort = false }) {
-                                    Text("Cancel")
-                                }
-                            },
-                        )
+                            }
+                        }
                     }
                 }
             }
@@ -482,7 +555,7 @@ private fun ApiKeyCredentialRow(
                         imageVector = Icons.Outlined.Delete,
                         contentDescription = "Clear $title API Key",
                         modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -490,73 +563,166 @@ private fun ApiKeyCredentialRow(
     }
 
     if (isEditingKey) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = { isEditingKey = false },
-            title = { Text("Configure $title API Key") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Enter or paste your API key below. Leave blank to remove credentials.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    OutlinedTextField(
-                        value = keyInput,
-                        onValueChange = { keyInput = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("API Key") },
-                        placeholder = { Text("AIzaSy...") },
-                        visualTransformation =
-                            if (isKeyVisible) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                        trailingIcon = {
-                            IconButton(
-                                onClick = { isKeyVisible = !isKeyVisible },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    imageVector =
-                                        if (isKeyVisible) {
-                                            Icons.Outlined.VisibilityOff
-                                        } else {
-                                            Icons.Outlined.Visibility
-                                        },
-                                    contentDescription = if (isKeyVisible) "Hide API Key" else "Show API Key",
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions =
-                            KeyboardActions(
-                                onDone = {
-                                    onUpdateKey(keyInput.trim())
-                                    isEditingKey = false
-                                },
-                            ),
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onUpdateKey(keyInput.trim())
-                        isEditingKey = false
-                    },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
+                shadowElevation = 8.dp,
+                modifier =
+                    Modifier
+                        .widthIn(min = 480.dp, max = 560.dp)
+                        .fillMaxWidth(0.5f)
+                        .padding(16.dp),
+            ) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 18.dp),
                 ) {
-                    Text("Save")
+                    // Pinned Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Configure $title API Key",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        TooltipIconButton(
+                            text = "Close",
+                            onClick = { isEditingKey = false },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Close",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "Enter or paste your API key below. Leave blank to remove credentials.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "API Key",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 3.dp),
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth().height(36.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        if (keyInput.isEmpty()) {
+                                            Text(
+                                                text = "AIzaSy...",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = keyInput,
+                                            onValueChange = { keyInput = it },
+                                            singleLine = true,
+                                            textStyle =
+                                                MaterialTheme.typography.bodyMedium.copy(
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                ),
+                                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                            visualTransformation =
+                                                if (isKeyVisible) {
+                                                    VisualTransformation.None
+                                                } else {
+                                                    PasswordVisualTransformation()
+                                                },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                    TooltipIconButton(
+                                        text = if (isKeyVisible) "Hide API Key" else "Show API Key",
+                                        onClick = { isKeyVisible = !isKeyVisible },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector =
+                                                if (isKeyVisible) {
+                                                    Icons.Outlined.VisibilityOff
+                                                } else {
+                                                    Icons.Outlined.Visibility
+                                                },
+                                            contentDescription = if (isKeyVisible) "Hide API Key" else "Show API Key",
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(
+                            onClick = { isEditingKey = false },
+                            modifier = Modifier.height(36.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                        ) {
+                            Text("Cancel", style = MaterialTheme.typography.labelMedium)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                onUpdateKey(keyInput.trim())
+                                isEditingKey = false
+                            },
+                            modifier = Modifier.height(36.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                        ) {
+                            Text("Save", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { isEditingKey = false }) {
-                    Text("Cancel")
-                }
-            },
-        )
+            }
+        }
     }
 }

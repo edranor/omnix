@@ -32,12 +32,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Public
@@ -45,8 +46,8 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
@@ -66,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.presentation.PublishersViewModel
@@ -80,6 +82,7 @@ import org.edranor.omnix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.SectionsViewModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -114,11 +117,17 @@ enum class ReferenceDataTable(val title: String, val icon: ImageVector) {
  * Screen for managing system reference data tables (publishers, categories, countries, etc.).
  *
  * @param onBack Callback invoked when the user navigates back.
+ * @param onOpenDrawer Optional callback to open navigation drawer.
+ * @param backLabel Label text for the back navigation button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
-fun ReferenceDataScreen(onBack: () -> Unit) {
+fun ReferenceDataScreen(
+    onBack: () -> Unit,
+    onOpenDrawer: (() -> Unit)? = null,
+    backLabel: String = "Back",
+) {
     val tables = ReferenceDataTable.sortedTables
     var selectedTable by remember { mutableStateOf(tables.first()) }
 
@@ -132,12 +141,27 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.reference_data)) },
-                actions = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close",
-                        )
+                navigationIcon = {
+                    if (onOpenDrawer != null) {
+                        TooltipIconButton(
+                            text = "Main Menu",
+                            onClick = onOpenDrawer,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Menu,
+                                contentDescription = "Main Menu",
+                            )
+                        }
+                    } else {
+                        TooltipIconButton(
+                            text = backLabel,
+                            onClick = onBack,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = backLabel,
+                            )
+                        }
                     }
                 },
                 modifier =
@@ -172,6 +196,39 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    NavigationDrawerItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = backLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        selected = false,
+                        onClick = onBack,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.height(44.dp),
+                        colors =
+                            NavigationDrawerItemDefaults.colors(
+                                unselectedContainerColor = Color.Transparent,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+
                     tables.forEach { table ->
                         val selected = selectedTable == table
                         NavigationDrawerItem(
@@ -316,6 +373,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                                     reapplySchema,
                                     inventorySchemaDefinition,
                                     displayName,
+                                    closeOnSave,
                                 ->
                                 vm.processIntent(
                                     CategoriesViewModel.Intent.SaveCategory(
@@ -326,6 +384,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                                         reapplySchema = reapplySchema,
                                         inventorySchemaDefinition = inventorySchemaDefinition,
                                         displayName = displayName,
+                                        closeOnSave = closeOnSave,
                                     ),
                                 )
                             },

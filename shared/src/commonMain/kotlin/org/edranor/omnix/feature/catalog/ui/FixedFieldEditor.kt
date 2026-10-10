@@ -17,19 +17,20 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.FieldDataType
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
 import org.edranor.omnix.ui.components.table.TableColumn
 
 /**
@@ -94,7 +97,6 @@ fun isCoreCatalogProperty(
  * @param rule Optional field definition providing display label, read-only flag, and validation.
  * @param state Form state containing current values and update callbacks.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FixedFieldEditor(
     key: String,
@@ -147,7 +149,7 @@ fun FixedFieldEditor(
 
         when (normalizedKey) {
             "title" -> {
-                OutlinedTextField(
+                DesktopFormField(
                     value = state.title,
                     onValueChange =
                         if (isFieldReadOnly) {
@@ -155,23 +157,19 @@ fun FixedFieldEditor(
                         } else {
                             state.onTitleChange
                         },
-                    label = { Text(rule?.label ?: "Title") },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = rule?.label ?: "Title",
                     readOnly = isFieldReadOnly,
                     isError = state.title.isBlank(),
-                    supportingText = { if (state.title.isBlank()) Text("Title cannot be empty.") },
-                    singleLine = true,
+                    errorMessage = if (state.title.isBlank()) "Title cannot be empty." else null,
                     trailingIcon = lockTrailingIcon,
                 )
             }
             "country" -> {
-                OutlinedTextField(
+                DesktopFormField(
                     value = state.displayCountry,
                     onValueChange = {},
-                    label = { Text(rule?.label ?: "Country") },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = rule?.label ?: "Country",
                     readOnly = true,
-                    singleLine = true,
                     trailingIcon = {
                         Icon(
                             Icons.Outlined.Lock,
@@ -187,13 +185,11 @@ fun FixedFieldEditor(
                         state.availableSections.find { it.id == state.sectionId }?.let {
                             it.displayName ?: it.name
                         } ?: state.item.sectionDisplayName ?: state.item.sectionName ?: "None"
-                    OutlinedTextField(
+                    DesktopFormField(
                         value = currentSectionName,
                         onValueChange = {},
-                        label = { Text(rule?.label ?: "Section") },
-                        modifier = Modifier.fillMaxWidth(),
+                        label = rule?.label ?: "Section",
                         readOnly = true,
-                        singleLine = true,
                         trailingIcon = lockTrailingIcon,
                     )
                 } else {
@@ -207,53 +203,33 @@ fun FixedFieldEditor(
                                 "None"
                             }
 
-                    ExposedDropdownMenuBox(
+                    DesktopDropdownField(
+                        label = rule?.label ?: "Section",
+                        value = selectedText,
                         expanded = expanded,
                         onExpandedChange = { expanded = it },
-                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        OutlinedTextField(
-                            value = selectedText,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(rule?.label ?: "Section") },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                        DropdownMenuItem(
+                            text = { Text("None") },
+                            onClick = {
+                                state.onSectionIdChange(null)
+                                expanded = false
                             },
-                            modifier =
-                                Modifier
-                                    .menuAnchor(
-                                        type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                    )
-                                    .fillMaxWidth(),
-                            singleLine = true,
                         )
-                        ExposedDropdownMenu(
-                            expanded = expanded,
-                            onDismissRequest = { expanded = false },
-                        ) {
+                        state.availableSections.forEach { sec ->
                             DropdownMenuItem(
-                                text = { Text("None") },
+                                text = { Text(sec.displayName ?: sec.name) },
                                 onClick = {
-                                    state.onSectionIdChange(null)
+                                    state.onSectionIdChange(sec.id)
                                     expanded = false
                                 },
                             )
-                            state.availableSections.forEach { sec ->
-                                DropdownMenuItem(
-                                    text = { Text(sec.displayName ?: sec.name) },
-                                    onClick = {
-                                        state.onSectionIdChange(sec.id)
-                                        expanded = false
-                                    },
-                                )
-                            }
                         }
                     }
                 }
             }
             "publisher" -> {
-                OutlinedTextField(
+                DesktopFormField(
                     value = state.publisherName,
                     onValueChange =
                         if (isFieldReadOnly) {
@@ -261,15 +237,13 @@ fun FixedFieldEditor(
                         } else {
                             state.onPublisherNameChange
                         },
-                    label = { Text(rule?.label ?: "Publisher") },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = rule?.label ?: "Publisher",
                     readOnly = isFieldReadOnly,
-                    singleLine = true,
                     trailingIcon = lockTrailingIcon,
                 )
             }
             "catalog_code", "catalog ref" -> {
-                OutlinedTextField(
+                DesktopFormField(
                     value = state.catalogRef,
                     onValueChange =
                         if (isFieldReadOnly) {
@@ -277,48 +251,40 @@ fun FixedFieldEditor(
                         } else {
                             state.onCatalogRefChange
                         },
-                    label = { Text(rule?.label ?: "Catalog Ref") },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = rule?.label ?: "Catalog Ref",
                     readOnly = isFieldReadOnly,
-                    singleLine = true,
                     trailingIcon = lockTrailingIcon,
                 )
             }
             "source_ref", "source id", "data source item id", "data_source_item_id" -> {
-                OutlinedTextField(
+                DesktopFormField(
                     value = state.sourceRef,
                     onValueChange = { },
-                    label = { Text(rule?.label ?: key) },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = rule?.label ?: key,
                     readOnly = true,
-                    singleLine = true,
                     trailingIcon = lockTrailingIcon,
                 )
             }
             "data_source", "data source" -> {
-                OutlinedTextField(
+                DesktopFormField(
                     value = state.item.dataSource ?: state.item.dataSourceCode ?: "",
                     onValueChange = { },
-                    label = { Text(rule?.label ?: key) },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = rule?.label ?: key,
                     readOnly = true,
-                    singleLine = true,
                     trailingIcon = lockTrailingIcon,
                 )
             }
             "data_source_code", "data source code" -> {
-                OutlinedTextField(
+                DesktopFormField(
                     value = state.item.dataSourceCode ?: "",
                     onValueChange = { },
-                    label = { Text(rule?.label ?: key) },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = rule?.label ?: key,
                     readOnly = true,
-                    singleLine = true,
                     trailingIcon = lockTrailingIcon,
                 )
             }
             "issued", "issue_year", "issue date", "issue year" -> {
-                OutlinedTextField(
+                DesktopFormField(
                     value = state.issueDate,
                     onValueChange =
                         if (isFieldReadOnly) {
@@ -326,15 +292,13 @@ fun FixedFieldEditor(
                         } else {
                             state.onIssueDateChange
                         },
-                    label = { Text(rule?.label ?: "Issue Date") },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = rule?.label ?: "Issue Date",
                     readOnly = isFieldReadOnly,
-                    singleLine = true,
                     trailingIcon = lockTrailingIcon,
                 )
             }
             "face_value" -> {
-                OutlinedTextField(
+                DesktopFormField(
                     value = state.faceValue,
                     onValueChange =
                         if (isFieldReadOnly) {
@@ -342,10 +306,8 @@ fun FixedFieldEditor(
                         } else {
                             state.onFaceValueChange
                         },
-                    label = { Text(rule?.label ?: "Face Value") },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = rule?.label ?: "Face Value",
                     readOnly = isFieldReadOnly,
-                    singleLine = true,
                     trailingIcon = lockTrailingIcon,
                 )
             }
@@ -357,13 +319,11 @@ fun FixedFieldEditor(
                     TableColumn.availableStaticColumns.find {
                         (((it as? TableColumn.CoreDetail)?.coreMapping ?: it.internalName) == "variant")
                     }?.title ?: "Variant"
-                OutlinedTextField(
+                DesktopFormField(
                     value = "",
                     onValueChange = {},
-                    label = { Text(rule?.label ?: variantLabel) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = false,
-                    singleLine = true,
+                    label = rule?.label ?: variantLabel,
+                    readOnly = true,
                 )
             }
             "category", "skip2" -> {
@@ -371,22 +331,19 @@ fun FixedFieldEditor(
                     state.item.categoryId?.value?.removePrefix("cat_")?.replaceFirstChar {
                         if (it.isLowerCase()) it.titlecase() else it.toString()
                     } ?: "Category"
-                OutlinedTextField(
+                DesktopFormField(
                     value = categoryStr,
                     onValueChange = { },
-                    label = { Text(rule?.label ?: "Category") },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = false,
+                    label = rule?.label ?: "Category",
+                    readOnly = true,
                 )
             }
             "id", "uuid", "item_uuid", "item uuid", "item id", "item_id" -> {
-                OutlinedTextField(
+                DesktopFormField(
                     value = state.item.id,
                     onValueChange = { },
-                    label = { Text(rule?.label ?: "Item UUID") },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = rule?.label ?: "Item UUID",
                     readOnly = true,
-                    singleLine = true,
                     trailingIcon = lockTrailingIcon,
                 )
             }
@@ -394,7 +351,6 @@ fun FixedFieldEditor(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DenominationFieldEditor(
     rule: FieldDefinition?,
@@ -421,47 +377,15 @@ private fun DenominationFieldEditor(
                 allOptions
             }
         val isListField = rule?.type == FieldDataType.LIST
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = {
-                expanded = it
-                if (!it) isTyping = false
-            },
-        ) {
-            OutlinedTextField(
+
+        if (isListField) {
+            DesktopDropdownField(
+                label = rule?.label ?: "Denomination",
                 value = state.denominationText ?: "",
-                onValueChange = { newValue: String ->
-                    if (!isListField) {
-                        state.onDenominationTextChange(newValue)
-                        isTyping = true
-                        expanded = true
-                    }
-                },
-                readOnly = isListField,
-                label = { Text(rule?.label ?: "Denomination") },
-                modifier =
-                    Modifier
-                        .menuAnchor(
-                            type =
-                                if (isListField) {
-                                    androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable
-                                } else {
-                                    androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable
-                                },
-                        )
-                        .fillMaxWidth(),
-                trailingIcon = {
-                    ExposedDropdownMenuDefaults.TrailingIcon(
-                        expanded = expanded,
-                    )
-                },
-                singleLine = true,
-            )
-            ExposedDropdownMenu(
                 expanded = expanded,
-                onDismissRequest = { expanded = false },
+                onExpandedChange = { expanded = it },
             ) {
-                if (isListField && !state.denominationText.isNullOrBlank()) {
+                if (!state.denominationText.isNullOrBlank()) {
                     DropdownMenuItem(
                         text = {
                             Text(
@@ -473,45 +397,98 @@ private fun DenominationFieldEditor(
                             state.onDenominationTextChange("")
                             expanded = false
                         },
-                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                     )
                 }
-                if (suggestions.isEmpty()) {
+                if (allOptions.isEmpty()) {
                     DropdownMenuItem(
                         text = {
                             Text(
-                                "No suggestions",
+                                "No options",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
                         onClick = {},
                         enabled = false,
-                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                     )
                 } else {
-                    suggestions.forEach { selectionOption ->
+                    allOptions.forEach { selectionOption ->
                         DropdownMenuItem(
                             text = { Text(selectionOption) },
                             onClick = {
                                 state.onDenominationTextChange(selectionOption)
-                                isTyping = false
                                 expanded = false
                             },
-                            contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                         )
+                    }
+                }
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                DesktopFormField(
+                    value = state.denominationText ?: "",
+                    onValueChange = { newValue: String ->
+                        state.onDenominationTextChange(newValue)
+                        if (allOptions.isNotEmpty()) {
+                            isTyping = true
+                            expanded = true
+                        }
+                    },
+                    label = rule?.label ?: "Denomination",
+                    trailingIcon =
+                        if (allOptions.isNotEmpty()) {
+                            {
+                                Icon(
+                                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp).clickable { expanded = !expanded },
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                )
+                if (allOptions.isNotEmpty()) {
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = {
+                            expanded = false
+                            isTyping = false
+                        },
+                    ) {
+                        if (suggestions.isEmpty()) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "No suggestions",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                                onClick = {},
+                                enabled = false,
+                            )
+                        } else {
+                            suggestions.forEach { selectionOption ->
+                                DropdownMenuItem(
+                                    text = { Text(selectionOption) },
+                                    onClick = {
+                                        state.onDenominationTextChange(selectionOption)
+                                        isTyping = false
+                                        expanded = false
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     } else {
-        OutlinedTextField(
+        DesktopFormField(
             value = state.denominationText ?: "",
             onValueChange = { state.onDenominationTextChange(it) },
-            label = { Text(rule?.label ?: "Denomination") },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = true,
+            label = rule?.label ?: "Denomination",
             readOnly = true,
-            singleLine = true,
             trailingIcon = {
                 Icon(
                     Icons.Outlined.Lock,

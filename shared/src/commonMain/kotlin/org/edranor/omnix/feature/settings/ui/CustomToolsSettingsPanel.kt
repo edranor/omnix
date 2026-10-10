@@ -1,5 +1,6 @@
 package org.edranor.omnix.feature.settings.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.size
@@ -17,8 +18,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.LifecycleHookRegistry
@@ -26,6 +30,8 @@ import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.feature.reports.data.ReportsRepository
 import org.edranor.omnix.feature.settings.presentation.CustomToolsIntent
 import org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -75,7 +81,7 @@ fun CustomToolsSettingsPanel(
                         Text("Plugin Library")
                     }
                 }
-                Button(
+                FilledTonalButton(
                     onClick = {
                         editingTool = CustomTool.createNew()
                         isEditing = true
@@ -231,7 +237,13 @@ fun CustomToolsSettingsPanel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Desktop dialog for creating or editing a custom external tool configuration.
+ *
+ * @param tool The custom tool instance being created or edited.
+ * @param onDismiss Callback invoked when dismissing or canceling the dialog.
+ * @param onSave Callback invoked with the updated tool configuration upon saving.
+ */
 @Composable
 fun CustomToolEditorDialog(
     tool: CustomTool,
@@ -250,261 +262,324 @@ fun CustomToolEditorDialog(
     var expanded by remember { mutableStateOf(false) }
     var hookExpanded by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    val isNew = tool.name == "New Tool"
+    val isSaveEnabled = name.isNotBlank() && path.isNotBlank()
+
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (tool.name == "New Tool") "Add Tool" else "Edit Tool") },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+            modifier =
+                Modifier
+                    .widthIn(min = 600.dp, max = 740.dp)
+                    .fillMaxWidth(0.65f)
+                    .heightIn(max = 760.dp)
+                    .padding(16.dp),
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Name") },
+                // Pinned Header
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = type.name,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Tool Type") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    Text(
+                        text = if (isNew) "Add Tool" else "Edit Tool",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false },
+                    TooltipIconButton(
+                        text = "Close",
+                        onClick = onDismiss,
+                        modifier = Modifier.size(32.dp),
                     ) {
-                        CustomToolType.values().forEach { t ->
-                            DropdownMenuItem(
-                                text = { Text(t.name) },
-                                onClick = {
-                                    type = t
-                                    expanded = false
-                                },
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
 
-                ExposedDropdownMenuBox(
-                    expanded = hookExpanded,
-                    onExpandedChange = { hookExpanded = !hookExpanded },
-                ) {
-                    OutlinedTextField(
-                        value = LifecycleHookRegistry.getDisplayName(hook),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Lifecycle Hook") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = hookExpanded) },
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = hookExpanded,
-                        onDismissRequest = { hookExpanded = false },
-                    ) {
-                        ToolHook.entries.forEach { h ->
-                            DropdownMenuItem(
-                                text = { Text(LifecycleHookRegistry.getDisplayName(h)) },
-                                onClick = {
-                                    hook = h
-                                    hookExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
-                val hookDesc = LifecycleHookRegistry.getDescription(hook)
-                if (!hookDesc.isNullOrBlank() && hook != ToolHook.MANUAL) {
-                    Text(
-                        hookDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 4.dp),
-                    )
-                }
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(16.dp))
 
-                OutlinedTextField(
-                    value = path,
-                    onValueChange = { path = it },
-                    label = { Text(if (type == CustomToolType.WEB_URL) "Base URL" else "Executable Path") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                OutlinedTextField(
-                    value = arguments,
-                    onValueChange = { arguments = it },
-                    label = { Text(if (type == CustomToolType.WEB_URL) "Query String / Suffix" else "Arguments") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (type == CustomToolType.LOCAL_PLUGIN) {
-                    Text(
-                        "Relative paths automatically resolve to Documents/Omnix/Config/Plugins/",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),
-                    )
-                }
-
-                Text(
-                    text = "Visibility Contexts",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-
-                Row(
+                // Scrollable Body
+                Column(
                     modifier =
                         Modifier
+                            .weight(1f, fill = false)
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
-                            .clickable { showInTableContext = !showInTableContext },
-                    verticalAlignment = Alignment.CenterVertically,
+                            .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Checkbox(
-                        checked = showInTableContext,
-                        onCheckedChange = { showInTableContext = it },
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Table / List Context")
-                }
-
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
-                            .clickable { showInRowMenu = !showInRowMenu },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(
-                        checked = showInRowMenu,
-                        onCheckedChange = { showInRowMenu = it },
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Row Context")
-                }
-
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
-                            .clickable { showInDetailContext = !showInDetailContext },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(
-                        checked = showInDetailContext,
-                        onCheckedChange = { showInDetailContext = it },
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Detail Context")
-                }
-
-                var placeholdersMenuExpanded by remember { mutableStateOf(false) }
-                val placeholders =
-                    listOf(
-                        "{reference_item.id}",
-                        "{reference_item.title}",
-                        "{reference_item.catalog_code}",
-                        "{reference_item.issue_year}",
-                        "{reference_item.issue_date}",
-                        "{reference_item.face_value}",
-                        "{country.id}",
-                        "{country.code}",
-                        "{country.name}",
-                        "{country.short_name}",
-                        "{country.display_name}",
-                        "{category.id}",
-                        "{category.code}",
-                        "{category.name}",
-                        "{denomination.id}",
-                        "{denomination.name}",
-                        "{denomination.symbol}",
-                        "{data_source.id}",
-                        "{data_source.code}",
-                        "{publisher.code}",
-                        "{reference_item.details.KEY}",
+                    DesktopFormField(
+                        label = "Name",
+                        value = name,
+                        onValueChange = { name = it },
+                        placeholder = "e.g. Google Search",
                     )
 
-                Box {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            DesktopDropdownField(
+                                label = "Tool Type",
+                                value = type.name,
+                                expanded = expanded,
+                                onExpandedChange = { expanded = it },
+                            ) {
+                                CustomToolType.entries.forEach { t ->
+                                    DropdownMenuItem(
+                                        text = { Text(t.name) },
+                                        onClick = {
+                                            type = t
+                                            expanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        Box(modifier = Modifier.weight(1f)) {
+                            DesktopDropdownField(
+                                label = "Lifecycle Hook",
+                                value = LifecycleHookRegistry.getDisplayName(hook),
+                                expanded = hookExpanded,
+                                onExpandedChange = { hookExpanded = it },
+                            ) {
+                                ToolHook.entries.forEach { h ->
+                                    DropdownMenuItem(
+                                        text = { Text(LifecycleHookRegistry.getDisplayName(h)) },
+                                        onClick = {
+                                            hook = h
+                                            hookExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val hookDesc = LifecycleHookRegistry.getDescription(hook)
+                    if (!hookDesc.isNullOrBlank() && hook != ToolHook.MANUAL) {
                         Text(
-                            text = "Insert Placeholder",
+                            text = hookDesc,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 2.dp),
                         )
-                        TooltipIconButton(
-                            text = "Insert placeholder variable",
+                    }
+
+                    DesktopFormField(
+                        label = if (type == CustomToolType.WEB_URL) "Base URL" else "Executable Path",
+                        value = path,
+                        onValueChange = { path = it },
+                        placeholder = if (type == CustomToolType.WEB_URL) "https://www.google.com/search" else "/usr/bin/tool",
+                    )
+
+                    if (type == CustomToolType.LOCAL_PLUGIN) {
+                        Text(
+                            text = "Relative paths automatically resolve to Documents/Omnix/Config/Plugins/",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 2.dp),
+                        )
+                    }
+
+                    DesktopFormField(
+                        label = if (type == CustomToolType.WEB_URL) "Query String / Suffix" else "Arguments",
+                        value = arguments,
+                        onValueChange = { arguments = it },
+                        placeholder = if (type == CustomToolType.WEB_URL) "?q={reference_item.title}" else "--input {reference_item.id}",
+                    )
+
+                    // Insert Placeholder
+                    var placeholdersMenuExpanded by remember { mutableStateOf(false) }
+                    val placeholders =
+                        listOf(
+                            "{reference_item.id}",
+                            "{reference_item.title}",
+                            "{reference_item.catalog_code}",
+                            "{reference_item.issue_year}",
+                            "{reference_item.issue_date}",
+                            "{reference_item.face_value}",
+                            "{country.id}",
+                            "{country.code}",
+                            "{country.name}",
+                            "{country.short_name}",
+                            "{country.display_name}",
+                            "{category.id}",
+                            "{category.code}",
+                            "{category.name}",
+                            "{denomination.id}",
+                            "{denomination.name}",
+                            "{denomination.symbol}",
+                            "{data_source.id}",
+                            "{data_source.code}",
+                            "{publisher.code}",
+                            "{reference_item.details.KEY}",
+                        )
+
+                    Box {
+                        OutlinedButton(
                             onClick = { placeholdersMenuExpanded = true },
+                            modifier = Modifier.height(32.dp),
+                            shape = RoundedCornerShape(6.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                         ) {
                             Icon(
-                                Icons.Outlined.Add,
-                                contentDescription = "Insert placeholder variable",
-                                modifier = Modifier.size(20.dp),
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
                             )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Insert Placeholder", style = MaterialTheme.typography.labelSmall)
+                        }
+                        DropdownMenu(
+                            expanded = placeholdersMenuExpanded,
+                            onDismissRequest = { placeholdersMenuExpanded = false },
+                        ) {
+                            placeholders.forEach { p ->
+                                DropdownMenuItem(
+                                    text = { Text(p, style = MaterialTheme.typography.bodyMedium) },
+                                    onClick = {
+                                        val currentText = arguments.text
+                                        val cursorPosition = arguments.selection.start
+                                        val newText =
+                                            currentText.substring(0, cursorPosition) + p + currentText.substring(cursorPosition)
+                                        arguments =
+                                            arguments.copy(
+                                                text = newText,
+                                                selection = androidx.compose.ui.text.TextRange(cursorPosition + p.length),
+                                            )
+                                        placeholdersMenuExpanded = false
+                                    },
+                                )
+                            }
                         }
                     }
-                    DropdownMenu(
-                        expanded = placeholdersMenuExpanded,
-                        onDismissRequest = { placeholdersMenuExpanded = false },
-                    ) {
-                        placeholders.forEach { p ->
-                            DropdownMenuItem(
-                                text = { Text(p, style = MaterialTheme.typography.bodyMedium) },
-                                onClick = {
-                                    val currentText = arguments.text
-                                    val cursorPosition = arguments.selection.start
-                                    val newText = currentText.substring(0, cursorPosition) + p + currentText.substring(cursorPosition)
-                                    arguments =
-                                        arguments.copy(
-                                            text = newText,
-                                            selection = androidx.compose.ui.text.TextRange(cursorPosition + p.length),
-                                        )
-                                    placeholdersMenuExpanded = false
-                                },
-                            )
+
+                    // Visibility Contexts
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Visibility Contexts",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .clickable { showInTableContext = !showInTableContext }
+                                        .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = showInTableContext,
+                                    onCheckedChange = { showInTableContext = it },
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Table / List Context", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .clickable { showInRowMenu = !showInRowMenu }
+                                        .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = showInRowMenu,
+                                    onCheckedChange = { showInRowMenu = it },
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Row Context", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .clickable { showInDetailContext = !showInDetailContext }
+                                        .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = showInDetailContext,
+                                    onCheckedChange = { showInDetailContext = it },
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Detail Context", style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Pinned Footer
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    ) {
+                        Text("Cancel", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            onSave(
+                                tool.copy(
+                                    name = name,
+                                    type = type,
+                                    path = path,
+                                    arguments = arguments.text,
+                                    showInRowMenu = showInRowMenu,
+                                    showInTableContext = showInTableContext,
+                                    showInDetailContext = showInDetailContext,
+                                    hook = hook,
+                                ),
+                            )
+                        },
+                        enabled = isSaveEnabled,
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    ) {
+                        Text("Save", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(
-                        tool.copy(
-                            name = name,
-                            type = type,
-                            path = path,
-                            arguments = arguments.text,
-                            showInRowMenu = showInRowMenu,
-                            showInTableContext = showInTableContext,
-                            showInDetailContext = showInDetailContext,
-                            hook = hook,
-                        ),
-                    )
-                },
-                enabled = name.isNotBlank() && path.isNotBlank(),
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
+        }
+    }
 }
 
 /**
@@ -532,88 +607,166 @@ private fun BuiltInPluginsDialog(
     onRestoreFiles: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("Bundled Plugin Library") },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+            modifier =
+                Modifier
+                    .widthIn(min = 600.dp, max = 740.dp)
+                    .fillMaxWidth(0.65f)
+                    .heightIn(max = 760.dp)
+                    .padding(16.dp),
+        ) {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
             ) {
+                // Pinned Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Bundled Plugin Library",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    TooltipIconButton(
+                        text = "Close",
+                        onClick = onDismiss,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(14.dp))
+
                 Text(
                     text = "Official plugins bundled with Omnix. Click Enable to activate a plugin in your tools menu.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                availablePlugins.forEach { plugin ->
-                    val isInstalled =
-                        configuredTools.any {
-                            it.id == plugin.id || (it.name == plugin.name && it.arguments == plugin.arguments)
-                        }
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors =
-                            CardDefaults.cardColors(
-                                containerColor =
-                                    if (isInstalled) {
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surface
-                                    },
-                            ),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = plugin.name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
-                                if (isInstalled) {
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Scrollable Body
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    availablePlugins.forEach { plugin ->
+                        val isInstalled =
+                            configuredTools.any {
+                                it.id == plugin.id || (it.name == plugin.name && it.arguments == plugin.arguments)
+                            }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors =
+                                CardDefaults.cardColors(
+                                    containerColor =
+                                        if (isInstalled) {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                                        },
+                                ),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     Text(
-                                        text = "Active",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        text = plugin.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
-                                } else {
-                                    Button(
-                                        onClick = { onInstall(plugin) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    ) {
-                                        Text("Enable")
+                                    if (isInstalled) {
+                                        Text(
+                                            text = "Active",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    } else {
+                                        Button(
+                                            onClick = { onInstall(plugin) },
+                                            modifier = Modifier.height(30.dp),
+                                            shape = RoundedCornerShape(6.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                        ) {
+                                            Text("Enable", style = MaterialTheme.typography.labelSmall)
+                                        }
                                     }
                                 }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = plugin.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Hook: ${LifecycleHookRegistry.getDisplayName(plugin.hook)} • Script: ${plugin.arguments}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                )
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = plugin.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Hook: ${LifecycleHookRegistry.getDisplayName(plugin.hook)} • Script: ${plugin.arguments}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
-                            )
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Pinned Footer
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onRestoreFiles,
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    ) {
+                        Text("Restore Default Files", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    ) {
+                        Text("Close", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onRestoreFiles) {
-                Text("Restore Default Files")
-            }
-        },
-    )
+        }
+    }
 }
