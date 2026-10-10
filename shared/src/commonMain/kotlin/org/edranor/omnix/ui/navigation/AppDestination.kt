@@ -164,8 +164,26 @@ sealed class AppDestination {
         override fun toString(): String = "Settings(returnDestination=$returnDestination)"
     }
 
-    /** Destination for the custom transformation rules management screen. */
-    data object TransformationRules : AppDestination()
+    /**
+     * Destination for the custom transformation rules management screen.
+     *
+     * @property returnDestination Optional destination to navigate back to upon returning from transformation rules.
+     */
+    open class TransformationRules(
+        open val returnDestination: AppDestination? = null,
+    ) : AppDestination() {
+        companion object : TransformationRules(null)
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is TransformationRules) return false
+            return returnDestination == other.returnDestination
+        }
+
+        override fun hashCode(): Int = returnDestination?.hashCode() ?: 0
+
+        override fun toString(): String = "TransformationRules(returnDestination=$returnDestination)"
+    }
 
     /**
      * Destination for category grading scale defaults.

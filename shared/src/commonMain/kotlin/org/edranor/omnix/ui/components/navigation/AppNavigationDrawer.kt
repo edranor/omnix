@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DisplaySettings
@@ -627,7 +628,8 @@ fun AppNavigationDrawer(
                             val isConfigurationSelected =
                                 currentDestination == AppDestination.ReferenceData ||
                                     currentDestination == AppDestination.DefaultGrading ||
-                                    currentDestination == AppDestination.BlueprintManager
+                                    currentDestination == AppDestination.BlueprintManager ||
+                                    currentDestination is AppDestination.TransformationRules
                             NavigationDrawerItem(
                                 icon = {
                                     Icon(
@@ -714,6 +716,9 @@ fun AppNavigationDrawer(
                                     color = hairlineColor,
                                 )
                                 var advancedMenuExpanded by remember { mutableStateOf(false) }
+                                val isAdvancedSelected =
+                                    currentDestination == AppDestination.BlueprintManager ||
+                                        currentDestination is AppDestination.TransformationRules
                                 NavigationDrawerItem(
                                     icon = {
                                         Icon(
@@ -726,7 +731,7 @@ fun AppNavigationDrawer(
                                         Text(
                                             text = "Advanced",
                                             style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (currentDestination == AppDestination.BlueprintManager) FontWeight.SemiBold else FontWeight.Normal,
+                                            fontWeight = if (isAdvancedSelected) FontWeight.SemiBold else FontWeight.Normal,
                                         )
                                     },
                                     selected = false,
@@ -801,6 +806,36 @@ fun AppNavigationDrawer(
                                         },
                                         selected = false,
                                         onClick = { closeDrawerAnd { configurationActions.onShowImportOverridesEditor() } },
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(start = 28.dp).height(34.dp),
+                                        colors = itemColors,
+                                    )
+                                    NavigationDrawerItem(
+                                        icon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.DataObject,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = "Data Transformation Rules",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight =
+                                                    if (currentDestination is AppDestination.TransformationRules) {
+                                                        FontWeight.SemiBold
+                                                    } else {
+                                                        FontWeight.Normal
+                                                    },
+                                            )
+                                        },
+                                        selected = currentDestination is AppDestination.TransformationRules,
+                                        onClick = {
+                                            closeDrawerAnd {
+                                                onNavigate(AppDestination.TransformationRules(returnDestination = currentDestination))
+                                            }
+                                        },
                                         shape = RoundedCornerShape(6.dp),
                                         modifier = Modifier.fillMaxWidth().padding(start = 28.dp).height(34.dp),
                                         colors = itemColors,

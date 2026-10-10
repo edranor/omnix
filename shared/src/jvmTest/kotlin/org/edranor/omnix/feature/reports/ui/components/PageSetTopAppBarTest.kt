@@ -36,13 +36,13 @@ class PageSetTopAppBarTest {
     fun testPageSetTopAppBar_rendersTitleAndActions_andTriggersCallbacks() {
         var backClicked = false
         var manageTemplatesClicked = false
-        var createPageSetClicked = false
+        var importPageSetClicked = false
 
         composeTestRule.setContent {
             PageSetTopAppBar(
                 onManageTemplates = { manageTemplatesClicked = true },
-                onCreatePageSet = { createPageSetClicked = true },
                 onBack = { backClicked = true },
+                onImportPageSet = { importPageSetClicked = true },
             )
         }
 
@@ -61,11 +61,11 @@ class PageSetTopAppBarTest {
         composeTestRule.waitForIdle()
         assertTrue(manageTemplatesClicked)
 
-        // Verify New Page Set action
-        composeTestRule.onNodeWithContentDescription("New Page Set").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("New Page Set").performClick()
+        // Verify Import Page Set action
+        composeTestRule.onNodeWithContentDescription("Import Page Set").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Import Page Set").performClick()
         composeTestRule.waitForIdle()
-        assertTrue(createPageSetClicked)
+        assertTrue(importPageSetClicked)
     }
 
     @Test
@@ -75,7 +75,6 @@ class PageSetTopAppBarTest {
         composeTestRule.setContent {
             PageSetTopAppBar(
                 onManageTemplates = {},
-                onCreatePageSet = {},
                 onBack = {},
                 onOpenDrawer = { drawerOpened = true },
             )

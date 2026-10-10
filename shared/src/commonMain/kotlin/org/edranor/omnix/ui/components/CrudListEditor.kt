@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,21 +37,32 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -90,6 +103,8 @@ data class CrudColumn<T>(
  * @param selectedItem Currently selected record to highlight in the table.
  * @param onRowClick Optional callback when clicking a table row.
  * @param inspectorWidth Optional width of the inspector panel (preserved for compatibility).
+ * @param searchFilterEnabled Whether the quick search filter box is enabled.
+ * @param filterPredicate Optional custom predicate for filtering items by the query string.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -108,7 +123,22 @@ fun <T> CrudListEditor(
     selectedItem: T? = null,
     onRowClick: ((T) -> Unit)? = null,
     inspectorWidth: Dp = 380.dp,
+    searchFilterEnabled: Boolean = true,
+    filterPredicate: ((T, String) -> Boolean)? = null,
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredItems =
+        remember(items, searchQuery, filterPredicate) {
+            if (searchQuery.isBlank()) {
+                items
+            } else {
+                val query = searchQuery.trim()
+                items.filter { item ->
+                    filterPredicate?.invoke(item, query) ?: item.toString().contains(query, ignoreCase = true)
+                }
+            }
+        }
+
     Box(modifier = Modifier.fillMaxSize()) {
         if (inspectorContent != null) {
             Box(
@@ -149,8 +179,14 @@ fun <T> CrudListEditor(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant,
                         ) {
+                            val countText =
+                                if (searchFilterEnabled && searchQuery.isNotBlank()) {
+                                    "${filteredItems.size}/${items.size}"
+                                } else {
+                                    "${items.size}"
+                                }
                             Text(
-                                text = "${items.size}",
+                                text = countText,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -162,15 +198,80 @@ fun <T> CrudListEditor(
                             headerContent()
                         }
                     }
-                    if (onAddClick != null) {
-                        FilledTonalButton(
-                            onClick = onAddClick,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Add", modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(Res.string.add), style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (searchFilterEnabled) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                modifier = Modifier.width(220.dp).height(36.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Search,
+                                        contentDescription = "Search",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Box(
+                                        modifier = Modifier.weight(1f),
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        if (searchQuery.isEmpty()) {
+                                            Text(
+                                                text = "Filter records...",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = searchQuery,
+                                            onValueChange = { searchQuery = it },
+                                            singleLine = true,
+                                            textStyle =
+                                                MaterialTheme.typography.bodyMedium.copy(
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                ),
+                                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .semantics { contentDescription = "Search filter" },
+                                        )
+                                    }
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(
+                                            onClick = { searchQuery = "" },
+                                            modifier = Modifier.size(20.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Close,
+                                                contentDescription = "Clear search",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (onAddClick != null) {
+                            FilledTonalButton(
+                                onClick = onAddClick,
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = "Add", modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(Res.string.add), style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }
@@ -216,7 +317,7 @@ fun <T> CrudListEditor(
                             .fillMaxSize()
                             .pageUpDownScroll(listState),
                 ) {
-                    items(items) { item ->
+                    items(filteredItems) { item ->
                         val isSelected = selectedItem == item
                         Surface(
                             modifier =

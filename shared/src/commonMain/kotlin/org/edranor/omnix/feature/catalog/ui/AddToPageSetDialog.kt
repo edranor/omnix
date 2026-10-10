@@ -17,31 +17,48 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.catalog.presentation.AddToPageSetViewModel
+import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -72,51 +89,159 @@ fun AddToPageSetDialog(
     var pageSetDropdownExpanded by remember { mutableStateOf(false) }
     var pageDropdownExpanded by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add to Page Set") },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                val currentPageSet = selectedPageSet
-                val currentPage = selectedPage
-                if (isConfirmMode && currentPageSet != null && currentPage != null) {
-                    val pName = currentPage.name.takeUnless { it.isNullOrBlank() } ?: "Page ${currentPage.sequence}"
-                    val promptText = if (referenceItemIds != null) "Add ${referenceItemIds.size} items to:" else "Add item to:"
-                    Text(promptText)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Page Set: ${currentPageSet.name}\nPage: $pName",
-                        style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    )
-                } else {
-                    val helpText =
-                        if (referenceItemIds != null) {
-                            "Select a page set and a page to add ${referenceItemIds.size} items to."
-                        } else {
-                            "Select a page set and a page to add this item to."
-                        }
-                    Text(helpText)
-                    Spacer(modifier = Modifier.height(16.dp))
+    val itemCount = referenceItemIds?.size ?: 1
+    val subtitleText =
+        if (itemCount > 1) {
+            "Place $itemCount items on album page"
+        } else {
+            "Place item on album page"
+        }
 
-                    ExposedDropdownMenuBox(
-                        expanded = pageSetDropdownExpanded,
-                        onExpandedChange = { pageSetDropdownExpanded = it },
-                    ) {
-                        OutlinedTextField(
-                            value = selectedPageSet?.name ?: "Select Page Set",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Page Set") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = pageSetDropdownExpanded) },
-                            modifier =
-                                Modifier.menuAnchor(
-                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                ).fillMaxWidth(),
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = false,
+            ),
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .width(500.dp)
+                    .heightIn(max = 600.dp)
+                    .padding(16.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Header
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Add to Page Set",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
-                        ExposedDropdownMenu(
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    TooltipIconButton(
+                        text = "Close",
+                        onClick = onDismiss,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                // Content Body
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    val currentPageSet = selectedPageSet
+                    val currentPage = selectedPage
+                    if (isConfirmMode && currentPageSet != null && currentPage != null) {
+                        val pName =
+                            currentPage.name.takeUnless { it.isNullOrBlank() }
+                                ?: "Page ${currentPage.sequence}"
+
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.AutoStories,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    val promptText =
+                                        if (referenceItemIds != null) {
+                                            "Add ${referenceItemIds.size} items to:"
+                                        } else {
+                                            "Add item to:"
+                                        }
+                                    Text(
+                                        text = promptText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = "Page Set: ${currentPageSet.name}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = "Page: $pName",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        val helpText =
+                            if (referenceItemIds != null) {
+                                "Select a target page set and page to place ${referenceItemIds.size} items."
+                            } else {
+                                "Select a target page set and page to place this item."
+                            }
+                        Text(
+                            text = helpText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        DesktopDropdownField(
+                            label = "Page Set *",
+                            value = selectedPageSet?.name ?: "Select Page Set",
                             expanded = pageSetDropdownExpanded,
-                            onDismissRequest = { pageSetDropdownExpanded = false },
+                            onExpandedChange = { pageSetDropdownExpanded = it },
                         ) {
                             pageSets.forEach { pageSet ->
                                 DropdownMenuItem(
@@ -128,30 +253,23 @@ fun AddToPageSetDialog(
                                 )
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                        val selPageName =
+                            selectedPage?.name.takeUnless { it.isNullOrBlank() }
+                                ?: if (selectedPage != null) "Page ${selectedPage?.sequence ?: ""}" else "Select Page"
 
-                    ExposedDropdownMenuBox(
-                        expanded = pageDropdownExpanded,
-                        onExpandedChange = { pageDropdownExpanded = it },
-                    ) {
-                        val selPageName = selectedPage?.name.takeUnless { it.isNullOrBlank() } ?: "Page ${selectedPage?.sequence ?: ""}"
-                        OutlinedTextField(
-                            value = if (selectedPage != null) selPageName else "Select Page",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Page") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = pageDropdownExpanded) },
-                            modifier =
-                                Modifier.menuAnchor(
-                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                ).fillMaxWidth(),
-                            enabled = pages.isNotEmpty(),
-                        )
-                        ExposedDropdownMenu(
+                        DesktopDropdownField(
+                            label = "Page *",
+                            value = selPageName,
                             expanded = pageDropdownExpanded,
-                            onDismissRequest = { pageDropdownExpanded = false },
+                            onExpandedChange = { pageDropdownExpanded = it },
+                            readOnly = pages.isEmpty(),
+                            helperText =
+                                if (pages.isEmpty() && selectedPageSet != null) {
+                                    "This page set has no pages yet."
+                                } else {
+                                    null
+                                },
                         ) {
                             pages.forEach { page ->
                                 val pName = page.name.takeUnless { it.isNullOrBlank() } ?: "Page ${page.sequence}"
@@ -166,46 +284,64 @@ fun AddToPageSetDialog(
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            val onAddAction = {
-                if (referenceItemIds != null) {
-                    viewModel.addMultipleItemsToPage(referenceItemIds) {
-                        onSuccess()
-                        onDismiss()
-                    }
-                } else {
-                    viewModel.addReferenceItemToPage(referenceItemId) {
-                        onSuccess()
-                        onDismiss()
-                    }
-                }
-            }
-            if (isConfirmMode) {
-                Button(onClick = onAddAction) {
-                    Text("Add")
-                }
-            } else {
-                Button(
-                    onClick = onAddAction,
-                    enabled = selectedPageSet != null && selectedPage != null,
+
+                // Pinned Footer
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Add")
-                }
-            }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (isConfirmMode) {
-                    OutlinedButton(onClick = { viewModel.enterSelectionMode() }) {
-                        Text("Change Page Set/Page")
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (isConfirmMode) {
+                            OutlinedButton(
+                                onClick = { viewModel.enterSelectionMode() },
+                                shape = RoundedCornerShape(8.dp),
+                            ) {
+                                Text("Change Page")
+                            }
+                            Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                        }
+
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text("Cancel")
+                        }
+
+                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+
+                        val onAddAction = {
+                            if (referenceItemIds != null) {
+                                viewModel.addMultipleItemsToPage(referenceItemIds) {
+                                    onSuccess()
+                                    onDismiss()
+                                }
+                            } else {
+                                viewModel.addReferenceItemToPage(referenceItemId) {
+                                    onSuccess()
+                                    onDismiss()
+                                }
+                            }
+                        }
+
+                        Button(
+                            onClick = onAddAction,
+                            enabled = isConfirmMode || (selectedPageSet != null && selectedPage != null),
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text("Add")
+                        }
                     }
                 }
-                TextButton(onClick = onDismiss) {
-                    Text("Cancel")
-                }
             }
-        },
-    )
+        }
+    }
 }

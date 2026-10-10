@@ -20,7 +20,6 @@ package org.edranor.omnix.feature.reports.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Upload
@@ -37,13 +36,18 @@ import androidx.compose.ui.graphics.Color
 import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
- * Top app bar for [PageSetListScreen], providing actions to manage templates, create page sets, or go back.
+ * Top app bar for [PageSetListScreen], providing actions to manage templates, import page sets, or go back.
+ *
+ * @param onManageTemplates Callback invoked when navigating to template management.
+ * @param onBack Callback invoked when navigating back.
+ * @param onOpenDrawer Optional callback to open navigation drawer.
+ * @param backLabel Label text for the back navigation button.
+ * @param onImportPageSet Optional callback to trigger page set file import.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PageSetTopAppBar(
     onManageTemplates: () -> Unit,
-    onCreatePageSet: () -> Unit,
     onBack: () -> Unit,
     onOpenDrawer: (() -> Unit)? = null,
     backLabel: String = "Back",
@@ -88,12 +92,6 @@ fun PageSetTopAppBar(
                 onClick = onManageTemplates,
             ) {
                 Icon(imageVector = Icons.Outlined.Description, contentDescription = "Manage Templates")
-            }
-            TooltipIconButton(
-                text = "New Page Set",
-                onClick = onCreatePageSet,
-            ) {
-                Icon(imageVector = Icons.Outlined.Add, contentDescription = "New Page Set")
             }
         },
         modifier =

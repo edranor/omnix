@@ -374,6 +374,38 @@ class AppNavigationDrawerTest {
     }
 
     @Test
+    fun testAppNavigationDrawer_transformationRulesNavigationClosesDrawer() {
+        var navigatedDestination: AppDestination? = null
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = { navigatedDestination = it },
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        composeTestRule.onNodeWithText("Configuration").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Advanced").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Data Transformation Rules").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        assertTrue(navigatedDestination is AppDestination.TransformationRules)
+        assertEquals(AppDestination.Catalog, (navigatedDestination as AppDestination.TransformationRules).returnDestination)
+        assertTrue(drawerState.isClosed)
+    }
+
+    @Test
     fun testAppNavigationDrawer_aboutAndExitActionsCloseDrawer() {
         var aboutInvoked = false
         var exitInvoked = false

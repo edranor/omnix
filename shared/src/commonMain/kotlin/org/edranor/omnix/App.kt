@@ -351,7 +351,11 @@ fun App(
                                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                                 },
                                 backLabel = "Back",
-                                onManageRules = { navigationStack.navigateTo(AppDestination.TransformationRules) },
+                                onManageRules = {
+                                    navigationStack.navigateTo(
+                                        AppDestination.TransformationRules(returnDestination = AppDestination.Settings),
+                                    )
+                                },
                                 onSelectDirectory = onSelectDirectory,
                                 onSelectFile = onSelectFile,
                             )
@@ -379,7 +383,7 @@ fun App(
                         }
                         is AppDestination.TransformationRules ->
                             org.edranor.omnix.feature.catalog.ui.TransformationRulesScreen(onBack = {
-                                navigationStack.popBack(fallback = AppDestination.Settings)
+                                navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                             })
                         is AppDestination.ItemDetails ->
                             ItemDetailsScreenHost(

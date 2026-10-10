@@ -418,7 +418,6 @@ fun PageSetListScreen(
         topBar = {
             PageSetTopAppBar(
                 onManageTemplates = onManageTemplates,
-                onCreatePageSet = { showCreateDialog = true },
                 onBack = onBack,
                 onImportPageSet = { importLauncher() },
                 onOpenDrawer = onOpenDrawer,
@@ -479,6 +478,27 @@ fun PageSetListScreen(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                     )
 
+                    FilledTonalButton(
+                        onClick = { showCreateDialog = true },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 2.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "New Page Set",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
                     // Compact Quick Filter (34dp height)
                     Surface(
                         modifier = Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 2.dp),
@@ -537,15 +557,28 @@ fun PageSetListScreen(
 
                     // Hierarchical Tree
                     if (filteredPageSets.isEmpty()) {
-                        Box(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            contentAlignment = Alignment.Center,
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
                                 text = if (searchQuery.isNotEmpty()) "No matching page sets." else "No page sets found.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (searchQuery.isEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = { showCreateDialog = true },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Create First Set", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
                         }
                     } else {
                         val treeListState = rememberLazyListState()
@@ -810,6 +843,9 @@ fun PageSetListScreen(
                                 customFonts = customFonts,
                                 onSave = { updatedPage ->
                                     editorViewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(updatedPage))
+                                },
+                                onAddPage = {
+                                    editorViewModel.processIntent(PageSetEditorViewModel.Intent.AddPage(set.id))
                                 },
                                 onOpenPageDesigner = {
                                     onOpenPage?.invoke(page.id, set.id)
@@ -1469,6 +1505,7 @@ private fun PageDetailEditor(
     templates: List<String>,
     customFonts: List<AlbumEasyCustomFont>,
     onSave: (PageModel) -> Unit,
+    onAddPage: () -> Unit,
     onOpenPageDesigner: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1551,22 +1588,37 @@ private fun PageDetailEditor(
                     )
                 }
 
-                OutlinedButton(
-                    onClick = onOpenPageDesigner,
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Open in Page Designer",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    FilledTonalButton(
+                        onClick = onAddPage,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Add Page")
+                    }
+
+                    OutlinedButton(
+                        onClick = onOpenPageDesigner,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Open in Page Designer",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
 

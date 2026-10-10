@@ -24,40 +24,46 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -72,10 +78,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.catalog.domain.TransformationRule
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesIntent
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
@@ -144,6 +154,18 @@ fun TransformationRulesScreen(
                 },
                 title = { Text("Data Transformation Rules") },
                 actions = {
+                    TooltipIconButton(
+                        text = "Re-apply Rules to Database",
+                        onClick = {
+                            viewModel.processIntent(TransformationRulesIntent.ReapplyRules)
+                        },
+                        enabled = !state.value.isApplying,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = "Re-apply Rules to Database",
+                        )
+                    }
                     TooltipIconButton(
                         text = "Add Rule",
                         onClick = {
@@ -416,41 +438,91 @@ private fun RuleEditorDialog(
     var sourceExpanded by remember { mutableStateOf(false) }
     var categoryExpanded by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (rule == null) "Add Rule" else "Edit Rule") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
-                OutlinedTextField(
-                    value = targetField,
-                    onValueChange = { targetField = it },
-                    label = { Text("Target Field (e.g. Size)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                // Source Dropdown
-                androidx.compose.material3.ExposedDropdownMenuBox(
-                    expanded = sourceExpanded,
-                    onExpandedChange = { sourceExpanded = it },
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = false,
+            ),
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .width(540.dp)
+                    .heightIn(max = 700.dp)
+                    .padding(16.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Header
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = dataSources.find { it.id == sourceId }?.name ?: sourceId.ifEmpty { "Any Source" },
-                        onValueChange = { },
-                        readOnly = true,
-                        label = { Text("Source ID (Optional)") },
-                        trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = sourceExpanded) },
-                        colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier =
-                            Modifier.menuAnchor(
-                                type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                            ).fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = sourceExpanded,
-                        onDismissRequest = { sourceExpanded = false },
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (rule == null) "Add Transformation Rule" else "Edit Transformation Rule",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Configure pattern expression and data field mapping",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    TooltipIconButton(
+                        text = "Close",
+                        onClick = onDismiss,
                     ) {
-                        androidx.compose.material3.DropdownMenuItem(
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                // Content Body
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    DesktopFormField(
+                        label = "Target Field *",
+                        value = targetField,
+                        onValueChange = { targetField = it },
+                        placeholder = "e.g. Size or Denomination",
+                        helperText = "The field on the catalog item to write the computed value into",
+                    )
+
+                    // Source Dropdown
+                    val currentSourceName =
+                        dataSources.find { it.id == sourceId }?.name ?: sourceId.ifEmpty { "Any Source" }
+                    DesktopDropdownField(
+                        label = "Source (Optional)",
+                        value = currentSourceName,
+                        expanded = sourceExpanded,
+                        onExpandedChange = { sourceExpanded = it },
+                    ) {
+                        DropdownMenuItem(
                             text = { Text("Any Source") },
                             onClick = {
                                 sourceId = ""
@@ -458,7 +530,7 @@ private fun RuleEditorDialog(
                             },
                         )
                         dataSources.forEach { src ->
-                            androidx.compose.material3.DropdownMenuItem(
+                            DropdownMenuItem(
                                 text = { Text(src.name) },
                                 onClick = {
                                     sourceId = src.id
@@ -467,30 +539,15 @@ private fun RuleEditorDialog(
                             )
                         }
                     }
-                }
 
-                // Category Dropdown
-                androidx.compose.material3.ExposedDropdownMenuBox(
-                    expanded = categoryExpanded,
-                    onExpandedChange = { categoryExpanded = it },
-                ) {
-                    OutlinedTextField(
+                    // Category Dropdown
+                    DesktopDropdownField(
+                        label = "Category (Optional)",
                         value = categoryName.ifEmpty { "Any Category" },
-                        onValueChange = { },
-                        readOnly = true,
-                        label = { Text("Category (Optional)") },
-                        trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                        colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier =
-                            Modifier.menuAnchor(
-                                type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                            ).fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(
                         expanded = categoryExpanded,
-                        onDismissRequest = { categoryExpanded = false },
+                        onExpandedChange = { categoryExpanded = it },
                     ) {
-                        androidx.compose.material3.DropdownMenuItem(
+                        DropdownMenuItem(
                             text = { Text("Any Category") },
                             onClick = {
                                 categoryName = ""
@@ -498,7 +555,7 @@ private fun RuleEditorDialog(
                             },
                         )
                         categories.forEach { cat ->
-                            androidx.compose.material3.DropdownMenuItem(
+                            DropdownMenuItem(
                                 text = { Text(cat.name) },
                                 onClick = {
                                     categoryName = cat.name
@@ -507,131 +564,159 @@ private fun RuleEditorDialog(
                             )
                         }
                     }
-                }
 
-                OutlinedTextField(
-                    value = expression,
-                    onValueChange = { expression = it },
-                    label = { Text("Expression (e.g. \${Width}x\${Height}mm)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                    DesktopFormField(
+                        label = "Expression *",
+                        value = expression,
+                        onValueChange = { expression = it },
+                        placeholder = "e.g. \${Width}x\${Height}mm",
+                        helperText = "Use \${FieldName} placeholders to substitute source values",
+                    )
 
-                // Required Fields as Pills
-                val availableFields =
-                    remember(expression) {
-                        val regex = Regex("\\$\\{([^}]+)\\}")
-                        regex.findAll(expression).map { it.groupValues[1] }.toList().distinct()
-                    }
-
-                var currentRequiredField by remember { mutableStateOf("") }
-                var requiredExpanded by remember { mutableStateOf(false) }
-
-                val requiredList = requiredFields.split(",").map { it.trim() }.filter { it.isNotBlank() }
-
-                Column {
-                    Text("Required Fields:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(modifier = Modifier.padding(Dimens.paddingSmall / 2))
-
-                    if (requiredList.isNotEmpty()) {
-                        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                        androidx.compose.foundation.layout.FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                        ) {
-                            requiredList.forEach { field ->
-                                androidx.compose.material3.InputChip(
-                                    selected = true,
-                                    onClick = {
-                                        requiredFields = requiredList.filter { it != field }.joinToString(", ")
-                                    },
-                                    label = { Text(field) },
-                                    trailingIcon = {
-                                        Icon(
-                                            Icons.Outlined.Delete,
-                                            contentDescription = "Remove",
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    },
-                                )
-                            }
+                    // Required Fields Section
+                    val availableFields =
+                        remember(expression) {
+                            val regex = Regex("\\$\\{([^}]+)\\}")
+                            regex.findAll(expression).map { it.groupValues[1] }.toList().distinct()
                         }
-                        Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-                    }
 
-                    val filteredAvailable = availableFields.filter { !requiredList.contains(it) }
+                    var currentRequiredField by remember { mutableStateOf("") }
+                    var requiredExpanded by remember { mutableStateOf(false) }
+                    val requiredList = requiredFields.split(",").map { it.trim() }.filter { it.isNotBlank() }
 
-                    androidx.compose.material3.ExposedDropdownMenuBox(
-                        expanded = requiredExpanded && filteredAvailable.isNotEmpty(),
-                        onExpandedChange = { requiredExpanded = it },
-                    ) {
-                        OutlinedTextField(
-                            value = currentRequiredField,
-                            onValueChange = { currentRequiredField = it },
-                            label = { Text("Add Required Field...") },
-                            trailingIcon = {
-                                Row {
-                                    if (filteredAvailable.isNotEmpty()) {
-                                        androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = requiredExpanded)
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            if (currentRequiredField.isNotBlank() && !requiredList.contains(currentRequiredField.trim())) {
-                                                requiredFields =
-                                                    if (requiredFields.isBlank()) {
-                                                        currentRequiredField.trim()
-                                                    } else {
-                                                        "$requiredFields, ${currentRequiredField.trim()}"
-                                                    }
-                                                currentRequiredField = ""
-                                            }
-                                        },
-                                    ) {
-                                        Icon(Icons.Outlined.Add, contentDescription = "Add")
-                                    }
-                                }
-                            },
-                            colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                            singleLine = true,
-                            modifier =
-                                Modifier.menuAnchor(
-                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                ).fillMaxWidth(),
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Required Fields",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
 
+                        if (requiredList.isNotEmpty()) {
+                            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                            ) {
+                                requiredList.forEach { field ->
+                                    androidx.compose.material3.InputChip(
+                                        selected = true,
+                                        onClick = {
+                                            requiredFields = requiredList.filter { it != field }.joinToString(", ")
+                                        },
+                                        label = { Text(field) },
+                                        trailingIcon = {
+                                            Icon(
+                                                Icons.Outlined.Delete,
+                                                contentDescription = "Remove",
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        val filteredAvailable = availableFields.filter { !requiredList.contains(it) }
+
                         if (filteredAvailable.isNotEmpty()) {
-                            ExposedDropdownMenu(
+                            DesktopDropdownField(
+                                label = "Add Detected Placeholder Field",
+                                value = "Select placeholder field to require...",
                                 expanded = requiredExpanded,
-                                onDismissRequest = { requiredExpanded = false },
+                                onExpandedChange = { requiredExpanded = it },
                             ) {
                                 filteredAvailable.forEach { field ->
-                                    androidx.compose.material3.DropdownMenuItem(
+                                    DropdownMenuItem(
                                         text = { Text(field) },
                                         onClick = {
-                                            requiredFields = if (requiredFields.isBlank()) field else "$requiredFields, $field"
-                                            currentRequiredField = ""
+                                            requiredFields =
+                                                if (requiredFields.isBlank()) field else "$requiredFields, $field"
                                             requiredExpanded = false
                                         },
                                     )
                                 }
                             }
                         }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            DesktopFormField(
+                                label = "",
+                                value = currentRequiredField,
+                                onValueChange = { currentRequiredField = it },
+                                placeholder = "Custom field name...",
+                                modifier = Modifier.weight(1f),
+                            )
+                            FilledTonalButton(
+                                onClick = {
+                                    if (currentRequiredField.isNotBlank() &&
+                                        !requiredList.contains(currentRequiredField.trim())
+                                    ) {
+                                        requiredFields =
+                                            if (requiredFields.isBlank()) {
+                                                currentRequiredField.trim()
+                                            } else {
+                                                "$requiredFields, ${currentRequiredField.trim()}"
+                                            }
+                                        currentRequiredField = ""
+                                    }
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Add")
+                            }
+                        }
+                    }
+                }
+
+                // Pinned Footer
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text("Cancel")
+                        }
+
+                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+
+                        Button(
+                            onClick = {
+                                onSave(
+                                    targetField.trim(),
+                                    expression.trim(),
+                                    requiredFields.trim(),
+                                    sourceId.ifBlank { null },
+                                    categoryName.ifBlank { null },
+                                )
+                            },
+                            enabled = targetField.isNotBlank() && expression.isNotBlank(),
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text("Save")
+                        }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(targetField, expression, requiredFields, sourceId, categoryName) },
-                enabled = targetField.isNotBlank() && expression.isNotBlank(),
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
+        }
+    }
 }

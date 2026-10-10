@@ -40,6 +40,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -151,5 +152,27 @@ class TransformationRulesViewModelTest {
 
             rules = viewModel.state.first { it.rules.isEmpty() }.rules
             assertTrue(rules.isEmpty())
+        }
+
+    @Test
+    fun testReapplyRules() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(
+                TransformationRulesIntent.AddRule(
+                    targetField = "color",
+                    expression = "Red",
+                    requiredFields = "color",
+                    sourceId = null,
+                    categoryName = null,
+                ),
+            )
+            advanceUntilIdle()
+
+            viewModel.processIntent(TransformationRulesIntent.ReapplyRules)
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertFalse(state.isApplying)
+            assertEquals(1, state.rules.size)
         }
 }

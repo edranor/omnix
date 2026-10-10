@@ -55,6 +55,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -632,3 +639,33 @@ fun DesktopDropdownField(
         }
     }
 }
+
+/**
+ * Attaches standard desktop dialog accelerators:
+ * - Esc dismisses the dialog.
+ * - Ctrl+Enter (or Cmd+Enter on macOS) executes the primary confirmation action.
+ *
+ * @param onDismiss Callback invoked when Escape is pressed.
+ * @param onConfirm Optional callback invoked when Ctrl+Enter or Cmd+Enter is pressed.
+ */
+fun Modifier.dialogKeyboardShortcuts(
+    onDismiss: () -> Unit,
+    onConfirm: (() -> Unit)? = null,
+): Modifier =
+    onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown) {
+            when {
+                event.key == Key.Escape -> {
+                    onDismiss()
+                    true
+                }
+                onConfirm != null && event.key == Key.Enter && (event.isCtrlPressed || event.isMetaPressed) -> {
+                    onConfirm()
+                    true
+                }
+                else -> false
+            }
+        } else {
+            false
+        }
+    }

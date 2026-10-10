@@ -74,6 +74,9 @@ sealed interface TransformationRulesIntent {
 
     /** Deletes a transformation rule by its unique ID. */
     data class DeleteRule(val id: String) : TransformationRulesIntent
+
+    /** Manually re-applies all active transformation rules across the database. */
+    data object ReapplyRules : TransformationRulesIntent
 }
 
 /**
@@ -158,6 +161,7 @@ class TransformationRulesViewModel(
                     intent.categoryName,
                 )
             is TransformationRulesIntent.DeleteRule -> deleteRule(intent.id)
+            is TransformationRulesIntent.ReapplyRules -> reapplyRules(_state.value.rules)
         }
     }
 

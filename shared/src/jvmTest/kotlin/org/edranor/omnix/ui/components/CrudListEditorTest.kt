@@ -25,6 +25,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -147,5 +148,52 @@ class CrudListEditorTest {
         // Verify row click triggers callback
         composeTestRule.onNodeWithText("Item B").performClick()
         assertTrue(rowClicked?.id == 2)
+    }
+
+    @Test
+    fun testCrudListEditor_searchFilter() {
+        val items =
+            listOf(
+                TestItem(101, "Apple"),
+                TestItem(102, "Banana"),
+                TestItem(103, "Cherry"),
+            )
+        val columns =
+            listOf(
+                CrudColumn<TestItem>("ID", 0.3f) { Text(it.id.toString()) },
+                CrudColumn<TestItem>("Name", 0.7f) { Text(it.name) },
+            )
+
+        composeTestRule.setContent {
+            CrudListEditor(
+                title = "Fruits",
+                items = items,
+                columns = columns,
+            )
+        }
+
+        // Initially all items displayed and badge shows 3
+        composeTestRule.onNodeWithText("Apple").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Banana").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cherry").assertIsDisplayed()
+        composeTestRule.onNodeWithText("3").assertIsDisplayed()
+
+        // Type filter query "Ban"
+        composeTestRule.onNodeWithContentDescription("Search filter").performTextInput("Ban")
+
+        // Banana displayed, others filtered out, badge shows 1/3
+        composeTestRule.onNodeWithText("Banana").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Apple").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Cherry").assertDoesNotExist()
+        composeTestRule.onNodeWithText("1/3").assertIsDisplayed()
+
+        // Clear search
+        composeTestRule.onNodeWithContentDescription("Clear search").performClick()
+
+        // All items restored
+        composeTestRule.onNodeWithText("Apple").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Banana").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cherry").assertIsDisplayed()
+        composeTestRule.onNodeWithText("3").assertIsDisplayed()
     }
 }
