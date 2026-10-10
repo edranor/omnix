@@ -310,7 +310,7 @@ class InventoryListScreenTest {
 
             // Verify dialog opened with status OWNED and location required
             composeTestRule.onNodeWithText("Edit Inventory Item").assertIsDisplayed()
-            composeTestRule.onNodeWithText("Owned").assertIsDisplayed()
+            composeTestRule.onAllNodesWithText("Owned")[1].assertIsDisplayed()
             composeTestRule.onNodeWithText("Location *").assertIsDisplayed()
 
             // Select a location and save

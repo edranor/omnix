@@ -15,55 +15,59 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-@file:Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod", "MaxLineLength")
-
 package org.edranor.omnix.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Button
-import androidx.compose.material.Card
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.TextField
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.HourglassTop
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.DEFAULT_DATABASE_NAME
+import org.edranor.omnix.ui.components.TooltipIconButton
+import org.edranor.omnix.ui.components.dialogKeyboardShortcuts
 import org.edranor.omnix.ui.components.pageUpDownScroll
 
 /**
  * Dialog allowing the user to select an existing database from the workspace,
  * or enter a name to create and initialize a new database.
- *
- * @param availableDatabases List of database file names available in the workspace.
- * @param currentDatabase The filename of the currently active database.
- * @param onDismiss Callback invoked when the dialog is cancelled or closed.
- * @param onDatabaseSelected Callback invoked with the selected or newly created database name.
  */
 @Composable
 fun SwitchDatabaseDialog(
@@ -72,112 +76,18 @@ fun SwitchDatabaseDialog(
     onDismiss: () -> Unit,
     onDatabaseSelected: (String) -> Unit,
 ) {
-    var isCreatingNew by remember { mutableStateOf(false) }
-    var newDbName by remember { mutableStateOf("") }
-
-    DialogWindow(onCloseRequest = onDismiss, title = "Switch Database") {
-        Column(modifier = Modifier.padding(16.dp)) {
-            if (!isCreatingNew) {
-                Text("Select a database to open:", style = MaterialTheme.typography.h6)
-                Spacer(modifier = Modifier.padding(8.dp))
-                val listState = rememberLazyListState()
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f).pageUpDownScroll(listState),
-                ) {
-                    items(availableDatabases.size) { index ->
-                        val db = availableDatabases[index]
-                        Card(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .clickable { onDatabaseSelected(db) },
-                            elevation = 2.dp,
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val dbText =
-                                    buildString {
-                                        append(db)
-                                        if (db == DEFAULT_DATABASE_NAME) append(" (Default)")
-                                        if (db == currentDatabase) append(" (Current)")
-                                    }
-                                Text(
-                                    text = dbText,
-                                    fontWeight = if (db == currentDatabase || db == DEFAULT_DATABASE_NAME) FontWeight.Bold else null,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Button(onClick = { isCreatingNew = true }) { Text("New Database") }
-                }
-            } else {
-                val focusRequester = remember { FocusRequester() }
-                LaunchedEffect(Unit) {
-                    focusRequester.requestFocus()
-                }
-
-                Text("Create New Database", style = MaterialTheme.typography.h6)
-                Spacer(modifier = Modifier.padding(8.dp))
-                TextField(
-                    value = newDbName,
-                    onValueChange = { newDbName = it },
-                    label = { Text("Database Name") },
-                    singleLine = true,
-                    modifier =
-                        Modifier.fillMaxWidth().focusRequester(focusRequester).onKeyEvent {
-                            if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
-                                val finalName = if (newDbName.endsWith(".db")) newDbName else "$newDbName.db"
-                                if (finalName.isNotBlank()) {
-                                    onDatabaseSelected(finalName)
-                                }
-                                true
-                            } else {
-                                false
-                            }
-                        },
-                )
-                Spacer(modifier = Modifier.padding(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    TextButton(onClick = { isCreatingNew = false }) { Text("Back") }
-                    Button(
-                        onClick = {
-                            val finalName = if (newDbName.endsWith(".db")) newDbName else "$newDbName.db"
-                            if (finalName.isNotBlank()) {
-                                onDatabaseSelected(finalName)
-                            }
-                        },
-                        enabled = newDbName.isNotBlank(),
-                    ) { Text("Create & Switch") }
-                }
-            }
-        }
-    }
+    org.edranor.omnix.ui.components.SwitchDatabaseDialog(
+        availableDatabases = availableDatabases,
+        currentDatabase = currentDatabase,
+        onDismiss = onDismiss,
+        onDatabaseSelected = onDatabaseSelected,
+        defaultDatabaseName = DEFAULT_DATABASE_NAME,
+    )
 }
 
 /**
  * Dialog allowing the user to select and permanently delete a database file from the workspace,
- * requiring explicit name confirmation if attempting to delete the active database.
- *
- * @param availableDatabases List of database files found in the workspace.
- * @param currentDatabase The filename of the currently open database.
- * @param onDismiss Callback invoked when the dialog is closed.
- * @param onDatabaseDeleted Callback invoked with the filename of the database to delete.
+ * requiring explicit name confirmation if attempting to delete.
  */
 @Composable
 fun DeleteDatabaseDialog(
@@ -186,130 +96,13 @@ fun DeleteDatabaseDialog(
     onDismiss: () -> Unit,
     onDatabaseDeleted: (String) -> Unit,
 ) {
-    var dbToDelete by remember { mutableStateOf<String?>(null) }
-    var confirmDbName by remember { mutableStateOf("") }
-
-    DialogWindow(onCloseRequest = onDismiss, title = "Delete Database") {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("Select a database to delete:", style = MaterialTheme.typography.h6)
-            val listState = rememberLazyListState()
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).pageUpDownScroll(listState),
-            ) {
-                items(availableDatabases.size) { index ->
-                    val db = availableDatabases[index]
-                    val isCurrent = db == currentDatabase
-                    Card(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .then(
-                                    if (!isCurrent) {
-                                        Modifier.clickable {
-                                            dbToDelete = db
-                                            confirmDbName = ""
-                                        }
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                        elevation = 2.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val dbText =
-                                buildString {
-                                    append(db)
-                                    if (db == DEFAULT_DATABASE_NAME) append(" (Default)")
-                                    if (isCurrent) append(" (Active - cannot delete)")
-                                }
-                            Text(
-                                text = dbText,
-                                fontWeight = if (isCurrent || db == DEFAULT_DATABASE_NAME) FontWeight.Bold else null,
-                                color = if (isCurrent) androidx.compose.ui.graphics.Color.Gray else androidx.compose.ui.graphics.Color.Unspecified,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (!isCurrent) {
-                                androidx.compose.material.TextButton(onClick = {
-                                    dbToDelete = db
-                                    confirmDbName = ""
-                                }) {
-                                    androidx.compose.material.Text(
-                                        "Delete",
-                                        color = androidx.compose.ui.graphics.Color.Red,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (dbToDelete != null) {
-                val focusRequester = remember { FocusRequester() }
-                LaunchedEffect(dbToDelete) {
-                    focusRequester.requestFocus()
-                }
-                AlertDialog(
-                    onDismissRequest = { dbToDelete = null },
-                    title = { Text("Delete Database") },
-                    text = {
-                        Column {
-                            Text("Are you sure you want to delete '$dbToDelete'? This cannot be undone.")
-                            Spacer(modifier = Modifier.padding(8.dp))
-                            Text("Please type '$dbToDelete' to confirm.")
-                            Spacer(modifier = Modifier.padding(4.dp))
-                            TextField(
-                                value = confirmDbName,
-                                onValueChange = { confirmDbName = it },
-                                singleLine = true,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .focusRequester(focusRequester)
-                                        .onKeyEvent {
-                                            if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
-                                                if (confirmDbName == dbToDelete) {
-                                                    dbToDelete?.let { db -> onDatabaseDeleted(db) }
-                                                    dbToDelete = null
-                                                }
-                                                true
-                                            } else {
-                                                false
-                                            }
-                                        },
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                dbToDelete?.let { onDatabaseDeleted(it) }
-                                dbToDelete = null
-                            },
-                            enabled = confirmDbName == dbToDelete,
-                        ) {
-                            Text("Delete")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { dbToDelete = null }) { Text("Cancel") }
-                    },
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onDismiss) { Text("Close") }
-            }
-        }
-    }
+    org.edranor.omnix.ui.components.DeleteDatabaseDialog(
+        availableDatabases = availableDatabases,
+        currentDatabase = currentDatabase,
+        onDismiss = onDismiss,
+        onDatabaseDeleted = onDatabaseDeleted,
+        defaultDatabaseName = DEFAULT_DATABASE_NAME,
+    )
 }
 
 /**
@@ -331,66 +124,328 @@ fun DeleteDataFileDialog(
         remember(availableFiles) {
             availableFiles.sortedWith(compareBy<String, String>(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
         }
-    DialogWindow(onCloseRequest = onDismiss, title = "Manage Data Files") {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("Select a data file to delete:", style = MaterialTheme.typography.h6)
-            Spacer(modifier = Modifier.padding(8.dp))
-            if (sortedAvailableFiles.isEmpty()) {
-                Text("No data files found.", modifier = Modifier.weight(1f))
-            } else {
-                val listState = rememberLazyListState()
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f).pageUpDownScroll(listState),
-                ) {
-                    items(sortedAvailableFiles.size) { index ->
-                        val file = sortedAvailableFiles[index]
-                        Card(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            elevation = 2.dp,
+
+    val performDelete = {
+        val target = fileToDelete
+        if (target != null) {
+            onFileDeleted(target)
+            fileToDelete = null
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = false,
+            ),
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .width(520.dp)
+                    .heightIn(max = 600.dp)
+                    .padding(16.dp)
+                    .dialogKeyboardShortcuts(
+                        onDismiss = {
+                            if (fileToDelete != null) {
+                                fileToDelete = null
+                            } else {
+                                onDismiss()
+                            }
+                        },
+                        onConfirm = {
+                            if (fileToDelete != null) {
+                                performDelete()
+                            }
+                        },
+                    ),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column {
+                if (fileToDelete == null) {
+                    // Header
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 18.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                modifier = Modifier.size(36.dp),
                             ) {
-                                Text(text = file, modifier = Modifier.weight(1f))
-                                androidx.compose.material.TextButton(onClick = {
-                                    fileToDelete = file
-                                }) {
-                                    androidx.compose.material.Text("Delete")
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(8.dp),
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Manage Data Files",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Delete imported or exported files from transfer directory",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        TooltipIconButton(
+                            text = "Close",
+                            onClick = onDismiss,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Close",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    // Body
+                    if (sortedAvailableFiles.isEmpty()) {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Description,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(48.dp),
+                            )
+                            Text(
+                                text = "No data files found",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        val listState = rememberLazyListState()
+                        LazyColumn(
+                            state = listState,
+                            modifier =
+                                Modifier
+                                    .weight(1f, fill = false)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                                    .pageUpDownScroll(listState, autoFocus = false),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(sortedAvailableFiles.size) { index ->
+                                val file = sortedAvailableFiles[index]
+                                OutlinedCard(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable { fileToDelete = file },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Description,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                            Text(
+                                                text = file,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = { fileToDelete = file },
+                                            colors =
+                                                ButtonDefaults.outlinedButtonColors(
+                                                    contentColor = MaterialTheme.colorScheme.error,
+                                                ),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Delete,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Delete")
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            }
 
-            if (fileToDelete != null) {
-                AlertDialog(
-                    onDismissRequest = { fileToDelete = null },
-                    title = { Text("Delete Data File") },
-                    text = {
-                        Text("Are you sure you want to delete '$fileToDelete'? This cannot be undone.")
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                fileToDelete?.let { onFileDeleted(it) }
-                                fileToDelete = null
-                            },
-                        ) {
-                            Text("Delete")
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    // Footer
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(onClick = onDismiss) {
+                            Text("Close")
                         }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { fileToDelete = null }) { Text("Cancel") }
-                    },
-                )
-            }
+                    }
+                } else {
+                    // Inline Confirm Deletion View
+                    val target = fileToDelete ?: ""
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("Close") }
+                    // Header
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 18.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Warning,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(8.dp),
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Delete Data File",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Text(
+                                    text = "This file will be permanently removed",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        TooltipIconButton(
+                            text = "Cancel",
+                            onClick = { fileToDelete = null },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Cancel",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    // Body
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = "Delete '$target'?",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Are you sure you want to permanently delete this file from your disk? This cannot be undone.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    // Footer
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(onClick = { fileToDelete = null }) {
+                            Text("Cancel")
+                        }
+                        Button(
+                            onClick = performDelete,
+                            shape = RoundedCornerShape(8.dp),
+                            colors =
+                                ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError,
+                                ),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Delete File")
+                        }
+                    }
+                }
             }
         }
     }
@@ -410,50 +465,80 @@ fun ImportProgressDialog(
     total: Int,
     currentFileName: String,
 ) {
-    AlertDialog(
+    Dialog(
         onDismissRequest = {},
-        title = {
-            Text(
-                text = "Importing Data",
-                style = MaterialTheme.typography.h6,
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (total > 1) {
-                    Text(
-                        text = "Processing file $current of $total:",
-                        style = MaterialTheme.typography.body1,
-                    )
-                } else {
-                    Text(
-                        text = "Processing data file:",
-                        style = MaterialTheme.typography.body1,
-                    )
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = false,
+            ),
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .width(440.dp)
+                    .padding(16.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.HourglassTop,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(8.dp),
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Importing Data",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (total > 1) "Processing file $current of $total" else "Processing data file",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
                 Text(
                     text = currentFileName,
-                    style = MaterialTheme.typography.body2,
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Ellipsis,
                 )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
                 if (total > 1 && current > 0) {
                     val progress = (current.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                    androidx.compose.material.LinearProgressIndicator(
-                        progress = progress,
-                        modifier = Modifier.fillMaxWidth(),
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
                     )
                 } else {
-                    androidx.compose.material.LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
                     )
                 }
             }
-        },
-        buttons = {},
-    )
+        }
+    }
 }

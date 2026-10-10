@@ -20,6 +20,11 @@ dependencies {
     implementation(libs.multiplatform.settings)
     implementation(libs.androidx.lifecycle.viewmodelCompose)
     implementation("org.slf4j:slf4j-nop:1.7.36")
+
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.junit)
+    @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+    testImplementation("org.jetbrains.compose.ui:ui-test-junit4:${libs.versions.composeMultiplatform.get()}")
 }
 
 compose.desktop {

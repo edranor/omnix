@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.inventory.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -224,7 +226,9 @@ fun InventoryAllocationDialog(
         } else {
             true
         }
-    val isSaveEnabled = (!isLocationRequired || isLocationSelected) && isQuantityValid
+    val isLocationMissing = isLocationRequired && !isLocationSelected
+    val isQuantityInvalid = !isQuantityValid
+    val isSaveEnabled = !isLocationMissing && !isQuantityInvalid
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -336,6 +340,21 @@ fun InventoryAllocationDialog(
                                                 text = tabTitle,
                                                 style = MaterialTheme.typography.labelLarge,
                                             )
+                                        },
+                                        badge = {
+                                            if (index == 0 && !isSaveEnabled) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(4.dp),
+                                                    color = MaterialTheme.colorScheme.errorContainer,
+                                                ) {
+                                                    Text(
+                                                        text = "Required",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                    )
+                                                }
+                                            }
                                         },
                                         selected = isSelected,
                                         onClick = { selectedTabIndex = index },
@@ -529,6 +548,43 @@ fun InventoryAllocationDialog(
                             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            if (!isSaveEnabled) {
+                                val validationMessage =
+                                    when {
+                                        isLocationMissing && isQuantityInvalid ->
+                                            "Location and valid quantity (> 0) required"
+                                        isLocationMissing ->
+                                            "Location required for owned items"
+                                        isQuantityInvalid ->
+                                            "Valid quantity (> 0) required"
+                                        else -> null
+                                    }
+                                if (validationMessage != null) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier =
+                                            Modifier
+                                                .clickable(enabled = selectedTabIndex != 0) {
+                                                    selectedTabIndex = 0
+                                                }
+                                                .padding(end = 8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Warning,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = if (selectedTabIndex != 0) "$validationMessage (go to Details)" else validationMessage,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
+                            }
+
                             OutlinedButton(
                                 onClick = onDismiss,
                                 shape = RoundedCornerShape(8.dp),

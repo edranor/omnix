@@ -905,4 +905,64 @@ class InventoryAllocationDialogTest {
             kotlin.test.assertEquals("CERT999", items.first().cert_number)
             kotlin.test.assertEquals("Gem Mint 10", items.first().cert_grade)
         }
+
+    @Test
+    fun testInventoryAllocationDialog_validationFeedbackOnNonDetailsTab() =
+        runTest {
+            val invSchemaJson = "[]"
+            database.collectiblesQueries.insertCategory("cat_stamps", "STP", "Stamps", "[]", invSchemaJson, null)
+            database.collectiblesQueries.insertLocation("loc_album", "cat_stamps", null, "Album", "Album A")
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_feedback_item",
+                    categoryId = CategoryId("cat_stamps"),
+                    title = "Feedback Item",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_feedback_item"))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_feedback_item",
+                        initialStatus = InventoryStatus.OWNED,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            // Initially on Details tab with no location: Save disabled
+            composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+            composeTestRule.onNodeWithText("Location required for owned items").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Required").assertIsDisplayed()
+
+            // Navigate to Financials tab
+            composeTestRule.onNodeWithText("Financials").performClick()
+            advanceUntilIdle()
+
+            // Verify message now mentions (go to Details) and Required badge is still on Details tab
+            composeTestRule.onNodeWithText("Location required for owned items (go to Details)").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Required").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+
+            // Click the validation hint to jump back to Details tab
+            composeTestRule.onNodeWithText("Location required for owned items (go to Details)").performClick()
+            advanceUntilIdle()
+
+            // Verify back on Details tab (Location * field is visible)
+            composeTestRule.onNodeWithText("Location *").assertIsDisplayed()
+
+            // Select a valid location
+            composeTestRule.onNodeWithText("Select Location").performClick()
+            composeTestRule.onNodeWithText("Album A").performClick()
+            advanceUntilIdle()
+
+            // Save should now be enabled and validation errors cleared
+            composeTestRule.onNodeWithText("Save").assertIsEnabled()
+            composeTestRule.onAllNodesWithText("Required").assertCountEquals(0)
+        }
 }

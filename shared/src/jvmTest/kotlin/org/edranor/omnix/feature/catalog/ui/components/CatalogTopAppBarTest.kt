@@ -68,18 +68,18 @@ class CatalogTopAppBarTest {
         composeTestRule.waitForIdle()
 
         // Verify options are displayed
-        composeTestRule.onNodeWithText("Add Selected to Inventory...").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Add Selected to Wishlist...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add 5 to Inventory...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add 5 to Wishlist...").assertIsDisplayed()
 
-        // Click Add Selected to Inventory
-        composeTestRule.onNodeWithText("Add Selected to Inventory...").performClick()
+        // Click Add to Inventory
+        composeTestRule.onNodeWithText("Add 5 to Inventory...").performClick()
         composeTestRule.waitForIdle()
         assertTrue(bulkInventoryClicked)
 
         // Open menu again to test Wishlist
         composeTestRule.onNodeWithContentDescription("More options").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Add Selected to Wishlist...").performClick()
+        composeTestRule.onNodeWithText("Add 5 to Wishlist...").performClick()
         composeTestRule.waitForIdle()
         assertTrue(bulkWishlistClicked)
     }
@@ -120,8 +120,8 @@ class CatalogTopAppBarTest {
         composeTestRule.onNodeWithContentDescription("More options").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Add Selected to Inventory...").assertDoesNotExist()
-        composeTestRule.onNodeWithText("Add Selected to Wishlist...").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Add 0 to Inventory...").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Add 0 to Wishlist...").assertDoesNotExist()
     }
 
     @Test
@@ -559,5 +559,47 @@ class CatalogTopAppBarTest {
         composeTestRule.onNodeWithContentDescription("Gallery View").performClick()
         composeTestRule.waitForIdle()
         assertEquals(LayoutMode.GALLERY, selectedMode)
+    }
+
+    @Test
+    fun testCatalogTopAppBar_mainMenuNavigationIcon() {
+        var drawerOpened = false
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories =
+                    listOf(
+                        CategoryModel(id = "cat-1", name = "Coins", code = "coins", schemaDefinition = "[]", defaultCatalogId = null),
+                    ),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 0L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = { drawerOpened = true },
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+            )
+        }
+
+        // Verify Main Menu icon button is displayed and clickable
+        composeTestRule.onNodeWithContentDescription("Main Menu").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Main Menu").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(drawerOpened, "Clicking Main Menu button should invoke onOpenDrawer")
     }
 }

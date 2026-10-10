@@ -71,6 +71,7 @@ import org.edranor.omnix.feature.inventory.presentation.InventoryLayoutViewModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
 import org.edranor.omnix.feature.inventory.ui.components.InventoryDialogOrchestrator
 import org.edranor.omnix.feature.inventory.ui.components.InventorySettingsPanel
+import org.edranor.omnix.feature.inventory.ui.components.InventoryStatusFilterBar
 import org.edranor.omnix.feature.inventory.ui.components.InventoryTopAppBar
 import org.edranor.omnix.feature.inventory.ui.components.InventoryViewSwitcher
 import org.edranor.omnix.theme.Dimens
@@ -501,6 +502,15 @@ fun InventoryListScreen(
                                     onClose = { showSortBar = false },
                                 )
                             }
+
+                            InventoryStatusFilterBar(
+                                searchQuery = searchQuery,
+                                onSearchQueryChange = { newFilterQuery ->
+                                    viewModel.processIntent(
+                                        InventoryListViewModel.Intent.SetSearchQuery(newFilterQuery),
+                                    )
+                                },
+                            )
 
                             val currentItems = items
                             if (currentItems == null) {

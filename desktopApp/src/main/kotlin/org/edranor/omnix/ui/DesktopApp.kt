@@ -263,17 +263,19 @@ fun FrameWindowScope.DesktopApp(
                 }
 
                 backupPath?.let { path ->
-                    InfoDialog(
+                    FileExportSuccessDialog(
                         title = "Backup Complete",
-                        text = "Database has been successfully backed up to:\n\n$path",
+                        message = "Database has been successfully backed up to:",
+                        filePath = path,
                         onDismiss = { backupPath = null },
                     )
                 }
 
                 exportedPath?.let { ePath ->
-                    InfoDialog(
+                    FileExportSuccessDialog(
                         title = "Export Complete",
-                        text = "Data has been successfully exported to:\n\n$ePath",
+                        message = "Data has been successfully exported to:",
+                        filePath = ePath,
                         onDismiss = { exportedPath = null },
                     )
                 }

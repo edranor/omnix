@@ -38,19 +38,13 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.ExperimentalUuidApi
 
 /**
- * Settings panel for managing external custom tools, built-in plugins, and Google Gemini AI integration.
+ * Settings panel for managing external custom tools and built-in plugins.
  *
- * @param geminiApiKey Current Google Gemini API key.
- * @param onUpdateGeminiApiKey Callback invoked when the user modifies the Gemini API key.
  * @param viewModel ViewModel orchestrating custom tools state.
  */
 @OptIn(ExperimentalUuidApi::class)
 @Composable
-fun CustomToolsSettingsPanel(
-    geminiApiKey: String = "",
-    onUpdateGeminiApiKey: (String) -> Unit = {},
-    viewModel: CustomToolsViewModel = koinViewModel(),
-) {
+fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) {
     val state = viewModel.state.collectAsState()
     val tools = state.value.tools
     var editingTool by remember { mutableStateOf<CustomTool?>(null) }

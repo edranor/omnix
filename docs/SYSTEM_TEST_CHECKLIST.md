@@ -122,8 +122,8 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ### - [ ] Step 7: Add Items to Inventory
 - **Actions**:
-  1. In Catalog, open the extension menu and click add Selected to Inventory.
-  2. Click `Add Selected to Inventory`.
+  1. In Catalog, open the extension menu (More options).
+  2. Click `Add xx to Inventory...`.
   3. Go to Sets and 1936 Definitives, status shoult be the members should be listed as Owned.
   4. Enter a quantity of 1.
   5. Click `Save`.

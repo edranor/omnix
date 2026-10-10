@@ -25,13 +25,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -45,6 +51,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -59,6 +70,7 @@ import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
 import org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog
+import org.edranor.omnix.ui.components.dialogKeyboardShortcuts
 import org.edranor.omnix.ui.components.removeCascadingFilters
 
 /**
@@ -129,20 +141,37 @@ fun InventoryDialogOrchestrator(
     }
 
     if (datasetToDelete != null) {
+        val onConfirmDelete = {
+            viewModel.deleteDataset(datasetToDelete.id)
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar("Dataset deleted")
+            }
+            onDatasetToDeleteChange(null)
+        }
         AlertDialog(
             onDismissRequest = { onDatasetToDeleteChange(null) },
+            modifier =
+                Modifier.dialogKeyboardShortcuts(
+                    onDismiss = { onDatasetToDeleteChange(null) },
+                    onConfirm = onConfirmDelete,
+                ),
+            shape = RoundedCornerShape(16.dp),
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            },
             title = { Text("Delete Dataset") },
             text = { Text("Are you sure you want to delete '${datasetToDelete.name}'?") },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteDataset(datasetToDelete.id)
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar("Dataset deleted")
-                        }
-                        onDatasetToDeleteChange(null)
-                    },
-                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                Button(
+                    onClick = onConfirmDelete,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text("Delete")
+                }
             },
             dismissButton = {
                 TextButton(onClick = { onDatasetToDeleteChange(null) }) { Text("Cancel") }
@@ -165,8 +194,20 @@ fun InventoryDialogOrchestrator(
 
     var renameText by remember(datasetToRename) { mutableStateOf(datasetToRename?.name ?: "") }
     if (datasetToRename != null) {
+        val onSaveRename = {
+            if (renameText.isNotBlank()) {
+                viewModel.renameDataset(datasetToRename.id, renameText.trim())
+                onDatasetToRenameChange(null)
+            }
+        }
         AlertDialog(
             onDismissRequest = { onDatasetToRenameChange(null) },
+            modifier =
+                Modifier.dialogKeyboardShortcuts(
+                    onDismiss = { onDatasetToRenameChange(null) },
+                    onConfirm = onSaveRename,
+                ),
+            shape = RoundedCornerShape(16.dp),
             title = { Text("Rename Dataset") },
             text = {
                 OutlinedTextField(
@@ -174,17 +215,26 @@ fun InventoryDialogOrchestrator(
                     onValueChange = { renameText = it },
                     label = { Text("Dataset Name") },
                     singleLine = true,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .onKeyEvent {
+                                if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                                    onSaveRename()
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (renameText.isNotBlank()) {
-                            viewModel.renameDataset(datasetToRename.id, renameText.trim())
-                            onDatasetToRenameChange(null)
-                        }
-                    },
-                ) { Text("Save") }
+                Button(
+                    onClick = onSaveRename,
+                    enabled = renameText.isNotBlank(),
+                ) {
+                    Text("Save")
+                }
             },
             dismissButton = {
                 TextButton(onClick = { onDatasetToRenameChange(null) }) { Text("Cancel") }
@@ -309,8 +359,18 @@ fun InventoryDialogOrchestrator(
 
     if (showBulkStatusDialog) {
         var selectedBulkStatus by remember { mutableStateOf(InventoryStatus.OWNED) }
+        val onConfirmStatus = {
+            onShowBulkStatusDialogChange(false)
+            viewModel.bulkUpdateStatus(selectedBulkStatus)
+        }
         AlertDialog(
             onDismissRequest = { onShowBulkStatusDialogChange(false) },
+            modifier =
+                Modifier.dialogKeyboardShortcuts(
+                    onDismiss = { onShowBulkStatusDialogChange(false) },
+                    onConfirm = onConfirmStatus,
+                ),
+            shape = RoundedCornerShape(16.dp),
             title = { Text("Bulk Change Status") },
             text = {
                 Column(
@@ -352,10 +412,7 @@ fun InventoryDialogOrchestrator(
             },
             confirmButton = {
                 Button(
-                    onClick = {
-                        onShowBulkStatusDialogChange(false)
-                        viewModel.bulkUpdateStatus(selectedBulkStatus)
-                    },
+                    onClick = onConfirmStatus,
                 ) {
                     Text("Update")
                 }
@@ -371,8 +428,25 @@ fun InventoryDialogOrchestrator(
     if (showBulkTransferLocationDialog) {
         var locationExpanded by remember { mutableStateOf(false) }
         var selectedBulkLocationId by remember { mutableStateOf<String?>(null) }
+        val onConfirmTransfer = {
+            val locId = selectedBulkLocationId
+            if (locId != null) {
+                onShowBulkTransferLocationDialogChange(false)
+                viewModel.bulkUpdateLocation(locId)
+            }
+        }
         AlertDialog(
             onDismissRequest = { onShowBulkTransferLocationDialogChange(false) },
+            modifier =
+                Modifier.dialogKeyboardShortcuts(
+                    onDismiss = { onShowBulkTransferLocationDialogChange(false) },
+                    onConfirm = {
+                        if (selectedBulkLocationId != null) {
+                            onConfirmTransfer()
+                        }
+                    },
+                ),
+            shape = RoundedCornerShape(16.dp),
             title = { Text("Bulk Transfer Location") },
             text = {
                 Column(
@@ -427,13 +501,7 @@ fun InventoryDialogOrchestrator(
             },
             confirmButton = {
                 Button(
-                    onClick = {
-                        val locId = selectedBulkLocationId
-                        if (locId != null) {
-                            onShowBulkTransferLocationDialogChange(false)
-                            viewModel.bulkUpdateLocation(locId)
-                        }
-                    },
+                    onClick = onConfirmTransfer,
                     enabled = selectedBulkLocationId != null,
                 ) {
                     Text("Transfer")
@@ -462,8 +530,25 @@ fun InventoryDialogOrchestrator(
     }
 
     if (showBulkDeleteDialog) {
+        val onConfirmBulkDelete = {
+            onShowBulkDeleteDialogChange(false)
+            viewModel.deleteAllMatchingItems()
+        }
         AlertDialog(
             onDismissRequest = { onShowBulkDeleteDialogChange(false) },
+            modifier =
+                Modifier.dialogKeyboardShortcuts(
+                    onDismiss = { onShowBulkDeleteDialogChange(false) },
+                    onConfirm = onConfirmBulkDelete,
+                ),
+            shape = RoundedCornerShape(16.dp),
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            },
             title = { Text("Remove All Matching Items") },
             text = {
                 Text(
@@ -472,13 +557,11 @@ fun InventoryDialogOrchestrator(
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        onShowBulkDeleteDialogChange(false)
-                        viewModel.deleteAllMatchingItems()
-                    },
+                Button(
+                    onClick = onConfirmBulkDelete,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) {
-                    Text("Remove All", color = MaterialTheme.colorScheme.error)
+                    Text("Remove All")
                 }
             },
             dismissButton = {

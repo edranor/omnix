@@ -44,8 +44,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -71,6 +78,7 @@ import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase
 import org.edranor.omnix.feature.catalog.domain.ImageImportOutcome
 import org.edranor.omnix.feature.catalog.domain.ImportConflictResolution
+import org.edranor.omnix.theme.SuccessGreen
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import java.io.File
 
@@ -237,35 +245,7 @@ fun BulkImportPreviewDialog(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                                    when (importFile.status) {
-                                        ImportStatus.PENDING -> {
-                                            Box(modifier = Modifier.size(10.dp).background(Color.Gray.copy(alpha = 0.5f), CircleShape))
-                                        }
-                                        ImportStatus.PROCESSING -> {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(16.dp),
-                                                color = MaterialTheme.colorScheme.primary,
-                                                strokeWidth = 2.dp,
-                                            )
-                                        }
-                                        ImportStatus.IMPORTED -> {
-                                            Text("✅")
-                                        }
-                                        ImportStatus.UPDATED -> {
-                                            Text("🔄")
-                                        }
-                                        ImportStatus.SKIPPED_DUPLICATE -> {
-                                            Text("⏭️")
-                                        }
-                                        ImportStatus.UNMATCHED_REF -> {
-                                            Text("🔍")
-                                        }
-                                        ImportStatus.FAILED -> {
-                                            Text("❌")
-                                        }
-                                    }
-                                }
+                                ImportStatusIcon(status = importFile.status)
                                 Spacer(modifier = Modifier.width(8.dp))
 
                                 Column(modifier = Modifier.weight(1f)) {
@@ -408,6 +388,81 @@ fun BulkImportPreviewDialog(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Renders a consistent vector status icon for a file in the bulk import preview list.
+ *
+ * @param status The current import status of the file.
+ * @param modifier Optional modifier for layout adjustments.
+ */
+@Composable
+fun ImportStatusIcon(
+    status: ImportStatus,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.size(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (status) {
+            ImportStatus.PENDING -> {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(10.dp)
+                            .background(Color.Gray.copy(alpha = 0.5f), CircleShape),
+                )
+            }
+            ImportStatus.PROCESSING -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    strokeWidth = 2.dp,
+                )
+            }
+            ImportStatus.IMPORTED -> {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = "Imported",
+                    tint = SuccessGreen,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            ImportStatus.UPDATED -> {
+                Icon(
+                    imageVector = Icons.Outlined.Sync,
+                    contentDescription = "Updated",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            ImportStatus.SKIPPED_DUPLICATE -> {
+                Icon(
+                    imageVector = Icons.Outlined.SkipNext,
+                    contentDescription = "Skipped duplicate",
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            ImportStatus.UNMATCHED_REF -> {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = "Unmatched reference",
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            ImportStatus.FAILED -> {
+                Icon(
+                    imageVector = Icons.Outlined.Cancel,
+                    contentDescription = "Failed",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }

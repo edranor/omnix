@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Inventory
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SwapVert
@@ -46,8 +47,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import omnix.shared.generated.resources.Res
-import omnix.shared.generated.resources.str_1
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
@@ -62,7 +61,6 @@ import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.ViewSwitcherSegmentedControl
 import org.edranor.omnix.ui.components.table.LayoutMode
-import org.jetbrains.compose.resources.stringResource
 
 /**
  * Top app bar for the catalog screen featuring category selection, layout switching, dataset saving, and extension actions.
@@ -179,8 +177,14 @@ fun CatalogTopAppBar(
                         }
                     }
                 } else {
-                    IconButton(onClick = onOpenDrawer) {
-                        Text(stringResource(Res.string.str_1), style = MaterialTheme.typography.titleLarge)
+                    TooltipIconButton(
+                        text = "Main Menu",
+                        onClick = onOpenDrawer,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Menu,
+                            contentDescription = "Main Menu",
+                        )
                     }
                 }
                 if (onToggleSidebar != null) {
@@ -388,11 +392,11 @@ fun CatalogTopAppBar(
                     if (totalCount > 0) {
                         HorizontalDivider()
                         DropdownMenuItem(
-                            text = { Text("Add Selected to Inventory...") },
+                            text = { Text("Add $totalCount to Inventory...") },
                             leadingIcon = {
                                 Icon(
                                     Icons.Outlined.Add,
-                                    contentDescription = "Add Selected to Inventory",
+                                    contentDescription = "Add to Inventory",
                                 )
                             },
                             onClick = {
@@ -401,7 +405,7 @@ fun CatalogTopAppBar(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Add Selected to Wishlist...") },
+                            text = { Text("Add $totalCount to Wishlist...") },
                             leadingIcon = {
                                 WishlistAddIcon(tint = MaterialTheme.colorScheme.onSurface)
                             },
@@ -411,11 +415,11 @@ fun CatalogTopAppBar(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Add Selected to Set...") },
+                            text = { Text("Add $totalCount to Set...") },
                             leadingIcon = {
                                 Icon(
                                     Icons.Outlined.BookmarkAdd,
-                                    contentDescription = "Add Selected to Set",
+                                    contentDescription = "Add to Set",
                                 )
                             },
                             onClick = {
@@ -424,7 +428,7 @@ fun CatalogTopAppBar(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Delete All Matching Items") },
+                            text = { Text("Delete $totalCount Items") },
                             leadingIcon = {
                                 Icon(
                                     Icons.Outlined.Delete,
