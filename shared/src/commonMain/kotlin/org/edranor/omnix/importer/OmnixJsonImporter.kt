@@ -60,6 +60,7 @@ class OmnixJsonImporter(
         org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
     collectibleSetRepository: CollectibleSetRepository? = null,
     catalogSectionRepository: CatalogSectionRepository? = null,
+    private val transformationRulesManager: org.edranor.omnix.feature.catalog.domain.TransformationRulesManager? = null,
 ) {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -143,6 +144,9 @@ class OmnixJsonImporter(
         seedLocationsForExportData(exportData)
 
         val overridesManager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager(settingsRepository)
+        val transformationRules =
+            transformationRulesManager?.getRules()
+                ?: org.edranor.omnix.feature.catalog.domain.TransformationRulesManager.DEFAULT_RULES
         val allOverrides = overridesManager.getAllOverrides()
         for (override in allOverrides) {
             for (pub in override.publishers) {
@@ -318,6 +322,7 @@ class OmnixJsonImporter(
                             sourceId = sourceIdToUse,
                             categoryName = exportItem.item.categoryName,
                             details = detailsJsonObject,
+                            rules = transformationRules,
                         )
                     val finalDetailsJson =
                         org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(

@@ -965,4 +965,67 @@ class InventoryAllocationDialogTest {
             composeTestRule.onNodeWithText("Save").assertIsEnabled()
             composeTestRule.onAllNodesWithText("Required").assertCountEquals(0)
         }
+
+    @Test
+    fun testInventoryAllocationDialog_subtitleRendersCenteringInsteadOfUid() =
+        runTest {
+            val invSchemaJson =
+                """
+                [
+                    {"name":"Centering","label":"Centering Grade","type":"LIST","allowed_values":["Superb","VF","Fine"]}
+                ]
+                """.trimIndent()
+            database.collectiblesQueries.insertCategory("cat_stamps", "STP", "Stamps", "[]", invSchemaJson, null)
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_uid_test_12345",
+                    categoryId = CategoryId("cat_stamps"),
+                    title = "Test Stamp Title",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            database.collectiblesQueries.insertCondition("MNH", "Mint Never Hinged", "cat_stamps")
+            val condId = database.collectiblesQueries.getAllConditions(10, 0).executeAsList().first().id
+            advanceUntilIdle()
+
+            // 1. Create an existing inventory item with Centering set to "Superb"
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_uid_67890",
+                reference_item_id = "ref_uid_test_12345",
+                condition_id = condId,
+                status = "OWNED",
+                custom_attributes = """{"Centering":"Superb"}""",
+                acquisition_date = null,
+                acquisition_date_num = null,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
+                disposition_notes = null,
+            )
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_uid_test_12345"))
+            viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing("inv_uid_67890"))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_uid_test_12345",
+                        inventoryItemId = "inv_uid_67890",
+                        initialStatus = InventoryStatus.OWNED,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+            advanceUntilIdle()
+
+            // Subtitle should show Status • Condition • Centering
+            composeTestRule.onNodeWithText("Owned • Mint Never Hinged • Superb").assertIsDisplayed()
+
+            // Verify raw referenceItemId and inventoryItemId are NOT displayed anywhere in the UI
+            composeTestRule.onAllNodesWithText("ref_uid_test_12345").assertCountEquals(0)
+            composeTestRule.onAllNodesWithText("inv_uid_67890").assertCountEquals(0)
+        }
 }

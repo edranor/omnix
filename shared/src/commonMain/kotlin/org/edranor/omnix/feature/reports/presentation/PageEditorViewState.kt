@@ -55,6 +55,14 @@ data class ItemOwnershipInfo(
  * @property pickerSortQuery Current sort query string in the catalog item picker modal.
  * @property pickerItems Matching items currently shown in the picker.
  * @property pickerDataset Active dataset selected in the picker.
+ * @property pickerCountries Available countries for catalog section filtering in picker.
+ * @property pickerCountryGroups Available country groups for catalog section filtering in picker.
+ * @property pickerCatalogSections Available catalog sections for section filtering in picker.
+ * @property pickerThemes Available catalog themes for theme filtering in picker.
+ * @property pickerItemCountsByCountry Item counts grouped by country in picker.
+ * @property pickerItemCountsBySection Item counts grouped by section in picker.
+ * @property pickerItemCountsByCountryAndSection Item counts grouped by country and section in picker.
+ * @property pickerTotalItemsCount Total item count in picker.
  * @property showTemplateEditorDialog Flag indicating if the template editor dialog is shown.
  * @property templateEditorContent Content being edited in the internal template editor dialog.
  * @property templateContent Active template content for fallback layout dimension resolution.
@@ -83,6 +91,14 @@ data class PageEditorViewState(
     val pickerSortQuery: String = "",
     val pickerItems: List<ReferenceItemModel> = emptyList(),
     val pickerDataset: SavedDatasetModel? = null,
+    val pickerCountries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
+    val pickerCountryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
+    val pickerCatalogSections: List<org.edranor.omnix.feature.catalog.domain.CatalogSectionModel> = emptyList(),
+    val pickerThemes: List<org.edranor.omnix.feature.catalog.domain.ThemeModel> = emptyList(),
+    val pickerItemCountsByCountry: Map<String?, Long> = emptyMap(),
+    val pickerItemCountsBySection: Map<String, Long> = emptyMap(),
+    val pickerItemCountsByCountryAndSection: Map<Pair<String?, String>, Long> = emptyMap(),
+    val pickerTotalItemsCount: Long = 0L,
     val showTemplateEditorDialog: Boolean = false,
     val templateEditorContent: String = "",
     val templateContent: String = "",

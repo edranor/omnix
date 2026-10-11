@@ -51,6 +51,9 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _lastActiveCategoryId.value = getSetting(getDbKey("last_active_category_id"), "")
         _lastSearchQuery.value = getSetting(getDbKey("last_search_query"), "")
         _lastSortQuery.value = getSetting(getDbKey("last_sort_query"), "")
+        _lastSelectedCountryId.value = getSetting(getDbKey("last_selected_country_id"), "")
+        _lastSelectedCountryGroupId.value = getSetting(getDbKey("last_selected_country_group_id"), "")
+        _lastSelectedSectionId.value = getSetting(getDbKey("last_selected_section_id"), "")
     }
 
     override fun updateFontScaleMultiplier(scale: Float) {
@@ -289,6 +292,30 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
     override fun updateInventorySidebarVisible(visible: Boolean) {
         upsertSetting("inventory_sidebar_visible", visible.toString())
         _inventorySidebarVisible.value = visible
+    }
+
+    private val _lastSelectedCountryId = MutableStateFlow(getSetting(getDbKey("last_selected_country_id"), ""))
+    override val lastSelectedCountryId: StateFlow<String> = _lastSelectedCountryId.asStateFlow()
+
+    override fun updateLastSelectedCountryId(id: String) {
+        upsertSetting(getDbKey("last_selected_country_id"), id)
+        _lastSelectedCountryId.value = id
+    }
+
+    private val _lastSelectedCountryGroupId = MutableStateFlow(getSetting(getDbKey("last_selected_country_group_id"), ""))
+    override val lastSelectedCountryGroupId: StateFlow<String> = _lastSelectedCountryGroupId.asStateFlow()
+
+    override fun updateLastSelectedCountryGroupId(id: String) {
+        upsertSetting(getDbKey("last_selected_country_group_id"), id)
+        _lastSelectedCountryGroupId.value = id
+    }
+
+    private val _lastSelectedSectionId = MutableStateFlow(getSetting(getDbKey("last_selected_section_id"), ""))
+    override val lastSelectedSectionId: StateFlow<String> = _lastSelectedSectionId.asStateFlow()
+
+    override fun updateLastSelectedSectionId(id: String) {
+        upsertSetting(getDbKey("last_selected_section_id"), id)
+        _lastSelectedSectionId.value = id
     }
 }
 

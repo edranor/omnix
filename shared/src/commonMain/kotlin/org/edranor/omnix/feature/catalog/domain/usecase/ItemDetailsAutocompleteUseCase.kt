@@ -176,6 +176,13 @@ class ItemDetailsAutocompleteUseCase(
             rule.import_aliases?.forEach { alias ->
                 rawValues.addAll(referenceItemsRepository.getDistinctDetailValues(alias, categoryId))
             }
+            if (rule.type == FieldDataType.TAGS) {
+                if (rule.name.equals("Tags", ignoreCase = true) && rule.import_aliases?.none { it.equals("Themes", ignoreCase = true) } != false) {
+                    rawValues.addAll(referenceItemsRepository.getDistinctDetailValues("Themes", categoryId))
+                } else if (rule.name.equals("Themes", ignoreCase = true) && rule.import_aliases?.none { it.equals("Tags", ignoreCase = true) } != false) {
+                    rawValues.addAll(referenceItemsRepository.getDistinctDetailValues("Tags", categoryId))
+                }
+            }
 
             if (rule.type == FieldDataType.TAGS) {
                 values.addAll(

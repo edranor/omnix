@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -90,6 +91,7 @@ fun CatalogTopAppBar(
     onShowBulkAddToInventoryDialog: () -> Unit = {},
     onShowBulkAddToWishlistDialog: () -> Unit = {},
     onShowBulkAddToSetDialog: () -> Unit = {},
+    onShowBulkAddToThemeDialog: () -> Unit = {},
     onSetShowSettingsPanel: (Boolean) -> Unit,
     onSetShowSearchBar: (Boolean) -> Unit,
     onSetShowSortBar: (Boolean) -> Unit,
@@ -424,6 +426,19 @@ fun CatalogTopAppBar(
                             },
                             onClick = {
                                 onShowBulkAddToSetDialog()
+                                showMoreActionsMenu = false
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Add $totalCount to Theme...") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.Topic,
+                                    contentDescription = "Add to Theme",
+                                )
+                            },
+                            onClick = {
+                                onShowBulkAddToThemeDialog()
                                 showMoreActionsMenu = false
                             },
                         )

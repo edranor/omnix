@@ -72,25 +72,61 @@ fun EditTagsTab(
     onUpdateSchema: ((List<FieldDefinition>) -> Unit)? = null,
 ) {
     val tagFields =
-        remember(validationRules) {
-            val fields =
+        remember(validationRules, detailsList) {
+            val fromSchema =
                 validationRules.filter {
                     it.type == FieldDataType.TAGS && !it.ignored
                 }.map { it.name }
-            if (fields.isEmpty()) listOf("Themes") else fields
+            val fromDetails =
+                detailsList.map { it.first }.filter {
+                    it.equals("Tags", ignoreCase = true) || it.equals("Themes", ignoreCase = true)
+                }
+            val combined = (fromSchema + fromDetails).distinct()
+            if (combined.isEmpty()) listOf("Tags") else combined
         }
-    var selectedField by remember { mutableStateOf(tagFields.first()) }
+    var selectedField by remember(tagFields) {
+        val initial =
+            tagFields.firstOrNull { field ->
+                detailsList.any { it.first.equals(field, ignoreCase = true) }
+            } ?: tagFields.firstOrNull { it.equals("Tags", ignoreCase = true) } ?: tagFields.first()
+        mutableStateOf(initial)
+    }
 
-    val fieldIndex = detailsList.indexOfFirst { it.first == selectedField }
+    val fieldIndex =
+        detailsList.indexOfFirst { it.first.equals(selectedField, ignoreCase = true) }
+            .takeIf { it >= 0 }
+            ?: if (selectedField.equals("Themes", ignoreCase = true)) {
+                detailsList.indexOfFirst { it.first.equals("Tags", ignoreCase = true) }
+            } else if (selectedField.equals("Tags", ignoreCase = true)) {
+                detailsList.indexOfFirst { it.first.equals("Themes", ignoreCase = true) }
+            } else {
+                -1
+            }
     val assignedStr = if (fieldIndex >= 0) detailsList[fieldIndex].second else ""
 
     val assignedTags = assignedStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-    val availableTags = (autocompleteValues[selectedField] ?: emptyList()).filter { it !in assignedTags }.sorted()
+    val availableTags =
+        (
+            autocompleteValues[selectedField].orEmpty() +
+                (
+                    if (selectedField.equals("Tags", ignoreCase = true)) {
+                        autocompleteValues["Themes"].orEmpty() + autocompleteValues["themes"].orEmpty()
+                    } else if (selectedField.equals("Themes", ignoreCase = true)) {
+                        autocompleteValues["Tags"].orEmpty() + autocompleteValues["tags"].orEmpty()
+                    } else {
+                        emptyList()
+                    }
+                )
+        )
+            .distinct()
+            .filter { it !in assignedTags }
+            .sorted()
 
     fun updateTags(newTags: Set<String>) {
         val newString = newTags.joinToString(", ")
         if (fieldIndex >= 0) {
-            detailsList[fieldIndex] = selectedField to newString
+            val keyToUpdate = detailsList[fieldIndex].first
+            detailsList[fieldIndex] = keyToUpdate to newString
         } else {
             detailsList.add(selectedField to newString)
         }

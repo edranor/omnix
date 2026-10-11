@@ -18,8 +18,10 @@
 package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import omnix.shared.generated.resources.Res
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 
 /**
@@ -30,13 +32,63 @@ import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 class TransformationRulesManager(private val databaseSettingsRepository: DatabaseSettingsRepository) {
     private val settingKey = "global_transformation_rules"
 
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
+        val DEFAULT_RULES: List<TransformationRule> by lazy {
+            loadFromResourcesSync() ?: fallbackRules()
+        }
+
+        private fun loadFromResourcesSync(): List<TransformationRule>? {
+            return try {
+                val raw =
+                    runBlocking {
+                        Res.readBytes("files/reference_data/default_transformation_rules.json").decodeToString()
+                    }
+                json.decodeFromString<List<TransformationRule>>(raw)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        /**
+         * Asynchronously loads default transformation rules from composeResources JSON file.
+         *
+         * @return Parsed list of [TransformationRule] or [DEFAULT_RULES] on error.
+         */
+        suspend fun loadDefaultRulesFromResources(): List<TransformationRule> {
+            return try {
+                val raw = Res.readBytes("files/reference_data/default_transformation_rules.json").decodeToString()
+                json.decodeFromString<List<TransformationRule>>(raw)
+            } catch (_: Exception) {
+                DEFAULT_RULES
+            }
+        }
+
+        private fun fallbackRules(): List<TransformationRule> =
+            listOf(
+                TransformationRule(
+                    id = "default_themes_to_tags",
+                    targetField = "Tags",
+                    expression = "\${Themes}",
+                    requiredFields = listOf("Themes"),
+                    sourceId = null,
+                    categoryName = null,
+                    removeSourceFields = true,
+                ),
+            )
+    }
+
     /**
      * Retrieves the current list of transformation rules synchronously.
      *
      * @return A list of [TransformationRule].
      */
     fun getRules(): List<TransformationRule> {
-        val jsonString = databaseSettingsRepository.getSetting(settingKey, "[]") ?: "[]"
+        val jsonString = databaseSettingsRepository.getSetting(settingKey)
+        if (jsonString == null) {
+            return DEFAULT_RULES
+        }
         return try {
             Json.decodeFromString(jsonString)
         } catch (e: Exception) {
@@ -50,12 +102,16 @@ class TransformationRulesManager(private val databaseSettingsRepository: Databas
      * @return A flow emitting lists of [TransformationRule].
      */
     fun getRulesFlow(): kotlinx.coroutines.flow.Flow<List<TransformationRule>> {
-        return databaseSettingsRepository.getSettingFlow(settingKey, "[]")
+        return databaseSettingsRepository.getSettingFlow(settingKey, null)
             .map { jsonString ->
-                try {
-                    Json.decodeFromString<List<TransformationRule>>(jsonString ?: "[]")
-                } catch (e: Exception) {
-                    emptyList()
+                if (jsonString == null) {
+                    DEFAULT_RULES
+                } else {
+                    try {
+                        Json.decodeFromString<List<TransformationRule>>(jsonString)
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
                 }
             }
     }

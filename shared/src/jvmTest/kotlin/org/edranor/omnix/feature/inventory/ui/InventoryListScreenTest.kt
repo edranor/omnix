@@ -719,7 +719,7 @@ class InventoryListScreenTest {
             composeTestRule.waitForIdle()
 
             // Find search text field
-            val searchTextFieldMatcher = hasSetTextAction() and !hasText("Filter tree...", substring = true)
+            val searchTextFieldMatcher = hasSetTextAction() and !hasText("Filter", substring = true)
             val textField = composeTestRule.onNode(searchTextFieldMatcher)
             textField.performClick()
             textField.assertIsFocused()

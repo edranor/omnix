@@ -30,8 +30,10 @@ import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ThemeRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TransformationRulesRepository
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
+import org.edranor.omnix.feature.catalog.presentation.AddToThemeViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.presentation.PublishersViewModel
@@ -51,6 +53,7 @@ import org.edranor.omnix.feature.referencedata.presentation.CountryGroupsViewMod
 import org.edranor.omnix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.SectionsViewModel
+import org.edranor.omnix.feature.referencedata.presentation.ThemesViewModel
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
 import org.koin.dsl.module
 
@@ -173,6 +176,7 @@ val appModule =
                 appEventBus = get(),
                 geminiAiService = getOrNull(),
                 nativeVisualSearchUseCase = getOrNull(),
+                themeRepository = getOrNull(),
             )
         }
         factory {
@@ -192,6 +196,7 @@ val appModule =
         factory { org.edranor.omnix.feature.catalog.presentation.CategorySchemaViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.presentation.AddToPageSetViewModel(get(), get()) }
         factory { org.edranor.omnix.feature.catalog.presentation.AddToSetViewModel(get<CollectibleSetRepository>()) }
+        factory { AddToThemeViewModel(get()) }
         factory { SavedDatasetsViewModel(get()) }
         factory { PublishersViewModel(get()) }
         factory { CategoriesViewModel(get(), get(), get(), coreSchemaManager = get()) }
@@ -204,6 +209,7 @@ val appModule =
         factory { DenominationsViewModel(get(), get(), get()) }
         factory { SectionsViewModel(get(), get(), get(), getOrNull()) }
         factory { CountryGroupsViewModel(get(), get()) }
+        factory { ThemesViewModel(get()) }
         factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull()) }
 
         factory {
@@ -240,6 +246,7 @@ val appModule =
                 catalogSectionRepository = getOrNull(),
                 appEventBus = get(),
                 activeItemTracker = getOrNull(),
+                themeRepository = getOrNull(),
             )
         }
         factory {
@@ -284,6 +291,7 @@ val appModule =
                 sectionResolutionEngine = get(),
                 countryGroupRepository = getOrNull(),
                 appEventBus = get(),
+                themeRepository = getOrNull(),
             )
         }
         factory {
@@ -316,6 +324,7 @@ val appModule =
                 appEventBus = get(),
                 collectibleSetRepository = getOrNull(),
                 catalogSectionRepository = getOrNull(),
+                transformationRulesManager = getOrNull(),
             )
         }
         factory {
@@ -342,6 +351,10 @@ val appModule =
                 settingsRepository = get(),
                 pageSetExporter = getOrNull(),
                 pageSetImporter = getOrNull(),
+                countriesRepository = getOrNull<CountriesRepository>(),
+                catalogSectionRepository = getOrNull<CatalogSectionRepository>(),
+                collectibleSetRepository = getOrNull<CollectibleSetRepository>(),
+                themeRepository = getOrNull(),
             )
         }
         factory {
@@ -366,7 +379,11 @@ val appModule =
                 categoriesRepository = get(),
                 imageRepository = get(),
                 savedDatasetsRepository = get(),
-                collectibleSetRepository = getOrNull(),
+                collectibleSetRepository = getOrNull<CollectibleSetRepository>(),
+                countriesRepository = getOrNull<CountriesRepository>(),
+                countryGroupRepository = getOrNull<CountryGroupRepository>(),
+                catalogSectionRepository = getOrNull<CatalogSectionRepository>(),
+                themeRepository = getOrNull(),
             )
         }
         factory {
@@ -435,6 +452,7 @@ val repositoryModule =
             )
         }
         factory<TagRepository> { org.edranor.omnix.feature.catalog.data.TagRepository(get()) }
+        factory<ThemeRepository> { org.edranor.omnix.feature.catalog.data.ThemeRepositoryImpl(get()) }
         factory<org.edranor.omnix.feature.catalog.domain.VariantNormalizer> { org.edranor.omnix.importer.ColnectVariantNormalizer() }
         factory<VariantsRepository> {
             org.edranor.omnix.feature.catalog.data.VariantsRepository(

@@ -33,11 +33,14 @@ import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
+import org.edranor.omnix.feature.catalog.domain.ThemeInventoryMetrics
+import org.edranor.omnix.feature.catalog.domain.ThemeModel
 import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ThemeRepository
 import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordinator
 import org.edranor.omnix.feature.catalog.presentation.QueryFilterCoordinator
@@ -45,6 +48,7 @@ import org.edranor.omnix.feature.catalog.presentation.QueryFilterState
 import org.edranor.omnix.feature.catalog.presentation.isCountryScopeField
 import org.edranor.omnix.feature.catalog.presentation.isSectionScopeField
 import org.edranor.omnix.feature.catalog.presentation.isSetScopeField
+import org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
@@ -86,6 +90,10 @@ import org.edranor.omnix.ui.components.removeSetFilter
  * @property customTools List of custom tools available for inventory actions.
  * @property runningToolName Name of the custom tool currently executing, or null if idle.
  * @property isSidebarVisible Whether the sections navigation sidebar is visible or collapsed.
+ * @property themes Available catalog themes for thematic filtering.
+ * @property selectedThemeId Selected theme identifier, or null if all themes.
+ * @property thematicMetrics Inventory metrics grouped by theme.
+ * @property sidebarMode Active sidebar navigation mode (Geographic or Thematic).
  */
 data class InventoryListViewState(
     val searchQuery: String = "",
@@ -112,6 +120,10 @@ data class InventoryListViewState(
     val customTools: List<CustomTool> = emptyList(),
     val runningToolName: String? = null,
     val isSidebarVisible: Boolean = true,
+    val themes: List<ThemeModel> = emptyList(),
+    val selectedThemeId: String? = null,
+    val thematicMetrics: Map<String, ThemeInventoryMetrics> = emptyMap(),
+    val sidebarMode: CatalogSidebarMode = CatalogSidebarMode.GEOGRAPHIC,
 )
 
 /**
@@ -135,6 +147,7 @@ data class InventoryListViewState(
  * @param sectionResolutionEngine Engine for resolving collectible set section memberships.
  * @param countryGroupRepository Optional repository for querying country groups.
  * @param appEventBus Event bus for database and reference item updates.
+ * @param themeRepository Optional repository for querying themes and thematic metrics.
  */
 @Suppress("TooManyFunctions", "LargeClass")
 class InventoryListViewModel(
@@ -159,6 +172,7 @@ class InventoryListViewModel(
     private val countryGroupRepository: CountryGroupRepository? = null,
     private val appEventBus: org.edranor.omnix.core.eventbus.AppEventBus =
         org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
+    private val themeRepository: ThemeRepository? = null,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
@@ -371,6 +385,18 @@ class InventoryListViewModel(
                 _state.update { reduce(it, Action.SidebarVisibilityChanged(visible)) }
             }
         }
+        if (themeRepository != null) {
+            viewModelScope.launch {
+                themeRepository.getAllThemesFlow().collect { themes ->
+                    _state.update { it.copy(themes = themes) }
+                }
+            }
+            viewModelScope.launch {
+                themeRepository.getInventoryCountsByThemeFlow().collect { metrics ->
+                    _state.update { it.copy(thematicMetrics = metrics) }
+                }
+            }
+        }
     }
 
     /**
@@ -581,6 +607,7 @@ class InventoryListViewModel(
                 s.selectedCountryGroupId,
                 s.selectedSectionId,
                 s.selectedSetId,
+                s.selectedThemeId,
             ).toEffectiveQuery()
         return getMatchCount(effective, s.activeCategoryId)
     }
@@ -595,6 +622,7 @@ class InventoryListViewModel(
         val countryGroupId: String?,
         val sectionId: String?,
         val setId: String?,
+        val themeId: String? = null,
     ) {
         fun toEffectiveQuery(): String {
             var baseQuery = query.trim()
@@ -618,6 +646,10 @@ class InventoryListViewModel(
                 tokens.add("set_id:\"$setId\"")
             }
 
+            if (themeId != null) {
+                tokens.add("theme_id:\"$themeId\"")
+            }
+
             if (baseQuery.isNotBlank()) {
                 tokens.add(0, if (tokens.isEmpty()) baseQuery else "($baseQuery)")
             }
@@ -634,6 +666,7 @@ class InventoryListViewModel(
             countryGroupId = selectedCountryGroupId,
             sectionId = selectedSectionId,
             setId = selectedSetId,
+            themeId = selectedThemeId,
         )
 
     /** Returns effective scoped search query combining ad-hoc query with active cascading filters. */
@@ -747,6 +780,12 @@ class InventoryListViewModel(
 
         /** Toggles visibility of the sections navigation sidebar. */
         data object ToggleSidebar : Intent
+
+        /** Sets the sidebar navigation mode (geographic vs thematic). */
+        data class SetSidebarMode(val mode: CatalogSidebarMode) : Intent
+
+        /** Sets the active theme filter. */
+        data class SelectTheme(val themeId: String?) : Intent
     }
 
     /**
@@ -801,6 +840,12 @@ class InventoryListViewModel(
 
         /** Updates sidebar visibility state. */
         data class SidebarVisibilityChanged(val visible: Boolean) : Action
+
+        /** Updates sidebar navigation mode in state. */
+        data class SidebarModeChanged(val mode: CatalogSidebarMode) : Action
+
+        /** Updates selected theme ID in state. */
+        data class ThemeSelected(val themeId: String?) : Action
     }
 
     /**
@@ -836,6 +881,12 @@ class InventoryListViewModel(
 
     /** Toggles visibility of the sections navigation sidebar. */
     fun toggleSidebar() = processIntent(Intent.ToggleSidebar)
+
+    /** Sets the sidebar navigation mode (geographic vs thematic). */
+    fun setSidebarMode(mode: CatalogSidebarMode) = processIntent(Intent.SetSidebarMode(mode))
+
+    /** Sets the active theme ID filter. */
+    fun selectTheme(themeId: String?) = processIntent(Intent.SelectTheme(themeId))
 
     /** Persists a catalog section and selects it. */
     fun saveSection(section: CatalogSectionModel) {
@@ -942,6 +993,12 @@ class InventoryListViewModel(
                 val next = !_state.value.isSidebarVisible
                 settingsRepository.updateInventorySidebarVisible(next)
                 _state.update { reduce(it, Action.SidebarVisibilityChanged(next)) }
+            }
+            is Intent.SetSidebarMode -> {
+                _state.update { reduce(it, Action.SidebarModeChanged(intent.mode)) }
+            }
+            is Intent.SelectTheme -> {
+                _state.update { reduce(it, Action.ThemeSelected(intent.themeId)) }
             }
         }
     }
@@ -1056,6 +1113,10 @@ class InventoryListViewModel(
             }
             is Action.SidebarVisibilityChanged ->
                 state.copy(isSidebarVisible = action.visible)
+            is Action.SidebarModeChanged ->
+                state.copy(sidebarMode = action.mode)
+            is Action.ThemeSelected ->
+                state.copy(selectedThemeId = action.themeId, currentPage = 0)
         }
     }
 
@@ -1290,6 +1351,7 @@ class InventoryListViewModel(
                 countryGroupId = if (isCountryScopeField(field)) null else s.selectedCountryGroupId,
                 sectionId = if (isSectionScopeField(field)) null else s.selectedSectionId,
                 setId = if (isSetScopeField(field)) null else s.selectedSetId,
+                themeId = s.selectedThemeId,
             ).toEffectiveQuery()
         return referenceItemsRepository.getFieldSuggestions(field, effective, s.activeCategoryId)
     }

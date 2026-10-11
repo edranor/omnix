@@ -168,14 +168,36 @@ class UpdateItemDetailsUseCase(
         tag: String,
         assign: Boolean,
     ): ReferenceItemModel? {
-        val currentTagsStr = currentItem.details[tagsFieldName] ?: ""
+        val targetField =
+            if (currentItem.details.containsKey(tagsFieldName)) {
+                tagsFieldName
+            } else if (tagsFieldName.equals("Themes", ignoreCase = true) && currentItem.details.containsKey("Tags")) {
+                "Tags"
+            } else if (tagsFieldName.equals("Tags", ignoreCase = true) && currentItem.details.containsKey("Themes")) {
+                "Themes"
+            } else {
+                tagsFieldName
+            }
+
+        val currentTagsStr =
+            currentItem.details[targetField]
+                ?: (
+                    if (targetField.equals("Themes", ignoreCase = true)) {
+                        currentItem.details["Tags"] ?: currentItem.details["tags"]
+                    } else if (targetField.equals("Tags", ignoreCase = true)) {
+                        currentItem.details["Themes"] ?: currentItem.details["themes"]
+                    } else {
+                        null
+                    }
+                )
+                ?: ""
         val tagsList = currentTagsStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
         if (assign) tagsList.add(tag) else tagsList.remove(tag)
 
         val updatedDetails =
             currentItem.details.toMutableMap().apply {
                 val newThemes = tagsList.joinToString(", ")
-                put(tagsFieldName, newThemes)
+                put(targetField, newThemes)
             }
 
         val contextJson =

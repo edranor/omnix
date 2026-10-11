@@ -140,51 +140,11 @@ class CustomToolsManagerTest {
     }
 
     @Test
-    fun testMobileBridgeRowMenuMigration() {
+    fun testLoadTools_withVisibilityContexts() {
         val mapSettings = MapSettings()
-        val oldJson =
+        val toolsJson =
             """
             [
-                {
-                    "id": "builtin_mobile_bridge",
-                    "name": "Mobile Camera Bridge",
-                    "type": "LOCAL_PLUGIN",
-                    "path": "/path/to/python",
-                    "arguments": "capture_image.py",
-                    "showInToolbar": true,
-                    "showInRowMenu": true
-                }
-            ]
-            """.trimIndent()
-        mapSettings.putString("custom_tools_json", oldJson)
-        val settingsRepo = SettingsRepository(mapSettings)
-
-        val manager = CustomToolsManager(settingsRepo)
-
-        val tools = manager.getTools()
-        assertEquals(1, tools.size)
-        assertEquals(false, tools[0].showInRowMenu)
-        assertEquals("true", settingsRepo.getSetting("custom_tools_capture_image_row_menu_migrated", "false"))
-    }
-
-    @Test
-    fun testVisibilityContextsMigration() {
-        val mapSettings = MapSettings()
-        // Pre-set capture image migration to true so only visibility contexts migration runs
-        mapSettings.putString("custom_tools_capture_image_row_menu_migrated", "true")
-        val oldJson =
-            """
-            [
-                {
-                    "id": "builtin_mobile_bridge",
-                    "name": "Mobile Camera Bridge",
-                    "type": "LOCAL_PLUGIN",
-                    "path": "/path/to/python",
-                    "arguments": "mobile_bridge/capture_image.py",
-                    "showInRowMenu": true,
-                    "showInTableContext": false,
-                    "showInDetailContext": true
-                },
                 {
                     "id": "builtin_british_penny_fix",
                     "name": "British Penny Fixer",
@@ -192,7 +152,7 @@ class CustomToolsManagerTest {
                     "path": "python3",
                     "arguments": "british_penny_fix.py",
                     "showInRowMenu": true,
-                    "showInTableContext": false,
+                    "showInTableContext": true,
                     "showInDetailContext": true
                 },
                 {
@@ -203,22 +163,16 @@ class CustomToolsManagerTest {
                     "arguments": "image_indexer.py --sync",
                     "showInRowMenu": false,
                     "showInTableContext": false,
-                    "showInDetailContext": true
+                    "showInDetailContext": false
                 }
             ]
             """.trimIndent()
-        mapSettings.putString("custom_tools_json", oldJson)
+        mapSettings.putString("custom_tools_json", toolsJson)
         val settingsRepo = SettingsRepository(mapSettings)
 
         val manager = CustomToolsManager(settingsRepo)
-
         val tools = manager.getTools()
-        assertEquals(3, tools.size)
-
-        val mobileBridge = tools.first { it.id == "builtin_mobile_bridge" }
-        assertEquals(false, mobileBridge.showInRowMenu)
-        assertEquals(true, mobileBridge.showInTableContext)
-        assertEquals(false, mobileBridge.showInDetailContext)
+        assertEquals(2, tools.size)
 
         val pennyFix = tools.first { it.id == "builtin_british_penny_fix" }
         assertEquals(true, pennyFix.showInRowMenu)
@@ -229,8 +183,6 @@ class CustomToolsManagerTest {
         assertEquals(false, indexer.showInRowMenu)
         assertEquals(false, indexer.showInTableContext)
         assertEquals(false, indexer.showInDetailContext)
-
-        assertEquals("true", settingsRepo.getSetting("custom_tools_visibility_contexts_migrated_v1", "false"))
     }
 
     @Test

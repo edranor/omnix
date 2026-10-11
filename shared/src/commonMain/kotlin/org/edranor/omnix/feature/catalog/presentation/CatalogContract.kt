@@ -217,6 +217,15 @@ sealed interface CatalogIntent {
      * Intent to toggle the visibility of the sections navigation sidebar.
      */
     data object ToggleSidebar : CatalogIntent
+
+    /** Sets the sidebar navigation mode (geographic vs thematic). */
+    data class SetSidebarMode(val mode: org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode) : CatalogIntent
+
+    /** Sets the active theme filter. */
+    data class SelectTheme(val themeId: String?) : CatalogIntent
+
+    /** Toggles filtering to show only missing items in the current collection scope. */
+    data class SetFilterMissingFromCollection(val filter: Boolean) : CatalogIntent
 }
 
 /**
@@ -300,4 +309,21 @@ sealed interface CatalogAction {
 
     /** Updates sidebar visibility state. */
     data class SidebarVisibilityChanged(val visible: Boolean) : CatalogAction
+
+    /** Updates sidebar mode state. */
+    data class SidebarModeChanged(val mode: org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode) : CatalogAction
+
+    /** Updates active theme selection. */
+    data class ThemeSelected(val themeId: String?) : CatalogAction
+
+    /** Updates missing items filter flag. */
+    data class FilterMissingChanged(val filter: Boolean) : CatalogAction
+
+    /** Updates available themes list. */
+    data class ThemesUpdated(val themes: List<org.edranor.omnix.feature.catalog.domain.ThemeModel>) : CatalogAction
+
+    /** Updates thematic metrics map. */
+    data class ThematicMetricsUpdated(
+        val metrics: Map<String, org.edranor.omnix.feature.catalog.domain.ThemeInventoryMetrics>,
+    ) : CatalogAction
 }

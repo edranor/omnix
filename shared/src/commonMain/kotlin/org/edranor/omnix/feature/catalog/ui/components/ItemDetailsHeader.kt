@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -69,10 +70,13 @@ import org.edranor.omnix.theme.Dimens
  * @param onExecuteTool Callback invoked when a custom tool is executed.
  * @param onAddToAlbum Optional callback to add item to a page set.
  * @param onAddToSet Optional callback to add item to a collectible set.
+ * @param onAddToTheme Optional callback to add item to a theme.
  * @param onDelete Optional callback to delete the item.
+ * @param onCameraClicked Optional callback to trigger camera or image capture.
  * @param addToInventoryText Display label for the add to inventory menu item.
  * @param addToWishlistText Display label for the add to wishlist menu item.
  * @param deleteText Display label for the delete menu item.
+ * @param activeItemTracker Optional tracker for logging viewed or active item statistics.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,6 +91,7 @@ fun ItemDetailsHeader(
     onExecuteTool: ((CustomTool) -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
     onAddToSet: (() -> Unit)? = null,
+    onAddToTheme: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onCameraClicked: (() -> Unit)? = null,
     addToInventoryText: String = "Add to Inventory",
@@ -233,6 +238,7 @@ fun ItemDetailsHeader(
                 addToWishlistText = addToWishlistText,
                 onAddToAlbum = onAddToAlbum,
                 onAddToSet = onAddToSet,
+                onAddToTheme = onAddToTheme,
                 onDelete = onDelete,
                 deleteText = deleteText,
                 onCameraClicked = onCameraClicked,
@@ -254,6 +260,7 @@ private fun ItemDetailsMoreMenu(
     addToWishlistText: String,
     onAddToAlbum: (() -> Unit)?,
     onAddToSet: (() -> Unit)?,
+    onAddToTheme: (() -> Unit)? = null,
     onDelete: (() -> Unit)?,
     deleteText: String,
     onCameraClicked: (() -> Unit)? = null,
@@ -392,9 +399,25 @@ private fun ItemDetailsMoreMenu(
                 )
             }
 
+            if (onAddToTheme != null) {
+                DropdownMenuItem(
+                    text = { Text("Add to Theme...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Topic,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onAddToTheme()
+                    },
+                )
+            }
+
             val hasPrecedingItems =
                 externalUrl != null || onAddToInventory != null || onAddToWishlist != null ||
-                    onAddToAlbum != null || onAddToSet != null
+                    onAddToAlbum != null || onAddToSet != null || onAddToTheme != null
             if (visibleTools.isNotEmpty() && onExecuteTool != null) {
                 if (hasPrecedingItems) {
                     HorizontalDivider(

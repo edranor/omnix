@@ -519,6 +519,7 @@ open class GenerateReportUseCase(
             "imageHash" to ref.primaryImage,
             "imagePath" to "",
             "details" to ref.details,
+            "tags" to (ref.details["Tags"] ?: ref.details["Themes"] ?: ""),
         ).withDualCaseAliases().toMutableMap()
     }
 
@@ -1391,6 +1392,7 @@ open class GenerateReportUseCase(
             "display_face_value" to formattedFaceValue,
             "rawFaceValue" to (ref?.faceValue ?: ""),
             "raw_face_value" to (ref?.faceValue ?: ""),
+            "tags" to (ref?.details?.get("Tags") ?: ref?.details?.get("Themes") ?: ""),
         )
 
     private fun extractFinancialDetails(

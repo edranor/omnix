@@ -945,6 +945,9 @@ class DatabaseQueriesTest {
         pageSetsQueries.insertPageSet(
             id = "ps_1",
             name = "Canada 19th Century",
+            country_id = null,
+            section_id = null,
+            theme_id = null,
             template_filename = null,
             page_width = 215.9,
             page_height = 279.4,
@@ -1112,6 +1115,9 @@ class DatabaseQueriesTest {
         pageSetsQueries.insertPageSet(
             id = "test_pageset",
             name = "Test Page Set",
+            country_id = null,
+            section_id = null,
+            theme_id = null,
             template_filename = null,
             page_width = 210.0,
             page_height = 297.0,

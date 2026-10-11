@@ -217,4 +217,22 @@ interface SettingsRepository {
 
     /** Updates the visibility state of the inventory sections navigation sidebar. */
     fun updateInventorySidebarVisible(visible: Boolean)
+
+    /** Observable state of the last selected country ID in the catalog. */
+    val lastSelectedCountryId: StateFlow<String>
+
+    /** Updates the last selected country ID in the catalog. */
+    fun updateLastSelectedCountryId(id: String)
+
+    /** Observable state of the last selected country group ID in the catalog. */
+    val lastSelectedCountryGroupId: StateFlow<String>
+
+    /** Updates the last selected country group ID in the catalog. */
+    fun updateLastSelectedCountryGroupId(id: String)
+
+    /** Observable state of the last selected catalog section ID in the catalog. */
+    val lastSelectedSectionId: StateFlow<String>
+
+    /** Updates the last selected catalog section ID in the catalog. */
+    fun updateLastSelectedSectionId(id: String)
 }

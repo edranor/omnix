@@ -16,6 +16,7 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
    - [System Requirements & Sizing](#system-requirements--sizing)
    - [Creating or Switching Databases](#creating-or-switching-databases)
    - [Navigating the App](#navigating-the-app)
+   - [Desktop Ergonomics & Keyboard Accelerators](#desktop-ergonomics--keyboard-accelerators)
 3. [Browsing & Finding Items](#3-browsing--finding-items)
    - [View Modes: Table, Cards, and Gallery](#view-modes-table-cards-and-gallery)
    - [Searching, Filtering & Grouping](#searching-filtering--grouping)
@@ -27,6 +28,7 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
    - [Adding Photos & Images](#adding-photos--images)
 5. [Managing Your Physical Inventory](#5-managing-your-physical-inventory)
    - [Owned Items vs. Want List](#owned-items-vs-want-list)
+   - [Quick Status Filtering (Owned, Wanted, Sold, Traded)](#quick-status-filtering-owned-wanted-sold-traded)
    - [Managing Multiple Specimens & Duplicates](#managing-multiple-specimens--duplicates)
    - [Condition, Grading & Certification](#condition-grading--certification)
    - [Physical Locations & Storage](#physical-locations--storage)
@@ -49,6 +51,7 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
 10. [Settings & Preferences](#10-settings--preferences)
     - [Currency & Measurement Units](#currency--measurement-units)
     - [Configuring Physical Locations](#configuring-physical-locations)
+    - [Data Transformation & Formatting Rules](#data-transformation--formatting-rules)
     - [Next Steps & Advanced Features](#next-steps--advanced-features)
 
 ---
@@ -125,6 +128,13 @@ The navigation drawer gives you one-click access to all primary sections:
 | **Page Sets** | Assemble digital album pages and generate printable PDFs for physical albums. |
 | **Reports** | Run inventory manifests, financial gain/loss summaries, and export want lists. |
 | **Settings** | Configure currencies, storage locations, external tools, and system preferences. |
+| **Configuration > Advanced** | Manage data transformation rules, category schemas, and core taxonomy definitions. |
+
+### Desktop Ergonomics & Keyboard Accelerators
+Omnix adheres to desktop ergonomics standards with responsive modal containers, pinned action footers, and native keyboard accelerators:
+- <kbd>Esc</kbd>: Instantly dismisses or cancels open dialogs, inspectors, and full-screen lightboxes.
+- <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (or <kbd>Cmd</kbd> + <kbd>Enter</kbd> on macOS): Instantly saves or confirms dialog actions without requiring mouse interaction.
+- **Sidebar Dialogs**: High-density editors (such as **Edit Item** and **Edit Inventory Item**) feature an integrated left navigation rail, allowing you to jump directly between general specifications, condition/grading, and photos without vertical scrolling fatigue.
 
 ---
 
@@ -212,6 +222,14 @@ To allocate an item to your inventory:
 1. Click any item in the **Catalog** to open its details.
 2. Click **+ Add to Inventory** (or **Add to Want List**).
 3. Specify your acquisition details and click **Save**.
+
+### Quick Status Filtering (Owned, Wanted, Sold, Traded)
+Located prominently in the top bar of the **Inventory** screen, quick status filter chips provide 1-click dataset filtering without requiring manual search tokens:
+- **All**: Displays your entire inventory collection.
+- **Owned**: Filters exclusively to items currently in your physical possession.
+- **Wanted**: Filters to items on your active want list.
+- **Sold**: Displays records of copies you have sold or deaccessioned.
+- **Traded**: Displays records of copies transferred via collector trades.
 
 ### Managing Multiple Specimens & Duplicates
 If you own multiple copies of the same collectible (for example, a mint never hinged copy in an album, a used copy in a duplicate stockbook, and a third copy for trading):
@@ -344,6 +362,8 @@ Because Omnix stores your data locally on your device rather than in a cloud sub
 2. Choose where to save your backup file (or accept the default `~/Documents/Omnix/Data/Backups/` folder).
 3. Omnix creates a safe snapshot copy of your entire SQLite database.
 
+Upon successful completion of a database backup, export archive, or data transfer, a confirmation dialog appears with an **Open Folder** button, allowing you to instantly reveal and inspect the saved file in your operating system's native file manager.
+
 > [!IMPORTANT]
 > Always create a backup before performing large batch imports, bulk deletions, or major category restructuring.
 
@@ -376,6 +396,9 @@ Under **Settings > Locations**, you can build a customized tree of your storage 
 
 ### External Tools & Built-in Plugins
 Under **Settings > Tools**, you can configure external applications, web searches, and Python plugins. Omnix includes bundled built-in plugins—including Visual Image Search, Image Feature Indexer, Event Hook Tester, and Pre-Decimal Currency Converters—ready for 1-click activation via the **Install Built-in Plugin** button.
+
+### Data Transformation & Formatting Rules
+Located under **Configuration > Advanced** in the navigation drawer, you can inspect, customize, and re-apply automated transformation and parsing rules (e.g. normalizing denomination notation, extracting dimensions, or standardizing catalog aliases). Clicking **Re-apply Formatting Rules** recalculates formatted fields across existing collection items based on your latest rule definitions.
 
 ---
 

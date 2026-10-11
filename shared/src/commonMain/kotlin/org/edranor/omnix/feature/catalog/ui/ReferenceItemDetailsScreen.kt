@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory
+import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -214,7 +215,16 @@ fun ReferenceItemDetailsScreen(
     val majorVariants = state.majorVariants
     val minorVariants = state.minorVariants
     val overprintVariants = state.overprintVariants
-    val allTags = state.allTags
+    val allTags =
+        remember(state.allTags, state.autocompleteValues) {
+            (
+                state.allTags +
+                    (state.autocompleteValues["Tags"] ?: emptyList()) +
+                    (state.autocompleteValues["Themes"] ?: emptyList()) +
+                    (state.autocompleteValues["tags"] ?: emptyList()) +
+                    (state.autocompleteValues["themes"] ?: emptyList())
+            ).distinct().sorted()
+        }
     val tagsFieldName = state.tagsFieldName
     val inventorySummary = state.inventorySummary
     val customTools = state.customTools
@@ -244,6 +254,7 @@ fun ReferenceItemDetailsScreen(
             add("Images")
             if (showCatalogsAsTab) add("Catalogs")
             add("Tags")
+            add("Themes")
             add("Variants")
             add("Sets")
             add("Inventory")
@@ -260,6 +271,7 @@ fun ReferenceItemDetailsScreen(
     var showEditDialog by remember { mutableStateOf(startInEditMode) }
     var panelOnLeft by remember { mutableStateOf(false) }
     var showAllocationDialog by remember { mutableStateOf(false) }
+    var showAddToThemeDialog by remember { mutableStateOf(false) }
     var showAddToPageSetDialog by remember { mutableStateOf(false) }
     var showAddToSetDialog by remember { mutableStateOf(false) }
     var editingInventoryItemId by remember { mutableStateOf<String?>(null) }
@@ -361,6 +373,7 @@ fun ReferenceItemDetailsScreen(
                     },
                     onAddToAlbum = { showAddToPageSetDialog = true },
                     onAddToSet = { showAddToSetDialog = true },
+                    onAddToTheme = { showAddToThemeDialog = true },
                     onCameraClicked = { showCameraDialog = true },
                 )
                 HorizontalDivider()
@@ -403,6 +416,18 @@ fun ReferenceItemDetailsScreen(
                                 tabs.forEachIndexed { index, title ->
                                     val badgeCount =
                                         when (title) {
+                                            "Themes" -> state.themes.size.takeIf { it > 0 }
+                                            "Tags" -> {
+                                                val tagsStr =
+                                                    item?.details?.get(tagsFieldName)
+                                                        ?: item?.details?.get("Tags")
+                                                        ?: item?.details?.get("tags")
+                                                        ?: item?.details?.get("Themes")
+                                                        ?: item?.details?.get("themes")
+                                                        ?: ""
+                                                val count = tagsStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.size
+                                                count.takeIf { it > 0 }
+                                            }
                                             "Notes" -> state.notes.size.takeIf { it > 0 }
                                             "Sets" -> state.parentSets.size.takeIf { it > 0 }
                                             "Images" -> (state.itemImages.size + state.ownedCopyImages.size).takeIf { it > 0 }
@@ -469,10 +494,18 @@ fun ReferenceItemDetailsScreen(
                                 when (tabs.getOrNull(selectedTabIndex)) {
                                     "Details" -> {
                                         val validationRulesMap = state.validationRules.associateBy { it.name }
-                                        val aliases =
+                                        val rawAliases =
                                             validationRulesMap.entries.firstOrNull {
                                                 it.key.equals(tagsFieldName, ignoreCase = true)
                                             }?.value?.import_aliases ?: emptyList()
+                                        val aliases =
+                                            if (tagsFieldName.equals("Tags", ignoreCase = true) && !rawAliases.contains("Themes")) {
+                                                rawAliases + listOf("Themes", "themes")
+                                            } else if (tagsFieldName.equals("Themes", ignoreCase = true) && !rawAliases.contains("Tags")) {
+                                                rawAliases + listOf("Tags", "tags")
+                                            } else {
+                                                rawAliases
+                                            }
                                         DetailsTab(
                                             item = currentItem,
                                             detailSettings = layoutState.detailSettings,
@@ -512,15 +545,40 @@ fun ReferenceItemDetailsScreen(
                                         )
                                     "Tags" -> {
                                         val validationRulesMap = state.validationRules.associateBy { it.name }
-                                        val aliases =
+                                        val rawAliases =
                                             validationRulesMap.entries.firstOrNull {
                                                 it.key.equals(tagsFieldName, ignoreCase = true)
                                             }?.value?.import_aliases ?: emptyList()
+                                        val aliases =
+                                            if (tagsFieldName.equals("Tags", ignoreCase = true) && !rawAliases.contains("Themes")) {
+                                                rawAliases + listOf("Themes", "themes")
+                                            } else if (tagsFieldName.equals("Themes", ignoreCase = true) && !rawAliases.contains("Tags")) {
+                                                rawAliases + listOf("Tags", "tags")
+                                            } else {
+                                                rawAliases
+                                            }
                                         TagsTab(
                                             item = currentItem,
                                             allTags = allTags,
                                             tagsFieldName = tagsFieldName,
                                             aliases = aliases,
+                                            onToggleTag = { tag, assign ->
+                                                onIntent(ItemDetailsViewModel.Intent.ToggleTag(tag, assign))
+                                            },
+                                            showUnassigned = true,
+                                        )
+                                    }
+                                    "Themes" -> {
+                                        org.edranor.omnix.feature.catalog.ui.tabs.ThemesTab(
+                                            item = currentItem,
+                                            assignedThemes = state.themes,
+                                            allThemes = state.allThemes,
+                                            onRemoveTheme = { themeId ->
+                                                onIntent(ItemDetailsViewModel.Intent.RemoveTheme(themeId))
+                                            },
+                                            onAddSuggestedTheme = { themeName ->
+                                                onIntent(ItemDetailsViewModel.Intent.AddTheme(themeName))
+                                            },
                                         )
                                     }
                                     "Variants" ->
@@ -756,6 +814,19 @@ fun ReferenceItemDetailsScreen(
             )
         }
 
+        if (showAddToThemeDialog) {
+            AddToThemeDialog(
+                referenceItemIds = listOf(item?.id ?: itemId),
+                onDismiss = { showAddToThemeDialog = false },
+                onSuccess = { themeName ->
+                    showAddToThemeDialog = false
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Added to theme: $themeName")
+                    }
+                },
+            )
+        }
+
         if (showAddToPageSetDialog) {
             AddToPageSetDialog(
                 referenceItemId = item?.id ?: itemId,
@@ -872,6 +943,7 @@ private fun getItemDetailsTabIcon(title: String): androidx.compose.ui.graphics.v
         "Images" -> androidx.compose.material.icons.Icons.Outlined.Image
         "Catalogs" -> androidx.compose.material.icons.Icons.AutoMirrored.Outlined.MenuBook
         "Tags" -> androidx.compose.material.icons.Icons.AutoMirrored.Outlined.Label
+        "Themes" -> androidx.compose.material.icons.Icons.Outlined.Topic
         "Variants" -> androidx.compose.material.icons.Icons.AutoMirrored.Outlined.AltRoute
         "Sets" -> androidx.compose.material.icons.Icons.Outlined.CollectionsBookmark
         "Inventory" -> androidx.compose.material.icons.Icons.Outlined.Inventory

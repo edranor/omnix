@@ -40,6 +40,11 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @property countries Available countries for filtering.
  * @property countryGroups Available country groups for filtering.
  * @property isSidebarVisible Whether the sections navigation sidebar is visible or collapsed.
+ * @property themes Available catalog themes.
+ * @property selectedThemeId Selected theme identifier for filtering.
+ * @property filterMissingFromCollection Whether to filter only missing items in the selected theme.
+ * @property thematicMetrics Inventory metrics grouped by theme.
+ * @property sidebarMode Active sidebar display mode (Geographic or Thematic).
  */
 data class CatalogViewState(
     val customTools: List<CustomTool> = emptyList(),
@@ -73,4 +78,9 @@ data class CatalogViewState(
     val countries: List<CountryModel> = emptyList(),
     val countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     val isSidebarVisible: Boolean = true,
+    val themes: List<org.edranor.omnix.feature.catalog.domain.ThemeModel> = emptyList(),
+    val selectedThemeId: String? = null,
+    val filterMissingFromCollection: Boolean = false,
+    val thematicMetrics: Map<String, org.edranor.omnix.feature.catalog.domain.ThemeInventoryMetrics> = emptyMap(),
+    val sidebarMode: org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode = org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC,
 )

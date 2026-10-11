@@ -132,4 +132,48 @@ class CalculatedFieldTransformerTest {
         result = CalculatedFieldTransformer.applyRules("test_src", "Coins", fullDetails, listOf(rule))
         assertFalse(result.containsKey("Area"))
     }
+
+    @Test
+    fun testColnectThemesNormalizationToTags() {
+        val details =
+            buildJsonObject {
+                put("Themes", "Aviation | Aircraft")
+            }
+        val result =
+            CalculatedFieldTransformer.applyRules(
+                sourceId = "src_colnect",
+                categoryName = "Stamps",
+                details = details,
+                rules = TransformationRulesManager.DEFAULT_RULES,
+            )
+
+        assertTrue(result.containsKey("Tags"))
+        assertEquals("Aviation | Aircraft", (result["Tags"] as? kotlinx.serialization.json.JsonPrimitive)?.content)
+        assertFalse(result.containsKey("Themes"))
+    }
+
+    @Test
+    fun testDynamicRuleWithRemoveSourceFields() {
+        val details =
+            buildJsonObject {
+                put("Themes", "Space | Astronomy")
+                put("OtherField", "KeepMe")
+            }
+        val rule =
+            TransformationRule(
+                id = "1",
+                targetField = "Tags",
+                expression = "\${Themes}",
+                requiredFields = listOf("Themes"),
+                sourceId = null,
+                categoryName = null,
+                removeSourceFields = true,
+            )
+        val result = CalculatedFieldTransformer.applyRules("custom_source", "Stamps", details, listOf(rule))
+
+        assertTrue(result.containsKey("Tags"))
+        assertEquals("Space | Astronomy", (result["Tags"] as? kotlinx.serialization.json.JsonPrimitive)?.content)
+        assertFalse(result.containsKey("Themes"))
+        assertTrue(result.containsKey("OtherField"))
+    }
 }

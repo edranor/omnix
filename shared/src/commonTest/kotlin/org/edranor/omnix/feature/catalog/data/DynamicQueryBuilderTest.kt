@@ -134,7 +134,8 @@ class DynamicQueryBuilderTest {
         assertTrue(sql.contains("catalog_code LIKE ?"))
         assertTrue(sql.contains("cs.name LIKE ?"))
         assertTrue(sql.contains("json_extract(details, '$.Series')"))
-        assertEquals(6, builder.binds.size)
+        assertTrue(sql.contains("t.name LIKE ?"))
+        assertEquals(7, builder.binds.size)
         assertTrue(builder.binds.all { it == "%1937%" })
     }
 
@@ -154,7 +155,13 @@ class DynamicQueryBuilderTest {
                 "COALESCE(json_extract(details, '$.Series'), json_extract(details, '$.series')) LIKE ?",
             ),
         )
-        assertEquals(6, builder.binds.size)
+        assertTrue(
+            sql.contains(
+                "id IN (SELECT rit.reference_item_id FROM reference_item_theme rit " +
+                    "JOIN theme t ON rit.theme_id = t.id WHERE t.name LIKE ?)",
+            ),
+        )
+        assertEquals(7, builder.binds.size)
         assertTrue(builder.binds.all { it == "%Machin%" })
     }
 
@@ -234,6 +241,24 @@ class DynamicQueryBuilderTest {
         assertEquals("json_extract(details, '$.Watermark')", builder.mapFieldToColumn("watermark"))
         assertEquals("json_extract(details, '$.CustomKey')", builder.mapFieldToColumn("CustomKey"))
         assertEquals("id", builder.mapFieldToColumn("id"))
+    }
+
+    @Test
+    fun testTagAndTagsQueryMapping() {
+        val builder = DynamicQueryBuilder()
+        val ast = org.edranor.omnix.domain.query.QueryParser("tag = 'Aviation'").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("COALESCE(json_extract(details, '$.Tags'), json_extract(details, '$.Themes')) = ?"))
+        assertEquals("Aviation", builder.binds[0])
+
+        val builderTags = DynamicQueryBuilder()
+        val astTags = org.edranor.omnix.domain.query.QueryParser("tags INCLUDES 'Space'").parse()
+        val sqlTags = builderTags.buildWhereClause(astTags, null)
+        assertTrue(sqlTags.contains("COALESCE(json_extract(details, '$.Tags'), json_extract(details, '$.Themes')) LIKE ?"))
+        assertEquals("%Space%", builderTags.binds[0])
+
+        val orderSql = builder.buildOrderByClause("tag ASC")
+        assertEquals("ORDER BY COALESCE(json_extract(details, '$.Tags'), json_extract(details, '$.Themes')) ASC", orderSql)
     }
 
     @Test
@@ -607,5 +632,43 @@ class DynamicQueryBuilderTest {
             ),
         )
         assertEquals("OWNED", builder.binds[0])
+    }
+
+    @Test
+    fun testThemeIdCondition_usesRecursiveCte() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = false)
+        val ast = org.edranor.omnix.domain.query.QueryParser("theme_id = \"th_transport\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(
+            sql.contains("WITH RECURSIVE sub_theme(id) AS (SELECT id FROM theme WHERE id = ?"),
+        )
+        assertTrue(
+            sql.contains("SELECT rit.reference_item_id FROM reference_item_theme rit JOIN sub_theme st ON rit.theme_id = st.id"),
+        )
+        assertEquals(1, builder.binds.size)
+        assertEquals("th_transport", builder.binds[0])
+    }
+
+    @Test
+    fun testThemeIdInList_usesRecursiveCte() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = true)
+        val ast = QueryExpr.Condition("theme_id", "IN", listOf("th1", "th2"))
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(
+            sql.contains("reference_item_id IN (WITH RECURSIVE sub_theme(id) AS (SELECT id FROM theme WHERE id IN (?, ?)"),
+        )
+        assertEquals(2, builder.binds.size)
+        assertEquals("th1", builder.binds[0])
+        assertEquals("th2", builder.binds[1])
+    }
+
+    @Test
+    fun testMissingCondition() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = false)
+        val ast = org.edranor.omnix.domain.query.QueryParser("missing = true").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(
+            sql.contains("id NOT IN (SELECT reference_item_id FROM inventory_item WHERE status = 'OWNED')"),
+        )
     }
 }

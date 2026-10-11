@@ -144,6 +144,13 @@ fun PageEditorDialogOrchestrator(
             confirmButtonText = if (isChangingItem) "Select" else null,
             savedDatasets = savedDatasets,
             collectibleSets = state.collectibleSets,
+            countries = state.pickerCountries,
+            countryGroups = state.pickerCountryGroups,
+            catalogSections = state.pickerCatalogSections,
+            itemCountsByCountry = state.pickerItemCountsByCountry,
+            itemCountsBySection = state.pickerItemCountsBySection,
+            itemCountsByCountryAndSection = state.pickerItemCountsByCountryAndSection,
+            totalItemsCount = state.pickerTotalItemsCount,
             items = pickerItems,
             searchQuery = pickerSearchQuery,
             sortQuery = pickerSortQuery,
@@ -555,6 +562,9 @@ fun PageEditorDialogOrchestrator(
             pageSet = pageSet,
             templates = templates,
             customFonts = state.customFonts,
+            countries = state.pickerCountries,
+            catalogSections = state.pickerCatalogSections,
+            themes = state.pickerThemes,
             onSave = { updatedPageSet ->
                 viewModel.processIntent(PageEditorViewModel.Action.UpdatePageSet(updatedPageSet))
                 onShowEditPageSetDialogChange(false)

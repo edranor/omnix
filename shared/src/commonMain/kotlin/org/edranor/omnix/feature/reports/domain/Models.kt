@@ -7,6 +7,9 @@ import kotlinx.serialization.Serializable
  *
  * @property id Unique identifier of the page set.
  * @property name Display name of the page set.
+ * @property countryId Optional country identifier associated with this page set for default scoping.
+ * @property sectionId Optional catalog section identifier associated with this page set for default scoping.
+ * @property themeId Optional theme identifier associated with this page set for default scoping.
  * @property templateFilename Default AlbumEasy template filename used for rendering pages.
  * @property pageWidth Page width in millimeters.
  * @property pageHeight Page height in millimeters.
@@ -28,6 +31,9 @@ import kotlinx.serialization.Serializable
 data class PageSetModel(
     val id: String,
     val name: String,
+    val countryId: String? = null,
+    val sectionId: String? = null,
+    val themeId: String? = null,
     val templateFilename: String? = null,
     val pageWidth: Double? = null,
     val pageHeight: Double? = null,
@@ -45,7 +51,21 @@ data class PageSetModel(
     val headerFont: String? = "TB",
     val headerFontSize: Double? = 24.0,
     val mountColor: String? = "Black",
-)
+) {
+    /**
+     * Effective scope mode based on whether a thematic scope is assigned.
+     */
+    val scopeMode: PageSetScopeMode
+        get() = if (themeId != null) PageSetScopeMode.THEMATIC else PageSetScopeMode.GEOGRAPHIC
+}
+
+/**
+ * Scoping mode for a page set / album.
+ */
+enum class PageSetScopeMode {
+    GEOGRAPHIC,
+    THEMATIC,
+}
 
 /**
  * Standard page size presets with dimensions and default album margins in millimeters.

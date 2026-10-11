@@ -209,7 +209,7 @@ object DetailLayoutAdapter {
                 emptyList()
             }
 
-        val migratedLayoutElements =
+        val normalizedLayoutElements =
             layoutElements.map { node ->
                 if (node is FieldNode) {
                     val newBaseName = LayoutColumnResolver.normalizeColumnName(node.id)
@@ -224,7 +224,7 @@ object DetailLayoutAdapter {
             }
 
         return DetailLayoutSettings(
-            layoutElements = migratedLayoutElements,
+            layoutElements = normalizedLayoutElements,
             abbreviations = LayoutPropertyParsers.loadAbbreviations(layout),
             variantHeadingExpression = layout.properties["variantHeadingExpression"],
             variantSubHeadingExpression = layout.properties["variantSubHeadingExpression"],

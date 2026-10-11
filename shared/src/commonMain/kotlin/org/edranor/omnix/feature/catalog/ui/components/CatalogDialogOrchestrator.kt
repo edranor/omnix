@@ -109,6 +109,8 @@ fun CatalogDialogOrchestrator(
                 coroutineScope.launch { snackbarHostState.showSnackbar("Filter '$name' updated successfully") }
                 onShowSaveDatasetDialogChange(false)
             },
+            currentQuery = removeCascadingFilters(searchQuery),
+            sortQuery = sortQuery.takeIf { it.isNotBlank() },
         )
     }
 

@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
  * @property requiredFields List of field names that must be present in the raw data for this rule to execute.
  * @property sourceId Optional ID of the data source this rule applies to. If null, applies to all sources.
  * @property categoryName Optional category name this rule applies to. If null, applies to all categories.
+ * @property removeSourceFields Whether to remove referenced source fields from the item details after transformation.
  */
 @Serializable
 data class TransformationRule(
@@ -37,4 +38,5 @@ data class TransformationRule(
     val requiredFields: List<String> = emptyList(),
     val sourceId: String? = null,
     val categoryName: String? = null,
+    val removeSourceFields: Boolean = false,
 )

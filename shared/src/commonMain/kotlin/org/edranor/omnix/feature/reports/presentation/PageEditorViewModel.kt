@@ -22,8 +22,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -37,14 +37,22 @@ import org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher
 import org.edranor.omnix.core.utils.DefaultTemplateManager
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.domain.ThemeModel
+import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ThemeRepository
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
@@ -74,6 +82,10 @@ import org.edranor.omnix.ui.components.extractSetToken
  * @param imageRepository Optional repository for querying image blobs.
  * @param savedDatasetsRepository Optional repository for managing saved datasets.
  * @param collectibleSetRepository Optional repository for managing collectible sets.
+ * @param countriesRepository Optional repository for querying countries.
+ * @param countryGroupRepository Optional repository for querying country groups.
+ * @param catalogSectionRepository Optional repository for querying catalog sections.
+ * @param themeRepository Optional repository for querying themes.
  * @param externalToolsLauncher Platform launcher for external editors and templates.
  * @param pagePdfGenerationUseCase Use case generating page PDF documents.
  * @param pageElementOperationsUseCase Use case managing element CRUD and layout operations.
@@ -93,6 +105,10 @@ class PageEditorViewModel(
     imageRepository: ImageRepository? = null,
     savedDatasetsRepository: SavedDatasetsRepository? = null,
     collectibleSetRepository: CollectibleSetRepository? = null,
+    private val countriesRepository: CountriesRepository? = null,
+    private val countryGroupRepository: CountryGroupRepository? = null,
+    private val catalogSectionRepository: CatalogSectionRepository? = null,
+    private val themeRepository: ThemeRepository? = null,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val pagePdfGenerationUseCase: GeneratePagePdfUseCase =
         GeneratePagePdfUseCase(
@@ -173,6 +189,23 @@ class PageEditorViewModel(
 
         /** Sets matching items displayed in the item picker modal. */
         data class SetPickerItems(val items: List<ReferenceItemModel>) : Action
+
+        /** Sets available countries and country groups for catalog picker. */
+        data class SetPickerCountries(val countries: List<CountryModel>, val countryGroups: List<CountryGroupModel>) : Action
+
+        /** Sets available sections for catalog picker. */
+        data class SetPickerSections(val sections: List<CatalogSectionModel>) : Action
+
+        /** Sets available themes for catalog picker and page set editing. */
+        data class SetPickerThemes(val themes: List<ThemeModel>) : Action
+
+        /** Sets item counts for catalog picker sidebar. */
+        data class SetPickerItemCounts(
+            val byCountry: Map<String?, Long>,
+            val bySection: Map<String, Long>,
+            val byCountryAndSection: Map<Pair<String?, String>, Long>,
+            val totalCount: Long,
+        ) : Action
 
         /** Sets the dataset chosen in the picker modal. */
         data class SetPickerDataset(val dataset: SavedDatasetModel?) : Action
@@ -375,6 +408,66 @@ class PageEditorViewModel(
             }
         }
         viewModelScope.launch {
+            combine(
+                countriesRepository?.getAllCountries(limit = 1000, offset = 0) ?: flowOf(emptyList()),
+                countryGroupRepository?.getAllGroups() ?: flowOf(emptyList()),
+            ) { countryList, groupList ->
+                Pair(countryList, groupList)
+            }.collect { (countryList, groupList) ->
+                _state.update { reduce(it, Action.SetPickerCountries(countryList, groupList)) }
+            }
+        }
+        viewModelScope.launch {
+            categoriesRepository.getAllCategories().map { cats -> cats.firstOrNull()?.id }.distinctUntilChanged()
+                .flatMapLatest { categoryId ->
+                    if (categoryId != null && catalogSectionRepository != null) {
+                        catalogSectionRepository.getSectionsByCategory(categoryId)
+                    } else if (catalogSectionRepository != null) {
+                        catalogSectionRepository.getAllSections()
+                    } else {
+                        flowOf(emptyList())
+                    }
+                }.collect { sections ->
+                    _state.update { reduce(it, Action.SetPickerSections(sections)) }
+                }
+        }
+        viewModelScope.launch {
+            themeRepository?.getAllThemesFlow()?.collect { themes ->
+                _state.update { reduce(it, Action.SetPickerThemes(themes)) }
+            }
+        }
+        viewModelScope.launch {
+            categoriesRepository.getAllCategories().map { cats -> cats.firstOrNull()?.id }.distinctUntilChanged()
+                .flatMapLatest { categoryId ->
+                    if (categoryId != null) {
+                        combine(
+                            referenceItemsRepository.getItemCountsByCountry(categoryId),
+                            referenceItemsRepository.getItemCountsBySection(categoryId),
+                            referenceItemsRepository.getItemCountsByCountryAndSection(categoryId),
+                            referenceItemsRepository.searchReferenceItemsCount("", categoryId),
+                        ) { byCountry, bySection, byCountryAndSection, totalCount ->
+                            PickerItemCountsData(byCountry, bySection, byCountryAndSection, totalCount)
+                        }
+                    } else {
+                        flowOf(null)
+                    }
+                }.collect { result ->
+                    if (result != null) {
+                        _state.update {
+                            reduce(
+                                it,
+                                Action.SetPickerItemCounts(
+                                    byCountry = result.byCountry,
+                                    bySection = result.bySection,
+                                    byCountryAndSection = result.byCountryAndSection,
+                                    totalCount = result.totalCount,
+                                ),
+                            )
+                        }
+                    }
+                }
+        }
+        viewModelScope.launch {
             settingsRepository.albumEasyCustomFonts.collect { fonts ->
                 _state.update { reduce(it, Action.SetCustomFonts(fonts)) }
                 val curPage = _state.value.pages.find { it.id == currentPageId }
@@ -529,11 +622,15 @@ class PageEditorViewModel(
                 val updatedPages = pageSetRepository.getPagesForPageSet(page.pageSetId)
                 _state.update { reduce(it, Action.SetPages(updatedPages)) }
 
-                val tplContent = pageTemplateOperationsUseCase.loadTemplateContent(page, _state.value.pageSet)
+                val curPage = updatedPages.find { it.id == page.id } ?: page
+                val tplContent = pageTemplateOperationsUseCase.loadTemplateContent(curPage, _state.value.pageSet)
                 val templatesList = pageTemplateOperationsUseCase.listTemplates()
                 _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
 
-                recomputeRenderedMarkup(_state.value.pageSet, page, _state.value.elements, tplContent)
+                recomputeRenderedMarkup(_state.value.pageSet, curPage, _state.value.elements, tplContent)
+                if (page.id == currentPageId) {
+                    applyPickerDefaultsForPage(curPage, _state.value.pageSet)
+                }
                 _state.update { reduce(it, Action.SetMessage("Page attributes updated")) }
             } catch (e: Exception) {
                 OmnixLogger.e("PageEditorViewModel", "Error updating page: ${e.message}", e)
@@ -554,6 +651,9 @@ class PageEditorViewModel(
                 _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
 
                 recomputeRenderedMarkup(pageSet, curPage, _state.value.elements, tplContent)
+                if (curPage?.datasetId == null && curPage?.setId == null) {
+                    applyPickerDefaultsForPage(curPage, pageSet)
+                }
                 _state.update { reduce(it, Action.SetMessage("Page set settings updated")) }
             } catch (e: Exception) {
                 OmnixLogger.e("PageEditorViewModel", "Error updating page set: ${e.message}", e)
@@ -691,45 +791,118 @@ class PageEditorViewModel(
 
             recomputeRenderedMarkup(ps, curPage, elems, tplContent)
 
-            // Set default dataset for Add Item dialog
-            val p = pages.find { it.id == action.pageId }
-            val datasetId = p?.datasetId
-            if (datasetId != null) {
-                val allDatasets = pageSetRepository.getAllSavedDatasets().first()
-                val ds = allDatasets.find { it.id == datasetId }
-                if (ds != null) {
-                    val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
-                    val dsModel =
-                        if (catId != null && savedDatasetsRepository != null) {
-                            savedDatasetsRepository.getSavedDatasets(
-                                catId,
-                                listOf("CATALOG"),
-                            ).first().find { it.id == datasetId }
-                        } else {
-                            null
-                        }
-                    if (dsModel != null) {
-                        processIntent(Action.SetPickerDatasetIntent(dsModel))
-                    } else {
-                        val fallback =
-                            org.edranor.omnix.feature.catalog.domain.SavedDatasetModel(
-                                id = ds.id,
-                                categoryId = ds.categoryId,
-                                name = ds.name,
-                                queryString = ds.queryString,
-                                sortQuery = ds.sortQuery,
-                                target = ds.target,
-                                createdAt = ds.createdAt,
-                            )
-                        processIntent(Action.SetPickerDatasetIntent(fallback))
-                    }
-                } else {
-                    processIntent(Action.SetPickerDatasetIntent(null))
-                }
-            } else {
-                processIntent(Action.SetPickerDatasetIntent(null))
-            }
+            applyPickerDefaultsForPage(curPage, ps)
         }
+    }
+
+    private suspend fun resolveDatasetModel(datasetId: String): SavedDatasetModel? {
+        val allDatasets = pageSetRepository.getAllSavedDatasets().firstOrNull() ?: emptyList()
+        val ds = allDatasets.find { it.id == datasetId }
+        val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
+        if (catId != null && savedDatasetsRepository != null) {
+            val fromCat =
+                savedDatasetsRepository.getSavedDatasets(
+                    catId,
+                    listOf("CATALOG"),
+                ).firstOrNull()?.find { it.id == datasetId }
+            if (fromCat != null) return fromCat
+        }
+        return ds?.let {
+            SavedDatasetModel(
+                id = it.id,
+                categoryId = it.categoryId,
+                name = it.name,
+                queryString = it.queryString,
+                sortQuery = it.sortQuery,
+                target = it.target,
+                createdAt = it.createdAt,
+            )
+        }
+    }
+
+    private suspend fun resolveSetToken(setId: String): String {
+        val targetSet =
+            collectibleSetRepository?.getSetById(setId)?.firstOrNull()
+                ?: _state.value.collectibleSets.find { it.id == setId }
+        return if (targetSet != null) "set:\"${targetSet.name}\"" else "set_id:\"$setId\""
+    }
+
+    private suspend fun resolvePageSetScopeQuery(pageSet: PageSetModel?): String {
+        val countryId = pageSet?.countryId
+        val sectionId = pageSet?.sectionId
+        val themeId = pageSet?.themeId
+        if (countryId.isNullOrBlank() && sectionId.isNullOrBlank() && themeId.isNullOrBlank()) return ""
+
+        val tokens = mutableListOf<String>()
+        if (!countryId.isNullOrBlank()) {
+            val country =
+                _state.value.pickerCountries.find { it.id == countryId }
+                    ?: countriesRepository?.getAllCountries(limit = 1000, offset = 0)
+                        ?.firstOrNull()?.find { it.id == countryId }
+            tokens.add(if (country != null) "country:\"${country.name}\"" else "country_id:\"$countryId\"")
+        }
+        if (!sectionId.isNullOrBlank()) {
+            val section =
+                _state.value.pickerCatalogSections.find { it.id == sectionId }
+                    ?: catalogSectionRepository?.getAllSections()
+                        ?.firstOrNull()?.find { it.id == sectionId }
+            tokens.add(if (section != null) "section:\"${section.name}\"" else "section_id:\"$sectionId\"")
+        }
+        if (!themeId.isNullOrBlank()) {
+            tokens.add("theme_id:\"$themeId\"")
+        }
+        return tokens.joinToString(" AND ")
+    }
+
+    private suspend fun applyPickerDefaultsForPage(
+        page: PageModel?,
+        pageSet: PageSetModel?,
+    ) {
+        val datasetId = page?.datasetId
+        val setId = page?.setId
+
+        val dsModel = datasetId?.let { resolveDatasetModel(it) }
+        if (dsModel != null) {
+            val setToken = setId?.let { resolveSetToken(it) }
+            val query =
+                when {
+                    setToken == null -> dsModel.queryString
+                    dsModel.queryString.isBlank() -> setToken
+                    else -> "${dsModel.queryString} AND $setToken"
+                }
+            _state.update {
+                it.copy(
+                    pickerDataset = dsModel,
+                    pickerSearchQuery = query,
+                    pickerSortQuery = dsModel.sortQuery ?: "",
+                )
+            }
+            executePickerSearch(query, dsModel.sortQuery ?: "")
+            return
+        }
+
+        if (setId != null) {
+            val setToken = resolveSetToken(setId)
+            _state.update {
+                it.copy(
+                    pickerDataset = null,
+                    pickerSearchQuery = setToken,
+                    pickerSortQuery = "",
+                )
+            }
+            executePickerSearch(setToken, "")
+            return
+        }
+
+        val scopeQuery = resolvePageSetScopeQuery(pageSet)
+        _state.update {
+            it.copy(
+                pickerDataset = null,
+                pickerSearchQuery = scopeQuery,
+                pickerSortQuery = "",
+            )
+        }
+        executePickerSearch(scopeQuery, "")
     }
 
     private fun handleAddElement(action: Action.AddElement) {
@@ -960,6 +1133,16 @@ class PageEditorViewModel(
             is Action.SetShowSpecimenPhotos -> state.copy(showSpecimenPhotos = action.show)
             is Action.ToggleShowLayoutIndicators -> state.copy(showLayoutIndicators = !state.showLayoutIndicators)
             is Action.SetShowLayoutIndicators -> state.copy(showLayoutIndicators = action.enabled)
+            is Action.SetPickerCountries -> state.copy(pickerCountries = action.countries, pickerCountryGroups = action.countryGroups)
+            is Action.SetPickerSections -> state.copy(pickerCatalogSections = action.sections)
+            is Action.SetPickerThemes -> state.copy(pickerThemes = action.themes)
+            is Action.SetPickerItemCounts ->
+                state.copy(
+                    pickerItemCountsByCountry = action.byCountry,
+                    pickerItemCountsBySection = action.bySection,
+                    pickerItemCountsByCountryAndSection = action.byCountryAndSection,
+                    pickerTotalItemsCount = action.totalCount,
+                )
             is Action.SetElementsDrawerExpanded -> state.copy(showElementsDrawer = action.expanded)
             is Action.ToggleElementsDrawer -> state.copy(showElementsDrawer = !state.showElementsDrawer)
             else -> state
@@ -976,3 +1159,10 @@ class PageEditorViewModel(
         private const val SETTING_KEY_ELEMENTS_DRAWER_EXPANDED = "page_editor_elements_drawer_expanded"
     }
 }
+
+private data class PickerItemCountsData(
+    val byCountry: Map<String?, Long>,
+    val bySection: Map<String, Long>,
+    val byCountryAndSection: Map<Pair<String?, String>, Long>,
+    val totalCount: Long,
+)

@@ -25,7 +25,7 @@ class ReferenceDataTableTest {
     @Test
     fun testAllTablesHaveUniqueNonBlankTitles() {
         val titles = ReferenceDataTable.entries.map { it.title }
-        assertEquals(11, titles.size)
+        assertEquals(12, titles.size)
         assertEquals(titles.size, titles.distinct().size)
         assertTrue(titles.all { it.isNotBlank() })
     }
@@ -33,7 +33,7 @@ class ReferenceDataTableTest {
     @Test
     fun testSortedTablesIsSortedAlphabeticallyByTitle() {
         val sorted = ReferenceDataTable.sortedTables
-        assertEquals(11, sorted.size)
+        assertEquals(12, sorted.size)
         val titles = sorted.map { it.title }
         assertEquals(titles.sorted(), titles)
     }

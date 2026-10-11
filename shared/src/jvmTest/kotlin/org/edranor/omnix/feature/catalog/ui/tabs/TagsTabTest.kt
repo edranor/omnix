@@ -46,6 +46,7 @@ class TagsTabTest {
                 allTags = listOf("Flora", "Animals", "History", "Space", "Sports"),
                 onToggleTag = { _, _ -> toggleTagCalled = true },
                 tagsFieldName = "Themes",
+                showUnassigned = false,
             )
         }
 
@@ -58,10 +59,40 @@ class TagsTabTest {
         composeTestRule.onNodeWithText("Flora").performClick()
         assertFalse(toggleTagCalled, "Clicking an assigned tag in read-only item view must not trigger tag mutation")
 
-        // Unassigned tags must not be shown in read-only view
+        // Unassigned tags must not be shown when showUnassigned = false
         composeTestRule.onNodeWithText("UNASSIGNED TAGS").assertDoesNotExist()
         composeTestRule.onNodeWithText("Space").assertDoesNotExist()
         composeTestRule.onNodeWithText("Sports").assertDoesNotExist()
+    }
+
+    @Test
+    fun testTagsTab_displaysUnassignedTags() {
+        var addedTag: String? = null
+        val item =
+            ReferenceItemModel(
+                id = "item-1",
+                title = "Test Stamp",
+                details = mapOf("Themes" to "Flora, Animals, History"),
+            )
+
+        composeTestRule.setContent {
+            TagsTab(
+                item = item,
+                allTags = listOf("Flora", "Animals", "History", "Space", "Sports"),
+                onToggleTag = { tag, assign -> if (assign) addedTag = tag },
+                tagsFieldName = "Themes",
+                showUnassigned = true,
+            )
+        }
+
+        // Unassigned tags should be visible
+        composeTestRule.onNodeWithText("UNASSIGNED TAGS").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Space").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sports").assertIsDisplayed()
+
+        // Clicking an unassigned tag should trigger onToggleTag
+        composeTestRule.onNodeWithText("Space").performClick()
+        kotlin.test.assertEquals("Space", addedTag)
     }
 
     @Test
@@ -93,12 +124,53 @@ class TagsTabTest {
         composeTestRule.setContent {
             TagsTab(
                 item = item,
-                allTags = listOf("Architecture"),
+                allTags = emptyList(),
                 tagsFieldName = "Themes",
             )
         }
 
         composeTestRule.onNodeWithText("No tags available").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Architecture").assertDoesNotExist()
+    }
+
+    @Test
+    fun testTagsTab_resolvesTagsWhenItemHasTagsAndFieldNameIsThemesWithoutExplicitAlias() {
+        val item =
+            ReferenceItemModel(
+                id = "item-transformed",
+                title = "Transformed Item",
+                details = mapOf("Tags" to "Space, Astronomy"),
+            )
+
+        composeTestRule.setContent {
+            TagsTab(
+                item = item,
+                allTags = listOf("Space", "Astronomy"),
+                tagsFieldName = "Themes",
+            )
+        }
+
+        composeTestRule.onNodeWithText("Space").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Astronomy").assertIsDisplayed()
+    }
+
+    @Test
+    fun testTagsTab_resolvesThemesWhenItemHasThemesAndFieldNameIsTagsWithoutExplicitAlias() {
+        val item =
+            ReferenceItemModel(
+                id = "item-legacy",
+                title = "Legacy Item",
+                details = mapOf("Themes" to "Aviation, Aircraft"),
+            )
+
+        composeTestRule.setContent {
+            TagsTab(
+                item = item,
+                allTags = listOf("Aviation", "Aircraft"),
+                tagsFieldName = "Tags",
+            )
+        }
+
+        composeTestRule.onNodeWithText("Aviation").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Aircraft").assertIsDisplayed()
     }
 }

@@ -496,6 +496,29 @@
     "snippet": "{{ item.title }}"
   },
   {
+    "external_name": "tags",
+    "internal_name": "tags",
+    "display_label": "Tags",
+    "canonical_field": "tags",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Item",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "COALESCE(json_extract(details, '$.Tags'), json_extract(details, '$.Themes'))",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "tag",
+      "tags",
+      "item.tag",
+      "item.tags"
+    ],
+    "user_facing": true,
+    "in_reports": true,
+    "description": "Thematic tags or keywords assigned to the collectible item",
+    "example": "Flora, Flowers, Orchids",
+    "snippet": "{{ item.tags }}"
+  },
+  {
     "external_name": "sold_date",
     "internal_name": "soldDate",
     "display_label": "Sold Date",

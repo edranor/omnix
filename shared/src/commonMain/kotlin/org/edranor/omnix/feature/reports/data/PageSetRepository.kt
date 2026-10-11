@@ -60,6 +60,8 @@ open class PageSetRepository(
             queries.insertPageSet(
                 id = entity.id,
                 name = entity.name,
+                country_id = entity.country_id,
+                section_id = entity.section_id,
                 template_filename = entity.template_filename,
                 page_width = entity.page_width,
                 page_height = entity.page_height,
@@ -77,6 +79,7 @@ open class PageSetRepository(
                 header_font = entity.header_font,
                 header_font_size = entity.header_font_size,
                 mount_color = entity.mount_color,
+                theme_id = entity.theme_id,
             )
         }
     }
@@ -87,6 +90,8 @@ open class PageSetRepository(
             queries.updatePageSet(
                 id = entity.id,
                 name = entity.name,
+                country_id = entity.country_id,
+                section_id = entity.section_id,
                 template_filename = entity.template_filename,
                 page_width = entity.page_width,
                 page_height = entity.page_height,
@@ -104,6 +109,7 @@ open class PageSetRepository(
                 header_font = entity.header_font,
                 header_font_size = entity.header_font_size,
                 mount_color = entity.mount_color,
+                theme_id = entity.theme_id,
             )
         }
     }

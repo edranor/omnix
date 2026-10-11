@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -599,5 +600,53 @@ class EditPageAttributesDialogTest {
         assertNotNull(savedPage)
         assertEquals(null, savedPage.colSpacing)
         assertEquals(null, savedPage.rowSpacing)
+    }
+
+    @Test
+    fun testEditPageAttributesDialog_selectSourceSet_filtersByScopeAndDefaultsPageName() {
+        val setUk =
+            CollectibleSetModel(
+                id = "set_uk",
+                categoryId = "cat_1",
+                countryId = "c_uk",
+                name = "1840 Penny Black Issue",
+            )
+        val setFr =
+            CollectibleSetModel(
+                id = "set_fr",
+                categoryId = "cat_1",
+                countryId = "c_fr",
+                name = "1849 Ceres Issue",
+            )
+        var savedPage: PageModel? = null
+
+        composeTestRule.setContent {
+            EditPageAttributesDialog(
+                page = samplePage.copy(name = null),
+                pageSet = samplePageSet.copy(countryId = "c_uk"),
+                collectibleSets = listOf(setUk, setFr),
+                onSave = { savedPage = it },
+                onDismiss = {},
+            )
+        }
+
+        // Open Source Set dropdown (currently showing "None")
+        composeTestRule.onAllNodesWithText("None")[0].performClick()
+        composeTestRule.waitForIdle()
+
+        // Scoped to c_uk, so setUk is visible and selectable
+        composeTestRule.onNodeWithText("1840 Penny Black Issue").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        // Page name should have auto-populated to set name (appears in both Page Name and Source Set)
+        composeTestRule.onAllNodesWithText("1840 Penny Black Issue").assertCountEquals(2)
+
+        // Save
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedPage)
+        assertEquals("set_uk", savedPage.setId)
+        assertEquals("1840 Penny Black Issue", savedPage.name)
     }
 }

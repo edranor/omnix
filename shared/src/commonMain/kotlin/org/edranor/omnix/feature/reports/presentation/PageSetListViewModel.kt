@@ -29,6 +29,14 @@ import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.ThemeModel
+import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ThemeRepository
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageSetExportBundle
 import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
@@ -48,6 +56,10 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @property templates Available template filenames.
  * @property datasets Saved query datasets.
  * @property customFonts User-configured AlbumEasy TrueType custom fonts.
+ * @property countries Available country options for scoping.
+ * @property catalogSections Available catalog section options for scoping.
+ * @property collectibleSets Available collectible sets for page scoping.
+ * @property themes Available catalog themes for page set scoping.
  * @property message User feedback or error notification, if any.
  */
 data class PageSetListViewState(
@@ -55,6 +67,10 @@ data class PageSetListViewState(
     val templates: List<String> = emptyList(),
     val datasets: List<SavedDatasetModel> = emptyList(),
     val customFonts: List<AlbumEasyCustomFont> = emptyList(),
+    val countries: List<CountryModel> = emptyList(),
+    val catalogSections: List<CatalogSectionModel> = emptyList(),
+    val collectibleSets: List<CollectibleSetModel> = emptyList(),
+    val themes: List<ThemeModel> = emptyList(),
     val message: String? = null,
 ) {
     /** Deprecated alias for backwards compatibility. */
@@ -70,12 +86,20 @@ typealias AlbumListViewState = PageSetListViewState
  * @param settingsRepository Repository for global application settings.
  * @param pageSetExporter Exporter for generating portable page set layouts and bundles.
  * @param pageSetImporter Importer for ingesting portable page set layouts and bundles.
+ * @param countriesRepository Optional repository for loading country scoping options.
+ * @param catalogSectionRepository Optional repository for loading catalog section scoping options.
+ * @param collectibleSetRepository Optional repository for loading collectible sets for page scoping.
+ * @param themeRepository Optional repository for loading themes for page set scoping.
  */
 class PageSetListViewModel(
     private val pageSetRepository: PageSetRepository,
     private val settingsRepository: SettingsRepository,
     private val pageSetExporter: PageSetExporter? = null,
     private val pageSetImporter: PageSetImporter? = null,
+    private val countriesRepository: CountriesRepository? = null,
+    private val catalogSectionRepository: CatalogSectionRepository? = null,
+    private val collectibleSetRepository: CollectibleSetRepository? = null,
+    private val themeRepository: ThemeRepository? = null,
 ) : ViewModel() {
     private val externalToolsLauncher = ExternalToolsLauncher()
 
@@ -120,7 +144,7 @@ class PageSetListViewModel(
         /** Clears the feedback message. */
         object ClearMessage : Action
 
-        /** Creates a new page set with the given name, template, title, dimensions, and margins. */
+        /** Creates a new page set with the given name, template, title, dimensions, margins, and scoping. */
         data class CreatePageSet(
             val name: String,
             val templateFilename: String?,
@@ -138,6 +162,9 @@ class PageSetListViewModel(
             val headerFont: String? = "TB",
             val headerFontSize: Double? = 24.0,
             val mountColor: String? = "Black",
+            val countryId: String? = null,
+            val sectionId: String? = null,
+            val themeId: String? = null,
         ) : Action
 
         /** Deletes a page set by its identifier. */
@@ -160,6 +187,26 @@ class PageSetListViewModel(
         viewModelScope.launch {
             settingsRepository.albumEasyCustomFonts.collect { fonts ->
                 _state.update { it.copy(customFonts = fonts) }
+            }
+        }
+        viewModelScope.launch {
+            countriesRepository?.getAllCountries(limit = 1000, offset = 0)?.collect { countryList ->
+                _state.update { it.copy(countries = countryList) }
+            }
+        }
+        viewModelScope.launch {
+            catalogSectionRepository?.getAllSections()?.collect { sectionList ->
+                _state.update { it.copy(catalogSections = sectionList) }
+            }
+        }
+        viewModelScope.launch {
+            collectibleSetRepository?.getAllSets()?.collect { setList ->
+                _state.update { it.copy(collectibleSets = setList) }
+            }
+        }
+        viewModelScope.launch {
+            themeRepository?.getAllThemesFlow()?.collect { themeList ->
+                _state.update { it.copy(themes = themeList) }
             }
         }
     }
@@ -193,6 +240,9 @@ class PageSetListViewModel(
                     headerFont = action.headerFont,
                     headerFontSize = action.headerFontSize,
                     mountColor = action.mountColor,
+                    countryId = action.countryId,
+                    sectionId = action.sectionId,
+                    themeId = action.themeId,
                 )
             is Action.DeletePageSet -> handleDeletePageSet(action.id)
             is Action.DeleteAlbum -> handleDeletePageSet(action.id)
@@ -275,6 +325,9 @@ class PageSetListViewModel(
         headerFont: String? = "TB",
         headerFontSize: Double? = 24.0,
         mountColor: String? = "Black",
+        countryId: String? = null,
+        sectionId: String? = null,
+        themeId: String? = null,
     ) {
         viewModelScope.launch {
             try {
@@ -283,6 +336,9 @@ class PageSetListViewModel(
                     PageSetModel(
                         id = "pageset_" + generateUuidString(),
                         name = name,
+                        countryId = countryId,
+                        sectionId = sectionId,
+                        themeId = themeId,
                         templateFilename = templateFilename,
                         pageWidth = pageWidth ?: PageSizePreset.US_LETTER.widthMm,
                         pageHeight = pageHeight ?: PageSizePreset.US_LETTER.heightMm,

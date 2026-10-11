@@ -1,0 +1,13 @@
+[
+  {
+    "id": "default_themes_to_tags",
+    "targetField": "Tags",
+    "expression": "${Themes}",
+    "requiredFields": [
+      "Themes"
+    ],
+    "sourceId": null,
+    "categoryName": null,
+    "removeSourceFields": true
+  }
+]

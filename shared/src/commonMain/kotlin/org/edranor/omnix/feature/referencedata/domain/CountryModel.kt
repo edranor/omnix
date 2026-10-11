@@ -36,6 +36,9 @@ data class CountryModel(
 ) {
     val effectiveDisplayName: String
         get() = displayName?.takeIf { it.isNotBlank() } ?: name
+
+    val shortName: String?
+        get() = displayName?.takeIf { it.isNotBlank() }
 }
 
 /**

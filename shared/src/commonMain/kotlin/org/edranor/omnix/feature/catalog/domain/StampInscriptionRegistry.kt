@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.catalog.domain
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.Res
@@ -40,7 +41,35 @@ data class StampInscriptionEntry(
  */
 object StampInscriptionRegistry {
     private val json = Json { ignoreUnknownKeys = true }
-    private var lookupMap: Map<String, String> = defaultInscriptions()
+    private var customMap: Map<String, String>? = null
+
+    private val lookupMap: Map<String, String> by lazy {
+        loadFromResourcesSync() ?: defaultInscriptions()
+    }
+
+    private fun loadFromResourcesSync(): Map<String, String>? {
+        return try {
+            val raw =
+                runBlocking {
+                    Res.readBytes("files/reference_data/stamp_inscriptions.json").decodeToString()
+                }
+            parseInscriptions(raw)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun parseInscriptions(raw: String): Map<String, String> {
+        val entries = json.decodeFromString<List<StampInscriptionEntry>>(raw)
+        val map = mutableMapOf<String, String>()
+        for (entry in entries) {
+            map[entry.inscription.uppercase()] = entry.country
+            for (alias in entry.aliases) {
+                map[alias.uppercase()] = entry.country
+            }
+        }
+        return map
+    }
 
     /**
      * Loads inscriptions from composeResources JSON file asynchronously.
@@ -48,26 +77,21 @@ object StampInscriptionRegistry {
     suspend fun loadFromResources(): Map<String, String> {
         return try {
             val raw = Res.readBytes("files/reference_data/stamp_inscriptions.json").decodeToString()
-            val entries = json.decodeFromString<List<StampInscriptionEntry>>(raw)
-            val map = mutableMapOf<String, String>()
-            for (entry in entries) {
-                map[entry.inscription.uppercase()] = entry.country
-                for (alias in entry.aliases) {
-                    map[alias.uppercase()] = entry.country
-                }
-            }
-            lookupMap = map
+            val map = parseInscriptions(raw)
+            customMap = map
             map
         } catch (_: Exception) {
-            lookupMap
+            getActiveMap()
         }
     }
+
+    private fun getActiveMap(): Map<String, String> = customMap ?: lookupMap
 
     /**
      * Looks up the standard catalog country name for a given word or inscription token.
      */
     fun lookupCountry(token: String): String? {
-        return lookupMap[token.uppercase()]
+        return getActiveMap()[token.uppercase()]
     }
 
     private fun defaultInscriptions(): Map<String, String> =

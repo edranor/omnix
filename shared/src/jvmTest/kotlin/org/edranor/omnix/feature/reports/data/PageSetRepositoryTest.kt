@@ -72,6 +72,8 @@ class PageSetRepositoryTest {
                     header = "My Custom Album Header",
                     headerFont = "HB",
                     headerFontSize = 28.0,
+                    countryId = "cnt_uk",
+                    sectionId = "sec_commem",
                 )
 
             repository.insertPageSet(pageSet)
@@ -82,6 +84,8 @@ class PageSetRepositoryTest {
             val retrievedPageSet = repository.getPageSetById("pageset_1")
             assertNotNull(retrievedPageSet)
             assertEquals("Test Page Set", retrievedPageSet.name)
+            assertEquals("cnt_uk", retrievedPageSet.countryId)
+            assertEquals("sec_commem", retrievedPageSet.sectionId)
             assertEquals(215.9, retrievedPageSet.pageWidth)
             assertEquals("My Custom Album Header", retrievedPageSet.header)
             assertEquals("HB", retrievedPageSet.headerFont)
@@ -93,6 +97,8 @@ class PageSetRepositoryTest {
                     header = "Updated Header",
                     headerFont = "TR",
                     headerFontSize = 18.0,
+                    countryId = "cnt_ca",
+                    sectionId = "sec_airmail",
                 )
             repository.updatePageSet(updated)
 
@@ -101,15 +107,21 @@ class PageSetRepositoryTest {
             assertEquals("Updated Header", reloaded.header)
             assertEquals("TR", reloaded.headerFont)
             assertEquals(18.0, reloaded.headerFontSize)
+            assertEquals("cnt_ca", reloaded.countryId)
+            assertEquals("sec_airmail", reloaded.sectionId)
 
-            // Test clearing header via copy(header = null)
-            val cleared = updated.copy(header = null)
+            // Test clearing header, country, and section via copy
+            val cleared = updated.copy(header = null, countryId = null, sectionId = null)
             assertNull(cleared.header)
+            assertNull(cleared.countryId)
+            assertNull(cleared.sectionId)
             repository.updatePageSet(cleared)
 
             val reloadedCleared = repository.getPageSetById("pageset_1")
             assertNotNull(reloadedCleared)
             assertNull(reloadedCleared.header)
+            assertNull(reloadedCleared.countryId)
+            assertNull(reloadedCleared.sectionId)
         }
 
     @Test

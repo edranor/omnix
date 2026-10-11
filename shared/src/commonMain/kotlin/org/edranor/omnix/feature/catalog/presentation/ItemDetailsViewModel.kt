@@ -131,6 +131,7 @@ class ItemDetailsViewModel(
     currenciesRepository: CurrenciesRepository? = null,
     itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = null,
     catalogSectionRepository: CatalogSectionRepository? = null,
+    themeRepository: org.edranor.omnix.feature.catalog.domain.repository.ThemeRepository? = null,
     private val appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
     private val activeItemTracker: ActiveItemTracker? = null,
 ) : ViewModel() {
@@ -143,6 +144,7 @@ class ItemDetailsViewModel(
     private val currenciesRepository: CurrenciesRepository? = currenciesRepository
     private val itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = itemNotesRepository
     private val catalogSectionRepository: CatalogSectionRepository? = catalogSectionRepository
+    private val themeRepository: org.edranor.omnix.feature.catalog.domain.repository.ThemeRepository? = themeRepository
     private val variantsUseCase: LoadItemVariantsUseCase? =
         variantsUseCase ?: variantsRepository?.let { LoadItemVariantsUseCase(it) }
 
@@ -153,6 +155,12 @@ class ItemDetailsViewModel(
         data class LoadItem(val id: String) : Intent
 
         data class ExecuteTool(val tool: CustomTool) : Intent
+
+        /** Removes the reference item from the specified theme. */
+        data class RemoveTheme(val themeId: String) : Intent
+
+        /** Creates or assigns the reference item to a theme by name with optional parent. */
+        data class AddTheme(val name: String, val parentThemeId: String? = null) : Intent
 
         data class InitNavigation(
             val query: String,
@@ -341,6 +349,8 @@ class ItemDetailsViewModel(
             is Intent.SetAiIdentification -> dispatch(Action.SetAiIdentification(intent.data, intent.queryImageBase64))
             is Intent.SaveNote -> saveNote(intent.note)
             is Intent.DeleteNote -> deleteNote(intent.noteId)
+            is Intent.RemoveTheme -> removeThemeFromItem(intent.themeId)
+            is Intent.AddTheme -> addThemeToItem(intent.name, intent.parentThemeId)
         }
     }
 
@@ -644,7 +654,60 @@ class ItemDetailsViewModel(
                         }
                     }
                 }
+                if (themeRepository != null) {
+                    launch {
+                        themeRepository.getThemesForReferenceItemFlow(id).collect { themes ->
+                            if (activeItemId == id) {
+                                _state.update { it.copy(themes = themes) }
+                            }
+                        }
+                    }
+                    launch {
+                        themeRepository.getAllThemesFlow().collect { allThemes ->
+                            _state.update { it.copy(allThemes = allThemes) }
+                        }
+                    }
+                }
             }
+    }
+
+    /** Removes the reference item from a theme. */
+    fun removeThemeFromItem(themeId: String) {
+        val currentId = activeItemId ?: _state.value.item?.id ?: return
+        viewModelScope.launch {
+            themeRepository?.removeItemFromTheme(themeId, currentId)
+            appEventBus.notifyReferenceItemUpdated(currentId)
+        }
+    }
+
+    /** Adds the reference item to an existing or new theme. */
+    fun addThemeToItem(
+        themeName: String,
+        parentThemeId: String? = null,
+    ) {
+        val currentId = activeItemId ?: _state.value.item?.id ?: return
+        val name = themeName.trim()
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val all = themeRepository?.getAllThemes() ?: emptyList()
+            val existing = all.find { it.name.equals(name, ignoreCase = true) }
+            val themeId =
+                if (existing != null) {
+                    existing.id
+                } else {
+                    val newId = org.edranor.omnix.core.utils.generateUuidString()
+                    themeRepository?.insertTheme(
+                        org.edranor.omnix.feature.catalog.domain.ThemeModel(
+                            id = newId,
+                            name = name,
+                            parentThemeId = parentThemeId,
+                        ),
+                    )
+                    newId
+                }
+            themeRepository?.addItemsToTheme(themeId, listOf(currentId))
+            appEventBus.notifyReferenceItemUpdated(currentId)
+        }
     }
 
     private fun CoroutineScope.loadVariants(item: ReferenceItemModel?) {

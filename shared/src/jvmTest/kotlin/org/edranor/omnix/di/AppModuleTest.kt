@@ -135,6 +135,12 @@ class AppModuleTest {
         val sectionsVm = koin.get<org.edranor.omnix.feature.referencedata.presentation.SectionsViewModel>()
         assertNotNull(sectionsVm)
 
+        val themesVm = koin.get<org.edranor.omnix.feature.referencedata.presentation.ThemesViewModel>()
+        assertNotNull(themesVm)
+
+        val pageSetListVm = koin.get<org.edranor.omnix.feature.reports.presentation.PageSetListViewModel>()
+        assertNotNull(pageSetListVm)
+
         val reportsRepo = koin.get<org.edranor.omnix.feature.reports.data.ReportsRepository>()
         assertNotNull(reportsRepo)
 
@@ -156,6 +162,8 @@ class AppModuleTest {
                 setsVm,
                 addToSetVm,
                 sectionsVm,
+                themesVm,
+                pageSetListVm,
             )
         runBlocking {
             vms.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }

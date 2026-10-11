@@ -168,4 +168,34 @@ class PageSetListViewModelTest {
             assertTrue(templates.isNotEmpty())
             assertTrue(templates.contains("default.jinja"))
         }
+
+    @Test
+    fun testThemesLoadedIntoStateWhenThemeRepositoryProvided() =
+        runTest {
+            val themeRepository =
+                org.edranor.omnix.feature.catalog.data.ThemeRepositoryImpl(
+                    database,
+                    UnconfinedTestDispatcher(testDispatcher.scheduler),
+                )
+            themeRepository.insertTheme(
+                org.edranor.omnix.feature.catalog.domain.ThemeModel(
+                    id = "thm-1",
+                    name = "Space Exploration",
+                    parentThemeId = null,
+                    description = "Space stamps",
+                ),
+            )
+            val settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+            val vmWithThemes =
+                PageSetListViewModel(
+                    pageSetRepository = repository,
+                    settingsRepository = settingsRepository,
+                    themeRepository = themeRepository,
+                )
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val themes = vmWithThemes.state.first().themes
+            assertEquals(1, themes.size)
+            assertEquals("Space Exploration", themes[0].name)
+        }
 }

@@ -33,6 +33,9 @@ class ReportsMapperTest {
             Page_set(
                 id = "ps_1",
                 name = "British Empire Classics",
+                country_id = "country_gb",
+                section_id = "sec_stamps",
+                theme_id = "theme_aviation",
                 template_filename = "standard.html",
                 page_width = 210.0,
                 page_height = 297.0,
@@ -56,6 +59,9 @@ class ReportsMapperTest {
         val domainModel = pageSetEntity.toDomainModel()
         assertEquals("ps_1", domainModel.id)
         assertEquals("British Empire Classics", domainModel.name)
+        assertEquals("country_gb", domainModel.countryId)
+        assertEquals("sec_stamps", domainModel.sectionId)
+        assertEquals("theme_aviation", domainModel.themeId)
         assertEquals("British Empire Header", domainModel.header)
         assertEquals("TB", domainModel.headerFont)
         assertEquals(24.0, domainModel.headerFontSize)
@@ -77,6 +83,9 @@ class ReportsMapperTest {
         val entityBack = domainModel.toEntity()
         assertEquals(pageSetEntity.id, entityBack.id)
         assertEquals(pageSetEntity.name, entityBack.name)
+        assertEquals(pageSetEntity.country_id, entityBack.country_id)
+        assertEquals(pageSetEntity.section_id, entityBack.section_id)
+        assertEquals(pageSetEntity.theme_id, entityBack.theme_id)
         assertEquals(pageSetEntity.header_, entityBack.header_)
         assertEquals(pageSetEntity.header_font, entityBack.header_font)
         assertEquals(pageSetEntity.header_font_size, entityBack.header_font_size)

@@ -257,11 +257,11 @@ class ItemDetailsViewModelTest {
 
             var updatedItem =
                 viewModel.state.first {
-                    val tags = it.item?.details?.get("Themes") ?: ""
+                    val tags = it.item?.details?.get("Tags") ?: it.item?.details?.get("Themes") ?: ""
                     tags.contains("tag2")
                 }.item
             assertNotNull(updatedItem)
-            var tagsStr = updatedItem.details["Themes"] ?: ""
+            var tagsStr = updatedItem.details["Tags"] ?: updatedItem.details["Themes"] ?: ""
             assertTrue(tagsStr.contains("tag2"))
 
             viewModel.processIntent(ItemDetailsViewModel.Intent.ToggleTag("tag2", false))
@@ -269,11 +269,11 @@ class ItemDetailsViewModelTest {
 
             updatedItem =
                 viewModel.state.first {
-                    val tags = it.item?.details?.get("Themes") ?: ""
+                    val tags = it.item?.details?.get("Tags") ?: it.item?.details?.get("Themes") ?: ""
                     !tags.contains("tag2")
                 }.item
             assertNotNull(updatedItem)
-            tagsStr = updatedItem.details["Themes"] ?: ""
+            tagsStr = updatedItem.details["Tags"] ?: updatedItem.details["Themes"] ?: ""
             assertFalse(tagsStr.contains("tag2"))
         }
 

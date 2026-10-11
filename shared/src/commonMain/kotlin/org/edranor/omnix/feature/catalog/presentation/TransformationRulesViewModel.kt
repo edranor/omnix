@@ -60,6 +60,8 @@ sealed interface TransformationRulesIntent {
         val requiredFields: String,
         val sourceId: String?,
         val categoryName: String?,
+        val removeSourceFields: Boolean = false,
+        val applyNow: Boolean = true,
     ) : TransformationRulesIntent
 
     /** Updates an existing transformation rule. */
@@ -70,6 +72,8 @@ sealed interface TransformationRulesIntent {
         val requiredFields: String,
         val sourceId: String?,
         val categoryName: String?,
+        val removeSourceFields: Boolean = false,
+        val applyNow: Boolean = true,
     ) : TransformationRulesIntent
 
     /** Deletes a transformation rule by its unique ID. */
@@ -150,6 +154,8 @@ class TransformationRulesViewModel(
                     intent.requiredFields,
                     intent.sourceId,
                     intent.categoryName,
+                    intent.removeSourceFields,
+                    intent.applyNow,
                 )
             is TransformationRulesIntent.UpdateRule ->
                 updateRule(
@@ -159,6 +165,8 @@ class TransformationRulesViewModel(
                     intent.requiredFields,
                     intent.sourceId,
                     intent.categoryName,
+                    intent.removeSourceFields,
+                    intent.applyNow,
                 )
             is TransformationRulesIntent.DeleteRule -> deleteRule(intent.id)
             is TransformationRulesIntent.ReapplyRules -> reapplyRules(_state.value.rules)
@@ -183,6 +191,8 @@ class TransformationRulesViewModel(
         requiredFields: String,
         sourceId: String?,
         categoryName: String?,
+        removeSourceFields: Boolean,
+        applyNow: Boolean,
     ) {
         val reqFields =
             requiredFields.split(",")
@@ -197,11 +207,14 @@ class TransformationRulesViewModel(
                 requiredFields = reqFields,
                 sourceId = sourceId?.takeIf { it.isNotBlank() },
                 categoryName = categoryName?.takeIf { it.isNotBlank() },
+                removeSourceFields = removeSourceFields,
             )
 
         val updated = _state.value.rules + newRule
         rulesManager.saveRules(updated)
-        reapplyRules(updated)
+        if (applyNow) {
+            reapplyRules(updated)
+        }
     }
 
     private fun updateRule(
@@ -211,6 +224,8 @@ class TransformationRulesViewModel(
         requiredFields: String,
         sourceId: String?,
         categoryName: String?,
+        removeSourceFields: Boolean,
+        applyNow: Boolean,
     ) {
         val reqFields =
             requiredFields.split(",")
@@ -226,19 +241,21 @@ class TransformationRulesViewModel(
                         requiredFields = reqFields,
                         sourceId = sourceId?.takeIf { it.isNotBlank() },
                         categoryName = categoryName?.takeIf { it.isNotBlank() },
+                        removeSourceFields = removeSourceFields,
                     )
                 } else {
                     it
                 }
             }
         rulesManager.saveRules(updated)
-        reapplyRules(updated)
+        if (applyNow) {
+            reapplyRules(updated)
+        }
     }
 
     private fun deleteRule(id: String) {
         val updated = _state.value.rules.filter { it.id != id }
         rulesManager.saveRules(updated)
-        reapplyRules(updated)
     }
 
     private fun reapplyRules(rules: List<TransformationRule>) {

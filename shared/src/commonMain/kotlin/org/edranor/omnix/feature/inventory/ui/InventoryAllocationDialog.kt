@@ -283,17 +283,32 @@ fun InventoryAllocationDialog(
                         val conditionName =
                             conditions.find { it.id == selectedConditionId }?.description
                                 ?: conditions.find { it.id == selectedConditionId }?.code
+                        val centeringValue =
+                            state.value.inventorySchema
+                                .firstOrNull {
+                                    it.name.equals("Centering", ignoreCase = true) ||
+                                        it.label?.contains("Centering", ignoreCase = true) == true
+                                }?.let { field ->
+                                    dynamicValues[field.name]
+                                        ?: dynamicValues.entries.firstOrNull { it.key.equals(field.name, ignoreCase = true) }?.value
+                                } ?: dynamicValues.entries.firstOrNull { it.key.contains("Centering", ignoreCase = true) }?.value
                         val subtitleParts =
-                            listOfNotNull(
-                                statusText,
-                                conditionName,
-                                referenceItemId.takeIf { it.isNotBlank() },
+                            if (conditionName != null || !centeringValue.isNullOrBlank()) {
+                                listOfNotNull(
+                                    statusText,
+                                    conditionName,
+                                    centeringValue?.takeIf { it.isNotBlank() },
+                                )
+                            } else {
+                                emptyList()
+                            }
+                        if (subtitleParts.isNotEmpty()) {
+                            Text(
+                                text = subtitleParts.joinToString(" • "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                        Text(
-                            text = subtitleParts.joinToString(" • "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        }
                     }
 
                     TooltipIconButton(

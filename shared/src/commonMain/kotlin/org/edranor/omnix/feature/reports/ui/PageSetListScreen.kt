@@ -53,8 +53,10 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -63,6 +65,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -95,6 +98,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.ThemeModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyBuiltInFonts
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageModel
@@ -102,7 +109,9 @@ import org.edranor.omnix.feature.reports.domain.PageSetExportBundle
 import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
 import org.edranor.omnix.feature.reports.domain.PageSetImportPreview
 import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.domain.PageSetScopeMode
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
+import org.edranor.omnix.feature.reports.domain.SavedDatasetModel
 import org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel
 import org.edranor.omnix.feature.reports.presentation.PageSetListViewModel
 import org.edranor.omnix.feature.reports.ui.components.PageSetTopAppBar
@@ -123,6 +132,15 @@ private sealed interface SelectedTreeItem {
 
     /** Child page node selection. */
     data class PageItem(val pageSetId: String, val pageId: String) : SelectedTreeItem
+}
+
+/**
+ * Filter mode for browsing page sets in the master sidebar.
+ */
+enum class PageSetListFilterMode {
+    ALL,
+    GEOGRAPHIC,
+    THEMATIC,
 }
 
 /**
@@ -157,6 +175,7 @@ fun PageSetListScreen(
     }
     val expandedPageSets = remember { mutableStateMapOf<String, Boolean>() }
     var searchQuery by remember { mutableStateOf("") }
+    var filterMode by remember { mutableStateOf(PageSetListFilterMode.ALL) }
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var pageSetToDelete by remember { mutableStateOf<String?>(null) }
@@ -257,6 +276,15 @@ fun PageSetListScreen(
         CreatePageSetDialog(
             templates = templates,
             customFonts = customFonts,
+            countries = state.countries,
+            catalogSections = state.catalogSections,
+            themes = state.themes,
+            initialScopeMode =
+                if (filterMode == PageSetListFilterMode.THEMATIC) {
+                    PageSetScopeMode.THEMATIC
+                } else {
+                    PageSetScopeMode.GEOGRAPHIC
+                },
             onCreate = {
                     name,
                     templateFilename,
@@ -274,6 +302,9 @@ fun PageSetListScreen(
                     headerFont,
                     headerFontSize,
                     mountColor,
+                    countryId,
+                    sectionId,
+                    themeId,
                 ->
                 viewModel.processIntent(
                     PageSetListViewModel.Action.CreatePageSet(
@@ -293,6 +324,9 @@ fun PageSetListScreen(
                         headerFont = headerFont,
                         headerFontSize = headerFontSize,
                         mountColor = mountColor,
+                        countryId = countryId,
+                        sectionId = sectionId,
+                        themeId = themeId,
                     ),
                 )
                 showCreateDialog = false
@@ -392,11 +426,17 @@ fun PageSetListScreen(
     }
 
     val filteredPageSets =
-        remember(pageSets, searchQuery) {
+        remember(pageSets, searchQuery, filterMode) {
+            val modeFiltered =
+                when (filterMode) {
+                    PageSetListFilterMode.ALL -> pageSets
+                    PageSetListFilterMode.GEOGRAPHIC -> pageSets.filter { it.themeId == null }
+                    PageSetListFilterMode.THEMATIC -> pageSets.filter { it.themeId != null }
+                }
             if (searchQuery.isBlank()) {
-                pageSets
+                modeFiltered
             } else {
-                pageSets.filter {
+                modeFiltered.filter {
                     it.name.contains(searchQuery, ignoreCase = true) ||
                         (it.templateFilename?.contains(searchQuery, ignoreCase = true) == true) ||
                         (it.header?.contains(searchQuery, ignoreCase = true) == true)
@@ -494,6 +534,47 @@ fun PageSetListScreen(
                             text = "New Page Set",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Scope Filter Switch (All | Geographic | Thematic)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilterChip(
+                            selected = filterMode == PageSetListFilterMode.ALL,
+                            onClick = { filterMode = PageSetListFilterMode.ALL },
+                            label = { Text("All", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilterChip(
+                            selected = filterMode == PageSetListFilterMode.GEOGRAPHIC,
+                            onClick = { filterMode = PageSetListFilterMode.GEOGRAPHIC },
+                            label = { Text("Geo", style = MaterialTheme.typography.labelSmall) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Public,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            },
+                            modifier = Modifier.weight(1.1f),
+                        )
+                        FilterChip(
+                            selected = filterMode == PageSetListFilterMode.THEMATIC,
+                            onClick = { filterMode = PageSetListFilterMode.THEMATIC },
+                            label = { Text("Theme", style = MaterialTheme.typography.labelSmall) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Topic,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            },
+                            modifier = Modifier.weight(1.2f),
                         )
                     }
 
@@ -649,8 +730,14 @@ fun PageSetListScreen(
                                             )
                                         }
                                         Spacer(modifier = Modifier.width(4.dp))
+                                        val pageSetIcon =
+                                            when {
+                                                pageSet.themeId != null -> Icons.Outlined.Topic
+                                                pageSet.countryId != null -> Icons.Outlined.Public
+                                                else -> Icons.Outlined.AutoStories
+                                            }
                                         Icon(
-                                            imageVector = Icons.Outlined.AutoStories,
+                                            imageVector = pageSetIcon,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp),
                                             tint =
@@ -805,6 +892,9 @@ fun PageSetListScreen(
                                 pageSet = set,
                                 templates = templates,
                                 customFonts = customFonts,
+                                countries = state.countries,
+                                catalogSections = state.catalogSections,
+                                themes = state.themes,
                                 onSave = { updated ->
                                     viewModel.processIntent(PageSetListViewModel.Action.UpdatePageSet(updated))
                                     editorViewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePageSet(updated))
@@ -841,6 +931,8 @@ fun PageSetListScreen(
                                 parentPageSet = set,
                                 templates = templates,
                                 customFonts = customFonts,
+                                collectibleSets = state.collectibleSets,
+                                savedDatasets = state.datasets,
                                 onSave = { updatedPage ->
                                     editorViewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(updatedPage))
                                 },
@@ -1002,6 +1094,9 @@ private fun PageSetDetailEditor(
     pageSet: PageSetModel,
     templates: List<String>,
     customFonts: List<AlbumEasyCustomFont>,
+    countries: List<CountryModel> = emptyList(),
+    catalogSections: List<CatalogSectionModel> = emptyList(),
+    themes: List<ThemeModel> = emptyList(),
     onSave: (PageSetModel) -> Unit,
     onGeneratePdf: () -> Unit,
     onAddPage: () -> Unit,
@@ -1010,6 +1105,15 @@ private fun PageSetDetailEditor(
     modifier: Modifier = Modifier,
 ) {
     var name by remember(pageSet.id) { mutableStateOf(pageSet.name) }
+    var scopeMode by remember(pageSet.id) {
+        mutableStateOf(if (pageSet.themeId != null) PageSetScopeMode.THEMATIC else PageSetScopeMode.GEOGRAPHIC)
+    }
+    var selectedCountryId by remember(pageSet.id) { mutableStateOf(pageSet.countryId) }
+    var selectedSectionId by remember(pageSet.id) { mutableStateOf(pageSet.sectionId) }
+    var selectedThemeId by remember(pageSet.id) { mutableStateOf(pageSet.themeId) }
+    var countryDropdownExpanded by remember { mutableStateOf(false) }
+    var sectionDropdownExpanded by remember { mutableStateOf(false) }
+    var themeDropdownExpanded by remember { mutableStateOf(false) }
     var header by remember(pageSet.id) { mutableStateOf(pageSet.header ?: "") }
     var headerFont by remember(pageSet.id) { mutableStateOf(pageSet.headerFont ?: "TB") }
     var headerFontSize by remember(pageSet.id) { mutableStateOf((pageSet.headerFontSize ?: 24.0).toString()) }
@@ -1038,8 +1142,14 @@ private fun PageSetDetailEditor(
         allFonts.find { it.code.equals(headerFont.trim(), ignoreCase = true) }?.displayName ?: headerFont
 
     fun buildUpdatedModel(): PageSetModel {
+        val effectiveCountryId = selectedCountryId
+        val effectiveSectionId = if (scopeMode == PageSetScopeMode.GEOGRAPHIC) selectedSectionId else null
+        val effectiveThemeId = if (scopeMode == PageSetScopeMode.THEMATIC) selectedThemeId else null
         return pageSet.copy(
             name = name.ifBlank { pageSet.name },
+            countryId = effectiveCountryId,
+            sectionId = effectiveSectionId,
+            themeId = effectiveThemeId,
             header = header.ifBlank { null },
             headerFont = headerFont,
             headerFontSize = headerFontSize.toDoubleOrNull() ?: 24.0,
@@ -1159,6 +1269,163 @@ private fun PageSetDetailEditor(
                                 onValueChange = { name = it },
                                 placeholder = "e.g. British Empire",
                             )
+
+                            Text(
+                                text = "Album Scope Mode",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilterChip(
+                                    selected = scopeMode == PageSetScopeMode.GEOGRAPHIC,
+                                    onClick = { scopeMode = PageSetScopeMode.GEOGRAPHIC },
+                                    label = { Text("Geographic") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Public,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                FilterChip(
+                                    selected = scopeMode == PageSetScopeMode.THEMATIC,
+                                    onClick = { scopeMode = PageSetScopeMode.THEMATIC },
+                                    label = { Text("Thematic") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Topic,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+
+                            if (scopeMode == PageSetScopeMode.GEOGRAPHIC) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    val activeCountryName =
+                                        countries.find { it.id == selectedCountryId }?.effectiveDisplayName ?: "All Countries (None)"
+                                    DesktopDropdownField(
+                                        label = "Country Scope",
+                                        value = activeCountryName,
+                                        expanded = countryDropdownExpanded,
+                                        onExpandedChange = { countryDropdownExpanded = it },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("All Countries (None)") },
+                                            onClick = {
+                                                selectedCountryId = null
+                                                countryDropdownExpanded = false
+                                            },
+                                        )
+                                        countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
+                                            DropdownMenuItem(
+                                                text = { Text(country.effectiveDisplayName) },
+                                                onClick = {
+                                                    selectedCountryId = country.id
+                                                    countryDropdownExpanded = false
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                    val activeSectionName =
+                                        catalogSections.find { it.id == selectedSectionId }?.name ?: "All Sections (None)"
+                                    DesktopDropdownField(
+                                        label = "Catalog Section Scope",
+                                        value = activeSectionName,
+                                        expanded = sectionDropdownExpanded,
+                                        onExpandedChange = { sectionDropdownExpanded = it },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("All Sections (None)") },
+                                            onClick = {
+                                                selectedSectionId = null
+                                                sectionDropdownExpanded = false
+                                            },
+                                        )
+                                        catalogSections.forEach { section ->
+                                            DropdownMenuItem(
+                                                text = { Text(section.name) },
+                                                onClick = {
+                                                    selectedSectionId = section.id
+                                                    sectionDropdownExpanded = false
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    val activeThemeName =
+                                        themes.find { it.id == selectedThemeId }?.name ?: "All Themes (None)"
+                                    DesktopDropdownField(
+                                        label = "Theme Scope",
+                                        value = activeThemeName,
+                                        expanded = themeDropdownExpanded,
+                                        onExpandedChange = { themeDropdownExpanded = it },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("All Themes (None)") },
+                                            onClick = {
+                                                selectedThemeId = null
+                                                themeDropdownExpanded = false
+                                            },
+                                        )
+                                        themes.sortedBy { it.name.lowercase() }.forEach { theme ->
+                                            DropdownMenuItem(
+                                                text = { Text(theme.name) },
+                                                onClick = {
+                                                    selectedThemeId = theme.id
+                                                    themeDropdownExpanded = false
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                    val activeCountryName =
+                                        countries.find { it.id == selectedCountryId }?.effectiveDisplayName ?: "All Countries (None)"
+                                    DesktopDropdownField(
+                                        label = "Country Scope (Optional)",
+                                        value = activeCountryName,
+                                        expanded = countryDropdownExpanded,
+                                        onExpandedChange = { countryDropdownExpanded = it },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("All Countries (None)") },
+                                            onClick = {
+                                                selectedCountryId = null
+                                                countryDropdownExpanded = false
+                                            },
+                                        )
+                                        countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
+                                            DropdownMenuItem(
+                                                text = { Text(country.effectiveDisplayName) },
+                                                onClick = {
+                                                    selectedCountryId = country.id
+                                                    countryDropdownExpanded = false
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
 
                             DesktopFormField(
                                 label = "Header Text (Optional)",
@@ -1504,6 +1771,8 @@ private fun PageDetailEditor(
     parentPageSet: PageSetModel,
     templates: List<String>,
     customFonts: List<AlbumEasyCustomFont>,
+    collectibleSets: List<CollectibleSetModel> = emptyList(),
+    savedDatasets: List<SavedDatasetModel> = emptyList(),
     onSave: (PageModel) -> Unit,
     onAddPage: () -> Unit,
     onOpenPageDesigner: () -> Unit,
@@ -1512,6 +1781,10 @@ private fun PageDetailEditor(
 ) {
     var pageName by remember(page.id) { mutableStateOf(page.name ?: "") }
     var sequence by remember(page.id) { mutableStateOf(page.sequence.toString()) }
+    var selectedSetId by remember(page.id) { mutableStateOf(page.setId) }
+    var selectedFilterId by remember(page.id) { mutableStateOf(page.filterId) }
+    var setDropdownExpanded by remember { mutableStateOf(false) }
+    var filterDropdownExpanded by remember { mutableStateOf(false) }
     var templateFilename by remember(page.id) { mutableStateOf(page.templateFilename) }
     var rowSpacing by remember(page.id) { mutableStateOf(page.rowSpacing?.toString() ?: "") }
     var colSpacing by remember(page.id) { mutableStateOf(page.colSpacing?.toString() ?: "") }
@@ -1545,6 +1818,9 @@ private fun PageDetailEditor(
         return page.copy(
             name = pageName.ifBlank { null },
             sequence = sequence.toLongOrNull() ?: page.sequence,
+            setId = selectedSetId,
+            filterId = selectedFilterId,
+            datasetId = selectedFilterId,
             templateFilename = templateFilename,
             rowSpacing = rowSpacing.toDoubleOrNull(),
             colSpacing = colSpacing.toDoubleOrNull(),
@@ -1667,6 +1943,86 @@ private fun PageDetailEditor(
                                     onValueChange = { sequence = it },
                                     modifier = Modifier.weight(1f),
                                 )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                            ) {
+                                val candidateSets =
+                                    remember(collectibleSets, parentPageSet.countryId, parentPageSet.sectionId) {
+                                        val filtered =
+                                            collectibleSets.filter { itemSet ->
+                                                val matchesCountry =
+                                                    parentPageSet.countryId.isNullOrBlank() ||
+                                                        itemSet.countryId == parentPageSet.countryId
+                                                val matchesSection =
+                                                    parentPageSet.sectionId.isNullOrBlank() ||
+                                                        itemSet.sectionId == parentPageSet.sectionId
+                                                matchesCountry && matchesSection
+                                            }
+                                        if (filtered.isNotEmpty()) {
+                                            filtered.sortedBy { it.name.lowercase() }
+                                        } else {
+                                            collectibleSets.sortedBy { it.name.lowercase() }
+                                        }
+                                    }
+                                val activeSetName =
+                                    collectibleSets.find { it.id == selectedSetId }?.name ?: "None (Custom)"
+                                DesktopDropdownField(
+                                    label = "Source Set",
+                                    value = activeSetName,
+                                    expanded = setDropdownExpanded,
+                                    onExpandedChange = { setDropdownExpanded = it },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("None (Custom)") },
+                                        onClick = {
+                                            selectedSetId = null
+                                            setDropdownExpanded = false
+                                        },
+                                    )
+                                    candidateSets.forEach { itemSet ->
+                                        DropdownMenuItem(
+                                            text = { Text(itemSet.name) },
+                                            onClick = {
+                                                selectedSetId = itemSet.id
+                                                if (pageName.isBlank()) {
+                                                    pageName = itemSet.name
+                                                }
+                                                setDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+
+                                val activeFilterName =
+                                    savedDatasets.find { it.id == selectedFilterId }?.name ?: "None (All Items)"
+                                DesktopDropdownField(
+                                    label = "Source Filter",
+                                    value = activeFilterName,
+                                    expanded = filterDropdownExpanded,
+                                    onExpandedChange = { filterDropdownExpanded = it },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("None (All Items)") },
+                                        onClick = {
+                                            selectedFilterId = null
+                                            filterDropdownExpanded = false
+                                        },
+                                    )
+                                    savedDatasets.forEach { ds ->
+                                        DropdownMenuItem(
+                                            text = { Text(ds.name) },
+                                            onClick = {
+                                                selectedFilterId = ds.id
+                                                filterDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

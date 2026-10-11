@@ -26,15 +26,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -55,18 +51,18 @@ import kotlin.math.roundToInt
 
 /**
  * Settings tab for general application configuration including font scaling,
- * retroactive data formatting migrations, backup on exit, and external text editor path.
+ * backup on exit, and external text editor path.
  */
 @Composable
 fun SettingsGeneralTab(
     state: SettingsViewState,
-    onManageRules: () -> Unit,
     onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)?,
     onUpdateFontScale: (Float) -> Unit,
-    onReapplyFormattingRules: () -> Unit,
     onUpdateTextEditorPath: (String) -> Unit,
     onUpdateBackupOnExit: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onManageRules: () -> Unit = {},
+    onReapplyFormattingRules: () -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -192,65 +188,6 @@ fun SettingsGeneralTab(
                         checked = state.backupOnExit,
                         onCheckedChange = onUpdateBackupOnExit,
                     )
-                }
-            }
-        }
-
-        // Data Formatting Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "Data Formatting & Migrations",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = "Retroactively re-calculate computed fields (like Size) for all items in the database based on current import rules.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                if (state.isMigrating || state.migrationProgress > 0f) {
-                    LinearProgressIndicator(
-                        progress = { state.migrationProgress },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                ) {
-                    OutlinedButton(
-                        onClick = onManageRules,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(
-                            Icons.Outlined.Settings,
-                            contentDescription = "Manage Transformation Rules",
-                            modifier = Modifier.padding(end = Dimens.paddingSmall),
-                        )
-                        Text("Manage Transformation Rules")
-                    }
-
-                    OutlinedButton(
-                        onClick = onReapplyFormattingRules,
-                        enabled = !state.isMigrating,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(
-                            Icons.Outlined.Refresh,
-                            contentDescription = "Re-apply Formatting Rules",
-                            modifier = Modifier.padding(end = Dimens.paddingSmall),
-                        )
-                        Text("Re-apply Formatting Rules")
-                    }
                 }
             }
         }

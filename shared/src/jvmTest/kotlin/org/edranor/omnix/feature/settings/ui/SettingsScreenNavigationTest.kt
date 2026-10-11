@@ -51,6 +51,7 @@ class SettingsScreenNavigationTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var settingsViewModel: SettingsViewModel
     private lateinit var gradingViewModel: DefaultGradingViewModel
+    private lateinit var transformationRulesViewModel: org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
 
     @Before
     fun setup() {
@@ -68,6 +69,25 @@ class SettingsScreenNavigationTest {
         settingsViewModel = SettingsViewModel(settingsRepository, repository, rulesManager, testDispatcher)
         val gradingDefaultsManager = CategoryGradingDefaultsManager(databaseSettingsRepository)
         gradingViewModel = DefaultGradingViewModel(gradingDefaultsManager)
+
+        val transformationRulesRepository =
+            org.edranor.omnix.feature.catalog.data.TransformationRulesRepositoryImpl(database, databaseSettingsRepository, testDispatcher)
+        val categoriesRepository =
+            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                database,
+                gradingDefaultsManager,
+                null,
+                testDispatcher,
+            )
+        val dataSourcesRepository = org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database, testDispatcher)
+
+        transformationRulesViewModel =
+            org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel(
+                rulesManager = rulesManager,
+                dataSourcesRepository = dataSourcesRepository,
+                categoriesRepository = categoriesRepository,
+                transformationRulesRepository = transformationRulesRepository,
+            )
     }
 
     @After
@@ -85,6 +105,7 @@ class SettingsScreenNavigationTest {
                     onOpenDrawer = null,
                     backLabel = "Return",
                     viewModel = settingsViewModel,
+                    transformationRulesViewModel = transformationRulesViewModel,
                 )
             }
         }
@@ -102,6 +123,12 @@ class SettingsScreenNavigationTest {
         // Sidebar rail starts cleanly with categories
         composeTestRule.onAllNodesWithText("General")[0].assertIsDisplayed()
         composeTestRule.onAllNodesWithText("Tools")[0].assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Transformation Rules")[0].assertIsDisplayed()
+
+        // Select Transformation Rules
+        composeTestRule.onAllNodesWithText("Transformation Rules")[0].performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithText("Transformation Rules")[1].assertIsDisplayed()
     }
 
     @Test

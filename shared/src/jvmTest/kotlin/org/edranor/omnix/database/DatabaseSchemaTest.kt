@@ -152,6 +152,9 @@ class DatabaseSchemaTest {
         database.pageSetsQueries.insertPageSet(
             id = "ps_test",
             name = "Test Page Set",
+            country_id = null,
+            section_id = null,
+            theme_id = null,
             template_filename = null,
             page_width = 210.0,
             page_height = 297.0,
@@ -352,5 +355,17 @@ class DatabaseSchemaTest {
                 0,
             ).value
         assertEquals(1L, hasCatalogSectionDisplayName, "catalog_section should have display_name column")
+    }
+
+    @Test
+    fun testSchemaInitializationSeedsDefaultTransformationRules() {
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(driver)
+
+        val database = OmnixDatabase(driver)
+        val setting = database.collectiblesQueries.getSystemSetting("global_transformation_rules").executeAsOneOrNull()
+        assertTrue(setting != null, "global_transformation_rules setting should be seeded in new database")
+        assertTrue(setting.contains("default_themes_to_tags"), "Themes -> Tags rule should be present")
+        assertTrue(setting.contains("\"targetField\":\"Tags\""), "Target field Tags should be present")
     }
 }

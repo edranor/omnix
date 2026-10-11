@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CollectionsBookmark
@@ -81,6 +82,7 @@ import org.edranor.omnix.feature.referencedata.presentation.CurrenciesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.SectionsViewModel
+import org.edranor.omnix.feature.referencedata.presentation.ThemesViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.jetbrains.compose.resources.stringResource
@@ -104,6 +106,7 @@ enum class ReferenceDataTable(val title: String, val icon: ImageVector) {
     LOCATIONS("Locations", Icons.Outlined.Inventory2),
     PUBLISHERS("Publishers", Icons.Outlined.AutoStories),
     SECTIONS("Sections", Icons.Outlined.CollectionsBookmark),
+    THEMES("Themes", Icons.AutoMirrored.Outlined.Label),
     ;
 
     companion object {
@@ -627,6 +630,26 @@ fun ReferenceDataScreen(
                             onCancelDelete = { vm.processIntent(CountryGroupsViewModel.Intent.CancelDeleteGroup) },
                             onSave = { vm.processIntent(CountryGroupsViewModel.Intent.SaveGroup(it)) },
                             onClearError = { vm.processIntent(CountryGroupsViewModel.Intent.ClearError) },
+                        )
+                    }
+                    ReferenceDataTable.THEMES -> {
+                        val vm: ThemesViewModel = koinViewModel()
+                        val state by vm.state.collectAsState()
+                        val themes by vm.themes.collectAsState(initial = emptyList())
+
+                        ThemeEditor(
+                            themes = themes,
+                            editingTheme = state.editingTheme,
+                            deletingTheme = state.deletingTheme,
+                            isAdding = state.isAddingTheme,
+                            appError = state.appError,
+                            onSetAdding = { vm.processIntent(ThemesViewModel.Intent.SetAddingTheme(it)) },
+                            onSetEditing = { vm.processIntent(ThemesViewModel.Intent.SetEditingTheme(it)) },
+                            onAttemptDelete = { vm.processIntent(ThemesViewModel.Intent.AttemptDeleteTheme(it)) },
+                            onConfirmDelete = { vm.processIntent(ThemesViewModel.Intent.ConfirmDeleteTheme) },
+                            onCancelDelete = { vm.processIntent(ThemesViewModel.Intent.CancelDeleteTheme) },
+                            onSave = { vm.processIntent(ThemesViewModel.Intent.SaveTheme(it)) },
+                            onClearError = { vm.processIntent(ThemesViewModel.Intent.ClearError) },
                         )
                     }
                 }

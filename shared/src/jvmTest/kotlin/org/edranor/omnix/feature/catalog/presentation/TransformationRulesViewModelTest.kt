@@ -72,6 +72,8 @@ class TransformationRulesViewModelTest {
         val transformationRulesRepository =
             org.edranor.omnix.feature.catalog.data.TransformationRulesRepositoryImpl(database, databaseSettingsRepository, testDispatcher)
 
+        rulesManager.saveRules(emptyList())
+
         viewModel =
             TransformationRulesViewModel(
                 rulesManager = rulesManager,
@@ -80,6 +82,26 @@ class TransformationRulesViewModelTest {
                 transformationRulesRepository = transformationRulesRepository,
             )
     }
+
+    @Test
+    fun testInitialStateHasDefaultRules() =
+        runTest(testDispatcher) {
+            val freshDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(freshDriver)
+            val freshDb = OmnixDatabase(freshDriver)
+            val freshSettings = DatabaseSettingsRepository(freshDb, testDispatcher)
+            val freshRulesManager = TransformationRulesManager(freshSettings)
+            val freshRepo = org.edranor.omnix.feature.catalog.data.TransformationRulesRepositoryImpl(freshDb, freshSettings, testDispatcher)
+            val freshVm = TransformationRulesViewModel(freshRulesManager, dataSourcesRepository, categoriesRepository, freshRepo)
+            advanceUntilIdle()
+            val rules = freshVm.state.first { it.rules.isNotEmpty() }.rules
+            assertEquals(1, rules.size)
+            assertEquals("Tags", rules[0].targetField)
+            assertEquals("\${Themes}", rules[0].expression)
+            assertTrue(rules[0].removeSourceFields)
+            freshVm.viewModelScope.cancel()
+            freshDriver.close()
+        }
 
     @After
     fun tearDown() {
@@ -99,6 +121,7 @@ class TransformationRulesViewModelTest {
                     requiredFields = "color",
                     sourceId = null,
                     categoryName = null,
+                    removeSourceFields = true,
                 ),
             )
             advanceUntilIdle()
@@ -107,6 +130,7 @@ class TransformationRulesViewModelTest {
             assertEquals(1, rules.size)
             assertEquals("color", rules[0].targetField)
             assertEquals("Red", rules[0].expression)
+            assertTrue(rules[0].removeSourceFields)
 
             val ruleId = rules[0].id
 
@@ -119,6 +143,7 @@ class TransformationRulesViewModelTest {
                     requiredFields = "color",
                     sourceId = null,
                     categoryName = null,
+                    removeSourceFields = false,
                 ),
             )
             advanceUntilIdle()
@@ -127,6 +152,7 @@ class TransformationRulesViewModelTest {
             assertEquals(1, rules.size)
             assertEquals(ruleId, rules[0].id)
             assertEquals("Blue", rules[0].expression)
+            assertFalse(rules[0].removeSourceFields)
         }
 
     @Test
@@ -174,5 +200,26 @@ class TransformationRulesViewModelTest {
             val state = viewModel.state.value
             assertFalse(state.isApplying)
             assertEquals(1, state.rules.size)
+        }
+
+    @Test
+    fun testAddRuleWithApplyNowFalse() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(
+                TransformationRulesIntent.AddRule(
+                    targetField = "color",
+                    expression = "Green",
+                    requiredFields = "color",
+                    sourceId = null,
+                    categoryName = null,
+                    applyNow = false,
+                ),
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertFalse(state.isApplying)
+            assertEquals(1, state.rules.size)
+            assertEquals("Green", state.rules[0].expression)
         }
 }

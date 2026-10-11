@@ -16,6 +16,7 @@
  */
 
 package org.edranor.omnix.feature.catalog.ui
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -31,10 +32,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -149,6 +152,7 @@ fun CatalogScreen(
     var initialAllocationStatus by remember { mutableStateOf<org.edranor.omnix.feature.inventory.domain.InventoryStatus?>(null) }
     var addToAlbumItemId by remember { mutableStateOf<String?>(null) }
     var addToSetItemIds by remember { mutableStateOf<List<String>?>(null) }
+    var addToThemeItemIds by remember { mutableStateOf<List<String>?>(null) }
     var showVisualResultsDialog by remember { mutableStateOf(false) }
     var showVisualSearchMethodDialog by remember { mutableStateOf(false) }
     var showVisualSearchCameraDialog by remember { mutableStateOf(false) }
@@ -372,6 +376,7 @@ fun CatalogScreen(
                     onShowBulkAddToInventoryDialog = { showBulkAddToInventoryDialog = true },
                     onShowBulkAddToWishlistDialog = { showBulkAddToWishlistDialog = true },
                     onShowBulkAddToSetDialog = { addToSetItemIds = (items ?: emptyList()).map { it.id } },
+                    onShowBulkAddToThemeDialog = { addToThemeItemIds = (items ?: emptyList()).map { it.id } },
                     onSetShowSettingsPanel = {
                         showSettingsPanel = it
                         if (it) {
@@ -488,6 +493,12 @@ fun CatalogScreen(
                                 onSelectCountryGroup = { group -> viewModel.selectCountryGroup(group) },
                                 onSelectSection = { country, section -> viewModel.selectCountryAndSection(country, section) },
                                 onCloseSidebar = { viewModel.setSidebarVisible(false) },
+                                sidebarMode = state.sidebarMode,
+                                onSidebarModeChange = { mode -> viewModel.setSidebarMode(mode) },
+                                themes = state.themes,
+                                selectedThemeId = state.selectedThemeId,
+                                thematicMetrics = state.thematicMetrics,
+                                onSelectTheme = { theme -> viewModel.selectTheme(theme?.id) },
                                 modifier = Modifier.width(280.dp).fillMaxHeight(),
                             )
                             VerticalDivider(
@@ -582,6 +593,76 @@ fun CatalogScreen(
                                     onShowAdvancedSort = { showAdvancedSort = true },
                                     onClose = { showSortBar = false },
                                 )
+                            }
+
+                            if (state.selectedThemeId != null) {
+                                val selectedTheme = state.themes.find { it.id == state.selectedThemeId }
+                                val metric = state.thematicMetrics[state.selectedThemeId]
+                                Surface(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = Dimens.paddingMedium, vertical = 4.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                ) {
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Topic,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                            Text(
+                                                text = selectedTheme?.name ?: "Theme",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            if (metric != null && metric.totalCatalogItems > 0) {
+                                                val pct = (metric.completionRate * 100).toInt()
+                                                Text(
+                                                    text = "(${metric.ownedDistinctItems}/${metric.totalCatalogItems} owned, $pct%)",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            FilterChip(
+                                                selected = state.filterMissingFromCollection,
+                                                onClick = {
+                                                    viewModel.setFilterMissingFromCollection(!state.filterMissingFromCollection)
+                                                },
+                                                label = { Text("Missing Only", style = MaterialTheme.typography.labelSmall) },
+                                            )
+                                            IconButton(
+                                                onClick = { viewModel.selectTheme(null) },
+                                                modifier = Modifier.size(28.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = "Clear theme filter",
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
 
                             val currentItems = items
@@ -783,6 +864,9 @@ fun CatalogScreen(
                                         onSetAddToSetItemId = { id ->
                                             if (id != null) addToSetItemIds = listOf(id)
                                         },
+                                        onSetAddToThemeItemId = { id ->
+                                            if (id != null) addToThemeItemIds = listOf(id)
+                                        },
                                         tools = tools,
                                         onExecuteTool = {
                                                 tool,
@@ -860,6 +944,15 @@ fun CatalogScreen(
                                             isDrawerOpen = false
                                         },
                                         onCloseSidebar = { isDrawerOpen = false },
+                                        sidebarMode = state.sidebarMode,
+                                        onSidebarModeChange = { mode -> viewModel.setSidebarMode(mode) },
+                                        themes = state.themes,
+                                        selectedThemeId = state.selectedThemeId,
+                                        thematicMetrics = state.thematicMetrics,
+                                        onSelectTheme = { theme ->
+                                            viewModel.selectTheme(theme?.id)
+                                            isDrawerOpen = false
+                                        },
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }
@@ -929,6 +1022,28 @@ fun CatalogScreen(
                                         "Saved $count items to set '$setName'"
                                     } else {
                                         "Saved item to set '$setName'"
+                                    }
+                                snackbarHostState.showSnackbar(msg)
+                            }
+                        },
+                    )
+                }
+
+                val currentAddToThemeItemIds = addToThemeItemIds
+                if (!currentAddToThemeItemIds.isNullOrEmpty()) {
+                    AddToThemeDialog(
+                        referenceItemIds = currentAddToThemeItemIds,
+                        initialThemeId = state.selectedThemeId,
+                        onDismiss = { addToThemeItemIds = null },
+                        onSuccess = { themeName ->
+                            val count = currentAddToThemeItemIds.size
+                            addToThemeItemIds = null
+                            coroutineScope.launch {
+                                val msg =
+                                    if (count > 1) {
+                                        "Saved $count items to theme '$themeName'"
+                                    } else {
+                                        "Saved item to theme '$themeName'"
                                     }
                                 snackbarHostState.showSnackbar(msg)
                             }

@@ -18,22 +18,29 @@
 package org.edranor.omnix.feature.inventory.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -54,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -64,6 +72,7 @@ import org.edranor.omnix.feature.catalog.ui.components.CatalogNavigationSidebar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar
 import org.edranor.omnix.feature.catalog.ui.components.isSearchShortcut
+import org.edranor.omnix.feature.catalog.ui.formatPrice
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
@@ -405,6 +414,12 @@ fun InventoryListScreen(
                                 onSelectCountryGroup = { group -> viewModel.selectCountryGroup(group) },
                                 onSelectSection = { country, section -> viewModel.selectCountryAndSection(country, section) },
                                 onCloseSidebar = { viewModel.setSidebarVisible(false) },
+                                sidebarMode = viewState.sidebarMode,
+                                onSidebarModeChange = { mode -> viewModel.setSidebarMode(mode) },
+                                themes = viewState.themes,
+                                selectedThemeId = viewState.selectedThemeId,
+                                thematicMetrics = viewState.thematicMetrics,
+                                onSelectTheme = { theme -> viewModel.selectTheme(theme?.id) },
                                 modifier = Modifier.width(280.dp).fillMaxHeight(),
                             )
                             VerticalDivider(
@@ -511,6 +526,79 @@ fun InventoryListScreen(
                                     )
                                 },
                             )
+
+                            if (viewState.selectedThemeId != null) {
+                                val selectedTheme = viewState.themes.find { it.id == viewState.selectedThemeId }
+                                val metric = viewState.thematicMetrics[viewState.selectedThemeId]
+                                Surface(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = Dimens.paddingMedium, vertical = 4.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                ) {
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Topic,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                            Text(
+                                                text = selectedTheme?.name ?: "Theme",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            if (metric != null) {
+                                                val pct = (metric.completionRate * 100).toInt()
+                                                val stats =
+                                                    buildString {
+                                                        append("${metric.ownedCopyCount} owned")
+                                                        if (metric.totalCatalogItems > 0) {
+                                                            append(
+                                                                " (${metric.ownedDistinctItems}/${metric.totalCatalogItems} distinct, $pct%)",
+                                                            )
+                                                        }
+                                                        if (metric.wantedCopyCount > 0) {
+                                                            append(" • ${metric.wantedCopyCount} wanted")
+                                                        }
+                                                        if (metric.totalOwnedValue > 0.0) {
+                                                            append(" • Valuation: ${formatPrice(metric.totalOwnedValue, "USD")}")
+                                                        }
+                                                    }
+                                                Text(
+                                                    text = stats,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = { viewModel.selectTheme(null) },
+                                            modifier = Modifier.size(28.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "Clear theme filter",
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
 
                             val currentItems = items
                             if (currentItems == null) {
@@ -657,6 +745,15 @@ fun InventoryListScreen(
                                         isDrawerOpen = false
                                     },
                                     onCloseSidebar = { isDrawerOpen = false },
+                                    sidebarMode = viewState.sidebarMode,
+                                    onSidebarModeChange = { mode -> viewModel.setSidebarMode(mode) },
+                                    themes = viewState.themes,
+                                    selectedThemeId = viewState.selectedThemeId,
+                                    thematicMetrics = viewState.thematicMetrics,
+                                    onSelectTheme = { theme ->
+                                        viewModel.selectTheme(theme?.id)
+                                        isDrawerOpen = false
+                                    },
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }

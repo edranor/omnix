@@ -173,6 +173,26 @@ CREATE TABLE reference_item_note (
 
 CREATE INDEX idx_reference_item_note_item ON reference_item_note(reference_item_id, note_date_num DESC);
 
+CREATE TABLE theme (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+    parent_theme_id TEXT REFERENCES theme(id) ON DELETE SET NULL,
+    description TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_theme_parent ON theme(parent_theme_id);
+
+CREATE TABLE reference_item_theme (
+    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+    theme_id TEXT NOT NULL REFERENCES theme(id) ON DELETE CASCADE,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (reference_item_id, theme_id)
+);
+
+CREATE INDEX idx_ref_item_theme_theme ON reference_item_theme(theme_id);
+CREATE INDEX idx_ref_item_theme_item ON reference_item_theme(reference_item_id);
+
 CREATE TABLE inventory_item_image (
     id TEXT PRIMARY KEY,
     inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
@@ -320,6 +340,9 @@ CREATE INDEX idx_inventory_item_note_item ON inventory_item_note(inventory_item_
 CREATE TABLE page_set (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+    country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
+    section_id TEXT REFERENCES catalog_section(id) ON DELETE SET NULL,
+    theme_id TEXT REFERENCES theme(id) ON DELETE SET NULL,
     template_filename TEXT,
     page_width REAL CHECK (page_width > 0),
     page_height REAL CHECK (page_height > 0),
@@ -387,6 +410,8 @@ CREATE UNIQUE INDEX idx_location_child_unique ON location(COALESCE(category_id, 
 CREATE UNIQUE INDEX idx_condition_grade_cat_code ON condition_grade(COALESCE(category_id, ''), code);
 CREATE UNIQUE INDEX idx_condition_grade_cat_desc ON condition_grade(COALESCE(category_id, ''), description) WHERE description IS NOT NULL;
 CREATE INDEX idx_printable_page_page_set ON printable_page(page_set_id);
+CREATE INDEX idx_page_set_country ON page_set(country_id);
+CREATE INDEX idx_page_set_section ON page_set(section_id);
 
 CREATE VIEW inventory_item_location_view AS
 SELECT
@@ -1610,14 +1635,24 @@ FROM reference_item
 WHERE details IS NOT NULL AND details != '{}' AND (:categoryId IS NULL OR category_id = :categoryId);
 
 getAllTagsRaw:
-SELECT DISTINCT CAST(
-    COALESCE(
-        json_extract(details, '$.Themes'),
-        json_extract(details, '$.Tags'),
-        json_extract(details, '$.tags')
-    ) AS TEXT) AS tag_string
+SELECT DISTINCT CAST(json_extract(details, '$.Tags') AS TEXT) AS tag_string
 FROM reference_item
-WHERE details IS NOT NULL 
+WHERE details IS NOT NULL AND json_extract(details, '$.Tags') IS NOT NULL
+  AND (:categoryId IS NULL OR category_id = :categoryId)
+UNION
+SELECT DISTINCT CAST(json_extract(details, '$.tags') AS TEXT) AS tag_string
+FROM reference_item
+WHERE details IS NOT NULL AND json_extract(details, '$.tags') IS NOT NULL
+  AND (:categoryId IS NULL OR category_id = :categoryId)
+UNION
+SELECT DISTINCT CAST(json_extract(details, '$.Themes') AS TEXT) AS tag_string
+FROM reference_item
+WHERE details IS NOT NULL AND json_extract(details, '$.Themes') IS NOT NULL
+  AND (:categoryId IS NULL OR category_id = :categoryId)
+UNION
+SELECT DISTINCT CAST(json_extract(details, '$.themes') AS TEXT) AS tag_string
+FROM reference_item
+WHERE details IS NOT NULL AND json_extract(details, '$.themes') IS NOT NULL
   AND (:categoryId IS NULL OR category_id = :categoryId);
 
 
@@ -2844,6 +2879,93 @@ WHERE id = ?;
 deleteInventoryItemNote:
 DELETE FROM inventory_item_note
 WHERE id = ?;
+
+-- ==============================================================================
+-- THEMES & THEMATIC INVENTORY QUERIES
+-- ==============================================================================
+
+getAllThemes:
+SELECT * FROM theme ORDER BY name COLLATE NOCASE ASC;
+
+getThemeById:
+SELECT * FROM theme WHERE id = :id;
+
+insertTheme:
+INSERT OR REPLACE INTO theme (id, name, parent_theme_id, description, created_at)
+VALUES (:id, :name, :parent_theme_id, :description, COALESCE(:created_at, CURRENT_TIMESTAMP));
+
+updateTheme:
+UPDATE theme SET name = :name, parent_theme_id = :parent_theme_id, description = :description WHERE id = :id;
+
+deleteTheme:
+DELETE FROM theme WHERE id = :id;
+
+getThemesForReferenceItem:
+SELECT t.*
+FROM theme t
+JOIN reference_item_theme rit ON t.id = rit.theme_id
+WHERE rit.reference_item_id = :referenceItemId
+ORDER BY t.name COLLATE NOCASE ASC;
+
+insertReferenceItemTheme:
+INSERT OR IGNORE INTO reference_item_theme (reference_item_id, theme_id)
+VALUES (:reference_item_id, :theme_id);
+
+deleteReferenceItemTheme:
+DELETE FROM reference_item_theme
+WHERE reference_item_id = :referenceItemId AND theme_id = :themeId;
+
+deleteThemesForReferenceItem:
+DELETE FROM reference_item_theme
+WHERE reference_item_id = :referenceItemId;
+
+getReferenceItemIdsForTheme:
+SELECT DISTINCT reference_item_id
+FROM reference_item_theme
+WHERE theme_id IN :themeIds;
+
+getReferenceItemsForTheme:
+SELECT DISTINCT riv.*
+FROM reference_item_view riv
+JOIN reference_item_theme rit ON riv.id = rit.reference_item_id
+WHERE rit.theme_id IN :themeIds
+ORDER BY riv.issue_year ASC, riv.title ASC;
+
+getInventoryCountsByTheme:
+SELECT 
+    t.id AS theme_id,
+    COUNT(DISTINCT rit.reference_item_id) AS total_catalog_items,
+    COUNT(DISTINCT CASE WHEN ii.status = 'OWNED' THEN rit.reference_item_id END) AS owned_distinct_items,
+    COUNT(CASE WHEN ii.status = 'OWNED' THEN ii.id END) AS owned_copy_count,
+    COUNT(CASE WHEN ii.status = 'WANTED' THEN ii.id END) AS wanted_copy_count,
+    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN iif.current_value END), 0.0) AS total_owned_value,
+    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN iif.purchase_price END), 0.0) AS total_cost
+FROM theme t
+LEFT JOIN reference_item_theme rit ON t.id = rit.theme_id
+LEFT JOIN inventory_item ii ON rit.reference_item_id = ii.reference_item_id
+LEFT JOIN inventory_item_financial iif ON ii.id = iif.inventory_item_id
+GROUP BY t.id;
+
+getInventoryItemsForTheme:
+SELECT DISTINCT iv.*
+FROM inventory_item_view iv
+JOIN reference_item_theme rit ON iv.reference_item_id = rit.reference_item_id
+WHERE rit.theme_id IN :themeIds
+  AND (:status IS NULL OR iv.status = :status)
+ORDER BY iv.created_at DESC;
+
+getMissingReferenceItemsForTheme:
+SELECT DISTINCT riv.*
+FROM reference_item_view riv
+JOIN reference_item_theme rit ON riv.id = rit.reference_item_id
+WHERE rit.theme_id IN :themeIds
+  AND NOT EXISTS (
+      SELECT 1 FROM inventory_item ii 
+      WHERE ii.reference_item_id = riv.id 
+        AND ii.status = 'OWNED'
+  )
+ORDER BY riv.issue_year ASC, riv.title ASC;
+
 
 
 

@@ -15,6 +15,9 @@ fun Page_set.toDomainModel(): PageSetModel =
     PageSetModel(
         id = id,
         name = name,
+        countryId = country_id,
+        sectionId = section_id,
+        themeId = theme_id,
         templateFilename = template_filename,
         pageWidth = page_width,
         pageHeight = page_height,
@@ -39,6 +42,9 @@ fun PageSetModel.toEntity(): Page_set =
     Page_set(
         id = id,
         name = name,
+        country_id = countryId,
+        section_id = sectionId,
+        theme_id = themeId,
         template_filename = templateFilename,
         page_width = pageWidth,
         page_height = pageHeight,

@@ -46,6 +46,9 @@ data class PageSetExportBundle(
 @Serializable
 data class PageSetExportData(
     val name: String,
+    val countryId: String? = null,
+    val sectionId: String? = null,
+    val themeId: String? = null,
     val templateFilename: String? = null,
     val pageWidth: Double? = null,
     val pageHeight: Double? = null,

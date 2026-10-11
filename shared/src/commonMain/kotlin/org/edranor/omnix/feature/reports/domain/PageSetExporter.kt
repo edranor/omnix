@@ -137,6 +137,9 @@ class PageSetExporter(
         val pageSetExportData =
             PageSetExportData(
                 name = pageSet.name,
+                countryId = pageSet.countryId,
+                sectionId = pageSet.sectionId,
+                themeId = pageSet.themeId,
                 templateFilename = pageSet.templateFilename,
                 pageWidth = pageSet.pageWidth,
                 pageHeight = pageSet.pageHeight,

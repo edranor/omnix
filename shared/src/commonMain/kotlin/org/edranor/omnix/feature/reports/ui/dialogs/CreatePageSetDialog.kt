@@ -33,12 +33,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,7 +64,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.catalog.domain.ThemeModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
+import org.edranor.omnix.feature.reports.domain.PageSetScopeMode
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.feature.reports.ui.components.FontFamilyDropdown
 import org.edranor.omnix.theme.Dimens
@@ -70,13 +77,17 @@ import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.dialogKeyboardShortcuts
 
 /**
- * Dialog for creating a new printable page set with custom page dimensions, margins, and template.
+ * Dialog for creating a new printable page set with custom page dimensions, margins, template, and scoping.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreatePageSetDialog(
     templates: List<String>,
     customFonts: List<AlbumEasyCustomFont> = emptyList(),
+    countries: List<CountryModel> = emptyList(),
+    catalogSections: List<CatalogSectionModel> = emptyList(),
+    themes: List<ThemeModel> = emptyList(),
+    initialScopeMode: PageSetScopeMode = PageSetScopeMode.GEOGRAPHIC,
     onCreate: (
         name: String,
         templateFilename: String?,
@@ -94,10 +105,20 @@ fun CreatePageSetDialog(
         headerFont: String?,
         headerFontSize: Double?,
         mountColor: String?,
+        countryId: String?,
+        sectionId: String?,
+        themeId: String?,
     ) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var newPageSetName by remember { mutableStateOf("") }
+    var scopeMode by remember { mutableStateOf(initialScopeMode) }
+    var selectedCountryId by remember { mutableStateOf<String?>(null) }
+    var selectedSectionId by remember { mutableStateOf<String?>(null) }
+    var selectedThemeId by remember { mutableStateOf<String?>(null) }
+    var countryDropdownExpanded by remember { mutableStateOf(false) }
+    var sectionDropdownExpanded by remember { mutableStateOf(false) }
+    var themeDropdownExpanded by remember { mutableStateOf(false) }
     var newPageSetHeader by remember { mutableStateOf("") }
     var newPageSetHeaderFont by remember { mutableStateOf("TB") }
     var newPageSetHeaderFontSize by remember { mutableStateOf("24.0") }
@@ -154,6 +175,9 @@ fun CreatePageSetDialog(
                 newPageSetHeaderFont,
                 headerFontSizeVal,
                 newMountColor,
+                selectedCountryId,
+                if (scopeMode == PageSetScopeMode.GEOGRAPHIC) selectedSectionId else null,
+                if (scopeMode == PageSetScopeMode.THEMATIC) selectedThemeId else null,
             )
         }
     }
@@ -241,6 +265,228 @@ fun CreatePageSetDialog(
                                 imeAction = ImeAction.Next,
                             ),
                     )
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Text(
+                        text = "Album Scope Mode",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = scopeMode == PageSetScopeMode.GEOGRAPHIC,
+                            onClick = { scopeMode = PageSetScopeMode.GEOGRAPHIC },
+                            label = { Text("Geographic") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Public,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilterChip(
+                            selected = scopeMode == PageSetScopeMode.THEMATIC,
+                            onClick = { scopeMode = PageSetScopeMode.THEMATIC },
+                            label = { Text("Thematic") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Topic,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    if (scopeMode == PageSetScopeMode.GEOGRAPHIC) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val activeCountryName =
+                                countries.find { it.id == selectedCountryId }?.effectiveDisplayName ?: "All Countries (None)"
+                            ExposedDropdownMenuBox(
+                                expanded = countryDropdownExpanded,
+                                onExpandedChange = { countryDropdownExpanded = it },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                OutlinedTextField(
+                                    value = activeCountryName,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Country Scope") },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryDropdownExpanded)
+                                    },
+                                    modifier =
+                                        Modifier.fillMaxWidth().menuAnchor(
+                                            type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                        ),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = countryDropdownExpanded,
+                                    onDismissRequest = { countryDropdownExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("All Countries (None)") },
+                                        onClick = {
+                                            selectedCountryId = null
+                                            countryDropdownExpanded = false
+                                        },
+                                    )
+                                    countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
+                                        DropdownMenuItem(
+                                            text = { Text(country.effectiveDisplayName) },
+                                            onClick = {
+                                                selectedCountryId = country.id
+                                                countryDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            val activeSectionName =
+                                catalogSections.find { it.id == selectedSectionId }?.name ?: "All Sections (None)"
+                            ExposedDropdownMenuBox(
+                                expanded = sectionDropdownExpanded,
+                                onExpandedChange = { sectionDropdownExpanded = it },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                OutlinedTextField(
+                                    value = activeSectionName,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Catalog Section Scope") },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = sectionDropdownExpanded)
+                                    },
+                                    modifier =
+                                        Modifier.fillMaxWidth().menuAnchor(
+                                            type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                        ),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = sectionDropdownExpanded,
+                                    onDismissRequest = { sectionDropdownExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("All Sections (None)") },
+                                        onClick = {
+                                            selectedSectionId = null
+                                            sectionDropdownExpanded = false
+                                        },
+                                    )
+                                    catalogSections.forEach { section ->
+                                        DropdownMenuItem(
+                                            text = { Text(section.name) },
+                                            onClick = {
+                                                selectedSectionId = section.id
+                                                sectionDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val activeThemeName =
+                                themes.find { it.id == selectedThemeId }?.name ?: "All Themes (None)"
+                            ExposedDropdownMenuBox(
+                                expanded = themeDropdownExpanded,
+                                onExpandedChange = { themeDropdownExpanded = it },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                OutlinedTextField(
+                                    value = activeThemeName,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Theme Scope") },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = themeDropdownExpanded)
+                                    },
+                                    modifier =
+                                        Modifier.fillMaxWidth().menuAnchor(
+                                            type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                        ),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = themeDropdownExpanded,
+                                    onDismissRequest = { themeDropdownExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("All Themes (None)") },
+                                        onClick = {
+                                            selectedThemeId = null
+                                            themeDropdownExpanded = false
+                                        },
+                                    )
+                                    themes.sortedBy { it.name.lowercase() }.forEach { theme ->
+                                        DropdownMenuItem(
+                                            text = { Text(theme.name) },
+                                            onClick = {
+                                                selectedThemeId = theme.id
+                                                themeDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            val activeCountryName =
+                                countries.find { it.id == selectedCountryId }?.effectiveDisplayName ?: "All Countries (None)"
+                            ExposedDropdownMenuBox(
+                                expanded = countryDropdownExpanded,
+                                onExpandedChange = { countryDropdownExpanded = it },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                OutlinedTextField(
+                                    value = activeCountryName,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Country Scope (Optional)") },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryDropdownExpanded)
+                                    },
+                                    modifier =
+                                        Modifier.fillMaxWidth().menuAnchor(
+                                            type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                        ),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = countryDropdownExpanded,
+                                    onDismissRequest = { countryDropdownExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("All Countries (None)") },
+                                        onClick = {
+                                            selectedCountryId = null
+                                            countryDropdownExpanded = false
+                                        },
+                                    )
+                                    countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
+                                        DropdownMenuItem(
+                                            text = { Text(country.effectiveDisplayName) },
+                                            onClick = {
+                                                selectedCountryId = country.id
+                                                countryDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Spacer(modifier = Modifier.size(Dimens.spacingSmall))
                     Text("Page Set Header (used in page_set.header):")
                     Spacer(modifier = Modifier.size(Dimens.spacingSmall))
@@ -495,3 +741,41 @@ fun CreatePageSetDialog(
         }
     }
 }
+
+/**
+ * Backward-compatible overload of [CreatePageSetDialog] without country/section scoping parameters.
+ */
+@Composable
+fun CreatePageSetDialog(
+    templates: List<String>,
+    customFonts: List<AlbumEasyCustomFont> = emptyList(),
+    onCreate: (
+        name: String,
+        templateFilename: String?,
+        title: String?,
+        pageWidth: Double,
+        pageHeight: Double,
+        topMargin: Double,
+        bottomMargin: Double,
+        leftMargin: Double,
+        rightMargin: Double,
+        horizontalSpacing: Double,
+        verticalSpacing: Double,
+        mountBorderSize: Double,
+        header: String?,
+        headerFont: String?,
+        headerFontSize: Double?,
+        mountColor: String?,
+    ) -> Unit,
+    onDismiss: () -> Unit,
+) = CreatePageSetDialog(
+    templates = templates,
+    customFonts = customFonts,
+    countries = emptyList(),
+    catalogSections = emptyList(),
+    themes = emptyList(),
+    onCreate = { n, t, tit, w, h, tm, bm, lm, rm, hs, vs, mb, hdr, hf, hfs, mc, _, _, _ ->
+        onCreate(n, t, tit, w, h, tm, bm, lm, rm, hs, vs, mb, hdr, hf, hfs, mc)
+    },
+    onDismiss = onDismiss,
+)

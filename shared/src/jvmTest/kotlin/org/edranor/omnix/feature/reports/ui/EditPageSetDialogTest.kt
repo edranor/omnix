@@ -24,6 +24,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import org.edranor.omnix.feature.catalog.domain.ThemeModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.feature.reports.ui.dialogs.EditPageSetDialog
@@ -31,6 +33,7 @@ import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -324,5 +327,157 @@ class EditPageSetDialogTest {
         assertEquals(PageSizePreset.DAVO.bottomMarginMm, savedPageSet.bottomMargin)
         assertEquals(PageSizePreset.DAVO.leftMarginMm, savedPageSet.leftMargin)
         assertEquals(PageSizePreset.DAVO.rightMarginMm, savedPageSet.rightMargin)
+    }
+
+    @Test
+    fun testEditPageSetDialog_countryScopeUsesShortNameIfAvailable() {
+        val uk =
+            CountryModel(
+                id = "c_uk",
+                name = "United Kingdom of Great Britain and Northern Ireland",
+                code = "GB",
+                displayName = "UK",
+            )
+        val france =
+            CountryModel(
+                id = "c_fr",
+                name = "France",
+                code = "FR",
+                displayName = null,
+            )
+        var savedPageSet: PageSetModel? = null
+
+        composeTestRule.setContent {
+            EditPageSetDialog(
+                pageSet = samplePageSet.copy(countryId = "c_uk"),
+                templates = listOf("initial.jinja"),
+                countries = listOf(uk, france),
+                onSave = { savedPageSet = it },
+                onDismiss = {},
+            )
+        }
+
+        // Selected country with displayName should display shortname "UK"
+        composeTestRule.onNodeWithText("UK").assertIsDisplayed()
+
+        // Open dropdown and ensure UK is displayed
+        composeTestRule.onNodeWithText("UK").performClick()
+        composeTestRule.waitForIdle()
+
+        // Select France (which has no shortname, so falls back to name)
+        composeTestRule.onNodeWithText("France").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedPageSet)
+        assertEquals("c_fr", savedPageSet.countryId)
+    }
+
+    @Test
+    fun testEditPageSetDialog_themeScopeDropdown_selectsTheme() {
+        val aviation = ThemeModel(id = "th_air", name = "Aviation")
+        val space = ThemeModel(id = "th_space", name = "Space")
+        var savedPageSet: PageSetModel? = null
+
+        composeTestRule.setContent {
+            EditPageSetDialog(
+                pageSet = samplePageSet.copy(themeId = "th_air"),
+                templates = listOf("initial.jinja"),
+                themes = listOf(aviation, space),
+                onSave = { savedPageSet = it },
+                onDismiss = {},
+            )
+        }
+
+        // Selected theme "Aviation" should be displayed
+        composeTestRule.onNodeWithText("Aviation").assertIsDisplayed()
+
+        // Open dropdown and ensure Aviation is displayed
+        composeTestRule.onNodeWithText("Aviation").performClick()
+        composeTestRule.waitForIdle()
+
+        // Select Space
+        composeTestRule.onNodeWithText("Space").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedPageSet)
+        assertEquals("th_space", savedPageSet.themeId)
+    }
+
+    @Test
+    fun testEditPageSetDialog_switchFromGeographicToThematic_clearsSectionAndSetsTheme() {
+        val space = ThemeModel(id = "th_space", name = "Space")
+        var savedPageSet: PageSetModel? = null
+
+        composeTestRule.setContent {
+            EditPageSetDialog(
+                pageSet = samplePageSet.copy(countryId = "c_uk", sectionId = "s_comm", themeId = null),
+                templates = listOf("initial.jinja"),
+                themes = listOf(space),
+                onSave = { savedPageSet = it },
+                onDismiss = {},
+            )
+        }
+
+        // Initially Geographic mode: Country Scope and Catalog Section Scope are displayed
+        composeTestRule.onNodeWithText("Country Scope").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Catalog Section Scope").assertIsDisplayed()
+
+        // Switch to Thematic mode
+        composeTestRule.onNodeWithText("Thematic").performClick()
+        composeTestRule.waitForIdle()
+
+        // Theme Scope is now displayed
+        composeTestRule.onNodeWithText("Theme Scope").assertIsDisplayed()
+
+        // Select Space theme
+        composeTestRule.onNodeWithText("All Themes (None)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Space").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedPageSet)
+        assertEquals("th_space", savedPageSet.themeId)
+        assertNull(savedPageSet.sectionId)
+    }
+
+    @Test
+    fun testEditPageSetDialog_switchFromThematicToGeographic_clearsTheme() {
+        val aviation = ThemeModel(id = "th_air", name = "Aviation")
+        var savedPageSet: PageSetModel? = null
+
+        composeTestRule.setContent {
+            EditPageSetDialog(
+                pageSet = samplePageSet.copy(countryId = "c_uk", sectionId = null, themeId = "th_air"),
+                templates = listOf("initial.jinja"),
+                themes = listOf(aviation),
+                onSave = { savedPageSet = it },
+                onDismiss = {},
+            )
+        }
+
+        // Initially Thematic mode (since themeId != null)
+        composeTestRule.onNodeWithText("Theme Scope").assertIsDisplayed()
+
+        // Switch to Geographic mode
+        composeTestRule.onNodeWithText("Geographic").performClick()
+        composeTestRule.waitForIdle()
+
+        // Catalog Section Scope is now displayed
+        composeTestRule.onNodeWithText("Catalog Section Scope").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedPageSet)
+        assertNull(savedPageSet.themeId)
     }
 }

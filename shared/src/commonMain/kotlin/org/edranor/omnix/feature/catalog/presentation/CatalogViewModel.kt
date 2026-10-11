@@ -136,6 +136,7 @@ class CatalogViewModel(
     private val appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
     private val geminiAiService: GeminiAiService? = null,
     private val nativeVisualSearchUseCase: NativeVisualSearchUseCase? = null,
+    private val themeRepository: org.edranor.omnix.feature.catalog.domain.repository.ThemeRepository? = null,
 ) : ViewModel() {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -239,6 +240,18 @@ class CatalogViewModel(
                 reduce(CatalogAction.SidebarVisibilityChanged(visible))
             }
         }
+        if (themeRepository != null) {
+            viewModelScope.launch {
+                themeRepository.getAllThemesFlow().collect { themes ->
+                    reduce(CatalogAction.ThemesUpdated(themes))
+                }
+            }
+            viewModelScope.launch {
+                themeRepository.getInventoryCountsByThemeFlow().collect { metrics ->
+                    reduce(CatalogAction.ThematicMetricsUpdated(metrics))
+                }
+            }
+        }
     }
 
     private fun observeCategories() {
@@ -276,16 +289,26 @@ class CatalogViewModel(
     private fun observeCountriesAndGroups() {
         viewModelScope.launch {
             combine(
+                _state.map { it.activeCategoryId }.distinctUntilChanged(),
                 countriesRepository?.getAllCountries(limit = 1000, offset = 0) ?: flowOf(emptyList()),
                 countryGroupRepository?.getAllGroups() ?: flowOf(emptyList()),
-            ) { countryList, groupList ->
-                Pair(countryList, groupList)
-            }.collect { (countryList, groupList) ->
+            ) { catId, countryList, groupList ->
+                Triple(catId, countryList, groupList)
+            }.collect { (catId, countryList, groupList) ->
                 reduce(CatalogAction.CountriesUpdated(countryList))
                 reduce(CatalogAction.CountryGroupsUpdated(groupList))
-                if (countryList.size == 1 && groupList.isEmpty()) {
-                    val single = countryList.first()
-                    if (_state.value.selectedCountryId != single.id && _state.value.selectedCountryGroupId == null) {
+                if (catId == null) return@collect
+                val savedCountryId = settingsRepository.lastSelectedCountryId.value
+                val savedGroupId = settingsRepository.lastSelectedCountryGroupId.value
+                if (_state.value.selectedCountryId == null && _state.value.selectedCountryGroupId == null) {
+                    if (savedCountryId.isNotBlank() && countryList.any { it.id == savedCountryId }) {
+                        val savedCountry = countryList.first { it.id == savedCountryId }
+                        handleSelectCountry(savedCountry, persist = false)
+                    } else if (savedGroupId.isNotBlank() && groupList.any { it.id == savedGroupId }) {
+                        val savedGroup = groupList.first { it.id == savedGroupId }
+                        handleSelectCountryGroup(savedGroup, persist = false)
+                    } else if (countryList.size == 1 && groupList.isEmpty()) {
+                        val single = countryList.first()
                         handleSelectCountry(single)
                     }
                 } else if (countryList.isEmpty() && groupList.isEmpty()) {
@@ -324,9 +347,13 @@ class CatalogViewModel(
                     }
                 }.collect { sections ->
                     reduce(CatalogAction.CatalogSectionsUpdated(sections))
-                    // Note: Unlike Category and Country, Section does not auto-select when sections.size == 1
-                    // because having 1 section provides two valid choices: "All Sections" vs "Section X".
-                    if (sections.isEmpty()) {
+                    val savedSectionId = settingsRepository.lastSelectedSectionId.value
+                    if (_state.value.selectedSectionId == null && savedSectionId.isNotBlank()) {
+                        val savedSection = sections.find { it.id == savedSectionId }
+                        if (savedSection != null) {
+                            handleSelectSection(savedSection, persist = false)
+                        }
+                    } else if (sections.isEmpty()) {
                         if (_state.value.selectedSectionId != null) {
                             handleSelectSection(null)
                         }
@@ -569,6 +596,9 @@ class CatalogViewModel(
                 settingsRepository.updateCatalogSidebarVisible(next)
                 reduce(CatalogAction.SidebarVisibilityChanged(next))
             }
+            is CatalogIntent.SetSidebarMode -> reduce(CatalogAction.SidebarModeChanged(intent.mode))
+            is CatalogIntent.SelectTheme -> reduce(CatalogAction.ThemeSelected(intent.themeId))
+            is CatalogIntent.SetFilterMissingFromCollection -> reduce(CatalogAction.FilterMissingChanged(intent.filter))
         }
     }
 
@@ -607,6 +637,19 @@ class CatalogViewModel(
                 )
             is CatalogAction.CountriesUpdated -> currentState.copy(countries = action.countries)
             is CatalogAction.CountryGroupsUpdated -> currentState.copy(countryGroups = action.countryGroups)
+            is CatalogAction.SidebarModeChanged -> currentState.copy(sidebarMode = action.mode)
+            is CatalogAction.ThemeSelected ->
+                currentState.copy(
+                    selectedThemeId = action.themeId,
+                    currentPage = 0,
+                )
+            is CatalogAction.FilterMissingChanged ->
+                currentState.copy(
+                    filterMissingFromCollection = action.filter,
+                    currentPage = 0,
+                )
+            is CatalogAction.ThemesUpdated -> currentState.copy(themes = action.themes)
+            is CatalogAction.ThematicMetricsUpdated -> currentState.copy(thematicMetrics = action.metrics)
             else -> null
         }
 
@@ -614,12 +657,7 @@ class CatalogViewModel(
         _state.update { currentState ->
             reduceHierarchyAction(currentState, action) ?: when (action) {
                 is CatalogAction.CustomToolsUpdated -> currentState.copy(customTools = action.tools)
-                is CatalogAction.CategoriesUpdated -> {
-                    val currentActive = currentState.activeCategoryId
-                    val newActive =
-                        if (currentActive == null && action.categories.isNotEmpty()) action.categories.first().id else currentActive
-                    currentState.copy(categories = action.categories, activeCategoryId = newActive)
-                }
+                is CatalogAction.CategoriesUpdated -> currentState.copy(categories = action.categories)
                 is CatalogAction.ActiveDatabaseNameUpdated -> {
                     resetScrollPositions()
                     currentState.copy(
@@ -786,6 +824,16 @@ class CatalogViewModel(
     /** Toggles the visibility of the sections navigation sidebar. */
     fun toggleSidebar() = processIntent(CatalogIntent.ToggleSidebar)
 
+    /** Sets the sidebar navigation mode (geographic vs thematic). */
+    fun setSidebarMode(mode: org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode) =
+        processIntent(CatalogIntent.SetSidebarMode(mode))
+
+    /** Sets the active theme filter. */
+    fun selectTheme(themeId: String?) = processIntent(CatalogIntent.SelectTheme(themeId))
+
+    /** Sets the filter to show only missing items in the current collection scope. */
+    fun setFilterMissingFromCollection(filter: Boolean) = processIntent(CatalogIntent.SetFilterMissingFromCollection(filter))
+
     /** Persists a catalog section and selects it. */
     fun saveSection(section: CatalogSectionModel) {
         viewModelScope.launch {
@@ -796,22 +844,50 @@ class CatalogViewModel(
         }
     }
 
-    private fun handleSelectCountry(country: CountryModel?) {
+    private fun handleSelectCountry(
+        country: CountryModel?,
+        persist: Boolean = true,
+    ) {
+        if (persist) {
+            settingsRepository.updateLastSelectedCountryId(country?.id ?: "")
+            settingsRepository.updateLastSelectedCountryGroupId("")
+            settingsRepository.updateLastSelectedSectionId("")
+        }
         reduce(CatalogAction.CountrySelected(country?.id))
     }
 
-    private fun handleSelectCountryGroup(countryGroup: CountryGroupModel?) {
+    private fun handleSelectCountryGroup(
+        countryGroup: CountryGroupModel?,
+        persist: Boolean = true,
+    ) {
+        if (persist) {
+            settingsRepository.updateLastSelectedCountryGroupId(countryGroup?.id ?: "")
+            settingsRepository.updateLastSelectedCountryId("")
+            settingsRepository.updateLastSelectedSectionId("")
+        }
         reduce(CatalogAction.CountryGroupSelected(countryGroup?.id))
     }
 
-    private fun handleSelectSection(section: CatalogSectionModel?) {
+    private fun handleSelectSection(
+        section: CatalogSectionModel?,
+        persist: Boolean = true,
+    ) {
+        if (persist) {
+            settingsRepository.updateLastSelectedSectionId(section?.id ?: "")
+        }
         reduce(CatalogAction.SectionSelected(section?.id))
     }
 
     private fun handleSelectCountryAndSection(
         country: CountryModel?,
         section: CatalogSectionModel?,
+        persist: Boolean = true,
     ) {
+        if (persist) {
+            settingsRepository.updateLastSelectedCountryId(country?.id ?: "")
+            settingsRepository.updateLastSelectedCountryGroupId("")
+            settingsRepository.updateLastSelectedSectionId(section?.id ?: "")
+        }
         reduce(CatalogAction.CountrySelected(country?.id))
         reduce(CatalogAction.SectionSelected(section?.id))
     }
@@ -823,12 +899,18 @@ class CatalogViewModel(
 
     private fun handleSetActiveCategory(categoryId: String?) {
         if (_state.value.activeCategoryId != categoryId) {
+            val isCategorySwitch = _state.value.activeCategoryId != null
             settingsRepository.updateLastActiveCategoryId(categoryId ?: "")
             reduce(CatalogAction.ActiveCategorySet(categoryId))
-            reduce(CatalogAction.CountrySelected(null))
-            reduce(CatalogAction.CountryGroupSelected(null))
-            reduce(CatalogAction.SectionSelected(null))
-            reduce(CatalogAction.SetSelected(null))
+            if (isCategorySwitch) {
+                reduce(CatalogAction.CountrySelected(null))
+                reduce(CatalogAction.CountryGroupSelected(null))
+                reduce(CatalogAction.SectionSelected(null))
+                reduce(CatalogAction.SetSelected(null))
+                settingsRepository.updateLastSelectedCountryId("")
+                settingsRepository.updateLastSelectedCountryGroupId("")
+                settingsRepository.updateLastSelectedSectionId("")
+            }
         }
     }
 
@@ -852,6 +934,8 @@ class CatalogViewModel(
         val countryGroupId: String?,
         val sectionId: String?,
         val setId: String?,
+        val themeId: String? = null,
+        val filterMissing: Boolean = false,
     ) {
         fun toEffectiveQuery(): String {
             var baseQuery = query.trim()
@@ -875,6 +959,14 @@ class CatalogViewModel(
                 tokens.add("set_id:\"$setId\"")
             }
 
+            if (themeId != null) {
+                tokens.add("theme_id:\"$themeId\"")
+            }
+
+            if (filterMissing) {
+                tokens.add("missing:true")
+            }
+
             if (baseQuery.isNotBlank()) {
                 tokens.add(0, if (tokens.isEmpty()) baseQuery else "($baseQuery)")
             }
@@ -891,6 +983,8 @@ class CatalogViewModel(
             countryGroupId = selectedCountryGroupId,
             sectionId = selectedSectionId,
             setId = selectedSetId,
+            themeId = selectedThemeId,
+            filterMissing = filterMissingFromCollection,
         )
 
     /** Returns effective scoped search query combining ad-hoc query with active cascading filters. */
@@ -901,12 +995,14 @@ class CatalogViewModel(
         val s = _state.value
         val effective =
             CatalogEffectiveScope(
-                query,
-                s.activeCategoryId,
-                s.selectedCountryId,
-                s.selectedCountryGroupId,
-                s.selectedSectionId,
-                s.selectedSetId,
+                query = query,
+                categoryId = s.activeCategoryId,
+                countryId = s.selectedCountryId,
+                countryGroupId = s.selectedCountryGroupId,
+                sectionId = s.selectedSectionId,
+                setId = s.selectedSetId,
+                themeId = s.selectedThemeId,
+                filterMissing = s.filterMissingFromCollection,
             ).toEffectiveQuery()
         return repository.searchReferenceItemsCount(effective, s.activeCategoryId).firstOrNull() ?: 0L
     }

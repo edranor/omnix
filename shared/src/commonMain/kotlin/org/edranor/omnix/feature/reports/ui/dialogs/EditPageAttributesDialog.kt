@@ -226,91 +226,105 @@ fun EditPageAttributesDialog(
                         singleLine = true,
                     )
 
-                    if (collectibleSets.isNotEmpty() || savedFilters.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (collectibleSets.isNotEmpty()) {
-                                val activeSetName = collectibleSets.find { it.id == selectedSetId }?.name ?: "None"
-                                ExposedDropdownMenuBox(
-                                    expanded = setDropdownExpanded,
-                                    onExpandedChange = { setDropdownExpanded = it },
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    OutlinedTextField(
-                                        value = activeSetName,
-                                        onValueChange = {},
-                                        readOnly = true,
-                                        label = { Text("Source Set") },
-                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = setDropdownExpanded) },
-                                        modifier =
-                                            Modifier.fillMaxWidth().menuAnchor(
-                                                type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                            ),
-                                    )
-                                    ExposedDropdownMenu(
-                                        expanded = setDropdownExpanded,
-                                        onDismissRequest = { setDropdownExpanded = false },
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("None") },
-                                            onClick = {
-                                                selectedSetId = null
-                                                setDropdownExpanded = false
-                                            },
-                                        )
-                                        collectibleSets.forEach { set ->
-                                            DropdownMenuItem(
-                                                text = { Text(set.name) },
-                                                onClick = {
-                                                    selectedSetId = set.id
-                                                    setDropdownExpanded = false
-                                                },
-                                            )
-                                        }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val candidateSets =
+                            remember(collectibleSets, pageSet?.countryId, pageSet?.sectionId) {
+                                val countryId = pageSet?.countryId
+                                val sectionId = pageSet?.sectionId
+                                val filtered =
+                                    collectibleSets.filter { set ->
+                                        val matchesCountry = countryId.isNullOrBlank() || set.countryId == countryId
+                                        val matchesSection = sectionId.isNullOrBlank() || set.sectionId == sectionId
+                                        matchesCountry && matchesSection
                                     }
+                                if (filtered.isNotEmpty()) {
+                                    filtered.sortedBy { it.name.lowercase() }
+                                } else {
+                                    collectibleSets.sortedBy { it.name.lowercase() }
                                 }
                             }
-                            if (savedFilters.isNotEmpty()) {
-                                val activeFilterName = savedFilters.find { it.id == selectedFilterId }?.name ?: "None"
-                                ExposedDropdownMenuBox(
-                                    expanded = filterDropdownExpanded,
-                                    onExpandedChange = { filterDropdownExpanded = it },
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    OutlinedTextField(
-                                        value = activeFilterName,
-                                        onValueChange = {},
-                                        readOnly = true,
-                                        label = { Text("Source Filter") },
-                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterDropdownExpanded) },
-                                        modifier =
-                                            Modifier.fillMaxWidth().menuAnchor(
-                                                type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                            ),
+                        val activeSetName = collectibleSets.find { it.id == selectedSetId }?.name ?: "None"
+                        ExposedDropdownMenuBox(
+                            expanded = setDropdownExpanded,
+                            onExpandedChange = { setDropdownExpanded = it },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            OutlinedTextField(
+                                value = activeSetName,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Source Set") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = setDropdownExpanded) },
+                                modifier =
+                                    Modifier.fillMaxWidth().menuAnchor(
+                                        type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    ),
+                            )
+                            ExposedDropdownMenu(
+                                expanded = setDropdownExpanded,
+                                onDismissRequest = { setDropdownExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("None") },
+                                    onClick = {
+                                        selectedSetId = null
+                                        setDropdownExpanded = false
+                                    },
+                                )
+                                candidateSets.forEach { set ->
+                                    DropdownMenuItem(
+                                        text = { Text(set.name) },
+                                        onClick = {
+                                            selectedSetId = set.id
+                                            if (pageName.isBlank()) {
+                                                pageName = set.name
+                                            }
+                                            setDropdownExpanded = false
+                                        },
                                     )
-                                    ExposedDropdownMenu(
-                                        expanded = filterDropdownExpanded,
-                                        onDismissRequest = { filterDropdownExpanded = false },
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("None") },
-                                            onClick = {
-                                                selectedFilterId = null
-                                                filterDropdownExpanded = false
-                                            },
-                                        )
-                                        savedFilters.forEach { filter ->
-                                            DropdownMenuItem(
-                                                text = { Text(filter.name) },
-                                                onClick = {
-                                                    selectedFilterId = filter.id
-                                                    filterDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
+                                }
+                            }
+                        }
+
+                        val activeFilterName = savedFilters.find { it.id == selectedFilterId }?.name ?: "None"
+                        ExposedDropdownMenuBox(
+                            expanded = filterDropdownExpanded,
+                            onExpandedChange = { filterDropdownExpanded = it },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            OutlinedTextField(
+                                value = activeFilterName,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Source Filter") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterDropdownExpanded) },
+                                modifier =
+                                    Modifier.fillMaxWidth().menuAnchor(
+                                        type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    ),
+                            )
+                            ExposedDropdownMenu(
+                                expanded = filterDropdownExpanded,
+                                onDismissRequest = { filterDropdownExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("None") },
+                                    onClick = {
+                                        selectedFilterId = null
+                                        filterDropdownExpanded = false
+                                    },
+                                )
+                                savedFilters.forEach { filter ->
+                                    DropdownMenuItem(
+                                        text = { Text(filter.name) },
+                                        onClick = {
+                                            selectedFilterId = filter.id
+                                            filterDropdownExpanded = false
+                                        },
+                                    )
                                 }
                             }
                         }

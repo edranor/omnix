@@ -19,6 +19,9 @@ package org.edranor.omnix.database
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
 import org.edranor.omnix.feature.reports.data.BuiltInReports
 
 /**
@@ -49,7 +52,45 @@ class DatabaseMigrationManager {
             driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
         }
 
+        ensureThemesSchema(driver)
         ensureSystemReportsSeeded(driver)
+        ensureDefaultTransformationRules(driver)
+    }
+
+    private fun ensureThemesSchema(driver: SqlDriver) {
+        driver.execute(
+            null,
+            """
+            CREATE TABLE IF NOT EXISTS theme (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+                parent_theme_id TEXT REFERENCES theme(id) ON DELETE SET NULL,
+                description TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_theme_parent ON theme(parent_theme_id);", 0)
+        driver.execute(
+            null,
+            """
+            CREATE TABLE IF NOT EXISTS reference_item_theme (
+                reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+                theme_id TEXT NOT NULL REFERENCES theme(id) ON DELETE CASCADE,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (reference_item_id, theme_id)
+            );
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_ref_item_theme_theme ON reference_item_theme(theme_id);", 0)
+        driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_ref_item_theme_item ON reference_item_theme(reference_item_id);", 0)
+        try {
+            driver.execute(null, "ALTER TABLE page_set ADD COLUMN theme_id TEXT REFERENCES theme(id) ON DELETE SET NULL;", 0)
+        } catch (_: Exception) {
+            // Column already exists
+        }
     }
 
     private fun getCurrentVersion(driver: SqlDriver): Long =
@@ -100,6 +141,15 @@ class DatabaseMigrationManager {
                     }
                 }
             }
+        }
+    }
+
+    private fun ensureDefaultTransformationRules(driver: SqlDriver) {
+        val database = OmnixDatabase(driver)
+        val existing = database.collectiblesQueries.getSystemSetting("global_transformation_rules").executeAsOneOrNull()
+        if (existing == null) {
+            val jsonString = Json.encodeToString(TransformationRulesManager.DEFAULT_RULES)
+            database.collectiblesQueries.upsertSystemSetting("global_transformation_rules", jsonString)
         }
     }
 }

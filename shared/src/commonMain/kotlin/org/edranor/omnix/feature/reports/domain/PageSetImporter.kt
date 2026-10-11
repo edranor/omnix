@@ -168,6 +168,9 @@ class PageSetImporter(
             PageSetModel(
                 id = newPageSetId,
                 name = resolvedPageSetName,
+                countryId = bundle.pageSet.countryId,
+                sectionId = bundle.pageSet.sectionId,
+                themeId = bundle.pageSet.themeId,
                 templateFilename = bundle.pageSet.templateFilename,
                 pageWidth = bundle.pageSet.pageWidth,
                 pageHeight = bundle.pageSet.pageHeight,

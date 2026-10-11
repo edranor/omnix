@@ -514,4 +514,12 @@ class SearchBuilderHelperTest {
         val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
         assertEquals("year = 1971 AND \"Machin\"", query)
     }
+
+    @Test
+    fun testThemeUnderItemAndThemesMappedToTagsInDetails() {
+        val groups = SearchBuilderHelper.getFieldGroups(dynamicDetailFields = listOf("Themes"))
+        assertEquals("theme", groups["Item"]?.get("Theme"))
+        assertEquals("Tags", groups["Details"]?.get("Tags"))
+        kotlin.test.assertFalse(groups["Details"]?.containsKey("Themes") == true)
+    }
 }

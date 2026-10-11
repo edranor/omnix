@@ -59,19 +59,22 @@ object SearchBuilderHelper {
         if (dynamicDetailFields.isNotEmpty()) {
             val detailsMap = groups.getOrPut("Details") { linkedMapOf() }
             dynamicDetailFields.distinct().forEach { detailKey ->
+                val displayKey = if (detailKey.equals("Themes", ignoreCase = true)) "Tags" else detailKey
+                val queryKey = if (detailKey.equals("Themes", ignoreCase = true)) "Tags" else detailKey
                 val existing =
                     QueryColumnRegistry.findField("Details", detailKey)
                         ?: QueryColumnRegistry.resolveField(detailKey)
                 if (existing != null) {
                     detailsMap[existing.displayLabel] = existing.canonicalField
-                } else if (!detailsMap.containsKey(detailKey)) {
-                    detailsMap[detailKey] = detailKey
+                } else if (!detailsMap.containsKey(displayKey)) {
+                    detailsMap[displayKey] = queryKey
                 }
             }
         }
 
-        // Add user-facing "Free Text" search under "Item"
+        // Add user-facing "Free Text" and relational "Theme" search under "Item"
         groups.getOrPut("Item") { linkedMapOf() }["Free Text"] = "free_text"
+        groups.getOrPut("Item") { linkedMapOf() }["Theme"] = "theme"
 
         val sortedGroups = linkedMapOf<String, Map<String, String>>()
         for (groupEntry in groups.entries.sortedWith(compareBy { it.key.lowercase() })) {

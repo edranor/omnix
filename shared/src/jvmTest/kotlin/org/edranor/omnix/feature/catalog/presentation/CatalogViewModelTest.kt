@@ -1674,4 +1674,131 @@ class CatalogViewModelTest {
             assertTrue(sections.contains("Queen Victoria"))
             assertTrue(sections.contains("QEII"))
         }
+
+    @Test
+    fun testCatalogViewModel_persistsAndRestoresSelectedCountryAndSectionOnRestart() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_coins", "coins", "Coins", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
+            database.collectiblesQueries.insertCountry("co_us", "United States", "US", "United States")
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_qv",
+                category_id = "cat_stamps",
+                country_id = "co_gb",
+                parent_section_id = null,
+                name = "Queen Victoria",
+                display_name = "Queen Victoria",
+                code = "QV",
+                start_year = 1840,
+                end_year = 1901,
+                start_date = null,
+                end_date = null,
+                start_date_num = 18400506,
+                end_date_num = 19010122,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = 18400506,
+                effective_end_date_num = 19010122,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = null,
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_1",
+                category_id = "cat_stamps",
+                country_id = "co_gb",
+                title = "Penny Black",
+                issue_year = 1840,
+                issue_date = "1840-05-06",
+                issue_date_num = 18400506,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            val countriesRepo =
+                org.edranor.omnix.feature.referencedata.data.CountriesRepository(
+                    database,
+                    testDispatcher,
+                    settingsRepository,
+                )
+            val catalogSectionRepo =
+                org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(
+                    database,
+                    testDispatcher,
+                )
+
+            val vm1 =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    countriesRepository = countriesRepo,
+                    catalogSectionRepository = catalogSectionRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            vm1.setActiveCategory("cat_stamps")
+            runCurrent()
+
+            val countryGb = org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "co_gb", name = "Great Britain", code = "GB")
+            val sectionQv =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_qv",
+                    categoryId = "cat_stamps",
+                    countryId = "co_gb",
+                    name = "Queen Victoria",
+                )
+
+            // Select country and section
+            vm1.selectCountryAndSection(countryGb, sectionQv)
+            runCurrent()
+
+            assertEquals("co_gb", vm1.state.value.selectedCountryId)
+            assertEquals("sec_qv", vm1.state.value.selectedSectionId)
+            assertEquals("co_gb", settingsRepository.lastSelectedCountryId.value)
+            assertEquals("sec_qv", settingsRepository.lastSelectedSectionId.value)
+
+            // Simulate app restart with a fresh ViewModel sharing the same settingsRepository and database
+            val vm2 =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    countriesRepository = countriesRepo,
+                    catalogSectionRepository = catalogSectionRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            runCurrent()
+
+            // Both country and section are restored on restart
+            assertEquals("co_gb", vm2.state.value.selectedCountryId)
+            assertEquals("sec_qv", vm2.state.value.selectedSectionId)
+            assertTrue(vm2.getEffectiveSearchQuery().contains("country_id:\"co_gb\""))
+            assertTrue(vm2.getEffectiveSearchQuery().contains("section_id:\"sec_qv\""))
+
+            // Clearing section clears persisted section
+            vm2.selectSection(null)
+            runCurrent()
+            assertEquals(null, vm2.state.value.selectedSectionId)
+            assertEquals("", settingsRepository.lastSelectedSectionId.value)
+            assertEquals("co_gb", settingsRepository.lastSelectedCountryId.value)
+
+            // Switching category clears persisted country as well
+            vm2.setActiveCategory("cat_coins")
+            runCurrent()
+            assertEquals("", settingsRepository.lastSelectedCountryId.value)
+            assertEquals("", settingsRepository.lastSelectedSectionId.value)
+        }
 }

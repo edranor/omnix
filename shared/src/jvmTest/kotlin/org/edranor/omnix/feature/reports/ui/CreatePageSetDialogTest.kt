@@ -25,6 +25,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import org.edranor.omnix.feature.catalog.domain.ThemeModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.feature.reports.ui.dialogs.CreatePageSetDialog
 import org.junit.Rule
@@ -158,7 +160,7 @@ class CreatePageSetDialogTest {
 
         // Template dropdown
         composeTestRule.onNodeWithText("Select a Template (optional):").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("None").performClick()
+        composeTestRule.onNodeWithText("None").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("special.jinja").performClick()
         composeTestRule.waitForIdle()
@@ -340,5 +342,143 @@ class CreatePageSetDialogTest {
         assertEquals(PageSizePreset.LIGHTHOUSE.bottomMarginMm, createdBotM)
         assertEquals(PageSizePreset.LIGHTHOUSE.leftMarginMm, createdLeftM)
         assertEquals(PageSizePreset.LIGHTHOUSE.rightMarginMm, createdRightM)
+    }
+
+    @Test
+    fun testCreatePageSetDialog_countryScopeUsesShortNameIfAvailable() {
+        val uk =
+            CountryModel(
+                id = "c_uk",
+                name = "United Kingdom of Great Britain and Northern Ireland",
+                code = "GB",
+                displayName = "UK",
+            )
+        val france =
+            CountryModel(
+                id = "c_fr",
+                name = "France",
+                code = "FR",
+                displayName = null,
+            )
+        var createdCountryId: String? = null
+
+        composeTestRule.setContent {
+            CreatePageSetDialog(
+                templates = listOf("default.jinja"),
+                countries = listOf(uk, france),
+                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, countryId, _, _ ->
+                    createdCountryId = countryId
+                },
+                onDismiss = {},
+            )
+        }
+
+        // Open country dropdown
+        composeTestRule.onNodeWithText("All Countries (None)").performClick()
+        composeTestRule.waitForIdle()
+
+        // Short name "UK" should be displayed in the dropdown
+        composeTestRule.onNodeWithText("UK").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        // The field now shows "UK"
+        composeTestRule.onNodeWithText("UK").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("e.g. My Stamps 2026").performTextInput("UK Album")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Create").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("c_uk", createdCountryId)
+    }
+
+    @Test
+    fun testCreatePageSetDialog_themeScopeDropdown_selectsTheme() {
+        val aviation = ThemeModel(id = "th_air", name = "Aviation")
+        val space = ThemeModel(id = "th_space", name = "Space")
+        var createdThemeId: String? = null
+
+        composeTestRule.setContent {
+            CreatePageSetDialog(
+                templates = listOf("default.jinja"),
+                themes = listOf(aviation, space),
+                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, themeId ->
+                    createdThemeId = themeId
+                },
+                onDismiss = {},
+            )
+        }
+
+        // Switch to Thematic scope mode
+        composeTestRule.onNodeWithText("Thematic").performClick()
+        composeTestRule.waitForIdle()
+
+        // Open theme dropdown
+        composeTestRule.onNodeWithText("All Themes (None)").performClick()
+        composeTestRule.waitForIdle()
+
+        // Theme "Aviation" should be displayed in the dropdown
+        composeTestRule.onNodeWithText("Aviation").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        // The field now shows "Aviation"
+        composeTestRule.onNodeWithText("Aviation").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("e.g. My Stamps 2026").performTextInput("Aviation Album")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Create").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("th_air", createdThemeId)
+    }
+
+    @Test
+    fun testCreatePageSetDialog_scopeModeSwitch_togglesInputsAndClearsUnusedScopes() {
+        val uk = CountryModel(id = "c_uk", name = "UK", code = "GB")
+        val space = ThemeModel(id = "th_space", name = "Space")
+        var createdCountryId: String? = null
+        var createdThemeId: String? = null
+
+        composeTestRule.setContent {
+            CreatePageSetDialog(
+                templates = listOf("default.jinja"),
+                countries = listOf(uk),
+                themes = listOf(space),
+                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, countryId, _, themeId ->
+                    createdCountryId = countryId
+                    createdThemeId = themeId
+                },
+                onDismiss = {},
+            )
+        }
+
+        // In Geographic mode by default: Country Scope is displayed
+        composeTestRule.onNodeWithText("Country Scope").assertIsDisplayed()
+
+        // Switch to Thematic mode: Theme Scope is displayed
+        composeTestRule.onNodeWithText("Thematic").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Theme Scope").assertIsDisplayed()
+
+        // Select Space theme
+        composeTestRule.onNodeWithText("All Themes (None)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Space").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        // Switch back to Geographic mode: theme should be ignored on creation
+        composeTestRule.onNodeWithText("Geographic").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("e.g. My Stamps 2026").performTextInput("Geo Album")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Create").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNull(createdThemeId)
+        assertNull(createdCountryId)
     }
 }

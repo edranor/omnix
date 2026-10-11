@@ -87,7 +87,7 @@ class TransformationRulesManagerTest {
     fun testGetRulesFlow() =
         runTest {
             var flowRules = manager.getRulesFlow().first()
-            assertTrue(flowRules.isEmpty())
+            assertEquals(TransformationRulesManager.DEFAULT_RULES, flowRules)
 
             val rules =
                 listOf(
@@ -103,8 +103,34 @@ class TransformationRulesManagerTest {
 
             manager.saveRules(rules)
 
-            flowRules = manager.getRulesFlow().first { it.isNotEmpty() }
+            flowRules = manager.getRulesFlow().first { it.any { r -> r.id == "rule2" } }
             assertEquals(1, flowRules.size)
             assertEquals("rule2", flowRules[0].id)
+        }
+
+    @Test
+    fun testExplicitEmptyRules() =
+        runTest {
+            manager.saveRules(emptyList())
+            val retrieved = manager.getRules()
+            assertTrue(retrieved.isEmpty())
+            val flowRules = manager.getRulesFlow().first()
+            assertTrue(flowRules.isEmpty())
+        }
+
+    @Test
+    fun testDefaultRulesLoadedFromResources() =
+        runTest {
+            val rules = TransformationRulesManager.DEFAULT_RULES
+            assertEquals(1, rules.size)
+            val themeRule = rules[0]
+            assertEquals("default_themes_to_tags", themeRule.id)
+            assertEquals("Tags", themeRule.targetField)
+            assertEquals("\${Themes}", themeRule.expression)
+            assertTrue(themeRule.removeSourceFields)
+
+            val loaded = TransformationRulesManager.loadDefaultRulesFromResources()
+            assertEquals(1, loaded.size)
+            assertEquals("default_themes_to_tags", loaded[0].id)
         }
 }

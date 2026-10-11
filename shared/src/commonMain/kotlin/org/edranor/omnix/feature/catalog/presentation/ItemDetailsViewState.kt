@@ -77,13 +77,30 @@ data class ItemDetailsViewState(
     val aiQueryImageBase64: String? = null,
     val showAiIdentificationDialog: Boolean = false,
     val notes: List<org.edranor.omnix.feature.notes.domain.ItemNoteModel> = emptyList(),
+    val themes: List<org.edranor.omnix.feature.catalog.domain.ThemeModel> = emptyList(),
+    val allThemes: List<org.edranor.omnix.feature.catalog.domain.ThemeModel> = emptyList(),
 ) {
     val tagsFieldName: String
         get() {
+            if (item?.details?.containsKey("Tags") == true) return "Tags"
+            if (item?.details?.containsKey("tags") == true) return "tags"
+
             val tagField =
                 validationRules.find {
+                    it.name.equals("Tags", ignoreCase = true)
+                } ?: validationRules.find {
+                    it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS &&
+                        !it.name.equals("Themes", ignoreCase = true)
+                } ?: validationRules.find {
                     it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS
-                } ?: validationRules.find { it.name.equals("Tags", ignoreCase = true) }
-            return tagField?.name ?: "Themes"
+                }
+
+            if (tagField != null) {
+                if (tagField.name.equals("Themes", ignoreCase = true) && item?.details?.containsKey("Themes") != true) {
+                    return "Tags"
+                }
+                return tagField.name
+            }
+            return if (item?.details?.containsKey("Themes") == true) "Themes" else "Tags"
         }
 }

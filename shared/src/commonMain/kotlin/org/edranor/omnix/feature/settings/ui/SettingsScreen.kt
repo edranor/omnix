@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileDownload
@@ -75,6 +76,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
+import org.edranor.omnix.feature.catalog.ui.TransformationRulesContent
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsAlbumEasyTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsApisTab
@@ -96,6 +99,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onSelectDirectory Optional callback to open a native directory picker.
  * @param onSelectFile Optional callback to open a native file picker.
  * @param viewModel Injected [SettingsViewModel].
+ * @param transformationRulesViewModel Optional [TransformationRulesViewModel] override for testing.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,6 +112,7 @@ fun SettingsScreen(
     onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     viewModel: SettingsViewModel = koinViewModel(),
+    transformationRulesViewModel: TransformationRulesViewModel? = null,
 ) {
     val state by viewModel.state.collectAsState()
     val isMigrating = state.isMigrating
@@ -151,7 +156,7 @@ fun SettingsScreen(
                     SettingsCategory(
                         id = "general",
                         title = "General",
-                        subtitle = "Application preferences, formatting rules, and backup behavior",
+                        subtitle = "Application preferences, display scaling, and backup behavior",
                         icon = Icons.Outlined.Settings,
                     ),
                     SettingsCategory(
@@ -190,13 +195,19 @@ fun SettingsScreen(
                         subtitle = "Custom JavaScript importer scripts for processing external data files",
                         icon = Icons.Outlined.FileDownload,
                     ),
+                    SettingsCategory(
+                        id = "transformation_rules",
+                        title = "Transformation Rules",
+                        subtitle = "Rules for calculating, formatting, or renaming data fields during import",
+                        icon = Icons.Outlined.AutoAwesome,
+                    ),
                 )
             } else {
                 listOf(
                     SettingsCategory(
                         id = "general",
                         title = "General",
-                        subtitle = "Application preferences, formatting rules, and backup behavior",
+                        subtitle = "Application preferences, display scaling, and backup behavior",
                         icon = Icons.Outlined.Settings,
                     ),
                     SettingsCategory(
@@ -222,6 +233,12 @@ fun SettingsScreen(
                         title = "Importers",
                         subtitle = "Custom JavaScript importer scripts for processing external data files",
                         icon = Icons.Outlined.FileDownload,
+                    ),
+                    SettingsCategory(
+                        id = "transformation_rules",
+                        title = "Transformation Rules",
+                        subtitle = "Rules for calculating, formatting, or renaming data fields during import",
+                        icon = Icons.Outlined.AutoAwesome,
                     ),
                 )
             }
@@ -373,13 +390,9 @@ fun SettingsScreen(
                         "general" -> {
                             SettingsGeneralTab(
                                 state = state,
-                                onManageRules = onManageRules,
                                 onSelectFile = onSelectFile,
                                 onUpdateFontScale = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateFontScaleMultiplier(it))
-                                },
-                                onReapplyFormattingRules = {
-                                    viewModel.processIntent(SettingsViewModel.Intent.ReapplyFormattingRules)
                                 },
                                 onUpdateTextEditorPath = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateTextEditorPath(it))
@@ -388,6 +401,20 @@ fun SettingsScreen(
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateBackupOnExit(it))
                                 },
                             )
+                        }
+                        "transformation_rules" -> {
+                            if (transformationRulesViewModel != null) {
+                                TransformationRulesContent(
+                                    viewModel = transformationRulesViewModel,
+                                    showHeaderActions = true,
+                                    useLazyColumn = false,
+                                )
+                            } else {
+                                TransformationRulesContent(
+                                    showHeaderActions = true,
+                                    useLazyColumn = false,
+                                )
+                            }
                         }
                         "locations" -> {
                             if (onSelectDirectory != null) {

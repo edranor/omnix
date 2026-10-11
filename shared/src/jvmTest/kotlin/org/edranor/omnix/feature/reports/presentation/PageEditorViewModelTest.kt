@@ -86,6 +86,9 @@ class PageEditorViewModelTest {
         val autoLayoutEngine = PageSetAutoLayoutEngine(referenceItemsRepository)
         val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, org.edranor.omnix.core.utils.PebbleTemplateEngine())
         val albumEasyRunner = AlbumEasyRunner()
+        val collectibleSetRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database, testDispatcher)
+        val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(database, testDispatcher, settingsRepository)
+        val catalogSectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(database, testDispatcher)
 
         viewModel =
             PageEditorViewModel(
@@ -96,6 +99,9 @@ class PageEditorViewModelTest {
                 albumEasyGenerator = albumEasyGenerator,
                 albumEasyRunner = albumEasyRunner,
                 categoriesRepository = categoriesRepository,
+                collectibleSetRepository = collectibleSetRepo,
+                countriesRepository = countriesRepo,
+                catalogSectionRepository = catalogSectionRepo,
             )
 
         runTest(testDispatcher) {
@@ -151,6 +157,46 @@ class PageEditorViewModelTest {
             viewModel.processIntent(PageEditorViewModel.Action.AddItems(listOf("ref1", "ref2")))
             advanceUntilIdle()
             assertEquals(2, viewModel.state.value.elements.size)
+        }
+
+    @Test
+    fun testThematicPageSetPickerScope() =
+        runTest(testDispatcher) {
+            val thematicAlbum =
+                PageSetModel(
+                    id = "album_theme",
+                    name = "Aviation Album",
+                    countryId = null,
+                    sectionId = null,
+                    themeId = "th_aviation",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                )
+            pageSetRepository.insertPageSet(thematicAlbum)
+            val thematicPage =
+                PageModel(
+                    id = "page_theme_1",
+                    pageSetId = "album_theme",
+                    sequence = 1L,
+                    name = "Page 1",
+                    datasetId = null,
+                    setId = null,
+                    templateFilename = null,
+                )
+            pageSetRepository.insertPage(thematicPage)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page_theme_1", "album_theme"))
+            advanceUntilIdle()
+
+            assertEquals("theme_id:\"th_aviation\"", viewModel.state.value.pickerSearchQuery)
         }
 
     @Test
@@ -357,6 +403,153 @@ class PageEditorViewModelTest {
             assertNull(viewModel.state.value.pickerDataset)
             assertEquals("", viewModel.state.value.pickerSearchQuery)
             assertEquals("", viewModel.state.value.pickerSortQuery)
+        }
+
+    @Test
+    fun testLoadPageElements_withSetId_defaultsPickerSearchQueryToSetToken() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("cnt_uk", "Great Britain", "GB", "Great Britain")
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_moon_1969",
+                category_id = "cat1",
+                country_id = "cnt_uk",
+                name = "First Moon Landing",
+                code = null,
+                set_type = "COMMEMORATIVE",
+                description = null,
+                start_year = 1969L,
+                end_year = 1969L,
+                expected_items_count = 4L,
+                is_auto_discovered = 0L,
+                is_imported = 0L,
+                parent_set_id = null,
+            )
+            val pageWithSet =
+                PageModel(
+                    id = "page_with_set",
+                    pageSetId = "album1",
+                    sequence = 4L,
+                    name = "Page With Set",
+                    setId = "set_moon_1969",
+                    templateFilename = null,
+                )
+            pageSetRepository.insertPage(pageWithSet)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page_with_set", "album1"))
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.pickerDataset)
+            assertEquals("set:\"First Moon Landing\"", viewModel.state.value.pickerSearchQuery)
+            assertEquals("", viewModel.state.value.pickerSortQuery)
+
+            // Switching back to page1 without set resets picker state
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.pickerDataset)
+            assertEquals("", viewModel.state.value.pickerSearchQuery)
+            assertEquals("", viewModel.state.value.pickerSortQuery)
+        }
+
+    @Test
+    fun testLoadPageElements_withPageSetCountryAndSection_defaultsPickerSearchQuery() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("cnt_gb", "Great Britain", "GB", "Great Britain")
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_commem",
+                category_id = "cat1",
+                country_id = "cnt_gb",
+                parent_section_id = null,
+                name = "Commemoratives",
+                display_name = "Commemoratives",
+                code = "COMMEM",
+                start_year = null,
+                end_year = null,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1L,
+                section_type = "THEMATIC",
+                description = null,
+            )
+            val scopedAlbum =
+                PageSetModel(
+                    id = "album_scoped",
+                    name = "GB Commemoratives Album",
+                    countryId = "cnt_gb",
+                    sectionId = "sec_commem",
+                )
+            pageSetRepository.insertPageSet(scopedAlbum)
+
+            val pageInScopedAlbum =
+                PageModel(
+                    id = "page_in_scoped",
+                    pageSetId = "album_scoped",
+                    sequence = 1L,
+                    name = "Page 1",
+                )
+            pageSetRepository.insertPage(pageInScopedAlbum)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page_in_scoped", "album_scoped"))
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.pickerDataset)
+            assertEquals("country:\"Great Britain\" AND section:\"Commemoratives\"", viewModel.state.value.pickerSearchQuery)
+        }
+
+    @Test
+    fun testLoadPageElements_withDatasetAndSetId_combinesDatasetAndSetTokens() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("cnt_uk2", "United Kingdom", "UK", "United Kingdom")
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_concorde",
+                category_id = "cat1",
+                country_id = "cnt_uk2",
+                name = "Concorde First Flight",
+                code = null,
+                set_type = "COMMEMORATIVE",
+                description = null,
+                start_year = 1969L,
+                end_year = 1969L,
+                expected_items_count = 3L,
+                is_auto_discovered = 0L,
+                is_imported = 0L,
+                parent_set_id = null,
+            )
+            database.collectiblesQueries.insertSavedFilter(
+                "ds_combo",
+                "cat1",
+                "Combo Dataset",
+                "year = 1969",
+                "catalog_code ASC",
+                "CATALOG",
+            )
+            val comboPage =
+                PageModel(
+                    id = "page_combo",
+                    pageSetId = "album1",
+                    sequence = 5L,
+                    name = "Combo Page",
+                    setId = "set_concorde",
+                    datasetId = "ds_combo",
+                )
+            pageSetRepository.insertPage(comboPage)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page_combo", "album1"))
+            advanceUntilIdle()
+
+            assertNotNull(viewModel.state.value.pickerDataset)
+            assertEquals("ds_combo", viewModel.state.value.pickerDataset?.id)
+            assertEquals("year = 1969 AND set:\"Concorde First Flight\"", viewModel.state.value.pickerSearchQuery)
+            assertEquals("catalog_code ASC", viewModel.state.value.pickerSortQuery)
         }
 
     @Test

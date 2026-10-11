@@ -52,7 +52,10 @@ class TransformationRulesRepositoryImpl(
     private val settingKey = "global_transformation_rules"
 
     override fun getRules(): List<TransformationRule> {
-        val jsonString = databaseSettingsRepository.getSetting(settingKey, "[]") ?: "[]"
+        val jsonString = databaseSettingsRepository.getSetting(settingKey)
+        if (jsonString == null) {
+            return org.edranor.omnix.feature.catalog.domain.TransformationRulesManager.DEFAULT_RULES
+        }
         return try {
             Json.decodeFromString(jsonString)
         } catch (e: Exception) {
@@ -61,12 +64,16 @@ class TransformationRulesRepositoryImpl(
     }
 
     override fun getRulesFlow(): Flow<List<TransformationRule>> {
-        return databaseSettingsRepository.getSettingFlow(settingKey, "[]")
+        return databaseSettingsRepository.getSettingFlow(settingKey, null)
             .map { jsonString ->
-                try {
-                    Json.decodeFromString<List<TransformationRule>>(jsonString ?: "[]")
-                } catch (e: Exception) {
-                    emptyList()
+                if (jsonString == null) {
+                    org.edranor.omnix.feature.catalog.domain.TransformationRulesManager.DEFAULT_RULES
+                } else {
+                    try {
+                        Json.decodeFromString<List<TransformationRule>>(jsonString)
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
                 }
             }
     }

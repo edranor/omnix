@@ -17,10 +17,9 @@
 
 package org.edranor.omnix.feature.catalog.domain
 
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /**
  * Applies dynamic transformations to calculate derived fields based on raw item details.
@@ -42,81 +41,114 @@ object CalculatedFieldTransformer {
         details: JsonObject,
         rules: List<TransformationRule> = emptyList(),
     ): JsonObject {
-        val updated =
-            buildJsonObject {
-                // Retain all original fields
-                details.forEach { (key, value) ->
-                    put(key, value)
-                }
+        val currentMap = details.toMutableMap()
+        applyColnectDefaults(currentMap, sourceId)
 
-                // Hardcoded fallback rules for Colnect (to ensure smooth transition)
-                val isColnect = sourceId == null || sourceId == "src_colnect" || sourceId == "colnect" || sourceId.contains("colnect", ignoreCase = true)
-                if (isColnect) {
-                    val width = details["Width"]?.let { (it as? JsonPrimitive)?.content ?: it.toString().replace("\"", "") }
-                    val height = details["Height"]?.let { (it as? JsonPrimitive)?.content ?: it.toString().replace("\"", "") }
-                    if (!details.containsKey("Size") && !width.isNullOrBlank() && !height.isNullOrBlank()) {
-                        put("Size", "${width}x${height}mm")
-                    }
+        for (rule in rules) {
+            applyDynamicRule(rule, currentMap, sourceId, categoryName)
+        }
 
-                    val issueKeys =
-                        setOf(
-                            "iss num",
-                            "issuingnumber",
-                            "issuing number",
-                            "issue number",
-                            "issue no",
-                            "issue",
-                            "issue_number",
-                            "iss_num",
-                        )
-                    details.forEach { (key, jsonEl) ->
-                        if (key.lowercase() in issueKeys) {
-                            val str = (jsonEl as? JsonPrimitive)?.content ?: jsonEl.toString().replace("\"", "").trim()
-                            if (str.startsWith("%")) {
-                                put(key, str.replace(Regex("^%+"), "").trim())
-                            }
-                        }
-                    }
-                }
+        return JsonObject(currentMap)
+    }
 
-                // Apply dynamic rules
-                for (rule in rules) {
-                    // Check if rule applies
-                    if (!rule.sourceId.isNullOrBlank()) {
-                        val sId = sourceId?.replace("src_", "")
-                        val rId = rule.sourceId.replace("src_", "")
-                        if (sId != rId) continue
-                    }
-                    if (!rule.categoryName.isNullOrBlank() && rule.categoryName.lowercase() != categoryName?.lowercase()) continue
+    private fun applyColnectDefaults(
+        currentMap: MutableMap<String, JsonElement>,
+        sourceId: String?,
+    ) {
+        val isColnect = sourceId == null || sourceId == "src_colnect" || sourceId == "colnect" || sourceId.contains("colnect", ignoreCase = true)
+        if (!isColnect) return
 
-                    // Check required fields
-                    val missingRequired =
-                        rule.requiredFields.any { field ->
-                            val v = details[field]?.toString()?.replace("\"", "")
-                            v.isNullOrBlank()
-                        }
-                    if (missingRequired) continue
+        val width = currentMap["Width"]?.let { (it as? JsonPrimitive)?.content ?: it.toString().replace("\"", "") }
+        val height = currentMap["Height"]?.let { (it as? JsonPrimitive)?.content ?: it.toString().replace("\"", "") }
+        if (!currentMap.containsKey("Size") && !width.isNullOrBlank() && !height.isNullOrBlank()) {
+            currentMap["Size"] = JsonPrimitive("${width}x${height}mm")
+        }
 
-                    // Evaluate expression (e.g. ${Width}x${Height}mm or ${Units|mm})
-                    var result = rule.expression
-                    val regex = Regex("\\$\\{([^}]+)\\}")
-                    result =
-                        regex.replace(result) { matchResult ->
-                            val tokenStr = matchResult.groupValues[1]
-                            val parts = tokenStr.split("|", limit = 2)
-                            val fieldName = parts[0]
-                            val fallback = if (parts.size > 1) parts[1] else ""
+        cleanColnectIssueNumbers(currentMap)
+    }
 
-                            val value = details[fieldName]?.toString()?.replace("\"", "") ?: ""
-                            if (value.isBlank()) fallback else value
-                        }
-
-                    if (result.isNotBlank()) {
-                        put(rule.targetField, result)
-                    }
+    private fun cleanColnectIssueNumbers(currentMap: MutableMap<String, JsonElement>) {
+        val issueKeys =
+            setOf(
+                "iss num",
+                "issuingnumber",
+                "issuing number",
+                "issue number",
+                "issue no",
+                "issue",
+                "issue_number",
+                "iss_num",
+            )
+        currentMap.toMap().forEach { (key, jsonEl) ->
+            if (key.lowercase() in issueKeys) {
+                val str = (jsonEl as? JsonPrimitive)?.content ?: jsonEl.toString().replace("\"", "").trim()
+                if (str.startsWith("%")) {
+                    currentMap[key] = JsonPrimitive(str.replace(Regex("^%+"), "").trim())
                 }
             }
+        }
+    }
 
-        return updated
+    private fun applyDynamicRule(
+        rule: TransformationRule,
+        currentMap: MutableMap<String, JsonElement>,
+        sourceId: String?,
+        categoryName: String?,
+    ) {
+        if (!isRuleApplicable(rule, sourceId, categoryName, currentMap)) return
+
+        val sourceFieldsInExpression = mutableListOf<String>()
+        val regex = Regex("\\$\\{([^}]+)\\}")
+        val result =
+            regex.replace(rule.expression) { matchResult ->
+                val tokenStr = matchResult.groupValues[1]
+                val parts = tokenStr.split("|", limit = 2)
+                val fieldName = parts[0]
+                sourceFieldsInExpression.add(fieldName)
+                val fallback = if (parts.size > 1) parts[1] else ""
+
+                val value = currentMap[fieldName]?.toString()?.replace("\"", "") ?: ""
+                if (value.isBlank()) fallback else value
+            }
+
+        if (result.isBlank()) return
+        currentMap[rule.targetField] = JsonPrimitive(result)
+
+        if (rule.removeSourceFields) {
+            removeSourceFields(rule, sourceFieldsInExpression, currentMap)
+        }
+    }
+
+    private fun removeSourceFields(
+        rule: TransformationRule,
+        sourceFieldsInExpression: List<String>,
+        currentMap: MutableMap<String, JsonElement>,
+    ) {
+        val fieldsToRemove = (sourceFieldsInExpression + rule.requiredFields).distinct()
+        for (field in fieldsToRemove) {
+            if (!field.equals(rule.targetField, ignoreCase = true)) {
+                currentMap.remove(field)
+            }
+        }
+    }
+
+    private fun isRuleApplicable(
+        rule: TransformationRule,
+        sourceId: String?,
+        categoryName: String?,
+        currentMap: Map<String, JsonElement>,
+    ): Boolean {
+        if (!rule.sourceId.isNullOrBlank()) {
+            val sId = sourceId?.replace("src_", "")
+            val rId = rule.sourceId.replace("src_", "")
+            if (sId != rId) return false
+        }
+        if (!rule.categoryName.isNullOrBlank() && rule.categoryName.lowercase() != categoryName?.lowercase()) {
+            return false
+        }
+        return !rule.requiredFields.any { field ->
+            val v = currentMap[field]?.toString()?.replace("\"", "")
+            v.isNullOrBlank()
+        }
     }
 }

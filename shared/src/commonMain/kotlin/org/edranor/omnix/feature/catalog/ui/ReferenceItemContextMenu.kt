@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -66,6 +67,7 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
  * @param onAddToWishlist Callback invoked when the user selects the "Add to Wishlist" action.
  * @param onAddToAlbum Callback invoked when the user selects the "Add to Album" action.
  * @param onAddToSet Callback invoked when the user selects the "Add to Set" action.
+ * @param onAddToTheme Callback invoked when the user selects the "Add to Theme..." action.
  * @param onExcludeFromView Callback invoked when the user selects the "Exclude from View" action.
  * @param tools List of custom tools available for the item.
  * @param onExecuteTool Callback invoked when a custom tool is executed.
@@ -73,6 +75,7 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
  * @param addToWishlistText Display label for the add to wishlist menu item.
  * @param deleteText Display label for the delete menu item.
  * @param modifier The modifier to be applied to the menu container.
+ * @param activeItemTracker Optional tracker for logging viewed or active item statistics.
  */
 
 @Suppress("FunctionName", "ktlint:standard:function-naming")
@@ -86,6 +89,7 @@ fun ReferenceItemContextMenu(
     onAddToWishlist: (() -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
     onAddToSet: (() -> Unit)? = null,
+    onAddToTheme: (() -> Unit)? = null,
     onExcludeFromView: (() -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
@@ -258,6 +262,22 @@ fun ReferenceItemContextMenu(
                     onClick = {
                         expanded = false
                         onAddToSet()
+                    },
+                )
+            }
+
+            if (onAddToTheme != null) {
+                DropdownMenuItem(
+                    text = { Text("Add to Theme...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Topic,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onAddToTheme()
                     },
                 )
             }

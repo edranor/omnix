@@ -25,6 +25,7 @@ import org.edranor.omnix.domain.query.QueryExpr
  * This uses parameterized queries `?` with a mutable [binds] list to ensure the query is
  * safe against SQL injection, even when handling complex nested logical conditions and text search.
  */
+@Suppress("LargeClass")
 class DynamicQueryBuilder(
     private val isInventoryQuery: Boolean = false,
 ) {
@@ -66,6 +67,7 @@ class DynamicQueryBuilder(
     /**
      * Recursively traverses the AST, appending the respective SQL chunks and parameter bindings.
      */
+    @Suppress("LongMethod")
     private fun visit(expr: QueryExpr) {
         when (expr) {
             is QueryExpr.And -> {
@@ -109,6 +111,18 @@ class DynamicQueryBuilder(
                 }
                 if (isNotesField(expr.field)) {
                     buildNotesCondition(expr.field, expr.operator, expr.value)
+                    return
+                }
+                if (isThemeField(expr.field)) {
+                    buildThemeCondition(expr.operator, expr.value)
+                    return
+                }
+                if (isThemeIdField(expr.field)) {
+                    buildThemeIdCondition(expr.operator, expr.value)
+                    return
+                }
+                if (isMissingField(expr.field)) {
+                    buildMissingCondition(expr.operator, expr.value)
                     return
                 }
 
@@ -159,7 +173,10 @@ class DynamicQueryBuilder(
                     "$targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
                         "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name LIKE ?)"
                 val seriesPredicate = "COALESCE(json_extract(details, '$.Series'), json_extract(details, '$.series')) LIKE ?"
-                val allPredicates = basePredicates + listOf(setPredicate, seriesPredicate)
+                val themePredicate =
+                    "$targetRefId IN (SELECT rit.reference_item_id FROM reference_item_theme rit " +
+                        "JOIN theme t ON rit.theme_id = t.id WHERE t.name LIKE ?)"
+                val allPredicates = basePredicates + listOf(setPredicate, seriesPredicate, themePredicate)
                 sql.append("(${allPredicates.joinToString(" OR ")})")
                 val searchStr = "%${expr.query}%"
                 repeat(allPredicates.size) {
@@ -360,6 +377,149 @@ class DynamicQueryBuilder(
             "NOT GLOB" -> {
                 sql.append("(").append(column).append(" NOT GLOB ? OR ").append(column).append(" IS NULL)")
                 binds.add(value.toString())
+            }
+        }
+    }
+
+    private fun isThemeField(field: String): Boolean {
+        val clean = field.trim().removeSurrounding("`").removeSurrounding("\"").trim().lowercase()
+        return clean == "theme" || clean == "theme_name" || clean == "themename"
+    }
+
+    private fun isThemeIdField(field: String): Boolean {
+        val clean = field.trim().removeSurrounding("`").removeSurrounding("\"").trim().lowercase()
+        return clean == "theme_id" || clean == "themeid"
+    }
+
+    private fun isMissingField(field: String): Boolean {
+        val clean = field.trim().removeSurrounding("`").removeSurrounding("\"").trim().lowercase()
+        return clean == "missing" || clean == "uncollected"
+    }
+
+    private fun buildMissingCondition(
+        operator: String,
+        value: Any,
+    ) {
+        val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
+        val isMissing =
+            when (value) {
+                is Boolean -> value
+                is Number -> value.toInt() != 0
+                else -> value.toString().equals("true", ignoreCase = true) || value.toString() == "1"
+            }
+        val shouldBeMissing = if (operator == "!=" || operator == "<>") !isMissing else isMissing
+        if (shouldBeMissing) {
+            sql.append("$targetRefId NOT IN (SELECT reference_item_id FROM inventory_item WHERE status = 'OWNED')")
+        } else {
+            sql.append("$targetRefId IN (SELECT reference_item_id FROM inventory_item WHERE status = 'OWNED')")
+        }
+    }
+
+    private fun buildThemeIdCondition(
+        operator: String,
+        value: Any,
+    ) {
+        val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
+        val upperOp = operator.uppercase()
+
+        when {
+            upperOp == "IS NULL" -> {
+                sql.append("$targetRefId NOT IN (SELECT reference_item_id FROM reference_item_theme)")
+            }
+            upperOp == "IS NOT NULL" -> {
+                sql.append("$targetRefId IN (SELECT reference_item_id FROM reference_item_theme)")
+            }
+            upperOp == "IN" && value is List<*> -> {
+                if (value.isEmpty()) {
+                    sql.append("0")
+                } else {
+                    sql.append(
+                        "$targetRefId IN (WITH RECURSIVE sub_theme(id) AS (" +
+                            "SELECT id FROM theme WHERE id IN (",
+                    )
+                    sql.append(value.joinToString(", ") { "?" })
+                    sql.append(
+                        ") UNION ALL SELECT t.id FROM theme t JOIN sub_theme st ON t.parent_theme_id = st.id) " +
+                            "SELECT rit.reference_item_id FROM reference_item_theme rit JOIN sub_theme st ON rit.theme_id = st.id)",
+                    )
+                    binds.addAll(value.filterNotNull())
+                }
+            }
+            upperOp == "NOT IN" && value is List<*> -> {
+                if (value.isEmpty()) {
+                    sql.append("1=1")
+                } else {
+                    sql.append(
+                        "($targetRefId NOT IN (WITH RECURSIVE sub_theme(id) AS (" +
+                            "SELECT id FROM theme WHERE id IN (",
+                    )
+                    sql.append(value.joinToString(", ") { "?" })
+                    sql.append(
+                        ") UNION ALL SELECT t.id FROM theme t JOIN sub_theme st ON t.parent_theme_id = st.id) " +
+                            "SELECT rit.reference_item_id FROM reference_item_theme rit JOIN sub_theme st ON rit.theme_id = st.id))",
+                    )
+                    binds.addAll(value.filterNotNull())
+                }
+            }
+            operator == "!=" || operator == "<>" -> {
+                sql.append(
+                    "($targetRefId NOT IN (WITH RECURSIVE sub_theme(id) AS (" +
+                        "SELECT id FROM theme WHERE id = ? " +
+                        "UNION ALL SELECT t.id FROM theme t JOIN sub_theme st ON t.parent_theme_id = st.id) " +
+                        "SELECT rit.reference_item_id FROM reference_item_theme rit JOIN sub_theme st ON rit.theme_id = st.id))",
+                )
+                binds.add(value)
+            }
+            else -> {
+                sql.append(
+                    "$targetRefId IN (WITH RECURSIVE sub_theme(id) AS (" +
+                        "SELECT id FROM theme WHERE id = ? " +
+                        "UNION ALL SELECT t.id FROM theme t JOIN sub_theme st ON t.parent_theme_id = st.id) " +
+                        "SELECT rit.reference_item_id FROM reference_item_theme rit JOIN sub_theme st ON rit.theme_id = st.id)",
+                )
+                binds.add(value)
+            }
+        }
+    }
+
+    private fun buildThemeCondition(
+        operator: String,
+        value: Any,
+    ) {
+        val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
+        val upperOp = operator.uppercase()
+
+        when {
+            upperOp == "IS NULL" -> {
+                sql.append("$targetRefId NOT IN (SELECT reference_item_id FROM reference_item_theme)")
+            }
+            upperOp == "IS NOT NULL" -> {
+                sql.append("$targetRefId IN (SELECT reference_item_id FROM reference_item_theme)")
+            }
+            upperOp in PATTERN_OPERATORS -> {
+                sql.append(
+                    "$targetRefId IN (SELECT rit.reference_item_id FROM reference_item_theme rit JOIN theme t ON rit.theme_id = t.id WHERE ",
+                )
+                appendPatternCondition("t.name", upperOp, value)
+                sql.append(")")
+            }
+            operator == "!=" || operator == "<>" -> {
+                sql.append(
+                    "($targetRefId NOT IN (WITH RECURSIVE sub_theme(id) AS (" +
+                        "SELECT id FROM theme WHERE name = ? " +
+                        "UNION ALL SELECT t.id FROM theme t JOIN sub_theme st ON t.parent_theme_id = st.id) " +
+                        "SELECT rit.reference_item_id FROM reference_item_theme rit JOIN sub_theme st ON rit.theme_id = st.id))",
+                )
+                binds.add(value)
+            }
+            else -> {
+                sql.append(
+                    "$targetRefId IN (WITH RECURSIVE sub_theme(id) AS (" +
+                        "SELECT id FROM theme WHERE name = ? " +
+                        "UNION ALL SELECT t.id FROM theme t JOIN sub_theme st ON t.parent_theme_id = st.id) " +
+                        "SELECT rit.reference_item_id FROM reference_item_theme rit JOIN sub_theme st ON rit.theme_id = st.id)",
+                )
+                binds.add(value)
             }
         }
     }
@@ -768,6 +928,7 @@ class DynamicQueryBuilder(
      * @param field The logical field name provided by the user.
      * @return The corresponding SQL representation of the field, or null if unknown.
      */
+    @Suppress("CyclomaticComplexMethod")
     fun mapFieldToColumn(field: String): String? {
         val cleanField = field.trim().removeSurrounding("`").removeSurrounding("\"").trim()
         if (cleanField.isBlank()) return null
@@ -786,6 +947,14 @@ class DynamicQueryBuilder(
             val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
             return "(SELECT set_id FROM collectible_set_item WHERE reference_item_id = $targetRefId LIMIT 1)"
         }
+        if (isThemeField(cleanField)) {
+            val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
+            return "(SELECT t.name FROM reference_item_theme rit JOIN theme t ON rit.theme_id = t.id WHERE rit.reference_item_id = $targetRefId LIMIT 1)"
+        }
+        if (isThemeIdField(cleanField)) {
+            val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
+            return "(SELECT theme_id FROM reference_item_theme WHERE reference_item_id = $targetRefId LIMIT 1)"
+        }
         if (isSectionField(cleanField)) {
             return if (isInventoryQuery) {
                 "(SELECT sec.name FROM reference_item ri JOIN catalog_section sec ON ri.section_id = sec.id WHERE ri.id = reference_item_id)"
@@ -802,6 +971,9 @@ class DynamicQueryBuilder(
         }
         if (cleanField.equals("country_id", ignoreCase = true) || cleanField.equals("country.id", ignoreCase = true)) {
             return if (isInventoryQuery) "(SELECT country_id FROM reference_item WHERE id = reference_item_id)" else "country_id"
+        }
+        if (cleanField.equals("tag", ignoreCase = true) || cleanField.equals("tags", ignoreCase = true)) {
+            return "COALESCE(json_extract(details, '$.Tags'), json_extract(details, '$.Themes'))"
         }
         val coreMapping =
             org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.find {
