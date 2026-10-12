@@ -54,10 +54,15 @@ compose.desktop {
                 debPackageVersion = "0.9.0-beta.1"
                 rpmPackageVersion = "0.9.0"
                 iconFile.set(project.file("src/main/resources/icons/icon.png"))
+                shortcut = true
+                appCategory = "Utility"
+                menuGroup = "Utility"
             }
             windows {
                 packageVersion = "0.9.0"
                 iconFile.set(project.file("src/main/resources/icons/icon.ico"))
+                shortcut = true
+                menu = true
             }
         }
     }
