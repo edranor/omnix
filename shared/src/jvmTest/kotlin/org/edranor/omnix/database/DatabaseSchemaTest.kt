@@ -370,4 +370,34 @@ class DatabaseSchemaTest {
         assertTrue(setting.contains("default_themes_to_tags"), "Themes -> Tags rule should be present")
         assertTrue(setting.contains("\"targetField\":\"Tags\""), "Target field Tags should be present")
     }
+
+    @Test
+    fun testSchemaInitializationWhenCategorySchemaAlreadyExistsWithUserVersionZero() {
+        // Create full schema
+        OmnixDatabase.Schema.create(driver)
+
+        // Reset user_version to 0 to simulate legacy/unversioned database
+        driver.execute(null, "PRAGMA user_version = 0;", 0)
+
+        val initialVer =
+            driver.executeQuery(
+                null,
+                "PRAGMA user_version;",
+                { cursor -> app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L) },
+                0,
+            ).value
+        assertEquals(0L, initialVer)
+
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(driver)
+
+        val updatedVer =
+            driver.executeQuery(
+                null,
+                "PRAGMA user_version;",
+                { cursor -> app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L) },
+                0,
+            ).value
+        assertEquals(OmnixDatabase.Schema.version, updatedVer)
+    }
 }

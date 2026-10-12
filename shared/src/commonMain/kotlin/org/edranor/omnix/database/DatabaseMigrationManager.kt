@@ -20,7 +20,8 @@ package org.edranor.omnix.database
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
 import org.edranor.omnix.feature.reports.data.BuiltInReports
 
@@ -45,7 +46,13 @@ class DatabaseMigrationManager {
         val schemaVer = OmnixDatabase.Schema.version
 
         if (currentVer == 0L) {
-            OmnixDatabase.Schema.create(driver).value
+            if (!isSchemaPresent(driver)) {
+                try {
+                    OmnixDatabase.Schema.create(driver).value
+                } catch (e: Exception) {
+                    OmnixLogger.w("DatabaseMigrationManager", "Schema create encountered non-fatal error: ${e.message}")
+                }
+            }
             driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
         } else if (currentVer < schemaVer) {
             OmnixDatabase.Schema.migrate(driver, currentVer, schemaVer).value
@@ -55,6 +62,19 @@ class DatabaseMigrationManager {
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
     }
+
+    private fun isSchemaPresent(driver: SqlDriver): Boolean =
+        driver.executeQuery(
+            identifier = null,
+            sql = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='category_schema';",
+            mapper = { cursor ->
+                QueryResult.Value(
+                    if (cursor.next().value) (cursor.getLong(0) ?: 0L) > 0L else false,
+                )
+            },
+            parameters = 0,
+            binders = null,
+        ).value
 
     private fun getCurrentVersion(driver: SqlDriver): Long =
         driver.executeQuery(
@@ -111,7 +131,7 @@ class DatabaseMigrationManager {
         val database = OmnixDatabase(driver)
         val existing = database.collectiblesQueries.getSystemSetting("global_transformation_rules").executeAsOneOrNull()
         if (existing == null) {
-            val jsonString = Json.encodeToString(TransformationRulesManager.DEFAULT_RULES)
+            val jsonString = AppJson.encodeToString(TransformationRulesManager.DEFAULT_RULES)
             database.collectiblesQueries.upsertSystemSetting("global_transformation_rules", jsonString)
         }
     }
