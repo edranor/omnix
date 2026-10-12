@@ -32,7 +32,7 @@ compose.desktop {
         mainClass = "org.edranor.omnix.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            targetFormats(TargetFormat.Dmg, TargetFormat.Pkg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "org.edranor.omnix"
             packageVersion = "0.9.0"
 
@@ -46,6 +46,9 @@ compose.desktop {
                 "java.management",
             )
 
+            macOS {
+                iconFile.set(project.file("src/main/resources/icons/icon.icns"))
+            }
             linux {
                 iconFile.set(project.file("src/main/resources/icons/icon.png"))
             }
