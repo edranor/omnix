@@ -122,6 +122,60 @@ Omnix runs natively via Kotlin/Native on Apple Silicon, taking full advantage of
 
 ## Building & Packaging
 
+### Prerequisites by Platform
+
+Before compiling or packaging Omnix from source, ensure your environment has JDK 21 and the required system packaging and graphics libraries installed:
+
+#### Ubuntu / Debian
+```bash
+sudo apt-get update && sudo apt-get install -y \
+    openjdk-21-jdk \
+    fakeroot dpkg-dev \
+    libgl1-mesa-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev \
+    libxext-dev libxrender-dev fontconfig libasound2
+```
+*Note: `fakeroot` is required by `jpackage` to generate `.deb` packages.*
+
+#### Fedora / RHEL / Rocky Linux
+```bash
+sudo dnf install -y \
+    java-21-openjdk-devel \
+    rpm-build \
+    mesa-libGL-devel libXcursor-devel libXi-devel libXrandr-devel libXinerama-devel \
+    libXext-devel libXrender-devel fontconfig alsa-lib-devel
+```
+*Note: `rpm-build` is required by `jpackage` to generate `.rpm` packages.*
+
+#### macOS
+1. **JDK 21**: Install via Homebrew:
+   ```bash
+   brew install openjdk@21
+   sudo ln -sfn $(brew --prefix openjdk@21)/libexec/openjdk.jdk /Library/Java/JavaVirtualMachines/openjdk-21.jdk
+   export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+   ```
+2. **Xcode Command Line Tools**:
+   ```bash
+   xcode-select --install
+   ```
+
+#### Windows
+1. **JDK 21**: Install OpenJDK 21 via winget:
+   ```cmd
+   winget install Microsoft.OpenJDK.21
+   ```
+   Set `JAVA_HOME` pointing to your JDK installation (e.g., `C:\Program Files\Microsoft\jdk-21.x.y`) and add `%JAVA_HOME%\bin` to your `PATH`.
+2. **WiX Toolset 3.11+** (required by `jpackage` for `.msi` installers):
+   ```cmd
+   winget install WiX.Toolset
+   ```
+   Ensure `candle.exe` and `light.exe` (e.g., `C:\Program Files (x86)\WiX Toolset v3.11\bin`) are in your system `PATH`.
+3. **Microsoft Visual C++ Redistributable**:
+   ```cmd
+   winget install Microsoft.VCRedist.2015+.x64
+   ```
+
+---
+
 ### Desktop Self-Contained Executables & Installers
 
 Omnix uses Compose Multiplatform to produce fully self-contained native desktop distributions bundled with a dedicated runtime (via `jlink`), requiring no pre-installed Java on the target machine:

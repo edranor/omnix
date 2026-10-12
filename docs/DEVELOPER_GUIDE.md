@@ -83,6 +83,13 @@ This document outlines the architectural patterns, technologies, and structural 
 15. [Embedded Local API Server & Mobile Camera Bridge](#15-embedded-local-api-server--mobile-camera-bridge)
     - [Architecture & Components](#architecture--components)
     - [REST API Endpoints](#rest-api-endpoints)
+16. [Build & Packaging Prerequisites](#16-build--packaging-prerequisites)
+    - [Java Development Kit (JDK 21)](#java-development-kit-jdk-21)
+    - [Ubuntu / Debian](#ubuntu--debian)
+    - [Fedora / RHEL / CentOS / Rocky Linux](#fedora--rhel--centos--rocky-linux)
+    - [macOS](#macos)
+    - [Windows](#windows)
+    - [Packaging Commands Reference](#packaging-commands-reference)
 
 ---
 
@@ -973,6 +980,142 @@ flowchart TD
    - `POST /api/clip-image` / `POST /api/upload-photo`: Ingests an image (base64 or binary), stores it via `ImageRepository`, and fires `AppEventBus` image refresh events.
    - `POST /api/visual-search`: Submits an image for native visual matching against the database.
    - `POST /api/identify-stamp`: Calls Gemini AI vision models to identify the collectible.
+
+---
+
+## 16. Build & Packaging Prerequisites
+
+Omnix compiles into native desktop packages using **Compose Multiplatform** and the JDK's built-in **`jpackage`** utility (which links a modular, stripped JRE via `jlink`).
+
+### Java Development Kit (JDK 21)
+
+Omnix requires **JDK 21** or later to compile and package:
+- Ensure `JAVA_HOME` points to the JDK 21 root directory.
+- Verify installation:
+  ```bash
+  java -version
+  jpackage --version
+  ```
+
+---
+
+### Ubuntu / Debian
+
+#### 1. Quick One-Liner Installation
+```bash
+sudo apt-get update && sudo apt-get install -y \
+    openjdk-21-jdk \
+    fakeroot dpkg-dev \
+    libgl1-mesa-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev \
+    libxext-dev libxrender-dev fontconfig libasound2
+```
+
+#### 2. Component Breakdown
+* **JDK**: `openjdk-21-jdk` provides the compiler and `jpackage`.
+* **Packaging Utilities**:
+  * `fakeroot`: **Mandatory**. `jpackage` calls `fakeroot` to generate Debian package permissions without requiring root privileges. If absent, packaging fails with `Cannot run program "fakeroot"`.
+  * `dpkg-dev`: Contains core Debian archive and package management helpers (`dpkg-deb`).
+* **Graphics & Compose/Skiko Runtimes**:
+  * `libgl1-mesa-dev` / `libgl1`: OpenGL / Mesa hardware acceleration required for Skiko rendering.
+  * `libxcursor-dev`, `libxi-dev`, `libxrandr-dev`, `libxinerama-dev`: X11 windowing extensions for mouse cursor, multi-monitor geometry, and input handling.
+  * `libxext-dev`, `libxrender-dev`: X11 graphics rendering pipeline support.
+* **Fonts & Audio**:
+  * `fontconfig`: Font matching and rasterization across Compose screens.
+  * `libasound2`: ALSA runtime library for JVM audio subsystem.
+
+---
+
+### Fedora / RHEL / CentOS / Rocky Linux
+
+#### 1. Quick One-Liner Installation
+```bash
+sudo dnf install -y \
+    java-21-openjdk-devel \
+    rpm-build \
+    mesa-libGL-devel libXcursor-devel libXi-devel libXrandr-devel libXinerama-devel \
+    libXext-devel libXrender-devel fontconfig alsa-lib-devel
+```
+
+#### 2. Component Breakdown
+* **JDK**: `java-21-openjdk-devel` provides OpenJDK 21 and development headers.
+* **Packaging Utilities**:
+  * `rpm-build`: **Mandatory**. `jpackage` invokes `rpmbuild` under the hood to generate `.rpm` installers. If absent, packaging fails with `Cannot run program "rpmbuild"`.
+* **Graphics & Runtimes**:
+  * `mesa-libGL-devel`: Hardware-accelerated Mesa OpenGL implementation for Skiko.
+  * `libXcursor-devel`, `libXi-devel`, `libXrandr-devel`, `libXinerama-devel`, `libXext-devel`, `libXrender-devel`: X11 windowing, display scaling, and input libraries.
+* **Fonts & Audio**:
+  * `fontconfig`: System font resolution.
+  * `alsa-lib-devel`: ALSA audio library.
+
+---
+
+### macOS
+
+Omnix compiles for macOS on both Apple Silicon (ARM64) and Intel (x86_64).
+
+#### 1. Prerequisites Installation
+1. **Xcode Command Line Tools**:
+   ```bash
+   xcode-select --install
+   ```
+   *Required for native build toolchains, iOS simulation, and system SDK headers.*
+
+2. **JDK 21**:
+   Install via Homebrew:
+   ```bash
+   brew install openjdk@21
+   sudo ln -sfn $(brew --prefix openjdk@21)/libexec/openjdk.jdk /Library/Java/JavaVirtualMachines/openjdk-21.jdk
+   export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+   ```
+
+#### 2. Packaging Notes
+* `jpackage` on macOS produces `.dmg` disk images and `.pkg` installers using native system tools (`hdiutil`, `pkgbuild`, `productbuild`). No third-party packaging CLI tools are needed.
+* For external notarization and Gatekeeper compliance, configure your Apple Developer ID Certificate in Keychain and submit via `xcrun notarytool`.
+
+---
+
+### Windows
+
+#### 1. Prerequisites Installation
+1. **JDK 21**:
+   Install Microsoft OpenJDK 21 (or Eclipse Temurin 21):
+   ```cmd
+   winget install Microsoft.OpenJDK.21
+   ```
+   Ensure `JAVA_HOME` is set to your installation directory (e.g. `C:\Program Files\Microsoft\jdk-21.x.y`) and `%JAVA_HOME%\bin` is in your `PATH`.
+
+2. **WiX Toolset 3.11+** (Mandatory for `.msi` Installers):
+   `jpackage` relies on the WiX toolset (`candle.exe` and `light.exe`) to compile Windows Installer (`.msi`) packages:
+   ```cmd
+   winget install WiX.Toolset
+   ```
+   *Important*: Ensure `C:\Program Files (x86)\WiX Toolset v3.11\bin` (or your WiX install directory) is added to your Windows system `PATH`. If missing, `jpackage` will abort with:
+   `Error: Can not find WiX tools (candle.exe, light.exe)`.
+
+3. **Visual C++ Redistributable**:
+   ```cmd
+   winget install Microsoft.VCRedist.2015+.x64
+   ```
+   *Required by Skiko's native graphic rendering DLLs (`skiko-windows-x64.dll`).*
+
+---
+
+### Packaging Commands Reference
+
+Omnix provides targeted Gradle tasks for creating distribution packages:
+
+| Platform | Format | Gradle Task | Output Location |
+| :--- | :--- | :--- | :--- |
+| **Linux** | `.deb` | `./gradlew :desktopApp:packageDeb` | `desktopApp/build/compose/binaries/main/deb/` |
+| **Linux** | `.rpm` | `./gradlew :desktopApp:packageRpm` | `desktopApp/build/compose/binaries/main/rpm/` |
+| **macOS** | `.dmg` | `./gradlew :desktopApp:packageDmg` | `desktopApp/build/compose/binaries/main/dmg/` |
+| **macOS** | `.pkg` | `./gradlew :desktopApp:packagePkg` | `desktopApp/build/compose/binaries/main/pkg/` |
+| **Windows** | `.msi` | `./gradlew :desktopApp:packageMsi` | `desktopApp/build/compose/binaries/main/msi/` |
+| **Windows** | `.exe` | `./gradlew :desktopApp:packageExe` | `desktopApp/build/compose/binaries/main/exe/` |
+| **Current OS** | Native Package | `./gradlew :desktopApp:packageDistributionForCurrentOS` | `desktopApp/build/compose/binaries/main/<format>/` |
+| **Current OS** | Unpacked Directory | `./gradlew :desktopApp:createDistributable` | `desktopApp/build/compose/binaries/main/app/` |
+| **All Platforms**| Fat JAR | `./gradlew :desktopApp:packageUberJarForCurrentOS` | `desktopApp/build/compose/jars/` |
+
 
 
 
