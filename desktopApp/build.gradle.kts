@@ -45,6 +45,13 @@ compose.desktop {
                 "java.naming",
                 "java.management",
             )
+
+            linux {
+                iconFile.set(project.file("src/main/resources/icons/icon.png"))
+            }
+            windows {
+                iconFile.set(project.file("src/main/resources/icons/icon.ico"))
+            }
         }
     }
 }
