@@ -49,6 +49,9 @@ import org.edranor.omnix.theme.Dimens
  * @param selectedCountryGroupId Currently selected country group ID.
  * @param catalogSections Available catalog sections.
  * @param selectedSectionId Currently selected catalog section ID.
+ * @param selectedThemeId Currently selected theme ID.
+ * @param themes Available themes.
+ * @param isThematicMode Whether thematic sidebar mode is active.
  */
 @Composable
 fun CatalogBottomAppBar(
@@ -68,6 +71,9 @@ fun CatalogBottomAppBar(
     selectedCountryGroupId: String? = null,
     catalogSections: List<CatalogSectionModel> = emptyList(),
     selectedSectionId: String? = null,
+    selectedThemeId: String? = null,
+    themes: List<org.edranor.omnix.feature.catalog.domain.ThemeModel> = emptyList(),
+    isThematicMode: Boolean = false,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -106,19 +112,27 @@ fun CatalogBottomAppBar(
                     val catName = activeCat.displayName?.takeIf { it.isNotBlank() } ?: activeCat.name
                     breadcrumbs.add(catName)
                 }
-                if (activeCountry != null) {
-                    val countryName = activeCountry.effectiveDisplayName
-                    breadcrumbs.add(countryName)
-                } else if (activeCountryGroup != null) {
-                    val groupName = activeCountryGroup.displayName?.takeIf { it.isNotBlank() } ?: activeCountryGroup.name
-                    breadcrumbs.add(groupName)
-                }
-                if (activeSection != null) {
-                    val sectionName = activeSection.displayName?.takeIf { it.isNotBlank() } ?: activeSection.name
-                    breadcrumbs.add(sectionName)
-                }
-                if (activeSet != null) {
-                    breadcrumbs.add(activeSet.name)
+                if (isThematicMode) {
+                    breadcrumbs.add("Thematic")
+                    val activeTheme = themes.find { it.id == selectedThemeId }
+                    if (activeTheme != null) {
+                        breadcrumbs.add(activeTheme.name)
+                    }
+                } else {
+                    if (activeCountry != null) {
+                        val countryName = activeCountry.effectiveDisplayName
+                        breadcrumbs.add(countryName)
+                    } else if (activeCountryGroup != null) {
+                        val groupName = activeCountryGroup.displayName?.takeIf { it.isNotBlank() } ?: activeCountryGroup.name
+                        breadcrumbs.add(groupName)
+                    }
+                    if (activeSection != null) {
+                        val sectionName = activeSection.displayName?.takeIf { it.isNotBlank() } ?: activeSection.name
+                        breadcrumbs.add(sectionName)
+                    }
+                    if (activeSet != null) {
+                        breadcrumbs.add(activeSet.name)
+                    }
                 }
                 if (currentDataset != null) {
                     breadcrumbs.add(currentDataset.name)
@@ -186,7 +200,15 @@ fun CatalogBottomAppBar(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val isScoped = listOf(selectedCountryId, selectedCountryGroupId, selectedSectionId, selectedSetId).any { it != null }
+                    val isScoped =
+                        isThematicMode ||
+                            listOf(
+                                selectedCountryId,
+                                selectedCountryGroupId,
+                                selectedSectionId,
+                                selectedSetId,
+                                selectedThemeId,
+                            ).any { it != null }
                     val isFiltered = searchQuery.isNotBlank() || currentDataset != null || isScoped
                     val itemWord = if (databaseTotalItems == 1L) "item" else "items"
                     val formattedTotal = formatItemCount(databaseTotalItems)

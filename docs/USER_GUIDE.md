@@ -19,7 +19,8 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
    - [Desktop Ergonomics & Keyboard Accelerators](#desktop-ergonomics--keyboard-accelerators)
 3. [Browsing & Finding Items](#3-browsing--finding-items)
    - [View Modes: Table, Cards, and Gallery](#view-modes-table-cards-and-gallery)
-   - [Searching, Filtering & Grouping](#searching-filtering--grouping)
+   - [Searching, Filtering & Active Selection Bar](#searching-filtering--active-selection-bar)
+   - [Geographic & Thematic Sidebar Navigation](#geographic--thematic-sidebar-navigation)
    - [Visual Image Search](#visual-image-search)
 4. [Adding Items to Your Catalog](#4-adding-items-to-your-catalog)
    - [Adding Items Manually](#adding-items-manually)
@@ -37,18 +38,25 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
    - [Viewing and Creating Sets](#viewing-and-creating-sets)
    - [Monitoring Completion Progress](#monitoring-completion-progress)
    - [Heuristic Auto-Discovery](#heuristic-auto-discovery)
-7. [Designing & Printing Album Pages](#7-designing--printing-album-pages)
+7. [Thematics & Topical Collecting](#7-thematics--topical-collecting)
+   - [What are Thematics?](#what-are-thematics)
+   - [Thematic Sidebar & Completion Metrics](#thematic-sidebar--completion-metrics)
+   - [Assigning Items to Themes](#assigning-items-to-themes)
+   - [Bulk Adding Items to Themes](#bulk-adding-items-to-themes)
+   - [Managing Themes in Reference Data](#managing-themes-in-reference-data)
+8. [Designing & Printing Album Pages](#8-designing--printing-album-pages)
    - [Page Sets (Digital Albums)](#page-sets-digital-albums)
+   - [Geographic & Thematic Album Scoping](#geographic--thematic-album-scoping)
    - [Adding Items to Pages](#adding-items-to-pages)
    - [Compiling Printable PDFs with AlbumEasy](#compiling-printable-pdfs-with-albumeasy)
-8. [Running Reports & Want Lists](#8-running-reports--want-lists)
+9. [Running Reports & Want Lists](#9-running-reports--want-lists)
    - [Inventory Manifests & Insurance Audits](#inventory-manifests--insurance-audits)
    - [Exporting Your Want List](#exporting-your-want-list)
    - [Viewing & Exporting Report Files](#viewing--exporting-report-files)
-9. [Safeguarding Your Data (Backup & Restore)](#9-safeguarding-your-data-backup--restore)
-   - [Creating a Backup](#creating-a-backup)
-   - [Restoring from a Backup](#restoring-from-a-backup)
-10. [Settings & Preferences](#10-settings--preferences)
+10. [Safeguarding Your Data (Backup & Restore)](#10-safeguarding-your-data-backup--restore)
+    - [Creating a Backup](#creating-a-backup)
+    - [Restoring from a Backup](#restoring-from-a-backup)
+11. [Settings & Preferences](#11-settings--preferences)
     - [Currency & Measurement Units](#currency--measurement-units)
     - [Configuring Physical Locations](#configuring-physical-locations)
     - [Data Transformation & Formatting Rules](#data-transformation--formatting-rules)
@@ -147,15 +155,26 @@ In both the Catalog and Inventory views, you can switch between three display st
 - **Cards View**: Informative cards showcasing key attributes, condition badges, and preview thumbnails.
 - **Gallery View**: An image-first visual grid ideal for photo-heavy collections and visual browsing.
 
-### Searching, Filtering & Grouping
-- **Search Bar**: Type any text to instantly filter by item title, catalog code, country, or description.
-- **Category & Country Selectors**: Switch between categories (e.g. *Stamps*, *Coins*) or filter by country and country group. When only one category or country is defined, the selector chip automatically hides to save toolbar space.
-- **Catalog Section Selector**: Filter items by reign, era, or defined catalog period (e.g., *King George VI 1936–1952*, *Queen Elizabeth II*). Defaults to **All Sections** so items outside specific sections (or spanning broader years) remain fully visible. You can also quick-add new sections directly from the dropdown.
-- **Sets & Series Selector**: Instantly filter your catalog or inventory to items belonging to a specific collectible set (e.g. *1935 Silver Jubilee*).
-  - When **All Sections** is active, sets in the dropdown are neatly organized under **collapsible section headers** with year ranges and member item counts.
-  - In large catalogs (15+ sets), clicking **Browse All Sets...** opens a dedicated **Set Picker Dialog** featuring real-time search, quick section filter chips, and smooth virtualized scrolling.
-- **Ownership Filter**: Quickly toggle between **All**, **Owned Only**, or **Want List** using the status filter chips.
-- **Column Customization**: Click the **Columns** button in Table view to choose which fields to display and reorder them to match your preference.
+### Searching, Filtering & Active Selection Bar
+- **Top Toolbar Ergonomics**: The top toolbar provides fast access to key filters:
+  - **Category Selector**: Switch categories (e.g. *Stamps*, *Coins*). Automatically hides when only one category is present.
+  - **Sets & Series Selector**: Positioned prominently to the left of the filter chip, allowing you to instantly narrow your view to a specific series or set. For catalogs with many sets, clicking **Browse All Sets...** opens the searchable virtualized Set Picker Dialog.
+  - **Saved Filters & Datasets**: Select saved filter queries (e.g. *Missing Only*, *High Values*, *Imperforates*) or save your current ad-hoc search query as a reusable filter.
+- **Sticky Active Selection Bar**:
+  - Located directly beneath the search bar, the Active Selection Bar dynamically displays dismissible chips for all currently active navigational selections and search filters:
+    - **Scope Chips**: `Country: <Name>`, `Group: <Name>`, `Section: <Name>`, `Set: <Name>`, and `Theme: <Name>`.
+    - **Filter Chip**: `Filter: <Dataset Name or Search Query>`.
+  - **Dynamic Header Indicator**: Clearly indicates whether the current view is driven by navigational scope (`Selection:`), a search query (`Filter:`), or a combined state (`Active:`).
+  - **1-Click Dismissal & Clear All**: Click the `✕` on any individual chip to dismiss that criteria without clearing others. When two or more criteria are active, a **Clear All** button appears on the right to reset all selections and search filters in a single click.
+  - **Toggle Selection Bar Button**: Use the **Layers** toggle button in the top bar actions to collapse or show the active selection bar. When no selections or filters are active (the bar is empty), the toggle button automatically disables to prevent empty state ambiguity.
+
+### Geographic & Thematic Sidebar Navigation
+Click the **Sidebar Toggle** icon in the top toolbar to reveal the collapsible navigation tree on the left side of the catalog:
+- **Mode Switcher**: At the top of the sidebar, toggle between two primary collecting dimensions:
+  - **Geographic Mode (Globe icon)**: Browse by geographic hierarchy—Country Groups, Countries, and chronological Catalog Sections (e.g., *British CW > Great Britain > King George VI 1936–1952*).
+  - **Thematics Mode (Palette icon)**: Browse by topical hierarchy—all defined topical themes and sub-themes (e.g., *Ships > Sailing*, *Space Exploration*, *Fauna*).
+- **Searchable Trees**: Filter the tree in real time using the quick search field at the top of the sidebar.
+- Selecting any node in either tree updates your catalog results instantaneously, displaying the corresponding scope chip in the Active Selection Bar.
 
 ### Visual Image Search
 Omnix includes an integrated **Visual Similarity Search** engine that lets you identify unknown items by photo:
@@ -297,7 +316,48 @@ When inspecting any item in the **Item Details** screen, switch to the dedicated
 
 ---
 
-## 7. Designing & Printing Album Pages
+## 7. Thematics & Topical Collecting
+
+Collecting often crosses geopolitical borders to focus on a particular motif, subject, or narrative—such as *Space Exploration*, *Birds & Fauna*, *Sailing Ships*, *Aviation*, or *Olympic Games*. Omnix provides a first-class, relational **Thematics** subsystem designed specifically for topical curation.
+
+### What are Thematics?
+Unlike generic tags, themes in Omnix are structured entities that support hierarchical nesting (e.g., *Vehicles > Ships > Sailing*), dedicated progress metrics, automated catalog suggestions, and direct scoping in printable album pages.
+
+### Thematic Sidebar & Completion Metrics
+When exploring your catalog:
+1. Open the navigation sidebar and click the **Thematics** icon (the palette symbol) at the top of the rail.
+2. The sidebar displays your complete topical hierarchy:
+   - Root topics (e.g. *Fauna*, *Transport*, *History*).
+   - Nested sub-themes indented beneath their parent themes.
+3. **Live Progress Badges**: Beside each theme name, Omnix displays real-time inventory completion statistics formatted as:
+   `Theme Name (owned / total distinct items, completion %)`
+   *(For example: `Sailing (12/51 owned, 23%)`)*.
+4. Clicking any theme immediately scopes the catalog view, displaying the active theme pill in the **Active Selection Bar**.
+
+### Assigning Items to Themes
+To associate catalog items with thematic topics:
+1. Open any item in the **Item Details** inspector screen.
+2. Click the **Themes** tab in the left tab strip.
+3. Review **Assigned Themes**: Currently linked themes are shown as dismissible chips with a 1-click `✕` remove button.
+4. **Smart Tag Suggestions**: Omnix analyzes the item's catalog tags, keywords, and description and presents candidate topics under **Suggested from Catalog Tags** (e.g. `+ Ships`, `+ Aquatic Sports`). Clicking any suggestion immediately links it as a first-class theme.
+5. Click **+ Add to Theme...** to open the theme picker dialog, allowing you to select an existing theme or type a new one on the fly.
+
+### Bulk Adding Items to Themes
+When curating dozens or hundreds of items:
+1. In the Catalog view, filter or select the items you wish to group.
+2. From the top bar extension menu (or item context menu), choose **Add to Theme...**.
+3. In the **Add to Theme Dialog**, choose an **Existing Theme** or create a **+ New Theme** (specifying its parent topic and optional description).
+4. Click **Add Items** to link all matching items in a single operation.
+
+### Managing Themes in Reference Data
+Under **Reference Data > Themes** in the navigation drawer, you can manage your master list of topical themes:
+- Add, rename, or re-parent themes in your hierarchy.
+- Provide descriptive scope notes or historical context.
+- Inspect total catalog item associations across the database.
+
+---
+
+## 8. Designing & Printing Album Pages
 
 Omnix includes integrated digital album creation powered by the industry-standard **AlbumEasy** engine.
 
@@ -313,8 +373,15 @@ flowchart LR
 
 ### Page Sets (Digital Albums)
 1. In the navigation drawer, select **Collections > Page Sets**.
-2. Click **New Page Set** (e.g., *Great Britain Commemoratives 1970–1979*).
+2. Click **New Page Set** (e.g., *Great Britain Commemoratives 1970–1979* or *Space Exploration 1960–1969*).
 3. Choose your paper size (e.g. *A4*, *US Letter*, *Custom Scott/Lighthouse Album dimensions*).
+
+### Geographic & Thematic Album Scoping
+When creating or editing a page set, you can tailor its scoping mode:
+- **Album Scope Mode**:
+  - **Geographic Mode**: Standard chronological album scoped by Country and Catalog Section (e.g., *Great Britain > King George VI*).
+  - **Thematic Mode**: Topic-driven album scoped by a chosen Theme (e.g., *Sailing Ships*), with an optional secondary country filter (e.g. *Sailing Ships of Great Britain*).
+- In the Page Sets list, use the tree filter chips (**All**, **Geo**, **Theme**) to filter albums by scoping mode.
 
 ### Adding Items to Pages
 1. Open your page set and click **+ Add Page**.
@@ -332,7 +399,7 @@ flowchart LR
 
 ---
 
-## 8. Running Reports & Want Lists
+## 9. Running Reports & Want Lists
 
 Omnix includes a comprehensive reporting suite to help you audit, value, and share your collection.
 
@@ -353,7 +420,7 @@ All generated reports are saved into your local **Generated Files** folder (`~/D
 
 ---
 
-## 9. Safeguarding Your Data (Backup & Restore)
+## 10. Safeguarding Your Data (Backup & Restore)
 
 Because Omnix stores your data locally on your device rather than in a cloud subscription, you have full ownership and privacy. Making regular backups ensures your collection records are always protected.
 
@@ -378,7 +445,7 @@ If you move to a new computer or wish to roll back changes:
 
 ---
 
-## 10. Settings & Preferences
+## 11. Settings & Preferences
 
 Customize Omnix to match your collecting habits by visiting **Settings** in the navigation drawer:
 

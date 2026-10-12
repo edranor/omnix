@@ -12,7 +12,7 @@ By submitting a Pull Request to this repository, you agree to grant the project 
 
 ## How to Contribute
 
-1. Fork the repository and create your branch from `main`.
+1. Fork the repository and create your branch from `master`.
 2. Follow Clean Architecture principles:
    - Expose domain repository interfaces in `domain.repository` rather than concrete data classes.
    - Decouple business logic and data mapping from ViewModels into dedicated Domain Use Cases.

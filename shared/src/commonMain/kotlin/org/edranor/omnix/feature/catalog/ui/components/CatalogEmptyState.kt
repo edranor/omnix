@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,8 +25,13 @@ import org.edranor.omnix.theme.Dimens
  * @param searchQuery Current search query string.
  * @param activeCategoryId Currently selected category identifier, if any.
  * @param databaseTotalItems Total items in the database, or null if loading.
+ * @param hasActiveFilters Whether cascading filters (country, section, theme, etc.) are active.
+ * @param activeThemeName Name of the currently selected theme, if any.
+ * @param themeTotalItems Total items in the database for the active theme, if known.
+ * @param isThematicMode Whether the catalog is currently in thematic navigation mode.
  * @param onImportRequested Callback invoked when the user clicks the Import CSV button.
  * @param onClearSearchFilters Callback invoked to reset active search or category filters.
+ * @param onClearGeographicFilters Optional callback to reset geographic filters while preserving theme.
  */
 @Composable
 fun CatalogEmptyState(
@@ -33,8 +39,13 @@ fun CatalogEmptyState(
     searchQuery: String,
     activeCategoryId: String?,
     databaseTotalItems: Long? = null,
+    hasActiveFilters: Boolean = false,
+    activeThemeName: String? = null,
+    themeTotalItems: Long? = null,
+    isThematicMode: Boolean = false,
     onImportRequested: () -> Unit,
     onClearSearchFilters: () -> Unit,
+    onClearGeographicFilters: (() -> Unit)? = null,
 ) {
     if (items == null || databaseTotalItems == null) {
         Column(
@@ -70,15 +81,46 @@ fun CatalogEmptyState(
                 ) {
                     Text("Import CSV", style = MaterialTheme.typography.titleMedium)
                 }
-            } else if (searchQuery.isNotBlank()) {
+            } else if (searchQuery.isNotBlank() || hasActiveFilters) {
+                val title =
+                    if (searchQuery.isNotBlank()) {
+                        "No matching items found."
+                    } else if (isThematicMode && activeThemeName == null) {
+                        "No thematic items in this category yet."
+                    } else {
+                        "No items match your active filters."
+                    }
                 Text(
-                    text = "No matching items found.",
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(bottom = 16.dp),
+                    modifier = Modifier.padding(bottom = Dimens.paddingMedium),
                 )
-                Button(onClick = onClearSearchFilters) {
-                    Text("Clear Search Filters")
+                val hasThemeScopeCandidates =
+                    activeThemeName != null &&
+                        (themeTotalItems ?: 0L) > 0L &&
+                        onClearGeographicFilters != null
+                if (hasThemeScopeCandidates) {
+                    Text(
+                        text = "There are $themeTotalItems items tagged with \"$activeThemeName\" outside this section.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(bottom = Dimens.paddingMedium),
+                    )
+                    Button(
+                        onClick = onClearGeographicFilters,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    ) {
+                        Text("Show all $themeTotalItems $activeThemeName items")
+                    }
+                    OutlinedButton(onClick = onClearSearchFilters) {
+                        Text("Clear All Filters")
+                    }
+                } else {
+                    Button(onClick = onClearSearchFilters) {
+                        Text(if (searchQuery.isNotBlank()) "Clear Search Filters" else "Clear Filters")
+                    }
                 }
             } else {
                 Text(

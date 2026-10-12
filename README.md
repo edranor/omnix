@@ -22,6 +22,7 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - **Catalog Management & Bulk Operations**: View your collection with an advanced Sort Builder, declarative `DynamicQueryBuilder` (powered by `QueryColumnRegistry`, supporting Unix shell `GLOB` wildcards, used by both catalog and inventory search), continuous scrolling, intelligent autocompletion (`AutocompleteSource`), and hierarchical Variant tracking (`VariantType`). Perform bulk additions to inventory or wishlists, bulk custom tool runs, and one-tap mounting to printable page sets.
 - **Editing Items**: Comprehensive edit screens with automatic schema validation, image reordering, and tag management.
 - **Dual-Layer Image Management**: Differentiates between official catalog reference photos (`reference_item_image`) and physical copy inventory photos (`inventory_item_image`). Features image captions on both layers with smart fallback caption synthesis from original filenames, centered caption styling, single-image filesystem export from gallery cards and full-screen lightbox, unified gallery viewing with segmented filter chips (`All`, `Catalog`, `Inventory`), provenance badges (`Cat.` vs `Inv: [Condition] • [Location]`), full-screen lightbox inspection, inventory copy thumbnail previews, and in-dialog catalog reference preview for specimen-to-standard comparison.
+- **First-Class Thematics & Topical Collecting**: Organize and curate collections by topical themes (e.g., Space, Fauna, Ships, Aviation). Features dedicated Geographic vs. Thematic sidebar navigation modes, live thematic completion progress (`owned/total items, %`), a relational Theme Editor in Reference Data, 1-click theme assignment with smart metadata tag suggestions in Item Details, batch addition to themes, and thematic scoping in digital album creation.
 - **Set & Collection Valuation**: Group items into definitive series, commemorative issues, or custom thematic sets. Track completeness percentages, automatically discover sets based on Series attributes or same-day commemorative emissions with a candidate review queue, record set-level valuations, and compute pro-rata allocated values across member items with exact-cent remainder reconciliation.
 - **Financial & Disposition Tracking**: Full collector-centric lifecycle management with acquisition source/dealer tracking (`acquired_from`), market valuation (`current_value`), multi-currency cost basis, certification tracking, automated unrealized gain/loss calculation, and realized disposition tracking (`sold_price`, `sold_date`, `disposition_notes`, realized gain/loss) for `SOLD` and `TRADED` items with relaxed location requirements for disposed copies. Includes bulk status and location transfer tools.
 - **Templated Reporting & Static Website Creator**: Pebble-driven reporting and publishing engine supporting single-file exports (HTML, CSV, Markdown, JSON) and multi-file directory bundles (Astro/Hugo static site generator bundles with image assets and manifest metadata). Pre-seeded with 16 built-in templates (Insurance Valuation, Location Audit Checklist, Want List, Financial Performance Gain/Loss, CSV Spreadsheet, Self-Contained Web Showcase with lightbox, Astro/Hugo SSG Bundle, Interactive Digital Exhibit, Graded & Certified Census Schedule, Duplicates & Traders Sheet, Executive Collection KPI Dashboard, Album & Stockbook Index Sheet, Catalog Completion Gap Checklist, Tax & Capital Gains Disposal Schedule, JSON Data Interchange, and Stock Book Row & Pocket Labels). Features automated privacy filtering for public web publishing.
@@ -33,17 +34,17 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 
 ### Catalog Browsing & Layouts
 
-| Table View with Filter Chips | Multi-Column Card View |
+| Table View with Active Selection Bar | Multi-Column Card View |
 | :---: | :---: |
 | [![Catalog Table View](screenshots/catalog_table_view.png)](screenshots/catalog_table_view.png) | [![Catalog Card View](screenshots/catalog_card_view.png)](screenshots/catalog_card_view.png) |
 
-| Gallery / Grid View | Gallery Layout & Spacing Options |
+| Gallery / Grid View | Thematic Catalog Browsing |
 | :---: | :---: |
-| [![Catalog Gallery View](screenshots/catalog_gallery_view.png)](screenshots/catalog_gallery_view.png) | [![Gallery Layout Options](screenshots/gallery_layout_options.png)](screenshots/gallery_layout_options.png) |
+| [![Catalog Gallery View](screenshots/catalog_gallery_view.png)](screenshots/catalog_gallery_view.png) | [![Thematic Catalog View](screenshots/catalog_thematic_view.png)](screenshots/catalog_thematic_view.png) |
 
-| Advanced Search Query Builder | Application Navigation Drawer |
+| Advanced Search Query Builder | Navigation Sidebar & Scope Toggle |
 | :---: | :---: |
-| [![Advanced Search Dialog](screenshots/advanced_search_dialog.png)](screenshots/advanced_search_dialog.png) | [![Navigation Drawer](screenshots/navigation_drawer.png)](screenshots/navigation_drawer.png) |
+| [![Advanced Search Dialog](screenshots/advanced_search_dialog.png)](screenshots/advanced_search_dialog.png) | [![Navigation Sidebar](screenshots/catalog_navigation_sidebar.png)](screenshots/catalog_navigation_sidebar.png) |
 
 ### Item Details & Physical Inventory
 
@@ -51,9 +52,9 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 | :---: | :---: |
 | [![Item Details View](screenshots/item_details_view.png)](screenshots/item_details_view.png) | [![Item Details Images](screenshots/item_details_images.png)](screenshots/item_details_images.png) |
 
-| Major & Minor Variant Groups | Physical Inventory Allocations |
+| Thematic Topic Assignment | Physical Inventory Allocations |
 | :---: | :---: |
-| [![Item Details Variants](screenshots/item_details_variants.png)](screenshots/item_details_variants.png) | [![Item Details Inventory](screenshots/item_details_inventory.png)](screenshots/item_details_inventory.png) |
+| [![Item Details Themes](screenshots/item_details_themes.png)](screenshots/item_details_themes.png) | [![Item Details Inventory](screenshots/item_details_inventory.png)](screenshots/item_details_inventory.png) |
 
 | Inventory Table View | Physical Specimen Allocation |
 | :---: | :---: |
@@ -61,19 +62,19 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 
 ### Configuration & Reference Data
 
-| Reference Data Management | Dynamic Category Schema Editor |
+| Countries & Reference Data | Thematic Reference Data Editor |
 | :---: | :---: |
-| [![Reference Data Editor](screenshots/reference_data_editor.png)](screenshots/reference_data_editor.png) | [![Category Schema Editor](screenshots/category_schema_editor.png)](screenshots/category_schema_editor.png) |
+| [![Reference Data Countries](screenshots/reference_data_countries_overview.png)](screenshots/reference_data_countries_overview.png) | [![Theme Editor](screenshots/reference_data_theme_editor.png)](screenshots/reference_data_theme_editor.png) |
+
+| Dynamic Category Schema Editor | Data Import & Transformations |
+| :---: | :---: |
+| [![Category Schema Editor](screenshots/reference_data_category_editor.png)](screenshots/reference_data_category_editor.png) | [![Data Import](screenshots/data_import.png)](screenshots/data_import.png) |
 
 ### Digital Album Page Design & Generation
 
-| Catalog Item Picker Dialog | Visual Page Editor |
+| Digital Albums & Page Sets | Thematic & Geographic Album Scoping |
 | :---: | :---: |
-| [![Catalog Item Picker](screenshots/album_page_select_items.png)](screenshots/album_page_select_items.png) | [![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png) |
-
-| Compiled Printable PDF Output | |
-| :---: | :---: |
-| [![Compiled Album Page PDF](screenshots/album_page_pdf_preview.png)](screenshots/album_page_pdf_preview.png) | |
+| [![Page Sets Overview](screenshots/reports_overview.png)](screenshots/reports_overview.png) | [![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png) |
 
 ## Documentation
 

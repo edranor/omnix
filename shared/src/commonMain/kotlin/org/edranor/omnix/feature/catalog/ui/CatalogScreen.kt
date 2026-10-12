@@ -16,7 +16,6 @@
  */
 
 package org.edranor.omnix.feature.catalog.ui
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -32,12 +31,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,6 +76,7 @@ import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.ui.components.CatalogNavigationSidebar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSettingsSidePanel
+import org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode
 import org.edranor.omnix.feature.catalog.ui.components.MobileCameraDialog
 import org.edranor.omnix.feature.catalog.ui.components.isSearchShortcut
 import org.edranor.omnix.feature.catalog.ui.dialogs.*
@@ -134,6 +132,11 @@ fun CatalogScreen(
     val activeDatabaseName = state.activeDatabaseName
     val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
     val collectibleSets by viewModel.collectibleSets.collectAsState()
+
+    val nonCascadingQuery = org.edranor.omnix.ui.components.removeCascadingFilters(searchQuery).trim()
+    val activeDataset = savedDatasets.find { it.queryString.trim() == nonCascadingQuery && nonCascadingQuery.isNotEmpty() }
+    val activeFilterLabel = activeDataset?.name ?: nonCascadingQuery.takeIf { it.isNotBlank() }
+    val hasActiveSelectionOrFilter = state.hasActiveSelection || !activeFilterLabel.isNullOrBlank()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -338,6 +341,9 @@ fun CatalogScreen(
                     selectedCountryGroupId = state.selectedCountryGroupId,
                     catalogSections = state.catalogSections,
                     selectedSectionId = state.selectedSectionId,
+                    selectedThemeId = state.selectedThemeId,
+                    themes = state.themes,
+                    isThematicMode = state.sidebarMode == CatalogSidebarMode.THEMATIC,
                 )
             },
             topBar = {
@@ -392,6 +398,9 @@ fun CatalogScreen(
                         showSortBar = it
                         if (it) showSettingsPanel = false
                     },
+                    showSelectionBar = state.isSelectionBarVisible,
+                    hasActiveSelection = hasActiveSelectionOrFilter,
+                    onToggleSelectionBar = { viewModel.toggleSelectionBar() },
                     onExportCsvClick = {
                         coroutineScope.launch {
                             val csvContent = viewModel.exportCsv()
@@ -481,7 +490,12 @@ fun CatalogScreen(
                                 selectedCountryGroupId = state.selectedCountryGroupId,
                                 selectedSectionId = state.selectedSectionId,
                                 allSections = state.allSections.ifEmpty { state.catalogSections },
-                                totalItemsCount = databaseTotalItems ?: totalCount,
+                                totalItemsCount =
+                                    if (state.sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC) {
+                                        state.thematicTotalItems ?: totalCount
+                                    } else {
+                                        databaseTotalItems ?: totalCount
+                                    },
                                 itemCountsByCountry = state.itemCountsByCountry,
                                 itemCountsBySection = state.itemCountsBySection,
                                 itemCountsByCountryAndSection = state.itemCountsByCountryAndSection,
@@ -595,89 +609,71 @@ fun CatalogScreen(
                                 )
                             }
 
-                            if (state.selectedThemeId != null) {
-                                val selectedTheme = state.themes.find { it.id == state.selectedThemeId }
-                                val metric = state.thematicMetrics[state.selectedThemeId]
-                                Surface(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = Dimens.paddingMedium, vertical = 4.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                                ) {
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Topic,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp),
+                            if (state.isSelectionBarVisible) {
+                                val activeCountry = state.countries.find { it.id == state.selectedCountryId }
+                                val countryDisplayName = activeCountry?.let { it.shortName ?: it.effectiveDisplayName }
+                                org.edranor.omnix.feature.catalog.ui.components.CatalogActiveSelectionBar(
+                                    countryName = countryDisplayName,
+                                    countryGroupName = state.countryGroups.find { it.id == state.selectedCountryGroupId }?.name,
+                                    sectionName =
+                                        state.catalogSections.find { it.id == state.selectedSectionId }?.name
+                                            ?: state.allSections.find { it.id == state.selectedSectionId }?.name,
+                                    setName =
+                                        state.selectedSetId?.let {
+                                                setId ->
+                                            collectibleSets.find { it.id == setId }?.name ?: setId
+                                        },
+                                    themeName =
+                                        if (state.selectedThemeId != null) {
+                                            state.themes.find { it.id == state.selectedThemeId }?.name
+                                        } else {
+                                            null
+                                        },
+                                    filterName = activeFilterLabel,
+                                    onClearCountry = { viewModel.selectCountry(null) },
+                                    onClearCountryGroup = { viewModel.selectCountryGroup(null) },
+                                    onClearSection = { viewModel.selectSection(null) },
+                                    onClearSet = { viewModel.selectSet(null) },
+                                    onClearTheme = { viewModel.selectTheme(null) },
+                                    onClearFilter = {
+                                        val newQuery =
+                                            org.edranor.omnix.ui.components.combineQueryWithCascadingFilters(
+                                                "",
+                                                org.edranor.omnix.ui.components.extractCountryToken(searchQuery),
+                                                org.edranor.omnix.ui.components.extractSectionToken(searchQuery),
+                                                org.edranor.omnix.ui.components.extractSetToken(searchQuery),
                                             )
-                                            Text(
-                                                text = selectedTheme?.name ?: "Theme",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            if (metric != null && metric.totalCatalogItems > 0) {
-                                                val pct = (metric.completionRate * 100).toInt()
-                                                Text(
-                                                    text = "(${metric.ownedDistinctItems}/${metric.totalCatalogItems} owned, $pct%)",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            FilterChip(
-                                                selected = state.filterMissingFromCollection,
-                                                onClick = {
-                                                    viewModel.setFilterMissingFromCollection(!state.filterMissingFromCollection)
-                                                },
-                                                label = { Text("Missing Only", style = MaterialTheme.typography.labelSmall) },
-                                            )
-                                            IconButton(
-                                                onClick = { viewModel.selectTheme(null) },
-                                                modifier = Modifier.size(28.dp),
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Close,
-                                                    contentDescription = "Clear theme filter",
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                                        viewModel.setSearchQuery(newQuery)
+                                    },
+                                    onClearAll = {
+                                        viewModel.clearAllFilters()
+                                    },
+                                )
                             }
 
                             val currentItems = items
                             if (currentItems == null || currentItems.isEmpty()) {
+                                val activeTheme = state.themes.find { it.id == state.selectedThemeId }
+                                val activeMetric = state.selectedThemeId?.let { state.thematicMetrics[it] }
                                 org.edranor.omnix.feature.catalog.ui.components.CatalogEmptyState(
                                     items = currentItems,
                                     searchQuery = searchQuery,
                                     activeCategoryId = activeCategoryId,
                                     databaseTotalItems = databaseTotalItems,
+                                    hasActiveFilters = state.hasActiveFilters,
+                                    activeThemeName = activeTheme?.name,
+                                    themeTotalItems = activeMetric?.totalCatalogItems,
+                                    isThematicMode = state.sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC,
                                     onImportRequested = onImportRequested,
                                     onClearSearchFilters = {
-                                        viewModel.processIntent(
-                                            org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(""),
-                                        )
+                                        viewModel.clearAllFilters()
                                     },
+                                    onClearGeographicFilters =
+                                        if (state.hasActiveGeographicFilters && state.selectedThemeId != null) {
+                                            { viewModel.clearGeographicFilters() }
+                                        } else {
+                                            null
+                                        },
                                 )
                             } else {
                                 val filterKey = "${activeDatabaseName}__$activeCategoryId"
@@ -922,7 +918,12 @@ fun CatalogScreen(
                                         selectedCountryGroupId = state.selectedCountryGroupId,
                                         selectedSectionId = state.selectedSectionId,
                                         allSections = state.allSections.ifEmpty { state.catalogSections },
-                                        totalItemsCount = databaseTotalItems ?: totalCount,
+                                        totalItemsCount =
+                                            if (state.sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC) {
+                                                state.thematicTotalItems ?: totalCount
+                                            } else {
+                                                databaseTotalItems ?: totalCount
+                                            },
                                         itemCountsByCountry = state.itemCountsByCountry,
                                         itemCountsBySection = state.itemCountsBySection,
                                         itemCountsByCountryAndSection = state.itemCountsByCountryAndSection,

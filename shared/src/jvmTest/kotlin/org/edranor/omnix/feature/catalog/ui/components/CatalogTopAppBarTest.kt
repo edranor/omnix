@@ -602,4 +602,85 @@ class CatalogTopAppBarTest {
         composeTestRule.waitForIdle()
         assertTrue(drawerOpened, "Clicking Main Menu button should invoke onOpenDrawer")
     }
+
+    @Test
+    fun testCatalogTopAppBar_toggleSelectionBarDisabledWhenNoSelection() {
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories = emptyList(),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 10L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                showSelectionBar = true,
+                hasActiveSelection = false,
+                onToggleSelectionBar = {},
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+            )
+        }
+
+        val toggleBtn = composeTestRule.onNodeWithContentDescription("Toggle Selection Bar")
+        toggleBtn.assertIsDisplayed()
+        toggleBtn.assertIsNotEnabled()
+    }
+
+    @Test
+    fun testCatalogTopAppBar_toggleSelectionBarEnabledWhenHasSelection() {
+        var toggleClicked = false
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories = emptyList(),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 10L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                showSelectionBar = true,
+                hasActiveSelection = true,
+                onToggleSelectionBar = { toggleClicked = true },
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+            )
+        }
+
+        val toggleBtn = composeTestRule.onNodeWithContentDescription("Toggle Selection Bar")
+        toggleBtn.assertIsDisplayed()
+        toggleBtn.assertIsEnabled()
+        toggleBtn.performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(toggleClicked)
+    }
 }

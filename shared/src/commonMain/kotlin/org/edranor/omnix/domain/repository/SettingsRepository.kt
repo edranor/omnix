@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Domain interface for managing device-specific settings.
  */
+@Suppress("TooManyFunctions")
 interface SettingsRepository {
     /** Observable state of the UI font scaling factor. */
     val fontScaleMultiplier: StateFlow<Float>
@@ -235,4 +236,22 @@ interface SettingsRepository {
 
     /** Updates the last selected catalog section ID in the catalog. */
     fun updateLastSelectedSectionId(id: String)
+
+    /** Observable state of the last selected catalog sidebar mode (GEOGRAPHIC or THEMATIC). */
+    val lastCatalogSidebarMode: StateFlow<String>
+
+    /** Updates the last selected catalog sidebar mode. */
+    fun updateLastCatalogSidebarMode(mode: String)
+
+    /** Observable state of the last selected theme ID in the catalog. */
+    val lastSelectedThemeId: StateFlow<String>
+
+    /** Updates the last selected theme ID in the catalog. */
+    fun updateLastSelectedThemeId(id: String)
+
+    /** Observable state determining if the active selection bar is visible in the catalog. */
+    val catalogSelectionBarVisible: StateFlow<Boolean>
+
+    /** Updates the visibility state of the catalog active selection bar. */
+    fun updateCatalogSelectionBarVisible(visible: Boolean)
 }

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Inventory
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
@@ -95,6 +96,9 @@ fun CatalogTopAppBar(
     onSetShowSettingsPanel: (Boolean) -> Unit,
     onSetShowSearchBar: (Boolean) -> Unit,
     onSetShowSortBar: (Boolean) -> Unit,
+    showSelectionBar: Boolean = true,
+    hasActiveSelection: Boolean = false,
+    onToggleSelectionBar: () -> Unit = {},
     onExportCsvClick: () -> Unit,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteBulkTool: (org.edranor.omnix.core.domain.tools.CustomTool) -> Unit = {},
@@ -139,23 +143,6 @@ fun CatalogTopAppBar(
                         categories = categories,
                         activeCategoryId = activeCategoryId,
                         onSelectCategory = onSetActiveCategory,
-                    )
-                }
-
-                if (collectibleSets.isNotEmpty()) {
-                    SetSelectorChip(
-                        collectibleSets = collectibleSets,
-                        selectedSetId = selectedSetId,
-                        onSelectSet = onSelectSet,
-                        searchQuery = searchQuery,
-                        totalCount = totalCount,
-                        onSetSearchQuery = onSetSearchQuery,
-                        onShowSaveSet = onShowBulkAddToSetDialog,
-                        onNavigateToSets = onNavigateToSets,
-                        countryId = selectedCountryId,
-                        sectionId = selectedSectionId,
-                        availableSections = catalogSections,
-                        sectionResolutionEngine = sectionResolutionEngine,
                     )
                 }
             }
@@ -204,6 +191,24 @@ fun CatalogTopAppBar(
             }
         },
         actions = {
+            if (collectibleSets.isNotEmpty()) {
+                SetSelectorChip(
+                    collectibleSets = collectibleSets,
+                    selectedSetId = selectedSetId,
+                    onSelectSet = onSelectSet,
+                    searchQuery = searchQuery,
+                    totalCount = totalCount,
+                    onSetSearchQuery = onSetSearchQuery,
+                    onShowSaveSet = onShowBulkAddToSetDialog,
+                    onNavigateToSets = onNavigateToSets,
+                    countryId = selectedCountryId,
+                    sectionId = selectedSectionId,
+                    availableSections = catalogSections,
+                    sectionResolutionEngine = sectionResolutionEngine,
+                    modifier = Modifier.padding(end = 4.dp),
+                )
+            }
+
             if (savedDatasets.size > 1) {
                 DatasetSelectorChip(
                     savedDatasets = savedDatasets,
@@ -259,6 +264,33 @@ fun CatalogTopAppBar(
                     Icon(
                         imageVector = Icons.Outlined.SwapVert,
                         contentDescription = "Toggle Sort Bar",
+                    )
+                }
+            }
+
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text("Toggle Selection Bar") } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(
+                    onClick = onToggleSelectionBar,
+                    enabled = hasActiveSelection,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Layers,
+                        contentDescription = "Toggle Selection Bar",
+                        tint =
+                            if (!hasActiveSelection) {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            } else if (showSelectionBar) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                     )
                 }
             }

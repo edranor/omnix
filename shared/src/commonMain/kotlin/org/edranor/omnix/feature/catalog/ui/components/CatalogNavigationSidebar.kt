@@ -438,12 +438,15 @@ fun CatalogNavigationSidebar(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (sidebarMode == CatalogSidebarMode.THEMATIC) {
-                    val showAllThemes = !isSearching || "All Items".contains(trimmedFilter, ignoreCase = true)
+                    val showAllThemes =
+                        !isSearching ||
+                            "All Thematic Items".contains(trimmedFilter, ignoreCase = true) ||
+                            "All Items".contains(trimmedFilter, ignoreCase = true)
                     if (showAllThemes) {
                         val isAllSelected = selectedThemeId == null
                         item(key = "__all_thematic_items__") {
                             CatalogTreeItemRow(
-                                title = "All Items",
+                                title = "All Thematic Items",
                                 icon = Icons.Outlined.FolderOpen,
                                 count = totalItemsCount,
                                 isSelected = isAllSelected,

@@ -82,7 +82,10 @@ class ThemeRepositoryImpl(
 
     override suspend fun deleteTheme(id: String): Unit =
         withContext(dispatcher) {
-            queries.deleteTheme(id)
+            database.transaction {
+                queries.deleteReferenceItemThemesByThemeId(id)
+                queries.deleteTheme(id)
+            }
         }
 
     override suspend fun getThemesForReferenceItem(referenceItemId: String): List<ThemeModel> =

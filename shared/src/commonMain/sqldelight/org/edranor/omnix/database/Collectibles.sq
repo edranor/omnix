@@ -2919,6 +2919,10 @@ deleteThemesForReferenceItem:
 DELETE FROM reference_item_theme
 WHERE reference_item_id = :referenceItemId;
 
+deleteReferenceItemThemesByThemeId:
+DELETE FROM reference_item_theme
+WHERE theme_id = :themeId;
+
 getReferenceItemIdsForTheme:
 SELECT DISTINCT reference_item_id
 FROM reference_item_theme

@@ -309,4 +309,21 @@ class ThemeRepositoryImplTest {
             assertEquals(40.0, transportMetrics.totalOwnedValue)
             assertEquals(20.0, transportMetrics.totalCost)
         }
+
+    @Test
+    fun testDeleteThemeRemovesJunctionRecords() =
+        runTest {
+            insertTestItem("item1", "Concorde Stamp")
+            val theme = ThemeModel(id = "th_temp", name = "Temp")
+            themeRepository.insertTheme(theme)
+            themeRepository.addItemsToTheme("th_temp", listOf("item1"))
+
+            assertEquals(1, themeRepository.getReferenceItemsForTheme("th_temp").size)
+
+            themeRepository.deleteTheme("th_temp")
+
+            assertNull(themeRepository.getThemeById("th_temp"))
+            assertEquals(0, themeRepository.getReferenceItemsForTheme("th_temp").size)
+            assertTrue(themeRepository.getThemesForReferenceItemFlow("item1").first().isEmpty())
+        }
 }

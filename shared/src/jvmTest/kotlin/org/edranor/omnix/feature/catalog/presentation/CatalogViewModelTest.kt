@@ -1533,6 +1533,53 @@ class CatalogViewModelTest {
         }
 
     @Test
+    fun testCatalogViewModel_selectionBarVisibilityPersistence() =
+        runTest(testDispatcher) {
+            val coreSchemaManager =
+                org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                    databaseSettingsRepository,
+                    settingsRepository,
+                )
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager = coreSchemaManager,
+                )
+            advanceUntilIdle()
+
+            // Default state is visible
+            assertTrue(viewModel.state.value.isSelectionBarVisible)
+            assertTrue(settingsRepository.catalogSelectionBarVisible.value)
+
+            // Toggle hides selection bar
+            viewModel.toggleSelectionBar()
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.isSelectionBarVisible)
+            assertFalse(settingsRepository.catalogSelectionBarVisible.value)
+
+            // Explicit setSelectionBarVisible
+            viewModel.setSelectionBarVisible(true)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.isSelectionBarVisible)
+            assertTrue(settingsRepository.catalogSelectionBarVisible.value)
+
+            // New ViewModel restores the persisted state
+            viewModel.setSelectionBarVisible(false)
+            advanceUntilIdle()
+            val newViewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager = coreSchemaManager,
+                )
+            advanceUntilIdle()
+            assertFalse(newViewModel.state.value.isSelectionBarVisible)
+        }
+
+    @Test
     fun testCatalogViewModel_getFieldSuggestions_scopesByActiveSectionAndCountry() =
         runTest(testDispatcher) {
             database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
@@ -1800,5 +1847,262 @@ class CatalogViewModelTest {
             runCurrent()
             assertEquals("", settingsRepository.lastSelectedCountryId.value)
             assertEquals("", settingsRepository.lastSelectedSectionId.value)
+        }
+
+    @Test
+    fun testSeparateStoredState_restoresStateOnSidebarModeSwitch() =
+        runTest(testDispatcher) {
+            val vm =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            runCurrent()
+
+            // Initially starts in GEOGRAPHIC mode with no filters
+            assertEquals(org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC, vm.state.value.sidebarMode)
+            assertNull(vm.state.value.selectedCountryId)
+            assertNull(vm.state.value.selectedThemeId)
+
+            // Select country and section in Geographic mode
+            vm.selectCountry(org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "co_gb", name = "Great Britain"))
+            vm.selectSection(
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_kgvi",
+                    name = "KGVI",
+                    countryId = "co_gb",
+                    categoryId = "cat_stamps",
+                ),
+            )
+            runCurrent()
+
+            assertEquals("co_gb", vm.state.value.selectedCountryId)
+            assertEquals("sec_kgvi", vm.state.value.selectedSectionId)
+            assertNull(vm.state.value.selectedThemeId)
+
+            // Switch to Thematic mode: Geographic filters become dormant, thematic starts clean
+            vm.setSidebarMode(org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC)
+            runCurrent()
+
+            assertEquals(org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC, vm.state.value.sidebarMode)
+            assertNull(vm.state.value.selectedCountryId)
+            assertNull(vm.state.value.selectedSectionId)
+            assertNull(vm.state.value.selectedThemeId)
+
+            // Select theme in Thematic mode
+            vm.selectTheme("theme_sailing")
+            runCurrent()
+
+            assertEquals("theme_sailing", vm.state.value.selectedThemeId)
+            assertNull(vm.state.value.selectedCountryId)
+
+            // Switch back to Geographic mode: restores country and section, theme becomes dormant
+            vm.setSidebarMode(org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC)
+            runCurrent()
+
+            assertEquals(org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC, vm.state.value.sidebarMode)
+            assertEquals("co_gb", vm.state.value.selectedCountryId)
+            assertEquals("sec_kgvi", vm.state.value.selectedSectionId)
+            assertNull(vm.state.value.selectedThemeId)
+
+            // Switch back to Thematic mode: restores theme selection
+            vm.setSidebarMode(org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC)
+            runCurrent()
+
+            assertEquals("theme_sailing", vm.state.value.selectedThemeId)
+            assertNull(vm.state.value.selectedCountryId)
+            assertNull(vm.state.value.selectedSectionId)
+        }
+
+    @Test
+    fun testPersistenceAcrossAppRestart_restoresBothModesAndActiveMode() =
+        runTest(testDispatcher) {
+            val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(database, testDispatcher)
+            val catalogSectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(database, testDispatcher)
+            val themeRepo = org.edranor.omnix.feature.catalog.data.ThemeRepositoryImpl(database, testDispatcher)
+
+            val countryGb = org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "co_gb", name = "Great Britain")
+            val sectionKgvi =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_kgvi",
+                    name = "KGVI",
+                    countryId = "co_gb",
+                    categoryId = "cat_stamps",
+                )
+            catalogSectionRepo.saveSection(sectionKgvi)
+            themeRepo.insertTheme(org.edranor.omnix.feature.catalog.domain.ThemeModel(id = "theme_sailing", name = "Sailing"))
+
+            val vm1 =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    countriesRepository = countriesRepo,
+                    catalogSectionRepository = catalogSectionRepo,
+                    themeRepository = themeRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            vm1.setActiveCategory("cat_stamps")
+            runCurrent()
+
+            vm1.selectCountryAndSection(countryGb, sectionKgvi)
+            vm1.setSidebarMode(org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC)
+            vm1.selectTheme("theme_sailing")
+            runCurrent()
+
+            assertEquals("theme_sailing", vm1.state.value.selectedThemeId)
+            assertEquals("THEMATIC", settingsRepository.lastCatalogSidebarMode.value)
+            assertEquals("theme_sailing", settingsRepository.lastSelectedThemeId.value)
+            assertEquals("co_gb", settingsRepository.lastSelectedCountryId.value)
+            assertEquals("sec_kgvi", settingsRepository.lastSelectedSectionId.value)
+
+            // Simulate app restart
+            val vm2 =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    countriesRepository = countriesRepo,
+                    catalogSectionRepository = catalogSectionRepo,
+                    themeRepository = themeRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            vm2.setActiveCategory("cat_stamps")
+            runCurrent()
+
+            // Active mode was THEMATIC, so theme is active and geo is dormant
+            assertEquals(org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC, vm2.state.value.sidebarMode)
+            assertEquals("theme_sailing", vm2.state.value.selectedThemeId)
+            assertNull(vm2.state.value.selectedCountryId)
+
+            // Switch to Geographic mode on vm2: restores saved country and section
+            vm2.setSidebarMode(org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC)
+            runCurrent()
+
+            assertEquals("co_gb", vm2.state.value.selectedCountryId)
+            assertEquals("sec_kgvi", vm2.state.value.selectedSectionId)
+            assertNull(vm2.state.value.selectedThemeId)
+        }
+
+    @Test
+    fun testClearAllFilters_andClearGeographicFilters() =
+        runTest(testDispatcher) {
+            val vm =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            runCurrent()
+
+            vm.setSearchQuery("Queen")
+            vm.selectCountry(org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "co_gb", name = "Great Britain"))
+            vm.setFilterMissingFromCollection(true)
+            runCurrent()
+
+            assertTrue(vm.state.value.hasActiveFilters)
+            assertTrue(vm.state.value.hasActiveGeographicFilters)
+
+            // Clear geographic filters only
+            vm.clearGeographicFilters()
+            runCurrent()
+
+            assertNull(vm.state.value.selectedCountryId)
+            assertFalse(vm.state.value.hasActiveGeographicFilters)
+            assertTrue(vm.state.value.hasActiveFilters)
+            assertEquals("Queen", vm.state.value.searchQuery)
+            assertTrue(vm.state.value.filterMissingFromCollection)
+
+            // Clear all filters
+            vm.clearAllFilters()
+            runCurrent()
+
+            assertEquals("", vm.state.value.searchQuery)
+            assertNull(vm.state.value.selectedCountryId)
+            assertNull(vm.state.value.selectedSectionId)
+            assertNull(vm.state.value.selectedThemeId)
+            assertFalse(vm.state.value.filterMissingFromCollection)
+            assertFalse(vm.state.value.hasActiveFilters)
+        }
+
+    @Test
+    fun testThematicMode_effectiveQueryRestrictedToThematicItemsWhenNoThemeSelected() =
+        runTest(testDispatcher) {
+            val vm =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            runCurrent()
+
+            // In default GEOGRAPHIC mode with no filters, effective query is empty
+            assertEquals(
+                org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC,
+                vm.state.value.sidebarMode,
+            )
+            assertEquals("", vm.getEffectiveSearchQuery())
+            assertFalse(vm.state.value.hasActiveFilters)
+
+            // Switch to THEMATIC mode: with no theme selected, scope must restrict to thematic items
+            vm.setSidebarMode(org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC)
+            runCurrent()
+
+            assertEquals(
+                org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC,
+                vm.state.value.sidebarMode,
+            )
+            assertNull(vm.state.value.selectedThemeId)
+            assertEquals("theme IS NOT NULL", vm.getEffectiveSearchQuery())
+            assertTrue(vm.state.value.hasActiveFilters)
+
+            // When a specific theme is selected, it scopes to theme_id
+            vm.selectTheme("th_transport")
+            runCurrent()
+
+            assertEquals("theme_id:\"th_transport\"", vm.getEffectiveSearchQuery())
+
+            // When theme is deselected back to root in THEMATIC mode, returns to theme IS NOT NULL
+            vm.selectTheme(null)
+            runCurrent()
+
+            assertEquals("theme IS NOT NULL", vm.getEffectiveSearchQuery())
+
+            // Adding a search query and missing filter combines cleanly
+            vm.setSearchQuery("Train")
+            vm.setFilterMissingFromCollection(true)
+            runCurrent()
+
+            assertEquals("(Train) AND theme IS NOT NULL AND missing:true", vm.getEffectiveSearchQuery())
+
+            // Switching back to GEOGRAPHIC mode removes theme IS NOT NULL
+            vm.setSidebarMode(org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC)
+            runCurrent()
+
+            assertEquals("(Train) AND missing:true", vm.getEffectiveSearchQuery())
         }
 }

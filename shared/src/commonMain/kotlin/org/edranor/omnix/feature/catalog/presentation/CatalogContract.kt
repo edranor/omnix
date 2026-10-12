@@ -218,6 +218,12 @@ sealed interface CatalogIntent {
      */
     data object ToggleSidebar : CatalogIntent
 
+    /** Intent to set the visibility of the active selection bar. */
+    data class SetSelectionBarVisible(val visible: Boolean) : CatalogIntent
+
+    /** Intent to toggle the visibility of the active selection bar. */
+    data object ToggleSelectionBar : CatalogIntent
+
     /** Sets the sidebar navigation mode (geographic vs thematic). */
     data class SetSidebarMode(val mode: org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode) : CatalogIntent
 
@@ -226,6 +232,12 @@ sealed interface CatalogIntent {
 
     /** Toggles filtering to show only missing items in the current collection scope. */
     data class SetFilterMissingFromCollection(val filter: Boolean) : CatalogIntent
+
+    /** Clears all active filters including search query, geographic, thematic, and missing filters. */
+    data object ClearAllFilters : CatalogIntent
+
+    /** Clears active geographic and set filters. */
+    data object ClearGeographicFilters : CatalogIntent
 }
 
 /**
@@ -310,6 +322,9 @@ sealed interface CatalogAction {
     /** Updates sidebar visibility state. */
     data class SidebarVisibilityChanged(val visible: Boolean) : CatalogAction
 
+    /** Updates active selection bar visibility state. */
+    data class SelectionBarVisibilityChanged(val visible: Boolean) : CatalogAction
+
     /** Updates sidebar mode state. */
     data class SidebarModeChanged(val mode: org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode) : CatalogAction
 
@@ -326,4 +341,13 @@ sealed interface CatalogAction {
     data class ThematicMetricsUpdated(
         val metrics: Map<String, org.edranor.omnix.feature.catalog.domain.ThemeInventoryMetrics>,
     ) : CatalogAction
+
+    /** Updates total count of reference items having at least one theme. */
+    data class ThematicTotalItemsUpdated(val count: Long) : CatalogAction
+
+    /** Resets all active search, geographic, thematic, and missing filters. */
+    data object AllFiltersCleared : CatalogAction
+
+    /** Resets active geographic and set filters. */
+    data object GeographicFiltersCleared : CatalogAction
 }

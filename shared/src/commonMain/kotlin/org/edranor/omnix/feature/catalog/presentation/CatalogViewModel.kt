@@ -140,7 +140,13 @@ class CatalogViewModel(
 ) : ViewModel() {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
-    private val _state = MutableStateFlow(CatalogViewState(isSidebarVisible = settingsRepository.catalogSidebarVisible.value))
+    private val _state =
+        MutableStateFlow(
+            CatalogViewState(
+                isSidebarVisible = settingsRepository.catalogSidebarVisible.value,
+                isSelectionBarVisible = settingsRepository.catalogSelectionBarVisible.value,
+            ),
+        )
     val state: StateFlow<CatalogViewState> = _state.asStateFlow()
 
     val collectibleSets: StateFlow<List<CollectibleSetModel>> =
@@ -240,16 +246,60 @@ class CatalogViewModel(
                 reduce(CatalogAction.SidebarVisibilityChanged(visible))
             }
         }
+        viewModelScope.launch {
+            settingsRepository.catalogSelectionBarVisible.collect { visible ->
+                reduce(CatalogAction.SelectionBarVisibilityChanged(visible))
+            }
+        }
+        val savedModeStr = settingsRepository.lastCatalogSidebarMode.value
+        val initialMode =
+            if (savedModeStr == "THEMATIC") {
+                org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC
+            } else {
+                org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC
+            }
+        val savedCountryId = settingsRepository.lastSelectedCountryId.value.ifBlank { null }
+        val savedCountryGroupId = settingsRepository.lastSelectedCountryGroupId.value.ifBlank { null }
+        val savedSectionId = settingsRepository.lastSelectedSectionId.value.ifBlank { null }
+        val savedThemeId = settingsRepository.lastSelectedThemeId.value.ifBlank { null }
+        _state.update { currentState ->
+            currentState.copy(
+                geoCountryId = savedCountryId,
+                geoCountryGroupId = savedCountryGroupId,
+                geoSectionId = savedSectionId,
+                thematicThemeId = savedThemeId,
+            )
+        }
+        reduce(CatalogAction.SidebarModeChanged(initialMode))
+
         if (themeRepository != null) {
             viewModelScope.launch {
                 themeRepository.getAllThemesFlow().collect { themes ->
                     reduce(CatalogAction.ThemesUpdated(themes))
+                    val savedThemeId = settingsRepository.lastSelectedThemeId.value
+                    if (_state.value.thematicThemeId == null && savedThemeId.isNotBlank()) {
+                        val savedTheme = themes.find { it.id == savedThemeId }
+                        if (savedTheme != null) {
+                            handleSelectTheme(savedTheme.id, persist = false)
+                        }
+                    }
                 }
             }
             viewModelScope.launch {
                 themeRepository.getInventoryCountsByThemeFlow().collect { metrics ->
                     reduce(CatalogAction.ThematicMetricsUpdated(metrics))
                 }
+            }
+            viewModelScope.launch {
+                combine(
+                    _state.map { it.activeCategoryId }.distinctUntilChanged(),
+                    refreshTrigger,
+                ) { catId, _ -> catId }
+                    .flatMapLatest { catId ->
+                        repository.searchReferenceItemsCount("theme IS NOT NULL", catId)
+                    }.collect { count ->
+                        reduce(CatalogAction.ThematicTotalItemsUpdated(count))
+                    }
             }
         }
     }
@@ -287,6 +337,7 @@ class CatalogViewModel(
     }
 
     private fun observeCountriesAndGroups() {
+        if (countriesRepository == null && countryGroupRepository == null) return
         viewModelScope.launch {
             combine(
                 _state.map { it.activeCategoryId }.distinctUntilChanged(),
@@ -328,6 +379,7 @@ class CatalogViewModel(
     }
 
     private fun observeCatalogSections() {
+        val repo = catalogSectionRepository ?: return
         viewModelScope.launch {
             combine(
                 _state.map { it.activeCategoryId }.distinctUntilChanged(),
@@ -337,13 +389,13 @@ class CatalogViewModel(
                 .flatMapLatest { (catId, countryId, groupId) ->
                     when {
                         countryId != null && catId != null ->
-                            catalogSectionRepository?.getSectionsByCountryAndCategory(countryId, catId) ?: flowOf(emptyList())
+                            repo.getSectionsByCountryAndCategory(countryId, catId)
                         groupId != null && catId != null ->
-                            catalogSectionRepository?.getSectionsByCountryGroupAndCategory(groupId, catId) ?: flowOf(emptyList())
+                            repo.getSectionsByCountryGroupAndCategory(groupId, catId)
                         catId != null ->
-                            catalogSectionRepository?.getSectionsByCategory(catId) ?: flowOf(emptyList())
+                            repo.getSectionsByCategory(catId)
                         else ->
-                            catalogSectionRepository?.getAllSections() ?: flowOf(emptyList())
+                            repo.getAllSections()
                     }
                 }.collect { sections ->
                     reduce(CatalogAction.CatalogSectionsUpdated(sections))
@@ -368,9 +420,9 @@ class CatalogViewModel(
             _state.map { it.activeCategoryId }.distinctUntilChanged()
                 .flatMapLatest { catId ->
                     if (catId != null) {
-                        catalogSectionRepository?.getSectionsByCategory(catId) ?: flowOf(emptyList())
+                        repo.getSectionsByCategory(catId)
                     } else {
-                        catalogSectionRepository?.getAllSections() ?: flowOf(emptyList())
+                        repo.getAllSections()
                     }
                 }.collect { sections ->
                     reduce(CatalogAction.AllSectionsUpdated(sections))
@@ -524,36 +576,11 @@ class CatalogViewModel(
             is CatalogIntent.SetPage -> reduce(CatalogAction.PageSet(intent.page))
             is CatalogIntent.ExecuteTool -> handleExecuteTool(intent.tool, intent.item)
             is CatalogIntent.ExecuteToolOnMultiple -> handleExecuteToolOnMultiple(intent.tool, intent.items)
-            is CatalogIntent.LoadVariants ->
-                handleLoadVariants(
-                    intent.type,
-                    intent.sourceId,
-                    intent.sourceRef,
-                ) { sourceId, sourceRef ->
-                    when (intent.type) {
-                        VariantType.MAJOR -> variantsRepository?.getMajorVariants(sourceId, sourceRef)
-                        VariantType.MINOR -> variantsRepository?.getMinorVariants(sourceId, sourceRef)
-                        VariantType.OVERPRINT -> variantsRepository?.getOverprintVariants(sourceId, sourceRef)
-                    }
-                }
-            is CatalogIntent.LoadMajorVariants ->
-                handleLoadVariants(
-                    VariantType.MAJOR,
-                    intent.sourceId,
-                    intent.sourceRef,
-                ) { sourceId, sourceRef -> variantsRepository?.getMajorVariants(sourceId, sourceRef) }
-            is CatalogIntent.LoadMinorVariants ->
-                handleLoadVariants(
-                    VariantType.MINOR,
-                    intent.sourceId,
-                    intent.sourceRef,
-                ) { sourceId, sourceRef -> variantsRepository?.getMinorVariants(sourceId, sourceRef) }
-            is CatalogIntent.LoadOverprintVariants ->
-                handleLoadVariants(
-                    VariantType.OVERPRINT,
-                    intent.sourceId,
-                    intent.sourceRef,
-                ) { sourceId, sourceRef -> variantsRepository?.getOverprintVariants(sourceId, sourceRef) }
+            is CatalogIntent.LoadVariants,
+            is CatalogIntent.LoadMajorVariants,
+            is CatalogIntent.LoadMinorVariants,
+            is CatalogIntent.LoadOverprintVariants,
+            -> handleLoadVariantsIntent(intent)
             is CatalogIntent.SaveImage -> handleSaveImage(intent.itemId, intent.imageData)
             is CatalogIntent.DeleteReferenceItem -> handleDeleteReferenceItem(intent.id, intent.onError)
             is CatalogIntent.ExcludeFromView -> {
@@ -596,37 +623,87 @@ class CatalogViewModel(
                 settingsRepository.updateCatalogSidebarVisible(next)
                 reduce(CatalogAction.SidebarVisibilityChanged(next))
             }
-            is CatalogIntent.SetSidebarMode -> reduce(CatalogAction.SidebarModeChanged(intent.mode))
-            is CatalogIntent.SelectTheme -> reduce(CatalogAction.ThemeSelected(intent.themeId))
+            is CatalogIntent.SetSelectionBarVisible -> {
+                settingsRepository.updateCatalogSelectionBarVisible(intent.visible)
+                reduce(CatalogAction.SelectionBarVisibilityChanged(intent.visible))
+            }
+            is CatalogIntent.ToggleSelectionBar -> {
+                val next = !_state.value.isSelectionBarVisible
+                settingsRepository.updateCatalogSelectionBarVisible(next)
+                reduce(CatalogAction.SelectionBarVisibilityChanged(next))
+            }
+            is CatalogIntent.SetSidebarMode -> {
+                settingsRepository.updateLastCatalogSidebarMode(intent.mode.name)
+                reduce(CatalogAction.SidebarModeChanged(intent.mode))
+            }
+            is CatalogIntent.SelectTheme -> handleSelectTheme(intent.themeId)
             is CatalogIntent.SetFilterMissingFromCollection -> reduce(CatalogAction.FilterMissingChanged(intent.filter))
+            is CatalogIntent.ClearAllFilters -> handleClearAllFilters()
+            is CatalogIntent.ClearGeographicFilters -> handleClearGeographicFilters()
         }
     }
 
     private fun reduceHierarchyAction(
         currentState: CatalogViewState,
         action: CatalogAction,
+    ): CatalogViewState? = reduceGeographicAction(currentState, action) ?: reduceThematicAction(currentState, action)
+
+    private fun reduceGeographicAction(
+        currentState: CatalogViewState,
+        action: CatalogAction,
     ): CatalogViewState? =
         when (action) {
-            is CatalogAction.CountrySelected ->
+            is CatalogAction.CountrySelected -> {
+                val isGeo = currentState.sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC
                 currentState.copy(
-                    selectedCountryId = action.countryId,
+                    geoCountryId = action.countryId,
+                    geoCountryGroupId = null,
+                    geoSectionId = null,
+                    geoSetId = null,
+                    selectedCountryId = if (isGeo) action.countryId else null,
                     selectedCountryGroupId = null,
                     selectedSectionId = null,
                     selectedSetId = null,
+                    selectedThemeId = if (isGeo) null else currentState.selectedThemeId,
+                    currentPage = 0,
                 )
-            is CatalogAction.CountryGroupSelected ->
+            }
+            is CatalogAction.CountryGroupSelected -> {
+                val isGeo = currentState.sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC
                 currentState.copy(
-                    selectedCountryGroupId = action.countryGroupId,
+                    geoCountryGroupId = action.countryGroupId,
+                    geoCountryId = null,
+                    geoSectionId = null,
+                    geoSetId = null,
+                    selectedCountryGroupId = if (isGeo) action.countryGroupId else null,
                     selectedCountryId = null,
                     selectedSectionId = null,
                     selectedSetId = null,
+                    selectedThemeId = if (isGeo) null else currentState.selectedThemeId,
+                    currentPage = 0,
                 )
-            is CatalogAction.SectionSelected ->
+            }
+            is CatalogAction.SectionSelected -> {
+                val isGeo = currentState.sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC
                 currentState.copy(
-                    selectedSectionId = action.sectionId,
+                    geoSectionId = action.sectionId,
+                    geoSetId = null,
+                    selectedSectionId = if (isGeo) action.sectionId else null,
                     selectedSetId = null,
+                    selectedThemeId = if (isGeo) null else currentState.selectedThemeId,
+                    currentPage = 0,
                 )
-            is CatalogAction.SetSelected -> handleReduceSetSelected(currentState, action.setId)
+            }
+            is CatalogAction.SetSelected -> {
+                val isGeo = currentState.sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC
+                val base = handleReduceSetSelected(currentState, action.setId)
+                base.copy(
+                    geoSetId = action.setId,
+                    selectedSetId = if (isGeo) action.setId else null,
+                    selectedThemeId = if (isGeo) null else currentState.selectedThemeId,
+                    currentPage = 0,
+                )
+            }
             is CatalogAction.CatalogSectionsUpdated -> currentState.copy(catalogSections = action.sections)
             is CatalogAction.AllSectionsUpdated -> currentState.copy(allSections = action.sections)
             is CatalogAction.ItemCountsUpdated ->
@@ -637,12 +714,62 @@ class CatalogViewModel(
                 )
             is CatalogAction.CountriesUpdated -> currentState.copy(countries = action.countries)
             is CatalogAction.CountryGroupsUpdated -> currentState.copy(countryGroups = action.countryGroups)
-            is CatalogAction.SidebarModeChanged -> currentState.copy(sidebarMode = action.mode)
-            is CatalogAction.ThemeSelected ->
+            is CatalogAction.GeographicFiltersCleared ->
                 currentState.copy(
-                    selectedThemeId = action.themeId,
+                    geoCountryId = null,
+                    geoCountryGroupId = null,
+                    geoSectionId = null,
+                    geoSetId = null,
+                    selectedCountryId = null,
+                    selectedCountryGroupId = null,
+                    selectedSectionId = null,
+                    selectedSetId = null,
                     currentPage = 0,
                 )
+            else -> null
+        }
+
+    private fun reduceThematicAction(
+        currentState: CatalogViewState,
+        action: CatalogAction,
+    ): CatalogViewState? =
+        when (action) {
+            is CatalogAction.SidebarModeChanged -> {
+                when (action.mode) {
+                    org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC ->
+                        currentState.copy(
+                            sidebarMode = org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC,
+                            selectedCountryId = null,
+                            selectedCountryGroupId = null,
+                            selectedSectionId = null,
+                            selectedSetId = null,
+                            selectedThemeId = currentState.thematicThemeId,
+                            currentPage = 0,
+                        )
+                    org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC ->
+                        currentState.copy(
+                            sidebarMode = org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC,
+                            selectedThemeId = null,
+                            selectedCountryId = currentState.geoCountryId,
+                            selectedCountryGroupId = currentState.geoCountryGroupId,
+                            selectedSectionId = currentState.geoSectionId,
+                            selectedSetId = currentState.geoSetId,
+                            currentPage = 0,
+                        )
+                }
+            }
+            is CatalogAction.ThemeSelected -> {
+                val isThematic = currentState.sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC
+                currentState.copy(
+                    thematicThemeId = action.themeId,
+                    selectedThemeId = if (isThematic) action.themeId else null,
+                    selectedCountryId = if (isThematic) null else currentState.selectedCountryId,
+                    selectedCountryGroupId = if (isThematic) null else currentState.selectedCountryGroupId,
+                    selectedSectionId = if (isThematic) null else currentState.selectedSectionId,
+                    selectedSetId = if (isThematic) null else currentState.selectedSetId,
+                    currentPage = 0,
+                )
+            }
             is CatalogAction.FilterMissingChanged ->
                 currentState.copy(
                     filterMissingFromCollection = action.filter,
@@ -650,6 +777,24 @@ class CatalogViewModel(
                 )
             is CatalogAction.ThemesUpdated -> currentState.copy(themes = action.themes)
             is CatalogAction.ThematicMetricsUpdated -> currentState.copy(thematicMetrics = action.metrics)
+            is CatalogAction.ThematicTotalItemsUpdated -> currentState.copy(thematicTotalItems = action.count)
+            is CatalogAction.AllFiltersCleared ->
+                currentState.copy(
+                    searchQuery = "",
+                    searchChips = emptyList(),
+                    geoCountryId = null,
+                    geoCountryGroupId = null,
+                    geoSectionId = null,
+                    geoSetId = null,
+                    thematicThemeId = null,
+                    selectedCountryId = null,
+                    selectedCountryGroupId = null,
+                    selectedSectionId = null,
+                    selectedSetId = null,
+                    selectedThemeId = null,
+                    filterMissingFromCollection = false,
+                    currentPage = 0,
+                )
             else -> null
         }
 
@@ -718,6 +863,7 @@ class CatalogViewModel(
                         showAiIdentificationDialog = action.data != null,
                     )
                 is CatalogAction.SidebarVisibilityChanged -> currentState.copy(isSidebarVisible = action.visible)
+                is CatalogAction.SelectionBarVisibilityChanged -> currentState.copy(isSelectionBarVisible = action.visible)
                 else -> currentState
             }
         }
@@ -824,6 +970,12 @@ class CatalogViewModel(
     /** Toggles the visibility of the sections navigation sidebar. */
     fun toggleSidebar() = processIntent(CatalogIntent.ToggleSidebar)
 
+    /** Sets the visibility of the active selection bar. */
+    fun setSelectionBarVisible(visible: Boolean) = processIntent(CatalogIntent.SetSelectionBarVisible(visible))
+
+    /** Toggles the visibility of the active selection bar. */
+    fun toggleSelectionBar() = processIntent(CatalogIntent.ToggleSelectionBar)
+
     /** Sets the sidebar navigation mode (geographic vs thematic). */
     fun setSidebarMode(mode: org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode) =
         processIntent(CatalogIntent.SetSidebarMode(mode))
@@ -833,6 +985,38 @@ class CatalogViewModel(
 
     /** Sets the filter to show only missing items in the current collection scope. */
     fun setFilterMissingFromCollection(filter: Boolean) = processIntent(CatalogIntent.SetFilterMissingFromCollection(filter))
+
+    /** Clears all active filters including search, geographic, thematic, and missing filters. */
+    fun clearAllFilters() = processIntent(CatalogIntent.ClearAllFilters)
+
+    /** Clears active geographic and set filters while preserving active theme and search query. */
+    fun clearGeographicFilters() = processIntent(CatalogIntent.ClearGeographicFilters)
+
+    private fun handleClearAllFilters() {
+        settingsRepository.updateLastSearchQuery("")
+        settingsRepository.updateLastSelectedCountryId("")
+        settingsRepository.updateLastSelectedCountryGroupId("")
+        settingsRepository.updateLastSelectedSectionId("")
+        settingsRepository.updateLastSelectedThemeId("")
+        reduce(CatalogAction.AllFiltersCleared)
+    }
+
+    private fun handleClearGeographicFilters() {
+        settingsRepository.updateLastSelectedCountryId("")
+        settingsRepository.updateLastSelectedCountryGroupId("")
+        settingsRepository.updateLastSelectedSectionId("")
+        reduce(CatalogAction.GeographicFiltersCleared)
+    }
+
+    private fun handleSelectTheme(
+        themeId: String?,
+        persist: Boolean = true,
+    ) {
+        if (persist) {
+            settingsRepository.updateLastSelectedThemeId(themeId ?: "")
+        }
+        reduce(CatalogAction.ThemeSelected(themeId))
+    }
 
     /** Persists a catalog section and selects it. */
     fun saveSection(section: CatalogSectionModel) {
@@ -935,6 +1119,7 @@ class CatalogViewModel(
         val sectionId: String?,
         val setId: String?,
         val themeId: String? = null,
+        val isThematicMode: Boolean = false,
         val filterMissing: Boolean = false,
     ) {
         fun toEffectiveQuery(): String {
@@ -961,6 +1146,8 @@ class CatalogViewModel(
 
             if (themeId != null) {
                 tokens.add("theme_id:\"$themeId\"")
+            } else if (isThematicMode) {
+                tokens.add("theme IS NOT NULL")
             }
 
             if (filterMissing) {
@@ -984,6 +1171,7 @@ class CatalogViewModel(
             sectionId = selectedSectionId,
             setId = selectedSetId,
             themeId = selectedThemeId,
+            isThematicMode = sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC,
             filterMissing = filterMissingFromCollection,
         )
 
@@ -1002,6 +1190,7 @@ class CatalogViewModel(
                 sectionId = s.selectedSectionId,
                 setId = s.selectedSetId,
                 themeId = s.selectedThemeId,
+                isThematicMode = s.sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC,
                 filterMissing = s.filterMissingFromCollection,
             ).toEffectiveQuery()
         return repository.searchReferenceItemsCount(effective, s.activeCategoryId).firstOrNull() ?: 0L
@@ -1168,6 +1357,42 @@ class CatalogViewModel(
                 setId = if (isSetScopeField(field)) null else s.selectedSetId,
             ).toEffectiveQuery()
         return repository.getFieldSuggestions(field, effective, s.activeCategoryId)
+    }
+
+    private fun handleLoadVariantsIntent(intent: CatalogIntent) {
+        when (intent) {
+            is CatalogIntent.LoadVariants ->
+                handleLoadVariants(
+                    intent.type,
+                    intent.sourceId,
+                    intent.sourceRef,
+                ) { sourceId, sourceRef ->
+                    when (intent.type) {
+                        VariantType.MAJOR -> variantsRepository?.getMajorVariants(sourceId, sourceRef)
+                        VariantType.MINOR -> variantsRepository?.getMinorVariants(sourceId, sourceRef)
+                        VariantType.OVERPRINT -> variantsRepository?.getOverprintVariants(sourceId, sourceRef)
+                    }
+                }
+            is CatalogIntent.LoadMajorVariants ->
+                handleLoadVariants(
+                    VariantType.MAJOR,
+                    intent.sourceId,
+                    intent.sourceRef,
+                ) { sourceId, sourceRef -> variantsRepository?.getMajorVariants(sourceId, sourceRef) }
+            is CatalogIntent.LoadMinorVariants ->
+                handleLoadVariants(
+                    VariantType.MINOR,
+                    intent.sourceId,
+                    intent.sourceRef,
+                ) { sourceId, sourceRef -> variantsRepository?.getMinorVariants(sourceId, sourceRef) }
+            is CatalogIntent.LoadOverprintVariants ->
+                handleLoadVariants(
+                    VariantType.OVERPRINT,
+                    intent.sourceId,
+                    intent.sourceRef,
+                ) { sourceId, sourceRef -> variantsRepository?.getOverprintVariants(sourceId, sourceRef) }
+            else -> Unit
+        }
     }
 
     private fun handleLoadVariants(

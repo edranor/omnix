@@ -671,4 +671,28 @@ class DynamicQueryBuilderTest {
             sql.contains("id NOT IN (SELECT reference_item_id FROM inventory_item WHERE status = 'OWNED')"),
         )
     }
+
+    @Test
+    fun testThemeIsNotNull_joinsThemeTableToExcludeOrphans() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = false)
+        val ast = org.edranor.omnix.domain.query.QueryParser("theme IS NOT NULL").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(
+            sql.contains(
+                "id IN (SELECT rit.reference_item_id FROM reference_item_theme rit JOIN theme t ON rit.theme_id = t.id)",
+            ),
+        )
+    }
+
+    @Test
+    fun testThemeIdIsNotNull_joinsThemeTableToExcludeOrphans() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = true)
+        val ast = org.edranor.omnix.domain.query.QueryParser("theme_id IS NOT NULL").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(
+            sql.contains(
+                "reference_item_id IN (SELECT rit.reference_item_id FROM reference_item_theme rit JOIN theme t ON rit.theme_id = t.id)",
+            ),
+        )
+    }
 }

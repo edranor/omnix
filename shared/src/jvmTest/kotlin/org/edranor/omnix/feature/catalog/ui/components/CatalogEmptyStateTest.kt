@@ -98,4 +98,48 @@ class CatalogEmptyStateTest {
         composeTestRule.onNodeWithText("Clear Filters").assertIsDisplayed()
         composeTestRule.onNodeWithText("Import CSV").assertDoesNotExist()
     }
+
+    @Test
+    fun testCatalogEmptyState_showsActiveFiltersMessageWhenFiltersActive() {
+        composeTestRule.setContent {
+            CatalogEmptyState(
+                items = emptyList(),
+                searchQuery = "",
+                activeCategoryId = "cat_stamps",
+                databaseTotalItems = 100L,
+                hasActiveFilters = true,
+                onImportRequested = {},
+                onClearSearchFilters = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("No items match your active filters.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Clear Filters").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No items in this category yet.").assertDoesNotExist()
+    }
+
+    @Test
+    fun testCatalogEmptyState_showsContextualThemeHelperAndShowAllButton() {
+        var geographicCleared = false
+        var allCleared = false
+        composeTestRule.setContent {
+            CatalogEmptyState(
+                items = emptyList(),
+                searchQuery = "",
+                activeCategoryId = "cat_stamps",
+                databaseTotalItems = 100L,
+                hasActiveFilters = true,
+                activeThemeName = "Sailing",
+                themeTotalItems = 51L,
+                onImportRequested = {},
+                onClearSearchFilters = { allCleared = true },
+                onClearGeographicFilters = { geographicCleared = true },
+            )
+        }
+
+        composeTestRule.onNodeWithText("No items match your active filters.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("There are 51 items tagged with \"Sailing\" outside this section.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Show all 51 Sailing items").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Clear All Filters").assertIsDisplayed()
+    }
 }

@@ -74,12 +74,7 @@ Omnix allows you to create multiple isolated environments for your collections, 
 Omnix organizes its features into a clean, collapsible side navigation drawer accessible via the hamburger menu icon (☰) in the top-left corner of the main app bar:
 
 [![Omnix Navigation Drawer](../screenshots/navigation_drawer.png)](../screenshots/navigation_drawer.png)
-*Figure: Collapsible side navigation drawer providing unified access to Catalog, Inventory, Page Sets, Database tools, Configuration, and Settings.*
-
-| Database Submenu | Configuration & Advanced Submenu |
-| :---: | :---: |
-| [![Navigation Drawer Database](../screenshots/navigation_drawer_database.png)](../screenshots/navigation_drawer_database.png) | [![Navigation Drawer Configuration](../screenshots/navigation_drawer_advanced.png)](../screenshots/navigation_drawer_advanced.png) |
-*Figure: Accordion drawer submenus for database transfers/backups (left) and schema & blueprint configuration (right).*
+*Figure: Collapsible side navigation drawer providing unified access to Catalog, Inventory, Sets, Page Sets, Reports, Database tools, Configuration, and Settings.*
 
 | Menu Section | Destination / Action | Description |
 | :--- | :--- | :--- |
@@ -160,11 +155,14 @@ When multiple sources define the same location name, the first one wins: your `r
 
 To maintain a clean and standardized catalog, Omnix uses **Reference Data**. Reference Data acts as building blocks for your collection items. You can manage Reference Data in their respective tabs.
 
-[![Reference Data Editor](../screenshots/reference_data_editor.png)](../screenshots/reference_data_editor.png)
-*Figure: Reference Data Editor for curating categories, conditions, countries, denominations, locations, and publisher catalogs.*
+| Countries & Geographical Data | Thematic Master Data Editor |
+| :---: | :---: |
+| [![Reference Data Countries](../screenshots/reference_data_countries_overview.png)](../screenshots/reference_data_countries_overview.png) | [![Reference Data Themes](../screenshots/reference_data_theme_editor.png)](../screenshots/reference_data_theme_editor.png) |
+*Figure: Reference Data Editor for curating categories, countries, themes, conditions, denominations, locations, and publisher catalogs.*
 
 - **Categories**: Define the specialized item types you are collecting within your database (e.g., *Postage Stamps*, *First Day Covers*, *Booklets*, *Postal Stationery*). Rather than mixing unrelated hobbies in a single database, categories allow you to tailor the data schema for different formats within a hobby. Categories are incredibly powerful because they support custom **UI Schemas** and **Validation Schemas**. This allows you to define custom dynamic fields specifically for that category (e.g. *Perforation* and *Watermark* for Stamps; *Cachet Maker* and *Cancel Town* for First Day Covers). You can also assign a **Global Default Catalog** (e.g., Michel, Scott, Stanley Gibbons) for each category, and **Import** or **Export** your schemas as JSON files to easily share or back up your configurations.
 - **Countries**: Define the countries or territories of origin for your items. Countries can also store their own default catalog overrides.
+- **Themes**: Define and organize first-class topical subjects (e.g. *Fauna*, *Space Exploration*, *Sailing Ships*, *Aviation*) with parent-child nesting, descriptive notes, keyword matching patterns, and active catalog item link tracking.
 - **Denominations**: Define historical face values and currency units (e.g., Cents, Francs, Pence) linked to countries.
 - **Currencies & Exchange Rates**: Track modern and historical transaction currencies (`currency_rate` table) with base currency flags, symbols (e.g. `USD ($)`, `GBP (£)`, `EUR (€)`, `CAD ($)`, `AUD ($)`, `CHF`), and exchange conversion rates used across multi-currency acquisition tracking.
 - **Certification Services**: Standardize authentication and third-party grading authorities across US and UK/European markets (e.g., RPSL - Royal Philatelic Society London, BPA - British Philatelic Association, PCGS, NGC, SGC, CGC, PMG, ANACS).
@@ -185,8 +183,10 @@ You can easily navigate through your catalog using the intuitive list and table 
 - **Advanced Sort Builder**: Create complex, multi-field sorting rules with the visual Sort Builder. It automatically handles both standard properties and dynamic custom fields.
 - **Datasets**: Save your current Search and Sort queries as a "Dataset" so you can instantly return to a specific view of your collection later. 
 
-[![Catalog Table View](../screenshots/catalog_table_view.png)](../screenshots/catalog_table_view.png)
-*Figure: Catalog Table View with search filter chips, customizable columns, and real-time status bar.*
+| Table View with Active Selection Bar | Thematic Catalog Browsing |
+| :---: | :---: |
+| [![Catalog Table View](../screenshots/catalog_table_view.png)](../screenshots/catalog_table_view.png) | [![Thematic Catalog View](../screenshots/catalog_thematic_view.png)](../screenshots/catalog_thematic_view.png) |
+*Figure: Catalog Table View with sticky active selection bar (left) and Thematic mode browsing (right).*
 
 ### Catalog Extension Menu & Bulk Operations
 
@@ -194,6 +194,7 @@ The top app bar in the Catalog screen provides an extension action menu (accessi
 
 - **Bulk Add to Inventory...**: Add matching catalog items in bulk to your inventory. The dialog allows you to configure a shared **Status** (Owned, Wanted, or In Transit), destination **Storage Location**, **Condition Grade**, default **Quantity** per item, financials (**Purchase Price** and **Current Value** per item), acquisition source (**Acquired From**), and **Acquisition Date** (with a quick *Today* shortcut), rapidly populating your physical collection from catalog search results.
 - **Bulk Add to Wishlist...**: Add selected reference items directly to your Wishlist with status `WANTED`, optionally setting priority or target purchase price parameters without requiring physical storage locations.
+- **Bulk Add to Theme...**: Batch assign all matching or selected items to a designated topical theme via the **Add to Theme Dialog**, creating a new theme or linking to an existing topic.
 - **Bulk Run Custom Tool / Plugin**: Execute any registered two-way JSON plugin or external tool across all selected items simultaneously. Omnix batches the selected item metadata into a single array payload for high-throughput batch processing (e.g., automated stamp identification or catalog pricing lookups).
 - **Bulk Delete...**: Safely delete multiple selected catalog reference items and their associated records after a confirmation prompt.
 
@@ -323,14 +324,10 @@ You can view an item's details by clicking on it in the catalog, or by opening i
 *Figure: Unified dual-layer image gallery with segmented filter chips (All, Catalog, Inventory).*
 
 - **Catalogs**: Displays all catalog reference numbers and publisher codes linked to the item (e.g., Scott, Michel, Stanley Gibbons, Yvert).
+- **Themes**: Review and curate assigned first-class topical themes (e.g. *Sailing Ships*, *Aviation*). Omnix analyzes item metadata and presents 1-click **Suggested from Catalog Tags** chips (e.g. `+ Ships`, `+ Sports`) to convert loose tags into structured themes instantly.
 
-[![Item Details Catalogs](../screenshots/item_details_catalogs.png)](../screenshots/item_details_catalogs.png)
-*Figure: Publisher catalog references tab.*
-
-- **Tags**: Assign and remove custom tags to organize your collection into custom thematic groups.
-
-[![Item Details Tags](../screenshots/item_details_tags.png)](../screenshots/item_details_tags.png)
-*Figure: Thematic tag assignment tab showing assigned and unassigned tags.*
+[![Item Details Themes](../screenshots/item_details_themes.png)](../screenshots/item_details_themes.png)
+*Figure: Thematic assignment tab showing assigned themes and 1-click suggested themes from catalog tags.*
 
 - **Variants**: Explore related items (major, minor, and overprint variants). When a variant group's base item is missing from your database, Omnix will explicitly indicate that the root item could not be found to help explain flat hierarchies.
 
@@ -341,6 +338,9 @@ You can view an item's details by clicking on it in the catalog, or by opening i
   - **Membership & Completeness**: View parent set titles, member item counts, completeness percentage badges, and roll-up status across 1-level child sub-sets.
   - **Pro-Rata Valuation**: Inspect this item's specific allocated financial valuation derived from the latest set market appraisal.
   - **Direct Management**: Click **Add to Set** to link the item to additional sets or modify existing set assignments immediately.
+
+[![Item Details Sets](../screenshots/item_details_sets.png)](../screenshots/item_details_sets.png)
+*Figure: Collectible sets and series membership tab with completion status and pro-rata allocated valuation.*
 
 - **Inventory (Physical Copies & Financials)**: Displays all physical copies and instances allocated to this reference item:
   - **Copy Photo Thumbnails**: Each copy card displays a 64dp thumbnail preview of the copy's primary photo (or a camera placeholder if none has been attached yet).
@@ -507,7 +507,7 @@ Instead, Omnix provides two distinct but complementary systems to handle this: *
 ### Category Schema & Derived Fields
 The **Category Schema** dictates *how* item details should be presented in the user interface. You manage this in the **Reference Data > Categories** screen by clicking the "Edit Schema" (Gear) icon to open the **Visual Schema Editor** (Custom Fields Editor).
 
-[![Category Schema Editor](../screenshots/category_schema_editor.png)](../screenshots/category_schema_editor.png)
+[![Category Schema Editor](../screenshots/reference_data_schema_editor.png)](../screenshots/reference_data_schema_editor.png)
 *Figure: Custom Fields / Category Schema Editor for defining dynamic category attributes, data types, and presentation schemas.*
 
 **Catalog vs Inventory Schemas**
@@ -715,8 +715,8 @@ When designing pages in the Page Editor, clicking **Add Items** opens the **Cata
 - **Advanced Query Builder:** Clicking the filter slider button opens the Query Builder with field autocomplete suggestions, operator selection (`=`, `!=`, `CONTAINS`, `>`, `<`), live item match counts, and dynamic custom field support.
 - **Multi-Selection Grid:** Quickly select individual items or batch add stamps to the current page. Selected items maintain their original catalog metadata and dimensions.
 
-[![Catalog Item Picker Dialog](../screenshots/album_page_select_items.png)](../screenshots/album_page_select_items.png)
-*Figure: Catalog Item Picker Dialog with dataset switcher, query filter bar, and multi-item selection grid.*
+[![Page Sets Overview](../screenshots/reports_overview.png)](../screenshots/reports_overview.png)
+*Figure: Page Sets overview with hierarchical tree sidebar, album scoping, and page management.*
 
 ### Template Management & Example Template
 Omnix automatically maintains a default template file (`default.jinja`) in your Templates directory (`~/Documents/Omnix/Config/Templates/default.jinja`). 
@@ -798,8 +798,8 @@ PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.
 {% endfor %}
 ```
 
-[![Compiled Album Page Output](../screenshots/album_page_pdf_preview.png)](../screenshots/album_page_pdf_preview.png)
-*Figure: Compiled AlbumEasy PDF page generated directly from collection data.*
+[![Thematic & Geographic Album Scoping](../screenshots/pageset_thematic_scoping.png)](../screenshots/pageset_thematic_scoping.png)
+*Figure: Thematic and geographic scoping options configured directly within Page Set properties.*
 
 ### Managing Templates
 1. **Templates Directory**: Configure where your `.jinja` templates are stored under **Settings > Location Settings > Templates Directory**.

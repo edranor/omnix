@@ -424,10 +424,14 @@ class DynamicQueryBuilder(
 
         when {
             upperOp == "IS NULL" -> {
-                sql.append("$targetRefId NOT IN (SELECT reference_item_id FROM reference_item_theme)")
+                sql.append(
+                    "$targetRefId NOT IN (SELECT rit.reference_item_id FROM reference_item_theme rit JOIN theme t ON rit.theme_id = t.id)",
+                )
             }
             upperOp == "IS NOT NULL" -> {
-                sql.append("$targetRefId IN (SELECT reference_item_id FROM reference_item_theme)")
+                sql.append(
+                    "$targetRefId IN (SELECT rit.reference_item_id FROM reference_item_theme rit JOIN theme t ON rit.theme_id = t.id)",
+                )
             }
             upperOp == "IN" && value is List<*> -> {
                 if (value.isEmpty()) {
@@ -491,10 +495,14 @@ class DynamicQueryBuilder(
 
         when {
             upperOp == "IS NULL" -> {
-                sql.append("$targetRefId NOT IN (SELECT reference_item_id FROM reference_item_theme)")
+                sql.append(
+                    "$targetRefId NOT IN (SELECT rit.reference_item_id FROM reference_item_theme rit JOIN theme t ON rit.theme_id = t.id)",
+                )
             }
             upperOp == "IS NOT NULL" -> {
-                sql.append("$targetRefId IN (SELECT reference_item_id FROM reference_item_theme)")
+                sql.append(
+                    "$targetRefId IN (SELECT rit.reference_item_id FROM reference_item_theme rit JOIN theme t ON rit.theme_id = t.id)",
+                )
             }
             upperOp in PATTERN_OPERATORS -> {
                 sql.append(

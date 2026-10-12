@@ -86,6 +86,7 @@ class DatabaseMigrationManager {
         )
         driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_ref_item_theme_theme ON reference_item_theme(theme_id);", 0)
         driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_ref_item_theme_item ON reference_item_theme(reference_item_id);", 0)
+        driver.execute(null, "DELETE FROM reference_item_theme WHERE theme_id NOT IN (SELECT id FROM theme);", 0)
         try {
             driver.execute(null, "ALTER TABLE page_set ADD COLUMN theme_id TEXT REFERENCES theme(id) ON DELETE SET NULL;", 0)
         } catch (_: Exception) {

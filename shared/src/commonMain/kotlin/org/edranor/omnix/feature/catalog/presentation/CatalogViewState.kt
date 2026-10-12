@@ -28,6 +28,11 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @property activeAiIdentification Philatelic stamp identification returned by Gemini AI, or null if inactive.
  * @property aiQueryImageBase64 Base64 data URI of the query stamp image used for AI identification.
  * @property showAiIdentificationDialog Whether the Gemini AI stamp identification dialog is visible.
+ * @property geoCountryId Remembered country ID for geographic navigation mode.
+ * @property geoCountryGroupId Remembered country group ID for geographic navigation mode.
+ * @property geoSectionId Remembered section ID for geographic navigation mode.
+ * @property geoSetId Remembered set ID for geographic navigation mode.
+ * @property thematicThemeId Remembered theme ID for thematic navigation mode.
  * @property selectedCountryId Active country identifier filter, or null for all countries.
  * @property selectedCountryGroupId Active country group identifier filter, or null for all country groups.
  * @property selectedSectionId Active catalog section identifier filter, or null for all sections.
@@ -44,7 +49,9 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @property selectedThemeId Selected theme identifier for filtering.
  * @property filterMissingFromCollection Whether to filter only missing items in the selected theme.
  * @property thematicMetrics Inventory metrics grouped by theme.
+ * @property thematicTotalItems Total count of reference items having at least one theme.
  * @property sidebarMode Active sidebar display mode (Geographic or Thematic).
+ * @property isSelectionBarVisible Whether the active selection bar is visible.
  */
 data class CatalogViewState(
     val customTools: List<CustomTool> = emptyList(),
@@ -66,6 +73,11 @@ data class CatalogViewState(
     val activeAiIdentification: org.edranor.omnix.core.domain.tools.AiIdentificationData? = null,
     val aiQueryImageBase64: String? = null,
     val showAiIdentificationDialog: Boolean = false,
+    val geoCountryId: String? = null,
+    val geoCountryGroupId: String? = null,
+    val geoSectionId: String? = null,
+    val geoSetId: String? = null,
+    val thematicThemeId: String? = null,
     val selectedCountryId: String? = null,
     val selectedCountryGroupId: String? = null,
     val selectedSectionId: String? = null,
@@ -82,5 +94,36 @@ data class CatalogViewState(
     val selectedThemeId: String? = null,
     val filterMissingFromCollection: Boolean = false,
     val thematicMetrics: Map<String, org.edranor.omnix.feature.catalog.domain.ThemeInventoryMetrics> = emptyMap(),
+    val thematicTotalItems: Long? = null,
     val sidebarMode: org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode = org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC,
-)
+    val isSelectionBarVisible: Boolean = true,
+) {
+    /** Indicates whether any search or cascading filter is currently active. */
+    val hasActiveFilters: Boolean
+        get() =
+            searchQuery.isNotBlank() ||
+                selectedCountryId != null ||
+                selectedCountryGroupId != null ||
+                selectedSectionId != null ||
+                selectedSetId != null ||
+                selectedThemeId != null ||
+                filterMissingFromCollection ||
+                sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC
+
+    /** Indicates whether any geographic or set filter is currently active. */
+    val hasActiveGeographicFilters: Boolean
+        get() =
+            selectedCountryId != null ||
+                selectedCountryGroupId != null ||
+                selectedSectionId != null ||
+                selectedSetId != null
+
+    /** Indicates whether any navigational scope selection is currently active. */
+    val hasActiveSelection: Boolean
+        get() =
+            selectedCountryId != null ||
+                selectedCountryGroupId != null ||
+                selectedSectionId != null ||
+                selectedSetId != null ||
+                selectedThemeId != null
+}

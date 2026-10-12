@@ -34,6 +34,7 @@ typealias SettingsRepository = org.edranor.omnix.domain.repository.SettingsRepos
  *
  * Contrast with [DatabaseSettingsRepository] which holds data-driven settings.
  */
+@Suppress("TooManyFunctions")
 class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepository {
     private val _fontScaleMultiplier = MutableStateFlow(getSetting("font_scale_multiplier", "1.0").toFloatOrNull() ?: 1.0f)
     override val fontScaleMultiplier: StateFlow<Float> = _fontScaleMultiplier.asStateFlow()
@@ -54,6 +55,8 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _lastSelectedCountryId.value = getSetting(getDbKey("last_selected_country_id"), "")
         _lastSelectedCountryGroupId.value = getSetting(getDbKey("last_selected_country_group_id"), "")
         _lastSelectedSectionId.value = getSetting(getDbKey("last_selected_section_id"), "")
+        _lastCatalogSidebarMode.value = getSetting(getDbKey("last_catalog_sidebar_mode"), "")
+        _lastSelectedThemeId.value = getSetting(getDbKey("last_selected_theme_id"), "")
     }
 
     override fun updateFontScaleMultiplier(scale: Float) {
@@ -286,6 +289,15 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _catalogSidebarVisible.value = visible
     }
 
+    private val _catalogSelectionBarVisible =
+        MutableStateFlow(getSetting("catalog_selection_bar_visible", "true").toBooleanStrictOrNull() ?: true)
+    override val catalogSelectionBarVisible: StateFlow<Boolean> = _catalogSelectionBarVisible.asStateFlow()
+
+    override fun updateCatalogSelectionBarVisible(visible: Boolean) {
+        upsertSetting("catalog_selection_bar_visible", visible.toString())
+        _catalogSelectionBarVisible.value = visible
+    }
+
     private val _inventorySidebarVisible = MutableStateFlow(getSetting("inventory_sidebar_visible", "true").toBooleanStrictOrNull() ?: true)
     override val inventorySidebarVisible: StateFlow<Boolean> = _inventorySidebarVisible.asStateFlow()
 
@@ -316,6 +328,22 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
     override fun updateLastSelectedSectionId(id: String) {
         upsertSetting(getDbKey("last_selected_section_id"), id)
         _lastSelectedSectionId.value = id
+    }
+
+    private val _lastCatalogSidebarMode = MutableStateFlow(getSetting(getDbKey("last_catalog_sidebar_mode"), ""))
+    override val lastCatalogSidebarMode: StateFlow<String> = _lastCatalogSidebarMode.asStateFlow()
+
+    override fun updateLastCatalogSidebarMode(mode: String) {
+        upsertSetting(getDbKey("last_catalog_sidebar_mode"), mode)
+        _lastCatalogSidebarMode.value = mode
+    }
+
+    private val _lastSelectedThemeId = MutableStateFlow(getSetting(getDbKey("last_selected_theme_id"), ""))
+    override val lastSelectedThemeId: StateFlow<String> = _lastSelectedThemeId.asStateFlow()
+
+    override fun updateLastSelectedThemeId(id: String) {
+        upsertSetting(getDbKey("last_selected_theme_id"), id)
+        _lastSelectedThemeId.value = id
     }
 }
 
