@@ -555,6 +555,8 @@ val repositoryModule =
                 databasePathProvider = dbPathProvider,
             )
         }
+        single { org.edranor.omnix.core.serialization.AppJson }
+        single(org.koin.core.qualifier.named("prettyJson")) { org.edranor.omnix.core.serialization.AppPrettyJson }
         single {
             org.edranor.omnix.feature.reports.domain.ReportsAutomationCoordinator(
                 eventBus = get(),

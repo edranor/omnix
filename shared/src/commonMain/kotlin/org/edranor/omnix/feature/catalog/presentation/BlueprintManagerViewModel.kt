@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
@@ -294,7 +295,7 @@ class BlueprintManagerViewModel(
                 if (externalJson.isNullOrBlank()) {
                     return@withContext null
                 }
-                kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<CategoryLayouts>(externalJson)
+                AppJson.decodeFromString<CategoryLayouts>(externalJson)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

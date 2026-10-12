@@ -26,8 +26,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.Res
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.database.Certification_service
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.referencedata.domain.CertificationServiceModel
@@ -141,7 +141,7 @@ class CertificationServicesRepositoryImpl(
     }
 
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json = AppJson
 
         /**
          * Reads the raw JSON content of the built-in certification services resource.

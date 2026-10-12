@@ -1,8 +1,9 @@
 package org.edranor.omnix.feature.referencedata.domain
 
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.serialization.AppJson
+import org.edranor.omnix.core.serialization.AppPrettyJson
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 
 /**
@@ -12,12 +13,8 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 class ReferenceDataOverridesManager(
     private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
 ) {
-    private val jsonParser = Json { ignoreUnknownKeys = true }
-    private val jsonSerializer =
-        Json {
-            encodeDefaults = true
-            prettyPrint = true
-        }
+    private val jsonParser = AppJson
+    private val jsonSerializer = AppPrettyJson
     private val launcher = ExternalToolsLauncher()
 
     /**

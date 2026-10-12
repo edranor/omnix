@@ -369,6 +369,6 @@ abstract class BaseLayoutViewModel(
     }
 
     companion object {
-        private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        private val json = org.edranor.omnix.core.serialization.AppJson
     }
 }

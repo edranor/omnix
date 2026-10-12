@@ -17,12 +17,12 @@
 
 package org.edranor.omnix.feature.inventory.domain
 
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 
-private val customAttributesJson = Json { ignoreUnknownKeys = true }
+private val customAttributesJson = AppJson
 
 /**
  * A combined model containing both the inventory item data and its associated reference item.

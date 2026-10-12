@@ -22,7 +22,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -31,6 +30,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import org.edranor.omnix.core.events.OmnixEvent
 import org.edranor.omnix.core.events.OmnixEventBus
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.core.utils.AlphanumericComparator
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.QrCodeGenerator
@@ -52,7 +52,7 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.roundToInt
 
-private val parametersJson = Json { ignoreUnknownKeys = true }
+private val parametersJson = AppJson
 
 /**
  * Use case coordinating report aggregation, privacy sanitization, and output rendering.

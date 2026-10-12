@@ -53,7 +53,7 @@ class InventoryLayoutViewModel(
             try {
                 if (invSchemaStr.isNotBlank() && invSchemaStr != "[]") {
                     coreSchemaManager?.parseSchema(invSchemaStr)
-                        ?: kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
+                        ?: org.edranor.omnix.core.serialization.AppJson.decodeFromString(
                             kotlinx.serialization.builtins.ListSerializer(
                                 org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
                             ),

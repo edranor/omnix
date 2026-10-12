@@ -23,10 +23,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.AppInfo
 import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.ai.domain.GeminiAiService
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
@@ -133,13 +133,7 @@ class JvmEmbeddedApiServer(
     private val visualSearchUseCase: org.edranor.omnix.feature.catalog.domain.usecase.NativeVisualSearchUseCase? = null,
     private val referenceItemsRepository: ReferenceItemsRepository? = null,
 ) : ApiServer {
-    private val json =
-        Json {
-            ignoreUnknownKeys = true
-            prettyPrint = false
-            encodeDefaults = true
-            explicitNulls = true
-        }
+    private val json = AppJson
 
     private val _status = MutableStateFlow(ApiServerStatus.STOPPED)
     override val status: StateFlow<ApiServerStatus> = _status.asStateFlow()

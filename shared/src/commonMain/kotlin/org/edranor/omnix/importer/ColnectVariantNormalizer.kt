@@ -22,6 +22,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.database.Reference_item_view
 import org.edranor.omnix.feature.catalog.domain.VariantNormalizer
 import org.edranor.omnix.feature.catalog.domain.VariantRootUpdate
@@ -32,7 +33,7 @@ import org.edranor.omnix.feature.catalog.domain.VariantRootUpdate
  * and select root items.
  */
 class ColnectVariantNormalizer(
-    private val json: Json = Json { ignoreUnknownKeys = true },
+    private val json: Json = AppJson,
 ) : VariantNormalizer {
     override fun computeMinorVariantUpdates(allItems: List<Reference_item_view>): List<VariantRootUpdate> {
         val groupedByColnectId = groupByColnectId(allItems)

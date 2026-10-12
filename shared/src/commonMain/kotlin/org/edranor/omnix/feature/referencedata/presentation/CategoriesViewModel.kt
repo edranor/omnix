@@ -27,7 +27,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.serialization.AppJson
+import org.edranor.omnix.core.serialization.AppPrettyJson
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -67,7 +68,7 @@ class CategoriesViewModel(
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : ViewModel() {
-    private val prettyJson = kotlinx.serialization.json.Json { prettyPrint = true }
+    private val prettyJson = AppPrettyJson
 
     /**
      * User intents supported by [CategoriesViewModel].
@@ -256,7 +257,7 @@ class CategoriesViewModel(
 
             val existingKeys =
                 try {
-                    Json { ignoreUnknownKeys = true }.decodeFromString<List<FieldDefinition>>(category.schemaDefinition)
+                    AppJson.decodeFromString<List<FieldDefinition>>(category.schemaDefinition)
                         .map { it.name.lowercase() }
                         .toSet()
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -277,7 +278,7 @@ class CategoriesViewModel(
         }
         // Fallback if no schema manager
         return try {
-            Json.parseToJsonElement(schemaStr)
+            AppJson.parseToJsonElement(schemaStr)
             true
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

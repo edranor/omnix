@@ -3,7 +3,7 @@
 package org.edranor.omnix.ui.components.table
 
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.LayoutBlueprint
@@ -22,7 +22,7 @@ class LayoutSettingsManager(
     private val databaseSettingsRepository: DatabaseSettingsRepository?,
 ) {
     private val defaultsManager = LayoutDefaultsManager()
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson
 
     private fun normalizeColumnName(name: String): String = LayoutColumnResolver.normalizeColumnName(name)
 

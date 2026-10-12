@@ -24,6 +24,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.domain.tools.AiIdentificationData
 import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.feature.ai.domain.GeminiAiService
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import java.awt.Image
@@ -51,7 +52,7 @@ class JvmGeminiAiService(
             .connectTimeout(Duration.ofSeconds(15))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build(),
-    private val json: Json = Json { ignoreUnknownKeys = true },
+    private val json: Json = AppJson,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : GeminiAiService {
     override suspend fun identifyStamp(

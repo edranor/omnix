@@ -18,8 +18,8 @@
 package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.Res
+import org.edranor.omnix.core.serialization.AppJson
 
 /**
  * Built-in standard page presets providing dimensions and margins for album page sets.
@@ -28,7 +28,7 @@ import omnix.shared.generated.resources.Res
  * and loaded dynamically at runtime.
  */
 object SysPagePresetDefaults {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson
 
     /**
      * Reads the raw JSON content of the built-in presets resource.

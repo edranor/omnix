@@ -18,8 +18,8 @@
 package org.edranor.omnix.feature.referencedata.domain
 
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.Res
+import org.edranor.omnix.core.serialization.AppJson
 
 /**
  * Built-in reference data blueprints providing starter locations, categories, and catalogs.
@@ -53,7 +53,7 @@ object SysReferenceDataDefaults {
         )
     }
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson
 
     /**
      * Resolves compiled starter reference data for a given filename or category key.

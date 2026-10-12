@@ -18,8 +18,8 @@
 package org.edranor.omnix.importer
 
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.exporter.OmnixExportData
 import org.edranor.omnix.exporter.OmnixExportItem
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
@@ -68,7 +68,7 @@ class OmnixJsonImporter(
     private val collectibleSetRepository: CollectibleSetRepository? = collectibleSetRepository
     private val catalogSectionRepository: CatalogSectionRepository? = catalogSectionRepository
 
-    private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val jsonParser = AppJson
 
     /**
      * Parses and imports an Omnix-formatted JSON string into the database.

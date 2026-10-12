@@ -21,6 +21,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -52,7 +53,7 @@ class OmnixCsvImporter(
     private val variantsRepository: VariantsRepository? = variantsRepository
 
     @Suppress("CyclomaticComplexMethod")
-    private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val jsonParser = AppJson
 
     /**
      * Parses and imports an Omnix-formatted CSV string into the database.

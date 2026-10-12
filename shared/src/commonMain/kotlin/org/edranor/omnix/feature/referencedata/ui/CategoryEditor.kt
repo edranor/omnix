@@ -82,7 +82,7 @@ import org.edranor.omnix.ui.components.DesktopInspectorHeader
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.jetbrains.compose.resources.stringResource
 
-private val categoryJson = Json { ignoreUnknownKeys = true }
+private val categoryJson = org.edranor.omnix.core.serialization.AppJson
 
 private fun parseSchemaFieldCount(schemaDef: String?): Int {
     if (schemaDef.isNullOrBlank() || schemaDef == "[]") return 0

@@ -490,11 +490,10 @@ class InventoryListViewModel(
                 )
             }
         val bundle = org.edranor.omnix.exporter.SavedDatasetsExportBundle(datasets = exportModels)
-        return kotlinx.serialization.json.Json {
-            prettyPrint = true
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-        }.encodeToString(org.edranor.omnix.exporter.SavedDatasetsExportBundle.serializer(), bundle)
+        return org.edranor.omnix.core.serialization.AppPrettyJson.encodeToString(
+            org.edranor.omnix.exporter.SavedDatasetsExportBundle.serializer(),
+            bundle,
+        )
     }
 
     /**
@@ -503,7 +502,7 @@ class InventoryListViewModel(
      */
     suspend fun importDatasetsJson(jsonContent: String): Int {
         val clean = jsonContent.replace("\uFEFF", "")
-        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val json = org.edranor.omnix.core.serialization.AppJson
         val datasetsToImport =
             try {
                 val bundle = json.decodeFromString<org.edranor.omnix.exporter.SavedDatasetsExportBundle>(clean)

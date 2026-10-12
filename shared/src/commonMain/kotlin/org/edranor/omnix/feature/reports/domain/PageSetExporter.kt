@@ -19,7 +19,7 @@ package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.serialization.AppPrettyJson
 import org.edranor.omnix.core.utils.getFormattedTimestamp
 import org.edranor.omnix.exporter.JsonExporter
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -39,12 +39,7 @@ class PageSetExporter(
     private val jsonExporter: JsonExporter,
     private val savedDatasetsRepository: SavedDatasetsRepository? = null,
 ) {
-    private val json =
-        Json {
-            prettyPrint = true
-            encodeDefaults = true
-            ignoreUnknownKeys = true
-        }
+    private val json = AppPrettyJson
 
     /**
      * Inspects a page set and calculates high-level statistics for export dialog confirmation.

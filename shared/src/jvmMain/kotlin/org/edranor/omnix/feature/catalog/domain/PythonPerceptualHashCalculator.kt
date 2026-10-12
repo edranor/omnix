@@ -18,8 +18,8 @@
 package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.serialization.AppJson
 import java.io.File
 import java.util.Base64
 import java.util.concurrent.CompletableFuture
@@ -63,7 +63,7 @@ class PythonPerceptualHashCalculator(
     private val fallbackCalculator: PerceptualHashCalculator = JvmPerceptualHashCalculator(),
     private val executionTimeoutMs: Long = 6000L,
 ) : PerceptualHashCalculator {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson
 
     override fun extractFeatures(imageBytes: ByteArray): PerceptualFeatures? {
         if (imageBytes.isEmpty()) return null

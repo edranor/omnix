@@ -19,8 +19,8 @@ package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.Res
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.core.utils.camelToSnakeCase
 import org.edranor.omnix.core.utils.snakeToCamelCase
 
@@ -58,7 +58,7 @@ data class ReportFieldDefinition(
         get() = external_name ?: name.takeIf { it.isNotBlank() }?.camelToSnakeCase() ?: internal_name?.camelToSnakeCase() ?: ""
 
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json = AppJson
 
         /**
          * Reads the raw JSON content of the canonical item attributes resource.

@@ -19,9 +19,9 @@ package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.Res
 import org.edranor.omnix.core.events.OmnixEvent
+import org.edranor.omnix.core.serialization.AppJson
 
 /**
  * Functional category and purpose of a report definition.
@@ -168,7 +168,7 @@ data class TriggerEventDefinition(
  * Registry providing data-driven report trigger event definitions loaded dynamically from composeResources.
  */
 object ReportTriggerRegistry {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson
     private var cachedDefinitions: List<TriggerEventDefinition>? = null
 
     /**

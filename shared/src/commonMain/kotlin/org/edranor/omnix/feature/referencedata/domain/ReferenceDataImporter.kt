@@ -17,7 +17,7 @@
 
 package org.edranor.omnix.feature.referencedata.domain
 
-import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
@@ -51,7 +51,7 @@ class ReferenceDataImporter(
     private val countryGroupRepository: CountryGroupRepository? = null,
 ) {
     private val overridesManager = ReferenceDataOverridesManager(settingsRepository)
-    private val jsonParser = Json { ignoreUnknownKeys = true }
+    private val jsonParser = AppJson
 
     /**
      * Seeds starter locations into the database from reference data files or defaults.

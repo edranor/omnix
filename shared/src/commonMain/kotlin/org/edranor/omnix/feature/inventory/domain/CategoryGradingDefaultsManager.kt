@@ -3,7 +3,7 @@
 package org.edranor.omnix.feature.inventory.domain
 
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 
 /**
@@ -62,7 +62,7 @@ class CategoryGradingDefaultsManager(
             )
     }
 
-    private val jsonParser = Json { ignoreUnknownKeys = true }
+    private val jsonParser = AppJson
 
     /**
      * Retrieves the current grading defaults configuration from database settings, or returns the built-in fallback.
@@ -95,7 +95,7 @@ class CategoryGradingDefaultsManager(
      * @param config The updated configuration to save.
      */
     fun saveConfig(config: CategoryGradingDefaultsConfig) {
-        val jsonString = Json.encodeToString(config)
+        val jsonString = AppJson.encodeToString(config)
         databaseSettingsRepository?.upsertSetting(SETTING_GRADING_DEFAULTS, jsonString)
     }
 
@@ -143,7 +143,7 @@ class CategoryGradingDefaultsManager(
         return if (schema.isEmpty()) {
             "[]"
         } else {
-            Json.encodeToString(schema)
+            AppJson.encodeToString(schema)
         }
     }
 }

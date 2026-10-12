@@ -18,7 +18,7 @@
 package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.flow.first
-import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.exporter.OmnixExportData
 import org.edranor.omnix.exporter.OmnixExportItem
@@ -45,10 +45,7 @@ class PageSetImporter(
     private val appEventBus: org.edranor.omnix.core.eventbus.AppEventBus =
         org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
 ) {
-    private val json =
-        Json {
-            ignoreUnknownKeys = true
-        }
+    private val json = AppJson
 
     /**
      * Parses and validates raw JSON text into a [PageSetExportBundle].

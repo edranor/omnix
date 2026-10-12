@@ -220,7 +220,7 @@ class InventoryAllocationViewModel(
     private val imageRepository: ImageRepository? = imageRepository
     private val itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = itemNotesRepository
 
-    private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val jsonParser = org.edranor.omnix.core.serialization.AppJson
 
     private val _state = MutableStateFlow(InventoryAllocationViewState())
 

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.serialization.AppPrettyJson
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 
@@ -147,12 +148,7 @@ class SavedDatasetsViewModel(
         }
     }
 
-    private val json =
-        kotlinx.serialization.json.Json {
-            prettyPrint = true
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-        }
+    private val json = AppPrettyJson
 
     /**
      * Serializes saved datasets (optionally filtered by [datasetIds]) into a JSON bundle string.
