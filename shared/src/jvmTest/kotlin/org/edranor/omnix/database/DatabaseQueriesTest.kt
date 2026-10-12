@@ -33,6 +33,7 @@ class DatabaseQueriesTest {
     private lateinit var driver: JdbcSqliteDriver
     private lateinit var database: OmnixDatabase
     private lateinit var queries: CollectiblesQueries
+    private lateinit var itemNotesQueries: ItemNotesQueries
 
     @Before
     fun setup() {
@@ -40,6 +41,7 @@ class DatabaseQueriesTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
         queries = database.collectiblesQueries
+        itemNotesQueries = database.itemNotesQueries
     }
 
     @After
@@ -1540,7 +1542,7 @@ class DatabaseQueriesTest {
         )
 
         // Insert first note (older)
-        queries.insertReferenceItemNote(
+        itemNotesQueries.insertReferenceItemNote(
             id = "note_1",
             reference_item_id = "ref_note_1",
             note_date = "2024-01-15",
@@ -1551,7 +1553,7 @@ class DatabaseQueriesTest {
         )
 
         // Insert second note (newer)
-        queries.insertReferenceItemNote(
+        itemNotesQueries.insertReferenceItemNote(
             id = "note_2",
             reference_item_id = "ref_note_1",
             note_date = "2024-06-20",
@@ -1561,7 +1563,7 @@ class DatabaseQueriesTest {
             created_at = "2024-06-20 10:00:00",
         )
 
-        val notes = queries.getNotesForReferenceItem("ref_note_1").executeAsList()
+        val notes = itemNotesQueries.getNotesForReferenceItem("ref_note_1").executeAsList()
         assertEquals(2, notes.size)
         // Reverse-chronological order: note_2 first, then note_1
         assertEquals("note_2", notes[0].id)
@@ -1574,22 +1576,22 @@ class DatabaseQueriesTest {
         assertEquals("First Note", notes[1].title)
 
         // Update note_1
-        queries.updateReferenceItemNote(
+        itemNotesQueries.updateReferenceItemNote(
             note_date = "2024-01-16",
             note_date_num = 20240116L,
             title = "Updated First Note",
             content = "Updated research findings",
             id = "note_1",
         )
-        val updatedNotes = queries.getNotesForReferenceItem("ref_note_1").executeAsList()
+        val updatedNotes = itemNotesQueries.getNotesForReferenceItem("ref_note_1").executeAsList()
         val updatedNote1 = updatedNotes.first { it.id == "note_1" }
         assertEquals("Updated First Note", updatedNote1.title)
         assertEquals("Updated research findings", updatedNote1.content)
         assertEquals(20240116L, updatedNote1.note_date_num)
 
         // Delete note_2
-        queries.deleteReferenceItemNote("note_2")
-        val remainingNotes = queries.getNotesForReferenceItem("ref_note_1").executeAsList()
+        itemNotesQueries.deleteReferenceItemNote("note_2")
+        val remainingNotes = itemNotesQueries.getNotesForReferenceItem("ref_note_1").executeAsList()
         assertEquals(1, remainingNotes.size)
         assertEquals("note_1", remainingNotes[0].id)
     }
@@ -1614,7 +1616,7 @@ class DatabaseQueriesTest {
             denomination_id = null,
             details = "{}",
         )
-        queries.insertReferenceItemNote(
+        itemNotesQueries.insertReferenceItemNote(
             id = "note_cascade_1",
             reference_item_id = "ref_cascade",
             note_date = "2024-03-01",
@@ -1623,11 +1625,11 @@ class DatabaseQueriesTest {
             content = "This note should be deleted when ref_cascade is deleted",
             created_at = null,
         )
-        assertEquals(1, queries.getNotesForReferenceItem("ref_cascade").executeAsList().size)
+        assertEquals(1, itemNotesQueries.getNotesForReferenceItem("ref_cascade").executeAsList().size)
 
         // Delete the parent reference item
         queries.deleteReferenceItem("ref_cascade")
-        assertEquals(0, queries.getNotesForReferenceItem("ref_cascade").executeAsList().size)
+        assertEquals(0, itemNotesQueries.getNotesForReferenceItem("ref_cascade").executeAsList().size)
     }
 
     @Test
@@ -1665,7 +1667,7 @@ class DatabaseQueriesTest {
             custom_attributes = "{}",
         )
 
-        queries.insertInventoryItemNote(
+        itemNotesQueries.insertInventoryItemNote(
             id = "inv_note_1",
             inventory_item_id = "inv_specimen_1",
             note_date = "2024-02-10",
@@ -1674,7 +1676,7 @@ class DatabaseQueriesTest {
             content = "BPA certificate checked",
             created_at = null,
         )
-        queries.insertInventoryItemNote(
+        itemNotesQueries.insertInventoryItemNote(
             id = "inv_note_2",
             inventory_item_id = "inv_specimen_1",
             note_date = "2024-05-15",
@@ -1684,7 +1686,7 @@ class DatabaseQueriesTest {
             created_at = null,
         )
 
-        val invNotes = queries.getNotesForInventoryItem("inv_specimen_1").executeAsList()
+        val invNotes = itemNotesQueries.getNotesForInventoryItem("inv_specimen_1").executeAsList()
         assertEquals(2, invNotes.size)
         // Reverse-chronological order: inv_note_2 first
         assertEquals("inv_note_2", invNotes[0].id)
@@ -1692,6 +1694,6 @@ class DatabaseQueriesTest {
 
         // Delete parent inventory item
         queries.deleteInventoryItem("inv_specimen_1")
-        assertEquals(0, queries.getNotesForInventoryItem("inv_specimen_1").executeAsList().size)
+        assertEquals(0, itemNotesQueries.getNotesForInventoryItem("inv_specimen_1").executeAsList().size)
     }
 }

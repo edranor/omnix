@@ -35,7 +35,7 @@ class TagRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : TagRepository {
-    private val queries = database.collectiblesQueries
+    private val queries = database.tagsQueries
 
     override fun getAllTags(categoryId: String?): Flow<List<String>> {
         return queries.getAllTagsRaw(categoryId = categoryId)

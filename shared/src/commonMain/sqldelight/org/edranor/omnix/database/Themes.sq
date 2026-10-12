@@ -1,0 +1,104 @@
+-- Copyright (C) 2026 Robert Scott
+--
+-- This program is free software: you can redistribute it and/or modify
+-- it under the terms of the GNU General Public License as published by
+-- the Free Software Foundation, either version 3 of the License, or
+-- (at your option) any later version.
+--
+-- This program is distributed in the hope that it will be useful,
+-- but WITHOUT ANY WARRANTY; without even the implied warranty of
+-- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-- GNU General Public License for more details.
+--
+-- You should have received a copy of the GNU General Public License
+-- along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+-- ==============================================================================
+-- THEMES & THEMATIC INVENTORY QUERIES
+-- ==============================================================================
+
+getAllThemes:
+SELECT * FROM theme ORDER BY name COLLATE NOCASE ASC;
+
+getThemeById:
+SELECT * FROM theme WHERE id = :id;
+
+insertTheme:
+INSERT OR REPLACE INTO theme (id, name, parent_theme_id, description, created_at)
+VALUES (:id, :name, :parent_theme_id, :description, COALESCE(:created_at, CURRENT_TIMESTAMP));
+
+updateTheme:
+UPDATE theme SET name = :name, parent_theme_id = :parent_theme_id, description = :description WHERE id = :id;
+
+deleteTheme:
+DELETE FROM theme WHERE id = :id;
+
+getThemesForReferenceItem:
+SELECT t.*
+FROM theme t
+JOIN reference_item_theme rit ON t.id = rit.theme_id
+WHERE rit.reference_item_id = :referenceItemId
+ORDER BY t.name COLLATE NOCASE ASC;
+
+insertReferenceItemTheme:
+INSERT OR IGNORE INTO reference_item_theme (reference_item_id, theme_id)
+VALUES (:reference_item_id, :theme_id);
+
+deleteReferenceItemTheme:
+DELETE FROM reference_item_theme
+WHERE reference_item_id = :referenceItemId AND theme_id = :themeId;
+
+deleteThemesForReferenceItem:
+DELETE FROM reference_item_theme
+WHERE reference_item_id = :referenceItemId;
+
+deleteReferenceItemThemesByThemeId:
+DELETE FROM reference_item_theme
+WHERE theme_id = :themeId;
+
+getReferenceItemIdsForTheme:
+SELECT DISTINCT reference_item_id
+FROM reference_item_theme
+WHERE theme_id IN :themeIds;
+
+getReferenceItemsForTheme:
+SELECT DISTINCT riv.*
+FROM reference_item_view riv
+JOIN reference_item_theme rit ON riv.id = rit.reference_item_id
+WHERE rit.theme_id IN :themeIds
+ORDER BY riv.issue_year ASC, riv.title ASC;
+
+getInventoryCountsByTheme:
+SELECT 
+    t.id AS theme_id,
+    COUNT(DISTINCT rit.reference_item_id) AS total_catalog_items,
+    COUNT(DISTINCT CASE WHEN ii.status = 'OWNED' THEN rit.reference_item_id END) AS owned_distinct_items,
+    COUNT(CASE WHEN ii.status = 'OWNED' THEN ii.id END) AS owned_copy_count,
+    COUNT(CASE WHEN ii.status = 'WANTED' THEN ii.id END) AS wanted_copy_count,
+    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN iif.current_value END), 0.0) AS total_owned_value,
+    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN iif.purchase_price END), 0.0) AS total_cost
+FROM theme t
+LEFT JOIN reference_item_theme rit ON t.id = rit.theme_id
+LEFT JOIN inventory_item ii ON rit.reference_item_id = ii.reference_item_id
+LEFT JOIN inventory_item_financial iif ON ii.id = iif.inventory_item_id
+GROUP BY t.id;
+
+getInventoryItemsForTheme:
+SELECT DISTINCT iv.*
+FROM inventory_item_view iv
+JOIN reference_item_theme rit ON iv.reference_item_id = rit.reference_item_id
+WHERE rit.theme_id IN :themeIds
+  AND (:status IS NULL OR iv.status = :status)
+ORDER BY iv.created_at DESC;
+
+getMissingReferenceItemsForTheme:
+SELECT DISTINCT riv.*
+FROM reference_item_view riv
+JOIN reference_item_theme rit ON riv.id = rit.reference_item_id
+WHERE rit.theme_id IN :themeIds
+  AND NOT EXISTS (
+      SELECT 1 FROM inventory_item ii 
+      WHERE ii.reference_item_id = riv.id 
+        AND ii.status = 'OWNED'
+  )
+ORDER BY riv.issue_year ASC, riv.title ASC;

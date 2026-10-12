@@ -37,7 +37,7 @@ class ItemNotesRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ItemNotesRepository {
-    private val queries = database.collectiblesQueries
+    private val queries = database.itemNotesQueries
 
     override fun getNotesForReferenceItem(referenceItemId: String): Flow<List<ItemNoteModel>> =
         queries.getNotesForReferenceItem(referenceItemId)

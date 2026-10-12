@@ -41,7 +41,7 @@ class ThemeRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ThemeRepository {
-    private val queries = database.collectiblesQueries
+    private val queries = database.themesQueries
 
     override fun getAllThemesFlow(): Flow<List<ThemeModel>> =
         queries.getAllThemes()

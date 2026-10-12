@@ -1,0 +1,56 @@
+-- Copyright (C) 2026 Robert Scott
+--
+-- This program is free software: you can redistribute it and/or modify
+-- it under the terms of the GNU General Public License as published by
+-- the Free Software Foundation, either version 3 of the License, or
+-- (at your option) any later version.
+--
+-- This program is distributed in the hope that it will be useful,
+-- but WITHOUT ANY WARRANTY; without even the implied warranty of
+-- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-- GNU General Public License for more details.
+--
+-- You should have received a copy of the GNU General Public License
+-- along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+-- ==============================================================================
+-- ITEM NOTES QUERIES
+-- ==============================================================================
+
+getNotesForReferenceItem:
+SELECT *
+FROM reference_item_note
+WHERE reference_item_id = :referenceItemId
+ORDER BY note_date_num DESC, created_at DESC;
+
+insertReferenceItemNote:
+INSERT OR REPLACE INTO reference_item_note (id, reference_item_id, note_date, note_date_num, title, content, created_at, updated_at)
+VALUES (:id, :reference_item_id, :note_date, :note_date_num, :title, :content, COALESCE(:created_at, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP);
+
+updateReferenceItemNote:
+UPDATE reference_item_note
+SET note_date = ?, note_date_num = ?, title = ?, content = ?, updated_at = CURRENT_TIMESTAMP
+WHERE id = ?;
+
+deleteReferenceItemNote:
+DELETE FROM reference_item_note
+WHERE id = ?;
+
+getNotesForInventoryItem:
+SELECT *
+FROM inventory_item_note
+WHERE inventory_item_id = :inventoryItemId
+ORDER BY note_date_num DESC, created_at DESC;
+
+insertInventoryItemNote:
+INSERT OR REPLACE INTO inventory_item_note (id, inventory_item_id, note_date, note_date_num, title, content, created_at, updated_at)
+VALUES (:id, :inventory_item_id, :note_date, :note_date_num, :title, :content, COALESCE(:created_at, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP);
+
+updateInventoryItemNote:
+UPDATE inventory_item_note
+SET note_date = ?, note_date_num = ?, title = ?, content = ?, updated_at = CURRENT_TIMESTAMP
+WHERE id = ?;
+
+deleteInventoryItemNote:
+DELETE FROM inventory_item_note
+WHERE id = ?;

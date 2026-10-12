@@ -214,7 +214,15 @@ class DatabaseIntegrityConstraintsTest {
         // Insert dependent metadata
         q.insertPublisherCode("ref_master", "pub_sg", "SG 1", "SG", 1.0, null)
         q.insertReferenceItemVariant("ref_master", "MAJOR", null, "SRC_1")
-        q.insertReferenceItemNote("note_1", "ref_master", "2024-01-01", 20240101L, "Plate 1a", "Very fine impression", null)
+        database.itemNotesQueries.insertReferenceItemNote(
+            "note_1",
+            "ref_master",
+            "2024-01-01",
+            20240101L,
+            "Plate 1a",
+            "Very fine impression",
+            null,
+        )
 
         // Insert an inventory item linked to this reference item
         driver.execute(
