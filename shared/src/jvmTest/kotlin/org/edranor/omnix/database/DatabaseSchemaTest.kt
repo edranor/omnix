@@ -100,6 +100,8 @@ class DatabaseSchemaTest {
                 "condition_grade",
                 "location",
                 "catalog_section",
+                "theme",
+                "reference_item_theme",
             )
         assertTrue(tables.containsAll(expectedTables), "Missing expected tables: ${expectedTables - tables}")
 
