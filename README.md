@@ -192,7 +192,30 @@ Omnix uses Compose Multiplatform to produce fully self-contained native desktop 
   # Or for release builds:
   ./gradlew :desktopApp:packageReleaseDistributionForCurrentOS
   ```
-  *Output:* `desktopApp/build/compose/binaries/main/deb/` (or `dmg/`, `msi/`).
+  *Output:* `desktopApp/build/compose/binaries/main/deb/` (or `rpm/`, `dmg/`, `msi/`).
+
+  > [!TIP]
+  > **Building DEB only on Ubuntu / Debian (Skipping RPM)**:
+  > By default, `packageDistributionForCurrentOS` on Linux attempts to build both `.deb` and `.rpm`. If you only have Debian tools (`fakeroot`/`dpkg`) installed and not `rpm-build`, you can either:
+  > 1. Run the dedicated DEB task directly:
+  >    ```bash
+  >    ./gradlew :desktopApp:packageDeb          # Debug
+  >    ./gradlew :desktopApp:packageReleaseDeb   # Release
+  >    ```
+  > 2. Or exclude the RPM task when using `packageDistributionForCurrentOS`:
+  >    ```bash
+  >    ./gradlew :desktopApp:packageDistributionForCurrentOS -x :desktopApp:packageRpm
+  >    # Or for release builds:
+  >    ./gradlew :desktopApp:packageReleaseDistributionForCurrentOS -x :desktopApp:packageReleaseRpm
+  >    ```
+
+- **Format-Specific Installer Tasks**:
+  - Linux DEB: `./gradlew :desktopApp:packageDeb` (or `:desktopApp:packageReleaseDeb`)
+  - Linux RPM: `./gradlew :desktopApp:packageRpm` (or `:desktopApp:packageReleaseRpm`)
+  - macOS DMG: `./gradlew :desktopApp:packageDmg` (or `:desktopApp:packageReleaseDmg`)
+  - macOS PKG: `./gradlew :desktopApp:packagePkg` (or `:desktopApp:packageReleasePkg`)
+  - Windows MSI: `./gradlew :desktopApp:packageMsi` (or `:desktopApp:packageReleaseMsi`)
+  - Windows EXE: `./gradlew :desktopApp:packageExe` (or `:desktopApp:packageReleaseExe`)
 
 - **Single Executable Fat JAR**:
   ```bash

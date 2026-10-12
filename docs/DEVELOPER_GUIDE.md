@@ -1116,6 +1116,8 @@ Omnix provides targeted Gradle tasks for creating distribution packages:
 | **Current OS** | Unpacked Directory | `./gradlew :desktopApp:createDistributable` | `desktopApp/build/compose/binaries/main/app/` |
 | **All Platforms**| Fat JAR | `./gradlew :desktopApp:packageUberJarForCurrentOS` | `desktopApp/build/compose/jars/` |
 
-
-
-
+> [!TIP]
+> **Building DEB only on Ubuntu / Debian (Skipping RPM)**:
+> When running `packageDistributionForCurrentOS` on Linux, Gradle evaluates all formats declared for Linux (`.deb` and `.rpm`). If `rpm-build` is not installed on Ubuntu, you can build solely for Debian/Ubuntu using either:
+> 1. The dedicated task: `./gradlew :desktopApp:packageDeb` (or `./gradlew :desktopApp:packageReleaseDeb`)
+> 2. Or excluding RPM: `./gradlew :desktopApp:packageDistributionForCurrentOS -x :desktopApp:packageRpm`
