@@ -25,7 +25,7 @@ class AppInfoTest {
     @Test
     fun testAppInfoConstants() {
         assertEquals("Omnix", AppInfo.APP_NAME)
-        assertEquals("0.9.0", AppInfo.APP_VERSION)
+        assertEquals("0.9.0-beta.1", AppInfo.APP_VERSION)
         assertTrue(AppInfo.SCHEMA_VERSION >= 1L)
     }
 }
