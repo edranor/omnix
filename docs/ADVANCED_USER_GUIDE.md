@@ -1025,6 +1025,11 @@ Configure default filesystem directories for all data and configuration operatio
 #### 3. AlbumEasy Settings
 Configure the integration with the external AlbumEasy typesetting engine:
 - **AlbumEasy Executable Path**: Path to the local `albumeasy` or `AlbumEasy.exe` binary.
+  > [!NOTE]
+  > On Linux systems, the AlbumEasy binary requires the XCB Xinerama library to run its Qt platform plugin. Ensure it is installed on your host/container:
+  > - **Ubuntu / Debian** (including Ubuntu 24.04+): `sudo apt install libxcb-xinerama0`
+  > - **Fedora / RHEL**: `sudo dnf install libXinerama`
+  > - **openSUSE**: `sudo zypper install libxcb-xinerama0`
 - **Default PDF Output Directory**: Directory where compiled PDF album pages are saved (defaults to `Documents/Omnix/Data/Generated`).
 - **Templates Directory**: Convenient location view for your AlbumEasy Jinja template files (defaults to `Documents/Omnix/Config/Templates`). Templates such as `default.jinja` are stored directly on disk here.
 - **PDF Viewer Command**: Custom command or application path used to preview generated PDF files automatically.

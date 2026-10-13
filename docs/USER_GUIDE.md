@@ -396,6 +396,11 @@ When creating or editing a page set, you can tailor its scoping mode:
 
 > [!TIP]
 > Make sure AlbumEasy is installed on your computer. You can configure the path to the AlbumEasy program in **Settings > AlbumEasy**.
+>
+> **Linux Dependency Note**: The AlbumEasy binary requires the XCB Xinerama library to run its Qt platform plugin. If not already present on your system, install it via your package manager:
+> - **Ubuntu / Debian** (including Ubuntu 24.04+): `sudo apt install libxcb-xinerama0`
+> - **Fedora / RHEL**: `sudo dnf install libXinerama`
+> - **openSUSE**: `sudo zypper install libxcb-xinerama0`
 
 ---
 
