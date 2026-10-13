@@ -122,6 +122,12 @@ Omnix runs natively via Kotlin/Native on Apple Silicon, taking full advantage of
 
 ## Building & Packaging
 
+> [!IMPORTANT]
+> **End-User vs. Developer Requirements**:
+> The JDK, build tools, and development libraries listed below are **only required if you are compiling or packaging Omnix from source**.
+>
+> If you are an end-user installing **pre-built release packages** (`.deb`, `.rpm`, `.dmg`, `.msi`), **no Java runtime (JRE/JDK) or build tools are required on the host system**. Omnix installers are completely self-contained and bundle their own dedicated, stripped-down Java runtime via `jlink`.
+
 ### Prerequisites by Platform
 
 Before compiling or packaging Omnix from source, ensure your environment has JDK 21 and the required system packaging and graphics libraries installed:
@@ -137,9 +143,18 @@ sudo apt-get update && sudo apt-get install -y \
 *Note: `fakeroot` is required by `jpackage` to generate `.deb` packages.*
 
 #### Fedora / RHEL / Rocky Linux
+
+> [!NOTE]
+> **Check Available Java Versions**: Fedora releases frequently advance their default OpenJDK packages. For example, Fedora 44+ provides `java-25-openjdk-devel`, while earlier releases and RHEL 9 package `java-21-openjdk-devel`. Check which versions are available in your repositories before installing:
+> ```bash
+> dnf list 'java-*-openjdk-devel'
+> ```
+> *Always install the `-devel` package to ensure `jpackage` is included.*
+
 ```bash
+# Substitute java-25-openjdk-devel or java-21-openjdk-devel according to your release:
 sudo dnf install -y \
-    java-21-openjdk-devel \
+    java-25-openjdk-devel \
     rpm-build \
     mesa-libGL-devel libXcursor-devel libXi-devel libXrandr-devel libXinerama-devel \
     libXext-devel libXrender-devel fontconfig alsa-lib-devel

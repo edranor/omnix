@@ -1027,17 +1027,21 @@ sudo apt-get update && sudo apt-get install -y \
 
 ### Fedora / RHEL / CentOS / Rocky Linux
 
+> [!NOTE]
+> **Check Available Java Versions**: OpenJDK package names change across Fedora releases. For example, Fedora 44+ provides `java-25-openjdk-devel`, whereas earlier Fedora versions and RHEL package `java-21-openjdk-devel`. Verify available versions using `dnf list 'java-*-openjdk-devel'`. Always use the `-devel` variant so `jpackage` is included.
+
 #### 1. Quick One-Liner Installation
 ```bash
+# Substitute java-25-openjdk-devel or java-21-openjdk-devel according to your release:
 sudo dnf install -y \
-    java-21-openjdk-devel \
+    java-25-openjdk-devel \
     rpm-build \
     mesa-libGL-devel libXcursor-devel libXi-devel libXrandr-devel libXinerama-devel \
     libXext-devel libXrender-devel fontconfig alsa-lib-devel
 ```
 
 #### 2. Component Breakdown
-* **JDK**: `java-21-openjdk-devel` provides OpenJDK 21 and development headers.
+* **JDK**: `java-25-openjdk-devel` (or `java-21-openjdk-devel`) provides OpenJDK and development headers including `jpackage` and `jlink`.
 * **Packaging Utilities**:
   * `rpm-build`: **Mandatory**. `jpackage` invokes `rpmbuild` under the hood to generate `.rpm` installers. If absent, packaging fails with `Cannot run program "rpmbuild"`.
 * **Graphics & Runtimes**:
