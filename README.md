@@ -230,7 +230,6 @@ Omnix uses Compose Multiplatform to produce fully self-contained native desktop 
   - macOS DMG: `./gradlew :desktopApp:packageDmg` (or `:desktopApp:packageReleaseDmg`)
   - macOS PKG: `./gradlew :desktopApp:packagePkg` (or `:desktopApp:packageReleasePkg`)
   - Windows MSI: `./gradlew :desktopApp:packageMsi` (or `:desktopApp:packageReleaseMsi`)
-  - Windows EXE: `./gradlew :desktopApp:packageExe` (or `:desktopApp:packageReleaseExe`)
 
 - **Single Executable Fat JAR**:
   ```bash

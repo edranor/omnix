@@ -1141,7 +1141,6 @@ Omnix provides targeted Gradle tasks for creating distribution packages:
 | **macOS** | `.pkg` | `./gradlew :desktopApp:packagePkg` | `desktopApp/build/compose/binaries/main/pkg/` |
 | **macOS** | `.dmg` (0.x beta) | `./gradlew :desktopApp:packageMacBeta` | `desktopApp/build/compose/binaries/main/dmg-beta/` |
 | **Windows** | `.msi` | `./gradlew :desktopApp:packageMsi` | `desktopApp/build/compose/binaries/main/msi/` |
-| **Windows** | `.exe` | `./gradlew :desktopApp:packageExe` | `desktopApp/build/compose/binaries/main/exe/` |
 | **Current OS** | Native Package | `./gradlew :desktopApp:packageDistributionForCurrentOS` | `desktopApp/build/compose/binaries/main/<format>/` |
 | **Current OS** | Unpacked Directory | `./gradlew :desktopApp:createDistributable` | `desktopApp/build/compose/binaries/main/app/` |
 | **All Platforms**| Fat JAR | `./gradlew :desktopApp:packageUberJarForCurrentOS` | `desktopApp/build/compose/jars/` |
