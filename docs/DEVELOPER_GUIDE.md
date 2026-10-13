@@ -1083,7 +1083,8 @@ Omnix compiles for macOS on both Apple Silicon (ARM64) and Intel (x86_64).
 * The `packageMacBeta` task builds the `.app` via `createDistributable`, then:
   1. Rewrites `Info.plist` with `PlistBuddy` — `CFBundleShortVersionString` = `macBetaVersion` (e.g. `0.9.0`), `CFBundleVersion` = `macBetaLabel` (e.g. `0.9.0-beta.1`).
   2. Re-signs the bundle ad-hoc (`codesign --sign -`), since the plist edit invalidates the signature.
-  3. Builds the DMG with `hdiutil` as `Omnix-<macBetaLabel>.dmg`.
+  3. Stages the `.app` bundle alongside an `/Applications` symlink for standard drag-to-install UX.
+  4. Builds the DMG with `hdiutil` as `Omnix-<macBetaLabel>.dmg`.
 
 ```bash
 ./gradlew :desktopApp:packageMacBeta

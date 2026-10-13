@@ -84,6 +84,7 @@ tasks.register("packageMacBeta") {
     val macBetaLabel = "0.9.0-beta.1" // CFBundleVersion + DMG file name
     val macAppName = "org.edranor.omnix" // must match nativeDistributions.packageName
     val appDir = layout.buildDirectory.dir("compose/binaries/main/app")
+    val stagingDir = layout.buildDirectory.dir("compose/binaries/main/dmg-beta-staging")
     val outDir = layout.buildDirectory.dir("compose/binaries/main/dmg-beta")
 
     doLast {
@@ -102,15 +103,23 @@ tasks.register("packageMacBeta") {
         // Plist change invalidates the signature; re-sign ad-hoc (no Developer ID).
         run("codesign", "--force", "--deep", "--sign", "-", app.absolutePath)
 
+        val staging = stagingDir.get().asFile
+        staging.deleteRecursively()
+        staging.mkdirs()
+        val stagedApp = File(staging, "$macAppName.app")
+        run("ditto", app.absolutePath, stagedApp.absolutePath)
+        run("ln", "-s", "/Applications", File(staging, "Applications").absolutePath)
+
         val out = outDir.get().asFile.apply { mkdirs() }
         val dmg = File(out, "Omnix-$macBetaLabel.dmg").apply { delete() }
         run(
             "hdiutil", "create",
             "-volname", "Omnix $macBetaLabel",
-            "-srcfolder", app.absolutePath,
+            "-srcfolder", staging.absolutePath,
             "-ov", "-format", "UDZO",
             dmg.absolutePath,
         )
+        staging.deleteRecursively()
         println("macOS beta DMG: ${dmg.absolutePath}")
     }
 }
