@@ -47,7 +47,9 @@ compose.desktop {
             )
 
             macOS {
-                packageVersion = "0.9.0"
+                // Placeholder only: jpackage rejects MAJOR = 0 on macOS.
+                // Use `./gradlew :desktopApp:packageMacBeta` to produce a DMG with the real version.
+                packageVersion = "1.0.0"
                 iconFile.set(project.file("src/main/resources/icons/icon.icns"))
             }
             linux {
@@ -65,5 +67,50 @@ compose.desktop {
                 menu = true
             }
         }
+    }
+}
+
+// ---- macOS beta packaging -------------------------------------------------
+// Builds the .app via createDistributable (with the placeholder version), then
+// rewrites the version in Info.plist, ad-hoc re-signs, and creates the DMG.
+tasks.register("packageMacBeta") {
+    group = "compose desktop"
+    description = "Builds a macOS DMG carrying the 0.x beta version (ad-hoc signed)."
+    dependsOn("createDistributable")
+    onlyIf { System.getProperty("os.name").startsWith("Mac") }
+
+    // Locals (not script-level vals) so the task is configuration-cache safe.
+    val macBetaVersion = "0.9.0" // CFBundleShortVersionString (shown in Finder/About)
+    val macBetaLabel = "0.9.0-beta.1" // CFBundleVersion + DMG file name
+    val macAppName = "org.edranor.omnix" // must match nativeDistributions.packageName
+    val appDir = layout.buildDirectory.dir("compose/binaries/main/app")
+    val outDir = layout.buildDirectory.dir("compose/binaries/main/dmg-beta")
+
+    doLast {
+        fun run(vararg cmd: String) {
+            val proc = ProcessBuilder(*cmd).inheritIO().start()
+            check(proc.waitFor() == 0) { "Command failed: ${cmd.joinToString(" ")}" }
+        }
+
+        val app = appDir.get().file("$macAppName.app").asFile
+        check(app.exists()) { "App bundle not found: $app" }
+        val plist = File(app, "Contents/Info.plist").absolutePath
+
+        run("/usr/libexec/PlistBuddy", "-c", "Set :CFBundleShortVersionString $macBetaVersion", plist)
+        run("/usr/libexec/PlistBuddy", "-c", "Set :CFBundleVersion $macBetaLabel", plist)
+
+        // Plist change invalidates the signature; re-sign ad-hoc (no Developer ID).
+        run("codesign", "--force", "--deep", "--sign", "-", app.absolutePath)
+
+        val out = outDir.get().asFile.apply { mkdirs() }
+        val dmg = File(out, "Omnix-$macBetaLabel.dmg").apply { delete() }
+        run(
+            "hdiutil", "create",
+            "-volname", "Omnix $macBetaLabel",
+            "-srcfolder", app.absolutePath,
+            "-ov", "-format", "UDZO",
+            dmg.absolutePath,
+        )
+        println("macOS beta DMG: ${dmg.absolutePath}")
     }
 }

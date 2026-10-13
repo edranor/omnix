@@ -99,7 +99,8 @@ class BulkImportFileFilterTest {
         val dbFile = tempFolder.newFile("omnix.db")
         val dbUpperFile = tempFolder.newFile("test.DB")
         val sqlFile = tempFolder.newFile("omnix.sql")
-        val folder = tempFolder.newFolder("test.db")
+        // Distinct name: "test.db" would collide with "test.DB" on case-insensitive filesystems (macOS).
+        val folder = tempFolder.newFolder("folder.db")
 
         assertTrue(BulkImportFileFilter.isDatabaseFile(dbFile))
         assertTrue(BulkImportFileFilter.isDatabaseFile(dbUpperFile))
@@ -167,12 +168,9 @@ class BulkImportFileFilterTest {
 
     @Test
     fun testResolveAvailableDataFilesCaseInsensitiveWithTieBreak() {
-        val folder = tempFolder.newFolder("transfers_case_tiebreak")
-        File(folder, "item.csv").createNewFile()
-        File(folder, "Item.csv").createNewFile()
-        File(folder, "ITEM.json").createNewFile()
-
-        val files = BulkImportFileFilter.resolveAvailableDataFiles(folder)
+        // Tested via the comparator: "item.csv" and "Item.csv" cannot coexist on
+        // case-insensitive filesystems (macOS default), so files on disk can't exercise the tie-break.
+        val files = listOf("item.csv", "ITEM.json", "Item.csv").sortedWith(BulkImportFileFilter.FILE_NAME_ORDER)
         // "Item.csv" and "item.csv" come before "ITEM.json" because 'c' < 'j'.
         // "Item.csv" precedes "item.csv" because natural ASCII tie-breaker places uppercase before lowercase.
         assertEquals(listOf("Item.csv", "item.csv", "ITEM.json"), files)

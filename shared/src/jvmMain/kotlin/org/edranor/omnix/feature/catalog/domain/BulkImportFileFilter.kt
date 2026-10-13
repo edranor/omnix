@@ -39,6 +39,12 @@ object BulkImportFileFilter {
     const val DATABASE_EXTENSION: String = "db"
 
     /**
+     * Case-insensitive filename ordering with an ordinal (uppercase-first) tie-breaker.
+     */
+    val FILE_NAME_ORDER: Comparator<String> =
+        compareBy<String, String>(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it }
+
+    /**
      * Checks if the provided file is a valid image based on its extension.
      *
      * @param file The file to inspect.
@@ -96,7 +102,7 @@ object BulkImportFileFilter {
         if (!directory.exists() || !directory.isDirectory) return emptyList()
         return directory.listFiles { file -> isSupportedDataFile(file) }
             ?.map { it.name }
-            ?.sortedWith(compareBy<String, String>(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
+            ?.sortedWith(FILE_NAME_ORDER)
             ?: emptyList()
     }
 
@@ -110,7 +116,7 @@ object BulkImportFileFilter {
         if (!directory.exists() || !directory.isDirectory) return emptyList()
         return directory.listFiles { file -> isDatabaseFile(file) }
             ?.map { it.name }
-            ?.sortedWith(compareBy<String, String>(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
+            ?.sortedWith(FILE_NAME_ORDER)
             ?: emptyList()
     }
 }

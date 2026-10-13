@@ -1076,6 +1076,31 @@ Omnix compiles for macOS on both Apple Silicon (ARM64) and Intel (x86_64).
 * `jpackage` on macOS produces `.dmg` disk images and `.pkg` installers using native system tools (`hdiutil`, `pkgbuild`, `productbuild`). No third-party packaging CLI tools are needed.
 * For external notarization and Gatekeeper compliance, configure your Apple Developer ID Certificate in Keychain and submit via `xcrun notarytool`.
 
+#### 3. Pre-1.0 (Beta) Releases — `packageMacBeta`
+`jpackage` rejects any macOS app version whose first number is `0` (*"The first number in an app-version cannot be zero or negative"*), and it disallows suffixes like `-beta.1`. macOS itself has no such restriction. To ship 0.x betas:
+
+* The `macOS { packageVersion }` in `desktopApp/build.gradle.kts` is a **placeholder** (`1.0.0`) used only to get past jpackage validation.
+* The `packageMacBeta` task builds the `.app` via `createDistributable`, then:
+  1. Rewrites `Info.plist` with `PlistBuddy` — `CFBundleShortVersionString` = `macBetaVersion` (e.g. `0.9.0`), `CFBundleVersion` = `macBetaLabel` (e.g. `0.9.0-beta.1`).
+  2. Re-signs the bundle ad-hoc (`codesign --sign -`), since the plist edit invalidates the signature.
+  3. Builds the DMG with `hdiutil` as `Omnix-<macBetaLabel>.dmg`.
+
+```bash
+./gradlew :desktopApp:packageMacBeta
+# -> desktopApp/build/compose/binaries/main/dmg-beta/Omnix-0.9.0-beta.1.dmg
+```
+
+**Releasing a new beta:** update `macBetaVersion` and `macBetaLabel` inside the `packageMacBeta` task (and keep them in sync with the Linux/Windows/Android versions).
+
+> [!WARNING]
+> While on 0.x, do **not** distribute output from `packageDmg` / `packagePkg` — those carry the `1.0.0` placeholder version.
+
+**Gatekeeper (no Developer ID):** the DMG is ad-hoc signed and not notarized, so macOS blocks the first launch. Testers can either:
+* Right-click the app → **Open** (or System Settings → Privacy & Security → **Open Anyway**), or
+* Run `xattr -dr com.apple.quarantine /Applications/org.edranor.omnix.app`.
+
+Once the project reaches 1.0, remove the placeholder override and use `packageDmg` normally.
+
 ---
 
 ### Windows
@@ -1114,6 +1139,7 @@ Omnix provides targeted Gradle tasks for creating distribution packages:
 | **Linux** | `.rpm` | `./gradlew :desktopApp:packageRpm` | `desktopApp/build/compose/binaries/main/rpm/` |
 | **macOS** | `.dmg` | `./gradlew :desktopApp:packageDmg` | `desktopApp/build/compose/binaries/main/dmg/` |
 | **macOS** | `.pkg` | `./gradlew :desktopApp:packagePkg` | `desktopApp/build/compose/binaries/main/pkg/` |
+| **macOS** | `.dmg` (0.x beta) | `./gradlew :desktopApp:packageMacBeta` | `desktopApp/build/compose/binaries/main/dmg-beta/` |
 | **Windows** | `.msi` | `./gradlew :desktopApp:packageMsi` | `desktopApp/build/compose/binaries/main/msi/` |
 | **Windows** | `.exe` | `./gradlew :desktopApp:packageExe` | `desktopApp/build/compose/binaries/main/exe/` |
 | **Current OS** | Native Package | `./gradlew :desktopApp:packageDistributionForCurrentOS` | `desktopApp/build/compose/binaries/main/<format>/` |

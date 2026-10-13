@@ -27,13 +27,13 @@ class NavigationStackTest {
     fun testInitialState() {
         val nav = NavigationStack()
         assertEquals(AppDestination.Catalog, nav.currentDestination)
-        assertEquals(listOf(AppDestination.Catalog), nav.stack)
+        assertEquals(listOf(AppDestination.Catalog), nav.stack.toList())
         assertEquals(1, nav.size)
         assertFalse(nav.canPopBack)
 
         val customNav = NavigationStack(AppDestination.Inventory())
         assertEquals(AppDestination.Inventory(), customNav.currentDestination)
-        assertEquals(listOf(AppDestination.Inventory()), customNav.stack)
+        assertEquals(listOf(AppDestination.Inventory()), customNav.stack.toList())
         assertEquals(1, customNav.size)
         assertFalse(customNav.canPopBack)
     }
@@ -45,7 +45,7 @@ class NavigationStackTest {
         assertEquals(AppDestination.Inventory(), nav.currentDestination)
         assertEquals(2, nav.size)
         assertTrue(nav.canPopBack)
-        assertEquals(listOf(AppDestination.Catalog, AppDestination.Inventory()), nav.stack)
+        assertEquals(listOf(AppDestination.Catalog, AppDestination.Inventory()), nav.stack.toList())
 
         nav.navigateTo(AppDestination.Settings)
         assertEquals(AppDestination.Settings, nav.currentDestination)
@@ -58,7 +58,7 @@ class NavigationStackTest {
         val nav = NavigationStack()
         nav.navigateTo(AppDestination.Catalog)
         assertEquals(1, nav.size)
-        assertEquals(listOf(AppDestination.Catalog), nav.stack)
+        assertEquals(listOf(AppDestination.Catalog), nav.stack.toList())
 
         nav.navigateTo(AppDestination.Settings)
         nav.navigateTo(AppDestination.Settings)
@@ -122,7 +122,7 @@ class NavigationStackTest {
         nav.resetTo(AppDestination.Inventory())
         assertEquals(AppDestination.Inventory(), nav.currentDestination)
         assertEquals(1, nav.size)
-        assertEquals(listOf(AppDestination.Inventory()), nav.stack)
+        assertEquals(listOf(AppDestination.Inventory()), nav.stack.toList())
         assertFalse(nav.canPopBack)
     }
 
@@ -135,7 +135,7 @@ class NavigationStackTest {
         nav.replaceCurrent(AppDestination.Settings)
         assertEquals(AppDestination.Settings, nav.currentDestination)
         assertEquals(2, nav.size)
-        assertEquals(listOf(AppDestination.Catalog, AppDestination.Settings), nav.stack)
+        assertEquals(listOf(AppDestination.Catalog, AppDestination.Settings), nav.stack.toList())
     }
 
     @Test
