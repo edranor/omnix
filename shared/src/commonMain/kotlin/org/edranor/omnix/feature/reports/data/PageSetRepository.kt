@@ -84,6 +84,9 @@ open class PageSetRepository(
                 item_font_size = entity.item_font_size,
                 mount_color = entity.mount_color,
                 theme_id = entity.theme_id,
+                title = entity.title,
+                title_font = entity.title_font,
+                title_font_size = entity.title_font_size,
             )
         }
     }
@@ -118,6 +121,9 @@ open class PageSetRepository(
                 item_font_size = entity.item_font_size,
                 mount_color = entity.mount_color,
                 theme_id = entity.theme_id,
+                title = entity.title,
+                title_font = entity.title_font,
+                title_font_size = entity.title_font_size,
             )
         }
     }
@@ -152,6 +158,9 @@ open class PageSetRepository(
                 item_font_size = entity.item_font_size,
                 page_width = entity.page_width,
                 page_height = entity.page_height,
+                title = entity.title,
+                title_font_family = entity.title_font_family,
+                title_font_size = entity.title_font_size,
             )
         }
     }
@@ -174,6 +183,9 @@ open class PageSetRepository(
                 item_font_size = entity.item_font_size,
                 page_width = entity.page_width,
                 page_height = entity.page_height,
+                title = entity.title,
+                title_font_family = entity.title_font_family,
+                title_font_size = entity.title_font_size,
             )
         }
     }

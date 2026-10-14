@@ -106,7 +106,8 @@ class PageSetListViewModelTest {
                 PageSetListViewModel.Action.CreatePageSet(
                     name = "A4 Page Set",
                     templateFilename = "custom.jinja",
-                    title = "My A4 Album",
+                    title = "My A4 Album Title",
+                    header = "My A4 Album Header",
                     pageWidth = 210.0,
                     pageHeight = 297.0,
                     topMargin = 15.0,
@@ -124,7 +125,8 @@ class PageSetListViewModelTest {
             assertEquals(1, pageSets.size)
             val created = pageSets[0]
             assertEquals("A4 Page Set", created.name)
-            assertEquals("My A4 Album", created.header)
+            assertEquals("My A4 Album Header", created.header)
+            assertEquals("My A4 Album Title", created.title)
             assertEquals("TB", created.headerFont)
             assertEquals(24.0, created.headerFontSize)
             assertEquals("custom.jinja", created.templateFilename)

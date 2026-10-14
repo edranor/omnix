@@ -70,6 +70,9 @@ data class PageSetExportData(
     val itemFont: String? = "HN",
     val itemFontSize: Double? = 8.0,
     val mountColor: String? = "Black",
+    val title: String? = null,
+    val titleFont: String? = "TB",
+    val titleFontSize: Double? = 20.0,
 )
 
 /**
@@ -90,6 +93,9 @@ data class PageExportData(
     val pageWidth: Double? = null,
     val pageHeight: Double? = null,
     val elements: List<PageElementExportData>,
+    val title: String? = null,
+    val titleFontFamily: String? = null,
+    val titleFontSize: Double? = null,
 )
 
 /**

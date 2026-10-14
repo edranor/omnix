@@ -29,6 +29,7 @@ class OmnixDslException(
  */
 data class DslPageSetObject(
     val name: String,
+    val title: String,
     val header: String,
     val width: Double,
     val height: Double,
@@ -41,6 +42,7 @@ data class DslPageSetObject(
     val mountBorder: Double,
     val mountColor: String,
     val headerFont: AstFontSpec,
+    val titleFont: AstFontSpec = AstFontSpec(family = "Times", sizePt = 20.0, style = FontStyleSpec.BOLD),
     val pageFont: AstFontSpec = AstFontSpec(family = "Helvetica", sizePt = 10.0),
     val itemFont: AstFontSpec = AstFontSpec(family = "Helvetica", sizePt = 8.0),
     val pages: List<DslPageObject>,
@@ -49,7 +51,8 @@ data class DslPageSetObject(
 
     fun getProperty(name: String): Any? =
         when (name) {
-            "name", "title" -> this.name
+            "name" -> this.name
+            "title" -> this.title
             "header" -> header
             "width", "page_width" -> width
             "height", "page_height" -> height
@@ -62,6 +65,7 @@ data class DslPageSetObject(
             "mount_border" -> mountBorder
             "mount_color" -> mountColor
             "header_font" -> headerFont
+            "title_font" -> titleFont
             "page_font", "font" -> pageFont
             "item_font" -> itemFont
             "pages" -> pages
@@ -76,24 +80,28 @@ data class DslPageSetObject(
 data class DslPageObject(
     val id: String,
     val name: String,
+    val title: String? = null,
     val number: Int,
     val width: Double?,
     val height: Double?,
     val horizontalSpacing: Double?,
     val verticalSpacing: Double?,
     val font: DslFontValue?,
+    val titleFont: DslFontValue? = null,
     val itemFont: DslFontValue? = null,
     val elements: List<DslElementObject>,
 ) {
     fun getProperty(prop: String): Any? =
         when (prop) {
             "id" -> id
-            "name", "title" -> name
+            "name" -> name
+            "title" -> title ?: ""
             "number", "sequence" -> number
             "width", "page_width" -> width
             "height", "page_height" -> height
             "horizontal_spacing", "col_spacing", "h_spacing" -> horizontalSpacing
             "vertical_spacing", "row_spacing", "v_spacing" -> verticalSpacing
+            "title_font" -> titleFont
             "font", "page_font" -> font
             "item_font" -> itemFont
             "elements" -> elements
@@ -103,10 +111,12 @@ data class DslPageObject(
     fun toSpreadParameters(): Map<String, Any?> =
         buildMap {
             put("id", id)
+            if (title != null) put("title", title)
             if (width != null) put("width", width)
             if (height != null) put("height", height)
             if (horizontalSpacing != null) put("horizontal_spacing", horizontalSpacing)
             if (verticalSpacing != null) put("vertical_spacing", verticalSpacing)
+            if (titleFont != null) put("title_font", titleFont)
             if (font != null) put("font", font)
             if (itemFont != null) put("item_font", itemFont)
         }
@@ -178,6 +188,11 @@ class OmnixAstBuilder {
                 .fromFamilyAndSize(pageSet.headerFont, pageSet.headerFontSize ?: 24.0)
                 .resolveAgainst(AstFontSpec(family = "Times", sizePt = 24.0, style = FontStyleSpec.BOLD))
 
+        val titleFontSpec =
+            DslFontValue
+                .fromFamilyAndSize(pageSet.titleFont, pageSet.titleFontSize ?: 20.0)
+                .resolveAgainst(AstFontSpec(family = "Times", sizePt = 20.0, style = FontStyleSpec.BOLD))
+
         val pageFontSpec =
             DslFontValue
                 .fromFamilyAndSize(pageSet.pageFont, pageSet.pageFontSize ?: 10.0)
@@ -190,6 +205,12 @@ class OmnixAstBuilder {
 
         val dslPages =
             pages.mapIndexed { index, (p, elements) ->
+                val titleFont =
+                    if (!p.titleFontFamily.isNullOrBlank() || p.titleFontSize != null) {
+                        DslFontValue.fromFamilyAndSize(p.titleFontFamily, p.titleFontSize)
+                    } else {
+                        null
+                    }
                 val pageFont =
                     if (!p.fontFamily.isNullOrBlank() || p.fontSize != null) {
                         DslFontValue.fromFamilyAndSize(p.fontFamily, p.fontSize)
@@ -213,12 +234,14 @@ class OmnixAstBuilder {
                 DslPageObject(
                     id = p.id,
                     name = p.name ?: "",
+                    title = p.title,
                     number = if (p.sequence > 0L) p.sequence.toInt() else index + 1,
                     width = p.pageWidth,
                     height = p.pageHeight,
                     horizontalSpacing = p.colSpacing,
                     verticalSpacing = p.rowSpacing,
                     font = pageFont,
+                    titleFont = titleFont,
                     itemFont = itemFont,
                     elements = dslElements,
                 )
@@ -227,6 +250,7 @@ class OmnixAstBuilder {
         val dslPageSet =
             DslPageSetObject(
                 name = pageSet.name,
+                title = pageSet.title ?: "",
                 header = pageSet.header ?: "",
                 width = pageSet.pageWidth ?: 215.9,
                 height = pageSet.pageHeight ?: 279.4,
@@ -239,6 +263,7 @@ class OmnixAstBuilder {
                 mountBorder = pageSet.mountBorderSize ?: 0.0,
                 mountColor = normalizeMountColor(pageSet.mountColor),
                 headerFont = headerFontSpec,
+                titleFont = titleFontSpec,
                 pageFont = pageFontSpec,
                 itemFont = itemFontSpec,
                 pages = dslPages,
@@ -1705,6 +1730,8 @@ class OmnixAstBuilder {
                     )
                 put("default_header", headerSpec)
                 put("header", headerSpec)
+                put("default_title", headerSpec)
+                put("title", headerSpec)
 
                 val footerSpec =
                     spec(
@@ -1778,7 +1805,7 @@ class OmnixAstBuilder {
                     "page",
                     spec(
                         positional = listOf("width", "height", "horizontal_spacing", "vertical_spacing", "font", "item_font", "id"),
-                        extraNamed = listOf("page_font"),
+                        extraNamed = listOf("page_font", "title", "title_font"),
                     ),
                 )
                 put("row", spec(listOf("align", "font", "border", "horizontal_spacing", "vertical_spacing", "valign", "indent", "id")))
@@ -2142,6 +2169,8 @@ class OmnixAstBuilder {
 
                 "default_header" -> defaultPageConfig = applyHeader(defaultPageConfig, args, stmt.line)
                 "header" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applyHeader(p.config, args, stmt.line) }
+                "default_title" -> defaultPageConfig = applyTitle(defaultPageConfig, args, stmt.line)
+                "title" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applyTitle(p.config, args, stmt.line) }
 
                 "default_footer" -> defaultPageConfig = applyFooter(defaultPageConfig, args, stmt.line)
                 "footer" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applyFooter(p.config, args, stmt.line) }
@@ -2380,6 +2409,26 @@ class OmnixAstBuilder {
             }
         }
 
+        private fun applyTitle(
+            base: AstPageConfig,
+            args: Map<String, Any?>,
+            line: Int,
+        ): AstPageConfig {
+            val positionalText = args["text"]?.let { asString(it) }
+            val centerText = args["center"]?.let { asString(it) }
+            if ((positionalText != null && positionalText.isBlank()) || (centerText != null && centerText.isBlank())) {
+                return base.copy(insideBorderHeader = null)
+            }
+            val titleArgs = args.toMutableMap()
+            if (!titleArgs.containsKey("position")) {
+                titleArgs["position"] = "inside_border"
+            }
+            if (!titleArgs.containsKey("offset")) {
+                titleArgs["offset"] = 5.0
+            }
+            return applyHeader(base, titleArgs, line)
+        }
+
         private fun applyFooter(
             base: AstPageConfig,
             args: Map<String, Any?>,
@@ -2563,6 +2612,38 @@ class OmnixAstBuilder {
             args["item_font"]?.let {
                 val fallback = pageConfig.defaultItemFont ?: AstFontSpec(family = "Helvetica", sizePt = 8.0)
                 pageConfig = pageConfig.copy(defaultItemFont = coerceFontSpec(it, fallback, line))
+            }
+            if (args.containsKey("title")) {
+                val pageTitle = args["title"]?.let { asString(it) }
+                pageConfig =
+                    if (pageTitle.isNullOrBlank()) {
+                        pageConfig.copy(insideBorderHeader = null)
+                    } else {
+                        applyHeader(
+                            base = pageConfig,
+                            args =
+                                buildMap {
+                                    put("position", "inside_border")
+                                    put("center", pageTitle)
+                                    put("offset", pageConfig.insideBorderHeader?.offsetMm ?: 5.0)
+                                    if (args.containsKey("title_font")) {
+                                        put("font", args["title_font"])
+                                    }
+                                },
+                            line = line,
+                        )
+                    }
+            } else if (args.containsKey("title_font") && pageConfig.insideBorderHeader != null) {
+                pageConfig =
+                    applyHeader(
+                        base = pageConfig,
+                        args =
+                            mapOf(
+                                "position" to "inside_border",
+                                "font" to args["title_font"],
+                            ),
+                        line = line,
+                    )
             }
             val id = args["id"]?.let { asString(it) }
             currentPage = PageBuilder(pageIndex = nextIndex, elementId = id, config = pageConfig)

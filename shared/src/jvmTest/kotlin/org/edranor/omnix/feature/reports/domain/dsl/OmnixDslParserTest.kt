@@ -511,4 +511,84 @@ class OmnixDslParserTest {
         assertTrue(paraBox.lines.contains(""))
         assertTrue(paraBox.lines.last().contains("Second paragraph after double newline."))
     }
+
+    @Test
+    fun testBuildFromPageSet_pageSetTitleAndPageTitleOverrides() {
+        val pageSet =
+            PageSetModel(
+                id = "ps_titles",
+                name = "My Page Set",
+                header = "Outside Header",
+                title = "Inside Set Title",
+                titleFont = "TB",
+                titleFontSize = 22.0,
+                templateFilename = null,
+            )
+        val page1 = PageModel(id = "p1", pageSetId = "ps_titles", sequence = 1, name = "Page 1", title = null)
+        val page2 =
+            PageModel(
+                id = "p2",
+                pageSetId = "ps_titles",
+                sequence = 2,
+                name = "Page 2",
+                title = "Page 2 Custom Title",
+                titleFontFamily = "HN",
+                titleFontSize = 16.0,
+            )
+        val page3 = PageModel(id = "p3", pageSetId = "ps_titles", sequence = 3, name = "Page 3", title = "")
+
+        val ast =
+            builder.buildFromPageSet(
+                pageSet = pageSet,
+                pages = listOf(page1 to emptyList(), page2 to emptyList(), page3 to emptyList()),
+                referenceItems = emptyMap(),
+                templateContent = BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                customFonts = emptyList(),
+            )
+
+        // Above border header comes from header
+        assertEquals("Outside Header", ast.defaultPageConfig.aboveBorderHeader?.centerText)
+        // Inside border header comes from title with titleFont and titleFontSize
+        assertEquals("Inside Set Title", ast.defaultPageConfig.insideBorderHeader?.centerText)
+        assertEquals("Times", ast.defaultPageConfig.insideBorderHeader?.font?.family)
+        assertEquals(22.0, ast.defaultPageConfig.insideBorderHeader?.font?.sizePt)
+
+        // Page 1 inherits default inside border header and font
+        assertEquals("Inside Set Title", ast.pages[0].config.insideBorderHeader?.centerText)
+        assertEquals("Times", ast.pages[0].config.insideBorderHeader?.font?.family)
+        assertEquals(22.0, ast.pages[0].config.insideBorderHeader?.font?.sizePt)
+
+        // Page 2 overrides inside border header, font family, and font size
+        assertEquals("Page 2 Custom Title", ast.pages[1].config.insideBorderHeader?.centerText)
+        assertEquals("Helvetica", ast.pages[1].config.insideBorderHeader?.font?.family)
+        assertEquals(16.0, ast.pages[1].config.insideBorderHeader?.font?.sizePt)
+
+        // Page 3 suppresses inside border header
+        kotlin.test.assertNull(ast.pages[2].config.insideBorderHeader)
+    }
+
+    @Test
+    fun testDslDirectives_defaultTitleAndPageTitle() {
+        val dsl =
+            """
+            default_title "Global Inside Title", offset=6.0
+            page
+            page title="Page Title Arg", title_font=font("Courier", 15.0)
+            page
+                title "Page Title Stmt"
+            page
+                title ""
+            """.trimIndent()
+
+        val ast = builder.parseScript(dsl)
+        assertEquals("Global Inside Title", ast.defaultPageConfig.insideBorderHeader?.centerText)
+        assertEquals(6.0, ast.defaultPageConfig.insideBorderHeader?.offsetMm)
+
+        assertEquals("Global Inside Title", ast.pages[0].config.insideBorderHeader?.centerText)
+        assertEquals("Page Title Arg", ast.pages[1].config.insideBorderHeader?.centerText)
+        assertEquals("Courier", ast.pages[1].config.insideBorderHeader?.font?.family)
+        assertEquals(15.0, ast.pages[1].config.insideBorderHeader?.font?.sizePt)
+        assertEquals("Page Title Stmt", ast.pages[2].config.insideBorderHeader?.centerText)
+        kotlin.test.assertNull(ast.pages[3].config.insideBorderHeader)
+    }
 }

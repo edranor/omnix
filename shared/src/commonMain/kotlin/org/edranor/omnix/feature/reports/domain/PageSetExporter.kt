@@ -121,6 +121,9 @@ class PageSetExporter(
                     pageWidth = page.pageWidth,
                     pageHeight = page.pageHeight,
                     elements = elementExportList,
+                    title = page.title,
+                    titleFontFamily = page.titleFontFamily,
+                    titleFontSize = page.titleFontSize,
                 )
             }
 
@@ -158,6 +161,9 @@ class PageSetExporter(
                 itemFont = pageSet.itemFont,
                 itemFontSize = pageSet.itemFontSize,
                 mountColor = pageSet.mountColor,
+                title = pageSet.title,
+                titleFont = pageSet.titleFont,
+                titleFontSize = pageSet.titleFontSize,
             )
 
         return PageSetExportBundle(

@@ -178,6 +178,9 @@ class DatabaseSchemaTest {
             item_font = "HN",
             item_font_size = 8.0,
             mount_color = "Black",
+            title = "Set Title",
+            title_font = "TB",
+            title_font_size = 20.0,
         )
 
         database.pageSetsQueries.insertPrintablePage(
@@ -196,6 +199,9 @@ class DatabaseSchemaTest {
             item_font_size = null,
             page_width = 210.0,
             page_height = 297.0,
+            title = "Page Title",
+            title_font_family = "TB",
+            title_font_size = 20.0,
         )
 
         database.pageSetsQueries.insertPageElement(
@@ -283,6 +289,7 @@ class DatabaseSchemaTest {
         assertEquals(1, pageSets.size)
         assertEquals("Test Page Set", pageSets.first().name)
         assertEquals("Custom Header", pageSets.first().header_)
+        assertEquals("Set Title", pageSets.first().title)
     }
 
     @Test

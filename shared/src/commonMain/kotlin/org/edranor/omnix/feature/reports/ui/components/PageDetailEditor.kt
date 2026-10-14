@@ -87,6 +87,7 @@ internal fun PageDetailEditor(
     modifier: Modifier = Modifier,
 ) {
     var pageName by remember(page.id) { mutableStateOf(page.name ?: "") }
+    var pageTitleText by remember(page.id) { mutableStateOf(page.title ?: "") }
     var sequence by remember(page.id) { mutableStateOf(page.sequence.toString()) }
     var selectedSetId by remember(page.id) { mutableStateOf(page.setId) }
     var selectedFilterId by remember(page.id) { mutableStateOf(page.filterId) }
@@ -97,6 +98,8 @@ internal fun PageDetailEditor(
     var colSpacing by remember(page.id) { mutableStateOf(page.colSpacing?.toString() ?: "") }
     var pageWidth by remember(page.id) { mutableStateOf(page.pageWidth?.toString() ?: "") }
     var pageHeight by remember(page.id) { mutableStateOf(page.pageHeight?.toString() ?: "") }
+    var titleFontFamily by remember(page.id) { mutableStateOf(page.titleFontFamily ?: "") }
+    var titleFontSize by remember(page.id) { mutableStateOf(page.titleFontSize?.toString() ?: "") }
     var fontFamily by remember(page.id) { mutableStateOf(page.fontFamily ?: "") }
     var fontSize by remember(page.id) { mutableStateOf(page.fontSize?.toString() ?: "") }
     var itemFontFamily by remember(page.id) { mutableStateOf(page.itemFontFamily ?: "") }
@@ -104,10 +107,20 @@ internal fun PageDetailEditor(
 
     var templateDropdownExpanded by remember { mutableStateOf(false) }
     var fontDropdownExpanded by remember { mutableStateOf(false) }
+    var titleFontDropdownExpanded by remember { mutableStateOf(false) }
     var itemFontDropdownExpanded by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableStateOf(0) }
 
     val allFonts = remember(customFonts) { AlbumEasyBuiltInFonts.getAllAvailableFonts(customFonts) }
+    val parentTitleFontName =
+        allFonts.find { it.code.equals((parentPageSet.titleFont ?: "TB").trim(), ignoreCase = true) }?.displayName
+            ?: (parentPageSet.titleFont ?: "TB")
+    val selectedTitleFontName =
+        if (titleFontFamily.isNotBlank()) {
+            allFonts.find { it.code.equals(titleFontFamily.trim(), ignoreCase = true) }?.displayName ?: titleFontFamily
+        } else {
+            "Inherit ($parentTitleFontName)"
+        }
     val parentPageFontName =
         allFonts.find { it.code.equals((parentPageSet.pageFont ?: "HN").trim(), ignoreCase = true) }?.displayName
             ?: (parentPageSet.pageFont ?: "HN")
@@ -137,6 +150,7 @@ internal fun PageDetailEditor(
     fun buildUpdatedPage(): PageModel {
         return page.copy(
             name = pageName.ifBlank { null },
+            title = pageTitleText.ifBlank { null },
             sequence = sequence.toLongOrNull() ?: page.sequence,
             setId = selectedSetId,
             filterId = selectedFilterId,
@@ -146,6 +160,8 @@ internal fun PageDetailEditor(
             colSpacing = colSpacing.toDoubleOrNull(),
             pageWidth = pageWidth.toDoubleOrNull(),
             pageHeight = pageHeight.toDoubleOrNull(),
+            titleFontFamily = titleFontFamily.ifBlank { null },
+            titleFontSize = titleFontSize.toDoubleOrNull(),
             fontFamily = fontFamily.ifBlank { null },
             fontSize = fontSize.toDoubleOrNull(),
             itemFontFamily = itemFontFamily.ifBlank { null },
@@ -285,6 +301,14 @@ internal fun PageDetailEditor(
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
+
+                                DesktopFormField(
+                                    label = "Page Title (Optional)",
+                                    value = pageTitleText,
+                                    onValueChange = { pageTitleText = it },
+                                    placeholder = parentPageSet.title?.takeIf { it.isNotBlank() } ?: "Title text displayed inside border",
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -488,6 +512,46 @@ internal fun PageDetailEditor(
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                 )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    verticalAlignment = Alignment.Bottom,
+                                ) {
+                                    DesktopDropdownField(
+                                        label = "Title Font Family",
+                                        value = selectedTitleFontName,
+                                        expanded = titleFontDropdownExpanded,
+                                        onExpandedChange = { titleFontDropdownExpanded = it },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Inherit ($parentTitleFontName)") },
+                                            onClick = {
+                                                titleFontFamily = ""
+                                                titleFontDropdownExpanded = false
+                                            },
+                                        )
+                                        allFonts.forEach { font ->
+                                            DropdownMenuItem(
+                                                text = { Text(font.displayName) },
+                                                onClick = {
+                                                    titleFontFamily = font.code
+                                                    titleFontDropdownExpanded = false
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                    DesktopFormField(
+                                        label = "Title Font Size",
+                                        value = titleFontSize,
+                                        onValueChange = { titleFontSize = it },
+                                        placeholder = "Inherit (${parentPageSet.titleFontSize ?: 20.0})",
+                                        suffix = "pt",
+                                        modifier = Modifier.width(140.dp),
+                                    )
+                                }
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),

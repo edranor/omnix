@@ -263,7 +263,7 @@ class AlbumEasyGeneratorTest {
 
             val template =
                 """
-                album title=page_set.title
+                album title=page_set.name
                 default_page_size page_set.page_width, page_set.page_height
                 default_margins page_set.left_margin, page_set.right_margin, page_set.top_margin, page_set.bottom_margin
                 for p in page_set.pages

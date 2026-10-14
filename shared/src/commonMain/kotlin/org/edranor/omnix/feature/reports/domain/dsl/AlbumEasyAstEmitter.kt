@@ -80,7 +80,15 @@ class AlbumEasyAstEmitter {
                 activeBorder = cfg.pageBorder
             }
             if (cfg.aboveBorderHeader != activeAboveHeader || cfg.insideBorderHeader != activeInsideHeader) {
-                emitHeaderCommands(sb, cfg.aboveBorderHeader, cfg.insideBorderHeader, ::resolveAeFontCode, warnings)
+                emitHeaderCommands(
+                    sb = sb,
+                    aboveHeader = cfg.aboveBorderHeader,
+                    insideHeader = cfg.insideBorderHeader,
+                    resolveAeFontCode = ::resolveAeFontCode,
+                    warnings = warnings,
+                    activeAboveHeader = activeAboveHeader,
+                    activeInsideHeader = activeInsideHeader,
+                )
                 activeAboveHeader = cfg.aboveBorderHeader
                 activeInsideHeader = cfg.insideBorderHeader
             }
@@ -427,6 +435,8 @@ class AlbumEasyAstEmitter {
         insideHeader: AstRunningBandSpec?,
         resolveAeFontCode: (AstFontSpec) -> String,
         warnings: MutableList<String>,
+        activeAboveHeader: AstRunningBandSpec? = null,
+        activeInsideHeader: AstRunningBandSpec? = null,
     ) {
         if (aboveHeader != null && aboveHeader.enabled && aboveHeader.hasAnyText) {
             val (alignCode, text) = primaryBandTextAndAlign(aboveHeader)
@@ -436,6 +446,8 @@ class AlbumEasyAstEmitter {
                 )} ${fmt(aboveHeader.font.sizePt)} $alignCode \"${escapeAeString(text)}\")",
             )
             sb.appendLine("ALBUM_PAGES_HEADER_PAD (${fmt(aboveHeader.offsetMm)})")
+        } else if (activeAboveHeader != null && activeAboveHeader.enabled && activeAboveHeader.hasAnyText) {
+            sb.appendLine("ALBUM_PAGES_HEADER (\"\")")
         }
         if (insideHeader != null && insideHeader.enabled && insideHeader.hasAnyText) {
             if (insideHeader.boxBorderThicknessMm > 0.0) {
@@ -447,6 +459,8 @@ class AlbumEasyAstEmitter {
                     insideHeader.font,
                 )} ${fmt(insideHeader.font.sizePt)} \"${escapeAeString(text)}\" ${fmt(insideHeader.offsetMm)})",
             )
+        } else if (activeInsideHeader != null && activeInsideHeader.enabled && activeInsideHeader.hasAnyText) {
+            sb.appendLine("ALBUM_PAGES_TITLE (\"\")")
         }
     }
 

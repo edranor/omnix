@@ -971,6 +971,9 @@ class DatabaseQueriesTest {
             item_font = "HN",
             item_font_size = 8.0,
             mount_color = "Black",
+            title = "Canada Jubilee Title",
+            title_font = "TB",
+            title_font_size = 20.0,
         )
         pageSetsQueries.insertPrintablePage(
             id = "page_1",
@@ -988,6 +991,9 @@ class DatabaseQueriesTest {
             item_font_size = null,
             page_width = null,
             page_height = null,
+            title = "Page 1 Title Override",
+            title_font_family = "TB",
+            title_font_size = 22.0,
         )
         pageSetsQueries.insertPrintablePage(
             id = "page_2",
@@ -1005,6 +1011,9 @@ class DatabaseQueriesTest {
             item_font_size = null,
             page_width = null,
             page_height = null,
+            title = null,
+            title_font_family = null,
+            title_font_size = null,
         )
 
         // 4. Insert elements out of sequence order to test ORDER BY sequence ASC:
@@ -1115,6 +1124,13 @@ class DatabaseQueriesTest {
         // Verify page_2 query
         val page2Elements = pageSetsQueries.getElementsForPage("page_2").executeAsList()
         assertEquals(1, page2Elements.size)
+
+        val pages = pageSetsQueries.getPagesForPageSet("ps_1").executeAsList()
+        assertEquals(2, pages.size)
+        assertEquals("Page 1 Title Override", pages[0].title)
+        kotlin.test.assertNull(pages[1].title)
+        val fetchedSet = pageSetsQueries.getPageSetById("ps_1").executeAsOne()
+        assertEquals("Canada Jubilee Title", fetchedSet.title)
     }
 
     @Test
@@ -1149,6 +1165,9 @@ class DatabaseQueriesTest {
             item_font = "HN",
             item_font_size = 8.0,
             mount_color = "Black",
+            title = null,
+            title_font = "TB",
+            title_font_size = 20.0,
         )
         pageSetsQueries.insertPrintablePage(
             id = "test_page",
@@ -1166,6 +1185,9 @@ class DatabaseQueriesTest {
             item_font_size = null,
             page_width = null,
             page_height = null,
+            title = null,
+            title_font_family = null,
+            title_font_size = null,
         )
 
         val allowedValues = listOf("LEFT", "CENTER", "RIGHT", "JUSTIFY", "FS", "ES", "LS", "L", "C", "R", null)

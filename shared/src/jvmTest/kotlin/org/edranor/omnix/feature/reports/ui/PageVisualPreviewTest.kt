@@ -2097,4 +2097,96 @@ class PageVisualPreviewTest {
         composeTestRule.waitForIdle()
         assertEquals("ref_img_1", viewedItemId)
     }
+
+    @Test
+    fun testResolvePageLayout_pageTitle_hierarchyAndOverrides() {
+        val pageSet = samplePageSet.copy(title = "Default Set Title")
+
+        // 1. Inherit page set title
+        val pageDefault = samplePage.copy(title = null)
+        val layout1 = resolvePageLayout(pageSet, pageDefault, null)
+        assertNotNull(layout1.pageTitle)
+        assertEquals("Default Set Title", layout1.pageTitle.text)
+
+        // 2. Page override takes precedence
+        val pageOverride = samplePage.copy(title = "Page Custom Title")
+        val layout2 = resolvePageLayout(pageSet, pageOverride, null)
+        assertNotNull(layout2.pageTitle)
+        assertEquals("Page Custom Title", layout2.pageTitle.text)
+
+        // 3. Blank page override suppresses title
+        val pageSuppressed = samplePage.copy(title = "")
+        val layout3 = resolvePageLayout(pageSet, pageSuppressed, null)
+        assertNull(layout3.pageTitle)
+
+        // 4. Template ALBUM_PAGES_TITLE when set title is null
+        val pageSetNoTitle = samplePageSet.copy(title = null)
+        val template = "ALBUM_PAGES_TITLE (TB 18.0 \"Template Title\" 4.0)"
+        val layout4 = resolvePageLayout(pageSetNoTitle, pageDefault, template)
+        assertNotNull(layout4.pageTitle)
+        assertEquals("Template Title", layout4.pageTitle.text)
+        assertEquals(4.0, layout4.pageTitle.padMm)
+    }
+
+    @Test
+    fun testPageVisualPreview_rendersPageTitleInsideBorder() {
+        val pageSet = samplePageSet.copy(title = "Inside Border Set Title")
+        val page = samplePage.copy(title = null)
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = pageSet,
+                page = page,
+                elements = emptyList(),
+                itemDetails = emptyMap(),
+                onLoadImageBlob = { null },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Inside Border Set Title").assertIsDisplayed()
+    }
+
+    @Test
+    fun testResolvePageLayout_pageTitle_fontAndFontSizeHierarchyAndOverrides() {
+        val pageSet =
+            samplePageSet.copy(
+                title = "Set Title",
+                titleFont = "TR",
+                titleFontSize = 22.0,
+            )
+
+        // 1. Inherit page set title font and size
+        val pageDefault = samplePage.copy(title = null, titleFontFamily = null, titleFontSize = null)
+        val layout1 = resolvePageLayout(pageSet, pageDefault, null)
+        assertNotNull(layout1.pageTitle)
+        assertEquals("Set Title", layout1.pageTitle.text)
+        assertEquals("TR", layout1.pageTitle.fontFamily)
+        assertEquals(22.0, layout1.pageTitle.fontSizePt)
+
+        // 2. Page overrides font and size
+        val pageOverride =
+            samplePage.copy(
+                title = "Page Title",
+                titleFontFamily = "HN",
+                titleFontSize = 16.0,
+            )
+        val layout2 = resolvePageLayout(pageSet, pageOverride, null)
+        assertNotNull(layout2.pageTitle)
+        assertEquals("Page Title", layout2.pageTitle.text)
+        assertEquals("HN", layout2.pageTitle.fontFamily)
+        assertEquals(16.0, layout2.pageTitle.fontSizePt)
+
+        // 3. Page overrides size only, inherits font from page set
+        val pageOverrideSizeOnly =
+            samplePage.copy(
+                title = "Page Title",
+                titleFontFamily = null,
+                titleFontSize = 14.0,
+            )
+        val layout3 = resolvePageLayout(pageSet, pageOverrideSizeOnly, null)
+        assertNotNull(layout3.pageTitle)
+        assertEquals("Page Title", layout3.pageTitle.text)
+        assertEquals("TR", layout3.pageTitle.fontFamily)
+        assertEquals(14.0, layout3.pageTitle.fontSizePt)
+    }
 }

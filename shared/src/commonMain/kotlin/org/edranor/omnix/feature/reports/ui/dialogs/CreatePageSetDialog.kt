@@ -106,6 +106,8 @@ fun CreatePageSetDialog(
         countryId: String?,
         sectionId: String?,
         themeId: String?,
+        titleFont: String?,
+        titleFontSize: Double?,
     ) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -118,6 +120,9 @@ fun CreatePageSetDialog(
     var sectionDropdownExpanded by remember { mutableStateOf(false) }
     var themeDropdownExpanded by remember { mutableStateOf(false) }
     var newPageSetHeader by remember { mutableStateOf("") }
+    var newPageSetTitle by remember { mutableStateOf("") }
+    var newPageSetTitleFont by remember { mutableStateOf("TB") }
+    var newPageSetTitleFontSize by remember { mutableStateOf("20.0") }
     var newPageSetHeaderFont by remember { mutableStateOf("TB") }
     var newPageSetHeaderFontSize by remember { mutableStateOf("24.0") }
     var newPageSetPageFont by remember { mutableStateOf("HN") }
@@ -159,11 +164,13 @@ fun CreatePageSetDialog(
             val vSpace = newVSpacing.toDoubleOrNull() ?: 5.0
             val mBorder = newMountBorder.toDoubleOrNull() ?: 2.0
             val headerText = newPageSetHeader.ifBlank { null }
+            val titleText = newPageSetTitle.ifBlank { null }
             val headerFontSizeVal = newPageSetHeaderFontSize.toDoubleOrNull() ?: 24.0
+            val titleFontSizeVal = newPageSetTitleFontSize.toDoubleOrNull() ?: 20.0
             onCreate(
                 newPageSetName,
                 selectedTemplate,
-                headerText,
+                titleText,
                 w,
                 h,
                 topM,
@@ -180,6 +187,8 @@ fun CreatePageSetDialog(
                 selectedCountryId,
                 if (scopeMode == PageSetScopeMode.GEOGRAPHIC) selectedSectionId else null,
                 if (scopeMode == PageSetScopeMode.THEMATIC) selectedThemeId else null,
+                newPageSetTitleFont,
+                titleFontSizeVal,
             )
         }
     }
@@ -423,33 +432,23 @@ fun CreatePageSetDialog(
                         }
                     }
 
-                    DesktopFormField(
-                        label = "Header Text (Optional)",
-                        value = newPageSetHeader,
-                        onValueChange = { newPageSetHeader = it },
-                        placeholder = "e.g. Great Britain King George VI",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Bottom,
                     ) {
-                        FontFamilyDropdown(
-                            fontFamily = newPageSetHeaderFont,
-                            onFontFamilyChange = { newPageSetHeaderFont = it },
-                            customFonts = customFonts,
+                        DesktopFormField(
+                            label = "Header Text (Optional)",
+                            value = newPageSetHeader,
+                            onValueChange = { newPageSetHeader = it },
+                            placeholder = "e.g. Great Britain King George VI",
                             modifier = Modifier.weight(1f),
-                            labelText = "Header Font",
                         )
                         DesktopFormField(
-                            label = "Header Font Size",
-                            value = newPageSetHeaderFontSize,
-                            onValueChange = { newPageSetHeaderFontSize = it },
-                            placeholder = "24.0",
-                            suffix = "pt",
-                            modifier = Modifier.width(140.dp),
+                            label = "Page Title (Optional)",
+                            value = newPageSetTitle,
+                            onValueChange = { newPageSetTitle = it },
+                            placeholder = "Default title text displayed inside border",
+                            modifier = Modifier.weight(1f),
                         )
                     }
 
@@ -509,6 +508,49 @@ fun CreatePageSetDialog(
                         expanded = advancedExpanded,
                         onToggle = { advancedExpanded = !advancedExpanded },
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = newPageSetHeaderFont,
+                                onFontFamilyChange = { newPageSetHeaderFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Header Font",
+                            )
+                            DesktopFormField(
+                                label = "Header Font Size",
+                                value = newPageSetHeaderFontSize,
+                                onValueChange = { newPageSetHeaderFontSize = it },
+                                placeholder = "24.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = newPageSetTitleFont,
+                                onFontFamilyChange = { newPageSetTitleFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Title Font",
+                            )
+                            DesktopFormField(
+                                label = "Title Font Size",
+                                value = newPageSetTitleFontSize,
+                                onValueChange = { newPageSetTitleFontSize = it },
+                                placeholder = "20.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -721,7 +763,7 @@ fun CreatePageSetDialog(
     countries = emptyList(),
     catalogSections = emptyList(),
     themes = emptyList(),
-    onCreate = { n, t, tit, w, h, tm, bm, lm, rm, hs, vs, mb, hdr, hf, hfs, mc, _, _, _ ->
+    onCreate = { n, t, tit, w, h, tm, bm, lm, rm, hs, vs, mb, hdr, hf, hfs, mc, _, _, _, _, _ ->
         onCreate(n, t, tit, w, h, tm, bm, lm, rm, hs, vs, mb, hdr, hf, hfs, mc)
     },
     onDismiss = onDismiss,

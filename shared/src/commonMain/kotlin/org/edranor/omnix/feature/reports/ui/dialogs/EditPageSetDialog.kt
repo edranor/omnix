@@ -100,6 +100,9 @@ fun EditPageSetDialog(
     var countryDropdownExpanded by remember { mutableStateOf(false) }
     var sectionDropdownExpanded by remember { mutableStateOf(false) }
     var themeDropdownExpanded by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf(pageSet.title ?: "") }
+    var titleFont by remember { mutableStateOf(pageSet.titleFont ?: "TB") }
+    var titleFontSize by remember { mutableStateOf((pageSet.titleFontSize ?: 20.0).toString()) }
     var header by remember { mutableStateOf(pageSet.header ?: "") }
     var headerFont by remember { mutableStateOf(pageSet.headerFont ?: "TB") }
     var headerFontSize by remember { mutableStateOf((pageSet.headerFontSize ?: 24.0).toString()) }
@@ -142,7 +145,9 @@ fun EditPageSetDialog(
             val leftM = leftMargin.toDoubleOrNull() ?: pageSet.leftMargin
             val rightM = rightMargin.toDoubleOrNull() ?: pageSet.rightMargin
             val hText = header.ifBlank { null }
+            val tText = title.ifBlank { null }
             val hSize = headerFontSize.toDoubleOrNull() ?: 24.0
+            val tSize = titleFontSize.toDoubleOrNull() ?: 20.0
             val pSize = pageFontSize.toDoubleOrNull() ?: 10.0
             val iSize = itemFontSize.toDoubleOrNull() ?: 8.0
             val effectiveCountryId = selectedCountryId
@@ -154,6 +159,9 @@ fun EditPageSetDialog(
                     countryId = effectiveCountryId,
                     sectionId = effectiveSectionId,
                     themeId = effectiveThemeId,
+                    title = tText,
+                    titleFont = titleFont,
+                    titleFontSize = tSize,
                     header = hText,
                     headerFont = headerFont,
                     headerFontSize = hSize,
@@ -416,33 +424,23 @@ fun EditPageSetDialog(
                         }
                     }
 
-                    DesktopFormField(
-                        label = "Header Text (Optional)",
-                        value = header,
-                        onValueChange = { header = it },
-                        placeholder = "e.g. Great Britain King George VI",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Bottom,
                     ) {
-                        FontFamilyDropdown(
-                            fontFamily = headerFont,
-                            onFontFamilyChange = { headerFont = it },
-                            customFonts = customFonts,
+                        DesktopFormField(
+                            label = "Header Text (Optional)",
+                            value = header,
+                            onValueChange = { header = it },
+                            placeholder = "e.g. Great Britain King George VI",
                             modifier = Modifier.weight(1f),
-                            labelText = "Header Font",
                         )
                         DesktopFormField(
-                            label = "Header Font Size",
-                            value = headerFontSize,
-                            onValueChange = { headerFontSize = it },
-                            placeholder = "24.0",
-                            suffix = "pt",
-                            modifier = Modifier.width(140.dp),
+                            label = "Page Title (Optional)",
+                            value = title,
+                            onValueChange = { title = it },
+                            placeholder = "Default title text displayed inside border",
+                            modifier = Modifier.weight(1f),
                         )
                     }
 
@@ -502,6 +500,49 @@ fun EditPageSetDialog(
                         expanded = advancedExpanded,
                         onToggle = { advancedExpanded = !advancedExpanded },
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = headerFont,
+                                onFontFamilyChange = { headerFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Header Font",
+                            )
+                            DesktopFormField(
+                                label = "Header Font Size",
+                                value = headerFontSize,
+                                onValueChange = { headerFontSize = it },
+                                placeholder = "24.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = titleFont,
+                                onFontFamilyChange = { titleFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Title Font",
+                            )
+                            DesktopFormField(
+                                label = "Title Font Size",
+                                value = titleFontSize,
+                                onValueChange = { titleFontSize = it },
+                                placeholder = "20.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),

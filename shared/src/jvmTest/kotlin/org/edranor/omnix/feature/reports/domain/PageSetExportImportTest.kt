@@ -159,6 +159,9 @@ class PageSetExportImportTest {
                     defaultSubHeader = "Republic and Empire",
                     defaultFooter = "Page %d",
                     header = "Republic and Empire",
+                    title = "Classic France Title Inside Border",
+                    titleFont = "TR",
+                    titleFontSize = 22.0,
                     headerFont = "HN",
                     headerFontSize = 24.0,
                     mountColor = "#112233",
@@ -171,6 +174,9 @@ class PageSetExportImportTest {
                     pageSetId = pageSet.id,
                     sequence = 1,
                     name = "Ceres Issue",
+                    title = "Ceres Issue Page Title Override",
+                    titleFontFamily = "HR",
+                    titleFontSize = 18.0,
                     datasetId = null,
                     templateFilename = null,
                 )
@@ -209,6 +215,7 @@ class PageSetExportImportTest {
             assertTrue(jsonString.contains("\"format\": \"OmnixPageSet\""))
             assertTrue(jsonString.contains("\"version\": \"1.0\""))
             assertTrue(jsonString.contains("\"name\": \"Classic France\""))
+            assertTrue(jsonString.contains("\"title\": \"Classic France Title Inside Border\""))
 
             // Parse bundle
             val parsedResult = pageSetImporter.parseBundle(jsonString)
@@ -216,7 +223,13 @@ class PageSetExportImportTest {
             val bundle = parsedResult.getOrThrow()
             assertEquals("OmnixPageSet", bundle.format)
             assertEquals("Classic France", bundle.pageSet.name)
+            assertEquals("Classic France Title Inside Border", bundle.pageSet.title)
+            assertEquals("TR", bundle.pageSet.titleFont)
+            assertEquals(22.0, bundle.pageSet.titleFontSize)
             assertEquals(1, bundle.pages.size)
+            assertEquals("Ceres Issue Page Title Override", bundle.pages[0].title)
+            assertEquals("HR", bundle.pages[0].titleFontFamily)
+            assertEquals(18.0, bundle.pages[0].titleFontSize)
             assertEquals(2, bundle.pages[0].elements.size)
             assertTrue(bundle.embeddedItems.isNullOrEmpty())
 
@@ -234,6 +247,9 @@ class PageSetExportImportTest {
             assertEquals(1, allPageSets.size)
             val importedSet = allPageSets[0]
             assertEquals("Classic France", importedSet.name)
+            assertEquals("Classic France Title Inside Border", importedSet.title)
+            assertEquals("TR", importedSet.titleFont)
+            assertEquals(22.0, importedSet.titleFontSize)
             assertEquals(210.0, importedSet.pageWidth)
             assertEquals(297.0, importedSet.pageHeight)
             assertEquals(15.0, importedSet.topMargin)
@@ -251,6 +267,9 @@ class PageSetExportImportTest {
             val pages = pageSetRepository.getPagesForPageSet(importedSet.id)
             assertEquals(1, pages.size)
             assertEquals("Ceres Issue", pages[0].name)
+            assertEquals("Ceres Issue Page Title Override", pages[0].title)
+            assertEquals("HR", pages[0].titleFontFamily)
+            assertEquals(18.0, pages[0].titleFontSize)
 
             val elements = pageSetRepository.getElementsForPage(pages[0].id)
             assertEquals(2, elements.size)

@@ -31,6 +31,9 @@ import kotlinx.serialization.Serializable
  * @property itemFont Optional default font family code for item boxes and rows (defaults to "HN").
  * @property itemFontSize Optional default font size in points for item boxes and rows (defaults to 8.0).
  * @property mountColor Color of stamp and image mounts (e.g. "Black" or "Clear").
+ * @property title Optional default page title text displayed inside the page border.
+ * @property titleFont Optional default font family code for page titles inside border (defaults to "TB").
+ * @property titleFontSize Optional default font size in points for page titles inside border (defaults to 20.0).
  */
 data class PageSetModel(
     val id: String,
@@ -59,6 +62,9 @@ data class PageSetModel(
     val itemFont: String? = "HN",
     val itemFontSize: Double? = 8.0,
     val mountColor: String? = "Black",
+    val title: String? = null,
+    val titleFont: String? = "TB",
+    val titleFontSize: Double? = 20.0,
 ) {
     /**
      * Effective scope mode based on whether a thematic scope is assigned.
@@ -183,6 +189,9 @@ data class PageSizePreset(
  * @property itemFontSize Optional item font size override for item rows/boxes on this page.
  * @property pageWidth Optional page width override in millimeters.
  * @property pageHeight Optional page height override in millimeters.
+ * @property title Optional page title text override for this page inside the border.
+ * @property titleFontFamily Optional title font family override for this page.
+ * @property titleFontSize Optional title font size override for this page.
  */
 data class PageModel(
     val id: String,
@@ -201,7 +210,13 @@ data class PageModel(
     val itemFontSize: Double? = null,
     val pageWidth: Double? = null,
     val pageHeight: Double? = null,
-)
+    val title: String? = null,
+    val titleFontFamily: String? = null,
+    val titleFontSize: Double? = null,
+) {
+    val titleFont: String?
+        get() = titleFontFamily
+}
 
 /**
  * Visual element types supported on printable album pages.

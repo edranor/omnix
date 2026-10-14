@@ -152,4 +152,63 @@ class AlbumEasyAstEmitterTest {
         assertTrue(txt.contains("ROW_START_FS (HN 8.0 0.25 5.0)"))
         assertTrue(txt.contains("STAMP_ADD (28.0 32.0 \"5c\" \"\" \"Cat 10\" \"\")"))
     }
+
+    @Test
+    fun `emits ALBUM_PAGES_TITLE when insideBorderHeader is present in default config`() {
+        val config =
+            AstPageConfig(
+                insideBorderHeader =
+                    AstRunningBandSpec(
+                        centerText = "Inside Title Text",
+                        font = AstFontSpec("Times", 16.0, FontStyleSpec.BOLD),
+                        offsetMm = 4.0,
+                    ),
+            )
+        val ast =
+            OmnixAlbumAst(
+                title = "Album",
+                defaultPageConfig = config,
+                pages = listOf(AstPage(pageIndex = 1, config = config, nodes = emptyList())),
+            )
+        val txt = emitter.emit(ast)
+        assertTrue(txt.contains("ALBUM_PAGES_TITLE (TB 16.0 \"Inside Title Text\" 4.0)"))
+    }
+
+    @Test
+    fun `emits ALBUM_PAGES_TITLE override and empty reset on subsequent pages`() {
+        val defaultConfig =
+            AstPageConfig(
+                insideBorderHeader =
+                    AstRunningBandSpec(
+                        centerText = "Default Inside Title",
+                        font = AstFontSpec("Helvetica", 14.0, FontStyleSpec.NORMAL),
+                        offsetMm = 5.0,
+                    ),
+            )
+        val page1Config =
+            defaultConfig.copy(
+                insideBorderHeader =
+                    AstRunningBandSpec(
+                        centerText = "Page 1 Inside Title Override",
+                        font = AstFontSpec("Helvetica", 14.0, FontStyleSpec.NORMAL),
+                        offsetMm = 5.0,
+                    ),
+            )
+        val page2Config = defaultConfig.copy(insideBorderHeader = null)
+
+        val ast =
+            OmnixAlbumAst(
+                title = "Album",
+                defaultPageConfig = defaultConfig,
+                pages =
+                    listOf(
+                        AstPage(pageIndex = 1, config = page1Config, nodes = emptyList()),
+                        AstPage(pageIndex = 2, config = page2Config, nodes = emptyList()),
+                    ),
+            )
+        val txt = emitter.emit(ast)
+        assertTrue(txt.contains("ALBUM_PAGES_TITLE (HN 14.0 \"Default Inside Title\" 5.0)"))
+        assertTrue(txt.contains("ALBUM_PAGES_TITLE (HN 14.0 \"Page 1 Inside Title Override\" 5.0)"))
+        assertTrue(txt.contains("ALBUM_PAGES_TITLE (\"\")"))
+    }
 }

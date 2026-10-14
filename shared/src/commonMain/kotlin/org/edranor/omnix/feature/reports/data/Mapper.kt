@@ -39,6 +39,9 @@ fun Page_set.toDomainModel(): PageSetModel =
         itemFont = item_font ?: "HN",
         itemFontSize = item_font_size ?: 8.0,
         mountColor = mount_color ?: "Black",
+        title = title,
+        titleFont = title_font ?: "TB",
+        titleFontSize = title_font_size ?: 20.0,
     )
 
 /** Maps a domain [PageSetModel] to a [Page_set] database entity. */
@@ -71,6 +74,9 @@ fun PageSetModel.toEntity(): Page_set =
         item_font_size = itemFontSize ?: 8.0,
         mount_color = mountColor ?: "Black",
         created_at = null,
+        title = title,
+        title_font = titleFont ?: "TB",
+        title_font_size = titleFontSize ?: 20.0,
     )
 
 /** Maps a [Printable_page] database entity to a domain [PageModel]. */
@@ -92,6 +98,9 @@ fun Printable_page.toDomainModel() =
         itemFontSize = item_font_size,
         pageWidth = page_width,
         pageHeight = page_height,
+        title = title,
+        titleFontFamily = title_font_family,
+        titleFontSize = title_font_size,
     )
 
 /** Maps a domain [PageModel] to a [Printable_page] database entity. */
@@ -113,6 +122,9 @@ fun PageModel.toEntity() =
         page_width = pageWidth,
         page_height = pageHeight,
         created_at = null,
+        title = title,
+        title_font_family = titleFontFamily,
+        title_font_size = titleFontSize,
     )
 
 /** Maps a [Page_element] database entity to a domain [PageElementModel]. */

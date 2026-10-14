@@ -73,6 +73,12 @@ class DatabaseMigrationManager {
                 "ALTER TABLE page_set ADD COLUMN item_font_size REAL DEFAULT 8.0;",
                 "ALTER TABLE printable_page ADD COLUMN item_font_family TEXT;",
                 "ALTER TABLE printable_page ADD COLUMN item_font_size REAL;",
+                "ALTER TABLE page_set ADD COLUMN title TEXT;",
+                "ALTER TABLE printable_page ADD COLUMN title TEXT;",
+                "ALTER TABLE page_set ADD COLUMN title_font TEXT DEFAULT 'TB';",
+                "ALTER TABLE page_set ADD COLUMN title_font_size REAL DEFAULT 20.0;",
+                "ALTER TABLE printable_page ADD COLUMN title_font_family TEXT;",
+                "ALTER TABLE printable_page ADD COLUMN title_font_size REAL;",
             )
         for (sql in statements) {
             try {

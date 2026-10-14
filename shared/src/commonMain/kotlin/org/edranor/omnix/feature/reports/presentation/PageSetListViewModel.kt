@@ -161,6 +161,8 @@ class PageSetListViewModel(
             val header: String? = null,
             val headerFont: String? = "TB",
             val headerFontSize: Double? = 24.0,
+            val titleFont: String? = "TB",
+            val titleFontSize: Double? = 20.0,
             val pageFont: String? = "HN",
             val pageFontSize: Double? = 10.0,
             val itemFont: String? = "HN",
@@ -244,6 +246,8 @@ class PageSetListViewModel(
                     header = action.header,
                     headerFont = action.headerFont,
                     headerFontSize = action.headerFontSize,
+                    titleFont = action.titleFont,
+                    titleFontSize = action.titleFontSize,
                     pageFont = action.pageFont,
                     pageFontSize = action.pageFontSize,
                     itemFont = action.itemFont,
@@ -334,6 +338,8 @@ class PageSetListViewModel(
         header: String? = null,
         headerFont: String? = "TB",
         headerFontSize: Double? = 24.0,
+        titleFont: String? = "TB",
+        titleFontSize: Double? = 20.0,
         pageFont: String? = "HN",
         pageFontSize: Double? = 10.0,
         itemFont: String? = "HN",
@@ -346,7 +352,6 @@ class PageSetListViewModel(
     ) {
         viewModelScope.launch {
             try {
-                val effectiveHeader = header ?: title
                 val pageSet =
                     PageSetModel(
                         id = id ?: ("pageset_" + generateUuidString()),
@@ -364,12 +369,15 @@ class PageSetListViewModel(
                         horizontalSpacing = horizontalSpacing ?: 5.0,
                         verticalSpacing = verticalSpacing ?: 5.0,
                         mountBorderSize = mountBorderSize ?: 2.0,
-                        defaultHeader = effectiveHeader ?: name,
+                        defaultHeader = header ?: title ?: name,
                         defaultSubHeader = null,
                         defaultFooter = null,
-                        header = effectiveHeader,
+                        header = header,
+                        title = title,
                         headerFont = headerFont ?: "TB",
                         headerFontSize = headerFontSize ?: 24.0,
+                        titleFont = titleFont ?: "TB",
+                        titleFontSize = titleFontSize ?: 20.0,
                         pageFont = pageFont ?: "HN",
                         pageFontSize = pageFontSize ?: 10.0,
                         itemFont = itemFont ?: "HN",

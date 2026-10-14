@@ -366,7 +366,7 @@ class CreatePageSetDialogTest {
             CreatePageSetDialog(
                 templates = listOf("default.jinja"),
                 countries = listOf(uk, france),
-                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, countryId, _, _ ->
+                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, countryId, _, _, _, _ ->
                     createdCountryId = countryId
                 },
                 onDismiss = {},
@@ -403,7 +403,7 @@ class CreatePageSetDialogTest {
             CreatePageSetDialog(
                 templates = listOf("default.jinja"),
                 themes = listOf(aviation, space),
-                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, themeId ->
+                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, themeId, _, _ ->
                     createdThemeId = themeId
                 },
                 onDismiss = {},
@@ -446,7 +446,7 @@ class CreatePageSetDialogTest {
                 templates = listOf("default.jinja"),
                 countries = listOf(uk),
                 themes = listOf(space),
-                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, countryId, _, themeId ->
+                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, countryId, _, themeId, _, _ ->
                     createdCountryId = countryId
                     createdThemeId = themeId
                 },

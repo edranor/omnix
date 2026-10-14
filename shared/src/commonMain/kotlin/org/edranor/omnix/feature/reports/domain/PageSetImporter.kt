@@ -189,6 +189,9 @@ class PageSetImporter(
                 itemFont = bundle.pageSet.itemFont ?: "HN",
                 itemFontSize = bundle.pageSet.itemFontSize ?: 8.0,
                 mountColor = bundle.pageSet.mountColor ?: "Black",
+                title = bundle.pageSet.title,
+                titleFont = bundle.pageSet.titleFont ?: "TB",
+                titleFontSize = bundle.pageSet.titleFontSize ?: 20.0,
             )
         pageSetRepository.insertPageSet(pageSetModel)
 
@@ -222,6 +225,9 @@ class PageSetImporter(
                     itemFontSize = pageData.itemFontSize,
                     pageWidth = pageData.pageWidth,
                     pageHeight = pageData.pageHeight,
+                    title = pageData.title,
+                    titleFontFamily = pageData.titleFontFamily,
+                    titleFontSize = pageData.titleFontSize,
                 )
             pageSetRepository.insertPage(pageModel)
 

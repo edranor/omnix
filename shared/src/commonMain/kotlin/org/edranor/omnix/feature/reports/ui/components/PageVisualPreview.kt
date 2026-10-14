@@ -131,6 +131,7 @@ data class ResolvedPageLayout(
     val hSpacingMm: Double,
     val vSpacingMm: Double,
     val albumHeader: AlbumHeaderInfo? = null,
+    val pageTitle: AlbumHeaderInfo? = null,
     val footerFontFamily: String = "HN",
     val footerFontSizePt: Double = 8.0,
     val hasBorder: Boolean = false,
@@ -284,6 +285,54 @@ internal fun parseAlbumHeader(template: String?): AlbumHeaderInfo? {
         alignment = align,
         padMm = pad,
     )
+}
+
+/**
+ * Parses page title text, font, size, and padding from ALBUM_PAGES_TITLE or DSL title directive.
+ */
+internal fun parseAlbumTitle(template: String?): AlbumHeaderInfo? {
+    if (template.isNullOrBlank()) return null
+    val regex =
+        Regex(
+            """ALBUM_PAGES_TITLE\s*\(\s*(?:([A-Za-z0-9]+)\s+)?(?:([\d.]+)\s+)?\"((?:\\.|[^\"])*)\"(?:\s+([\d.]+))?\s*\)""",
+            RegexOption.IGNORE_CASE,
+        )
+    val match = regex.find(template)
+    if (match != null) {
+        val text = match.groupValues[3].replace("\\\"", "\"").replace("\\n", "\n")
+        if (text.isBlank()) return null
+        val font = match.groupValues[1].takeIf { it.isNotBlank() } ?: "HN"
+        val size = match.groupValues[2].toDoubleOrNull() ?: 14.0
+        val pad = match.groupValues[4].toDoubleOrNull() ?: 5.0
+        return AlbumHeaderInfo(
+            text = text,
+            fontFamily = font,
+            fontSizePt = size,
+            alignment = "C",
+            padMm = pad,
+        )
+    }
+    val dslRegex =
+        Regex(
+            """(?:default_)?title\s+(?:font\(\s*([A-Za-z0-9]+)\s+([\d.]+)\s*\)\s+)?\"((?:\\.|[^\"])*)\"(?:\s+([\d.]+))?""",
+            RegexOption.IGNORE_CASE,
+        )
+    val dslMatch = dslRegex.find(template)
+    if (dslMatch != null) {
+        val text = dslMatch.groupValues[3].replace("\\\"", "\"").replace("\\n", "\n")
+        if (text.isBlank()) return null
+        val font = dslMatch.groupValues[1].takeIf { it.isNotBlank() } ?: "HN"
+        val size = dslMatch.groupValues[2].toDoubleOrNull() ?: 14.0
+        val pad = dslMatch.groupValues[4].toDoubleOrNull() ?: 5.0
+        return AlbumHeaderInfo(
+            text = text,
+            fontFamily = font,
+            fontSizePt = size,
+            alignment = "C",
+            padMm = pad,
+        )
+    }
+    return null
 }
 
 /**
@@ -451,6 +500,9 @@ internal fun resolvePageLayout(
     val hSpace = page?.colSpacing ?: templateSpacing?.first ?: pageSet?.horizontalSpacing ?: 5.0
     val vSpace = page?.rowSpacing ?: templateSpacing?.second ?: pageSet?.verticalSpacing ?: 5.0
 
+    val effectiveHeader = resolveEffectiveHeader(pageSet, albumHeader)
+    val effectiveTitle = resolveEffectiveTitle(pageSet, page, templateContent)
+
     return ResolvedPageLayout(
         pageWidthMm = width,
         pageHeightMm = height,
@@ -460,11 +512,56 @@ internal fun resolvePageLayout(
         bottomMarginMm = bottom,
         hSpacingMm = hSpace,
         vSpacingMm = vSpace,
-        albumHeader = albumHeader,
+        albumHeader = effectiveHeader,
+        pageTitle = effectiveTitle,
         footerFontFamily = footerFont?.first ?: "HN",
         footerFontSizePt = footerFont?.second ?: 8.0,
         hasBorder = hasBorder,
     )
+}
+
+private fun resolveEffectiveHeader(
+    pageSet: PageSetModel?,
+    albumHeader: AlbumHeaderInfo?,
+): AlbumHeaderInfo? {
+    return albumHeader
+        ?: pageSet?.header?.takeIf { it.isNotBlank() }?.let {
+            AlbumHeaderInfo(
+                text = it,
+                fontFamily = pageSet.headerFont ?: "TB",
+                fontSizePt = pageSet.headerFontSize ?: 24.0,
+                alignment = "C",
+                padMm = 8.0,
+            )
+        }
+}
+
+private fun resolveEffectiveTitle(
+    pageSet: PageSetModel?,
+    page: PageModel?,
+    templateContent: String?,
+): AlbumHeaderInfo? {
+    val pageTitle = page?.title
+    if (pageTitle != null) {
+        if (pageTitle.isBlank()) return null
+        return AlbumHeaderInfo(
+            text = pageTitle,
+            fontFamily = page.titleFontFamily ?: pageSet?.titleFont ?: "TB",
+            fontSizePt = page.titleFontSize ?: pageSet?.titleFontSize ?: 20.0,
+            alignment = "C",
+            padMm = 5.0,
+        )
+    }
+    return parseAlbumTitle(templateContent)
+        ?: pageSet?.title?.takeIf { it.isNotBlank() }?.let {
+            AlbumHeaderInfo(
+                text = it,
+                fontFamily = pageSet.titleFont ?: "TB",
+                fontSizePt = pageSet.titleFontSize ?: 20.0,
+                alignment = "C",
+                padMm = 5.0,
+            )
+        }
 }
 
 /**
@@ -689,8 +786,45 @@ fun PageVisualPreview(
                         previewRowInfos.clear()
                         allRowLayoutInfos.clear()
                         pageRowSlots.clear()
-                        pageRowCentersY.clear()
                         var currentY = if (layout.hasBorder) 2.0 else 0.0
+
+                        // Render page title inside border at top of content area
+                        if (layout.pageTitle != null && layout.pageTitle.text.isNotBlank()) {
+                            val pt = layout.pageTitle
+                            val titleFontMm = pt.fontSizePt * 0.3528
+                            val titleHeightMm = titleFontMm * 1.35
+                            val titleY = currentY
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .offset(x = 0.dp, y = (titleY * scale).dp)
+                                        .width((usableWidth * scale).dp)
+                                        .heightIn(min = (titleHeightMm * scale).dp),
+                            ) {
+                                val textAlign =
+                                    when (pt.alignment.uppercase()) {
+                                        "L" -> TextAlign.Start
+                                        "R" -> TextAlign.End
+                                        else -> TextAlign.Center
+                                    }
+                                Text(
+                                    text = pt.text,
+                                    fontSize = (titleFontMm * scale).sp,
+                                    letterSpacing = resolvePreviewLetterSpacing(pt.fontFamily),
+                                    fontFamily = resolvePreviewFontFamily(pt.fontFamily),
+                                    fontWeight =
+                                        resolvePreviewFontWeight(
+                                            pt.fontFamily,
+                                        ).let { if (it == FontWeight.Normal) FontWeight.Bold else it },
+                                    fontStyle = resolvePreviewFontStyle(pt.fontFamily),
+                                    textAlign = textAlign,
+                                    softWrap = false,
+                                    maxLines = 1,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            currentY += titleHeightMm + pt.padMm
+                        }
 
                         val defaultRowFontFamily =
                             page?.itemFontFamily?.takeIf { it.isNotBlank() }

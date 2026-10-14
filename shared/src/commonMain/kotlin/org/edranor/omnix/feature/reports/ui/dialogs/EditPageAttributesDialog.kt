@@ -94,6 +94,7 @@ fun EditPageAttributesDialog(
     val defaultRowSpacingLabel = "Default ($defaultRowSpacing mm)"
 
     var pageName by remember { mutableStateOf(page.name ?: "") }
+    var pageTitle by remember { mutableStateOf(page.title ?: "") }
     var selectedSetId by remember { mutableStateOf(page.setId) }
     var selectedFilterId by remember { mutableStateOf(page.filterId) }
     var setDropdownExpanded by remember { mutableStateOf(false) }
@@ -104,6 +105,8 @@ fun EditPageAttributesDialog(
     var colSpacing by remember {
         mutableStateOf(page.colSpacing?.toString() ?: defaultColSpacingLabel)
     }
+    var titleFontFamily by remember { mutableStateOf(page.titleFontFamily ?: "") }
+    var titleFontSize by remember { mutableStateOf(page.titleFontSize?.toString() ?: "") }
     var fontFamily by remember { mutableStateOf(page.fontFamily ?: "") }
     var fontSize by remember { mutableStateOf(page.fontSize?.toString() ?: "") }
     var itemFontFamily by remember { mutableStateOf(page.itemFontFamily ?: "") }
@@ -135,10 +138,13 @@ fun EditPageAttributesDialog(
         onSave(
             page.copy(
                 name = pageName.takeIf { it.isNotBlank() },
+                title = pageTitle.takeIf { it.isNotBlank() },
                 setId = selectedSetId,
                 filterId = selectedFilterId,
                 rowSpacing = rowSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
                 colSpacing = colSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
+                titleFontFamily = titleFontFamily.takeIf { it.isNotBlank() },
+                titleFontSize = titleFontSize.toDoubleOrNull(),
                 fontFamily = fontFamily.takeIf { it.isNotBlank() },
                 fontSize = fontSize.toDoubleOrNull(),
                 itemFontFamily = itemFontFamily.takeIf { it.isNotBlank() },
@@ -221,13 +227,26 @@ fun EditPageAttributesDialog(
                             .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    DesktopFormField(
-                        label = "Page Name",
-                        value = pageName,
-                        onValueChange = { pageName = it },
-                        placeholder = "e.g. Page 1",
-                        modifier = Modifier.focusRequester(focusRequester).fillMaxWidth(),
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        DesktopFormField(
+                            label = "Page Name",
+                            value = pageName,
+                            onValueChange = { pageName = it },
+                            placeholder = "e.g. Page 1",
+                            modifier = Modifier.focusRequester(focusRequester).weight(1f),
+                        )
+
+                        DesktopFormField(
+                            label = "Page Title (Optional)",
+                            value = pageTitle,
+                            onValueChange = { pageTitle = it },
+                            placeholder = pageSet?.title?.takeIf { it.isNotBlank() } ?: "Title text displayed inside border",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -303,6 +322,29 @@ fun EditPageAttributesDialog(
                                 )
                             }
                         }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        FontFamilyDropdown(
+                            fontFamily = titleFontFamily,
+                            onFontFamilyChange = { titleFontFamily = it },
+                            customFonts = customFonts,
+                            modifier = Modifier.weight(1f),
+                            labelText = "Title Font Family",
+                            defaultOptionLabel = "Inherit (${pageSet?.titleFont ?: "TB"})",
+                        )
+                        DesktopFormField(
+                            label = "Title Font Size",
+                            value = titleFontSize,
+                            onValueChange = { titleFontSize = it },
+                            placeholder = "Default (${pageSet?.titleFontSize ?: 20.0} pt)",
+                            suffix = "pt",
+                            modifier = Modifier.width(140.dp),
+                        )
                     }
 
                     Row(

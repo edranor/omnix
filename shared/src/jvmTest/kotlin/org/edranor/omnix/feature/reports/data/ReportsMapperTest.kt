@@ -58,6 +58,9 @@ class ReportsMapperTest {
                 item_font_size = 9.0,
                 mount_color = "Black",
                 created_at = "2026-01-01",
+                title = "British Empire Inside Title",
+                title_font = "TB",
+                title_font_size = 22.0,
             )
 
         val domainModel = pageSetEntity.toDomainModel()
@@ -67,6 +70,9 @@ class ReportsMapperTest {
         assertEquals("sec_stamps", domainModel.sectionId)
         assertEquals("theme_aviation", domainModel.themeId)
         assertEquals("British Empire Header", domainModel.header)
+        assertEquals("British Empire Inside Title", domainModel.title)
+        assertEquals("TB", domainModel.titleFont)
+        assertEquals(22.0, domainModel.titleFontSize)
         assertEquals("TB", domainModel.headerFont)
         assertEquals(24.0, domainModel.headerFontSize)
         assertEquals("HN", domainModel.pageFont)
@@ -95,6 +101,9 @@ class ReportsMapperTest {
         assertEquals(pageSetEntity.section_id, entityBack.section_id)
         assertEquals(pageSetEntity.theme_id, entityBack.theme_id)
         assertEquals(pageSetEntity.header_, entityBack.header_)
+        assertEquals(pageSetEntity.title, entityBack.title)
+        assertEquals(pageSetEntity.title_font, entityBack.title_font)
+        assertEquals(pageSetEntity.title_font_size, entityBack.title_font_size)
         assertEquals(pageSetEntity.header_font, entityBack.header_font)
         assertEquals(pageSetEntity.header_font_size, entityBack.header_font_size)
         assertEquals(pageSetEntity.page_font, entityBack.page_font)
@@ -137,6 +146,9 @@ class ReportsMapperTest {
                 page_width = 210.0,
                 page_height = 297.0,
                 created_at = "2026-01-01",
+                title = "Page 1 Inside Title",
+                title_font_family = "TB",
+                title_font_size = 18.0,
             )
 
         val domain = pageEntity.toDomainModel()
@@ -144,6 +156,10 @@ class ReportsMapperTest {
         assertEquals("ps_1", domain.pageSetId)
         assertEquals(1L, domain.sequence)
         assertEquals("Page 1 Title", domain.name)
+        assertEquals("Page 1 Inside Title", domain.title)
+        assertEquals("TB", domain.titleFontFamily)
+        assertEquals("TB", domain.titleFont)
+        assertEquals(18.0, domain.titleFontSize)
         assertEquals("set_1", domain.setId)
         assertEquals("ds_1", domain.filterId)
         assertEquals("ds_1", domain.datasetId)
@@ -159,6 +175,9 @@ class ReportsMapperTest {
 
         val convertedBack = domain.toEntity()
         assertEquals(pageEntity.id, convertedBack.id)
+        assertEquals(pageEntity.title, convertedBack.title)
+        assertEquals(pageEntity.title_font_family, convertedBack.title_font_family)
+        assertEquals(pageEntity.title_font_size, convertedBack.title_font_size)
         assertEquals(pageEntity.page_set_id, convertedBack.page_set_id)
         assertEquals(pageEntity.sequence, convertedBack.sequence)
         assertEquals(pageEntity.name, convertedBack.name)
@@ -195,12 +214,18 @@ class ReportsMapperTest {
                 page_width = null,
                 page_height = null,
                 created_at = null,
+                title = null,
+                title_font_family = null,
+                title_font_size = null,
             )
 
         val domain = pageEntity.toDomainModel()
         assertEquals("", domain.pageSetId)
         assertEquals(null, domain.pageWidth)
         assertEquals(null, domain.pageHeight)
+        assertEquals(null, domain.title)
+        assertEquals(null, domain.titleFontFamily)
+        assertEquals(null, domain.titleFontSize)
     }
 
     @Test

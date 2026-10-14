@@ -118,6 +118,9 @@ internal fun PageSetDetailEditor(
     var countryDropdownExpanded by remember { mutableStateOf(false) }
     var sectionDropdownExpanded by remember { mutableStateOf(false) }
     var themeDropdownExpanded by remember { mutableStateOf(false) }
+    var title by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.title ?: "") }
+    var titleFont by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.titleFont ?: "TB") }
+    var titleFontSize by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.titleFontSize ?: 20.0).toString()) }
     var header by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.header ?: "") }
     var headerFont by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.headerFont ?: "TB") }
     var headerFontSize by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.headerFontSize ?: 24.0).toString()) }
@@ -144,6 +147,7 @@ internal fun PageSetDetailEditor(
     var templateDropdownExpanded by remember { mutableStateOf(false) }
     var mountColorDropdownExpanded by remember { mutableStateOf(false) }
     var fontDropdownExpanded by remember { mutableStateOf(false) }
+    var titleFontDropdownExpanded by remember { mutableStateOf(false) }
     var pageFontDropdownExpanded by remember { mutableStateOf(false) }
     var itemFontDropdownExpanded by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableStateOf(0) }
@@ -158,6 +162,8 @@ internal fun PageSetDetailEditor(
     val allFonts = remember(customFonts) { AlbumEasyBuiltInFonts.getAllAvailableFonts(customFonts) }
     val selectedFontName =
         allFonts.find { it.code.equals(headerFont.trim(), ignoreCase = true) }?.displayName ?: headerFont
+    val selectedTitleFontName =
+        allFonts.find { it.code.equals(titleFont.trim(), ignoreCase = true) }?.displayName ?: titleFont
     val selectedPageFontName =
         allFonts.find { it.code.equals(pageFont.trim(), ignoreCase = true) }?.displayName ?: pageFont
     val selectedItemFontName =
@@ -172,6 +178,9 @@ internal fun PageSetDetailEditor(
             countryId = effectiveCountryId,
             sectionId = effectiveSectionId,
             themeId = effectiveThemeId,
+            title = title.ifBlank { null },
+            titleFont = titleFont,
+            titleFontSize = titleFontSize.toDoubleOrNull() ?: 20.0,
             header = header.ifBlank { null },
             headerFont = headerFont,
             headerFontSize = headerFontSize.toDoubleOrNull() ?: 24.0,
@@ -504,6 +513,13 @@ internal fun PageSetDetailEditor(
                                     placeholder = "Album header text displayed on pages",
                                 )
 
+                                DesktopFormField(
+                                    label = "Page Title (Optional)",
+                                    value = title,
+                                    onValueChange = { title = it },
+                                    placeholder = "Default title text displayed inside page border",
+                                )
+
                                 DesktopDropdownField(
                                     label = "AlbumEasy Template",
                                     value = templateFilename ?: "None (Built-in Default)",
@@ -721,6 +737,39 @@ internal fun PageSetDetailEditor(
                                         label = "Header Font Size",
                                         value = headerFontSize,
                                         onValueChange = { headerFontSize = it },
+                                        suffix = "pt",
+                                        modifier = Modifier.width(140.dp),
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    verticalAlignment = Alignment.Bottom,
+                                ) {
+                                    DesktopDropdownField(
+                                        label = "Title Font",
+                                        value = selectedTitleFontName,
+                                        expanded = titleFontDropdownExpanded,
+                                        onExpandedChange = { titleFontDropdownExpanded = it },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        allFonts.forEach { font ->
+                                            DropdownMenuItem(
+                                                text = { Text(font.displayName) },
+                                                onClick = {
+                                                    titleFont = font.code
+                                                    titleFontDropdownExpanded = false
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                    DesktopFormField(
+                                        label = "Title Font Size",
+                                        value = titleFontSize,
+                                        onValueChange = { titleFontSize = it },
+                                        placeholder = "20.0",
                                         suffix = "pt",
                                         modifier = Modifier.width(140.dp),
                                     )

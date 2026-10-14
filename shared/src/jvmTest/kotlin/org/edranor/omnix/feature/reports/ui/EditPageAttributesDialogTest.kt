@@ -397,7 +397,7 @@ class EditPageAttributesDialogTest {
 
         // Select template
         composeTestRule.onNodeWithText("Page Template").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("Default (default.omnix)").performClick()
+        composeTestRule.onNodeWithText("Default (default.omnix)").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("custom.jinja").performClick()
