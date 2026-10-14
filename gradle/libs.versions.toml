@@ -25,6 +25,7 @@ multiplatformSettings = "1.1.1"
 kamel = "0.9.5"
 kover = "0.9.1"
 quickjs-kt = "1.0.14"
+pdfbox = "3.0.3"
 
 [libraries]
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
@@ -63,6 +64,7 @@ multiplatform-settings-coroutines = { module = "com.russhwolf:multiplatform-sett
 multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatformSettings" }
 kamel-image = { module = "media.kamel:kamel-image", version.ref = "kamel" }
 quickjs-kt = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs-kt" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

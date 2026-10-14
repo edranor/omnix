@@ -144,7 +144,7 @@ class PageEditorTopAppBarTest {
         composeTestRule.onNodeWithContentDescription("Page Attributes").assertIsDisplayed().performClick()
         assertEquals(1, attributesCount)
 
-        composeTestRule.onNodeWithContentDescription("Open in AlbumEasy").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithContentDescription("Export AlbumEasy (.txt)").assertIsDisplayed().performClick()
         assertEquals(1, albumEasyCount)
 
         composeTestRule.onNodeWithContentDescription("Generate PDF").assertIsDisplayed().performClick()

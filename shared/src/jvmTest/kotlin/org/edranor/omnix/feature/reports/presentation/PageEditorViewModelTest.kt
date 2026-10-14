@@ -35,7 +35,7 @@ import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.reports.data.PageSetRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
-import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
+import org.edranor.omnix.feature.reports.domain.DirectPdfGenerator
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
@@ -84,8 +84,8 @@ class PageEditorViewModelTest {
         tempDir.mkdirs()
 
         val autoLayoutEngine = PageSetAutoLayoutEngine(referenceItemsRepository)
-        val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, org.edranor.omnix.core.utils.PebbleTemplateEngine())
-        val albumEasyRunner = AlbumEasyRunner()
+        val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, settingsRepository)
+        val directPdfGenerator = DirectPdfGenerator()
         val collectibleSetRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database, testDispatcher)
         val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(database, testDispatcher, settingsRepository)
         val catalogSectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(database, testDispatcher)
@@ -97,7 +97,7 @@ class PageEditorViewModelTest {
                 referenceItemsRepository = referenceItemsRepository,
                 settingsRepository = settingsRepository,
                 albumEasyGenerator = albumEasyGenerator,
-                albumEasyRunner = albumEasyRunner,
+                directPdfGenerator = directPdfGenerator,
                 categoriesRepository = categoriesRepository,
                 collectibleSetRepository = collectibleSetRepo,
                 countriesRepository = countriesRepo,
@@ -239,17 +239,17 @@ class PageEditorViewModelTest {
             val curPage = viewModel.state.value.pages.first { it.id == "page1" }
             assertNull(curPage.templateFilename)
 
-            val updatedPage = curPage.copy(templateFilename = "two_column_special.jinja")
+            val updatedPage = curPage.copy(templateFilename = "two_column_special.omnix")
             viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(updatedPage))
             advanceUntilIdle()
 
             val pageInState = viewModel.state.value.pages.first { it.id == "page1" }
-            assertEquals("two_column_special.jinja", pageInState.templateFilename)
+            assertEquals("two_column_special.omnix", pageInState.templateFilename)
             assertEquals("Page attributes updated", viewModel.state.value.message)
 
             // Verify persistence in repository
             val pageInRepo = pageSetRepository.getPagesForPageSet("album1").first { it.id == "page1" }
-            assertEquals("two_column_special.jinja", pageInRepo.templateFilename)
+            assertEquals("two_column_special.omnix", pageInRepo.templateFilename)
         }
 
     @Test
@@ -260,7 +260,7 @@ class PageEditorViewModelTest {
 
             val templates = viewModel.state.value.templates
             assertTrue(templates.isNotEmpty())
-            assertTrue(templates.contains("default.jinja"))
+            assertTrue(templates.contains("default.omnix"))
         }
 
     @Test

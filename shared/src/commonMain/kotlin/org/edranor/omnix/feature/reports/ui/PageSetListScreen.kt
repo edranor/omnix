@@ -809,6 +809,10 @@ fun PageSetListScreen(
                                     header = null,
                                     headerFont = "TB",
                                     headerFontSize = 24.0,
+                                    pageFont = "HN",
+                                    pageFontSize = 10.0,
+                                    itemFont = "HN",
+                                    itemFontSize = 8.0,
                                     mountColor = "Black",
                                 )
                             }
@@ -848,6 +852,10 @@ fun PageSetListScreen(
                                         header = created.header,
                                         headerFont = created.headerFont,
                                         headerFontSize = created.headerFontSize,
+                                        pageFont = created.pageFont,
+                                        pageFontSize = created.pageFontSize,
+                                        itemFont = created.itemFont,
+                                        itemFontSize = created.itemFontSize,
                                         mountColor = created.mountColor,
                                         countryId = created.countryId,
                                         sectionId = created.sectionId,
@@ -880,6 +888,9 @@ fun PageSetListScreen(
                                 },
                                 onGeneratePdf = {
                                     editorViewModel.processIntent(PageSetEditorViewModel.Intent.GeneratePdf)
+                                },
+                                onExportAlbumEasyTxt = {
+                                    editorViewModel.processIntent(PageSetEditorViewModel.Intent.ExportAlbumEasyTxt)
                                 },
                                 onAddPage = {
                                     editorViewModel.processIntent(PageSetEditorViewModel.Intent.AddPage(set.id))

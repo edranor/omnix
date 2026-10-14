@@ -43,16 +43,17 @@ data class TemplateManagementViewState(
  * ViewModel managing template file creation, deletion, opening in external editor, and sample PDF generation.
  *
  * @param settingsRepository Repository providing configuration paths for templates and external editors.
- * @param albumEasyGenerator Generator creating markup files for AlbumEasy.
- * @param albumEasyRunner Runner invoking the external AlbumEasy executable.
+ * @param albumEasyGenerator Generator creating ASTs and markup files for Omnix Page DSL and AlbumEasy.
+ * @param directPdfGenerator Native PDF generator rendering ASTs directly to PDF.
+ * @param externalToolsLauncher Platform utility launcher for file system and external processes.
  */
 class TemplateManagementViewModel(
     private val settingsRepository: SettingsRepository,
     private val albumEasyGenerator: org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator,
-    private val albumEasyRunner: org.edranor.omnix.feature.reports.domain.AlbumEasyRunner,
+    private val directPdfGenerator: org.edranor.omnix.feature.reports.domain.DirectPdfGenerator =
+        org.edranor.omnix.feature.reports.domain.DirectPdfGenerator(),
+    private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
 ) : ViewModel() {
-    private val externalToolsLauncher = ExternalToolsLauncher()
-
     private val _state = MutableStateFlow(TemplateManagementViewState())
 
     /**
@@ -82,7 +83,7 @@ class TemplateManagementViewModel(
             val useDefaultStartingPoint: Boolean = true,
         ) : Action
 
-        /** Resets default.jinja to the built-in factory default. */
+        /** Resets default.omnix to the built-in factory default. */
         object ResetDefaultTemplate : Action
 
         /** Opens the template file in the user's external text editor. */
@@ -132,17 +133,6 @@ class TemplateManagementViewModel(
                     return@launch
                 }
 
-                val albumPath = settingsRepository.albumEasyPath.first()
-                if (albumPath.isBlank()) {
-                    _state.update {
-                        reduce(
-                            it,
-                            Action.SetErrorMessage("Please configure AlbumEasy Executable Path in Settings first."),
-                        )
-                    }
-                    return@launch
-                }
-
                 // Create dummy data
                 val dummyPageSet =
                     org.edranor.omnix.feature.reports.domain.PageSetModel(
@@ -188,23 +178,20 @@ class TemplateManagementViewModel(
                         ),
                     )
 
-                val txtContent =
-                    albumEasyGenerator.generateContent(
+                val ast =
+                    albumEasyGenerator.buildAst(
                         dummyPageSet,
                         listOf(Pair(dummyPage, dummyElements)),
                         content,
                     )
 
                 val tempDir = externalToolsLauncher.getTempDir()
-                val tempFile = "sample_template_preview.txt"
-                externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
-
-                val fullFilePath = if (tempDir.endsWith("/") || tempDir.endsWith("\\")) "$tempDir$tempFile" else "$tempDir/$tempFile"
-                val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
+                val pdfFile = "sample_template_preview.pdf"
+                val fullPdfPath = if (tempDir.endsWith("/") || tempDir.endsWith("\\")) "$tempDir$pdfFile" else "$tempDir/$pdfFile"
+                val result = directPdfGenerator.generatePdf(ast, fullPdfPath, tempDir)
 
                 if (result.success) {
-                    val pdfPath = fullFilePath.replace(".txt", ".pdf")
-                    externalToolsLauncher.launchTextEditor("", pdfPath)
+                    externalToolsLauncher.launchTextEditor("", fullPdfPath)
                 } else {
                     _state.update { reduce(it, Action.SetErrorMessage("Failed to generate sample PDF: ${result.message}")) }
                 }
@@ -250,7 +237,12 @@ class TemplateManagementViewModel(
                     return@launch
                 }
 
-                val finalName = if (action.filename.endsWith(".jinja")) action.filename else "${action.filename}.jinja"
+                val finalName =
+                    if (action.filename.endsWith(".omnix") || action.filename.endsWith(".jinja")) {
+                        action.filename
+                    } else {
+                        "${action.filename}.omnix"
+                    }
                 val content = if (action.useDefaultStartingPoint) null else ""
                 val success = externalToolsLauncher.createTemplate(path, finalName, content)
 

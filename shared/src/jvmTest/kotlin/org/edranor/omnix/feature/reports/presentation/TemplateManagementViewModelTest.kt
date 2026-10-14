@@ -29,7 +29,7 @@ import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
-import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
+import org.edranor.omnix.feature.reports.domain.DirectPdfGenerator
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -65,11 +65,10 @@ class TemplateManagementViewModelTest {
         org.edranor.omnix.database.OmnixDatabase.Schema.create(driver)
         val database = org.edranor.omnix.database.OmnixDatabase(driver)
         val refRepo = ReferenceItemsRepository(database, driver, testDispatcher)
-        val templateEngine = org.edranor.omnix.core.utils.PebbleTemplateEngine()
-        val generator = AlbumEasyGenerator(refRepo, templateEngine)
-        val runner = AlbumEasyRunner()
+        val generator = AlbumEasyGenerator(refRepo, settingsRepository)
+        val directPdfGenerator = DirectPdfGenerator()
 
-        viewModel = TemplateManagementViewModel(settingsRepository, generator, runner)
+        viewModel = TemplateManagementViewModel(settingsRepository, generator, directPdfGenerator)
     }
 
     @After
@@ -85,7 +84,7 @@ class TemplateManagementViewModelTest {
             advanceUntilIdle()
 
             val defaultFile = File(templatesDir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-            assertTrue(defaultFile.exists(), "default.jinja should be created automatically")
+            assertTrue(defaultFile.exists(), "default.omnix should be created automatically")
             assertEquals(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE, defaultFile.readText())
             assertTrue(viewModel.state.value.templates.contains(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))
         }
@@ -93,7 +92,6 @@ class TemplateManagementViewModelTest {
     @Test
     fun testCreateTemplate_withDefaultStartingPoint() =
         runTest {
-            // First modify default.jinja to test copying user customization
             val defaultFile = File(templatesDir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
             defaultFile.writeText("CUSTOM_DEFAULT_CONTENT")
 
@@ -105,10 +103,10 @@ class TemplateManagementViewModelTest {
             )
             advanceUntilIdle()
 
-            val createdFile = File(templatesDir, "custom_album.jinja")
+            val createdFile = File(templatesDir, "custom_album.omnix")
             assertTrue(createdFile.exists())
             assertEquals("CUSTOM_DEFAULT_CONTENT", createdFile.readText())
-            assertTrue(viewModel.state.value.templates.contains("custom_album.jinja"))
+            assertTrue(viewModel.state.value.templates.contains("custom_album.omnix"))
         }
 
     @Test
@@ -122,10 +120,10 @@ class TemplateManagementViewModelTest {
             )
             advanceUntilIdle()
 
-            val createdFile = File(templatesDir, "blank_album.jinja")
+            val createdFile = File(templatesDir, "blank_album.omnix")
             assertTrue(createdFile.exists())
             assertEquals("", createdFile.readText())
-            assertTrue(viewModel.state.value.templates.contains("blank_album.jinja"))
+            assertTrue(viewModel.state.value.templates.contains("blank_album.omnix"))
         }
 
     @Test

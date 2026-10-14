@@ -114,6 +114,7 @@ fun PageEditorScreen(
     var newTextAlignment by remember { mutableStateOf("CENTER") }
     var newFontFamily by remember { mutableStateOf("HN") }
     var newFontSize by remember { mutableStateOf("10.0") }
+    var newTextShowBorder by remember { mutableStateOf(false) }
 
     var showAddParagraphDialog by remember { mutableStateOf(false) }
     var newParagraphContent by remember { mutableStateOf("") }
@@ -123,6 +124,7 @@ fun PageEditorScreen(
     var newParagraphPadding by remember { mutableStateOf("") }
     var newParagraphRightPadding by remember { mutableStateOf("") }
     var newParagraphVSpace by remember { mutableStateOf("") }
+    var newParagraphShowBorder by remember { mutableStateOf(false) }
 
     var showAddLineBreakDialog by remember { mutableStateOf(false) }
     var newRowAlignment by remember { mutableStateOf("ES") }
@@ -176,6 +178,8 @@ fun PageEditorScreen(
         onNewFontFamilyChange = { newFontFamily = it },
         newFontSize = newFontSize,
         onNewFontSizeChange = { newFontSize = it },
+        newTextShowBorder = newTextShowBorder,
+        onNewTextShowBorderChange = { newTextShowBorder = it },
         showAddParagraphDialog = showAddParagraphDialog,
         onShowAddParagraphDialogChange = { showAddParagraphDialog = it },
         newParagraphContent = newParagraphContent,
@@ -192,6 +196,8 @@ fun PageEditorScreen(
         onNewParagraphRightPaddingChange = { newParagraphRightPadding = it },
         newParagraphVSpace = newParagraphVSpace,
         onNewParagraphVSpaceChange = { newParagraphVSpace = it },
+        newParagraphShowBorder = newParagraphShowBorder,
+        onNewParagraphShowBorderChange = { newParagraphShowBorder = it },
         showAddImageDialog = showAddImageDialog,
         onShowAddImageDialogChange = { showAddImageDialog = it },
         newImagePath = newImagePath,
@@ -230,24 +236,33 @@ fun PageEditorScreen(
         onEditingElementIdChange = { editingElementId = it },
     )
 
+    val currentPage = pages.find { it.id == pageId }
+    val defaultPageFontFamily =
+        currentPage?.fontFamily?.takeIf { it.isNotBlank() }
+            ?: pageSet?.pageFont?.takeIf { it.isNotBlank() }
+            ?: "HN"
+    val defaultPageFontSize = currentPage?.fontSize ?: pageSet?.pageFontSize ?: 10.0
+
     val handleEditElement: (PageElementModel) -> Unit = { element ->
         editingElementId = element.id
         when (element.elementType) {
             PageElementType.TEXT -> {
                 newTextContent = element.textContent ?: ""
                 newTextAlignment = element.textAlignment?.code ?: "CENTER"
-                newFontFamily = element.fontFamily ?: "HN"
-                newFontSize = (element.fontSize ?: 10.0).toString()
+                newFontFamily = element.fontFamily ?: defaultPageFontFamily
+                newFontSize = (element.fontSize ?: defaultPageFontSize).toString()
+                newTextShowBorder = element.showBorder
                 showAddTextDialog = true
             }
             PageElementType.PARAGRAPH -> {
                 newParagraphContent = element.textContent ?: ""
                 newParagraphAlignment = element.textAlignment?.code ?: "JUSTIFY"
-                newParagraphFontFamily = element.fontFamily ?: "HN"
-                newParagraphFontSize = (element.fontSize ?: 10.0).toString()
+                newParagraphFontFamily = element.fontFamily ?: defaultPageFontFamily
+                newParagraphFontSize = (element.fontSize ?: defaultPageFontSize).toString()
                 newParagraphPadding = element.padding?.toString() ?: ""
                 newParagraphRightPadding = element.rightPadding?.toString() ?: ""
                 newParagraphVSpace = element.vspace?.toString() ?: ""
+                newParagraphShowBorder = element.showBorder
                 showAddParagraphDialog = true
             }
             PageElementType.SPACER -> {
@@ -284,19 +299,21 @@ fun PageEditorScreen(
         editingElementId = null
         newTextContent = ""
         newTextAlignment = "CENTER"
-        newFontFamily = "HN"
-        newFontSize = "10.0"
+        newFontFamily = defaultPageFontFamily
+        newFontSize = defaultPageFontSize.toString()
+        newTextShowBorder = false
         showAddTextDialog = true
     }
     val handleAddParagraph = {
         editingElementId = null
         newParagraphContent = ""
         newParagraphAlignment = "JUSTIFY"
-        newParagraphFontFamily = "HN"
-        newParagraphFontSize = "10.0"
+        newParagraphFontFamily = defaultPageFontFamily
+        newParagraphFontSize = defaultPageFontSize.toString()
         newParagraphPadding = ""
         newParagraphRightPadding = ""
         newParagraphVSpace = ""
+        newParagraphShowBorder = false
         showAddParagraphDialog = true
     }
     val handleAddImage = {

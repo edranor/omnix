@@ -153,7 +153,7 @@ fun EditCustomFontDialog(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Text(
-                        text = "Select an installed system TrueType font and assign a short alias code for AlbumEasy templates.",
+                        text = "Select an installed system TrueType font and assign a short alias code for page templates.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -196,9 +196,9 @@ fun EditCustomFontDialog(
                         }
                     val aliasHelper =
                         if (cleanAlias.isBlank()) {
-                            "Short code used in templates (e.g. ALBUM_DEFINE_FONT)."
+                            "Short code used in templates (e.g. define_font / ALBUM_DEFINE_FONT)."
                         } else {
-                            "AlbumEasy command: ALBUM_DEFINE_FONT ($cleanAlias \"$cleanFontName\")"
+                            "DSL command: define_font $cleanAlias \"$cleanFontName\""
                         }
 
                     DesktopFormField(

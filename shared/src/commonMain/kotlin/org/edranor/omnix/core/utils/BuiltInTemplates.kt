@@ -21,13 +21,13 @@ import kotlinx.coroutines.runBlocking
 import omnix.shared.generated.resources.Res
 
 /**
- * Built-in default template constant and helpers for AlbumEasy report generation.
+ * Built-in default template constant and helpers for Omnix page generation.
  *
- * The factory default template is stored in composeResources/files/templates/default.jinja
+ * The factory default template is stored in composeResources/files/templates/default.omnix
  * and loaded dynamically at runtime.
  */
 object BuiltInTemplates {
-    const val DEFAULT_TEMPLATE_NAME = "default.jinja"
+    const val DEFAULT_TEMPLATE_NAME = "default.omnix"
 
     val FACTORY_DEFAULT_TEMPLATE: String by lazy {
         runBlocking {

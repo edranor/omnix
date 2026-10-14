@@ -52,6 +52,10 @@ class ReportsMapperTest {
                 header_ = "British Empire Header",
                 header_font = "TB",
                 header_font_size = 24.0,
+                page_font = "HN",
+                page_font_size = 11.0,
+                item_font = "TI",
+                item_font_size = 9.0,
                 mount_color = "Black",
                 created_at = "2026-01-01",
             )
@@ -65,6 +69,10 @@ class ReportsMapperTest {
         assertEquals("British Empire Header", domainModel.header)
         assertEquals("TB", domainModel.headerFont)
         assertEquals(24.0, domainModel.headerFontSize)
+        assertEquals("HN", domainModel.pageFont)
+        assertEquals(11.0, domainModel.pageFontSize)
+        assertEquals("TI", domainModel.itemFont)
+        assertEquals(9.0, domainModel.itemFontSize)
         assertEquals("Black", domainModel.mountColor)
         assertEquals("standard.html", domainModel.templateFilename)
         assertEquals(210.0, domainModel.pageWidth)
@@ -89,6 +97,10 @@ class ReportsMapperTest {
         assertEquals(pageSetEntity.header_, entityBack.header_)
         assertEquals(pageSetEntity.header_font, entityBack.header_font)
         assertEquals(pageSetEntity.header_font_size, entityBack.header_font_size)
+        assertEquals(pageSetEntity.page_font, entityBack.page_font)
+        assertEquals(pageSetEntity.page_font_size, entityBack.page_font_size)
+        assertEquals(pageSetEntity.item_font, entityBack.item_font)
+        assertEquals(pageSetEntity.item_font_size, entityBack.item_font_size)
         assertEquals(pageSetEntity.mount_color, entityBack.mount_color)
         assertEquals(pageSetEntity.template_filename, entityBack.template_filename)
         assertEquals(pageSetEntity.page_width, entityBack.page_width)
@@ -120,6 +132,8 @@ class ReportsMapperTest {
                 col_spacing = 7.0,
                 font_family = "HN",
                 font_size = 11.0,
+                item_font_family = "CN",
+                item_font_size = 8.5,
                 page_width = 210.0,
                 page_height = 297.0,
                 created_at = "2026-01-01",
@@ -138,6 +152,8 @@ class ReportsMapperTest {
         assertEquals(7.0, domain.colSpacing)
         assertEquals("HN", domain.fontFamily)
         assertEquals(11.0, domain.fontSize)
+        assertEquals("CN", domain.itemFontFamily)
+        assertEquals(8.5, domain.itemFontSize)
         assertEquals(210.0, domain.pageWidth)
         assertEquals(297.0, domain.pageHeight)
 
@@ -153,6 +169,8 @@ class ReportsMapperTest {
         assertEquals(pageEntity.col_spacing, convertedBack.col_spacing)
         assertEquals(pageEntity.font_family, convertedBack.font_family)
         assertEquals(pageEntity.font_size, convertedBack.font_size)
+        assertEquals(pageEntity.item_font_family, convertedBack.item_font_family)
+        assertEquals(pageEntity.item_font_size, convertedBack.item_font_size)
         assertEquals(pageEntity.page_width, convertedBack.page_width)
         assertEquals(pageEntity.page_height, convertedBack.page_height)
     }
@@ -172,6 +190,8 @@ class ReportsMapperTest {
                 col_spacing = null,
                 font_family = null,
                 font_size = null,
+                item_font_family = null,
+                item_font_size = null,
                 page_width = null,
                 page_height = null,
                 created_at = null,

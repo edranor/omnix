@@ -18,29 +18,32 @@
 package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.flow.first
+import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 
 /**
- * Result returned by PDF generation operations.
+ * Result returned by PDF generation or AlbumEasy export operations.
  *
- * @property success Whether the PDF generation succeeded.
+ * @property success Whether the operation succeeded.
  * @property message Informational or error description.
+ * @property pdfFilePath Optional path to the generated PDF or exported file.
  */
 data class GeneratePdfResult(
     val success: Boolean,
     val message: String,
+    val pdfFilePath: String? = null,
 )
 
 /**
- * Use case coordinating AlbumEasy text generation, compilation to PDF, and document launching.
+ * Use case coordinating native PDF generation, AlbumEasy (.txt) export, and document launching.
  *
  * @property pageSetRepository Repository for page sets and pages.
- * @property settingsRepository Repository for AlbumEasy path configurations.
- * @property albumEasyGenerator Generator producing AlbumEasy format text.
- * @property albumEasyRunner Process runner executing AlbumEasy CLI.
+ * @property settingsRepository Repository for output and template path configurations.
+ * @property albumEasyGenerator Generator building ASTs and producing AlbumEasy format text.
+ * @property directPdfGenerator Native multiplatform PDF generator rendering ASTs directly to PDF.
  * @property externalToolsLauncher Platform launcher for viewing documents and files.
  * @property imageRepository Optional repository for loading image blobs from database.
  */
@@ -48,16 +51,16 @@ class GeneratePagePdfUseCase(
     private val pageSetRepository: PageSetRepository,
     private val settingsRepository: SettingsRepository,
     private val albumEasyGenerator: AlbumEasyGenerator,
-    private val albumEasyRunner: AlbumEasyRunner,
+    private val directPdfGenerator: DirectPdfGenerator = DirectPdfGenerator(),
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val imageRepository: ImageRepository? = null,
 ) {
     /**
-     * Compiles a page to an AlbumEasy text file and generates the final PDF.
+     * Generates a native PDF for a single page or exports its AlbumEasy (.txt) source file.
      *
      * @param pageSetData Parent page set metadata.
      * @param pageId The page ID to compile.
-     * @param openInGui If true, opens the generated text file in the AlbumEasy GUI instead of compiling to PDF.
+     * @param openInGui If true, exports the AlbumEasy (.txt) file and opens it in the text editor instead of generating a PDF.
      * @return [GeneratePdfResult] indicating outcome.
      */
     suspend fun generatePagePdf(
@@ -65,16 +68,11 @@ class GeneratePagePdfUseCase(
         pageId: String,
         openInGui: Boolean = false,
     ): GeneratePdfResult {
-        val albumPath = settingsRepository.albumEasyPath.first()
         var templatesLoc = settingsRepository.templatesLocation.first()
         if (templatesLoc.isBlank()) {
             templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
         }
         val editorLoc = settingsRepository.editorDocumentsLocation.first()
-
-        if (albumPath.isBlank()) {
-            return GeneratePdfResult(false, "Error: AlbumEasy Executable Path is not configured in Settings.")
-        }
 
         val page =
             pageSetRepository.getPagesForPageSet(pageSetData.id).find { it.id == pageId }
@@ -84,12 +82,12 @@ class GeneratePagePdfUseCase(
         val templateFile =
             page.templateFilename?.takeIf { it.isNotBlank() }
                 ?: pageSetData.templateFilename?.takeIf { it.isNotBlank() }
-                ?: org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME
+                ?: BuiltInTemplates.DEFAULT_TEMPLATE_NAME
         var templateContent = externalToolsLauncher.readTextFile(templatesLoc, templateFile) ?: ""
         if (templateContent.isBlank()) {
             externalToolsLauncher.ensureDefaultTemplateExists(templatesLoc)
-            templateContent = externalToolsLauncher.readTextFile(templatesLoc, org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-                ?: org.edranor.omnix.core.utils.BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+            templateContent = externalToolsLauncher.readTextFile(templatesLoc, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+                ?: BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
         }
 
         val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
@@ -103,42 +101,56 @@ class GeneratePagePdfUseCase(
                 externalToolsLauncher = externalToolsLauncher,
             )
 
-        val txtContent =
-            albumEasyGenerator.generateContent(
-                pageSetData,
-                listOf(Pair(page, resolvedElems)),
-                templateContent,
-            )
-
         val timestamp = io.ktor.util.date.getTimeMillis()
-        val tempFile = "${pageSetData.name.replace(" ", "_")}_Page_${page.sequence}_$timestamp.txt"
+        val baseFileName = "${pageSetData.name.replace(" ", "_")}_Page_${page.sequence}_$timestamp"
 
-        externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
-
-        val fullFilePath =
-            if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
-                "$tempDir$tempFile"
-            } else {
-                "$tempDir/$tempFile"
-            }
-
-        val result =
-            if (openInGui) {
-                albumEasyRunner.openInGui(albumPath, fullFilePath)
-            } else {
-                albumEasyRunner.generatePdf(albumPath, fullFilePath)
-            }
-
-        return if (result.success) {
-            if (!openInGui) {
-                val pdfPath = fullFilePath.replace(".txt", ".pdf")
-                externalToolsLauncher.launchTextEditor("", pdfPath)
-                GeneratePdfResult(true, "Page PDF generated successfully.")
-            } else {
-                GeneratePdfResult(true, "AlbumEasy GUI launched successfully.")
-            }
+        return if (openInGui) {
+            val txtContent =
+                albumEasyGenerator.generateContent(
+                    pageSetData,
+                    listOf(Pair(page, resolvedElems)),
+                    templateContent,
+                )
+            val txtFile = "$baseFileName.txt"
+            externalToolsLauncher.writeTextFile(tempDir, txtFile, txtContent)
+            val fullTxtPath =
+                if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
+                    "$tempDir$txtFile"
+                } else {
+                    "$tempDir/$txtFile"
+                }
+            val editorPath = settingsRepository.textEditorPath.first()
+            externalToolsLauncher.launchTextEditor(editorPath, fullTxtPath)
+            GeneratePdfResult(true, "AlbumEasy (.txt) exported to: $fullTxtPath", fullTxtPath)
         } else {
-            GeneratePdfResult(false, "Error generating PDF: ${result.message}")
+            val ast =
+                albumEasyGenerator.buildAst(
+                    pageSetData,
+                    listOf(Pair(page, resolvedElems)),
+                    templateContent,
+                )
+            val pdfFile = "$baseFileName.pdf"
+            val fullPdfPath =
+                if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
+                    "$tempDir$pdfFile"
+                } else {
+                    "$tempDir/$pdfFile"
+                }
+            val result = directPdfGenerator.generatePdf(ast, fullPdfPath, tempDir)
+            if (result.success) {
+                externalToolsLauncher.launchTextEditor("", fullPdfPath)
+                GeneratePdfResult(true, "Page PDF generated successfully.", fullPdfPath)
+            } else {
+                GeneratePdfResult(false, "Error generating PDF: ${result.message}")
+            }
         }
     }
+
+    /**
+     * Exports a single page as an AlbumEasy (.txt) file along with resolved image assets.
+     */
+    suspend fun exportAlbumEasyTxt(
+        pageSetData: PageSetModel,
+        pageId: String,
+    ): GeneratePdfResult = generatePagePdf(pageSetData, pageId, openInGui = true)
 }

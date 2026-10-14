@@ -304,7 +304,7 @@ val appModule =
                 get(),
             )
         }
-        factory { org.edranor.omnix.feature.reports.domain.AlbumEasyRunner() }
+        factory { org.edranor.omnix.feature.reports.domain.DirectPdfGenerator(getOrNull()) }
         factory { org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator(get(), get(), getOrNull()) }
         factory { org.edranor.omnix.feature.reports.presentation.TemplateManagementViewModel(get(), get(), get()) }
         factory {
@@ -362,7 +362,7 @@ val appModule =
                 pageSetRepository = get(),
                 settingsRepository = get(),
                 albumEasyGenerator = get(),
-                albumEasyRunner = get(),
+                directPdfGenerator = get(),
                 imageRepository = getOrNull(),
                 pageSetExporter = getOrNull(),
             )
@@ -375,7 +375,7 @@ val appModule =
                 referenceItemsRepository = get(),
                 settingsRepository = get(),
                 albumEasyGenerator = get(),
-                albumEasyRunner = get(),
+                directPdfGenerator = get(),
                 categoriesRepository = get(),
                 imageRepository = get(),
                 savedDatasetsRepository = get(),

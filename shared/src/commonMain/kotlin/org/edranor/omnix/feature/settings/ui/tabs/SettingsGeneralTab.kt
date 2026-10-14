@@ -43,7 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
+import org.edranor.omnix.feature.settings.ui.AlbumEasyCustomFontsSettingsPanel
 import org.edranor.omnix.feature.settings.ui.dialogs.EditPathSettingDialog
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
@@ -51,7 +53,7 @@ import kotlin.math.roundToInt
 
 /**
  * Settings tab for general application configuration including font scaling,
- * backup on exit, and external text editor path.
+ * backup on exit, external text editor path, and custom page fonts.
  */
 @Composable
 fun SettingsGeneralTab(
@@ -60,6 +62,9 @@ fun SettingsGeneralTab(
     onUpdateFontScale: (Float) -> Unit,
     onUpdateTextEditorPath: (String) -> Unit,
     onUpdateBackupOnExit: (Boolean) -> Unit,
+    onAddFont: (AlbumEasyCustomFont) -> Unit = {},
+    onUpdateFont: (oldAlias: String, font: AlbumEasyCustomFont) -> Unit = { _, _ -> },
+    onDeleteFont: (alias: String) -> Unit = {},
     modifier: Modifier = Modifier,
     onManageRules: () -> Unit = {},
     onReapplyFormattingRules: () -> Unit = {},
@@ -191,6 +196,13 @@ fun SettingsGeneralTab(
                 }
             }
         }
+
+        AlbumEasyCustomFontsSettingsPanel(
+            customFonts = state.albumEasyCustomFonts,
+            onAddFont = onAddFont,
+            onUpdateFont = onUpdateFont,
+            onDeleteFont = onDeleteFont,
+        )
     }
 }
 

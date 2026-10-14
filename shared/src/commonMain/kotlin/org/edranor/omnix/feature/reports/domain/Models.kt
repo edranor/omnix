@@ -26,6 +26,10 @@ import kotlinx.serialization.Serializable
  * @property header Optional header text of the page set.
  * @property headerFont Optional font family code for the page set header (defaults to "TB").
  * @property headerFontSize Optional font size in points for the page set header (defaults to 24.0).
+ * @property pageFont Optional default font family code for page text and paragraphs (defaults to "HN").
+ * @property pageFontSize Optional default font size in points for page text and paragraphs (defaults to 10.0).
+ * @property itemFont Optional default font family code for item boxes and rows (defaults to "HN").
+ * @property itemFontSize Optional default font size in points for item boxes and rows (defaults to 8.0).
  * @property mountColor Color of stamp and image mounts (e.g. "Black" or "Clear").
  */
 data class PageSetModel(
@@ -50,6 +54,10 @@ data class PageSetModel(
     val header: String? = null,
     val headerFont: String? = "TB",
     val headerFontSize: Double? = 24.0,
+    val pageFont: String? = "HN",
+    val pageFontSize: Double? = 10.0,
+    val itemFont: String? = "HN",
+    val itemFontSize: Double? = 8.0,
     val mountColor: String? = "Black",
 ) {
     /**
@@ -169,8 +177,10 @@ data class PageSizePreset(
  * @property templateFilename Optional template override filename for this page.
  * @property rowSpacing Optional vertical row spacing override in millimeters.
  * @property colSpacing Optional horizontal column spacing override in millimeters.
- * @property fontFamily Optional default font family for elements on this page.
- * @property fontSize Optional default font size for elements on this page.
+ * @property fontFamily Optional page font family override for text/paragraph elements on this page.
+ * @property fontSize Optional page font size override for text/paragraph elements on this page.
+ * @property itemFontFamily Optional item font family override for item rows/boxes on this page.
+ * @property itemFontSize Optional item font size override for item rows/boxes on this page.
  * @property pageWidth Optional page width override in millimeters.
  * @property pageHeight Optional page height override in millimeters.
  */
@@ -187,6 +197,8 @@ data class PageModel(
     val colSpacing: Double? = null,
     val fontFamily: String? = null,
     val fontSize: Double? = null,
+    val itemFontFamily: String? = null,
+    val itemFontSize: Double? = null,
     val pageWidth: Double? = null,
     val pageHeight: Double? = null,
 )
@@ -248,11 +260,11 @@ enum class PageElementAlignment(val code: String) {
             if (value.isNullOrBlank()) return null
             return when (value.trim().uppercase()) {
                 "LEFT", "L" -> LEFT
-                "CENTER", "C" -> CENTER
+                "CENTER", "CENTRE", "C" -> CENTER
                 "RIGHT", "R" -> RIGHT
                 "JUSTIFY", "JUSTIFIED", "J" -> JUSTIFY
-                "FS", "FIXED_SPACING", "FULL_SPACING" -> FIXED_SPACING
-                "ES", "EQUAL_SPACING" -> EQUAL_SPACING
+                "FS", "FIXED", "FIXED_SPACING", "FULL_SPACING" -> FIXED_SPACING
+                "ES", "EQUAL", "EQUAL_SPACING" -> EQUAL_SPACING
                 "LS", "LEFT_SPACING" -> LEFT_SPACING
                 else -> null
             }

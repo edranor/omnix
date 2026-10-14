@@ -322,6 +322,8 @@ fun DesktopFormField(
                             text = placeholder,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.clearAndSetSemantics { },
                         )
                     }

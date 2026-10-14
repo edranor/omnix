@@ -47,7 +47,6 @@ data class SettingsViewState(
     val referenceDataLocation: String = "",
     val pluginsLocation: String = "",
     val defaultDatabaseLocation: String = "",
-    val albumEasyPath: String = "",
     val textEditorPath: String = "",
     val templatesLocation: String = "",
     val editorDocumentsLocation: String = "",
@@ -104,8 +103,6 @@ class SettingsViewModel(
         data class UpdatePluginsLocation(val path: String) : Intent
 
         data class UpdateDefaultDatabaseLocation(val path: String) : Intent
-
-        data class UpdateAlbumEasyPath(val path: String) : Intent
 
         data class UpdateTextEditorPath(val path: String) : Intent
 
@@ -207,7 +204,6 @@ class SettingsViewModel(
                 _state.update { it.copy(defaultDatabaseLocation = v) }
             }
         }
-        viewModelScope.launch(dispatcher) { settingsRepository.albumEasyPath.collect { v -> _state.update { it.copy(albumEasyPath = v) } } }
         viewModelScope.launch(dispatcher) {
             settingsRepository.textEditorPath.collect {
                     v ->
@@ -294,7 +290,6 @@ class SettingsViewModel(
             is Intent.UpdateReferenceDataLocation -> settingsRepository.updateReferenceDataLocation(intent.path)
             is Intent.UpdatePluginsLocation -> settingsRepository.updatePluginsLocation(intent.path)
             is Intent.UpdateDefaultDatabaseLocation -> settingsRepository.updateDefaultDatabaseLocation(intent.path)
-            is Intent.UpdateAlbumEasyPath -> settingsRepository.updateAlbumEasyPath(intent.path)
             is Intent.UpdateTextEditorPath -> settingsRepository.updateTextEditorPath(intent.path)
             is Intent.UpdateTemplatesLocation -> settingsRepository.updateTemplatesLocation(intent.path)
             is Intent.UpdateEditorDocumentsLocation -> settingsRepository.updateEditorDocumentsLocation(intent.path)

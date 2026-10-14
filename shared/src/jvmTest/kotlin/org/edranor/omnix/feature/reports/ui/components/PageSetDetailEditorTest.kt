@@ -135,4 +135,41 @@ class PageSetDetailEditorTest {
         assertNotNull(savedModel)
         assertEquals("Renamed Album", savedModel.name)
     }
+
+    @Test
+    fun testPageSetDetailEditor_tabSwitching_togglesBetweenTabs() {
+        composeTestRule.setContent {
+            PageSetDetailEditor(
+                pageSet = existingPageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                isCreating = false,
+                onSave = {},
+            )
+        }
+
+        // Initially in General & Layout tab
+        composeTestRule.onNodeWithText("General & Layout").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Typography & Mounts").assertIsDisplayed()
+        composeTestRule.onNodeWithText("General Settings").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Paper & Page Dimensions").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Header Font").assertDoesNotExist()
+
+        // Switch to Typography & Mounts tab
+        composeTestRule.onNodeWithText("Typography & Mounts").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Typography").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mounts & Element Spacing").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Header Font").assertIsDisplayed()
+        composeTestRule.onNodeWithText("General Settings").assertDoesNotExist()
+
+        // Switch back to General & Layout tab
+        composeTestRule.onNodeWithText("General & Layout").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("General Settings").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Paper & Page Dimensions").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Header Font").assertDoesNotExist()
+    }
 }

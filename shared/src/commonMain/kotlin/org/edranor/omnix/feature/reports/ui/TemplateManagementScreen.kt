@@ -164,7 +164,7 @@ fun TemplateManagementScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Text(
-                                text = "Copies your active default.jinja as the base layout",
+                                text = "Copies your active default.omnix as the base layout",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -203,7 +203,7 @@ fun TemplateManagementScreen(
             title = { Text("Reset Default Template") },
             text = {
                 Text(
-                    "Are you sure you want to reset 'default.jinja' to the built-in factory default? " +
+                    "Are you sure you want to reset 'default.omnix' to the built-in factory default? " +
                         "Any custom edits made to this file will be overwritten.",
                 )
             },

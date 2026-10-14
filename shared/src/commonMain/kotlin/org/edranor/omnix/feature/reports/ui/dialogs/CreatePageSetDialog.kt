@@ -120,6 +120,10 @@ fun CreatePageSetDialog(
     var newPageSetHeader by remember { mutableStateOf("") }
     var newPageSetHeaderFont by remember { mutableStateOf("TB") }
     var newPageSetHeaderFontSize by remember { mutableStateOf("24.0") }
+    var newPageSetPageFont by remember { mutableStateOf("HN") }
+    var newPageSetPageFontSize by remember { mutableStateOf("10.0") }
+    var newPageSetItemFont by remember { mutableStateOf("HN") }
+    var newPageSetItemFontSize by remember { mutableStateOf("8.0") }
     var selectedPreset by remember { mutableStateOf(PageSizePreset.US_LETTER) }
     var presetDropdownExpanded by remember { mutableStateOf(false) }
     var newPageWidth by remember { mutableStateOf(PageSizePreset.US_LETTER.widthMm.toString()) }
@@ -430,12 +434,14 @@ fun CreatePageSetDialog(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
                     ) {
                         FontFamilyDropdown(
                             fontFamily = newPageSetHeaderFont,
                             onFontFamilyChange = { newPageSetHeaderFont = it },
                             customFonts = customFonts,
                             modifier = Modifier.weight(1f),
+                            labelText = "Header Font",
                         )
                         DesktopFormField(
                             label = "Header Font Size",
@@ -443,7 +449,7 @@ fun CreatePageSetDialog(
                             onValueChange = { newPageSetHeaderFontSize = it },
                             placeholder = "24.0",
                             suffix = "pt",
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.width(140.dp),
                         )
                     }
 
@@ -503,6 +509,50 @@ fun CreatePageSetDialog(
                         expanded = advancedExpanded,
                         onToggle = { advancedExpanded = !advancedExpanded },
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = newPageSetPageFont,
+                                onFontFamilyChange = { newPageSetPageFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Page Text Font",
+                            )
+                            DesktopFormField(
+                                label = "Page Text Font Size",
+                                value = newPageSetPageFontSize,
+                                onValueChange = { newPageSetPageFontSize = it },
+                                placeholder = "10.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = newPageSetItemFont,
+                                onFontFamilyChange = { newPageSetItemFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Item Font",
+                            )
+                            DesktopFormField(
+                                label = "Item Font Size",
+                                value = newPageSetItemFontSize,
+                                onValueChange = { newPageSetItemFontSize = it },
+                                placeholder = "8.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
+
                         DesktopDropdownField(
                             label = "Template (Optional)",
                             value = selectedTemplate ?: "None",

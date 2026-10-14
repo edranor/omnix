@@ -55,6 +55,8 @@ fun PageEditorDialogOrchestrator(
     onNewFontFamilyChange: (String) -> Unit,
     newFontSize: String,
     onNewFontSizeChange: (String) -> Unit,
+    newTextShowBorder: Boolean = false,
+    onNewTextShowBorderChange: (Boolean) -> Unit = {},
     showAddParagraphDialog: Boolean = false,
     onShowAddParagraphDialogChange: (Boolean) -> Unit = {},
     newParagraphContent: String = "",
@@ -71,6 +73,8 @@ fun PageEditorDialogOrchestrator(
     onNewParagraphRightPaddingChange: (String) -> Unit = {},
     newParagraphVSpace: String = "",
     onNewParagraphVSpaceChange: (String) -> Unit = {},
+    newParagraphShowBorder: Boolean = false,
+    onNewParagraphShowBorderChange: (Boolean) -> Unit = {},
     showAddImageDialog: Boolean = false,
     onShowAddImageDialogChange: (Boolean) -> Unit = {},
     newImagePath: String = "",
@@ -191,8 +195,9 @@ fun PageEditorDialogOrchestrator(
             initialAlignment = newTextAlignment,
             initialFontFamily = newFontFamily,
             initialFontSize = newFontSize,
+            initialShowBorder = newTextShowBorder,
             customFonts = state.customFonts,
-            onConfirm = { content, alignment, family, parsedSize ->
+            onConfirmWithBorder = { content, alignment, family, parsedSize, border ->
                 if (editingElementId == null) {
                     viewModel.processIntent(
                         PageEditorViewModel.Action.AddElement(
@@ -201,6 +206,7 @@ fun PageEditorDialogOrchestrator(
                             textAlignment = PageElementAlignment.fromString(alignment),
                             fontFamily = family,
                             fontSize = parsedSize,
+                            showBorder = border,
                         ),
                     )
                 } else {
@@ -214,12 +220,14 @@ fun PageEditorDialogOrchestrator(
                                     textAlignment = PageElementAlignment.fromString(alignment),
                                     fontFamily = family,
                                     fontSize = parsedSize,
+                                    showBorder = border,
                                 ),
                             ),
                         )
                     }
                 }
                 onNewTextContentChange("")
+                onNewTextShowBorderChange(false)
                 onShowAddTextDialogChange(false)
                 onEditingElementIdChange(null)
             },
@@ -233,6 +241,7 @@ fun PageEditorDialogOrchestrator(
                         val idToDelete = editingElementId
                         viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(idToDelete))
                         onNewTextContentChange("")
+                        onNewTextShowBorderChange(false)
                         onShowAddTextDialogChange(false)
                         onEditingElementIdChange(null)
                     }
@@ -252,8 +261,9 @@ fun PageEditorDialogOrchestrator(
             initialPadding = newParagraphPadding,
             initialRightPadding = newParagraphRightPadding,
             initialVSpace = newParagraphVSpace,
+            initialShowBorder = newParagraphShowBorder,
             customFonts = state.customFonts,
-            onConfirm = { content, alignment, family, parsedSize, padding, rightPadding, vSpace ->
+            onConfirmWithBorder = { content, alignment, family, parsedSize, padding, rightPadding, vSpace, border ->
                 if (editingElementId == null) {
                     viewModel.processIntent(
                         PageEditorViewModel.Action.AddElement(
@@ -265,6 +275,7 @@ fun PageEditorDialogOrchestrator(
                             padding = padding,
                             rightPadding = rightPadding,
                             vspace = vSpace,
+                            showBorder = border,
                         ),
                     )
                 } else {
@@ -281,6 +292,7 @@ fun PageEditorDialogOrchestrator(
                                     padding = padding,
                                     rightPadding = rightPadding,
                                     vspace = vSpace,
+                                    showBorder = border,
                                 ),
                             ),
                         )
@@ -290,6 +302,7 @@ fun PageEditorDialogOrchestrator(
                 onNewParagraphPaddingChange("")
                 onNewParagraphRightPaddingChange("")
                 onNewParagraphVSpaceChange("")
+                onNewParagraphShowBorderChange(false)
                 onShowAddParagraphDialogChange(false)
                 onEditingElementIdChange(null)
             },
@@ -478,8 +491,11 @@ fun PageEditorDialogOrchestrator(
     }
 
     val currentPage = pages.find { it.id == pageId }
-    val defaultFontFamily = currentPage?.fontFamily?.takeIf { it.isNotBlank() } ?: "HN"
-    val defaultFontSize = currentPage?.fontSize ?: 8.0
+    val defaultFontFamily =
+        currentPage?.itemFontFamily?.takeIf { it.isNotBlank() }
+            ?: pageSet?.itemFont?.takeIf { it.isNotBlank() }
+            ?: "HN"
+    val defaultFontSize = currentPage?.itemFontSize ?: pageSet?.itemFontSize ?: 8.0
 
     if (showAddLineBreakDialog) {
         PageEditorLineBreakDialog(

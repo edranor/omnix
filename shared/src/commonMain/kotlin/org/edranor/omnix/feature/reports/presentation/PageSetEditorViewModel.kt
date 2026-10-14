@@ -25,17 +25,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
-import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
+import org.edranor.omnix.feature.reports.domain.DirectPdfGenerator
 import org.edranor.omnix.feature.reports.domain.PageImageResolver
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
 import org.edranor.omnix.feature.reports.domain.PageSetExporter
 import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.domain.dsl.AlbumEasyAstEmitter
+import org.edranor.omnix.feature.reports.domain.dsl.OmnixAlbumAst
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 
 /**
@@ -43,8 +46,8 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  *
  * @param pageSetRepository Repository for page set data persistence.
  * @param settingsRepository Repository for global application settings.
- * @param albumEasyGenerator Generator creating AlbumEasy markup files.
- * @param albumEasyRunner Runner invoking the external AlbumEasy executable.
+ * @param albumEasyGenerator Generator creating Omnix Page DSL ASTs and AlbumEasy markup files.
+ * @param directPdfGenerator Native PDF generator rendering ASTs directly to PDF.
  * @param imageRepository Optional repository for loading image blobs from database.
  * @param externalToolsLauncher Platform launcher for external editors and templates.
  * @param pageSetExporter Optional exporter for generating portable page set layouts and bundles.
@@ -53,7 +56,7 @@ class PageSetEditorViewModel(
     private val pageSetRepository: PageSetRepository,
     private val settingsRepository: SettingsRepository,
     private val albumEasyGenerator: AlbumEasyGenerator,
-    private val albumEasyRunner: AlbumEasyRunner,
+    private val directPdfGenerator: DirectPdfGenerator = DirectPdfGenerator(),
     private val imageRepository: ImageRepository? = null,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val pageSetExporter: PageSetExporter? = null,
@@ -83,8 +86,11 @@ class PageSetEditorViewModel(
         /** Deletes a page by its identifier. */
         data class DeletePage(val pageId: String) : Intent
 
-        /** Triggers generation of a page set PDF via AlbumEasy. */
+        /** Triggers native PDF generation for the page set. */
         data object GeneratePdf : Intent
+
+        /** Exports the page set as an AlbumEasy (.txt) file along with resolved image assets. */
+        data object ExportAlbumEasyTxt : Intent
 
         /** Clears the user notification message. */
         data object ClearMessage : Intent
@@ -159,6 +165,7 @@ class PageSetEditorViewModel(
             is Intent.UpdatePage -> updatePage(intent.page)
             is Intent.DeletePage -> deletePage(intent.pageId)
             is Intent.GeneratePdf -> generatePdf(openInGui = false)
+            is Intent.ExportAlbumEasyTxt -> generatePdf(openInGui = true)
             is Intent.ClearMessage -> clearMessage()
         }
     }
@@ -286,17 +293,11 @@ class PageSetEditorViewModel(
             val currentPageSet = _pageSet.value ?: return@launch
             val currentPages = _pages.value
 
-            val albumPath = settingsRepository.albumEasyPath.first()
             var templatesLoc = settingsRepository.templatesLocation.first()
             if (templatesLoc.isBlank()) {
                 templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
             }
             val editorLoc = settingsRepository.editorDocumentsLocation.first()
-
-            if (albumPath.isBlank()) {
-                reduce(Action.SetMessage("Error: AlbumEasy Executable Path is not configured in Settings."))
-                return@launch
-            }
 
             val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
             val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getGeneratedReportsDir() } }
@@ -319,9 +320,14 @@ class PageSetEditorViewModel(
                     !page.templateFilename.isNullOrBlank() && page.templateFilename != currentPageSet.templateFilename
                 }
 
-            val txtContent =
+            val ast: OmnixAlbumAst =
                 if (!hasCustomPageTemplates) {
-                    val templateFile = if (currentPageSet.templateFilename.isNullOrBlank()) "default.jinja" else currentPageSet.templateFilename
+                    val templateFile =
+                        if (currentPageSet.templateFilename.isNullOrBlank()) {
+                            BuiltInTemplates.DEFAULT_TEMPLATE_NAME
+                        } else {
+                            currentPageSet.templateFilename
+                        }
                     val templateContent =
                         if (templateFile.isNotBlank()) {
                             val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
@@ -334,58 +340,55 @@ class PageSetEditorViewModel(
                         } else {
                             ""
                         }
-                    albumEasyGenerator.generateContent(currentPageSet, pagesWithElements, templateContent)
+                    albumEasyGenerator.buildAst(currentPageSet, pagesWithElements, templateContent)
                 } else {
-                    buildString {
-                        pagesWithElements.forEachIndexed { index, pageWithElements ->
+                    val perPageAsts =
+                        pagesWithElements.map { pageWithElements ->
                             val (page, _) = pageWithElements
                             val pageTplFile =
                                 page.templateFilename?.takeIf { it.isNotBlank() }
                                     ?: currentPageSet.templateFilename?.takeIf { it.isNotBlank() }
-                                    ?: "default.jinja"
+                                    ?: BuiltInTemplates.DEFAULT_TEMPLATE_NAME
                             val pageTplContent = externalToolsLauncher.readTextFile(templatesLoc, pageTplFile) ?: ""
-                            val rendered = albumEasyGenerator.generateContent(currentPageSet, listOf(pageWithElements), pageTplContent)
-                            if (index == 0) {
-                                append(rendered)
-                            } else {
-                                val pageStartIdx = rendered.indexOf("PAGE_START")
-                                if (pageStartIdx != -1) {
-                                    append("\n\n")
-                                    append(rendered.substring(pageStartIdx))
-                                } else {
-                                    append("\n\n")
-                                    append(rendered)
-                                }
-                            }
+                            albumEasyGenerator.buildAst(currentPageSet, listOf(pageWithElements), pageTplContent)
                         }
+                    val firstAst = perPageAsts.firstOrNull() ?: albumEasyGenerator.buildAst(currentPageSet, emptyList(), "")
+                    firstAst.copy(
+                        pages = perPageAsts.flatMap { it.pages },
+                        customFonts = perPageAsts.flatMap { it.customFonts }.distinctBy { it.alias },
+                    )
+                }
+
+            val baseFileName = "${currentPageSet.name.replace(" ", "_")}_PageSet"
+
+            if (openInGui) {
+                val txtContent = AlbumEasyAstEmitter.emit(ast)
+                val txtFile = "$baseFileName.txt"
+                externalToolsLauncher.writeTextFile(tempDir, txtFile, txtContent)
+                val fullTxtPath =
+                    if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
+                        "$tempDir$txtFile"
+                    } else {
+                        "$tempDir/$txtFile"
                     }
-                }
-
-            val tempFile = "${currentPageSet.name.replace(" ", "_")}_PageSet.txt"
-
-            externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
-
-            val fullFilePath =
-                if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
-                    "$tempDir$tempFile"
-                } else {
-                    "$tempDir/$tempFile"
-                }
-
-            val result =
-                if (openInGui) {
-                    albumEasyRunner.openInGui(albumPath, fullFilePath)
-                } else {
-                    albumEasyRunner.generatePdf(albumPath, fullFilePath)
-                }
-            if (result.success) {
-                if (!openInGui) {
-                    reduce(Action.SetMessage("Page Set successfully generated at: $tempDir"))
-                    val pdfPath = fullFilePath.replace(".txt", ".pdf")
-                    externalToolsLauncher.launchTextEditor("", pdfPath)
-                }
+                val editorPath = settingsRepository.textEditorPath.first()
+                externalToolsLauncher.launchTextEditor(editorPath, fullTxtPath)
+                reduce(Action.SetMessage("AlbumEasy (.txt) exported to: $fullTxtPath"))
             } else {
-                reduce(Action.SetMessage("Error: ${result.message}"))
+                val pdfFile = "$baseFileName.pdf"
+                val fullPdfPath =
+                    if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
+                        "$tempDir$pdfFile"
+                    } else {
+                        "$tempDir/$pdfFile"
+                    }
+                val result = directPdfGenerator.generatePdf(ast, fullPdfPath, tempDir)
+                if (result.success) {
+                    reduce(Action.SetMessage("Page Set successfully generated at: $tempDir"))
+                    externalToolsLauncher.launchTextEditor("", fullPdfPath)
+                } else {
+                    reduce(Action.SetMessage("Error: ${result.message}"))
+                }
             }
         }
     }

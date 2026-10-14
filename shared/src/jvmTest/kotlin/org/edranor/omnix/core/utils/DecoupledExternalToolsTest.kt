@@ -117,8 +117,8 @@ class DecoupledExternalToolsTest {
 
     @Test
     fun testBuiltInTemplates_factoryDefaultNotEmpty() {
-        assertEquals("default.jinja", BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-        assertTrue(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE.contains("ALBUM_TITLE"))
-        assertTrue(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE.contains("PAGE_START"))
+        assertEquals("default.omnix", BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+        assertTrue(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE.contains("album title=page_set.name"))
+        assertTrue(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE.contains("page ...p"))
     }
 }

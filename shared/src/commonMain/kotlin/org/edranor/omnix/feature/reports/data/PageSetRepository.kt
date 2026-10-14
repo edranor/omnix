@@ -78,6 +78,10 @@ open class PageSetRepository(
                 header_ = entity.header_,
                 header_font = entity.header_font,
                 header_font_size = entity.header_font_size,
+                page_font = entity.page_font,
+                page_font_size = entity.page_font_size,
+                item_font = entity.item_font,
+                item_font_size = entity.item_font_size,
                 mount_color = entity.mount_color,
                 theme_id = entity.theme_id,
             )
@@ -108,6 +112,10 @@ open class PageSetRepository(
                 header_ = entity.header_,
                 header_font = entity.header_font,
                 header_font_size = entity.header_font_size,
+                page_font = entity.page_font,
+                page_font_size = entity.page_font_size,
+                item_font = entity.item_font,
+                item_font_size = entity.item_font_size,
                 mount_color = entity.mount_color,
                 theme_id = entity.theme_id,
             )
@@ -140,6 +148,8 @@ open class PageSetRepository(
                 col_spacing = entity.col_spacing,
                 font_family = entity.font_family,
                 font_size = entity.font_size,
+                item_font_family = entity.item_font_family,
+                item_font_size = entity.item_font_size,
                 page_width = entity.page_width,
                 page_height = entity.page_height,
             )
@@ -160,6 +170,8 @@ open class PageSetRepository(
                 col_spacing = entity.col_spacing,
                 font_family = entity.font_family,
                 font_size = entity.font_size,
+                item_font_family = entity.item_font_family,
+                item_font_size = entity.item_font_size,
                 page_width = entity.page_width,
                 page_height = entity.page_height,
             )

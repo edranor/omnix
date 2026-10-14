@@ -59,6 +59,7 @@ fun SettingsLocationsTab(
     onUpdateDefaultImportLocation: (String) -> Unit,
     onUpdateDefaultExportLocation: (String) -> Unit,
     onUpdateEditorDocumentsLocation: (String) -> Unit,
+    onUpdateAlbumEasyOutputLocation: (String) -> Unit,
     onUpdateDefaultLayoutsLocation: (String) -> Unit,
     onUpdateTemplatesLocation: (String) -> Unit,
     onUpdateReferenceDataLocation: (String) -> Unit,
@@ -85,7 +86,7 @@ fun SettingsLocationsTab(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "Databases, backups, import/export files, and generated reports.",
+                        text = "Databases, backups, import/export files, generated reports, and album pages.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -154,6 +155,19 @@ fun SettingsLocationsTab(
                     defaultPath = "Documents/Omnix/Data/Generated",
                     onSelectDirectory = onSelectDirectory,
                     onUpdatePath = onUpdateEditorDocumentsLocation,
+                )
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
+                )
+
+                LocationSettingRow(
+                    title = "Generated Pages Location",
+                    path = state.albumEasyOutputLocation,
+                    defaultPath = "Documents/Omnix/Data/Generated",
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateAlbumEasyOutputLocation,
                 )
             }
         }

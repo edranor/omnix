@@ -171,7 +171,7 @@ fun PageEditorTopAppBar(
                 icon = Icons.Outlined.Description,
             )
             EditorTooltipIconButton(
-                text = "Open in AlbumEasy",
+                text = "Export AlbumEasy (.txt)",
                 onClick = onOpenInAlbumEasy,
                 icon = Icons.Outlined.AutoStories,
             )

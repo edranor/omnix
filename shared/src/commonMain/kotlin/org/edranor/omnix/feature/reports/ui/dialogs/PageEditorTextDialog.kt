@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -52,13 +53,23 @@ fun PageEditorTextDialog(
     initialAlignment: String = "CENTER",
     initialFontFamily: String = "HN",
     initialFontSize: String = "10.0",
+    initialShowBorder: Boolean = false,
     customFonts: List<AlbumEasyCustomFont> = emptyList(),
     onConfirm: (
         content: String,
         alignment: String,
         fontFamily: String,
         fontSize: Double,
-    ) -> Unit,
+    ) -> Unit = { _, _, _, _ -> },
+    onConfirmWithBorder: (
+        (
+            content: String,
+            alignment: String,
+            fontFamily: String,
+            fontSize: Double,
+            showBorder: Boolean,
+        ) -> Unit
+    )? = null,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
@@ -70,6 +81,7 @@ fun PageEditorTextDialog(
     }
     var fontFamily by remember { mutableStateOf(initialFontFamily) }
     var fontSize by remember { mutableStateOf(initialFontSize) }
+    var showBorder by remember { mutableStateOf(initialShowBorder) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -134,6 +146,17 @@ fun PageEditorTextDialog(
                         }
                     }
                 }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { showBorder = !showBorder },
+                ) {
+                    Checkbox(
+                        checked = showBorder,
+                        onCheckedChange = { showBorder = it },
+                    )
+                    Text("Show Border")
+                }
             }
         },
         confirmButton = {
@@ -141,12 +164,22 @@ fun PageEditorTextDialog(
                 if (content.isNotBlank()) {
                     val parsedSize = fontSize.toDoubleOrNull() ?: 10.0
                     val family = fontFamily.ifBlank { "HN" }
-                    onConfirm(
-                        content,
-                        alignment,
-                        family,
-                        parsedSize,
-                    )
+                    if (onConfirmWithBorder != null) {
+                        onConfirmWithBorder(
+                            content,
+                            alignment,
+                            family,
+                            parsedSize,
+                            showBorder,
+                        )
+                    } else {
+                        onConfirm(
+                            content,
+                            alignment,
+                            family,
+                            parsedSize,
+                        )
+                    }
                 }
             }) {
                 Text(if (!isEditing) "Add" else "Save")

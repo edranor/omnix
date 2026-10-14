@@ -36,7 +36,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Hub
@@ -79,7 +78,6 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
 import org.edranor.omnix.feature.catalog.ui.TransformationRulesContent
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
-import org.edranor.omnix.feature.settings.ui.tabs.SettingsAlbumEasyTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsApisTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsGeneralTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsLocationsTab
@@ -90,7 +88,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Application settings and preferences screen with category tabs for general options,
- * database and tool locations, custom scripts/tools, AlbumEasy integration, APIs, and report triggers.
+ * database and tool locations, custom scripts/tools, APIs, and report triggers.
  *
  * @param onBack Callback invoked to navigate back to the previous screen.
  * @param onOpenDrawer Optional callback to open the navigation drawer.
@@ -156,7 +154,7 @@ fun SettingsScreen(
                     SettingsCategory(
                         id = "general",
                         title = "General",
-                        subtitle = "Application preferences, display scaling, and backup behavior",
+                        subtitle = "Application preferences, display scaling, backup behavior, and custom page fonts",
                         icon = Icons.Outlined.Settings,
                     ),
                     SettingsCategory(
@@ -164,12 +162,6 @@ fun SettingsScreen(
                         title = "Locations",
                         subtitle = "File system directories for databases, backups, templates, and plugins",
                         icon = Icons.Outlined.Folder,
-                    ),
-                    SettingsCategory(
-                        id = "albumeasy",
-                        title = "AlbumEasy",
-                        subtitle = "AlbumEasy page generator executable, output paths, and custom fonts",
-                        icon = Icons.Outlined.Description,
                     ),
                     SettingsCategory(
                         id = "tools",
@@ -207,7 +199,7 @@ fun SettingsScreen(
                     SettingsCategory(
                         id = "general",
                         title = "General",
-                        subtitle = "Application preferences, display scaling, and backup behavior",
+                        subtitle = "Application preferences, display scaling, backup behavior, and custom page fonts",
                         icon = Icons.Outlined.Settings,
                     ),
                     SettingsCategory(
@@ -400,6 +392,15 @@ fun SettingsScreen(
                                 onUpdateBackupOnExit = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateBackupOnExit(it))
                                 },
+                                onAddFont = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.AddAlbumEasyCustomFont(it))
+                                },
+                                onUpdateFont = { oldAlias, font ->
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateAlbumEasyCustomFont(oldAlias, font))
+                                },
+                                onDeleteFont = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.DeleteAlbumEasyCustomFont(it))
+                                },
                             )
                         }
                         "transformation_rules" -> {
@@ -436,6 +437,9 @@ fun SettingsScreen(
                                     onUpdateEditorDocumentsLocation = {
                                         viewModel.processIntent(SettingsViewModel.Intent.UpdateEditorDocumentsLocation(it))
                                     },
+                                    onUpdateAlbumEasyOutputLocation = {
+                                        viewModel.processIntent(SettingsViewModel.Intent.UpdateAlbumEasyOutputLocation(it))
+                                    },
                                     onUpdateDefaultLayoutsLocation = {
                                         viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultLayoutsLocation(it))
                                     },
@@ -450,32 +454,6 @@ fun SettingsScreen(
                                     },
                                 )
                             }
-                        }
-                        "albumeasy" -> {
-                            val locationsTabIndex = categories.indexOfFirst { it.id == "locations" }
-                            SettingsAlbumEasyTab(
-                                state = state,
-                                onSelectFile = onSelectFile,
-                                onSelectDirectory = onSelectDirectory,
-                                onNavigateToLocations = {
-                                    if (locationsTabIndex >= 0) selectedCategoryIndex = locationsTabIndex
-                                },
-                                onUpdateAlbumEasyPath = {
-                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateAlbumEasyPath(it))
-                                },
-                                onUpdateAlbumEasyOutputLocation = {
-                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateAlbumEasyOutputLocation(it))
-                                },
-                                onAddFont = {
-                                    viewModel.processIntent(SettingsViewModel.Intent.AddAlbumEasyCustomFont(it))
-                                },
-                                onUpdateFont = { oldAlias, font ->
-                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateAlbumEasyCustomFont(oldAlias, font))
-                                },
-                                onDeleteFont = {
-                                    viewModel.processIntent(SettingsViewModel.Intent.DeleteAlbumEasyCustomFont(it))
-                                },
-                            )
                         }
                         "tools" -> {
                             CustomToolsSettingsPanel()

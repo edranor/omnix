@@ -64,7 +64,9 @@ fun TemplateEditorDialog(
     title: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val displayName = templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+    val displayName =
+        templateFilename?.ifBlank { org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME }
+            ?: org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME
     val dialogTitle = title ?: "Edit Template: $displayName"
 
     Dialog(

@@ -102,12 +102,6 @@ interface SettingsRepository {
     /** Updates the last selected album page ID. */
     fun updateLastSelectedPageId(id: String)
 
-    /** Observable state of the file path to the AlbumEasy binary. */
-    val albumEasyPath: StateFlow<String>
-
-    /** Updates the file path to the AlbumEasy executable. */
-    fun updateAlbumEasyPath(path: String)
-
     /** Observable state of the file path to the external text editor binary. */
     val textEditorPath: StateFlow<String>
 

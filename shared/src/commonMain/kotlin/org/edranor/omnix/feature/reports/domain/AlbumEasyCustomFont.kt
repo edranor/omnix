@@ -24,21 +24,26 @@ import kotlinx.serialization.Serializable
  *
  * @property alias Short identifier used in AlbumEasy markup (e.g. "TNR", "BT").
  * @property fontName Exact TrueType system font family name (e.g. "Times New Roman").
+ * @property filePath Optional explicit path to a TrueType font file.
  */
 @Serializable
 data class AlbumEasyCustomFont(
     val alias: String,
     val fontName: String,
+    val filePath: String? = null,
 ) {
     /** Alias property for template engine compatibility. */
     val name: String get() = fontName
+
+    /** Clean family property for Omnix Page DSL (`f.family`). */
+    val family: String get() = fontName
 }
 
 /**
  * Option representing a font available for selection in AlbumEasy dialogs.
  *
- * @property code The font code/alias used in markup (e.g. "HN", "TNR").
- * @property displayName Human-readable label for the font (e.g. "Helvetica Normal (HN)").
+ * @property code The font code/alias used in markup (e.g. "Helvetica", "HN", "TNR").
+ * @property displayName Human-readable label for the font (e.g. "Helvetica").
  * @property isCustom Whether this is a user-defined custom TrueType font or a built-in PDF font.
  */
 data class AlbumEasyFontOption(
@@ -48,7 +53,7 @@ data class AlbumEasyFontOption(
 )
 
 /**
- * Catalog of built-in standard AlbumEasy fonts and helper utilities.
+ * Catalog of built-in standard PDF/AlbumEasy fonts and helper utilities.
  */
 object AlbumEasyBuiltInFonts {
     val BUILT_IN_FONTS =

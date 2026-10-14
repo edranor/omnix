@@ -59,8 +59,28 @@ class DatabaseMigrationManager {
             driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
         }
 
+        ensureTypographyColumnsExist(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
+    }
+
+    private fun ensureTypographyColumnsExist(driver: SqlDriver) {
+        val statements =
+            listOf(
+                "ALTER TABLE page_set ADD COLUMN page_font TEXT DEFAULT 'HN';",
+                "ALTER TABLE page_set ADD COLUMN page_font_size REAL DEFAULT 10.0;",
+                "ALTER TABLE page_set ADD COLUMN item_font TEXT DEFAULT 'HN';",
+                "ALTER TABLE page_set ADD COLUMN item_font_size REAL DEFAULT 8.0;",
+                "ALTER TABLE printable_page ADD COLUMN item_font_family TEXT;",
+                "ALTER TABLE printable_page ADD COLUMN item_font_size REAL;",
+            )
+        for (sql in statements) {
+            try {
+                driver.execute(null, sql, 0)
+            } catch (_: Exception) {
+                // Column already exists
+            }
+        }
     }
 
     private fun isSchemaPresent(driver: SqlDriver): Boolean =

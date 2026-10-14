@@ -31,8 +31,9 @@ import org.edranor.omnix.feature.reports.data.PageSetRepository
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GeneratePagePdfUseCaseTest {
@@ -70,10 +71,10 @@ class GeneratePagePdfUseCaseTest {
         pageSetRepository = PageSetRepository(database, testDispatcher)
         val referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
         settingsRepository = SettingsRepository(com.russhwolf.settings.MapSettings())
-        val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, org.edranor.omnix.core.utils.PebbleTemplateEngine())
-        val albumEasyRunner = AlbumEasyRunner()
+        val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, settingsRepository)
+        val directPdfGenerator = DirectPdfGenerator()
 
-        useCase = GeneratePagePdfUseCase(pageSetRepository, settingsRepository, albumEasyGenerator, albumEasyRunner)
+        useCase = GeneratePagePdfUseCase(pageSetRepository, settingsRepository, albumEasyGenerator, directPdfGenerator)
     }
 
     @After
@@ -82,8 +83,15 @@ class GeneratePagePdfUseCaseTest {
     }
 
     @Test
-    fun testGeneratePagePdf_missingExecutablePath() =
+    fun testGeneratePagePdf_generatesNativePdfWithoutExternalExecutable() =
         runTest(testDispatcher) {
+            val tempDir =
+                java.io.File(
+                    System.getProperty("java.io.tmpdir"),
+                    "omnix_pdf_uc_test_${System.currentTimeMillis()}",
+                ).apply { mkdirs() }
+            settingsRepository.updateAlbumEasyOutputLocation(tempDir.absolutePath)
+
             val pageSet =
                 PageSetModel(
                     id = "album1",
@@ -98,9 +106,6 @@ class GeneratePagePdfUseCaseTest {
                     horizontalSpacing = 5.0,
                     verticalSpacing = 5.0,
                     mountBorderSize = 2.0,
-                    defaultHeader = null,
-                    defaultSubHeader = null,
-                    defaultFooter = null,
                 )
             pageSetRepository.insertPageSet(pageSet)
             val page =
@@ -115,19 +120,21 @@ class GeneratePagePdfUseCaseTest {
             pageSetRepository.insertPage(page)
 
             val result = useCase.generatePagePdf(pageSet, "page1")
-            assertFalse(result.success)
-            assertEquals("Error: AlbumEasy Executable Path is not configured in Settings.", result.message)
+            assertTrue(result.success, "Expected native PDF generation to succeed: ${result.message}")
+            assertNotNull(result.pdfFilePath)
+            assertTrue(java.io.File(result.pdfFilePath).exists())
+
+            tempDir.deleteRecursively()
         }
 
     @Test
-    fun testGeneratePagePdf_resolvesImageElementAsRelativePathInGeneratedTxt() =
+    fun testExportAlbumEasyTxt_resolvesImageElementAsRelativePathInGeneratedTxt() =
         runTest(testDispatcher) {
             val tempDir =
                 java.io.File(
                     System.getProperty("java.io.tmpdir"),
                     "omnix_gen_test_${System.currentTimeMillis()}",
                 ).apply { mkdirs() }
-            settingsRepository.updateAlbumEasyPath("dummy/AlbumEasy")
             settingsRepository.updateAlbumEasyOutputLocation(tempDir.absolutePath)
 
             val blobId = "77b1d8be-0bb5-4c47-9c80-224494e9f13e"
@@ -140,14 +147,14 @@ class GeneratePagePdfUseCaseTest {
             )
 
             val referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
-            val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, org.edranor.omnix.core.utils.PebbleTemplateEngine())
-            val albumEasyRunner = AlbumEasyRunner()
+            val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, settingsRepository)
+            val directPdfGenerator = DirectPdfGenerator()
             val useCaseWithImages =
                 GeneratePagePdfUseCase(
                     pageSetRepository = pageSetRepository,
                     settingsRepository = settingsRepository,
                     albumEasyGenerator = albumEasyGenerator,
-                    albumEasyRunner = albumEasyRunner,
+                    directPdfGenerator = directPdfGenerator,
                     imageRepository = realImageRepo,
                 )
 
@@ -192,20 +199,19 @@ class GeneratePagePdfUseCaseTest {
                 )
             pageSetRepository.insertElement(imgElem)
 
-            // Will fail at AlbumEasy execution due to dummy path, but text file & image file are created first
-            useCaseWithImages.generatePagePdf(pageSet, "page_with_img")
+            val result = useCaseWithImages.exportAlbumEasyTxt(pageSet, "page_with_img")
+            assertTrue(result.success, "Expected AlbumEasy txt export to succeed: ${result.message}")
 
             val expectedImageFileName = "img_77b1d8be_0bb5_4c47_9c80_224494e9f13e.png"
             val writtenImgFile = java.io.File(tempDir, expectedImageFileName)
-            kotlin.test.assertTrue(writtenImgFile.exists(), "Extracted blob image must exist in output directory")
+            assertTrue(writtenImgFile.exists(), "Extracted blob image must exist in output directory")
 
             val txtFiles = tempDir.listFiles { _, name -> name.endsWith(".txt") }
-            kotlin.test.assertNotNull(txtFiles)
-            kotlin.test.assertTrue(txtFiles.isNotEmpty(), "Generated .txt album file must exist")
+            assertNotNull(txtFiles)
+            assertTrue(txtFiles.isNotEmpty(), "Generated .txt album file must exist")
             val generatedTxt = txtFiles.first().readText()
 
-            // Verify AlbumEasy command uses relative image path, NOT absolute path
-            kotlin.test.assertTrue(
+            assertTrue(
                 generatedTxt.contains("""STAMP_ADD_IMG (30.0 30.0 "$expectedImageFileName""""),
                 "Generated AlbumEasy txt must contain relative image path. Found content:\n$generatedTxt",
             )

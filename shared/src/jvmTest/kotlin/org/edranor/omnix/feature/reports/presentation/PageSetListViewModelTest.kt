@@ -166,7 +166,7 @@ class PageSetListViewModelTest {
             testDispatcher.scheduler.advanceUntilIdle()
             val templates = viewModel.state.first().templates
             assertTrue(templates.isNotEmpty())
-            assertTrue(templates.contains("default.jinja"))
+            assertTrue(templates.contains("default.omnix"))
         }
 
     @Test

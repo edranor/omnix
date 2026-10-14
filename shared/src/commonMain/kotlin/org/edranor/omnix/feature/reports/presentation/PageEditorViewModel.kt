@@ -55,8 +55,8 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CountriesReposi
 import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
-import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
 import org.edranor.omnix.feature.reports.domain.CatalogPickerOperationsUseCase
+import org.edranor.omnix.feature.reports.domain.DirectPdfGenerator
 import org.edranor.omnix.feature.reports.domain.GeneratePagePdfUseCase
 import org.edranor.omnix.feature.reports.domain.PageElementAlignment
 import org.edranor.omnix.feature.reports.domain.PageElementModel
@@ -66,6 +66,7 @@ import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageTemplateOperationsUseCase
+import org.edranor.omnix.feature.reports.domain.dsl.AlbumEasyAstEmitter
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 import org.edranor.omnix.ui.components.extractSetToken
 
@@ -76,8 +77,8 @@ import org.edranor.omnix.ui.components.extractSetToken
  * @param autoLayoutEngine Engine calculating element positions and spacing.
  * @param referenceItemsRepository Repository for catalog reference items.
  * @param settingsRepository Repository for application settings.
- * @param albumEasyGenerator Markup generator for AlbumEasy.
- * @param albumEasyRunner Process runner for AlbumEasy.
+ * @param albumEasyGenerator Markup and AST generator for Omnix Page DSL and AlbumEasy.
+ * @param directPdfGenerator Native PDF generator rendering ASTs directly to PDF.
  * @param categoriesRepository Repository for categories.
  * @param imageRepository Optional repository for querying image blobs.
  * @param savedDatasetsRepository Optional repository for managing saved datasets.
@@ -100,7 +101,7 @@ class PageEditorViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val settingsRepository: SettingsRepository,
     private val albumEasyGenerator: AlbumEasyGenerator,
-    private val albumEasyRunner: AlbumEasyRunner,
+    private val directPdfGenerator: DirectPdfGenerator = DirectPdfGenerator(),
     private val categoriesRepository: CategoriesRepository,
     imageRepository: ImageRepository? = null,
     savedDatasetsRepository: SavedDatasetsRepository? = null,
@@ -115,7 +116,7 @@ class PageEditorViewModel(
             pageSetRepository,
             settingsRepository,
             albumEasyGenerator,
-            albumEasyRunner,
+            directPdfGenerator,
             externalToolsLauncher,
             imageRepository,
         ),
@@ -599,17 +600,18 @@ class PageEditorViewModel(
         templateContent: String,
     ) {
         if (pageSet == null || page == null || templateContent.isBlank()) {
-            _state.update { it.copy(renderedMarkup = "") }
+            _state.update { it.copy(renderedMarkup = "", renderedAst = null) }
             return
         }
         try {
-            val markup =
-                albumEasyGenerator.generateContent(
+            val ast =
+                albumEasyGenerator.buildAst(
                     pageSet,
                     listOf(page to elements),
                     templateContent,
                 )
-            _state.update { it.copy(renderedMarkup = markup) }
+            val markup = AlbumEasyAstEmitter.emit(ast)
+            _state.update { it.copy(renderedMarkup = markup, renderedAst = ast) }
         } catch (e: Exception) {
             OmnixLogger.e("PageEditorViewModel", "Error recomputing rendered markup: ${e.message}", e)
         }

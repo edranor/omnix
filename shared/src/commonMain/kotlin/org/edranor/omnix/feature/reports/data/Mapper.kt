@@ -34,6 +34,10 @@ fun Page_set.toDomainModel(): PageSetModel =
         header = header_,
         headerFont = header_font ?: "TB",
         headerFontSize = header_font_size ?: 24.0,
+        pageFont = page_font ?: "HN",
+        pageFontSize = page_font_size ?: 10.0,
+        itemFont = item_font ?: "HN",
+        itemFontSize = item_font_size ?: 8.0,
         mountColor = mount_color ?: "Black",
     )
 
@@ -61,6 +65,10 @@ fun PageSetModel.toEntity(): Page_set =
         header_ = header,
         header_font = headerFont ?: "TB",
         header_font_size = headerFontSize ?: 24.0,
+        page_font = pageFont ?: "HN",
+        page_font_size = pageFontSize ?: 10.0,
+        item_font = itemFont ?: "HN",
+        item_font_size = itemFontSize ?: 8.0,
         mount_color = mountColor ?: "Black",
         created_at = null,
     )
@@ -80,6 +88,8 @@ fun Printable_page.toDomainModel() =
         colSpacing = col_spacing,
         fontFamily = font_family,
         fontSize = font_size,
+        itemFontFamily = item_font_family,
+        itemFontSize = item_font_size,
         pageWidth = page_width,
         pageHeight = page_height,
     )
@@ -98,6 +108,8 @@ fun PageModel.toEntity() =
         col_spacing = colSpacing,
         font_family = fontFamily,
         font_size = fontSize,
+        item_font_family = itemFontFamily,
+        item_font_size = itemFontSize,
         page_width = pageWidth,
         page_height = pageHeight,
         created_at = null,

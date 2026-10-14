@@ -106,6 +106,8 @@ fun EditPageAttributesDialog(
     }
     var fontFamily by remember { mutableStateOf(page.fontFamily ?: "") }
     var fontSize by remember { mutableStateOf(page.fontSize?.toString() ?: "") }
+    var itemFontFamily by remember { mutableStateOf(page.itemFontFamily ?: "") }
+    var itemFontSize by remember { mutableStateOf(page.itemFontSize?.toString() ?: "") }
     var pageWidth by remember { mutableStateOf(page.pageWidth?.toString() ?: "") }
     var pageHeight by remember { mutableStateOf(page.pageHeight?.toString() ?: "") }
     var templateFilename by remember { mutableStateOf(page.templateFilename) }
@@ -139,6 +141,8 @@ fun EditPageAttributesDialog(
                 colSpacing = colSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
                 fontFamily = fontFamily.takeIf { it.isNotBlank() },
                 fontSize = fontSize.toDoubleOrNull(),
+                itemFontFamily = itemFontFamily.takeIf { it.isNotBlank() },
+                itemFontSize = itemFontSize.toDoubleOrNull(),
                 pageWidth = pageWidth.toDoubleOrNull(),
                 pageHeight = pageHeight.toDoubleOrNull(),
                 templateFilename = templateFilename?.takeIf { it.isNotBlank() },
@@ -304,21 +308,44 @@ fun EditPageAttributesDialog(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
                     ) {
                         FontFamilyDropdown(
                             fontFamily = fontFamily,
                             onFontFamilyChange = { fontFamily = it },
                             customFonts = customFonts,
                             modifier = Modifier.weight(1f),
+                            labelText = "Page Text Font Family",
+                        )
+                        DesktopFormField(
+                            label = "Page Text Font Size",
+                            value = fontSize,
+                            onValueChange = { fontSize = it },
+                            placeholder = "Default (${pageSet?.pageFontSize ?: 10.0} pt)",
+                            suffix = "pt",
+                            modifier = Modifier.width(140.dp),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        FontFamilyDropdown(
+                            fontFamily = itemFontFamily,
+                            onFontFamilyChange = { itemFontFamily = it },
+                            customFonts = customFonts,
+                            modifier = Modifier.weight(1f),
                             labelText = "Item Font Family",
                         )
                         DesktopFormField(
                             label = "Item Font Size",
-                            value = fontSize,
-                            onValueChange = { fontSize = it },
-                            placeholder = "10.0",
+                            value = itemFontSize,
+                            onValueChange = { itemFontSize = it },
+                            placeholder = "Default (${pageSet?.itemFontSize ?: 8.0} pt)",
                             suffix = "pt",
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.width(140.dp),
                         )
                     }
 
@@ -482,7 +509,9 @@ fun EditPageAttributesDialog(
                             }
                         }
 
-                        val pageSetDefaultTemplate = pageSet?.templateFilename?.takeIf { it.isNotBlank() } ?: "default.jinja"
+                        val pageSetDefaultTemplate =
+                            pageSet?.templateFilename?.takeIf { it.isNotBlank() }
+                                ?: org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME
                         val defaultTemplateLabel = "Default ($pageSetDefaultTemplate)"
                         DesktopDropdownField(
                             label = "Page Template",

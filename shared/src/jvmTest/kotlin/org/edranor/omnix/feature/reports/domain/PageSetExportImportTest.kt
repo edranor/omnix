@@ -997,23 +997,18 @@ class PageSetExportImportTest {
             val generator =
                 AlbumEasyGenerator(
                     referenceItemsRepository = referenceItemsRepository,
-                    templateEngine = org.edranor.omnix.core.utils.PebbleTemplateEngine(),
                 )
 
-            val templateWithFontCheck =
-                """
-                {% for page in pages %}
-                {% for element in page.elements %}
-                FONT_NAME: {{ element.font_family }}
-                {% endfor %}
-                {% endfor %}
-                """.trimIndent()
-
             val pagesWithElements = pages.map { it to pageSetRepository.getElementsForPage(it.id) }
-            val generated = generator.generateContent(pageSet, pagesWithElements, templateWithFontCheck)
-            // Verify that "1950" was not output as font_family
-            assertFalse(generated.contains("FONT_NAME: 1950"))
-            assertTrue(generated.contains("FONT_NAME: HN"))
+            val generated =
+                generator.generateContent(
+                    pageSet,
+                    pagesWithElements,
+                    org.edranor.omnix.core.utils.BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+            // Verify that "1950" was not output as font_family and default HN is used
+            assertFalse(generated.contains("ROW_START_FS (1950"))
+            assertTrue(generated.contains("ROW_START_FS (HN"))
         }
 
     @Test

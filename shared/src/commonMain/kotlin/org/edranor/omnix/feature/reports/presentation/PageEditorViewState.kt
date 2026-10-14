@@ -67,6 +67,7 @@ data class ItemOwnershipInfo(
  * @property templateEditorContent Content being edited in the internal template editor dialog.
  * @property templateContent Active template content for fallback layout dimension resolution.
  * @property renderedMarkup Generated AlbumEasy markup evaluating template directives.
+ * @property renderedAst Evaluated Omnix Album AST for the current page.
  * @property templates Available template filenames in the templates directory.
  * @property customFonts User-configured AlbumEasy TrueType custom fonts.
  * @property showElementsDrawer Whether the collapsible RHS elements drawer is expanded.
@@ -103,6 +104,7 @@ data class PageEditorViewState(
     val templateEditorContent: String = "",
     val templateContent: String = "",
     val renderedMarkup: String = "",
+    val renderedAst: org.edranor.omnix.feature.reports.domain.dsl.OmnixAlbumAst? = null,
     val templates: List<String> = emptyList(),
     val customFonts: List<AlbumEasyCustomFont> = emptyList(),
     val showElementsDrawer: Boolean = false,

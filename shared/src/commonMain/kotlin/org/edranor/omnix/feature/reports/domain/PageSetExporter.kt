@@ -116,6 +116,8 @@ class PageSetExporter(
                     colSpacing = page.colSpacing,
                     fontFamily = page.fontFamily,
                     fontSize = page.fontSize,
+                    itemFontFamily = page.itemFontFamily,
+                    itemFontSize = page.itemFontSize,
                     pageWidth = page.pageWidth,
                     pageHeight = page.pageHeight,
                     elements = elementExportList,
@@ -151,6 +153,10 @@ class PageSetExporter(
                 header = pageSet.header,
                 headerFont = pageSet.headerFont,
                 headerFontSize = pageSet.headerFontSize,
+                pageFont = pageSet.pageFont,
+                pageFontSize = pageSet.pageFontSize,
+                itemFont = pageSet.itemFont,
+                itemFontSize = pageSet.itemFontSize,
                 mountColor = pageSet.mountColor,
             )
 

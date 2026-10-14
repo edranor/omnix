@@ -1,0 +1,41 @@
+album title=page_set.name, mount_border=page_set.mount_border, mount_color=page_set.mount_color
+default_page_size page_set.width, page_set.height
+default_margins page_set.left_margin, page_set.right_margin, page_set.top_margin, page_set.bottom_margin
+default_spacing page_set.horizontal_spacing, page_set.vertical_spacing
+default_font page_set.page_font
+default_item_font page_set.item_font
+default_page_border 0.5, 0.1, 0.0, 1.0
+
+for f in custom_fonts
+    define_font f.alias, f.family
+end
+
+if page_set.header != ""
+    default_header page_set.header, font=page_set.header_font, align="center", offset=8
+end
+
+for p in page_set.pages
+    page ...p
+
+    for el in p.elements
+        switch el.type
+            case "item"
+                item ...el,
+                    inside="{el.face_value}\n\n{el.colors}",
+                    footer_left=el.catalog_code,
+                    footer_right=el.issue_year
+            case "row"
+                row ...el
+            case "spacer"
+                spacer ...el
+            case "vspace"
+                vspace ...el
+            case "paragraph"
+                paragraph ...el
+            case "image"
+                image ...el
+            case "text"
+                text ...el
+        end
+    end
+end

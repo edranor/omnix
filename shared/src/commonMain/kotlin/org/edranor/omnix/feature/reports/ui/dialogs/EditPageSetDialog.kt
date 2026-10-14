@@ -103,6 +103,10 @@ fun EditPageSetDialog(
     var header by remember { mutableStateOf(pageSet.header ?: "") }
     var headerFont by remember { mutableStateOf(pageSet.headerFont ?: "TB") }
     var headerFontSize by remember { mutableStateOf((pageSet.headerFontSize ?: 24.0).toString()) }
+    var pageFont by remember { mutableStateOf(pageSet.pageFont ?: "HN") }
+    var pageFontSize by remember { mutableStateOf((pageSet.pageFontSize ?: 10.0).toString()) }
+    var itemFont by remember { mutableStateOf(pageSet.itemFont ?: "HN") }
+    var itemFontSize by remember { mutableStateOf((pageSet.itemFontSize ?: 8.0).toString()) }
     var selectedPreset by remember { mutableStateOf(PageSizePreset.fromDimensions(pageSet.pageWidth, pageSet.pageHeight)) }
     var width by remember { mutableStateOf(pageSet.pageWidth.toString()) }
     var height by remember { mutableStateOf(pageSet.pageHeight.toString()) }
@@ -139,6 +143,8 @@ fun EditPageSetDialog(
             val rightM = rightMargin.toDoubleOrNull() ?: pageSet.rightMargin
             val hText = header.ifBlank { null }
             val hSize = headerFontSize.toDoubleOrNull() ?: 24.0
+            val pSize = pageFontSize.toDoubleOrNull() ?: 10.0
+            val iSize = itemFontSize.toDoubleOrNull() ?: 8.0
             val effectiveCountryId = selectedCountryId
             val effectiveSectionId = if (scopeMode == PageSetScopeMode.GEOGRAPHIC) selectedSectionId else null
             val effectiveThemeId = if (scopeMode == PageSetScopeMode.THEMATIC) selectedThemeId else null
@@ -151,6 +157,10 @@ fun EditPageSetDialog(
                     header = hText,
                     headerFont = headerFont,
                     headerFontSize = hSize,
+                    pageFont = pageFont,
+                    pageFontSize = pSize,
+                    itemFont = itemFont,
+                    itemFontSize = iSize,
                     templateFilename = templateFilename,
                     pageWidth = pw,
                     pageHeight = ph,
@@ -417,12 +427,14 @@ fun EditPageSetDialog(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
                     ) {
                         FontFamilyDropdown(
                             fontFamily = headerFont,
                             onFontFamilyChange = { headerFont = it },
                             customFonts = customFonts,
                             modifier = Modifier.weight(1f),
+                            labelText = "Header Font",
                         )
                         DesktopFormField(
                             label = "Header Font Size",
@@ -430,7 +442,7 @@ fun EditPageSetDialog(
                             onValueChange = { headerFontSize = it },
                             placeholder = "24.0",
                             suffix = "pt",
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.width(140.dp),
                         )
                     }
 
@@ -490,6 +502,50 @@ fun EditPageSetDialog(
                         expanded = advancedExpanded,
                         onToggle = { advancedExpanded = !advancedExpanded },
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = pageFont,
+                                onFontFamilyChange = { pageFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Page Text Font",
+                            )
+                            DesktopFormField(
+                                label = "Page Text Font Size",
+                                value = pageFontSize,
+                                onValueChange = { pageFontSize = it },
+                                placeholder = "10.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = itemFont,
+                                onFontFamilyChange = { itemFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Item Font",
+                            )
+                            DesktopFormField(
+                                label = "Item Font Size",
+                                value = itemFontSize,
+                                onValueChange = { itemFontSize = it },
+                                placeholder = "8.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
+
                         DesktopDropdownField(
                             label = "Template (Optional)",
                             value = templateFilename ?: "None",

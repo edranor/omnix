@@ -175,9 +175,16 @@ internal fun parseTemplatePageSize(template: String?): Pair<Double, Double>? {
         }
     }
     val globalRegex = Regex("""ALBUM_PAGES_SIZE\s*\(\s*([\d.]+)\s+([\d.]+)\s*\)""", RegexOption.IGNORE_CASE)
-    val match = globalRegex.find(template) ?: return null
-    val w = match.groupValues[1].toDoubleOrNull() ?: return null
-    val h = match.groupValues[2].toDoubleOrNull() ?: return null
+    val match = globalRegex.find(template)
+    if (match != null) {
+        val w = match.groupValues[1].toDoubleOrNull()
+        val h = match.groupValues[2].toDoubleOrNull()
+        if (w != null && h != null) return Pair(w, h)
+    }
+    val dslRegex = Regex("""(?:default_)?page_size\s+([\d.]+)\s+([\d.]+)""", RegexOption.IGNORE_CASE)
+    val dslMatch = dslRegex.findAll(template).lastOrNull() ?: return null
+    val w = dslMatch.groupValues[1].toDoubleOrNull() ?: return null
+    val h = dslMatch.groupValues[2].toDoubleOrNull() ?: return null
     return Pair(w, h)
 }
 
@@ -187,11 +194,20 @@ internal fun parseTemplatePageSize(template: String?): Pair<Double, Double>? {
 internal fun parseTemplateMargins(template: String?): List<Double>? {
     if (template.isNullOrBlank()) return null
     val regex = Regex("""ALBUM_PAGES_MARGINS\s*\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\)""", RegexOption.IGNORE_CASE)
-    val match = regex.find(template) ?: return null
-    val left = match.groupValues[1].toDoubleOrNull() ?: return null
-    val right = match.groupValues[2].toDoubleOrNull() ?: return null
-    val top = match.groupValues[3].toDoubleOrNull() ?: return null
-    val bottom = match.groupValues[4].toDoubleOrNull() ?: return null
+    val match = regex.find(template)
+    if (match != null) {
+        val left = match.groupValues[1].toDoubleOrNull() ?: return null
+        val right = match.groupValues[2].toDoubleOrNull() ?: return null
+        val top = match.groupValues[3].toDoubleOrNull() ?: return null
+        val bottom = match.groupValues[4].toDoubleOrNull() ?: return null
+        return listOf(left, right, top, bottom)
+    }
+    val dslRegex = Regex("""(?:default_)?margins\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)""", RegexOption.IGNORE_CASE)
+    val dslMatch = dslRegex.findAll(template).lastOrNull() ?: return null
+    val left = dslMatch.groupValues[1].toDoubleOrNull() ?: return null
+    val right = dslMatch.groupValues[2].toDoubleOrNull() ?: return null
+    val top = dslMatch.groupValues[3].toDoubleOrNull() ?: return null
+    val bottom = dslMatch.groupValues[4].toDoubleOrNull() ?: return null
     return listOf(left, right, top, bottom)
 }
 
@@ -202,9 +218,16 @@ internal fun parseTemplateSpacing(template: String?): Pair<Double, Double>? {
     if (template.isNullOrBlank()) return null
     val regex = Regex("""ALBUM_PAGES_SPACING\s*\(\s*([\d.]+)\s+([\d.]+)\s*\)""", RegexOption.IGNORE_CASE)
     val matches = regex.findAll(template).toList()
-    val match = matches.lastOrNull() ?: return null
-    val h = match.groupValues[1].toDoubleOrNull() ?: return null
-    val v = match.groupValues[2].toDoubleOrNull() ?: return null
+    val match = matches.lastOrNull()
+    if (match != null) {
+        val h = match.groupValues[1].toDoubleOrNull() ?: return null
+        val v = match.groupValues[2].toDoubleOrNull() ?: return null
+        return Pair(h, v)
+    }
+    val dslRegex = Regex("""(?:default_)?spacing\s+([\d.]+)\s+([\d.]+)""", RegexOption.IGNORE_CASE)
+    val dslMatch = dslRegex.findAll(template).lastOrNull() ?: return null
+    val h = dslMatch.groupValues[1].toDoubleOrNull() ?: return null
+    val v = dslMatch.groupValues[2].toDoubleOrNull() ?: return null
     return Pair(h, v)
 }
 
@@ -218,15 +241,42 @@ internal fun parseAlbumHeader(template: String?): AlbumHeaderInfo? {
             """ALBUM_PAGES_HEADER\s*\(\s*(?:([A-Za-z0-9]+)\s+)?(?:([\d.]+)\s+)?(?:([CLRJclrj])\s+)?\"((?:\\.|[^\"])*)\"\s*\)""",
             RegexOption.IGNORE_CASE,
         )
-    val match = regex.find(template) ?: return null
-    val font = match.groupValues[1].takeIf { it.isNotBlank() } ?: "HN"
-    val size = match.groupValues[2].toDoubleOrNull() ?: 14.0
-    val align = match.groupValues[3].takeIf { it.isNotBlank() } ?: "C"
-    val text = match.groupValues[4].replace("\\\"", "\"").replace("\\n", "\n")
+    val match = regex.find(template)
+    if (match != null) {
+        val font = match.groupValues[1].takeIf { it.isNotBlank() } ?: "HN"
+        val size = match.groupValues[2].toDoubleOrNull() ?: 14.0
+        val align = match.groupValues[3].takeIf { it.isNotBlank() } ?: "C"
+        val text = match.groupValues[4].replace("\\\"", "\"").replace("\\n", "\n")
 
-    val padRegex = Regex("""ALBUM_PAGES_HEADER_PAD\s*\(\s*([\d.]+)\s*\)""", RegexOption.IGNORE_CASE)
-    val pad = padRegex.find(template)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+        val padRegex = Regex("""ALBUM_PAGES_HEADER_PAD\s*\(\s*([\d.]+)\s*\)""", RegexOption.IGNORE_CASE)
+        val pad = padRegex.find(template)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
 
+        return AlbumHeaderInfo(
+            text = text,
+            fontFamily = font,
+            fontSizePt = size,
+            alignment = align,
+            padMm = pad,
+        )
+    }
+    val dslRegex =
+        Regex(
+            """(?:default_)?header\s+font\(\s*([A-Za-z0-9]+)\s+([\d.]+)\s*\)\s+([A-Za-z]+)\s+\"((?:\\.|[^\"])*)\"(?:\s+([\d.]+))?""",
+            RegexOption.IGNORE_CASE,
+        )
+    val dslMatch = dslRegex.find(template) ?: return null
+    val font = dslMatch.groupValues[1].takeIf { it.isNotBlank() } ?: "HN"
+    val size = dslMatch.groupValues[2].toDoubleOrNull() ?: 14.0
+    val alignRaw = dslMatch.groupValues[3].uppercase()
+    val align =
+        when {
+            alignRaw.startsWith("L") -> "L"
+            alignRaw.startsWith("R") -> "R"
+            alignRaw.startsWith("J") -> "J"
+            else -> "C"
+        }
+    val text = dslMatch.groupValues[4].replace("\\\"", "\"").replace("\\n", "\n")
+    val pad = dslMatch.groupValues[5].toDoubleOrNull() ?: 0.0
     return AlbumHeaderInfo(
         text = text,
         fontFamily = font,
@@ -242,7 +292,9 @@ internal fun parseAlbumHeader(template: String?): AlbumHeaderInfo? {
 internal fun parseHasBorder(template: String?): Boolean {
     if (template.isNullOrBlank()) return false
     val regex = Regex("""ALBUM_PAGES_BORDER\s*\(""", RegexOption.IGNORE_CASE)
-    return regex.containsMatchIn(template)
+    if (regex.containsMatchIn(template)) return true
+    val dslRegex = Regex("""^\s*(?:default_)?border\s+[\d.]+""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+    return dslRegex.containsMatchIn(template)
 }
 
 /**
@@ -270,6 +322,17 @@ internal fun parseTemplateFooterFont(template: String?): Pair<String, Double>? {
     if (afMatch != null) {
         val f = afMatch.groupValues[1]
         val s = afMatch.groupValues[2].toDoubleOrNull()
+        if (s != null) return Pair(f, s)
+    }
+    val dslFooterRegex =
+        Regex(
+            """(?:default_)?footer\s+font\(\s*([A-Za-z0-9]+)\s+([\d.]+)\s*\)""",
+            RegexOption.IGNORE_CASE,
+        )
+    val dfMatch = dslFooterRegex.find(template)
+    if (dfMatch != null) {
+        val f = dfMatch.groupValues[1]
+        val s = dfMatch.groupValues[2].toDoubleOrNull()
         if (s != null) return Pair(f, s)
     }
     return null
@@ -629,8 +692,16 @@ fun PageVisualPreview(
                         pageRowCentersY.clear()
                         var currentY = if (layout.hasBorder) 2.0 else 0.0
 
-                        val defaultRowFontFamily = page?.fontFamily ?: "HN"
-                        val defaultRowFontSize = page?.fontSize ?: 8.0
+                        val defaultRowFontFamily =
+                            page?.itemFontFamily?.takeIf { it.isNotBlank() }
+                                ?: pageSet.itemFont?.takeIf { it.isNotBlank() }
+                                ?: "HN"
+                        val defaultRowFontSize = page?.itemFontSize ?: pageSet.itemFontSize ?: 8.0
+                        val defaultPageFontFamily =
+                            page?.fontFamily?.takeIf { it.isNotBlank() }
+                                ?: pageSet.pageFont?.takeIf { it.isNotBlank() }
+                                ?: "HN"
+                        val defaultPageFontSize = page?.fontSize ?: pageSet.pageFontSize ?: 10.0
 
                         // Group elements into rows separated by LINE_BREAK or TEXT
                         val rows = mutableListOf<VisualPreviewRow>()
@@ -678,8 +749,8 @@ fun PageVisualPreview(
                                         VisualPreviewRow(
                                             alignment = element.elementType.name,
                                             elements = listOf(element),
-                                            fontFamily = element.fontFamily ?: defaultRowFontFamily,
-                                            fontSizePt = element.fontSize ?: defaultRowFontSize,
+                                            fontFamily = element.fontFamily ?: defaultPageFontFamily,
+                                            fontSizePt = element.fontSize ?: defaultPageFontSize,
                                         ),
                                     )
                                 }
@@ -895,9 +966,9 @@ fun PageVisualPreview(
                                 val element = row.first()
                                 val isParagraph = firstType == PageElementType.PARAGRAPH
                                 val textStr = element.textContent ?: ""
-                                val fontCode = element.fontFamily ?: page?.fontFamily ?: "HN"
+                                val fontCode = element.fontFamily ?: defaultPageFontFamily
 
-                                val fontSizePt = element.fontSize ?: page?.fontSize ?: 10.0
+                                val fontSizePt = element.fontSize ?: defaultPageFontSize
                                 val fontSizeMm = fontSizePt * 0.3528
                                 val fontSizeSp = (fontSizeMm * scale).sp
                                 val lineSpacingFactor = if (isParagraph) 1.05 else 1.0
@@ -913,9 +984,16 @@ fun PageVisualPreview(
                                         10.0,
                                     )
 
-                                // Account for wrapped lines across text width
-                                val approxCharWidthMm = maxOf(fontSizeMm * 0.52, 1.0)
-                                val maxCharsPerLine = maxOf(15, (textWidthMm / approxCharWidthMm).toInt())
+                                // Account for wrapped lines across text width using OmnixPageLayoutCalculator
+                                val astFont =
+                                    org.edranor.omnix.feature.reports.domain.dsl.DslFontValue
+                                        .fromFamilyAndSize(fontCode, fontSizePt)
+                                        .resolveAgainst(
+                                            org.edranor.omnix.feature.reports.domain.dsl.AstFontSpec(
+                                                family = fontCode,
+                                                sizePt = fontSizePt,
+                                            ),
+                                        )
 
                                 val lines =
                                     if (isParagraph) {
@@ -928,11 +1006,12 @@ fun PageVisualPreview(
 
                                 val totalEstimatedLines =
                                     if (isParagraph) {
-                                        lines.sumOf { line ->
-                                            maxOf(1, kotlin.math.ceil(line.length.toDouble() / maxCharsPerLine).toInt())
-                                        }
+                                        org.edranor.omnix.feature.reports.domain.dsl.OmnixPageLayoutCalculator
+                                            .wrapTextToLines(textStr, textWidthMm, astFont)
+                                            .size
+                                            .coerceAtLeast(1)
                                     } else {
-                                        lines.size
+                                        lines.size.coerceAtLeast(1)
                                     }
                                 val singleLineFactor = if (fontSizePt >= 16.0) 0.9 else 0.75
                                 val effectiveFactor = if (isParagraph) lineSpacingFactor else singleLineFactor
@@ -1043,6 +1122,18 @@ fun PageVisualPreview(
                                     }
 
                                 val tagPrefix = if (isParagraph) "preview_paragraph_" else "preview_text_"
+                                val textBorderModifier =
+                                    if (element.showBorder) {
+                                        Modifier
+                                            .border(
+                                                width = (0.3 * scale).dp.coerceAtLeast(1.dp),
+                                                color = Color.Black,
+                                                shape = RectangleShape,
+                                            )
+                                            .padding((1.0 * scale).dp)
+                                    } else {
+                                        Modifier
+                                    }
                                 Box(
                                     modifier =
                                         Modifier
@@ -1050,6 +1141,7 @@ fun PageVisualPreview(
                                             .then(dragTransformModifier)
                                             .width((textWidthMm * scale).dp)
                                             .heightIn(min = (textHeightMm * scale).dp)
+                                            .then(textBorderModifier)
                                             .then(highlightModifier)
                                             .then(rowHoverModifier)
                                             .then(rowHoverTrackingModifier)
@@ -1192,13 +1284,18 @@ fun PageVisualPreview(
                                 var currentX = 0.0
 
                                 when (alignment) {
-                                    "ES" -> {
+                                    "ES", "JS" -> {
                                         gap = if (row.size > 1) totalGapSpace / gapsCount else 0.0
                                         if (row.size == 1) currentX = (usableWidth - totalItemsWidth) / 2.0
                                     }
                                     "LS" -> {
                                         gap = hSpacing
                                         currentX = 0.0
+                                    }
+                                    "RS" -> {
+                                        gap = hSpacing
+                                        val actualItemsWidth = totalItemsWidth + (if (row.size > 1) (row.size - 1) * gap else 0.0)
+                                        currentX = (usableWidth - actualItemsWidth).coerceAtLeast(0.0)
                                     }
                                     else -> {
                                         gap = hSpacing

@@ -32,7 +32,7 @@ actual class ExternalToolsLauncher {
     actual fun listTemplates(directoryPath: String): List<String> {
         val dir = File(directoryPath)
         if (!dir.exists() || !dir.isDirectory) return emptyList()
-        return dir.listFiles { _, name -> name.endsWith(".jinja") }?.map { it.name } ?: emptyList()
+        return dir.listFiles { _, name -> name.endsWith(".omnix") || name.endsWith(".jinja") }?.map { it.name } ?: emptyList()
     }
 
     /** Creates a template file in the specified directory. */
@@ -229,68 +229,43 @@ actual class ExternalToolsLauncher {
         }
     }
 
-    actual fun getLayoutsDir(): String {
+    private fun resolveAppSubDir(subPath: String): String {
         val userHome = System.getProperty("user.home") ?: "."
-        val dir = java.io.File(userHome, "Documents/Omnix/Config/Layouts")
-        if (!dir.exists()) dir.mkdirs()
-        return dir.absolutePath
+        val dir = File(userHome, subPath)
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        if (dir.exists() && dir.canWrite()) {
+            return dir.absolutePath
+        }
+        val fallback = File(getTempDir(), "omnix_home/$subPath")
+        if (!fallback.exists()) {
+            fallback.mkdirs()
+        }
+        return fallback.absolutePath
     }
+
+    actual fun getLayoutsDir(): String = resolveAppSubDir("Documents/Omnix/Config/Layouts")
 
     /** Gets the directory for reference data profiles and blueprints. */
-    actual fun getReferenceDataDir(): String {
-        val userHome = System.getProperty("user.home") ?: "."
-        val dir = java.io.File(userHome, "Documents/Omnix/Config/ReferenceData")
-        if (!dir.exists()) dir.mkdirs()
-        return dir.absolutePath
-    }
+    actual fun getReferenceDataDir(): String = resolveAppSubDir("Documents/Omnix/Config/ReferenceData")
 
     /** Gets the directory for importing data files. */
-    actual fun getImportDir(): String {
-        val userHome = System.getProperty("user.home") ?: "."
-        val dir = java.io.File(userHome, "Documents/Omnix/Data/Imports")
-        if (!dir.exists()) dir.mkdirs()
-        return dir.absolutePath
-    }
+    actual fun getImportDir(): String = resolveAppSubDir("Documents/Omnix/Data/Imports")
 
     /** Gets the directory for exporting data files. */
-    actual fun getExportDir(): String {
-        val userHome = System.getProperty("user.home") ?: "."
-        val dir = java.io.File(userHome, "Documents/Omnix/Data/Exports")
-        if (!dir.exists()) dir.mkdirs()
-        return dir.absolutePath
-    }
+    actual fun getExportDir(): String = resolveAppSubDir("Documents/Omnix/Data/Exports")
 
     actual fun getTempDir(): String {
         return System.getProperty("java.io.tmpdir") ?: "."
     }
 
     /** Gets the directory for generated album and report files. */
-    actual fun getGeneratedReportsDir(): String {
-        val userHome = System.getProperty("user.home") ?: "."
-        val dir = File(userHome, "Documents/Omnix/Data/Generated")
-        if (!dir.exists()) {
-            dir.mkdirs()
-        }
-        return dir.absolutePath
-    }
+    actual fun getGeneratedReportsDir(): String = resolveAppSubDir("Documents/Omnix/Data/Generated")
 
-    actual fun getDefaultTemplatesDir(): String {
-        val userHome = System.getProperty("user.home") ?: "."
-        val dir = File(userHome, "Documents/Omnix/Config/Templates")
-        if (!dir.exists()) {
-            dir.mkdirs()
-        }
-        return dir.absolutePath
-    }
+    actual fun getDefaultTemplatesDir(): String = resolveAppSubDir("Documents/Omnix/Config/Templates")
 
-    actual fun getDefaultPluginsDir(): String {
-        val userHome = System.getProperty("user.home") ?: "."
-        val dir = File(userHome, "Documents/Omnix/Config/Plugins")
-        if (!dir.exists()) {
-            dir.mkdirs()
-        }
-        return dir.absolutePath
-    }
+    actual fun getDefaultPluginsDir(): String = resolveAppSubDir("Documents/Omnix/Config/Plugins")
 
     actual fun launchUrl(url: String): Boolean {
         if (isTestingEnvironment()) {

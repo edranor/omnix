@@ -966,6 +966,10 @@ class DatabaseQueriesTest {
             header_ = "Canada Jubilee Header",
             header_font = "TB",
             header_font_size = 24.0,
+            page_font = "HN",
+            page_font_size = 10.0,
+            item_font = "HN",
+            item_font_size = 8.0,
             mount_color = "Black",
         )
         pageSetsQueries.insertPrintablePage(
@@ -980,6 +984,8 @@ class DatabaseQueriesTest {
             col_spacing = null,
             font_family = null,
             font_size = null,
+            item_font_family = null,
+            item_font_size = null,
             page_width = null,
             page_height = null,
         )
@@ -995,6 +1001,8 @@ class DatabaseQueriesTest {
             col_spacing = null,
             font_family = null,
             font_size = null,
+            item_font_family = null,
+            item_font_size = null,
             page_width = null,
             page_height = null,
         )
@@ -1136,6 +1144,10 @@ class DatabaseQueriesTest {
             header_ = null,
             header_font = "TB",
             header_font_size = 24.0,
+            page_font = "HN",
+            page_font_size = 10.0,
+            item_font = "HN",
+            item_font_size = 8.0,
             mount_color = "Black",
         )
         pageSetsQueries.insertPrintablePage(
@@ -1150,6 +1162,8 @@ class DatabaseQueriesTest {
             col_spacing = 5.0,
             font_family = "HN",
             font_size = 10.0,
+            item_font_family = null,
+            item_font_size = null,
             page_width = null,
             page_height = null,
         )

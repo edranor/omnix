@@ -52,7 +52,7 @@ import org.edranor.omnix.feature.settings.ui.dialogs.EditCustomFontDialog
 import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
- * Settings section for managing AlbumEasy custom TrueType font definitions.
+ * Settings section for managing custom page TrueType font definitions.
  *
  * @param customFonts List of configured custom fonts.
  * @param onAddFont Callback to add a new custom font.
@@ -86,11 +86,11 @@ fun AlbumEasyCustomFontsSettingsPanel(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = "AlbumEasy Custom Fonts",
+                        text = "Custom Page Fonts",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "Define TrueType fonts installed on your computer to use in AlbumEasy page templates (ALBUM_DEFINE_FONT) and text areas.",
+                        text = "Define TrueType fonts installed on your computer to use in page templates (define_font / ALBUM_DEFINE_FONT) and text areas.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -120,7 +120,7 @@ fun AlbumEasyCustomFontsSettingsPanel(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "No custom fonts defined yet. Click 'Add Font' to configure system fonts for AlbumEasy.",
+                        text = "No custom fonts defined yet. Click 'Add Font' to configure system fonts for page generation.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -163,7 +163,7 @@ fun AlbumEasyCustomFontsSettingsPanel(
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                     Text(
-                                        text = "ALBUM_DEFINE_FONT (${font.alias} \"${font.fontName}\")",
+                                        text = "define_font ${font.alias} \"${font.fontName}\"",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

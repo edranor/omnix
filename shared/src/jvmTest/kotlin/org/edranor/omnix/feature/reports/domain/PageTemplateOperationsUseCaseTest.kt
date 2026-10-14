@@ -83,7 +83,7 @@ class PageTemplateOperationsUseCaseTest {
             val page = PageModel(id = "p1", pageSetId = "ps1", sequence = 1, name = "Page 1")
 
             val initialContent = useCase.loadTemplateContent(page, pageSet)
-            assertTrue(initialContent.contains("ALBUM_TITLE"))
+            assertTrue(initialContent.contains("album title=page_set.name"))
 
             val updatedContent = "CUSTOM_TEMPLATE_RENDER"
             val saved = useCase.saveTemplateContent(page, pageSet, updatedContent)

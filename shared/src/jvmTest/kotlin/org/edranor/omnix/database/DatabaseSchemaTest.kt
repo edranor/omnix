@@ -173,6 +173,10 @@ class DatabaseSchemaTest {
             header_ = "Custom Header",
             header_font = "TB",
             header_font_size = 24.0,
+            page_font = "HN",
+            page_font_size = 10.0,
+            item_font = "HN",
+            item_font_size = 8.0,
             mount_color = "Black",
         )
 
@@ -188,6 +192,8 @@ class DatabaseSchemaTest {
             col_spacing = 10.0,
             font_family = "TB",
             font_size = 12.0,
+            item_font_family = null,
+            item_font_size = null,
             page_width = 210.0,
             page_height = 297.0,
         )

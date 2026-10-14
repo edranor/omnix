@@ -152,14 +152,6 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _lastSelectedPageId.value = id
     }
 
-    private val _albumEasyPath = MutableStateFlow(getSetting("album_easy_path", ""))
-    override val albumEasyPath: StateFlow<String> = _albumEasyPath.asStateFlow()
-
-    override fun updateAlbumEasyPath(path: String) {
-        upsertSetting("album_easy_path", path)
-        _albumEasyPath.value = path
-    }
-
     private val _textEditorPath = MutableStateFlow(getSetting("text_editor_path", ""))
     override val textEditorPath: StateFlow<String> = _textEditorPath.asStateFlow()
 

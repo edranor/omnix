@@ -359,6 +359,10 @@ CREATE TABLE page_set (
     header TEXT,
     header_font TEXT DEFAULT 'TB',
     header_font_size REAL DEFAULT 24.0,
+    page_font TEXT DEFAULT 'HN',
+    page_font_size REAL DEFAULT 10.0,
+    item_font TEXT DEFAULT 'HN',
+    item_font_size REAL DEFAULT 8.0,
     mount_color TEXT DEFAULT 'Black',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -375,6 +379,8 @@ CREATE TABLE printable_page (
     col_spacing REAL CHECK (col_spacing IS NULL OR col_spacing >= 0),
     font_family TEXT,
     font_size REAL CHECK (font_size IS NULL OR font_size > 0),
+    item_font_family TEXT,
+    item_font_size REAL CHECK (item_font_size IS NULL OR item_font_size > 0),
     page_width REAL CHECK (page_width > 0),
     page_height REAL CHECK (page_height > 0),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,

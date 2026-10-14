@@ -89,14 +89,16 @@ class EditPageAttributesDialogTest {
             EditPageAttributesDialog(
                 page = samplePage,
                 pageSet = samplePageSet,
-                templates = listOf("default.jinja"),
+                templates = listOf("default.omnix"),
                 customFonts = sampleCustomFonts,
                 onSave = { savedPage = it },
                 onDismiss = {},
             )
         }
 
-        // The labels indicate they apply to the items
+        // The labels indicate typography settings
+        composeTestRule.onNodeWithText("Page Text Font Family").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page Text Font Size").assertIsDisplayed()
         composeTestRule.onNodeWithText("Item Font Family").assertIsDisplayed()
         composeTestRule.onNodeWithText("Item Font Size").assertIsDisplayed()
 
@@ -128,7 +130,7 @@ class EditPageAttributesDialogTest {
             EditPageAttributesDialog(
                 page = samplePage.copy(fontFamily = null),
                 pageSet = samplePageSet,
-                templates = listOf("default.jinja"),
+                templates = listOf("default.omnix"),
                 customFonts = sampleCustomFonts,
                 onSave = { savedPage = it },
                 onDismiss = {},
@@ -201,7 +203,7 @@ class EditPageAttributesDialogTest {
             EditPageAttributesDialog(
                 page = samplePage.copy(fontFamily = "HN"),
                 pageSet = samplePageSet,
-                templates = listOf("default.jinja"),
+                templates = listOf("default.omnix"),
                 customFonts = sampleCustomFonts,
                 onSave = { savedPage = it },
                 onDismiss = {},
@@ -337,7 +339,7 @@ class EditPageAttributesDialogTest {
             EditPageAttributesDialog(
                 page = samplePage,
                 pageSet = samplePageSet,
-                templates = listOf("custom.jinja", "default.jinja"),
+                templates = listOf("custom.jinja", "default.omnix"),
                 customFonts = sampleCustomFonts,
                 onSave = { savedPage = it },
                 onDismiss = {},
@@ -373,7 +375,7 @@ class EditPageAttributesDialogTest {
             EditPageAttributesDialog(
                 page = samplePage,
                 pageSet = samplePageSet,
-                templates = listOf("custom.jinja", "default.jinja"),
+                templates = listOf("custom.jinja", "default.omnix"),
                 customFonts = sampleCustomFonts,
                 onSave = { savedPage = it },
                 onDismiss = {},
@@ -395,7 +397,7 @@ class EditPageAttributesDialogTest {
 
         // Select template
         composeTestRule.onNodeWithText("Page Template").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("Default (default.jinja)").performClick()
+        composeTestRule.onNodeWithText("Default (default.omnix)").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("custom.jinja").performClick()
@@ -425,7 +427,7 @@ class EditPageAttributesDialogTest {
             EditPageAttributesDialog(
                 page = pageWithOverrides,
                 pageSet = samplePageSet,
-                templates = listOf("custom.jinja", "default.jinja"),
+                templates = listOf("custom.jinja", "default.omnix"),
                 customFonts = sampleCustomFonts,
                 onSave = { savedPage = it },
                 onDismiss = {},
@@ -445,7 +447,7 @@ class EditPageAttributesDialogTest {
         // Reset Template to Default
         composeTestRule.onNodeWithText("custom.jinja").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Default (default.jinja)").performClick()
+        composeTestRule.onNodeWithText("Default (default.omnix)").performClick()
         composeTestRule.waitForIdle()
 
         // Save
@@ -478,7 +480,7 @@ class EditPageAttributesDialogTest {
         composeTestRule.waitForIdle()
 
         // Select template override
-        composeTestRule.onNodeWithText("Default (default.jinja)").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Default (default.omnix)").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("custom.jinja").performClick()
         composeTestRule.waitForIdle()

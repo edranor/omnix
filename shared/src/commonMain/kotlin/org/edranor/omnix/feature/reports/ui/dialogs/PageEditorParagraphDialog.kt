@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -55,6 +56,7 @@ fun PageEditorParagraphDialog(
     initialPadding: String = "",
     initialRightPadding: String = "",
     initialVSpace: String = "",
+    initialShowBorder: Boolean = false,
     customFonts: List<AlbumEasyCustomFont> = emptyList(),
     onConfirm: (
         content: String,
@@ -64,7 +66,19 @@ fun PageEditorParagraphDialog(
         padding: Double?,
         rightPadding: Double?,
         vSpace: Double?,
-    ) -> Unit,
+    ) -> Unit = { _, _, _, _, _, _, _ -> },
+    onConfirmWithBorder: (
+        (
+            content: String,
+            alignment: String,
+            fontFamily: String,
+            fontSize: Double,
+            padding: Double?,
+            rightPadding: Double?,
+            vSpace: Double?,
+            showBorder: Boolean,
+        ) -> Unit
+    )? = null,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
@@ -75,6 +89,7 @@ fun PageEditorParagraphDialog(
     var padding by remember { mutableStateOf(initialPadding) }
     var rightPadding by remember { mutableStateOf(initialRightPadding) }
     var vSpace by remember { mutableStateOf(initialVSpace) }
+    var showBorder by remember { mutableStateOf(initialShowBorder) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -170,6 +185,17 @@ fun PageEditorParagraphDialog(
                         }
                     }
                 }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { showBorder = !showBorder },
+                ) {
+                    Checkbox(
+                        checked = showBorder,
+                        onCheckedChange = { showBorder = it },
+                    )
+                    Text("Show Border")
+                }
             }
         },
         confirmButton = {
@@ -180,15 +206,28 @@ fun PageEditorParagraphDialog(
                     val parsedPadding = padding.toDoubleOrNull()
                     val parsedRightPadding = rightPadding.toDoubleOrNull()
                     val parsedVSpace = vSpace.toDoubleOrNull()
-                    onConfirm(
-                        content,
-                        alignment,
-                        family,
-                        parsedSize,
-                        parsedPadding,
-                        parsedRightPadding,
-                        parsedVSpace,
-                    )
+                    if (onConfirmWithBorder != null) {
+                        onConfirmWithBorder(
+                            content,
+                            alignment,
+                            family,
+                            parsedSize,
+                            parsedPadding,
+                            parsedRightPadding,
+                            parsedVSpace,
+                            showBorder,
+                        )
+                    } else {
+                        onConfirm(
+                            content,
+                            alignment,
+                            family,
+                            parsedSize,
+                            parsedPadding,
+                            parsedRightPadding,
+                            parsedVSpace,
+                        )
+                    }
                 }
             }) {
                 Text(if (!isEditing) "Add" else "Save")
