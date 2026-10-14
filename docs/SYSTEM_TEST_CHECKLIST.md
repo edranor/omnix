@@ -6,7 +6,7 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 - Native OS file pickers and dialogs
 - SQLite dynamic connection swapping and file lifecycle
 - Media rendering, lightbox interaction, and file exports
-- Script sandboxing and external process execution (e.g. AlbumEasy)
+- Script sandboxing, plugin execution, and direct PDF generation
 
 ---
 
@@ -269,7 +269,7 @@ Run this comprehensive audit prior to tagging releases (`v1.0.0`) or publishing 
 
 ### 7. Reports & External Tooling
 - [ ] **Pebble Template Customization**: Edit an existing report template or create a custom one; preview variable substitutions.
-- [ ] **AlbumEasy Integration**: Open an item with an album layout configuration; click `Compile AlbumEasy` and verify the external AlbumEasy executable launches and produces a `.pdf` page.
+- [ ] **Direct PDF & Album Page Generation**: Open a Page Set; click **Generate PDF** and verify the in-process vector PDF renders and opens in the system viewer. Verify **Open in AlbumEasy** exports the `.txt` script.
 - [ ] **External Image Viewer**: If an external image tool (e.g. ImageMagick or system viewer) is configured in Preferences, verify opening external viewer succeeds.
 - [ ] **Built-in Plugins & Auto-Extraction**:
   - Verify bundled scripts (`image_indexer.py`, `image_search_bridge.py`, `event_hook_tester.py`, etc.) are auto-extracted to `Documents/Omnix/Config/Plugins/` on launch.

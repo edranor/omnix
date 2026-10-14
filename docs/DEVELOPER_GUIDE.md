@@ -102,7 +102,8 @@ Omnix is a modern, cross-platform application built using the latest Kotlin ecos
 * **SQLDelight:** Used for type-safe database access and schema generation from raw SQL (`.sq`) files.
 * **Koin:** A lightweight dependency injection framework used to wire Repositories and ViewModels.
 * **Coroutines & Flow:** Asynchronous operations and reactive state management (`StateFlow`, `SharedFlow`).
-* **Pebble/Jinja:** The underlying template engine used to dynamically generate `.txt` files for the AlbumEasy PDF builder.
+* **Pebble Templates:** The underlying template engine used for reporting and static site generation.
+* **OpenPDF & Omnix Page DSL:** In-process vector PDF generation engine for album pages, coupled with the typed Omnix Album AST and bidirectional AlbumEasy emitter.
 
 ---
 
@@ -124,7 +125,7 @@ Dependencies always point *inward*. The UI knows about the Presentation layer, t
    
    * Contains Business Models (e.g., `ReferenceItemModel`, `CategoryModel`, `InventoryItemModel`).
    * Contains **Domain Repository Interfaces** (e.g., `ReferenceItemsRepository`, `InventoryRepository`, `CategoriesRepository`), completely isolating domain logic from database and persistence details.
-   * Contains **Use Cases and Engines** (e.g., `ItemDetailsNavigationUseCase`, `LoadItemVariantsUseCase`, `CategorySchemaUseCases`, `GeneratePagePdfUseCase`, `PageSetAutoLayoutEngine`).
+   * Contains **Use Cases and Engines** (e.g., `ItemDetailsNavigationUseCase`, `LoadItemVariantsUseCase`, `CategorySchemaUseCases`, `GeneratePagePdfUseCase`, `DirectPdfGenerator`, `OmnixAstBuilder`, `OmnixPageLayoutCalculator`).
    * *Rule:* This layer must have zero dependencies on the UI, database frameworks (SQLDelight), or platform-specific libraries.
 
 3. **`presentation` (Presentation / ViewModel Layer):**
@@ -170,13 +171,13 @@ To prevent ViewModels from becoming monolithic "God ViewModels", complex busines
 - **`LoadItemVariantsUseCase`**: Orchestrates variant lookups (major, minor, overprints) and manages variant group caching.
 - **`CategorySchemaUseCases`**: Encapsulates schema validation, field discovery, dynamic derived field evaluation, and schema definition persistence.
 - **`GenerateReportUseCase`**: Orchestrates Pebble report rendering, SQL data aggregation, privacy sanitization, single-file exports, and static site generator directory bundle generation.
-- **`GeneratePagePdfUseCase`**: Manages the AlbumEasy PDF compilation pipeline, temporary script generation, and process execution.
+- **`GeneratePagePdfUseCase`**: Manages the direct PDF compilation pipeline (`DirectPdfGenerator` via OpenPDF), AST layout computation, and optional AlbumEasy script generation.
 - **`PageElementOperationsUseCase`**: Handles printable page set element sequencing and slot positioning.
 - **`ExecuteToolUseCase` & `UpdateItemDetailsUseCase`**: Handles external tool execution and safe item detail mutations via `ToolUpdateHelper`.
 - **`ItemDetailsAutocompleteUseCase`**: Resolves dictionary providers and query suggestions for countries, publishers, and denominations using `AutocompleteSource`.
 - **`DeleteCatalogItemsUseCase`**: Orchestrates cascaded deletion of catalog reference items and associated inventory/album references.
 - **`SearchUseCases`**: Evaluates query tokens, column aliases, and chip filtering logic.
-- **`TemplateManagementUseCase`**: Manages loading, caching, and fallback resolution for AlbumEasy Jinja templates.
+- **`TemplateManagementUseCase`**: Manages loading, caching, and fallback resolution for Omnix Page DSL templates (`.omnix`).
 - **`ExportUseCases` & `ImageManagementUseCases`**: Manages catalog snapshots (JSON/CSV) and item image blobs.
 - **`BulkImageImportUseCase`**: High-throughput multi-threaded local image discovery, filename pattern parsing, and database synchronization.
 
@@ -479,7 +480,7 @@ For Colnect imports of British (GB) stamps, face values frequently appear with i
 Because Jetpack Compose makes it incredibly easy to nest UI components, files can quickly balloon into 1000+ line "God Files" (e.g., combining a Screen, 4 Dialogs, and a BottomSheet into one file).
 
 * **Rule:** If a component is a distinct structural piece—such as a `Dialog`, `BottomSheet`, a complex settings tab, or a panel section—it **must** be extracted into its own `.kt` file within a dedicated subpackage (e.g. `tabs` or `components`).
-* **Settings Decomposition**: `SettingsScreen.kt` delegates each tab to dedicated composables: `SettingsGeneralTab.kt`, `SettingsLocationsTab.kt`, and `SettingsAlbumEasyTab.kt`.
+* **Settings Decomposition**: `SettingsScreen.kt` delegates each tab to dedicated composables: `SettingsGeneralTab.kt` (including `AlbumEasyCustomFontsSettingsPanel.kt`), `SettingsLocationsTab.kt`, and related settings panels.
 * **Panel Decomposition**: `ColumnSettingsPanel.kt` delegates to modular subcomponents (`ColumnSettingsPanelHeader.kt`, `CardLayoutOptionsSection.kt`, `TableLayoutOptionsSection.kt`, `GalleryLayoutOptionsSection.kt`, `GalleryCaptionSelector.kt`, `ColumnSettingsFieldsSection.kt`).
 * **Dialog Decomposition**: `SetSelectorChip.kt` delegates heavy modal browsing to the dedicated `SetPickerDialog.kt` component, maintaining clean separation of concerns.
 * This improves readability, encourages reusability, minimizes recomposition scope, and keeps file sizes strictly under 300 lines.
@@ -507,7 +508,7 @@ Omnix supports an extensible plugin architecture using a language-agnostic **Two
 To adhere to the Interface Segregation Principle (ISP), platform operations formerly united in a single God Object are decoupled into focused interfaces:
 - **`FileSystemManager`**: Manages application directory paths (`getAppDir`, `getReferenceDataDir`, `getTemplatesDir`, `getGeneratedDir`, `getLayoutsDir`, etc.) and basic file existence.
 - **`PlatformProcessLauncher`**: Platform-specific execution for launching external text editors, system web browsers, and CLI processes.
-- **`TemplateManager`**: Resolves, discovers, and reads AlbumEasy `.jinja` template files from local config and bundled resources.
+- **`TemplateManager`**: Resolves, discovers, and reads Omnix Page DSL `.omnix` template files from local config and bundled resources.
 - **`ExternalToolsLauncher`**: High-level orchestrator implementing or delegating to these interfaces across JVM, Android, and iOS targets.
 
 ### The Pipeline Flow

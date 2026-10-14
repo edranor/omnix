@@ -6,7 +6,7 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 
 - **Modern & Cross-Platform:** Built with Kotlin Multiplatform, Omnix runs natively on Windows, Linux, macOS, iOS and Android. You are never locked into a single operating system or legacy desktop environment.
 - **Vast Data Ecosystem:** Quickly populate your catalog by importing data directly from the massive, community-driven Colnect database, saving you from tedious manual data entry or paid proprietary updates.
-- **Built-in Page Sets & Album Generation**: Design digital album pages using Jinja/Pebble templates and compile professional, printable PDF pages directly from your collection data via native AlbumEasy integration.
+- **Built-in Page Sets & Direct PDF Generation**: Design digital album pages using the native Omnix Page DSL and compile professional, high-resolution printable PDF pages directly in-process via OpenPDF, with optional AlbumEasy script export compatibility.
 - **Templated Reporting & Static Website Creator**: Generate professional portfolio valuations, audit checklists, want lists, gain/loss accounting summaries, and CSV spreadsheets, or publish complete standalone web showcases and Astro/Hugo static site generator directory bundles with automated privacy sanitization.
 - **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Omnix’s dynamic database schema and highly customizable UI layouts adapt perfectly to any collectible type.
 
@@ -268,7 +268,8 @@ Omnix would not be possible without the foundational work of the open-source com
 - **Koin** by Insert-Koin
 - **QuickJS Engine** by Fabrice Bellard (powering the Colnect importer)
 - **Pebble Templates** by Mitchell Bösecke (powering the Reporting and Static Site Generator)
-- **AlbumEasy** by Colin Bogle (powering the PDF Page compiler)
+- **OpenPDF** (powering the native in-process PDF Page compiler)
+- **AlbumEasy** by Colin Bogle (inspiring digital album syntax and layout interchange)
 - **Colnect** for providing the massive, community-driven collectibles database that users can import.
 
 ## License

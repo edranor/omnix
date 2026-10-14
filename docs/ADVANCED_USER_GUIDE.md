@@ -662,48 +662,49 @@ When editing Page Set settings or individual page attributes, you can select fro
 - **Custom:** Unlocks manual entry of custom Width (mm) and Height (mm).
 
 #### Page Dimension Resolution Precedence
-When rendering a page in the visual preview or generating AlbumEasy commands, dimensions are resolved hierarchically:
-1. **Page-Level Override (`page.page_width` / `page.page_height`):** Defined in the **Edit Page Attributes** dialog. If set, this overrides all global settings for that specific page.
-2. **Page Set Global Setting (`page_set.page_width` / `page_set.page_height`):** Configured in the **Page Set Settings** dialog (Tune icon).
-3. **Template-Defined Dimensions (`ALBUM_PAGES_SIZE (width height)`):** Parsed from the template header if no database overrides are specified.
+When rendering a page in the visual preview, layout calculator, or compiling PDFs, dimensions are resolved hierarchically:
+1. **Page-Level Override (`page.page_width` / `page.page_height`):** Defined in the **Edit Page Attributes** dialog (**General & Layout** tab). If set, this overrides all global settings for that specific page.
+2. **Page Set Global Setting (`page_set.page_width` / `page_set.page_height`):** Configured in the **Page Set Settings** dialog (**General & Layout** tab).
+3. **Template-Defined Dimensions (`default_page_size width, height`):** Parsed from the template header if no database overrides are specified.
 4. **Default Fallback:** US Letter (215.9 × 279.4 mm).
 
 #### Margin Resolution Precedence
 Page margins control the printable content area:
 1. **Page Set Margins (`left_margin`, `right_margin`, `top_margin`, `bottom_margin`):** Configured in the Page Set Settings dialog.
-2. **Template-Defined Margins (`ALBUM_PAGES_MARGINS (left right top bottom)`):** Parsed directly from the active template or rendered markup if set.
-3. **Default Fallback:** `10.0 mm` on all four edges (standard AlbumEasy default).
+2. **Template-Defined Margins (`default_margins left, right, top, bottom`):** Parsed directly from the active template or rendered markup if set.
+3. **Default Fallback:** `10.0 mm` on all four edges.
 
 #### Template Resolution Precedence
 Each page set defines a global default template, but individual pages can optionally select an alternative template to accommodate specialized layouts (such as title pages, summary sheets, or custom exhibit layouts):
 1. **Page-Level Template Override (`page.template_filename`):** Selected in the **Edit Page Attributes** dialog. When set, this template is evaluated and rendered exclusively for that page in both the visual preview and PDF generation.
 2. **Page Set Default Template (`page_set.template_filename`):** Configured in the **Page Set Settings** dialog. Used whenever a page's template selection is set to `"Default (<Page Set Template>)"` (or left blank).
-3. **Default Fallback:** `default.jinja`.
+3. **Default Fallback:** `default.omnix`.
 
 When exporting a multi-page PDF for an entire Page Set containing pages with individual template overrides, Omnix dynamically renders each page using its designated template while seamlessly preserving the overall album structure.
 
 #### Page Editor Toolbar & Live Template Evaluation
 The Page Editor Top App Bar provides immediate control over template markup and layout settings:
-- **Page Set Settings (Tune icon):** Configure the page set name, header (with dedicated font family dropdown and font size), physical page dimensions (standard presets or custom width/height), and collapsible **Advanced Settings** (margins, item spacing, mount border, and template selection) directly in the Page Editor without leaving your page.
+- **Page Set Settings (Tune icon):** Configure the page set name, header, 3-tier typography (`Header Font`, `Page Text Font`, `Item Font`), physical page dimensions, margins, item spacing, mount borders, and template selection using the compact sub-tabbed inspector dialog (`General & Layout` and `Typography & Mounts`).
 - **Reload Template (Refresh icon):** Instantly reloads the active template from disk and recomputes the rendered layout, immediately updating the visual preview with changes made in external text editors.
-- **Page Attributes (Description icon):** Configure page-level attributes including page name, item typography (font family and font size), and collapsible **Advanced Overrides** (row and column spacing in mm, custom sheet dimensions, and page template override).
+- **Page Attributes (Description icon):** Configure page-level attributes in a two-tabbed inspector dialog (`General & Layout` and `Typography & Spacing`), including page name, typography overrides (`Page Text Font` and `Item Font`), row and column spacing overrides, custom sheet dimensions, and page template override.
 - **Edit Template (External & Internal):** Open the active template in your configured external text editor or edit it directly within Omnix.
-- **Open in AlbumEasy (AutoStories/Book icon):** Instantly generate the `.txt` source for the active page, copy the file path to your clipboard, and launch the AlbumEasy GUI. You can then quickly hit `File -> Open` and paste the path to visually tweak your page within AlbumEasy.
-- **Generate PDF (PictureAsPdf icon):** Compile the current page to a PDF using the AlbumEasy headless compiler and launch it in your default PDF viewer.
+- **Open in AlbumEasy (AutoStories/Book icon):** Instantly emit an AlbumEasy-compatible `.txt` script for the active page, copy the file path to your clipboard, and optionally launch the AlbumEasy GUI.
+- **Generate PDF (PictureAsPdf icon):** Compile the current page directly to a vector PDF in-process using Omnix's native Direct PDF engine (OpenPDF) and launch it in your default PDF viewer.
 
 [![Album Page Editor](../screenshots/album_page_editor.png)](../screenshots/album_page_editor.png)
 *Figure: Visual Page Editor with reorderable elements on the left and live WYSIWYG page preview on the right.*
 
 ### Page Layout Philosophy & Element-Driven Layout
 
-#### "Dumb Templates, Smart Data"
-To guarantee that what you see in the Omnix Page Editor Visual Preview precisely matches the final generated AlbumEasy PDF, Omnix follows a **"Dumb Templates, Smart Data"** design:
-- Layout structure (row starts, spacers, and breaks) is managed through visual elements in the editor, rather than rigid, brittle loop counters inside template files.
-- Templates simply translate elements into AlbumEasy commands: `LINE_BREAK` becomes `ROW_START_ES` or `ROW_START_FS`, horizontal `SPACER` becomes `STAMP_ADD_BLANK`, and vertical `VSPACER` becomes `PAGE_VSPACE`.
+#### Omnix Page DSL & AST Engine
+Omnix features a native, human-readable **Omnix Page DSL** (`.omnix`) that compiles into a typed Album Abstract Syntax Tree (`OmnixAlbumAst`). Layout calculation (`OmnixPageLayoutCalculator`) evaluates rows, bounding boxes, text wrapping, and baseline offsets in-process:
+- **Direct Vector Rendering**: The AST is rendered directly by `DirectPdfGenerator` via OpenPDF for pixel-accurate printing matching the Compose preview.
+- **Bidirectional Interchange**: The AST can also be emitted as standard AlbumEasy scripts via `AlbumEasyAstEmitter`, maintaining 100% interoperability with external AlbumEasy installations.
+- **Justified Text & Paragraphs**: Multi-line paragraphs support `JUSTIFIED`, `LEFT`, `CENTER`, and `RIGHT` alignment rendered identically in preview and output PDF.
 
 #### Top-to-Bottom Sequential Layout
-AlbumEasy processes elements sequentially from top to bottom within each page:
-1. **Text Areas (`TEXT`):** Headings, sub-headings, section notes, or footers are first-class text area elements positioned anywhere in the sequence with customizable font family, font size, and text alignment (left, center, right).
+Elements are processed sequentially from top to bottom within each page:
+1. **Text & Paragraphs (`TEXT`, `PARAGRAPH`):** Headings, section notes, provenance descriptions, and justified text blocks positioned anywhere in the sequence with customizable font family, font size, and text alignment.
 2. **Page Elements:** Rows of stamps (`ITEM`), blank spacers (`SPACER`), and vertical spacers (`VSPACER`) flow downward in element order.
 3. **Vertical Spacers (`VSPACER`):** Use vertical spacers to add custom spacing between stamp rows or to position text blocks further down the page.
 
@@ -718,91 +719,64 @@ When designing pages in the Page Editor, clicking **Add Items** opens the **Cata
 [![Page Sets Overview](../screenshots/reports_overview.png)](../screenshots/reports_overview.png)
 *Figure: Page Sets overview with hierarchical tree sidebar, album scoping, and page management.*
 
-### Template Management & Example Template
-Omnix automatically maintains a default template file (`default.jinja`) in your Templates directory (`~/Documents/Omnix/Config/Templates/default.jinja`). 
+### Template Management & Omnix Page DSL
+Omnix automatically maintains a default template file (`default.omnix`) in your Templates directory (`~/Documents/Omnix/Config/Templates/default.omnix`). 
 
 You can manage templates by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Page Sets** screen:
-- **Built-in `default.jinja` Customization**: The default template is stored as a regular file on disk so you can edit and personalize it. If you ever need to revert your changes, clicking **Reset to Factory Default** restores Omnix's built-in factory template.
-- **Creating New Templates**: When creating a new template via the **+** button, you can enable the **"Use default template as starting point"** checkbox to pre-populate your new template with the current contents of `default.jinja`.
+- **Built-in `default.omnix` Customization**: The default template is stored as a regular file on disk so you can edit and personalize it. If you ever need to revert your changes, clicking **Reset to Factory Default** restores Omnix's built-in factory template.
+- **Creating New Templates**: When creating a new template via the **+** button, you can enable the **"Use default template as starting point"** checkbox to pre-populate your new template with the current contents of `default.omnix`.
 
-Here is the canonical default template structure demonstrating dynamic page dimensions, loops, conditionals, spacers, and element-driven text:
+Here is the canonical default template structure demonstrating the Omnix Page DSL:
 
-```jinja
-ALBUM_TITLE ("{{ page_set.name }}")
-ALBUM_AUTHOR ("Omnix")
-ALBUM_PAGES_SIZE ({{ page_set.page_width }} {{ page_set.page_height }})
-ALBUM_PAGES_MARGINS ({{ page_set.left_margin }} {{ page_set.right_margin }} {{ page_set.top_margin }} {{ page_set.bottom_margin }})
-ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page_set.v_spacing }})
+```ruby
+album title=page_set.name, mount_border=page_set.mount_border, mount_color=page_set.mount_color
+default_page_size page_set.width, page_set.height
+default_margins page_set.left_margin, page_set.right_margin, page_set.top_margin, page_set.bottom_margin
+default_spacing page_set.horizontal_spacing, page_set.vertical_spacing
+default_font page_set.page_font
+default_item_font page_set.item_font
+default_page_border 0.5, 0.1, 0.0, 1.0
 
-{% if page_set.header is not empty %}
-ALBUM_PAGES_HEADER ({{ page_set.header_font }} {{ page_set.header_fontsize }} C "{{ page_set.header }}")
-ALBUM_PAGES_HEADER_PAD (8)
-{% endif %}
+for f in custom_fonts
+    define_font f.alias, f.family
+end
 
-{% for page in pages %}
-PAGE_START
-ALBUM_PAGES_SIZE ({{ page.page_width }} {{ page.page_height }})
-ALBUM_PAGES_SPACING ({{ page.col_spacing }} {{ page.row_spacing }})
+if page_set.header != ""
+    default_header page_set.header, font=page_set.header_font, align="center", offset=8
+end
 
-{% set row_started = false %}
-{% for element in page.elements %}
-{% if element.type == "ITEM" %}
-{% if not row_started %}
-ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
-{% set row_started = true %}
-{% endif %}
-{# Add mount margin to stamp #}
-STAMP_ADD ({{ element.width + (page_set.mount_border * 2) }} {{ element.height + (page_set.mount_border * 2) }} "" "" "{{ element.title }}" "")
+for p in page_set.pages
+    page ...p
 
-{% elseif element.type == "LINE_BREAK" %}
-{# Start a new row #}
-{% if element.text_alignment == "ES" %}
-ROW_START_ES ({{ page.font_family }} {{ page.font_size }} 0.25)
-{% elseif element.text_alignment == "LS" %}
-ROW_START_LS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
-{% else %}
-ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
-{% endif %}
-{% set row_started = true %}
-
-{% elseif element.type == "SPACER" %}
-{% if not row_started %}
-ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
-{% set row_started = true %}
-{% endif %}
-{% if element.width < 0 %}
-{# Auto spacer: 0 width blank stamp allows ROW_START_ES to distribute space evenly #}
-STAMP_ADD_BLANK (0 0.1 "")
-{% else %}
-{# Add an invisible spacer stamp (no border/text) #}
-STAMP_ADD_BLANK ({{ element.width }} 0.1 "")
-{% endif %}
-
-{% elseif element.type == "VSPACER" or element.type == "VERTICAL_SPACER" %}
-{# Vertical spacer (mm) #}
-PAGE_VSPACE ({{ element.height }})
-{% set row_started = false %}
-
-{% elseif element.type == "TEXT" %}
-{% if element.text_alignment == "LEFT" %}
-PAGE_TEXT ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
-{% elseif element.text_alignment == "RIGHT" %}
-PAGE_TEXT_RIGHT ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
-{% else %}
-PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
-{% endif %}
-{% set row_started = false %}
-{% endif %}
-{% endfor %}
-
-{% endfor %}
+    for el in p.elements
+        switch el.type
+            case "item"
+                item ...el,
+                    inside="{el.face_value}\n\n{el.colors}",
+                    footer_left=el.catalog_code,
+                    footer_right=el.issue_year
+            case "row"
+                row ...el
+            case "spacer"
+                spacer ...el
+            case "vspace"
+                vspace ...el
+            case "paragraph"
+                paragraph ...el
+            case "image"
+                image ...el
+            case "text"
+                text ...el
+        end
+    end
+end
 ```
 
 [![Thematic & Geographic Album Scoping](../screenshots/pageset_thematic_scoping.png)](../screenshots/pageset_thematic_scoping.png)
 *Figure: Thematic and geographic scoping options configured directly within Page Set properties.*
 
 ### Managing Templates
-1. **Templates Directory**: Configure where your `.jinja` templates are stored under **Settings > Location Settings > Templates Directory**.
+1. **Templates Directory**: Configure where your `.omnix` templates are stored under **Settings > Location Settings > Templates Directory**.
 2. **Text Editor**: Omnix will launch your preferred text editor (configured in **Settings > External Tools**) when you click on a template to edit it.
 
 ---
@@ -997,7 +971,7 @@ To place catalog reference items onto digital pages for printing:
 
 The **Settings** screen (accessible via the navigation drawer or top menu) lets you configure application-wide preferences across five dedicated tabs:
 
-### General, Locations, and AlbumEasy Settings
+### General and Location Settings
 
 #### 1. General Settings
 - **Theme**: Toggle between Dark, Light, or System default appearance.
@@ -1005,6 +979,10 @@ The **Settings** screen (accessible via the navigation drawer or top menu) lets 
 - **UI Font Scaling**: Adjust the global font scale multiplier to increase or decrease text sizing across all screens.
 - **Default Formatting Rules**: Reapply system formatting rules to normalize strings, dates, and currency representations.
 - **Backup on Exit**: Toggle option to automatically create a timestamped SQLite snapshot backup (`<db>_backup_YYYYMMDD.HHmmssSSS.db`) whenever the application window is closed or exited.
+- **Custom Fonts**: Register custom TrueType (`.ttf`) and OpenType (`.otf`) font families to use across your page headers, item captions, paragraphs, and exhibits:
+  - **Font Aliases**: Assign 2-letter uppercase identifiers (e.g. `MY`, `G1`, `FT`) to custom font files.
+  - **Typography Dropdowns**: Registered custom fonts immediately appear alongside built-in fonts in typography selectors across Page Set Settings and Page Attribute dialogs, complete with font previews.
+  - **System Font Discovery**: Discover and register installed system fonts across your operating system.
 
 #### 2. Locations Settings
 Configure default filesystem directories for all data and configuration operations, organized into two dedicated sections:
@@ -1014,29 +992,13 @@ Configure default filesystem directories for all data and configuration operatio
   - **Backup Directory**: Folder for creating and restoring full SQLite snapshot backups (default: `~/Documents/Omnix/Data/Backups/`).
   - **Import Directory**: Staging folder for incoming CSV/JSON data files (default: `~/Documents/Omnix/Data/Imports/`).
   - **Export Directory**: Destination folder for exported CSV and JSON files (default: `~/Documents/Omnix/Data/Exports/`).
-  - **Generated Files Directory**: Output directory where compiled AlbumEasy album pages and generated reports are saved (default: `~/Documents/Omnix/Data/Generated/`).
+  - **Generated Files Directory**: Output directory where compiled PDF album pages and generated reports are saved (default: `~/Documents/Omnix/Data/Generated/`).
 
 - **Configuration Locations**:
   - **UI Layouts Directory**: Folder containing Category UI Layout Blueprints (default: `~/Documents/Omnix/Config/Layouts/`).
-  - **Templates Directory**: Folder containing AlbumEasy Jinja templates (default: `~/Documents/Omnix/Config/Templates/`).
+  - **Templates Directory**: Folder containing Omnix Page DSL templates (`.omnix`) and reporting templates (default: `~/Documents/Omnix/Config/Templates/`).
   - **Reference Data Directory**: Folder for custom reference data profiles and seeding blueprints (default: `~/Documents/Omnix/Config/ReferenceData/`).
   - **Plugins Directory**: Folder containing external two-way plugin scripts (default: `~/Documents/Omnix/Config/Plugins/`).
-
-#### 3. AlbumEasy Settings
-Configure the integration with the external AlbumEasy typesetting engine:
-- **AlbumEasy Executable Path**: Path to the local `albumeasy` or `AlbumEasy.exe` binary.
-  > [!NOTE]
-  > On Linux systems, the AlbumEasy binary requires the XCB Xinerama library to run its Qt platform plugin. Ensure it is installed on your host/container:
-  > - **Ubuntu / Debian** (including Ubuntu 24.04+): `sudo apt install libxcb-xinerama0`
-  > - **Fedora / RHEL**: `sudo dnf install libXinerama`
-  > - **openSUSE**: `sudo zypper install libxcb-xinerama0`
-- **Default PDF Output Directory**: Directory where compiled PDF album pages are saved (defaults to `Documents/Omnix/Data/Generated`).
-- **Templates Directory**: Convenient location view for your AlbumEasy Jinja template files (defaults to `Documents/Omnix/Config/Templates`). Templates such as `default.jinja` are stored directly on disk here.
-- **PDF Viewer Command**: Custom command or application path used to preview generated PDF files automatically.
-- **Custom TrueType Fonts**: Configure custom TrueType (`.ttf`) font families to use across your page headers, item captions, and exhibits:
-  - **Font Aliases**: Assign 2-letter uppercase identifiers (e.g. `MY`, `G1`, `FT`) to custom font files. Omnix automatically emits `ALBUM_FONT_DEF` directives into your rendered AlbumEasy scripts.
-  - **System Font Discovery**: Automatically search and discover installed system fonts across your operating system.
-  - **Typography Dropdowns**: Registered custom fonts immediately appear alongside built-in PDF fonts in `FontFamilyDropdown` selectors across Page Set Settings and Page Attribute dialogs, complete with font previews.
 
 ### External Tools & Custom Plugins
 Omnix supports an advanced **Two-Way Plugin Architecture**, allowing you to execute external scripts, applications, and web searches seamlessly from any item's detail view without bloating the core application. 

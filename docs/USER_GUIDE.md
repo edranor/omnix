@@ -48,7 +48,7 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
    - [Page Sets (Digital Albums)](#page-sets-digital-albums)
    - [Geographic & Thematic Album Scoping](#geographic--thematic-album-scoping)
    - [Adding Items to Pages](#adding-items-to-pages)
-   - [Compiling Printable PDFs with AlbumEasy](#compiling-printable-pdfs-with-albumeasy)
+   - [Compiling Printable PDFs](#compiling-printable-pdfs)
 9. [Running Reports & Want Lists](#9-running-reports--want-lists)
    - [Inventory Manifests & Insurance Audits](#inventory-manifests--insurance-audits)
    - [Exporting Your Want List](#exporting-your-want-list)
@@ -359,13 +359,13 @@ Under **Reference Data > Themes** in the navigation drawer, you can manage your 
 
 ## 8. Designing & Printing Album Pages
 
-Omnix includes integrated digital album creation powered by the industry-standard **AlbumEasy** engine.
+Omnix includes integrated digital album creation featuring native in-process PDF compilation, visual WYSIWYG previews, and bidirectional compatibility with AlbumEasy.
 
 ```mermaid
 flowchart LR
     SelectItems["1. Pick Catalog Items<br/>(Country, Year, Series)"]
     AssemblePages["2. Assemble Pages<br/>(Arrange rows, frames & captions)"]
-    CompilePDF["3. Compile PDF<br/>(One-click AlbumEasy export)"]
+    CompilePDF["3. Compile PDF<br/>(Built-in direct export)"]
     PrintAlbum["4. Print Album Pages<br/>(Ready for physical binder)"]
     
     SelectItems --> AssemblePages --> CompilePDF --> PrintAlbum
@@ -375,6 +375,23 @@ flowchart LR
 1. In the navigation drawer, select **Collections > Page Sets**.
 2. Click **New Page Set** (e.g., *Great Britain Commemoratives 1970–1979* or *Space Exploration 1960–1969*).
 3. Choose your paper size (e.g. *A4*, *US Letter*, *Custom Scott/Lighthouse Album dimensions*).
+
+### Sub-Tabbed Inspector Layout
+When creating or editing a Page Set or individual Page, the editor uses a clean, two-tabbed inspector layout to keep all controls visible without excessive vertical scrolling:
+- **General & Layout**:
+  - **Left column**: Name, Header text, Geographic or Thematic scoping rules, and default album template (`default.omnix`).
+  - **Right column**: Paper presets, exact page width and height dimensions, and margin settings (Left, Right, Top, Bottom).
+- **Typography & Mounts / Spacing**:
+  - **Left column**: 3-tier typography hierarchy (Header Font, Page Text Font, and Item Font with compact 140dp input fields).
+  - **Right column**: Mount borders, element spacing, and row/column gaps.
+
+### 3-Tier Typography Hierarchy
+Typography is organized into three distinct tiers:
+1. **Header Font**: Controls the album/page header text at the top of the sheet.
+2. **Page Text Font**: Controls standalone descriptive text elements and paragraphs on the page.
+3. **Item Font**: Controls stamp box titles, captions, denominations, and catalog codes.
+
+Individual pages can also define font family and font size overrides under **Page Attributes** (**Typography & Spacing** tab) without altering the global Page Set defaults.
 
 ### Geographic & Thematic Album Scoping
 When creating or editing a page set, you can tailor its scoping mode:
@@ -389,18 +406,15 @@ When creating or editing a page set, you can tailor its scoping mode:
 3. Choose a layout arrangement (single stamp, rows of two or three, blocks, or souvenir sheets).
 4. Omnix automatically calculates stamp box borders based on the actual physical dimensions of each item, complete with descriptive captions, catalog numbers, and issue dates.
 
-### Compiling Printable PDFs with AlbumEasy
-1. In the Page Set view, click **Generate PDF**.
-2. Omnix renders the pages and invokes AlbumEasy to compile a clean, high-resolution PDF.
+### Compiling Printable PDFs
+1. In the Page Set view or Page Editor toolbar, click **Generate PDF** (PictureAsPdf icon).
+2. Omnix renders the pages directly in-process using its native Direct PDF engine, producing a clean, high-resolution vector PDF.
 3. Click **Open PDF** to review the result in your default PDF reader and send it to your printer.
 
 > [!TIP]
-> Make sure AlbumEasy is installed on your computer. You can configure the path to the AlbumEasy program in **Settings > AlbumEasy**.
+> **Standalone PDF Generation**: PDF compilation is entirely self-contained within Omnix—no external third-party software or compilers are required.
 >
-> **Linux Dependency Note**: The AlbumEasy binary requires the XCB Xinerama library to run its Qt platform plugin. If not already present on your system, install it via your package manager:
-> - **Ubuntu / Debian** (including Ubuntu 24.04+): `sudo apt install libxcb-xinerama0`
-> - **Fedora / RHEL**: `sudo dnf install libXinerama`
-> - **openSUSE**: `sudo zypper install libxcb-xinerama0`
+> **Optional AlbumEasy Integration**: If you wish to inspect or tweak raw scripts in the external AlbumEasy desktop application, click **Open in AlbumEasy** (Book icon). Omnix exports the layout as an AlbumEasy script, copies the path to your clipboard, and launches AlbumEasy.
 
 ---
 
@@ -463,6 +477,9 @@ Under **Settings > General**, you can configure Omnix's embedded HTTP server:
 - **Enable Local API Server**: Enables local background communication for the smartphone camera capture bridge, visual search, and browser extensions.
 - **Server Port**: Configures the TCP listening port (default `8765`).
 
+### Custom Fonts
+Under **Settings > General**, the **Custom Fonts** panel allows you to register custom TrueType (`.ttf`) or OpenType (`.otf`) fonts with two-letter aliases (e.g. `MY`, `G1`). These custom fonts immediately appear in typography selectors across Page Set and Page editors.
+
 ### Configuring Physical Locations
 Under **Settings > Locations**, you can build a customized tree of your storage spaces (e.g. *Safe*, *Bookshelf A*, *Lighthouse Binder 1*). These locations become instantly selectable when adding items to your inventory.
 
@@ -478,8 +495,8 @@ Located under **Configuration > Advanced** in the navigation drawer, you can ins
 
 Once you have mastered the basics of cataloging and inventory tracking, Omnix offers powerful features for power users:
 
-- **Custom Pebble/Jinja Templates**: Create customized layouts and styling for printed album pages.
-- **Static Website Generator (SSG)**: Turn your entire collection into a standalone, searchable HTML website ready for web hosting.
+- **Custom Omnix Page DSL Templates**: Create tailored album page layouts using the readable Omnix Page DSL (`.omnix` files).
+- **Pebble Reporting Templates & Static Website Generator (SSG)**: Turn your collection into valuations, want lists, or standalone searchable HTML websites and Astro/Hugo SSG bundles.
 - **Automated Report Triggers**: Automatically update website exhibits or inventory manifests whenever items are added or edited.
 - **Custom JavaScript Importers**: Write custom QuickJS import scripts to parse bespoke auction catalogs and spreadsheets.
 - **Two-Way Tool Plugins**: Connect Python scripts, image scanners, and currency converters directly into the item menu.
