@@ -23,13 +23,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -38,15 +38,11 @@ import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -71,7 +66,10 @@ import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageSetScopeMode
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.feature.reports.ui.components.FontFamilyDropdown
+import org.edranor.omnix.feature.reports.ui.components.MountColorDropdown
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
 import org.edranor.omnix.ui.components.ExpandableSection
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.dialogKeyboardShortcuts
@@ -251,59 +249,56 @@ fun CreatePageSetDialog(
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState())
                             .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("Page Set Name:")
-                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                    OutlinedTextField(
+                    DesktopFormField(
+                        label = "Page Set Name",
                         value = newPageSetName,
                         onValueChange = { newPageSetName = it },
-                        singleLine = true,
-                        placeholder = { Text("e.g. My Stamps 2026") },
+                        placeholder = "e.g. My Stamps 2026",
                         modifier = Modifier.focusRequester(focusRequester).fillMaxWidth(),
-                        keyboardOptions =
-                            KeyboardOptions(
-                                imeAction = ImeAction.Next,
-                            ),
                     )
-                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                    Text(
-                        text = "Album Scope Mode",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FilterChip(
-                            selected = scopeMode == PageSetScopeMode.GEOGRAPHIC,
-                            onClick = { scopeMode = PageSetScopeMode.GEOGRAPHIC },
-                            label = { Text("Geographic") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Public,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                            modifier = Modifier.weight(1f),
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Album Scope Mode",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        FilterChip(
-                            selected = scopeMode == PageSetScopeMode.THEMATIC,
-                            onClick = { scopeMode = PageSetScopeMode.THEMATIC },
-                            label = { Text("Thematic") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Topic,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(
+                                selected = scopeMode == PageSetScopeMode.GEOGRAPHIC,
+                                onClick = { scopeMode = PageSetScopeMode.GEOGRAPHIC },
+                                label = { Text("Geographic") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Public,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            FilterChip(
+                                selected = scopeMode == PageSetScopeMode.THEMATIC,
+                                onClick = { scopeMode = PageSetScopeMode.THEMATIC },
+                                label = { Text("Thematic") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Topic,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+
                     if (scopeMode == PageSetScopeMode.GEOGRAPHIC) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -311,87 +306,55 @@ fun CreatePageSetDialog(
                         ) {
                             val activeCountryName =
                                 countries.find { it.id == selectedCountryId }?.effectiveDisplayName ?: "All Countries (None)"
-                            ExposedDropdownMenuBox(
+                            DesktopDropdownField(
+                                label = "Country Scope",
+                                value = activeCountryName,
                                 expanded = countryDropdownExpanded,
                                 onExpandedChange = { countryDropdownExpanded = it },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                OutlinedTextField(
-                                    value = activeCountryName,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Country Scope") },
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryDropdownExpanded)
+                                DropdownMenuItem(
+                                    text = { Text("All Countries (None)") },
+                                    onClick = {
+                                        selectedCountryId = null
+                                        countryDropdownExpanded = false
                                     },
-                                    modifier =
-                                        Modifier.fillMaxWidth().menuAnchor(
-                                            type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                        ),
                                 )
-                                ExposedDropdownMenu(
-                                    expanded = countryDropdownExpanded,
-                                    onDismissRequest = { countryDropdownExpanded = false },
-                                ) {
+                                countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
                                     DropdownMenuItem(
-                                        text = { Text("All Countries (None)") },
+                                        text = { Text(country.effectiveDisplayName) },
                                         onClick = {
-                                            selectedCountryId = null
+                                            selectedCountryId = country.id
                                             countryDropdownExpanded = false
                                         },
                                     )
-                                    countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
-                                        DropdownMenuItem(
-                                            text = { Text(country.effectiveDisplayName) },
-                                            onClick = {
-                                                selectedCountryId = country.id
-                                                countryDropdownExpanded = false
-                                            },
-                                        )
-                                    }
                                 }
                             }
 
                             val activeSectionName =
                                 catalogSections.find { it.id == selectedSectionId }?.name ?: "All Sections (None)"
-                            ExposedDropdownMenuBox(
+                            DesktopDropdownField(
+                                label = "Catalog Section Scope",
+                                value = activeSectionName,
                                 expanded = sectionDropdownExpanded,
                                 onExpandedChange = { sectionDropdownExpanded = it },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                OutlinedTextField(
-                                    value = activeSectionName,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Catalog Section Scope") },
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = sectionDropdownExpanded)
+                                DropdownMenuItem(
+                                    text = { Text("All Sections (None)") },
+                                    onClick = {
+                                        selectedSectionId = null
+                                        sectionDropdownExpanded = false
                                     },
-                                    modifier =
-                                        Modifier.fillMaxWidth().menuAnchor(
-                                            type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                        ),
                                 )
-                                ExposedDropdownMenu(
-                                    expanded = sectionDropdownExpanded,
-                                    onDismissRequest = { sectionDropdownExpanded = false },
-                                ) {
+                                catalogSections.forEach { section ->
                                     DropdownMenuItem(
-                                        text = { Text("All Sections (None)") },
+                                        text = { Text(section.name) },
                                         onClick = {
-                                            selectedSectionId = null
+                                            selectedSectionId = section.id
                                             sectionDropdownExpanded = false
                                         },
                                     )
-                                    catalogSections.forEach { section ->
-                                        DropdownMenuItem(
-                                            text = { Text(section.name) },
-                                            onClick = {
-                                                selectedSectionId = section.id
-                                                sectionDropdownExpanded = false
-                                            },
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -402,102 +365,68 @@ fun CreatePageSetDialog(
                         ) {
                             val activeThemeName =
                                 themes.find { it.id == selectedThemeId }?.name ?: "All Themes (None)"
-                            ExposedDropdownMenuBox(
+                            DesktopDropdownField(
+                                label = "Theme Scope",
+                                value = activeThemeName,
                                 expanded = themeDropdownExpanded,
                                 onExpandedChange = { themeDropdownExpanded = it },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                OutlinedTextField(
-                                    value = activeThemeName,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Theme Scope") },
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = themeDropdownExpanded)
+                                DropdownMenuItem(
+                                    text = { Text("All Themes (None)") },
+                                    onClick = {
+                                        selectedThemeId = null
+                                        themeDropdownExpanded = false
                                     },
-                                    modifier =
-                                        Modifier.fillMaxWidth().menuAnchor(
-                                            type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                        ),
                                 )
-                                ExposedDropdownMenu(
-                                    expanded = themeDropdownExpanded,
-                                    onDismissRequest = { themeDropdownExpanded = false },
-                                ) {
+                                themes.sortedBy { it.name.lowercase() }.forEach { theme ->
                                     DropdownMenuItem(
-                                        text = { Text("All Themes (None)") },
+                                        text = { Text(theme.name) },
                                         onClick = {
-                                            selectedThemeId = null
+                                            selectedThemeId = theme.id
                                             themeDropdownExpanded = false
                                         },
                                     )
-                                    themes.sortedBy { it.name.lowercase() }.forEach { theme ->
-                                        DropdownMenuItem(
-                                            text = { Text(theme.name) },
-                                            onClick = {
-                                                selectedThemeId = theme.id
-                                                themeDropdownExpanded = false
-                                            },
-                                        )
-                                    }
                                 }
                             }
 
                             val activeCountryName =
                                 countries.find { it.id == selectedCountryId }?.effectiveDisplayName ?: "All Countries (None)"
-                            ExposedDropdownMenuBox(
+                            DesktopDropdownField(
+                                label = "Country Scope (Optional)",
+                                value = activeCountryName,
                                 expanded = countryDropdownExpanded,
                                 onExpandedChange = { countryDropdownExpanded = it },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                OutlinedTextField(
-                                    value = activeCountryName,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Country Scope (Optional)") },
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryDropdownExpanded)
+                                DropdownMenuItem(
+                                    text = { Text("All Countries (None)") },
+                                    onClick = {
+                                        selectedCountryId = null
+                                        countryDropdownExpanded = false
                                     },
-                                    modifier =
-                                        Modifier.fillMaxWidth().menuAnchor(
-                                            type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                        ),
                                 )
-                                ExposedDropdownMenu(
-                                    expanded = countryDropdownExpanded,
-                                    onDismissRequest = { countryDropdownExpanded = false },
-                                ) {
+                                countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
                                     DropdownMenuItem(
-                                        text = { Text("All Countries (None)") },
+                                        text = { Text(country.effectiveDisplayName) },
                                         onClick = {
-                                            selectedCountryId = null
+                                            selectedCountryId = country.id
                                             countryDropdownExpanded = false
                                         },
                                     )
-                                    countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
-                                        DropdownMenuItem(
-                                            text = { Text(country.effectiveDisplayName) },
-                                            onClick = {
-                                                selectedCountryId = country.id
-                                                countryDropdownExpanded = false
-                                            },
-                                        )
-                                    }
                                 }
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                    Text("Page Set Header (used in page_set.header):")
-                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                    OutlinedTextField(
+
+                    DesktopFormField(
+                        label = "Header Text (Optional)",
                         value = newPageSetHeader,
                         onValueChange = { newPageSetHeader = it },
-                        singleLine = true,
-                        placeholder = { Text("e.g. Great Britain King George VI") },
+                        placeholder = "e.g. Great Britain King George VI",
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -508,197 +437,163 @@ fun CreatePageSetDialog(
                             customFonts = customFonts,
                             modifier = Modifier.weight(1f),
                         )
-                        OutlinedTextField(
+                        DesktopFormField(
+                            label = "Header Font Size",
                             value = newPageSetHeaderFontSize,
                             onValueChange = { newPageSetHeaderFontSize = it },
-                            label = { Text("Header Font Size") },
-                            placeholder = { Text("24.0") },
+                            placeholder = "24.0",
+                            suffix = "pt",
                             modifier = Modifier.weight(1f),
-                            singleLine = true,
                         )
                     }
-                    Spacer(modifier = Modifier.size(Dimens.spacingMedium))
 
-                    Text("Page Size Preset:")
-                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                    ExposedDropdownMenuBox(
+                    DesktopDropdownField(
+                        label = "Page Size Preset",
+                        value = selectedPreset.displayName,
                         expanded = presetDropdownExpanded,
                         onExpandedChange = { presetDropdownExpanded = it },
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        OutlinedTextField(
-                            value = selectedPreset.displayName,
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = presetDropdownExpanded) },
-                            modifier =
-                                Modifier.menuAnchor(
-                                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                    enabled = true,
-                                ).fillMaxWidth(),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = presetDropdownExpanded,
-                            onDismissRequest = { presetDropdownExpanded = false },
-                        ) {
-                            PageSizePreset.entries.forEach { preset ->
-                                DropdownMenuItem(
-                                    text = { Text(preset.displayName) },
-                                    onClick = {
-                                        selectedPreset = preset
-                                        presetDropdownExpanded = false
-                                        if (preset != PageSizePreset.CUSTOM) {
-                                            newPageWidth = preset.widthMm.toString()
-                                            newPageHeight = preset.heightMm.toString()
-                                            newTopMargin = preset.topMarginMm.toString()
-                                            newBottomMargin = preset.bottomMarginMm.toString()
-                                            newLeftMargin = preset.leftMarginMm.toString()
-                                            newRightMargin = preset.rightMarginMm.toString()
-                                        }
-                                    },
-                                )
-                            }
+                        PageSizePreset.entries.forEach { preset ->
+                            DropdownMenuItem(
+                                text = { Text(preset.displayName) },
+                                onClick = {
+                                    selectedPreset = preset
+                                    presetDropdownExpanded = false
+                                    if (preset != PageSizePreset.CUSTOM) {
+                                        newPageWidth = preset.widthMm.toString()
+                                        newPageHeight = preset.heightMm.toString()
+                                        newTopMargin = preset.topMarginMm.toString()
+                                        newBottomMargin = preset.bottomMarginMm.toString()
+                                        newLeftMargin = preset.leftMarginMm.toString()
+                                        newRightMargin = preset.rightMarginMm.toString()
+                                    }
+                                },
+                            )
                         }
                     }
 
                     if (selectedPreset == PageSizePreset.CUSTOM) {
-                        Spacer(modifier = Modifier.size(Dimens.spacingSmall))
                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
-                            OutlinedTextField(
+                            DesktopFormField(
+                                label = "Width (mm)",
                                 value = newPageWidth,
                                 onValueChange = {
                                     newPageWidth = it
                                     selectedPreset = PageSizePreset.CUSTOM
                                 },
-                                label = { Text("Width (mm)") },
-                                singleLine = true,
+                                suffix = "mm",
                                 modifier = Modifier.weight(1f),
                             )
-                            OutlinedTextField(
+                            DesktopFormField(
+                                label = "Height (mm)",
                                 value = newPageHeight,
                                 onValueChange = {
                                     newPageHeight = it
                                     selectedPreset = PageSizePreset.CUSTOM
                                 },
-                                label = { Text("Height (mm)") },
-                                singleLine = true,
+                                suffix = "mm",
                                 modifier = Modifier.weight(1f),
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.size(Dimens.spacingMedium))
 
                     ExpandableSection(
                         title = "Advanced Settings",
                         expanded = advancedExpanded,
                         onToggle = { advancedExpanded = !advancedExpanded },
                     ) {
-                        Text("Select a Template (optional):")
-                        Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                        ExposedDropdownMenuBox(
+                        DesktopDropdownField(
+                            label = "Template (Optional)",
+                            value = selectedTemplate ?: "None",
                             expanded = templateDropdownExpanded,
                             onExpandedChange = { templateDropdownExpanded = it },
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            OutlinedTextField(
-                                value = selectedTemplate ?: "None",
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = templateDropdownExpanded) },
-                                modifier =
-                                    Modifier.menuAnchor(
-                                        type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                        enabled = true,
-                                    ).fillMaxWidth(),
+                            DropdownMenuItem(
+                                text = { Text("None") },
+                                onClick = {
+                                    selectedTemplate = null
+                                    templateDropdownExpanded = false
+                                },
                             )
-                            ExposedDropdownMenu(
-                                expanded = templateDropdownExpanded,
-                                onDismissRequest = { templateDropdownExpanded = false },
-                            ) {
+                            val availableTemplates =
+                                if (templates.isEmpty()) {
+                                    listOf(org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+                                } else {
+                                    templates
+                                }
+                            availableTemplates.forEach { template ->
                                 DropdownMenuItem(
-                                    text = { Text("None") },
+                                    text = { Text(template) },
                                     onClick = {
-                                        selectedTemplate = null
+                                        selectedTemplate = template
                                         templateDropdownExpanded = false
                                     },
                                 )
-                                val availableTemplates =
-                                    if (templates.isEmpty()) {
-                                        listOf(org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-                                    } else {
-                                        templates
-                                    }
-                                availableTemplates.forEach { template ->
-                                    DropdownMenuItem(
-                                        text = { Text(template) },
-                                        onClick = {
-                                            selectedTemplate = template
-                                            templateDropdownExpanded = false
-                                        },
-                                    )
-                                }
                             }
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
-                            OutlinedTextField(
+                            DesktopFormField(
+                                label = "Top Margin (mm)",
                                 value = newTopMargin,
                                 onValueChange = { newTopMargin = it },
-                                label = { Text("Top Margin (mm)") },
-                                singleLine = true,
+                                suffix = "mm",
                                 modifier = Modifier.weight(1f),
                             )
-                            OutlinedTextField(
+                            DesktopFormField(
+                                label = "Bottom Margin (mm)",
                                 value = newBottomMargin,
                                 onValueChange = { newBottomMargin = it },
-                                label = { Text("Bottom Margin (mm)") },
-                                singleLine = true,
+                                suffix = "mm",
                                 modifier = Modifier.weight(1f),
                             )
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
-                            OutlinedTextField(
+                            DesktopFormField(
+                                label = "Left Margin (mm)",
                                 value = newLeftMargin,
                                 onValueChange = { newLeftMargin = it },
-                                label = { Text("Left Margin (mm)") },
-                                singleLine = true,
+                                suffix = "mm",
                                 modifier = Modifier.weight(1f),
                             )
-                            OutlinedTextField(
+                            DesktopFormField(
+                                label = "Right Margin (mm)",
                                 value = newRightMargin,
                                 onValueChange = { newRightMargin = it },
-                                label = { Text("Right Margin (mm)") },
-                                singleLine = true,
+                                suffix = "mm",
                                 modifier = Modifier.weight(1f),
                             )
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
-                            OutlinedTextField(
+                            DesktopFormField(
+                                label = "Horiz. Space (mm)",
                                 value = newHSpacing,
                                 onValueChange = { newHSpacing = it },
-                                label = { Text("Horiz. Space (mm)") },
-                                singleLine = true,
+                                suffix = "mm",
                                 modifier = Modifier.weight(1f),
                             )
-                            OutlinedTextField(
+                            DesktopFormField(
+                                label = "Vert. Space (mm)",
                                 value = newVSpacing,
                                 onValueChange = { newVSpacing = it },
-                                label = { Text("Vert. Space (mm)") },
-                                singleLine = true,
+                                suffix = "mm",
                                 modifier = Modifier.weight(1f),
                             )
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
-                            OutlinedTextField(
+                            DesktopFormField(
+                                label = "Mount Border (mm)",
                                 value = newMountBorder,
                                 onValueChange = { newMountBorder = it },
-                                label = { Text("Mount Border (mm)") },
-                                singleLine = true,
+                                suffix = "mm",
                                 modifier = Modifier.weight(1f),
                             )
-                            org.edranor.omnix.feature.reports.ui.components.MountColorDropdown(
+                            MountColorDropdown(
                                 selectedColor = newMountColor,
                                 onColorSelected = { newMountColor = it },
                                 modifier = Modifier.weight(1f),
@@ -724,6 +619,7 @@ fun CreatePageSetDialog(
                         OutlinedButton(
                             onClick = onDismiss,
                             shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.height(36.dp),
                         ) {
                             Text("Cancel")
                         }
@@ -732,6 +628,7 @@ fun CreatePageSetDialog(
                             onClick = performCreate,
                             enabled = newPageSetName.isNotBlank(),
                             shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.height(36.dp),
                         ) {
                             Text("Create")
                         }

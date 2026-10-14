@@ -322,6 +322,7 @@ fun DesktopFormField(
                             text = placeholder,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.clearAndSetSemantics { },
                         )
                     }
                     val textFieldModifier =
@@ -329,11 +330,14 @@ fun DesktopFormField(
                             if (focusRequester != null) it.focusRequester(focusRequester) else it
                         }.semantics {
                             this[SemanticsProperties.Text] =
-                                if (value.isNotEmpty()) {
-                                    listOf(AnnotatedString(label), AnnotatedString(value))
-                                } else {
-                                    listOf(AnnotatedString(label))
-                                }
+                                buildList {
+                                    if (label.isNotBlank()) add(AnnotatedString(label))
+                                    if (value.isNotEmpty()) {
+                                        add(AnnotatedString(value))
+                                    } else if (placeholder != null) {
+                                        add(AnnotatedString(placeholder))
+                                    }
+                                }.distinct()
                         }
                     BasicTextField(
                         value = value,

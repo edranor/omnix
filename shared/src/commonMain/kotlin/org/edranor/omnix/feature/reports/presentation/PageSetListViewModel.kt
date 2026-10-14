@@ -165,6 +165,7 @@ class PageSetListViewModel(
             val countryId: String? = null,
             val sectionId: String? = null,
             val themeId: String? = null,
+            val id: String? = null,
         ) : Action
 
         /** Deletes a page set by its identifier. */
@@ -243,6 +244,7 @@ class PageSetListViewModel(
                     countryId = action.countryId,
                     sectionId = action.sectionId,
                     themeId = action.themeId,
+                    id = action.id,
                 )
             is Action.DeletePageSet -> handleDeletePageSet(action.id)
             is Action.DeleteAlbum -> handleDeletePageSet(action.id)
@@ -328,13 +330,14 @@ class PageSetListViewModel(
         countryId: String? = null,
         sectionId: String? = null,
         themeId: String? = null,
+        id: String? = null,
     ) {
         viewModelScope.launch {
             try {
                 val effectiveHeader = header ?: title
                 val pageSet =
                     PageSetModel(
-                        id = "pageset_" + generateUuidString(),
+                        id = id ?: ("pageset_" + generateUuidString()),
                         name = name,
                         countryId = countryId,
                         sectionId = sectionId,

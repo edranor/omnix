@@ -42,7 +42,7 @@ import org.edranor.omnix.theme.Dimens
 
 @Composable
 internal fun EmptyStudioPrompt(
-    onCreate: () -> Unit,
+    onCreate: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -72,14 +72,16 @@ internal fun EmptyStudioPrompt(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
-        FilledTonalButton(
-            onClick = onCreate,
-            shape = RoundedCornerShape(8.dp),
-        ) {
-            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("New Page Set")
+        if (onCreate != null) {
+            Spacer(modifier = Modifier.height(Dimens.spacingLarge))
+            FilledTonalButton(
+                onClick = onCreate,
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("New Page Set")
+            }
         }
     }
 }

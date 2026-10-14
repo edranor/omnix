@@ -52,12 +52,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
@@ -71,7 +73,7 @@ import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.theme.Dimens
 
 /**
- * Direct inline editor for configuring a Page Set's properties, geometry, margins, and styles.
+ * Direct inline editor for configuring or creating a Page Set's properties, geometry, margins, and styles.
  * Uses a clean two-column desktop property grid.
  */
 @Composable
@@ -82,45 +84,64 @@ internal fun PageSetDetailEditor(
     countries: List<CountryModel> = emptyList(),
     catalogSections: List<CatalogSectionModel> = emptyList(),
     themes: List<ThemeModel> = emptyList(),
+    isCreating: Boolean = false,
+    initialScopeMode: PageSetScopeMode =
+        if (pageSet.themeId != null) PageSetScopeMode.THEMATIC else PageSetScopeMode.GEOGRAPHIC,
     onSave: (PageSetModel) -> Unit,
-    onGeneratePdf: () -> Unit,
-    onAddPage: () -> Unit,
-    onExport: () -> Unit,
-    onDelete: () -> Unit,
+    onGeneratePdf: () -> Unit = {},
+    onAddPage: () -> Unit = {},
+    onExport: () -> Unit = {},
+    onDelete: () -> Unit = {},
+    onCancelCreate: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    var name by remember(pageSet.id) { mutableStateOf(pageSet.name) }
-    var scopeMode by remember(pageSet.id) {
-        mutableStateOf(if (pageSet.themeId != null) PageSetScopeMode.THEMATIC else PageSetScopeMode.GEOGRAPHIC)
+    var name by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.name) }
+    var scopeMode by remember(pageSet.id, isCreating, initialScopeMode) {
+        mutableStateOf(
+            if (isCreating) {
+                initialScopeMode
+            } else if (pageSet.themeId != null) {
+                PageSetScopeMode.THEMATIC
+            } else {
+                PageSetScopeMode.GEOGRAPHIC
+            },
+        )
     }
-    var selectedCountryId by remember(pageSet.id) { mutableStateOf(pageSet.countryId) }
-    var selectedSectionId by remember(pageSet.id) { mutableStateOf(pageSet.sectionId) }
-    var selectedThemeId by remember(pageSet.id) { mutableStateOf(pageSet.themeId) }
+    var selectedCountryId by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.countryId) }
+    var selectedSectionId by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.sectionId) }
+    var selectedThemeId by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.themeId) }
     var countryDropdownExpanded by remember { mutableStateOf(false) }
     var sectionDropdownExpanded by remember { mutableStateOf(false) }
     var themeDropdownExpanded by remember { mutableStateOf(false) }
-    var header by remember(pageSet.id) { mutableStateOf(pageSet.header ?: "") }
-    var headerFont by remember(pageSet.id) { mutableStateOf(pageSet.headerFont ?: "TB") }
-    var headerFontSize by remember(pageSet.id) { mutableStateOf((pageSet.headerFontSize ?: 24.0).toString()) }
-    var selectedPreset by remember(pageSet.id) {
+    var header by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.header ?: "") }
+    var headerFont by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.headerFont ?: "TB") }
+    var headerFontSize by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.headerFontSize ?: 24.0).toString()) }
+    var selectedPreset by remember(pageSet.id, isCreating) {
         mutableStateOf(PageSizePreset.fromDimensions(pageSet.pageWidth, pageSet.pageHeight))
     }
-    var width by remember(pageSet.id) { mutableStateOf((pageSet.pageWidth ?: 210.0).toString()) }
-    var height by remember(pageSet.id) { mutableStateOf((pageSet.pageHeight ?: 297.0).toString()) }
-    var topMargin by remember(pageSet.id) { mutableStateOf((pageSet.topMargin ?: 20.0).toString()) }
-    var bottomMargin by remember(pageSet.id) { mutableStateOf((pageSet.bottomMargin ?: 20.0).toString()) }
-    var leftMargin by remember(pageSet.id) { mutableStateOf((pageSet.leftMargin ?: 20.0).toString()) }
-    var rightMargin by remember(pageSet.id) { mutableStateOf((pageSet.rightMargin ?: 20.0).toString()) }
-    var hSpacing by remember(pageSet.id) { mutableStateOf((pageSet.horizontalSpacing ?: 5.0).toString()) }
-    var vSpacing by remember(pageSet.id) { mutableStateOf((pageSet.verticalSpacing ?: 5.0).toString()) }
-    var mountBorder by remember(pageSet.id) { mutableStateOf((pageSet.mountBorderSize ?: 0.5).toString()) }
-    var mountColor by remember(pageSet.id) { mutableStateOf(pageSet.mountColor ?: "Black") }
-    var templateFilename by remember(pageSet.id) { mutableStateOf(pageSet.templateFilename) }
+    var width by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.pageWidth ?: 210.0).toString()) }
+    var height by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.pageHeight ?: 297.0).toString()) }
+    var topMargin by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.topMargin ?: 20.0).toString()) }
+    var bottomMargin by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.bottomMargin ?: 20.0).toString()) }
+    var leftMargin by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.leftMargin ?: 20.0).toString()) }
+    var rightMargin by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.rightMargin ?: 20.0).toString()) }
+    var hSpacing by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.horizontalSpacing ?: 5.0).toString()) }
+    var vSpacing by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.verticalSpacing ?: 5.0).toString()) }
+    var mountBorder by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.mountBorderSize ?: 0.5).toString()) }
+    var mountColor by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.mountColor ?: "Black") }
+    var templateFilename by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.templateFilename) }
 
     var presetDropdownExpanded by remember { mutableStateOf(false) }
     var templateDropdownExpanded by remember { mutableStateOf(false) }
     var mountColorDropdownExpanded by remember { mutableStateOf(false) }
     var fontDropdownExpanded by remember { mutableStateOf(false) }
+
+    val nameFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(pageSet.id, isCreating) {
+        if (isCreating) {
+            nameFocusRequester.requestFocus()
+        }
+    }
 
     val allFonts = remember(customFonts) { AlbumEasyBuiltInFonts.getAllAvailableFonts(customFonts) }
     val selectedFontName =
@@ -131,7 +152,7 @@ internal fun PageSetDetailEditor(
         val effectiveSectionId = if (scopeMode == PageSetScopeMode.GEOGRAPHIC) selectedSectionId else null
         val effectiveThemeId = if (scopeMode == PageSetScopeMode.THEMATIC) selectedThemeId else null
         return pageSet.copy(
-            name = name.ifBlank { pageSet.name },
+            name = name.trim().ifBlank { pageSet.name },
             countryId = effectiveCountryId,
             sectionId = effectiveSectionId,
             themeId = effectiveThemeId,
@@ -151,6 +172,13 @@ internal fun PageSetDetailEditor(
             templateFilename = templateFilename,
         )
     }
+
+    val headerTitle =
+        if (isCreating) {
+            name.trim().ifBlank { "New Page Set" }
+        } else {
+            name.trim().ifBlank { pageSet.name }
+        }
 
     Column(
         modifier =
@@ -173,50 +201,57 @@ internal fun PageSetDetailEditor(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = pageSet.name,
+                        text = headerTitle,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Page Set Configuration & Album Properties",
+                        text =
+                            if (isCreating) {
+                                "Create a new Page Set & configure album properties"
+                            } else {
+                                "Page Set Configuration & Album Properties"
+                            },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                ) {
-                    OutlinedButton(
-                        onClick = onGeneratePdf,
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                if (!isCreating) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                     ) {
-                        Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Generate PDF", style = MaterialTheme.typography.labelLarge)
-                    }
+                        OutlinedButton(
+                            onClick = onGeneratePdf,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Generate PDF", style = MaterialTheme.typography.labelLarge)
+                        }
 
-                    FilledTonalButton(
-                        onClick = onAddPage,
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Page")
-                    }
+                        FilledTonalButton(
+                            onClick = onAddPage,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add Page")
+                        }
 
-                    OutlinedButton(
-                        onClick = onExport,
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Export")
+                        OutlinedButton(
+                            onClick = onExport,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Export")
+                        }
                     }
                 }
             }
@@ -253,6 +288,7 @@ internal fun PageSetDetailEditor(
                                 value = name,
                                 onValueChange = { name = it },
                                 placeholder = "e.g. British Empire",
+                                focusRequester = nameFocusRequester,
                             )
 
                             Text(
@@ -718,28 +754,50 @@ internal fun PageSetDetailEditor(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(
-                    onClick = onDelete,
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = "Delete Page Set",
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Delete Page Set")
-                }
+                if (isCreating) {
+                    OutlinedButton(
+                        onClick = onCancelCreate,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text("Cancel")
+                    }
 
-                Button(
-                    onClick = { onSave(buildUpdatedModel()) },
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                ) {
-                    Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Save Changes")
+                    Button(
+                        onClick = { onSave(buildUpdatedModel()) },
+                        enabled = name.isNotBlank(),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Create Page Set")
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = onDelete,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = "Delete Page Set",
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Delete Page Set")
+                    }
+
+                    Button(
+                        onClick = { onSave(buildUpdatedModel()) },
+                        enabled = name.isNotBlank(),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save Changes")
+                    }
                 }
             }
         }

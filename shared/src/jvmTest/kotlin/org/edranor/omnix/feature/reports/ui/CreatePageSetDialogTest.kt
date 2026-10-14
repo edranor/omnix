@@ -159,7 +159,7 @@ class CreatePageSetDialogTest {
         composeTestRule.waitForIdle()
 
         // Template dropdown
-        composeTestRule.onNodeWithText("Select a Template (optional):").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Template (Optional)").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("None").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("special.jinja").performClick()

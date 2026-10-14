@@ -1,0 +1,138 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.reports.ui.components
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.domain.PageSizePreset
+import org.junit.Rule
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class PageSetDetailEditorTest {
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val existingPageSet =
+        PageSetModel(
+            id = "pageset_existing",
+            name = "Original Album",
+            pageWidth = PageSizePreset.US_LETTER.widthMm,
+            pageHeight = PageSizePreset.US_LETTER.heightMm,
+            topMargin = PageSizePreset.US_LETTER.topMarginMm,
+            bottomMargin = PageSizePreset.US_LETTER.bottomMarginMm,
+            leftMargin = PageSizePreset.US_LETTER.leftMarginMm,
+            rightMargin = PageSizePreset.US_LETTER.rightMarginMm,
+            horizontalSpacing = 5.0,
+            verticalSpacing = 5.0,
+            mountBorderSize = 2.0,
+            defaultHeader = null,
+            defaultSubHeader = null,
+            defaultFooter = null,
+            header = "Original Header",
+            headerFont = "TB",
+            headerFontSize = 24.0,
+            mountColor = "Black",
+        )
+
+    @Test
+    fun testPageSetDetailEditor_createMode_updatesHeaderLiveAndCreatesPageSet() {
+        val draftPageSet = existingPageSet.copy(id = "pageset_draft", name = "", header = null)
+        var savedModel: PageSetModel? = null
+        var cancelClicked = false
+
+        composeTestRule.setContent {
+            PageSetDetailEditor(
+                pageSet = draftPageSet,
+                templates = listOf("custom.jinja"),
+                customFonts = emptyList(),
+                isCreating = true,
+                onSave = { savedModel = it },
+                onCancelCreate = { cancelClicked = true },
+            )
+        }
+
+        // Initial state in creation mode shows "New Page Set" header and disabled "Create Page Set" button
+        composeTestRule.onNodeWithText("New Page Set").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Create Page Set").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Generate PDF").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Delete Page Set").assertDoesNotExist()
+
+        // Enter a name -> header updates live and "Create Page Set" becomes enabled
+        composeTestRule.onNodeWithText("e.g. British Empire").performTextInput("Commonwealth Classics")
+        composeTestRule.waitForIdle()
+
+        // Both the header title and the input field now contain "Commonwealth Classics"
+        assertEquals(2, composeTestRule.onAllNodesWithText("Commonwealth Classics").fetchSemanticsNodes().size)
+        composeTestRule.onNodeWithText("Create Page Set").assertIsEnabled()
+
+        composeTestRule.onNodeWithText("Create Page Set").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedModel)
+        assertEquals("pageset_draft", savedModel.id)
+        assertEquals("Commonwealth Classics", savedModel.name)
+
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(cancelClicked)
+    }
+
+    @Test
+    fun testPageSetDetailEditor_editMode_renamingUpdatesHeaderLiveAndSaves() {
+        var savedModel: PageSetModel? = null
+
+        composeTestRule.setContent {
+            PageSetDetailEditor(
+                pageSet = existingPageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                isCreating = false,
+                onSave = { savedModel = it },
+            )
+        }
+
+        // Both header title and form field initially show "Original Album"
+        assertEquals(2, composeTestRule.onAllNodesWithText("Original Album").fetchSemanticsNodes().size)
+
+        // Replace text in the Page Set Name input field (second node matching "Original Album")
+        composeTestRule.onAllNodesWithText("Original Album")[1].performTextReplacement("Renamed Album")
+        composeTestRule.waitForIdle()
+
+        // Both header title and form field now show "Renamed Album" live before saving
+        assertEquals(2, composeTestRule.onAllNodesWithText("Renamed Album").fetchSemanticsNodes().size)
+
+        composeTestRule.onNodeWithText("Save Changes").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedModel)
+        assertEquals("Renamed Album", savedModel.name)
+    }
+}

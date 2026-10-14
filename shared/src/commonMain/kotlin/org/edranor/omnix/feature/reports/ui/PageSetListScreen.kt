@@ -23,7 +23,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -40,7 +39,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
@@ -51,7 +49,6 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -59,7 +56,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -85,17 +81,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.reports.domain.PageSetExportBundle
 import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
 import org.edranor.omnix.feature.reports.domain.PageSetImportPreview
+import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSetScopeMode
+import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel
 import org.edranor.omnix.feature.reports.presentation.PageSetListViewModel
 import org.edranor.omnix.feature.reports.ui.components.EmptyStudioPrompt
 import org.edranor.omnix.feature.reports.ui.components.PageDetailEditor
 import org.edranor.omnix.feature.reports.ui.components.PageSetDetailEditor
 import org.edranor.omnix.feature.reports.ui.components.PageSetTopAppBar
-import org.edranor.omnix.feature.reports.ui.dialogs.CreatePageSetDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.ExportPageSetDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.ImportPageSetConfirmationDialog
 import org.edranor.omnix.ui.components.OmnixSnackbar
@@ -111,6 +109,9 @@ private sealed interface SelectedTreeItem {
 
     /** Child page node selection. */
     data class PageItem(val pageSetId: String, val pageId: String) : SelectedTreeItem
+
+    /** Creating a new page set in the right-hand detail editor. */
+    data class NewPageSet(val draftId: String) : SelectedTreeItem
 }
 
 /**
@@ -152,11 +153,12 @@ fun PageSetListScreen(
     var selectedItem by remember {
         mutableStateOf<SelectedTreeItem?>(initialPageSetId?.let { SelectedTreeItem.PageSetItem(it) })
     }
+    var previousPageSetId by remember { mutableStateOf<String?>(initialPageSetId) }
+    var pendingCreatedPageSetId by remember { mutableStateOf<String?>(null) }
     val expandedPageSets = remember { mutableStateMapOf<String, Boolean>() }
     var searchQuery by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf(PageSetListFilterMode.ALL) }
 
-    var showCreateDialog by remember { mutableStateOf(false) }
     var pageSetToDelete by remember { mutableStateOf<String?>(null) }
     var pageToDelete by remember { mutableStateOf<String?>(null) }
 
@@ -172,20 +174,32 @@ fun PageSetListScreen(
         when (val item = selectedItem) {
             is SelectedTreeItem.PageSetItem -> item.pageSetId
             is SelectedTreeItem.PageItem -> item.pageSetId
-            null -> null
+            is SelectedTreeItem.NewPageSet, null -> null
         }
 
     // Keep selection valid when page sets change
     LaunchedEffect(pageSets, initialPageSetId) {
-        if (activePageSetId == null || pageSets.none { it.id == activePageSetId }) {
-            val fallbackId =
-                initialPageSetId?.takeIf { id -> pageSets.any { it.id == id } }
-                    ?: pageSets.firstOrNull()?.id
-            if (fallbackId != null) {
-                selectedItem = SelectedTreeItem.PageSetItem(fallbackId)
-                expandedPageSets[fallbackId] = true
-            } else {
-                selectedItem = null
+        val createdId = pendingCreatedPageSetId
+        if (createdId != null && pageSets.any { it.id == createdId }) {
+            pendingCreatedPageSetId = null
+            selectedItem = SelectedTreeItem.PageSetItem(createdId)
+            expandedPageSets[createdId] = true
+            editorViewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet(createdId))
+        } else {
+            val isCreatingOrAwaitingSave =
+                selectedItem is SelectedTreeItem.NewPageSet ||
+                    (createdId != null && activePageSetId == createdId)
+            val isSelectionInvalid = activePageSetId == null || pageSets.none { it.id == activePageSetId }
+            if (!isCreatingOrAwaitingSave && isSelectionInvalid) {
+                val fallbackId =
+                    initialPageSetId?.takeIf { id -> pageSets.any { it.id == id } }
+                        ?: pageSets.firstOrNull()?.id
+                if (fallbackId != null) {
+                    selectedItem = SelectedTreeItem.PageSetItem(fallbackId)
+                    expandedPageSets[fallbackId] = true
+                } else {
+                    selectedItem = null
+                }
             }
         }
     }
@@ -249,69 +263,6 @@ fun PageSetListScreen(
             )
             editorViewModel.processIntent(PageSetEditorViewModel.Intent.ClearMessage)
         }
-    }
-
-    if (showCreateDialog) {
-        CreatePageSetDialog(
-            templates = templates,
-            customFonts = customFonts,
-            countries = state.countries,
-            catalogSections = state.catalogSections,
-            themes = state.themes,
-            initialScopeMode =
-                if (filterMode == PageSetListFilterMode.THEMATIC) {
-                    PageSetScopeMode.THEMATIC
-                } else {
-                    PageSetScopeMode.GEOGRAPHIC
-                },
-            onCreate = {
-                    name,
-                    templateFilename,
-                    title,
-                    w,
-                    h,
-                    topM,
-                    botM,
-                    leftM,
-                    rightM,
-                    hSpace,
-                    vSpace,
-                    mBorder,
-                    header,
-                    headerFont,
-                    headerFontSize,
-                    mountColor,
-                    countryId,
-                    sectionId,
-                    themeId,
-                ->
-                viewModel.processIntent(
-                    PageSetListViewModel.Action.CreatePageSet(
-                        name = name,
-                        templateFilename = templateFilename,
-                        title = title,
-                        pageWidth = w,
-                        pageHeight = h,
-                        topMargin = topM,
-                        bottomMargin = botM,
-                        leftMargin = leftM,
-                        rightMargin = rightM,
-                        horizontalSpacing = hSpace,
-                        verticalSpacing = vSpace,
-                        mountBorderSize = mBorder,
-                        header = header,
-                        headerFont = headerFont,
-                        headerFontSize = headerFontSize,
-                        mountColor = mountColor,
-                        countryId = countryId,
-                        sectionId = sectionId,
-                        themeId = themeId,
-                    ),
-                )
-                showCreateDialog = false
-            },
-            onDismiss = { showCreateDialog = false },
-        )
     }
 
     if (pageSetToDelete != null) {
@@ -439,6 +390,12 @@ fun PageSetListScreen(
                 onManageTemplates = onManageTemplates,
                 onBack = onBack,
                 onImportPageSet = { importLauncher() },
+                onCreatePageSet = {
+                    if (activePageSetId != null) {
+                        previousPageSetId = activePageSetId
+                    }
+                    selectedItem = SelectedTreeItem.NewPageSet(draftId = "pageset_" + generateUuidString())
+                },
                 onOpenDrawer = onOpenDrawer,
                 backLabel = backLabel,
             )
@@ -496,27 +453,6 @@ fun PageSetListScreen(
                         modifier = Modifier.padding(vertical = 4.dp),
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                     )
-
-                    FilledTonalButton(
-                        onClick = { showCreateDialog = true },
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 2.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "New Page Set",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
 
                     // Scope Filter Switch (All | Geographic | Thematic)
                     Row(
@@ -627,18 +563,6 @@ fun PageSetListScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            if (searchQuery.isEmpty()) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                OutlinedButton(
-                                    onClick = { showCreateDialog = true },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                ) {
-                                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Create First Set", style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
                         }
                     } else {
                         val treeListState = rememberLazyListState()
@@ -864,6 +788,82 @@ fun PageSetListScreen(
                         .background(MaterialTheme.colorScheme.background),
             ) {
                 when (val item = selectedItem) {
+                    is SelectedTreeItem.NewPageSet -> {
+                        val draftPageSet =
+                            remember(item.draftId) {
+                                PageSetModel(
+                                    id = item.draftId,
+                                    name = "",
+                                    pageWidth = PageSizePreset.US_LETTER.widthMm,
+                                    pageHeight = PageSizePreset.US_LETTER.heightMm,
+                                    topMargin = PageSizePreset.US_LETTER.topMarginMm,
+                                    bottomMargin = PageSizePreset.US_LETTER.bottomMarginMm,
+                                    leftMargin = PageSizePreset.US_LETTER.leftMarginMm,
+                                    rightMargin = PageSizePreset.US_LETTER.rightMarginMm,
+                                    horizontalSpacing = 5.0,
+                                    verticalSpacing = 5.0,
+                                    mountBorderSize = 2.0,
+                                    defaultHeader = null,
+                                    defaultSubHeader = null,
+                                    defaultFooter = null,
+                                    header = null,
+                                    headerFont = "TB",
+                                    headerFontSize = 24.0,
+                                    mountColor = "Black",
+                                )
+                            }
+                        PageSetDetailEditor(
+                            pageSet = draftPageSet,
+                            templates = templates,
+                            customFonts = customFonts,
+                            countries = state.countries,
+                            catalogSections = state.catalogSections,
+                            themes = state.themes,
+                            isCreating = true,
+                            initialScopeMode =
+                                if (filterMode == PageSetListFilterMode.THEMATIC) {
+                                    PageSetScopeMode.THEMATIC
+                                } else {
+                                    PageSetScopeMode.GEOGRAPHIC
+                                },
+                            onSave = { created ->
+                                pendingCreatedPageSetId = created.id
+                                selectedItem = SelectedTreeItem.PageSetItem(created.id)
+                                expandedPageSets[created.id] = true
+                                viewModel.processIntent(
+                                    PageSetListViewModel.Action.CreatePageSet(
+                                        id = created.id,
+                                        name = created.name,
+                                        templateFilename = created.templateFilename,
+                                        title = created.header,
+                                        pageWidth = created.pageWidth,
+                                        pageHeight = created.pageHeight,
+                                        topMargin = created.topMargin,
+                                        bottomMargin = created.bottomMargin,
+                                        leftMargin = created.leftMargin,
+                                        rightMargin = created.rightMargin,
+                                        horizontalSpacing = created.horizontalSpacing,
+                                        verticalSpacing = created.verticalSpacing,
+                                        mountBorderSize = created.mountBorderSize,
+                                        header = created.header,
+                                        headerFont = created.headerFont,
+                                        headerFontSize = created.headerFontSize,
+                                        mountColor = created.mountColor,
+                                        countryId = created.countryId,
+                                        sectionId = created.sectionId,
+                                        themeId = created.themeId,
+                                    ),
+                                )
+                            },
+                            onCancelCreate = {
+                                val fallbackId =
+                                    previousPageSetId?.takeIf { id -> pageSets.any { it.id == id } }
+                                        ?: pageSets.firstOrNull()?.id
+                                selectedItem = fallbackId?.let { SelectedTreeItem.PageSetItem(it) }
+                            },
+                        )
+                    }
+
                     is SelectedTreeItem.PageSetItem -> {
                         val set = pageSets.firstOrNull { it.id == item.pageSetId } ?: currentActivePageSet
                         if (set != null) {
@@ -897,7 +897,7 @@ fun PageSetListScreen(
                                 onDelete = { pageSetToDelete = set.id },
                             )
                         } else {
-                            EmptyStudioPrompt(onCreate = { showCreateDialog = true })
+                            EmptyStudioPrompt()
                         }
                     }
 
@@ -925,12 +925,12 @@ fun PageSetListScreen(
                                 onDelete = { pageToDelete = page.id },
                             )
                         } else {
-                            EmptyStudioPrompt(onCreate = { showCreateDialog = true })
+                            EmptyStudioPrompt()
                         }
                     }
 
                     null -> {
-                        EmptyStudioPrompt(onCreate = { showCreateDialog = true })
+                        EmptyStudioPrompt()
                     }
                 }
             }

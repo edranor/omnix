@@ -37,12 +37,14 @@ class PageSetTopAppBarTest {
         var backClicked = false
         var manageTemplatesClicked = false
         var importPageSetClicked = false
+        var createPageSetClicked = false
 
         composeTestRule.setContent {
             PageSetTopAppBar(
                 onManageTemplates = { manageTemplatesClicked = true },
                 onBack = { backClicked = true },
                 onImportPageSet = { importPageSetClicked = true },
+                onCreatePageSet = { createPageSetClicked = true },
             )
         }
 
@@ -66,6 +68,12 @@ class PageSetTopAppBarTest {
         composeTestRule.onNodeWithContentDescription("Import Page Set").performClick()
         composeTestRule.waitForIdle()
         assertTrue(importPageSetClicked)
+
+        // Verify New Page Set action
+        composeTestRule.onNodeWithText("New Page Set").assertIsDisplayed()
+        composeTestRule.onNodeWithText("New Page Set").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(createPageSetClicked)
     }
 
     @Test

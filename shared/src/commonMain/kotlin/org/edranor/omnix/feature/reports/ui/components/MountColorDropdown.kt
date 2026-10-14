@@ -17,13 +17,7 @@
 
 package org.edranor.omnix.feature.reports.ui.components
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import org.edranor.omnix.ui.components.DesktopDropdownField
 
 /**
  * Dropdown selector for choosing a stamp mount color (Black or Clear).
@@ -39,7 +34,6 @@ import androidx.compose.ui.Modifier
  * @param onColorSelected Callback triggered when a new mount color is selected.
  * @param modifier Optional modifier for the dropdown container.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MountColorDropdown(
     selectedColor: String,
@@ -49,36 +43,21 @@ fun MountColorDropdown(
     var expanded by remember { mutableStateOf(false) }
     val options = listOf("Black", "Clear")
 
-    ExposedDropdownMenuBox(
+    DesktopDropdownField(
+        label = "Mount Color",
+        value = selectedColor,
         expanded = expanded,
         onExpandedChange = { expanded = it },
         modifier = modifier,
     ) {
-        OutlinedTextField(
-            value = selectedColor,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text("Mount Color") },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier =
-                Modifier.menuAnchor(
-                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                    enabled = true,
-                ).fillMaxWidth(),
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            options.forEach { color ->
-                DropdownMenuItem(
-                    text = { Text(color) },
-                    onClick = {
-                        onColorSelected(color)
-                        expanded = false
-                    },
-                )
-            }
+        options.forEach { color ->
+            DropdownMenuItem(
+                text = { Text(color) },
+                onClick = {
+                    onColorSelected(color)
+                    expanded = false
+                },
+            )
         }
     }
 }
