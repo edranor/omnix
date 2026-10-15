@@ -948,6 +948,8 @@ fun PageSetListScreen(
                                 },
                                 loadElements = { pageId -> editorViewModel.getElementsForPage(pageId) },
                                 loadTemplateContent = { filename -> editorViewModel.getTemplateContent(filename) },
+                                loadItemDetails = { elems -> editorViewModel.getItemDetails(elems) },
+                                onLoadImageBlob = { id -> editorViewModel.loadImageBlob(id) },
                             )
                         } else {
                             EmptyStudioPrompt()

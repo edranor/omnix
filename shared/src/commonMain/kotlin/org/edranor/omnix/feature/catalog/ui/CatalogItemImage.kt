@@ -123,6 +123,7 @@ fun parseImageBackground(bg: String?): Color {
  * @param interactionSource The interaction source for handling hover and click events.
  * @param matchImageAspect Whether to size the container surface to match the image aspect ratio with uniform contentPadding on all sides.
  * @param colorFilter Optional color filter applied to the image rendering.
+ * @param placeholder Optional slot composable rendered when the image is null or unavailable.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
@@ -149,6 +150,7 @@ fun CatalogItemImage(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     matchImageAspect: Boolean = false,
     colorFilter: ColorFilter? = null,
+    placeholder: @Composable (() -> Unit)? = null,
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
     var imageResource by remember(imagePath) { mutableStateOf<Any?>(null) }
@@ -191,7 +193,7 @@ fun CatalogItemImage(
     val containerColor =
         if (isDraggingOver) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)
-        } else if (imageResource == null) {
+        } else if (imageResource == null && placeholder == null) {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
         } else if (backgroundColor != null) {
             backgroundColor
@@ -313,35 +315,39 @@ fun CatalogItemImage(
                     )
                 }
             } else {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(2.dp),
-                ) {
-                    Icon(
-                        imageVector = if (isDraggingOver) Icons.Outlined.Add else Icons.Outlined.Image,
-                        contentDescription = "Image Placeholder",
-                        tint =
-                            if (isDraggingOver) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            },
-                        modifier = Modifier.size(24.dp),
-                    )
-                    if (supportsExternalImageDrop && onImageDropped != null) {
-                        Text(
-                            text = if (isDraggingOver) "Drop" else "Drop Image",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color =
+                if (placeholder != null) {
+                    placeholder()
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(2.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isDraggingOver) Icons.Outlined.Add else Icons.Outlined.Image,
+                            contentDescription = "Image Placeholder",
+                            tint =
                                 if (isDraggingOver) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                 },
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
+                            modifier = Modifier.size(24.dp),
                         )
+                        if (supportsExternalImageDrop && onImageDropped != null) {
+                            Text(
+                                text = if (isDraggingOver) "Drop" else "Drop Image",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color =
+                                    if (isDraggingOver) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                    },
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }

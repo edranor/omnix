@@ -76,6 +76,7 @@ class PageSetEditorViewModelTest {
                 directPdfGenerator = directPdfGenerator,
                 collectibleSetRepository = collectibleSetRepository,
                 autoLayoutEngine = autoLayoutEngine,
+                referenceItemsRepository = referenceItemsRepository,
             )
 
         runTest(testDispatcher) {
@@ -194,7 +195,14 @@ class PageSetEditorViewModelTest {
 
             val elements = pageSetRepository.getElementsForPage("page_1")
             assertEquals(1, elements.filter { it.elementType == PageElementType.ITEM }.size)
-            assertEquals("item_exp", elements.first { it.elementType == PageElementType.ITEM }.referenceItemId)
+            val populatedItem = elements.first { it.elementType == PageElementType.ITEM }
+            assertEquals("item_exp", populatedItem.referenceItemId)
+            assertEquals("Explicit Item", populatedItem.referenceTitle)
+            assertEquals(1950, populatedItem.referenceYear)
             assertEquals("Populated 1 stamps from set", viewModel.message.value)
+
+            val detailsMap = viewModel.getItemDetails(elements)
+            assertEquals(1, detailsMap.size)
+            assertEquals("Explicit Item", detailsMap["item_exp"]?.title)
         }
 }

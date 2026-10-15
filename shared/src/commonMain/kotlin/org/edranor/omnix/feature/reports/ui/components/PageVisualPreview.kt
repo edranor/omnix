@@ -1951,8 +1951,8 @@ fun PageVisualPreview(
                                         when (element.elementType) {
                                             PageElementType.ITEM -> {
                                                 val item = itemDetails[element.referenceItemId]
-                                                var baseW = element.width ?: 40.0
-                                                var baseH = element.height ?: 40.0
+                                                var baseW = element.width ?: item?.details?.get("Width")?.toDoubleOrNull() ?: 25.0
+                                                var baseH = element.height ?: item?.details?.get("Height")?.toDoubleOrNull() ?: 30.0
                                                 if (item != null) {
                                                     val sizeStr =
                                                         item.details["Size"]
@@ -1961,8 +1961,12 @@ fun PageVisualPreview(
                                                         val regex = Regex("""([\d.]+)\s*x\s*([\d.]+)""")
                                                         val match = regex.find(sizeStr)
                                                         if (match != null) {
-                                                            if (element.width == null) baseW = match.groupValues[1].toDoubleOrNull() ?: 40.0
-                                                            if (element.height == null) baseH = match.groupValues[2].toDoubleOrNull() ?: 40.0
+                                                            if (element.width == null && item.details["Width"] == null) {
+                                                                baseW = match.groupValues[1].toDoubleOrNull() ?: baseW
+                                                            }
+                                                            if (element.height == null && item.details["Height"] == null) {
+                                                                baseH = match.groupValues[2].toDoubleOrNull() ?: baseH
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -2335,7 +2339,80 @@ fun PageVisualPreview(
                                                     .then(itemDragModifier)
                                                     .testTag("preview_item_${element.id}"),
                                         ) {
-                                            if (item != null && onLoadImageBlob != null && !effectiveImagePath.isNullOrBlank()) {
+                                            val colors = item?.details?.get("Colors") ?: item?.details?.get("Color")
+                                            val fv =
+                                                item?.displayFaceValue?.takeIf {
+                                                    it.isNotBlank() && it != "Unknown"
+                                                } ?: item?.faceValue ?: element.referenceFaceValue
+                                            val wrappedColors =
+                                                if (!colors.isNullOrBlank()) {
+                                                    wrapBoxText(
+                                                        text = colors,
+                                                        boxWidthMm = w,
+                                                        fontSizePt = rowFontSizePt,
+                                                        minMarginMm = 2.5,
+                                                        newline = "\n",
+                                                    )
+                                                } else {
+                                                    ""
+                                                }
+                                            val stampTitle = item?.title ?: element.referenceTitle
+                                            val boxText =
+                                                buildString {
+                                                    if (!fv.isNullOrBlank()) append(fv)
+                                                    if (wrappedColors.isNotBlank()) {
+                                                        if (isNotEmpty()) append("\n\n")
+                                                        append(wrappedColors)
+                                                    }
+                                                    if (isEmpty() && !stampTitle.isNullOrBlank()) {
+                                                        val wrappedTitle =
+                                                            wrapBoxText(
+                                                                text = stampTitle,
+                                                                boxWidthMm = w,
+                                                                fontSizePt = rowFontSizePt,
+                                                                minMarginMm = 2.5,
+                                                                newline = "\n",
+                                                            )
+                                                        append(wrappedTitle)
+                                                    }
+                                                    if (isEmpty()) append(textStr)
+                                                }
+                                            val textColor =
+                                                when {
+                                                    isMissing -> Color.Gray
+                                                    isBlackMount -> Color.White
+                                                    else -> Color.DarkGray
+                                                }
+
+                                            val renderMountBoxText = @Composable {
+                                                Text(
+                                                    text = boxText,
+                                                    fontSize = (rowFontSizeMm * scale).sp,
+                                                    lineHeight = (rowFontSizeMm * scale * 1.15).sp,
+                                                    letterSpacing = 0.sp,
+                                                    fontFamily = bundledFonts.resolve(rowFontFamily),
+                                                    color = textColor,
+                                                    textAlign = TextAlign.Center,
+                                                    modifier =
+                                                        Modifier
+                                                            .align(Alignment.Center)
+                                                            .padding(((mountBorder + 2.0) * scale).dp),
+                                                    softWrap = true,
+                                                )
+                                            }
+
+                                            val canRenderImage =
+                                                !effectiveImagePath.isNullOrBlank() &&
+                                                    (onLoadImageBlob != null || !effectiveImagePath.startsWith("db://image/"))
+                                            val displayItem =
+                                                item ?: ReferenceItemModel(
+                                                    id = refId ?: element.id,
+                                                    title = stampTitle ?: "",
+                                                    catalogCode = element.referenceItemId,
+                                                    primaryImage = effectiveImagePath,
+                                                )
+
+                                            if (canRenderImage) {
                                                 val colorFilter =
                                                     if (isMissing) {
                                                         createMonochromeColorFilter()
@@ -2347,7 +2424,7 @@ fun PageVisualPreview(
                                                         .fillMaxSize()
                                                         .padding((mountBorder * scale).dp)
                                                 org.edranor.omnix.feature.catalog.ui.CatalogItemImage(
-                                                    item = item,
+                                                    item = displayItem,
                                                     imagePath = effectiveImagePath,
                                                     colorFilter = colorFilter,
                                                     backgroundColor = Color.Transparent,
@@ -2355,6 +2432,7 @@ fun PageVisualPreview(
                                                     onLoadImageBlob = onLoadImageBlob,
                                                     enableHoverZoom = false,
                                                     enableLightbox = false,
+                                                    placeholder = renderMountBoxText,
                                                     onImageClick = {
                                                         if (selectedElementId == element.id) {
                                                             if (refId != null && onViewItemDetail != null) {
@@ -2373,54 +2451,8 @@ fun PageVisualPreview(
                                                             onEdit?.let { edit -> { edit(element) } }
                                                         },
                                                 )
-                                            }
-                                            if (item == null || effectiveImagePath.isNullOrBlank() || onLoadImageBlob == null) {
-                                                val colors = item?.details?.get("Colors") ?: item?.details?.get("Color")
-                                                val fv =
-                                                    item?.displayFaceValue?.takeIf {
-                                                        it.isNotBlank() && it != "Unknown"
-                                                    } ?: item?.faceValue ?: element.referenceFaceValue
-                                                val wrappedColors =
-                                                    if (!colors.isNullOrBlank()) {
-                                                        wrapBoxText(
-                                                            text = colors,
-                                                            boxWidthMm = w,
-                                                            fontSizePt = rowFontSizePt,
-                                                            minMarginMm = 2.5,
-                                                            newline = "\n",
-                                                        )
-                                                    } else {
-                                                        ""
-                                                    }
-                                                val boxText =
-                                                    buildString {
-                                                        if (!fv.isNullOrBlank()) append(fv)
-                                                        if (wrappedColors.isNotBlank()) {
-                                                            if (isNotEmpty()) append("\n\n")
-                                                            append(wrappedColors)
-                                                        }
-                                                        if (isEmpty()) append(textStr)
-                                                    }
-                                                val textColor =
-                                                    when {
-                                                        isMissing -> Color.Gray
-                                                        isBlackMount -> Color.White
-                                                        else -> Color.DarkGray
-                                                    }
-                                                Text(
-                                                    text = boxText,
-                                                    fontSize = (rowFontSizeMm * scale).sp,
-                                                    lineHeight = (rowFontSizeMm * scale * 1.15).sp,
-                                                    letterSpacing = 0.sp,
-                                                    fontFamily = bundledFonts.resolve(rowFontFamily),
-                                                    color = textColor,
-                                                    textAlign = TextAlign.Center,
-                                                    modifier =
-                                                        Modifier
-                                                            .align(Alignment.Center)
-                                                            .padding(((mountBorder + 2.0) * scale).dp),
-                                                    softWrap = true,
-                                                )
+                                            } else {
+                                                renderMountBoxText()
                                             }
 
                                             if (isElementHovered || isBeingDragged || isElementSelected) {

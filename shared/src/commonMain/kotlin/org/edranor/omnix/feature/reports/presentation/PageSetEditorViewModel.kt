@@ -30,8 +30,10 @@ import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.DirectPdfGenerator
@@ -60,6 +62,7 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param pageSetExporter Optional exporter for generating portable page set layouts and bundles.
  * @param collectibleSetRepository Optional repository for loading collectible set items.
  * @param autoLayoutEngine Optional layout engine calculating stamp auto-flow and line breaks.
+ * @param referenceItemsRepository Optional repository for looking up reference item metadata and details.
  * @param pagePdfGenerationUseCase Use case coordinating PDF generation and viewing.
  */
 class PageSetEditorViewModel(
@@ -72,6 +75,7 @@ class PageSetEditorViewModel(
     private val pageSetExporter: PageSetExporter? = null,
     private val collectibleSetRepository: CollectibleSetRepository? = null,
     private val autoLayoutEngine: PageSetAutoLayoutEngine? = null,
+    private val referenceItemsRepository: ReferenceItemsRepository? = null,
     private val pagePdfGenerationUseCase: GeneratePagePdfUseCase =
         GeneratePagePdfUseCase(
             pageSetRepository = pageSetRepository,
@@ -314,6 +318,11 @@ class PageSetEditorViewModel(
                     sequence = idx + 1L,
                     elementType = PageElementType.ITEM,
                     referenceItemId = item.referenceItemId,
+                    referenceTitle = item.title,
+                    referenceFaceValue = item.faceValue,
+                    referenceYear = item.issueYear,
+                    referenceDate = item.issueDate,
+                    referenceImagePath = item.primaryImage,
                 )
             }
         val laidOut =
@@ -561,6 +570,32 @@ class PageSetEditorViewModel(
         } catch (e: Exception) {
             OmnixLogger.e("PageSetEditorViewModel", "Error reading template $filename: ${e.message}", e)
             BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+        }
+
+    /**
+     * Loads reference item details for a list of page elements for live visual preview.
+     */
+    suspend fun getItemDetails(elements: List<PageElementModel>): Map<String, ReferenceItemModel> {
+        val repo = referenceItemsRepository ?: return emptyMap()
+        val ids = elements.mapNotNull { it.referenceItemId }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val result = mutableMapOf<String, ReferenceItemModel>()
+        for (chunk in ids.chunked(100)) {
+            val items = repo.getReferenceItemsByIds(chunk).firstOrNull() ?: emptyList()
+            items.forEach { result[it.id] = it }
+        }
+        return result
+    }
+
+    /**
+     * Loads an image blob from the image repository by its unique identifier.
+     */
+    suspend fun loadImageBlob(id: String): ByteArray? =
+        try {
+            imageRepository?.getImageBlob(id)
+        } catch (e: Exception) {
+            OmnixLogger.e("PageSetEditorViewModel", "Error loading image blob $id: ${e.message}", e)
+            null
         }
 }
 

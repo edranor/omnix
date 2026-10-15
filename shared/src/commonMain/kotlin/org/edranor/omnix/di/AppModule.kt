@@ -367,6 +367,7 @@ val appModule =
                 pageSetExporter = getOrNull(),
                 collectibleSetRepository = getOrNull(),
                 autoLayoutEngine = getOrNull(),
+                referenceItemsRepository = getOrNull(),
             )
         }
         factory { org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine(get()) }

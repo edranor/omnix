@@ -2380,4 +2380,45 @@ class PageVisualPreviewTest {
 
         assertEquals(yWithoutLb, yWithLb, 0.5f, "Empty LINE_BREAK before PARAGRAPH must not add a phantom vertical gap")
     }
+
+    @Test
+    fun testStampRendersFaceValueAndTitleInsteadOfSequenceNumber() {
+        val itemElem =
+            PageElementModel(
+                id = "elem_stamp_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_1",
+                referenceFaceValue = "1½d",
+                referenceYear = 1937,
+                referenceTitle = "King George VI Definitive",
+            )
+        val refItem =
+            ReferenceItemModel(
+                id = "ref_1",
+                title = "King George VI Definitive",
+                faceValue = "1½d",
+                issueYear = 1937,
+                details =
+                    mapOf(
+                        "Colors" to "Red-Brown",
+                        "Size" to "21 x 24 mm",
+                    ),
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_1" to refItem),
+                showSpecimenPhotos = false,
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_item_elem_stamp_1").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1½d", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Red-Brown", substring = true).assertIsDisplayed()
+    }
 }

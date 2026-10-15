@@ -42,10 +42,16 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.HideImage
+import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.SpaceBar
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -75,6 +81,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyBuiltInFonts
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageElementModel
@@ -108,12 +115,18 @@ internal fun PageDetailEditor(
     onPopulateFromSet: ((pageId: String, setId: String) -> Unit)? = null,
     loadElements: (suspend (String) -> List<PageElementModel>)? = null,
     loadTemplateContent: (suspend (String?) -> String?)? = null,
+    loadItemDetails: (suspend (List<PageElementModel>) -> Map<String, ReferenceItemModel>)? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     var showPreviewDialog by remember { mutableStateOf(false) }
     var templateFilename by remember(page.id) { mutableStateOf(page.templateFilename) }
     var pageElements by remember(page.id) { mutableStateOf<List<PageElementModel>>(emptyList()) }
+    var itemDetails by remember(page.id) { mutableStateOf<Map<String, ReferenceItemModel>>(emptyMap()) }
+    var previewZoomScale by remember { mutableStateOf<Float?>(null) }
+    var showSpecimenPhotos by remember { mutableStateOf(true) }
+    var showLayoutIndicators by remember { mutableStateOf(false) }
     var templateContent by remember(templateFilename, parentPageSet.templateFilename) { mutableStateOf<String?>(null) }
 
     var pageName by remember(page.id) { mutableStateOf(page.name ?: "") }
@@ -157,7 +170,17 @@ internal fun PageDetailEditor(
 
     LaunchedEffect(page.id) {
         if (loadElements != null) {
-            pageElements = loadElements(page.id)
+            val elems = loadElements(page.id)
+            pageElements = elems
+            if (loadItemDetails != null && elems.isNotEmpty()) {
+                itemDetails = loadItemDetails(elems)
+            }
+        }
+    }
+
+    LaunchedEffect(pageElements) {
+        if (loadItemDetails != null && pageElements.isNotEmpty()) {
+            itemDetails = loadItemDetails(pageElements)
         }
     }
 
@@ -175,24 +198,33 @@ internal fun PageDetailEditor(
                     pageId = page.id,
                     sequence = 1L,
                     elementType = PageElementType.ITEM,
-                    width = 36.0,
-                    height = 48.0,
+                    width = 24.0,
+                    height = 30.0,
+                    referenceFaceValue = "1d",
+                    referenceYear = 1935,
+                    referenceTitle = "Sample Stamp 1",
                 ),
                 PageElementModel(
                     id = "sample_2",
                     pageId = page.id,
                     sequence = 2L,
                     elementType = PageElementType.ITEM,
-                    width = 36.0,
-                    height = 48.0,
+                    width = 24.0,
+                    height = 30.0,
+                    referenceFaceValue = "2½d",
+                    referenceYear = 1935,
+                    referenceTitle = "Sample Stamp 2",
                 ),
                 PageElementModel(
                     id = "sample_3",
                     pageId = page.id,
                     sequence = 3L,
                     elementType = PageElementType.ITEM,
-                    width = 36.0,
-                    height = 48.0,
+                    width = 24.0,
+                    height = 30.0,
+                    referenceFaceValue = "1/-",
+                    referenceYear = 1935,
+                    referenceTitle = "Sample Stamp 3",
                 ),
             )
         }
@@ -445,13 +477,67 @@ internal fun PageDetailEditor(
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Text(
-                                    text = "Auto-fit",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                TooltipIconButton(
+                                    text = if (showSpecimenPhotos) "Hide Stamp Photos" else "Show Stamp Photos",
+                                    onClick = { showSpecimenPhotos = !showSpecimenPhotos },
+                                ) {
+                                    Icon(
+                                        imageVector = if (showSpecimenPhotos) Icons.Outlined.Photo else Icons.Outlined.HideImage,
+                                        contentDescription = if (showSpecimenPhotos) "Hide Photos" else "Show Photos",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = if (showSpecimenPhotos) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TooltipIconButton(
+                                    text = if (showLayoutIndicators) "Hide Spacing Indicators" else "Show Spacing Indicators",
+                                    onClick = { showLayoutIndicators = !showLayoutIndicators },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.SpaceBar,
+                                        contentDescription = "Spacing Indicators",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = if (showLayoutIndicators) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TooltipIconButton(
+                                    text = "Zoom Out",
+                                    onClick = {
+                                        val current = previewZoomScale ?: 1.0f
+                                        previewZoomScale = (current - 0.15f).coerceAtLeast(0.4f)
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ZoomOut,
+                                        contentDescription = "Zoom Out",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                TooltipIconButton(
+                                    text = "Fit to Preview",
+                                    onClick = { previewZoomScale = null },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.FitScreen,
+                                        contentDescription = "Fit to Preview",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = if (previewZoomScale == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TooltipIconButton(
+                                    text = "Zoom In",
+                                    onClick = {
+                                        val current = previewZoomScale ?: 1.0f
+                                        previewZoomScale = (current + 0.15f).coerceAtMost(2.5f)
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ZoomIn,
+                                        contentDescription = "Zoom In",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                                 TooltipIconButton(
                                     text = "Open Preview in Separate Window",
                                     onClick = { showPreviewDialog = true },
@@ -469,7 +555,11 @@ internal fun PageDetailEditor(
                                 pageSet = parentPageSet,
                                 page = buildUpdatedPage(),
                                 elements = effectiveElements,
-                                itemDetails = emptyMap(),
+                                itemDetails = itemDetails,
+                                showSpecimenPhotos = showSpecimenPhotos,
+                                showLayoutIndicators = showLayoutIndicators,
+                                onLoadImageBlob = onLoadImageBlob,
+                                zoomScale = previewZoomScale,
                                 templateContent = resolvedTemplateContent,
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -620,6 +710,22 @@ internal fun PageDetailEditor(
                                                     val updated = buildUpdatedPage()
                                                     onSave(updated)
                                                     onPopulateFromSet(page.id, selectedSetId!!)
+                                                    if (loadElements != null) {
+                                                        scope.launch {
+                                                            kotlinx.coroutines.delay(200)
+                                                            var elems = loadElements(page.id)
+                                                            if (elems.isEmpty()) {
+                                                                kotlinx.coroutines.delay(300)
+                                                                elems = loadElements(page.id)
+                                                            }
+                                                            if (elems.isNotEmpty()) {
+                                                                pageElements = elems
+                                                                if (loadItemDetails != null) {
+                                                                    itemDetails = loadItemDetails(elems)
+                                                                }
+                                                            }
+                                                        }
+                                                    }
                                                 },
                                                 shape = RoundedCornerShape(8.dp),
                                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
@@ -1257,20 +1363,85 @@ internal fun PageDetailEditor(
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "Live preview with auto-fit rendering",
+                                text = if (previewZoomScale != null) "Zoom: ${(previewZoomScale!! * 100).toInt()}%" else "Live preview with auto-fit rendering",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TooltipIconButton(
-                            text = "Close Preview",
-                            onClick = { showPreviewDialog = false },
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = "Close Preview",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            TooltipIconButton(
+                                text = if (showSpecimenPhotos) "Hide Stamp Photos" else "Show Stamp Photos",
+                                onClick = { showSpecimenPhotos = !showSpecimenPhotos },
+                            ) {
+                                Icon(
+                                    imageVector = if (showSpecimenPhotos) Icons.Outlined.Photo else Icons.Outlined.HideImage,
+                                    contentDescription = if (showSpecimenPhotos) "Hide Photos" else "Show Photos",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = if (showSpecimenPhotos) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TooltipIconButton(
+                                text = if (showLayoutIndicators) "Hide Spacing Indicators" else "Show Spacing Indicators",
+                                onClick = { showLayoutIndicators = !showLayoutIndicators },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.SpaceBar,
+                                    contentDescription = "Spacing Indicators",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = if (showLayoutIndicators) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TooltipIconButton(
+                                text = "Zoom Out",
+                                onClick = {
+                                    val current = previewZoomScale ?: 1.0f
+                                    previewZoomScale = (current - 0.15f).coerceAtLeast(0.4f)
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ZoomOut,
+                                    contentDescription = "Zoom Out",
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            TooltipIconButton(
+                                text = "Fit to Preview",
+                                onClick = { previewZoomScale = null },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FitScreen,
+                                    contentDescription = "Fit to Preview",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = if (previewZoomScale == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TooltipIconButton(
+                                text = "Zoom In",
+                                onClick = {
+                                    val current = previewZoomScale ?: 1.0f
+                                    previewZoomScale = (current + 0.15f).coerceAtMost(2.5f)
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ZoomIn,
+                                    contentDescription = "Zoom In",
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            TooltipIconButton(
+                                text = "Close Preview",
+                                onClick = { showPreviewDialog = false },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Close Preview",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -1285,7 +1456,11 @@ internal fun PageDetailEditor(
                             pageSet = parentPageSet,
                             page = buildUpdatedPage(),
                             elements = effectiveElements,
-                            itemDetails = emptyMap(),
+                            itemDetails = itemDetails,
+                            showSpecimenPhotos = showSpecimenPhotos,
+                            showLayoutIndicators = showLayoutIndicators,
+                            onLoadImageBlob = onLoadImageBlob,
+                            zoomScale = previewZoomScale,
                             templateContent = resolvedTemplateContent,
                             modifier = Modifier.fillMaxSize(),
                         )

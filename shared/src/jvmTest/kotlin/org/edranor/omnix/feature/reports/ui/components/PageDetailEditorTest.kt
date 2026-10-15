@@ -255,4 +255,62 @@ class PageDetailEditorTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Close Preview").assertDoesNotExist()
     }
+
+    @Test
+    fun testPageDetailEditor_previewToolbarControls_andStampDetailsLoaded() {
+        val itemElem =
+            org.edranor.omnix.feature.reports.domain.PageElementModel(
+                id = "elem_page_stamp",
+                pageId = "p_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_stamp_100",
+                referenceFaceValue = "5/-",
+                referenceYear = 1948,
+                referenceTitle = "Silver Wedding",
+            )
+        val refItem =
+            org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                id = "ref_stamp_100",
+                title = "Silver Wedding",
+                faceValue = "5/-",
+                issueYear = 1948,
+                details = mapOf("Colors" to "Blue"),
+            )
+
+        composeTestRule.setContent {
+            PageDetailEditor(
+                page = samplePage,
+                parentPageSet = samplePageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                onSave = {},
+                onAddPage = {},
+                onOpenPageDesigner = {},
+                onDelete = {},
+                loadElements = { listOf(itemElem) },
+                loadItemDetails = { mapOf("ref_stamp_100" to refItem) },
+            )
+        }
+
+        // Switch to Preview tab
+        composeTestRule.onNodeWithText("Preview").performClick()
+        composeTestRule.waitForIdle()
+
+        // Preview toolbar icons
+        composeTestRule.onNodeWithContentDescription("Hide Photos").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Spacing Indicators").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Zoom In").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Zoom Out").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Fit to Preview").assertIsDisplayed()
+
+        // Stamp metadata rendered in mount box
+        composeTestRule.onNodeWithText("5/-", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Blue", substring = true).assertIsDisplayed()
+
+        // Toggle photos button
+        composeTestRule.onNodeWithContentDescription("Hide Photos").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Show Photos").assertIsDisplayed()
+    }
 }
