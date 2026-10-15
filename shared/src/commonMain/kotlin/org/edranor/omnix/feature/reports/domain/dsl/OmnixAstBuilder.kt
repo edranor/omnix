@@ -3096,13 +3096,48 @@ class OmnixAstBuilder {
                         )
                     }
             }
-            args["title_top_offset"]?.let { pageConfig = pageConfig.copy(titleTopOffset = asDouble(it, "title_top_offset", line)) }
-            args["title_spacing"]?.let { pageConfig = pageConfig.copy(titleSpacing = asDouble(it, "title_spacing", line)) }
-            args["subtitle_spacing"]?.let { pageConfig = pageConfig.copy(subtitleSpacing = asDouble(it, "subtitle_spacing", line)) }
-            args["section_title_spacing"]?.let { pageConfig = pageConfig.copy(sectionTitleSpacing = asDouble(it, "section_title_spacing", line)) }
+            args["title_top_offset"]?.let {
+                val v = asDouble(it, "title_top_offset", line)
+                pageConfig =
+                    pageConfig.copy(
+                        titleTopOffset = v,
+                        insideBorderHeader = pageConfig.insideBorderHeader?.copy(topOffsetMm = v),
+                    )
+            }
+            args["title_spacing"]?.let {
+                val v = asDouble(it, "title_spacing", line)
+                pageConfig =
+                    pageConfig.copy(
+                        titleSpacing = v,
+                        insideBorderHeader = pageConfig.insideBorderHeader?.copy(offsetMm = v),
+                    )
+            }
+            args["subtitle_spacing"]?.let {
+                val v = asDouble(it, "subtitle_spacing", line)
+                pageConfig =
+                    pageConfig.copy(
+                        subtitleSpacing = v,
+                        insideBorderSubtitle = pageConfig.insideBorderSubtitle?.copy(offsetMm = v),
+                    )
+            }
+            args["section_title_spacing"]?.let {
+                val v = asDouble(it, "section_title_spacing", line)
+                pageConfig =
+                    pageConfig.copy(
+                        sectionTitleSpacing = v,
+                        insideBorderSectionTitle = pageConfig.insideBorderSectionTitle?.copy(offsetMm = v),
+                    )
+            }
             args["section_intro_spacing"]?.let { pageConfig = pageConfig.copy(sectionIntroSpacing = asDouble(it, "section_intro_spacing", line)) }
             args["section_summary_spacing"]?.let { pageConfig = pageConfig.copy(sectionSummarySpacing = asDouble(it, "section_summary_spacing", line)) }
-            args["footnote_bottom_offset"]?.let { pageConfig = pageConfig.copy(footnoteBottomOffset = asDouble(it, "footnote_bottom_offset", line)) }
+            args["footnote_bottom_offset"]?.let {
+                val v = asDouble(it, "footnote_bottom_offset", line)
+                pageConfig =
+                    pageConfig.copy(
+                        footnoteBottomOffset = v,
+                        footnote = pageConfig.footnote?.copy(offsetMm = v),
+                    )
+            }
             val id = args["id"]?.let { asString(it) }
             currentPage = PageBuilder(pageIndex = nextIndex, elementId = id, config = pageConfig)
         }

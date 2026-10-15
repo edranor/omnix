@@ -1026,4 +1026,49 @@ class OmnixDslParserTest {
         assertNotNull(summaryBlock, "Section summary paragraph should be present in AST nodes")
         assertTrue(summaryBlock.isParagraph)
     }
+
+    @Test
+    fun `buildFromPageSet propagates per-page spacing overrides to inherited running bands`() {
+        val pageSet =
+            PageSetModel(
+                id = "ps_spacing",
+                name = "KGVI Album",
+                title = "Great Britain",
+                subtitle = "King George VI",
+                footnote = "Album Footnote",
+                titleTopOffset = 6.0,
+                titleSpacing = 3.0,
+                subtitleSpacing = 3.0,
+                sectionTitleSpacing = 3.0,
+                footnoteBottomOffset = 4.0,
+            )
+        val page =
+            PageModel(
+                id = "p_spacing",
+                pageSetId = "ps_spacing",
+                sequence = 1L,
+                name = "1937 Definitives",
+                sectionTitle = "1937 Issue",
+                titleTopOffset = 9.0,
+                titleSpacing = 7.5,
+                subtitleSpacing = 12.0,
+                sectionTitleSpacing = 6.5,
+                footnoteBottomOffset = 5.5,
+            )
+
+        val ast =
+            builder.buildFromPageSet(
+                pageSet = pageSet,
+                pages = listOf(page to emptyList()),
+                referenceItems = emptyMap(),
+                templateContent = BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+            )
+
+        val cfg = ast.pages[0].config
+        assertEquals(9.0, cfg.insideBorderHeader?.topOffsetMm)
+        assertEquals(7.5, cfg.insideBorderHeader?.offsetMm)
+        assertEquals(12.0, cfg.insideBorderSubtitle?.offsetMm)
+        assertEquals(6.5, cfg.insideBorderSectionTitle?.offsetMm)
+        assertEquals(5.5, cfg.footnote?.offsetMm)
+    }
 }
