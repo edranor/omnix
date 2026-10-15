@@ -20,12 +20,10 @@ package org.edranor.omnix.feature.reports.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,7 +34,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
@@ -46,12 +46,10 @@ import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -72,6 +70,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.ThemeModel
@@ -85,6 +85,7 @@ import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSetScopeMode
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Direct inline editor for configuring or creating a Page Set's properties, geometry, margins, and styles.
@@ -184,7 +185,7 @@ internal fun PageSetDetailEditor(
     var pageFontDropdownExpanded by remember { mutableStateOf(false) }
     var itemFontDropdownExpanded by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableStateOf(0) }
-    var showPreview by remember { mutableStateOf(false) }
+    var showPreviewDialog by remember { mutableStateOf(false) }
     var templateContent by remember(templateFilename) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(templateFilename) {
@@ -361,59 +362,68 @@ internal fun PageSetDetailEditor(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
             ) {
-                OutlinedButton(
-                    onClick = { showPreview = !showPreview },
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                TooltipIconButton(
+                    text = "Open Preview in Window",
+                    onClick = { showPreviewDialog = true },
                 ) {
                     Icon(
-                        imageVector = if (showPreview) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        imageVector = Icons.Outlined.Visibility,
+                        contentDescription = "Open Preview in Window",
+                        modifier = Modifier.size(20.dp),
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (showPreview) "Hide Preview" else "Show Preview", style = MaterialTheme.typography.labelLarge)
                 }
 
                 if (!isCreating) {
-                    OutlinedButton(
-                        onClick = onGeneratePdf,
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Generate PDF", style = MaterialTheme.typography.labelLarge)
+                    if (onGeneratePdf != null) {
+                        TooltipIconButton(
+                            text = "Generate PDF",
+                            onClick = onGeneratePdf,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PictureAsPdf,
+                                contentDescription = "Generate PDF",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
 
-                    OutlinedButton(
-                        onClick = onExportAlbumEasyTxt,
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Export AlbumEasy (.txt)", style = MaterialTheme.typography.labelLarge)
+                    if (onExportAlbumEasyTxt != null) {
+                        TooltipIconButton(
+                            text = "Export AlbumEasy (.txt)",
+                            onClick = onExportAlbumEasyTxt,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = "Export AlbumEasy (.txt)",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
 
-                    FilledTonalButton(
-                        onClick = onAddPage,
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Page")
+                    if (onAddPage != null) {
+                        TooltipIconButton(
+                            text = "Add Page",
+                            onClick = onAddPage,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "Add Page",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
 
-                    OutlinedButton(
-                        onClick = onExport,
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Export")
+                    if (onExport != null) {
+                        TooltipIconButton(
+                            text = "Export Summary",
+                            onClick = onExport,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = "Export Summary",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -435,10 +445,15 @@ internal fun PageSetDetailEditor(
                 text = { Text("Typography & Mounts") },
                 icon = { Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
+            Tab(
+                selected = selectedTabIndex == 2,
+                onClick = { selectedTabIndex = 2 },
+                text = { Text("Preview") },
+                icon = { Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
         }
 
-        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val isWide = maxWidth >= 900.dp
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             val resolvedTemplateContent =
                 templateContent ?: BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
 
@@ -463,14 +478,29 @@ internal fun PageSetDetailEditor(
                         ) {
                             Text(
                                 text = "Live Album Preview",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                             )
-                            Text(
-                                text = "Auto-fit",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                            ) {
+                                Text(
+                                    text = "Auto-fit",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                TooltipIconButton(
+                                    text = "Open Preview in Separate Window",
+                                    onClick = { showPreviewDialog = true },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                        contentDescription = "Open Preview in Separate Window",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                         }
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             PageVisualPreview(
@@ -1351,28 +1381,21 @@ internal fun PageSetDetailEditor(
                 }
             }
 
-            if (isWide && showPreview) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                ) {
+            when (selectedTabIndex) {
+                0, 1 -> {
                     Column(
-                        modifier = Modifier.weight(1.15f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(Dimens.paddingLarge),
                         verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                     ) {
                         TabContent()
                     }
-                    PreviewCard(cardModifier = Modifier.weight(0.85f).fillMaxHeight())
                 }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.paddingLarge),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                ) {
-                    TabContent()
-                    if (showPreview) {
-                        PreviewCard(cardModifier = Modifier.fillMaxWidth().height(500.dp))
-                    }
+                2 -> {
+                    PreviewCard(cardModifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium))
                 }
             }
         }
@@ -1434,6 +1457,81 @@ internal fun PageSetDetailEditor(
                         Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Save Changes")
+                    }
+                }
+            }
+        }
+    }
+
+    if (showPreviewDialog) {
+        val resolvedTemplateContent =
+            templateContent ?: BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+        Dialog(
+            onDismissRequest = { showPreviewDialog = false },
+            properties =
+                DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    dismissOnClickOutside = true,
+                ),
+        ) {
+            Surface(
+                modifier =
+                    Modifier
+                        .fillMaxSize(0.92f)
+                        .padding(16.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 12.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text(
+                                text = "Page Set Preview — $headerTitle",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "Live preview with auto-fit rendering",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TooltipIconButton(
+                            text = "Close Preview",
+                            onClick = { showPreviewDialog = false },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Close Preview",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    Box(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                    ) {
+                        PageVisualPreview(
+                            pageSet = buildUpdatedModel(),
+                            page = samplePreviewPage,
+                            elements = sampleElements,
+                            itemDetails = emptyMap(),
+                            templateContent = resolvedTemplateContent,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                 }
             }

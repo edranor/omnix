@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -204,7 +205,7 @@ class PageSetDetailEditorTest {
     }
 
     @Test
-    fun testPageSetDetailEditor_previewToggle_andVerticalSpacingControls() {
+    fun testPageSetDetailEditor_previewTab_andVerticalSpacingControls() {
         composeTestRule.setContent {
             PageSetDetailEditor(
                 pageSet = existingPageSet,
@@ -215,17 +216,16 @@ class PageSetDetailEditorTest {
             )
         }
 
-        // Preview toggle button is visible
-        composeTestRule.onNodeWithText("Show Preview").assertIsDisplayed()
+        // Preview tab is available
+        composeTestRule.onNodeWithText("Preview").assertIsDisplayed()
         composeTestRule.onNodeWithText("Live Album Preview").assertDoesNotExist()
 
-        // Toggle preview on
-        composeTestRule.onNodeWithText("Show Preview").performClick()
+        // Switch to Preview tab
+        composeTestRule.onNodeWithText("Preview").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Hide Preview").assertIsDisplayed()
         composeTestRule.onNodeWithText("Live Album Preview").assertIsDisplayed()
 
-        // Navigate to Typography & Mounts tab and verify vertical spacing controls are visible alongside preview
+        // Navigate to Typography & Mounts tab and verify vertical spacing controls are visible
         composeTestRule.onNodeWithText("Typography & Mounts").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Vertical Content Spacing (mm)").assertIsDisplayed()
@@ -236,12 +236,23 @@ class PageSetDetailEditorTest {
         composeTestRule.onNodeWithText("Section Intro Spacing").assertIsDisplayed()
         composeTestRule.onNodeWithText("Section Summary Spacing").assertIsDisplayed()
         composeTestRule.onNodeWithText("Footnote Bottom Gap").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Live Album Preview").assertIsDisplayed()
 
-        // Toggle preview off
-        composeTestRule.onNodeWithText("Hide Preview").performClick()
+        // Pop open preview window dialog from toolbar
+        composeTestRule.onNodeWithContentDescription("Open Preview in Window").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Show Preview").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Live Album Preview").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Close Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Close Preview").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Close Preview").assertDoesNotExist()
+
+        // Switch back to Preview tab and pop open dialog from Preview card
+        composeTestRule.onNodeWithText("Preview").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Open Preview in Separate Window").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Close Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Close Preview").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Close Preview").assertDoesNotExist()
     }
 }

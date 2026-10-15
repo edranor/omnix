@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -84,14 +85,14 @@ class PageDetailEditorTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Generate PDF").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Export AlbumEasy (.txt)").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Generate PDF").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Export AlbumEasy (.txt)").assertIsDisplayed()
 
-        composeTestRule.onNodeWithText("Generate PDF").performClick()
+        composeTestRule.onNodeWithContentDescription("Generate PDF").performClick()
         composeTestRule.waitForIdle()
         assertTrue(generatePdfCalled)
 
-        composeTestRule.onNodeWithText("Export AlbumEasy (.txt)").performClick()
+        composeTestRule.onNodeWithContentDescription("Export AlbumEasy (.txt)").performClick()
         composeTestRule.waitForIdle()
         assertTrue(exportAlbumEasyCalled)
     }
@@ -240,10 +241,18 @@ class PageDetailEditorTest {
         composeTestRule.onNodeWithText("Page Typography").assertIsDisplayed()
         composeTestRule.onNodeWithText("Spacing Overrides").assertIsDisplayed()
 
-        // Toggle Preview button
-        composeTestRule.onNodeWithText("Hide Preview").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Hide Preview").performClick()
+        // Switch to Preview tab
+        composeTestRule.onNodeWithText("Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Preview").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Show Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Live Page Preview").assertIsDisplayed()
+
+        // Pop open preview window dialog
+        composeTestRule.onNodeWithContentDescription("Open Preview in Separate Window").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Close Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Close Preview").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Close Preview").assertDoesNotExist()
     }
 }
