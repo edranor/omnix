@@ -48,6 +48,17 @@ data class DslPageSetObject(
     val sectionTitleFont: AstFontSpec = AstFontSpec(family = "Times", sizePt = 12.0, style = FontStyleSpec.NORMAL),
     val pageFont: AstFontSpec = AstFontSpec(family = "Helvetica", sizePt = 10.0),
     val itemFont: AstFontSpec = AstFontSpec(family = "Helvetica", sizePt = 8.0),
+    val footnote: String = "",
+    val pageFooter: String = "",
+    val headerAlign: String = "center",
+    val pageFooterAlign: String = "center",
+    val titleTopOffset: Double = 6.0,
+    val titleSpacing: Double = 3.0,
+    val subtitleSpacing: Double = 3.0,
+    val sectionTitleSpacing: Double = 3.0,
+    val sectionIntroSpacing: Double = 6.0,
+    val sectionSummarySpacing: Double = 6.0,
+    val footnoteBottomOffset: Double = 4.0,
     val pages: List<DslPageObject>,
 ) {
     val pageCount: Int get() = pages.size
@@ -58,6 +69,17 @@ data class DslPageSetObject(
             "title" -> this.title
             "subtitle" -> this.subtitle
             "header" -> header
+            "footnote" -> footnote
+            "page_footer" -> pageFooter
+            "header_align" -> headerAlign
+            "page_footer_align" -> pageFooterAlign
+            "title_top_offset" -> titleTopOffset
+            "title_spacing" -> titleSpacing
+            "subtitle_spacing" -> subtitleSpacing
+            "section_title_spacing" -> sectionTitleSpacing
+            "section_intro_spacing" -> sectionIntroSpacing
+            "section_summary_spacing" -> sectionSummarySpacing
+            "footnote_bottom_offset" -> footnoteBottomOffset
             "width", "page_width" -> width
             "height", "page_height" -> height
             "left_margin" -> leftMargin
@@ -90,6 +112,17 @@ data class DslPageObject(
     val header: String? = null,
     val subtitle: String? = null,
     val sectionTitle: String? = null,
+    val sectionIntro: String? = null,
+    val sectionSummary: String? = null,
+    val footnote: String? = null,
+    val pageFooter: String? = null,
+    val titleTopOffset: Double? = null,
+    val titleSpacing: Double? = null,
+    val subtitleSpacing: Double? = null,
+    val sectionTitleSpacing: Double? = null,
+    val sectionIntroSpacing: Double? = null,
+    val sectionSummarySpacing: Double? = null,
+    val footnoteBottomOffset: Double? = null,
     val number: Int,
     val width: Double?,
     val height: Double?,
@@ -108,6 +141,17 @@ data class DslPageObject(
             "header" -> header
             "subtitle" -> subtitle
             "section_title" -> sectionTitle
+            "section_intro" -> sectionIntro
+            "section_summary" -> sectionSummary
+            "footnote" -> footnote
+            "page_footer" -> pageFooter
+            "title_top_offset" -> titleTopOffset
+            "title_spacing" -> titleSpacing
+            "subtitle_spacing" -> subtitleSpacing
+            "section_title_spacing" -> sectionTitleSpacing
+            "section_intro_spacing" -> sectionIntroSpacing
+            "section_summary_spacing" -> sectionSummarySpacing
+            "footnote_bottom_offset" -> footnoteBottomOffset
             "number", "sequence" -> number
             "width", "page_width" -> width
             "height", "page_height" -> height
@@ -127,6 +171,17 @@ data class DslPageObject(
             if (header != null) put("header", header)
             if (subtitle != null) put("subtitle", subtitle)
             if (sectionTitle != null) put("section_title", sectionTitle)
+            if (sectionIntro != null) put("section_intro", sectionIntro)
+            if (sectionSummary != null) put("section_summary", sectionSummary)
+            if (footnote != null) put("footnote", footnote)
+            if (pageFooter != null) put("page_footer", pageFooter)
+            if (titleTopOffset != null) put("title_top_offset", titleTopOffset)
+            if (titleSpacing != null) put("title_spacing", titleSpacing)
+            if (subtitleSpacing != null) put("subtitle_spacing", subtitleSpacing)
+            if (sectionTitleSpacing != null) put("section_title_spacing", sectionTitleSpacing)
+            if (sectionIntroSpacing != null) put("section_intro_spacing", sectionIntroSpacing)
+            if (sectionSummarySpacing != null) put("section_summary_spacing", sectionSummarySpacing)
+            if (footnoteBottomOffset != null) put("footnote_bottom_offset", footnoteBottomOffset)
             if (width != null) put("width", width)
             if (height != null) put("height", height)
             if (horizontalSpacing != null) put("horizontal_spacing", horizontalSpacing)
@@ -263,6 +318,17 @@ class OmnixAstBuilder {
                     header = p.header,
                     subtitle = p.subtitle,
                     sectionTitle = p.sectionTitle,
+                    sectionIntro = p.sectionIntro,
+                    sectionSummary = p.sectionSummary,
+                    footnote = p.footnote,
+                    pageFooter = p.pageFooter,
+                    titleTopOffset = p.titleTopOffset,
+                    titleSpacing = p.titleSpacing,
+                    subtitleSpacing = p.subtitleSpacing,
+                    sectionTitleSpacing = p.sectionTitleSpacing,
+                    sectionIntroSpacing = p.sectionIntroSpacing,
+                    sectionSummarySpacing = p.sectionSummarySpacing,
+                    footnoteBottomOffset = p.footnoteBottomOffset,
                     number = if (p.sequence > 0L) p.sequence.toInt() else index + 1,
                     width = p.pageWidth,
                     height = p.pageHeight,
@@ -281,6 +347,17 @@ class OmnixAstBuilder {
                 title = pageSet.title ?: "",
                 subtitle = pageSet.subtitle ?: "",
                 header = pageSet.header ?: "",
+                footnote = pageSet.footnote ?: "",
+                pageFooter = pageSet.pageFooter ?: "",
+                headerAlign = pageSet.headerAlign,
+                pageFooterAlign = pageSet.pageFooterAlign,
+                titleTopOffset = pageSet.titleTopOffset,
+                titleSpacing = pageSet.titleSpacing,
+                subtitleSpacing = pageSet.subtitleSpacing,
+                sectionTitleSpacing = pageSet.sectionTitleSpacing,
+                sectionIntroSpacing = pageSet.sectionIntroSpacing,
+                sectionSummarySpacing = pageSet.sectionSummarySpacing,
+                footnoteBottomOffset = pageSet.footnoteBottomOffset,
                 width = pageSet.pageWidth ?: 215.9,
                 height = pageSet.pageHeight ?: 279.4,
                 leftMargin = pageSet.leftMargin ?: 10.0,
@@ -1798,6 +1875,10 @@ class OmnixAstBuilder {
                     )
                 put("default_footer", footerSpec)
                 put("footer", footerSpec)
+                put("default_footnote", footerSpec)
+                put("footnote", footerSpec)
+                put("default_page_footer", footerSpec)
+                put("page_footer", footerSpec)
 
                 val marginTextSpec = spec(listOf("text", "font", "side", "offset", "enabled"))
                 put("default_margin_text", marginTextSpec)
@@ -1860,6 +1941,17 @@ class OmnixAstBuilder {
                                 "header",
                                 "subtitle",
                                 "section_title",
+                                "section_intro",
+                                "section_summary",
+                                "footnote",
+                                "page_footer",
+                                "title_top_offset",
+                                "title_spacing",
+                                "subtitle_spacing",
+                                "section_title_spacing",
+                                "section_intro_spacing",
+                                "section_summary_spacing",
+                                "footnote_bottom_offset",
                                 "top_offset",
                                 "top_pad",
                             ),
@@ -2176,6 +2268,10 @@ class OmnixAstBuilder {
                         "header",
                         "default_footer",
                         "footer",
+                        "default_footnote",
+                        "footnote",
+                        "default_page_footer",
+                        "page_footer",
                         "default_title",
                         "title",
                         "default_subtitle",
@@ -2253,6 +2349,10 @@ class OmnixAstBuilder {
 
                 "default_footer" -> defaultPageConfig = applyFooter(defaultPageConfig, args, stmt.line)
                 "footer" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applyFooter(p.config, args, stmt.line) }
+                "default_footnote" -> defaultPageConfig = applyFootnote(defaultPageConfig, args, stmt.line)
+                "footnote" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applyFootnote(p.config, args, stmt.line) }
+                "default_page_footer" -> defaultPageConfig = applyPageFooter(defaultPageConfig, args, stmt.line)
+                "page_footer" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applyPageFooter(p.config, args, stmt.line) }
 
                 "default_margin_text" -> defaultPageConfig = applyMarginText(defaultPageConfig, args, stmt.line)
                 "margin_text" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applyMarginText(p.config, args, stmt.line) }
@@ -2665,6 +2765,52 @@ class OmnixAstBuilder {
             )
         }
 
+        private fun applyFootnote(
+            base: AstPageConfig,
+            args: Map<String, Any?>,
+            line: Int,
+        ): AstPageConfig {
+            val positionalText = args["text"]?.let { asString(it) }
+            val centerText = args["center"]?.let { asString(it) }
+            val leftText = args["left"]?.let { asString(it) }
+            val rightText = args["right"]?.let { asString(it) }
+            if (positionalText != null && positionalText.isBlank() && centerText == null && leftText == null && rightText == null) {
+                return base.copy(footnote = null)
+            }
+            val existing =
+                base.footnote
+                    ?: AstRunningBandSpec(
+                        position = RunningBandPosition.INSIDE_BORDER,
+                        font = AstFontSpec(family = "Helvetica", sizePt = 9.0, style = FontStyleSpec.NORMAL),
+                        offsetMm = base.footnoteBottomOffset,
+                    )
+            val updated = buildRunningBandSpec(existing, args, line, RunningBandPosition.INSIDE_BORDER)
+            return base.copy(footnote = updated)
+        }
+
+        private fun applyPageFooter(
+            base: AstPageConfig,
+            args: Map<String, Any?>,
+            line: Int,
+        ): AstPageConfig {
+            val positionalText = args["text"]?.let { asString(it) }
+            val centerText = args["center"]?.let { asString(it) }
+            val leftText = args["left"]?.let { asString(it) }
+            val rightText = args["right"]?.let { asString(it) }
+            if (positionalText != null && positionalText.isBlank() && centerText == null && leftText == null && rightText == null) {
+                return base.copy(pageFooter = null)
+            }
+            val existing =
+                base.pageFooter
+                    ?: AstRunningBandSpec(
+                        position = RunningBandPosition.BELOW_BORDER,
+                        font = AstFontSpec(family = "Helvetica", sizePt = 8.0),
+                        offsetMm = 5.0,
+                    )
+            val updated = buildRunningBandSpec(existing, args, line, RunningBandPosition.BELOW_BORDER)
+            return base.copy(pageFooter = updated)
+        }
+
         private fun applyMarginText(
             base: AstPageConfig,
             args: Map<String, Any?>,
@@ -2894,6 +3040,69 @@ class OmnixAstBuilder {
                         )
                     }
             }
+            if (args.containsKey("footnote")) {
+                val pageFootnote = args["footnote"]?.let { asString(it) }
+                pageConfig =
+                    if (pageFootnote.isNullOrBlank()) {
+                        pageConfig.copy(footnote = null)
+                    } else {
+                        val existing = pageConfig.footnote
+                        val targetAlign =
+                            when {
+                                existing?.leftText?.isNotEmpty() == true -> "left"
+                                existing?.rightText?.isNotEmpty() == true -> "right"
+                                else -> "center"
+                            }
+                        applyFootnote(
+                            base =
+                                pageConfig.copy(
+                                    footnote = existing?.copy(leftText = "", centerText = "", rightText = ""),
+                                ),
+                            args =
+                                buildMap {
+                                    put("position", "inside_border")
+                                    put(targetAlign, pageFootnote)
+                                    put("offset", args["footnote_bottom_offset"] ?: existing?.offsetMm ?: pageConfig.footnoteBottomOffset)
+                                },
+                            line = line,
+                        )
+                    }
+            }
+            if (args.containsKey("page_footer")) {
+                val pageFooterText = args["page_footer"]?.let { asString(it) }
+                pageConfig =
+                    if (pageFooterText.isNullOrBlank()) {
+                        pageConfig.copy(pageFooter = null)
+                    } else {
+                        val existing = pageConfig.pageFooter
+                        val targetAlign =
+                            when {
+                                existing?.leftText?.isNotEmpty() == true -> "left"
+                                existing?.rightText?.isNotEmpty() == true -> "right"
+                                else -> "center"
+                            }
+                        applyPageFooter(
+                            base =
+                                pageConfig.copy(
+                                    pageFooter = existing?.copy(leftText = "", centerText = "", rightText = ""),
+                                ),
+                            args =
+                                buildMap {
+                                    put("position", "below_border")
+                                    put(targetAlign, pageFooterText)
+                                    put("offset", existing?.offsetMm ?: 5.0)
+                                },
+                            line = line,
+                        )
+                    }
+            }
+            args["title_top_offset"]?.let { pageConfig = pageConfig.copy(titleTopOffset = asDouble(it, "title_top_offset", line)) }
+            args["title_spacing"]?.let { pageConfig = pageConfig.copy(titleSpacing = asDouble(it, "title_spacing", line)) }
+            args["subtitle_spacing"]?.let { pageConfig = pageConfig.copy(subtitleSpacing = asDouble(it, "subtitle_spacing", line)) }
+            args["section_title_spacing"]?.let { pageConfig = pageConfig.copy(sectionTitleSpacing = asDouble(it, "section_title_spacing", line)) }
+            args["section_intro_spacing"]?.let { pageConfig = pageConfig.copy(sectionIntroSpacing = asDouble(it, "section_intro_spacing", line)) }
+            args["section_summary_spacing"]?.let { pageConfig = pageConfig.copy(sectionSummarySpacing = asDouble(it, "section_summary_spacing", line)) }
+            args["footnote_bottom_offset"]?.let { pageConfig = pageConfig.copy(footnoteBottomOffset = asDouble(it, "footnote_bottom_offset", line)) }
             val id = args["id"]?.let { asString(it) }
             currentPage = PageBuilder(pageIndex = nextIndex, elementId = id, config = pageConfig)
         }

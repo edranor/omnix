@@ -197,6 +197,17 @@ class PageSetImporter(
                 subtitleFontSize = bundle.pageSet.subtitleFontSize ?: 14.0,
                 sectionTitleFont = bundle.pageSet.sectionTitleFont ?: "Times",
                 sectionTitleFontSize = bundle.pageSet.sectionTitleFontSize ?: 12.0,
+                footnote = bundle.pageSet.footnote,
+                pageFooter = bundle.pageSet.pageFooter,
+                headerAlign = bundle.pageSet.headerAlign,
+                pageFooterAlign = bundle.pageSet.pageFooterAlign,
+                titleTopOffset = bundle.pageSet.titleTopOffset,
+                titleSpacing = bundle.pageSet.titleSpacing,
+                subtitleSpacing = bundle.pageSet.subtitleSpacing,
+                sectionTitleSpacing = bundle.pageSet.sectionTitleSpacing,
+                sectionIntroSpacing = bundle.pageSet.sectionIntroSpacing,
+                sectionSummarySpacing = bundle.pageSet.sectionSummarySpacing,
+                footnoteBottomOffset = bundle.pageSet.footnoteBottomOffset,
             )
         pageSetRepository.insertPageSet(pageSetModel)
 
@@ -236,6 +247,17 @@ class PageSetImporter(
                     header = pageData.header,
                     subtitle = pageData.subtitle,
                     sectionTitle = pageData.sectionTitle,
+                    sectionIntro = pageData.sectionIntro,
+                    sectionSummary = pageData.sectionSummary,
+                    footnote = pageData.footnote,
+                    pageFooter = pageData.pageFooter,
+                    titleTopOffset = pageData.titleTopOffset,
+                    titleSpacing = pageData.titleSpacing,
+                    subtitleSpacing = pageData.subtitleSpacing,
+                    sectionTitleSpacing = pageData.sectionTitleSpacing,
+                    sectionIntroSpacing = pageData.sectionIntroSpacing,
+                    sectionSummarySpacing = pageData.sectionSummarySpacing,
+                    footnoteBottomOffset = pageData.footnoteBottomOffset,
                 )
             pageSetRepository.insertPage(pageModel)
 

@@ -34,6 +34,7 @@ internal fun DesktopFormField(
     suffix: String? = null,
     placeholder: String? = null,
     readOnly: Boolean = false,
+    singleLine: Boolean = true,
     focusRequester: FocusRequester? = null,
 ) {
     org.edranor.omnix.ui.components.DesktopFormField(
@@ -44,6 +45,7 @@ internal fun DesktopFormField(
         placeholder = placeholder,
         suffix = suffix,
         readOnly = readOnly,
+        singleLine = singleLine,
         focusRequester = focusRequester,
     )
 }

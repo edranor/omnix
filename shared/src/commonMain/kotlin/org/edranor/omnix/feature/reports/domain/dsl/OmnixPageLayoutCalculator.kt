@@ -5,6 +5,7 @@
     "LongMethod",
     "NestedBlockDepth",
     "ComplexCondition",
+    "CyclomaticComplexMethod",
 )
 
 package org.edranor.omnix.feature.reports.domain.dsl
@@ -254,7 +255,8 @@ object OmnixPageLayoutCalculator {
 
         // 2. Inside-border header / title (at top of content area, advances currentYMm)
         cfg.insideBorderHeader?.takeIf { it.enabled && it.hasAnyText }?.let { hdr ->
-            currentYMm += hdr.topOffsetMm
+            val topOffset = if (hdr.topOffsetMm > 0.0) hdr.topOffsetMm else cfg.titleTopOffset
+            currentYMm += topOffset
             val laidOut =
                 layoutRunningBand(
                     band = hdr,
@@ -266,7 +268,8 @@ object OmnixPageLayoutCalculator {
                 )
             bandTexts.addAll(laidOut)
             val maxBottom = laidOut.maxOfOrNull { it.yMm + it.heightMm } ?: currentYMm
-            currentYMm = maxBottom + hdr.offsetMm
+            val titleSpacing = if (hdr.offsetMm > 0.0) hdr.offsetMm else cfg.titleSpacing
+            currentYMm = maxBottom + titleSpacing
         }
 
         // 2b. Inside-border subtitle (below title, advances currentYMm)
@@ -283,7 +286,8 @@ object OmnixPageLayoutCalculator {
                 )
             bandTexts.addAll(laidOut)
             val maxBottom = laidOut.maxOfOrNull { it.yMm + it.heightMm } ?: currentYMm
-            currentYMm = maxBottom + sub.offsetMm
+            val subSpacing = if (sub.offsetMm > 0.0) sub.offsetMm else cfg.subtitleSpacing
+            currentYMm = maxBottom + subSpacing
         }
 
         // 2c. Inside-border section title (below subtitle, advances currentYMm)
@@ -300,19 +304,33 @@ object OmnixPageLayoutCalculator {
                 )
             bandTexts.addAll(laidOut)
             val maxBottom = laidOut.maxOfOrNull { it.yMm + it.heightMm } ?: currentYMm
-            currentYMm = maxBottom + sec.offsetMm
+            val secSpacing = if (sec.offsetMm > 0.0) sec.offsetMm else cfg.sectionTitleSpacing
+            currentYMm = maxBottom + secSpacing
         }
 
-        // 3. Footer (below border or inside bottom of border)
-        cfg.footer?.takeIf { it.enabled && it.hasAnyText }?.let { ftr ->
+        // 3. Footnote (anchored inside bottom of border)
+        val effectiveFootnote = cfg.footnote ?: cfg.footer?.takeIf { it.position == RunningBandPosition.INSIDE_BORDER }
+        effectiveFootnote?.takeIf { it.enabled && it.hasAnyText }?.let { ftn ->
+            val lineH = fontLineHeightMm(ftn.font)
+            val bottomOffset = if (ftn.offsetMm > 0.0) ftn.offsetMm else cfg.footnoteBottomOffset
+            val bandY = borderFrameY + borderFrameH - borderInsetMm - bottomOffset - lineH
+            bandTexts.addAll(
+                layoutRunningBand(
+                    band = ftn,
+                    pageIndex = page.pageIndex,
+                    totalPages = totalPages,
+                    xMm = borderFrameX,
+                    yMm = bandY,
+                    widthMm = borderFrameW,
+                ),
+            )
+        }
+
+        // 3b. Page Footer (below border)
+        val effectivePageFooter = cfg.pageFooter ?: cfg.footer?.takeIf { it.position != RunningBandPosition.INSIDE_BORDER }
+        effectivePageFooter?.takeIf { it.enabled && it.hasAnyText }?.let { ftr ->
             if (page.pageIndex >= ftr.startPageNumber) {
-                val lineH = fontLineHeightMm(ftr.font)
-                val bandY =
-                    if (ftr.position == RunningBandPosition.INSIDE_BORDER) {
-                        borderFrameY + borderFrameH - borderInsetMm - ftr.offsetMm - lineH
-                    } else {
-                        borderFrameY + borderFrameH + ftr.offsetMm
-                    }
+                val bandY = borderFrameY + borderFrameH + ftr.offsetMm
                 bandTexts.addAll(
                     layoutRunningBand(
                         band = ftr,

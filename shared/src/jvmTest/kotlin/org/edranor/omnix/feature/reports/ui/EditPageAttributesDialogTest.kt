@@ -555,7 +555,7 @@ class EditPageAttributesDialogTest {
 
         composeTestRule.onNodeWithText("Vert. Space (mm)").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Default (6.0 mm)").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Default (6.0 mm)")[0].assertIsDisplayed()
     }
 
     @Test
@@ -669,7 +669,7 @@ class EditPageAttributesDialogTest {
         }
 
         // Open Source Set dropdown (currently showing "None")
-        composeTestRule.onAllNodesWithText("None")[0].performClick()
+        composeTestRule.onNodeWithText("Source Set").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Scoped to c_uk, so setUk is visible and selectable

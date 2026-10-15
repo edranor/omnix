@@ -47,6 +47,17 @@ fun Page_set.toDomainModel(): PageSetModel =
         subtitleFontSize = subtitle_font_size ?: 14.0,
         sectionTitleFont = section_title_font ?: "Times",
         sectionTitleFontSize = section_title_font_size ?: 12.0,
+        footnote = footnote,
+        pageFooter = page_footer,
+        headerAlign = header_align ?: "center",
+        pageFooterAlign = page_footer_align ?: "center",
+        titleTopOffset = title_top_offset ?: 6.0,
+        titleSpacing = title_spacing ?: 3.0,
+        subtitleSpacing = subtitle_spacing ?: 3.0,
+        sectionTitleSpacing = section_title_spacing ?: 3.0,
+        sectionIntroSpacing = section_intro_spacing ?: 6.0,
+        sectionSummarySpacing = section_summary_spacing ?: 6.0,
+        footnoteBottomOffset = footnote_bottom_offset ?: 4.0,
     )
 
 /** Maps a domain [PageSetModel] to a [Page_set] database entity. */
@@ -87,6 +98,17 @@ fun PageSetModel.toEntity(): Page_set =
         subtitle_font_size = subtitleFontSize ?: 14.0,
         section_title_font = sectionTitleFont ?: "Times",
         section_title_font_size = sectionTitleFontSize ?: 12.0,
+        footnote = footnote,
+        page_footer = pageFooter,
+        header_align = headerAlign,
+        page_footer_align = pageFooterAlign,
+        title_top_offset = titleTopOffset,
+        title_spacing = titleSpacing,
+        subtitle_spacing = subtitleSpacing,
+        section_title_spacing = sectionTitleSpacing,
+        section_intro_spacing = sectionIntroSpacing,
+        section_summary_spacing = sectionSummarySpacing,
+        footnote_bottom_offset = footnoteBottomOffset,
     )
 
 /** Maps a [Printable_page] database entity to a domain [PageModel]. */
@@ -114,6 +136,17 @@ fun Printable_page.toDomainModel() =
         header = header_,
         subtitle = subtitle,
         sectionTitle = section_title,
+        sectionIntro = section_intro,
+        sectionSummary = section_summary,
+        footnote = footnote,
+        pageFooter = page_footer,
+        titleTopOffset = title_top_offset,
+        titleSpacing = title_spacing,
+        subtitleSpacing = subtitle_spacing,
+        sectionTitleSpacing = section_title_spacing,
+        sectionIntroSpacing = section_intro_spacing,
+        sectionSummarySpacing = section_summary_spacing,
+        footnoteBottomOffset = footnote_bottom_offset,
     )
 
 /** Maps a domain [PageModel] to a [Printable_page] database entity. */
@@ -141,6 +174,17 @@ fun PageModel.toEntity() =
         header_ = header,
         subtitle = subtitle,
         section_title = sectionTitle,
+        section_intro = sectionIntro,
+        section_summary = sectionSummary,
+        footnote = footnote,
+        page_footer = pageFooter,
+        title_top_offset = titleTopOffset,
+        title_spacing = titleSpacing,
+        subtitle_spacing = subtitleSpacing,
+        section_title_spacing = sectionTitleSpacing,
+        section_intro_spacing = sectionIntroSpacing,
+        section_summary_spacing = sectionSummarySpacing,
+        footnote_bottom_offset = footnoteBottomOffset,
     )
 
 /** Maps a [Page_element] database entity to a domain [PageElementModel]. */

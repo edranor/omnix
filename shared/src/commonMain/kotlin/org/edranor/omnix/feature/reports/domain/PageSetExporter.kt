@@ -128,6 +128,17 @@ class PageSetExporter(
                     header = page.header,
                     subtitle = page.subtitle,
                     sectionTitle = page.sectionTitle,
+                    sectionIntro = page.sectionIntro,
+                    sectionSummary = page.sectionSummary,
+                    footnote = page.footnote,
+                    pageFooter = page.pageFooter,
+                    titleTopOffset = page.titleTopOffset,
+                    titleSpacing = page.titleSpacing,
+                    subtitleSpacing = page.subtitleSpacing,
+                    sectionTitleSpacing = page.sectionTitleSpacing,
+                    sectionIntroSpacing = page.sectionIntroSpacing,
+                    sectionSummarySpacing = page.sectionSummarySpacing,
+                    footnoteBottomOffset = page.footnoteBottomOffset,
                 )
             }
 
@@ -173,6 +184,17 @@ class PageSetExporter(
                 subtitleFontSize = pageSet.subtitleFontSize,
                 sectionTitleFont = pageSet.sectionTitleFont,
                 sectionTitleFontSize = pageSet.sectionTitleFontSize,
+                footnote = pageSet.footnote,
+                pageFooter = pageSet.pageFooter,
+                headerAlign = pageSet.headerAlign,
+                pageFooterAlign = pageSet.pageFooterAlign,
+                titleTopOffset = pageSet.titleTopOffset,
+                titleSpacing = pageSet.titleSpacing,
+                subtitleSpacing = pageSet.subtitleSpacing,
+                sectionTitleSpacing = pageSet.sectionTitleSpacing,
+                sectionIntroSpacing = pageSet.sectionIntroSpacing,
+                sectionSummarySpacing = pageSet.sectionSummarySpacing,
+                footnoteBottomOffset = pageSet.footnoteBottomOffset,
             )
 
         return PageSetExportBundle(

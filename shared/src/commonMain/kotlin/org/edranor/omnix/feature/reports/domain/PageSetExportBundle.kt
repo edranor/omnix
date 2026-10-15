@@ -78,6 +78,17 @@ data class PageSetExportData(
     val subtitleFontSize: Double? = 14.0,
     val sectionTitleFont: String? = "Times",
     val sectionTitleFontSize: Double? = 12.0,
+    val footnote: String? = null,
+    val pageFooter: String? = null,
+    val headerAlign: String = "center",
+    val pageFooterAlign: String = "center",
+    val titleTopOffset: Double = 6.0,
+    val titleSpacing: Double = 3.0,
+    val subtitleSpacing: Double = 3.0,
+    val sectionTitleSpacing: Double = 3.0,
+    val sectionIntroSpacing: Double = 6.0,
+    val sectionSummarySpacing: Double = 6.0,
+    val footnoteBottomOffset: Double = 4.0,
 )
 
 /**
@@ -104,6 +115,17 @@ data class PageExportData(
     val header: String? = null,
     val subtitle: String? = null,
     val sectionTitle: String? = null,
+    val sectionIntro: String? = null,
+    val sectionSummary: String? = null,
+    val footnote: String? = null,
+    val pageFooter: String? = null,
+    val titleTopOffset: Double? = null,
+    val titleSpacing: Double? = null,
+    val subtitleSpacing: Double? = null,
+    val sectionTitleSpacing: Double? = null,
+    val sectionIntroSpacing: Double? = null,
+    val sectionSummarySpacing: Double? = null,
+    val footnoteBottomOffset: Double? = null,
 )
 
 /**

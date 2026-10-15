@@ -90,7 +90,7 @@ class EditPageSetDialogTest {
         composeTestRule.waitForIdle()
 
         // Accordion is collapsed
-        composeTestRule.onNodeWithText("Advanced Settings").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Advanced Settings").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Save").assertIsEnabled()
 
         // Save without opening accordion
@@ -146,7 +146,7 @@ class EditPageSetDialogTest {
         }
 
         // Expand Advanced Settings
-        composeTestRule.onNodeWithText("Advanced Settings").performClick()
+        composeTestRule.onNodeWithText("Advanced Settings").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Change template
@@ -197,14 +197,14 @@ class EditPageSetDialogTest {
         composeTestRule.onNodeWithText("Height (mm)").assertDoesNotExist()
 
         // Switch to Custom
-        composeTestRule.onNodeWithText(PageSizePreset.US_LETTER.displayName).performClick()
+        composeTestRule.onNodeWithText(PageSizePreset.US_LETTER.displayName).performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(PageSizePreset.CUSTOM.displayName).performClick()
         composeTestRule.waitForIdle()
 
         // Dimensions now shown
-        composeTestRule.onNodeWithText("Width (mm)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Height (mm)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Width (mm)").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Height (mm)").performScrollTo().assertIsDisplayed()
 
         composeTestRule.onNodeWithText("Width (mm)").performTextReplacement("230.0")
         composeTestRule.onNodeWithText("Height (mm)").performTextReplacement("320.0")
@@ -253,7 +253,7 @@ class EditPageSetDialogTest {
         }
 
         // Expand accordion
-        composeTestRule.onNodeWithText("Advanced Settings").performClick()
+        composeTestRule.onNodeWithText("Advanced Settings").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Modify template and spacing
@@ -292,7 +292,7 @@ class EditPageSetDialogTest {
         }
 
         // Expand accordion to verify advanced section as well
-        composeTestRule.onNodeWithText("Advanced Settings").performClick()
+        composeTestRule.onNodeWithText("Advanced Settings").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Verify dataset-related labels do not exist anywhere in the dialog
@@ -314,7 +314,7 @@ class EditPageSetDialogTest {
         }
 
         // Expand accordion
-        composeTestRule.onNodeWithText("Advanced Settings").performClick()
+        composeTestRule.onNodeWithText("Advanced Settings").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Select "Clear" from Mount Color dropdown
@@ -344,7 +344,7 @@ class EditPageSetDialogTest {
         }
 
         // Change preset from US Letter to Davo
-        composeTestRule.onNodeWithText(PageSizePreset.US_LETTER.displayName).performClick()
+        composeTestRule.onNodeWithText(PageSizePreset.US_LETTER.displayName).performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(PageSizePreset.DAVO.displayName).performClick()
         composeTestRule.waitForIdle()

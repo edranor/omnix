@@ -167,6 +167,17 @@ data class ResolvedPageLayout(
     val pageTitle: AlbumHeaderInfo? = null,
     val pageSubtitle: AlbumHeaderInfo? = null,
     val pageSectionTitle: AlbumHeaderInfo? = null,
+    val pageSectionIntro: String? = null,
+    val pageSectionSummary: String? = null,
+    val pageFootnote: AlbumHeaderInfo? = null,
+    val pageFooter: AlbumHeaderInfo? = null,
+    val titleTopOffset: Double = 6.0,
+    val titleSpacing: Double = 5.0,
+    val subtitleSpacing: Double = 3.0,
+    val sectionTitleSpacing: Double = 3.0,
+    val sectionIntroSpacing: Double = 3.0,
+    val sectionSummarySpacing: Double = 3.0,
+    val footnoteBottomOffset: Double = 2.0,
     val footerFontFamily: String = "Helvetica",
     val footerFontSizePt: Double = 8.0,
     val hasBorder: Boolean = false,
@@ -614,6 +625,7 @@ internal fun resolvePreviewLetterSpacing(
 /**
  * Resolves the effective page dimensions, margins, and headers combining page overrides, template markup, and pageSet.
  */
+@Suppress("CyclomaticComplexMethod")
 internal fun resolvePageLayout(
     pageSet: PageSetModel?,
     page: PageModel?,
@@ -646,10 +658,20 @@ internal fun resolvePageLayout(
     val hSpace = page?.colSpacing ?: templateSpacing?.first ?: pageSet?.horizontalSpacing ?: 5.0
     val vSpace = page?.rowSpacing ?: templateSpacing?.second ?: pageSet?.verticalSpacing ?: 5.0
 
+    val titleTopOffset = page?.titleTopOffset ?: pageSet?.titleTopOffset ?: 6.0
+    val titleSpacing = page?.titleSpacing ?: pageSet?.titleSpacing ?: 5.0
+    val subtitleSpacing = page?.subtitleSpacing ?: pageSet?.subtitleSpacing ?: 3.0
+    val sectionTitleSpacing = page?.sectionTitleSpacing ?: pageSet?.sectionTitleSpacing ?: 3.0
+    val sectionIntroSpacing = page?.sectionIntroSpacing ?: pageSet?.sectionIntroSpacing ?: 3.0
+    val sectionSummarySpacing = page?.sectionSummarySpacing ?: pageSet?.sectionSummarySpacing ?: 3.0
+    val footnoteBottomOffset = page?.footnoteBottomOffset ?: pageSet?.footnoteBottomOffset ?: 2.0
+
     val effectiveHeader = resolveEffectiveHeader(pageSet, page, albumHeader)
-    val effectiveTitle = resolveEffectiveTitle(pageSet, page, templateContent)
-    val effectiveSubtitle = resolveEffectiveSubtitle(pageSet, page)
-    val effectiveSectionTitle = resolveEffectiveSectionTitle(pageSet, page)
+    val effectiveTitle = resolveEffectiveTitle(pageSet, page, templateContent, titleTopOffset, titleSpacing)
+    val effectiveSubtitle = resolveEffectiveSubtitle(pageSet, page, subtitleSpacing)
+    val effectiveSectionTitle = resolveEffectiveSectionTitle(pageSet, page, sectionTitleSpacing)
+    val effectiveFootnote = resolveEffectiveFootnote(pageSet, page, footnoteBottomOffset)
+    val effectivePageFooter = resolveEffectivePageFooter(pageSet, page)
 
     return ResolvedPageLayout(
         pageWidthMm = width,
@@ -664,7 +686,18 @@ internal fun resolvePageLayout(
         pageTitle = effectiveTitle,
         pageSubtitle = effectiveSubtitle,
         pageSectionTitle = effectiveSectionTitle,
-        footerFontFamily = footerFont?.first ?: "Helvetica",
+        pageSectionIntro = page?.sectionIntro?.takeIf { it.isNotBlank() },
+        pageSectionSummary = page?.sectionSummary?.takeIf { it.isNotBlank() },
+        pageFootnote = effectiveFootnote,
+        pageFooter = effectivePageFooter,
+        titleTopOffset = titleTopOffset,
+        titleSpacing = titleSpacing,
+        subtitleSpacing = subtitleSpacing,
+        sectionTitleSpacing = sectionTitleSpacing,
+        sectionIntroSpacing = sectionIntroSpacing,
+        sectionSummarySpacing = sectionSummarySpacing,
+        footnoteBottomOffset = footnoteBottomOffset,
+        footerFontFamily = footerFont?.first ?: pageSet?.pageFont ?: "Helvetica",
         footerFontSizePt = footerFont?.second ?: 8.0,
         hasBorder = hasBorder,
     )
@@ -676,13 +709,14 @@ private fun resolveEffectiveHeader(
     albumHeader: AlbumHeaderInfo?,
 ): AlbumHeaderInfo? {
     val pageHeader = page?.header
+    val headerAlign = pageSet?.headerAlign ?: "C"
     if (pageHeader != null) {
         if (pageHeader.isBlank()) return null
         return AlbumHeaderInfo(
             text = pageHeader,
             fontFamily = pageSet?.headerFont ?: "Times",
             fontSizePt = pageSet?.headerFontSize ?: 10.0,
-            alignment = "C",
+            alignment = headerAlign,
             padMm = 8.0,
         )
     }
@@ -692,7 +726,7 @@ private fun resolveEffectiveHeader(
                 text = it,
                 fontFamily = pageSet.headerFont ?: "Times",
                 fontSizePt = pageSet.headerFontSize ?: 10.0,
-                alignment = "C",
+                alignment = headerAlign,
                 padMm = 8.0,
             )
         }
@@ -702,6 +736,8 @@ private fun resolveEffectiveTitle(
     pageSet: PageSetModel?,
     page: PageModel?,
     templateContent: String?,
+    titleTopOffset: Double,
+    titleSpacing: Double,
 ): AlbumHeaderInfo? {
     val pageTitle = page?.title
     if (pageTitle != null) {
@@ -711,8 +747,8 @@ private fun resolveEffectiveTitle(
             fontFamily = page.titleFontFamily ?: pageSet?.titleFont ?: "Times",
             fontSizePt = page.titleFontSize ?: pageSet?.titleFontSize ?: 20.0,
             alignment = "C",
-            padMm = 5.0,
-            topPadMm = 6.0,
+            padMm = titleSpacing,
+            topPadMm = titleTopOffset,
         )
     }
     return parseAlbumTitle(templateContent)
@@ -722,8 +758,8 @@ private fun resolveEffectiveTitle(
                 fontFamily = pageSet.titleFont ?: "Times",
                 fontSizePt = pageSet.titleFontSize ?: 20.0,
                 alignment = "C",
-                padMm = 5.0,
-                topPadMm = 6.0,
+                padMm = titleSpacing,
+                topPadMm = titleTopOffset,
             )
         }
 }
@@ -731,6 +767,7 @@ private fun resolveEffectiveTitle(
 private fun resolveEffectiveSubtitle(
     pageSet: PageSetModel?,
     page: PageModel?,
+    subtitleSpacing: Double,
 ): AlbumHeaderInfo? {
     val effectiveText =
         if (page?.subtitle != null) {
@@ -744,13 +781,14 @@ private fun resolveEffectiveSubtitle(
         fontFamily = pageSet?.subtitleFont ?: "Times",
         fontSizePt = pageSet?.subtitleFontSize ?: 14.0,
         alignment = "C",
-        padMm = 3.0,
+        padMm = subtitleSpacing,
     )
 }
 
 private fun resolveEffectiveSectionTitle(
     pageSet: PageSetModel?,
     page: PageModel?,
+    sectionTitleSpacing: Double,
 ): AlbumHeaderInfo? {
     val effectiveText = page?.sectionTitle?.takeIf { it.isNotBlank() } ?: return null
 
@@ -759,7 +797,49 @@ private fun resolveEffectiveSectionTitle(
         fontFamily = pageSet?.sectionTitleFont ?: "Times",
         fontSizePt = pageSet?.sectionTitleFontSize ?: 12.0,
         alignment = "C",
-        padMm = 3.0,
+        padMm = sectionTitleSpacing,
+    )
+}
+
+private fun resolveEffectiveFootnote(
+    pageSet: PageSetModel?,
+    page: PageModel?,
+    footnoteBottomOffset: Double,
+): AlbumHeaderInfo? {
+    val effectiveText =
+        if (page?.footnote != null) {
+            page.footnote.takeIf { it.isNotBlank() }
+        } else {
+            pageSet?.footnote?.takeIf { it.isNotBlank() }
+        } ?: return null
+
+    return AlbumHeaderInfo(
+        text = effectiveText,
+        fontFamily = pageSet?.pageFont ?: "Helvetica",
+        fontSizePt = 8.0,
+        alignment = "C",
+        padMm = footnoteBottomOffset,
+    )
+}
+
+private fun resolveEffectivePageFooter(
+    pageSet: PageSetModel?,
+    page: PageModel?,
+): AlbumHeaderInfo? {
+    val effectiveText =
+        if (page?.pageFooter != null) {
+            page.pageFooter.takeIf { it.isNotBlank() }
+        } else {
+            pageSet?.pageFooter?.takeIf { it.isNotBlank() }
+        } ?: return null
+
+    val footerAlign = pageSet?.pageFooterAlign ?: "C"
+    return AlbumHeaderInfo(
+        text = effectiveText,
+        fontFamily = pageSet?.pageFont ?: "Helvetica",
+        fontSizePt = 8.0,
+        alignment = footerAlign,
+        padMm = 2.0,
     )
 }
 
@@ -974,6 +1054,42 @@ fun PageVisualPreview(
                         )
                     }
 
+                    // Render running page footer outside border below bottom margin
+                    if (layout.pageFooter != null && layout.pageFooter.text.isNotBlank()) {
+                        val pf = layout.pageFooter
+                        val footerFontMm = pf.fontSizePt * 0.3528
+                        val footerFactor = if (pf.fontSizePt >= 16.0) 0.90 else 0.85
+                        val footerHeightMm = footerFontMm * footerFactor
+                        val footerY = (topMargin + usableHeight + pf.padMm).coerceAtMost(pageHeightMm - footerHeightMm - 1.0)
+                        Box(
+                            modifier =
+                                Modifier
+                                    .offset(x = (leftMargin * scale).dp, y = (footerY * scale).dp)
+                                    .width((usableWidth * scale).dp)
+                                    .heightIn(min = (footerHeightMm * scale).dp),
+                        ) {
+                            val textAlign =
+                                when (pf.alignment.uppercase()) {
+                                    "L" -> TextAlign.Start
+                                    "R" -> TextAlign.End
+                                    else -> TextAlign.Center
+                                }
+                            Text(
+                                text = pf.text,
+                                fontSize = (footerFontMm * scale).sp,
+                                lineHeight = (footerHeightMm * scale).sp,
+                                letterSpacing = 0.sp,
+                                fontFamily = bundledFonts.resolve(pf.fontFamily),
+                                fontWeight = resolvePreviewFontWeight(pf.fontFamily),
+                                fontStyle = resolvePreviewFontStyle(pf.fontFamily),
+                                textAlign = textAlign,
+                                softWrap = false,
+                                maxLines = 1,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+
                     // Content container within margins
                     Box(
                         modifier =
@@ -1118,6 +1234,55 @@ fun PageVisualPreview(
                                 ?: pageSet.pageFont?.takeIf { it.isNotBlank() }
                                 ?: "Helvetica"
                         val defaultPageFontSize = page?.fontSize ?: pageSet.pageFontSize ?: 10.0
+
+                        // Render section intro paragraph inside border below section title
+                        if (layout.pageSectionIntro != null && layout.pageSectionIntro.isNotBlank()) {
+                            val introText = layout.pageSectionIntro
+                            val introFontMm = defaultPageFontSize * 0.3528
+                            val introLineHeightSp = (introFontMm * scale * 1.05).sp
+                            val borderInset = if (layout.hasBorder) 1.6 else 0.0
+                            val textLeftMm = hSpacing + borderInset
+                            val introWidthMm = (usableWidth - (2 * (hSpacing + borderInset))).coerceAtLeast(10.0)
+                            val astFont =
+                                org.edranor.omnix.feature.reports.domain.dsl.DslFontValue
+                                    .fromFamilyAndSize(defaultPageFontFamily, defaultPageFontSize)
+                                    .resolveAgainst(
+                                        org.edranor.omnix.feature.reports.domain.dsl.AstFontSpec(
+                                            family = defaultPageFontFamily,
+                                            sizePt = defaultPageFontSize,
+                                        ),
+                                    )
+                            val wrappedIntroLines =
+                                org.edranor.omnix.feature.reports.domain.dsl.OmnixPageLayoutCalculator
+                                    .wrapTextToLines(introText, introWidthMm, astFont)
+                            val introLinesCount = wrappedIntroLines.size.coerceAtLeast(1)
+                            val introHeightMm = introLinesCount * (introFontMm * 1.05)
+                            val introY = currentY
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .offset(x = (textLeftMm * scale).dp, y = (introY * scale).dp)
+                                        .width((introWidthMm * scale).dp)
+                                        .heightIn(min = (introHeightMm * scale).dp),
+                            ) {
+                                Text(
+                                    text = introText,
+                                    fontSize = (introFontMm * scale).sp,
+                                    lineHeight = introLineHeightSp,
+                                    letterSpacing =
+                                        resolvePreviewLetterSpacing(
+                                            bundledFonts.resolve(defaultPageFontFamily),
+                                            isParagraph = true,
+                                        ),
+                                    fontFamily = bundledFonts.resolve(defaultPageFontFamily),
+                                    fontWeight = FontWeight.Normal,
+                                    textAlign = TextAlign.Justify,
+                                    softWrap = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            currentY += introHeightMm + layout.sectionIntroSpacing
+                        }
 
                         // Group elements into rows separated by LINE_BREAK or TEXT
                         val rows = mutableListOf<VisualPreviewRow>()
@@ -2687,6 +2852,56 @@ fun PageVisualPreview(
                             }
                         }
 
+                        // Render section summary paragraph inside border below items
+                        if (layout.pageSectionSummary != null && layout.pageSectionSummary.isNotBlank()) {
+                            currentY += layout.sectionSummarySpacing
+                            val summaryText = layout.pageSectionSummary
+                            val summaryFontMm = defaultPageFontSize * 0.3528
+                            val summaryLineHeightSp = (summaryFontMm * scale * 1.05).sp
+                            val borderInset = if (layout.hasBorder) 1.6 else 0.0
+                            val textLeftMm = hSpacing + borderInset
+                            val summaryWidthMm = (usableWidth - (2 * (hSpacing + borderInset))).coerceAtLeast(10.0)
+                            val astFont =
+                                org.edranor.omnix.feature.reports.domain.dsl.DslFontValue
+                                    .fromFamilyAndSize(defaultPageFontFamily, defaultPageFontSize)
+                                    .resolveAgainst(
+                                        org.edranor.omnix.feature.reports.domain.dsl.AstFontSpec(
+                                            family = defaultPageFontFamily,
+                                            sizePt = defaultPageFontSize,
+                                        ),
+                                    )
+                            val wrappedSummaryLines =
+                                org.edranor.omnix.feature.reports.domain.dsl.OmnixPageLayoutCalculator
+                                    .wrapTextToLines(summaryText, summaryWidthMm, astFont)
+                            val summaryLinesCount = wrappedSummaryLines.size.coerceAtLeast(1)
+                            val summaryHeightMm = summaryLinesCount * (summaryFontMm * 1.05)
+                            val summaryY = currentY
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .offset(x = (textLeftMm * scale).dp, y = (summaryY * scale).dp)
+                                        .width((summaryWidthMm * scale).dp)
+                                        .heightIn(min = (summaryHeightMm * scale).dp),
+                            ) {
+                                Text(
+                                    text = summaryText,
+                                    fontSize = (summaryFontMm * scale).sp,
+                                    lineHeight = summaryLineHeightSp,
+                                    letterSpacing =
+                                        resolvePreviewLetterSpacing(
+                                            bundledFonts.resolve(defaultPageFontFamily),
+                                            isParagraph = true,
+                                        ),
+                                    fontFamily = bundledFonts.resolve(defaultPageFontFamily),
+                                    fontWeight = FontWeight.Normal,
+                                    textAlign = TextAlign.Justify,
+                                    softWrap = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            currentY += summaryHeightMm
+                        }
+
                         if (allRowLayoutInfos.isNotEmpty()) {
                             allRowLayoutInfos.forEach { r ->
                                 pageRowCentersY.add(r.yMm + (r.heightMm / 2.0))
@@ -2775,6 +2990,35 @@ fun PageVisualPreview(
                                         )
                                         .testTag("preview_new_row_indicator"),
                             )
+                        }
+
+                        // Render footnote anchored inside bottom border
+                        if (layout.pageFootnote != null && layout.pageFootnote.text.isNotBlank()) {
+                            val fn = layout.pageFootnote
+                            val fnFontMm = fn.fontSizePt * 0.3528
+                            val fnHeightMm = fnFontMm * 0.85
+                            val fnY = (usableHeight - fnHeightMm - layout.footnoteBottomOffset).coerceAtLeast(0.0)
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .offset(x = 0.dp, y = (fnY * scale).dp)
+                                        .width((usableWidth * scale).dp)
+                                        .heightIn(min = (fnHeightMm * scale).dp),
+                            ) {
+                                Text(
+                                    text = fn.text,
+                                    fontSize = (fnFontMm * scale).sp,
+                                    lineHeight = (fnHeightMm * scale).sp,
+                                    letterSpacing = 0.sp,
+                                    fontFamily = bundledFonts.resolve(fn.fontFamily),
+                                    fontWeight = resolvePreviewFontWeight(fn.fontFamily),
+                                    fontStyle = resolvePreviewFontStyle(fn.fontFamily),
+                                    textAlign = TextAlign.Center,
+                                    softWrap = false,
+                                    maxLines = 1,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }

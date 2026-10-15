@@ -670,4 +670,99 @@ class PageSetRepositoryTest {
             assertEquals(30.0, reloaded.width)
             assertEquals(30.0, reloaded.height)
         }
+
+    @Test
+    fun testPageSetAndPageContentFlowAndSpacingPersistence() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "pset_content_flow",
+                    name = "Philatelic Album",
+                    header = "Great Britain",
+                    headerAlign = "L",
+                    title = "Definitive Issues",
+                    subtitle = "King George VI",
+                    footnote = "Album-wide footnote",
+                    pageFooter = "Page 1 of 10",
+                    pageFooterAlign = "R",
+                    titleTopOffset = 8.0,
+                    titleSpacing = 4.0,
+                    subtitleSpacing = 4.5,
+                    sectionTitleSpacing = 3.5,
+                    sectionIntroSpacing = 7.0,
+                    sectionSummarySpacing = 7.5,
+                    footnoteBottomOffset = 5.0,
+                )
+            repository.insertPageSet(pageSet)
+
+            val fetchedPageSet = repository.getPageSetById("pset_content_flow")
+            assertNotNull(fetchedPageSet)
+            assertEquals("Great Britain", fetchedPageSet.header)
+            assertEquals("L", fetchedPageSet.headerAlign)
+            assertEquals("Album-wide footnote", fetchedPageSet.footnote)
+            assertEquals("Page 1 of 10", fetchedPageSet.pageFooter)
+            assertEquals("R", fetchedPageSet.pageFooterAlign)
+            assertEquals(8.0, fetchedPageSet.titleTopOffset)
+            assertEquals(4.0, fetchedPageSet.titleSpacing)
+            assertEquals(4.5, fetchedPageSet.subtitleSpacing)
+            assertEquals(3.5, fetchedPageSet.sectionTitleSpacing)
+            assertEquals(7.0, fetchedPageSet.sectionIntroSpacing)
+            assertEquals(7.5, fetchedPageSet.sectionSummarySpacing)
+            assertEquals(5.0, fetchedPageSet.footnoteBottomOffset)
+
+            val page =
+                PageModel(
+                    id = "page_content_flow",
+                    pageSetId = "pset_content_flow",
+                    sequence = 1L,
+                    name = "1937 Issue",
+                    sectionTitle = "Dark Colours",
+                    sectionIntro = "Following the accession...",
+                    sectionSummary = "Printed in photogravure...",
+                    footnote = "Continued on page 2",
+                    pageFooter = "Custom footer",
+                    titleTopOffset = 9.0,
+                    titleSpacing = 4.2,
+                    subtitleSpacing = 4.8,
+                    sectionTitleSpacing = 3.8,
+                    sectionIntroSpacing = 8.0,
+                    sectionSummarySpacing = 8.5,
+                    footnoteBottomOffset = 6.0,
+                )
+            repository.insertPage(page)
+
+            val fetchedPages = repository.getPagesForPageSet("pset_content_flow")
+            assertEquals(1, fetchedPages.size)
+            val p = fetchedPages.first()
+            assertEquals("Dark Colours", p.sectionTitle)
+            assertEquals("Following the accession...", p.sectionIntro)
+            assertEquals("Printed in photogravure...", p.sectionSummary)
+            assertEquals("Continued on page 2", p.footnote)
+            assertEquals("Custom footer", p.pageFooter)
+            assertEquals(9.0, p.titleTopOffset)
+            assertEquals(4.2, p.titleSpacing)
+            assertEquals(4.8, p.subtitleSpacing)
+            assertEquals(3.8, p.sectionTitleSpacing)
+            assertEquals(8.0, p.sectionIntroSpacing)
+            assertEquals(8.5, p.sectionSummarySpacing)
+            assertEquals(6.0, p.footnoteBottomOffset)
+
+            // Update page overrides
+            val updatedPage =
+                p.copy(
+                    sectionIntro = "Updated intro narrative",
+                    sectionSummary = "Updated technical summary",
+                    footnote = "Updated footnote",
+                    titleTopOffset = 10.0,
+                    footnoteBottomOffset = 7.0,
+                )
+            repository.updatePage(updatedPage)
+
+            val reloadedPage = repository.getPagesForPageSet("pset_content_flow").first()
+            assertEquals("Updated intro narrative", reloadedPage.sectionIntro)
+            assertEquals("Updated technical summary", reloadedPage.sectionSummary)
+            assertEquals("Updated footnote", reloadedPage.footnote)
+            assertEquals(10.0, reloadedPage.titleTopOffset)
+            assertEquals(7.0, reloadedPage.footnoteBottomOffset)
+        }
 }

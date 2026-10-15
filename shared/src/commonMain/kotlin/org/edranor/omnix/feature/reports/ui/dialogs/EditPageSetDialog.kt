@@ -109,8 +109,21 @@ fun EditPageSetDialog(
     var sectionTitleFont by remember { mutableStateOf(pageSet.sectionTitleFont ?: "Times") }
     var sectionTitleFontSize by remember { mutableStateOf((pageSet.sectionTitleFontSize ?: 12.0).toString()) }
     var header by remember { mutableStateOf(pageSet.header ?: "") }
+    var headerAlign by remember { mutableStateOf(pageSet.headerAlign) }
     var headerFont by remember { mutableStateOf(pageSet.headerFont ?: "Times") }
     var headerFontSize by remember { mutableStateOf((pageSet.headerFontSize ?: 10.0).toString()) }
+    var footnote by remember { mutableStateOf(pageSet.footnote ?: "") }
+    var pageFooter by remember { mutableStateOf(pageSet.pageFooter ?: "") }
+    var pageFooterAlign by remember { mutableStateOf(pageSet.pageFooterAlign) }
+
+    var titleTopOffset by remember { mutableStateOf(pageSet.titleTopOffset.toString()) }
+    var titleSpacing by remember { mutableStateOf(pageSet.titleSpacing.toString()) }
+    var subtitleSpacing by remember { mutableStateOf(pageSet.subtitleSpacing.toString()) }
+    var sectionTitleSpacing by remember { mutableStateOf(pageSet.sectionTitleSpacing.toString()) }
+    var sectionIntroSpacing by remember { mutableStateOf(pageSet.sectionIntroSpacing.toString()) }
+    var sectionSummarySpacing by remember { mutableStateOf(pageSet.sectionSummarySpacing.toString()) }
+    var footnoteBottomOffset by remember { mutableStateOf(pageSet.footnoteBottomOffset.toString()) }
+
     var pageFont by remember { mutableStateOf(pageSet.pageFont ?: "Helvetica") }
     var pageFontSize by remember { mutableStateOf((pageSet.pageFontSize ?: 10.0).toString()) }
     var itemFont by remember { mutableStateOf(pageSet.itemFont ?: "Helvetica") }
@@ -130,6 +143,8 @@ fun EditPageSetDialog(
 
     var presetDropdownExpanded by remember { mutableStateOf(false) }
     var templateDropdownExpanded by remember { mutableStateOf(false) }
+    var headerAlignDropdownExpanded by remember { mutableStateOf(false) }
+    var pageFooterAlignDropdownExpanded by remember { mutableStateOf(false) }
     var advancedExpanded by remember { mutableStateOf(false) }
 
     val focusRequester = remember { FocusRequester() }
@@ -174,8 +189,19 @@ fun EditPageSetDialog(
             sectionTitleFont = if (pageSet.sectionTitleFont == null && (sectionTitleFont == "Times" || sectionTitleFont == "Times Regular")) null else sectionTitleFont,
             sectionTitleFontSize = secSize,
             header = hText,
+            headerAlign = headerAlign.ifBlank { pageSet.headerAlign },
             headerFont = if (pageSet.headerFont == null && (headerFont == "Times" || headerFont == "Times Regular")) null else headerFont,
             headerFontSize = hSize,
+            footnote = footnote.ifBlank { null },
+            pageFooter = pageFooter.ifBlank { null },
+            pageFooterAlign = pageFooterAlign.ifBlank { pageSet.pageFooterAlign },
+            titleTopOffset = titleTopOffset.toDoubleOrNull() ?: pageSet.titleTopOffset,
+            titleSpacing = titleSpacing.toDoubleOrNull() ?: pageSet.titleSpacing,
+            subtitleSpacing = subtitleSpacing.toDoubleOrNull() ?: pageSet.subtitleSpacing,
+            sectionTitleSpacing = sectionTitleSpacing.toDoubleOrNull() ?: pageSet.sectionTitleSpacing,
+            sectionIntroSpacing = sectionIntroSpacing.toDoubleOrNull() ?: pageSet.sectionIntroSpacing,
+            sectionSummarySpacing = sectionSummarySpacing.toDoubleOrNull() ?: pageSet.sectionSummarySpacing,
+            footnoteBottomOffset = footnoteBottomOffset.toDoubleOrNull() ?: pageSet.footnoteBottomOffset,
             pageFont = if (pageSet.pageFont == null && (pageFont == "Helvetica" || pageFont == "Helvetica Regular")) null else pageFont,
             pageFontSize = pSize,
             itemFont = if (pageSet.itemFont == null && (itemFont == "Helvetica" || itemFont == "Helvetica Regular")) null else itemFont,
@@ -441,13 +467,43 @@ fun EditPageSetDialog(
                         }
                     }
 
-                    DesktopFormField(
-                        label = "Header Text (Optional)",
-                        value = header,
-                        onValueChange = { header = it },
-                        placeholder = "e.g. v1 2026-10-14",
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                    )
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        DesktopFormField(
+                            label = "Header Text (Optional)",
+                            value = header,
+                            onValueChange = { header = it },
+                            placeholder = "e.g. v1 2026-10-14",
+                            modifier = Modifier.weight(2f),
+                        )
+
+                        val activeHeaderAlignLabel =
+                            when (headerAlign.uppercase()) {
+                                "L" -> "Left"
+                                "R" -> "Right"
+                                else -> "Center"
+                            }
+                        DesktopDropdownField(
+                            label = "Alignment",
+                            value = activeHeaderAlignLabel,
+                            expanded = headerAlignDropdownExpanded,
+                            onExpandedChange = { headerAlignDropdownExpanded = it },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            listOf("Left" to "L", "Center" to "C", "Right" to "R").forEach { (label, code) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        headerAlign = code
+                                        headerAlignDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
 
                     DesktopFormField(
                         label = "Page Title (Optional)",
@@ -464,6 +520,52 @@ fun EditPageSetDialog(
                         placeholder = "e.g. King George VI 1936-52",
                         modifier = Modifier.fillMaxWidth(),
                     )
+
+                    DesktopFormField(
+                        label = "Footnote (Optional)",
+                        value = footnote,
+                        onValueChange = { footnote = it },
+                        placeholder = "Footnote text inside bottom border",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        DesktopFormField(
+                            label = "Page Footer (Optional)",
+                            value = pageFooter,
+                            onValueChange = { pageFooter = it },
+                            placeholder = "Running footer below bottom border",
+                            modifier = Modifier.weight(2f),
+                        )
+
+                        val activeFooterAlignLabel =
+                            when (pageFooterAlign.uppercase()) {
+                                "L" -> "Left"
+                                "R" -> "Right"
+                                else -> "Center"
+                            }
+                        DesktopDropdownField(
+                            label = "Alignment",
+                            value = activeFooterAlignLabel,
+                            expanded = pageFooterAlignDropdownExpanded,
+                            onExpandedChange = { pageFooterAlignDropdownExpanded = it },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            listOf("Left" to "L", "Center" to "C", "Right" to "R").forEach { (label, code) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        pageFooterAlign = code
+                                        pageFooterAlignDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
 
                     DesktopDropdownField(
                         label = "Page Size Preset",
@@ -649,6 +751,97 @@ fun EditPageSetDialog(
                                 placeholder = "8.0",
                                 suffix = "pt",
                                 modifier = Modifier.width(140.dp),
+                            )
+                        }
+
+                        Text(
+                            text = "Vertical Content Spacing (mm)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            DesktopFormField(
+                                label = "Title Top Gap",
+                                value = titleTopOffset,
+                                onValueChange = { titleTopOffset = it },
+                                placeholder = "6.0",
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                            DesktopFormField(
+                                label = "Title Spacing",
+                                value = titleSpacing,
+                                onValueChange = { titleSpacing = it },
+                                placeholder = "5.0",
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            DesktopFormField(
+                                label = "Subtitle Spacing",
+                                value = subtitleSpacing,
+                                onValueChange = { subtitleSpacing = it },
+                                placeholder = "3.0",
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                            DesktopFormField(
+                                label = "Section Title Spacing",
+                                value = sectionTitleSpacing,
+                                onValueChange = { sectionTitleSpacing = it },
+                                placeholder = "3.0",
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            DesktopFormField(
+                                label = "Section Intro Spacing",
+                                value = sectionIntroSpacing,
+                                onValueChange = { sectionIntroSpacing = it },
+                                placeholder = "3.0",
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                            DesktopFormField(
+                                label = "Section Summary Spacing",
+                                value = sectionSummarySpacing,
+                                onValueChange = { sectionSummarySpacing = it },
+                                placeholder = "3.0",
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            DesktopFormField(
+                                label = "Footnote Bottom Gap",
+                                value = footnoteBottomOffset,
+                                onValueChange = { footnoteBottomOffset = it },
+                                placeholder = "2.0",
+                                suffix = "mm",
+                                modifier = Modifier.weight(1f),
                             )
                         }
 

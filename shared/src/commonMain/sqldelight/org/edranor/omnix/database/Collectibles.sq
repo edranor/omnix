@@ -372,6 +372,17 @@ CREATE TABLE page_set (
     subtitle_font_size REAL DEFAULT 14.0,
     section_title_font TEXT DEFAULT 'Times',
     section_title_font_size REAL DEFAULT 12.0,
+    footnote TEXT,
+    page_footer TEXT,
+    header_align TEXT DEFAULT 'center',
+    page_footer_align TEXT DEFAULT 'center',
+    title_top_offset REAL DEFAULT 6.0,
+    title_spacing REAL DEFAULT 3.0,
+    subtitle_spacing REAL DEFAULT 3.0,
+    section_title_spacing REAL DEFAULT 3.0,
+    section_intro_spacing REAL DEFAULT 6.0,
+    section_summary_spacing REAL DEFAULT 6.0,
+    footnote_bottom_offset REAL DEFAULT 4.0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -397,6 +408,17 @@ CREATE TABLE printable_page (
     header TEXT,
     subtitle TEXT,
     section_title TEXT,
+    section_intro TEXT,
+    section_summary TEXT,
+    footnote TEXT,
+    page_footer TEXT,
+    title_top_offset REAL CHECK (title_top_offset IS NULL OR title_top_offset >= 0),
+    title_spacing REAL CHECK (title_spacing IS NULL OR title_spacing >= 0),
+    subtitle_spacing REAL CHECK (subtitle_spacing IS NULL OR subtitle_spacing >= 0),
+    section_title_spacing REAL CHECK (section_title_spacing IS NULL OR section_title_spacing >= 0),
+    section_intro_spacing REAL CHECK (section_intro_spacing IS NULL OR section_intro_spacing >= 0),
+    section_summary_spacing REAL CHECK (section_summary_spacing IS NULL OR section_summary_spacing >= 0),
+    footnote_bottom_offset REAL CHECK (footnote_bottom_offset IS NULL OR footnote_bottom_offset >= 0),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (page_set_id, sequence)
 );

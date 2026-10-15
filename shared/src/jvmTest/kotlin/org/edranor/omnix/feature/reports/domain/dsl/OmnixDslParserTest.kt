@@ -929,4 +929,101 @@ class OmnixDslParserTest {
         assertEquals("resolved_img.png", imgBox.path)
         assertEquals("Plate flaw", imgBox.footerCenterText)
     }
+
+    @Test
+    fun `parses footnote and page_footer directives and vertical spacing properties`() {
+        val script =
+            """
+            album title="Test Album"
+            default_footnote "Album footnote", font=font("Helvetica", 8.0), align="center", offset=3.5
+            default_page_footer "Page footer", font=font("Times", 9.0), align="right", offset=2.5
+
+            page title_top_offset=7.0, title_spacing=3.2, subtitle_spacing=3.8, section_title_spacing=4.0, section_intro_spacing=6.5, section_summary_spacing=7.0, footnote_bottom_offset=4.5
+                footnote "Page footnote override", align="left"
+                page_footer "Custom running footer", align="center"
+            """.trimIndent()
+
+        val ast = builder.parseScript(script)
+        assertNotNull(ast.defaultPageConfig.footnote)
+        assertEquals("Album footnote", ast.defaultPageConfig.footnote.centerText)
+        assertEquals(3.5, ast.defaultPageConfig.footnote.offsetMm)
+
+        assertNotNull(ast.defaultPageConfig.pageFooter)
+        assertEquals("Page footer", ast.defaultPageConfig.pageFooter.rightText)
+        assertEquals(2.5, ast.defaultPageConfig.pageFooter.offsetMm)
+
+        assertEquals(1, ast.pages.size)
+        val p = ast.pages[0]
+        assertEquals(7.0, p.config.titleTopOffset)
+        assertEquals(3.2, p.config.titleSpacing)
+        assertEquals(3.8, p.config.subtitleSpacing)
+        assertEquals(4.0, p.config.sectionTitleSpacing)
+        assertEquals(6.5, p.config.sectionIntroSpacing)
+        assertEquals(7.0, p.config.sectionSummarySpacing)
+        assertEquals(4.5, p.config.footnoteBottomOffset)
+
+        assertNotNull(p.config.footnote)
+        assertEquals("Page footnote override", p.config.footnote.leftText)
+
+        assertNotNull(p.config.pageFooter)
+        assertEquals("Custom running footer", p.config.pageFooter.centerText)
+    }
+
+    @Test
+    fun `buildFromPageSet emits sectionIntro and sectionSummary paragraphs in default template`() {
+        val pageSet =
+            PageSetModel(
+                id = "ps_flow",
+                name = "KGVI Album",
+                title = "Great Britain",
+                subtitle = "King George VI",
+                footnote = "Album Footnote",
+                pageFooter = "Running Album Footer",
+                titleTopOffset = 8.0,
+                footnoteBottomOffset = 4.0,
+            )
+        val page =
+            PageModel(
+                id = "p_flow",
+                pageSetId = "ps_flow",
+                sequence = 1L,
+                name = "1937 Definitives",
+                sectionTitle = "1937 Issue",
+                sectionIntro = "Following the accession of King George VI...",
+                sectionSummary = "Printed in photogravure by Harrison and Sons...",
+                footnote = "Continued: 1938 High Values",
+            )
+
+        val template = BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+        val ast =
+            builder.buildFromPageSet(
+                pageSet = pageSet,
+                pages = listOf(page to emptyList()),
+                referenceItems = emptyMap(),
+                templateContent = template,
+            )
+
+        assertEquals(1, ast.pages.size)
+        val astPage = ast.pages[0]
+
+        // Inside-border title & subtitle should be populated from pageSet/page
+        assertEquals("Great Britain", astPage.config.insideBorderHeader?.centerText)
+        assertEquals("King George VI", astPage.config.insideBorderSubtitle?.centerText)
+        assertEquals("1937 Issue", astPage.config.insideBorderSectionTitle?.centerText)
+
+        // Footnote & page footer
+        assertEquals("Continued: 1938 High Values", astPage.config.footnote?.centerText)
+        assertEquals("Running Album Footer", astPage.config.pageFooter?.centerText)
+
+        // Section intro & summary should be emitted as TextBlocks (paragraphs)
+        val textBlocks = astPage.nodes.filterIsInstance<AstPageNode.TextBlock>()
+        val introBlock = textBlocks.find { it.text.contains("Following the accession") }
+        val summaryBlock = textBlocks.find { it.text.contains("Printed in photogravure") }
+
+        assertNotNull(introBlock, "Section intro paragraph should be present in AST nodes")
+        assertTrue(introBlock.isParagraph)
+
+        assertNotNull(summaryBlock, "Section summary paragraph should be present in AST nodes")
+        assertTrue(summaryBlock.isParagraph)
+    }
 }

@@ -92,6 +92,17 @@ open class PageSetRepository(
                 subtitle_font_size = entity.subtitle_font_size,
                 section_title_font = entity.section_title_font,
                 section_title_font_size = entity.section_title_font_size,
+                footnote = entity.footnote,
+                page_footer = entity.page_footer,
+                header_align = entity.header_align,
+                page_footer_align = entity.page_footer_align,
+                title_top_offset = entity.title_top_offset,
+                title_spacing = entity.title_spacing,
+                subtitle_spacing = entity.subtitle_spacing,
+                section_title_spacing = entity.section_title_spacing,
+                section_intro_spacing = entity.section_intro_spacing,
+                section_summary_spacing = entity.section_summary_spacing,
+                footnote_bottom_offset = entity.footnote_bottom_offset,
             )
         }
     }
@@ -134,6 +145,17 @@ open class PageSetRepository(
                 subtitle_font_size = entity.subtitle_font_size,
                 section_title_font = entity.section_title_font,
                 section_title_font_size = entity.section_title_font_size,
+                footnote = entity.footnote,
+                page_footer = entity.page_footer,
+                header_align = entity.header_align,
+                page_footer_align = entity.page_footer_align,
+                title_top_offset = entity.title_top_offset,
+                title_spacing = entity.title_spacing,
+                subtitle_spacing = entity.subtitle_spacing,
+                section_title_spacing = entity.section_title_spacing,
+                section_intro_spacing = entity.section_intro_spacing,
+                section_summary_spacing = entity.section_summary_spacing,
+                footnote_bottom_offset = entity.footnote_bottom_offset,
             )
         }
     }
@@ -174,6 +196,17 @@ open class PageSetRepository(
                 header_ = entity.header_,
                 subtitle = entity.subtitle,
                 section_title = entity.section_title,
+                section_intro = entity.section_intro,
+                section_summary = entity.section_summary,
+                footnote = entity.footnote,
+                page_footer = entity.page_footer,
+                title_top_offset = entity.title_top_offset,
+                title_spacing = entity.title_spacing,
+                subtitle_spacing = entity.subtitle_spacing,
+                section_title_spacing = entity.section_title_spacing,
+                section_intro_spacing = entity.section_intro_spacing,
+                section_summary_spacing = entity.section_summary_spacing,
+                footnote_bottom_offset = entity.footnote_bottom_offset,
             )
         }
     }
@@ -202,6 +235,17 @@ open class PageSetRepository(
                 header_ = entity.header_,
                 subtitle = entity.subtitle,
                 section_title = entity.section_title,
+                section_intro = entity.section_intro,
+                section_summary = entity.section_summary,
+                footnote = entity.footnote,
+                page_footer = entity.page_footer,
+                title_top_offset = entity.title_top_offset,
+                title_spacing = entity.title_spacing,
+                subtitle_spacing = entity.subtitle_spacing,
+                section_title_spacing = entity.section_title_spacing,
+                section_intro_spacing = entity.section_intro_spacing,
+                section_summary_spacing = entity.section_summary_spacing,
+                footnote_bottom_offset = entity.footnote_bottom_offset,
             )
         }
     }

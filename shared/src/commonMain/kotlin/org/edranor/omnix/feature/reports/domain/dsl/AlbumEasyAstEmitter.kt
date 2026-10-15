@@ -101,7 +101,8 @@ class AlbumEasyAstEmitter {
 
         sb.appendLine()
         emitHeaderCommands(sb, base.aboveBorderHeader, base.insideBorderHeader, ::resolveAeFontCode, warnings)
-        emitFooterCommands(sb, base.footer, ::resolveAeFontCode)
+        val effectiveBaseFooter = base.pageFooter ?: base.footer?.takeIf { it.position != RunningBandPosition.INSIDE_BORDER }
+        emitFooterCommands(sb, effectiveBaseFooter, ::resolveAeFontCode)
         emitBorderCommands(sb, base.pageBorder)
         base.cropMarks?.takeIf { it.enabled }?.let { cm ->
             sb.appendLine("ALBUM_PAGES_CROP_MARKS (${fmt(cm.lengthMm)} ${fmt(cm.offsetMm)} ${fmt(cm.thicknessMm)})")
@@ -115,7 +116,7 @@ class AlbumEasyAstEmitter {
         var activeBorder = base.pageBorder
         var activeAboveHeader = base.aboveBorderHeader
         var activeInsideHeader = base.insideBorderHeader
-        var activeFooter = base.footer
+        var activeFooter = effectiveBaseFooter
 
         for (page in ast.pages) {
             sb.appendLine()
@@ -138,9 +139,10 @@ class AlbumEasyAstEmitter {
                 activeAboveHeader = cfg.aboveBorderHeader
                 activeInsideHeader = cfg.insideBorderHeader
             }
-            if (cfg.footer != activeFooter) {
-                emitFooterCommands(sb, cfg.footer, ::resolveAeFontCode)
-                activeFooter = cfg.footer
+            val effectivePageFooter = cfg.pageFooter ?: cfg.footer?.takeIf { it.position != RunningBandPosition.INSIDE_BORDER }
+            if (effectivePageFooter != activeFooter) {
+                emitFooterCommands(sb, effectivePageFooter, ::resolveAeFontCode)
+                activeFooter = effectivePageFooter
             }
 
             sb.appendLine("PAGE_START")
@@ -214,6 +216,20 @@ class AlbumEasyAstEmitter {
             }
 
             emitNodeList(sb, page.nodes, cfg, ::resolveAeFontCode, warnings)
+
+            val effectiveFootnote = cfg.footnote ?: cfg.footer?.takeIf { it.position == RunningBandPosition.INSIDE_BORDER }
+            effectiveFootnote?.takeIf { it.enabled && it.hasAnyText }?.let { ftn ->
+                val fontCode = resolveAeFontCode(ftn.font)
+                val fontSize = fmt(ftn.font.sizePt)
+                val (alignCode, text) = primaryBandTextAndAlign(ftn)
+                val vspaceSuffix = if (ftn.offsetMm != 0.0) " ${fmt(ftn.offsetMm)}" else ""
+                sb.appendLine()
+                when (alignCode) {
+                    "L" -> sb.appendLine("PAGE_TEXT ($fontCode $fontSize \"${escapeAeString(text)}\"$vspaceSuffix)")
+                    "R" -> sb.appendLine("PAGE_TEXT_RIGHT ($fontCode $fontSize \"${escapeAeString(text)}\"$vspaceSuffix)")
+                    else -> sb.appendLine("PAGE_TEXT_CENTRE ($fontCode $fontSize \"${escapeAeString(text)}\"$vspaceSuffix)")
+                }
+            }
         }
 
         return AlbumEasyEmissionResult(
@@ -567,6 +583,8 @@ class AlbumEasyAstEmitter {
             cfg.insideBorderSubtitle?.font?.let { fonts.add(it) }
             cfg.insideBorderSectionTitle?.font?.let { fonts.add(it) }
             cfg.footer?.font?.let { fonts.add(it) }
+            cfg.footnote?.font?.let { fonts.add(it) }
+            cfg.pageFooter?.font?.let { fonts.add(it) }
             for (mt in cfg.marginTexts) {
                 fonts.add(mt.font)
             }

@@ -100,6 +100,49 @@ fun EditPageAttributesDialog(
     var pageTitle by remember { mutableStateOf(page.title ?: "") }
     var pageSubtitle by remember { mutableStateOf(page.subtitle ?: "") }
     var pageSectionTitle by remember { mutableStateOf(page.sectionTitle ?: "") }
+    var pageSectionIntro by remember { mutableStateOf(page.sectionIntro ?: "") }
+    var pageSectionSummary by remember { mutableStateOf(page.sectionSummary ?: "") }
+    var pageFootnote by remember { mutableStateOf(page.footnote ?: "") }
+    var pageFooter by remember { mutableStateOf(page.pageFooter ?: "") }
+
+    val defaultTitleTopOffset = pageSet?.titleTopOffset ?: 6.0
+    val defaultTitleSpacing = pageSet?.titleSpacing ?: 3.0
+    val defaultSubtitleSpacing = pageSet?.subtitleSpacing ?: 3.0
+    val defaultSectionTitleSpacing = pageSet?.sectionTitleSpacing ?: 3.0
+    val defaultSectionIntroSpacing = pageSet?.sectionIntroSpacing ?: 6.0
+    val defaultSectionSummarySpacing = pageSet?.sectionSummarySpacing ?: 6.0
+    val defaultFootnoteBottomOffset = pageSet?.footnoteBottomOffset ?: 4.0
+
+    val defaultTitleTopOffsetLabel = "Default ($defaultTitleTopOffset mm)"
+    val defaultTitleSpacingLabel = "Default ($defaultTitleSpacing mm)"
+    val defaultSubtitleSpacingLabel = "Default ($defaultSubtitleSpacing mm)"
+    val defaultSectionTitleSpacingLabel = "Default ($defaultSectionTitleSpacing mm)"
+    val defaultSectionIntroSpacingLabel = "Default ($defaultSectionIntroSpacing mm)"
+    val defaultSectionSummarySpacingLabel = "Default ($defaultSectionSummarySpacing mm)"
+    val defaultFootnoteBottomOffsetLabel = "Default ($defaultFootnoteBottomOffset mm)"
+
+    var titleTopOffset by remember {
+        mutableStateOf(page.titleTopOffset?.toString() ?: defaultTitleTopOffsetLabel)
+    }
+    var titleSpacing by remember {
+        mutableStateOf(page.titleSpacing?.toString() ?: defaultTitleSpacingLabel)
+    }
+    var subtitleSpacing by remember {
+        mutableStateOf(page.subtitleSpacing?.toString() ?: defaultSubtitleSpacingLabel)
+    }
+    var sectionTitleSpacing by remember {
+        mutableStateOf(page.sectionTitleSpacing?.toString() ?: defaultSectionTitleSpacingLabel)
+    }
+    var sectionIntroSpacing by remember {
+        mutableStateOf(page.sectionIntroSpacing?.toString() ?: defaultSectionIntroSpacingLabel)
+    }
+    var sectionSummarySpacing by remember {
+        mutableStateOf(page.sectionSummarySpacing?.toString() ?: defaultSectionSummarySpacingLabel)
+    }
+    var footnoteBottomOffset by remember {
+        mutableStateOf(page.footnoteBottomOffset?.toString() ?: defaultFootnoteBottomOffsetLabel)
+    }
+
     var selectedSetId by remember { mutableStateOf(page.setId) }
     var selectedFilterId by remember { mutableStateOf(page.filterId) }
     var setDropdownExpanded by remember { mutableStateOf(false) }
@@ -146,6 +189,10 @@ fun EditPageAttributesDialog(
             title = pageTitle.takeIf { it.isNotBlank() },
             subtitle = pageSubtitle.takeIf { it.isNotBlank() },
             sectionTitle = pageSectionTitle.takeIf { it.isNotBlank() },
+            sectionIntro = pageSectionIntro.takeIf { it.isNotBlank() },
+            sectionSummary = pageSectionSummary.takeIf { it.isNotBlank() },
+            footnote = pageFootnote.takeIf { it.isNotBlank() },
+            pageFooter = pageFooter.takeIf { it.isNotBlank() },
             setId = selectedSetId,
             filterId = selectedFilterId,
             datasetId = selectedFilterId,
@@ -160,6 +207,13 @@ fun EditPageAttributesDialog(
             pageWidth = pageWidth.toDoubleOrNull(),
             pageHeight = pageHeight.toDoubleOrNull(),
             templateFilename = templateFilename?.takeIf { it.isNotBlank() },
+            titleTopOffset = titleTopOffset.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
+            titleSpacing = titleSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
+            subtitleSpacing = subtitleSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
+            sectionTitleSpacing = sectionTitleSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
+            sectionIntroSpacing = sectionIntroSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
+            sectionSummarySpacing = sectionSummarySpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
+            footnoteBottomOffset = footnoteBottomOffset.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
         )
 
     val hasChanges = buildUpdatedPage() != page
@@ -278,6 +332,40 @@ fun EditPageAttributesDialog(
                         value = pageSectionTitle,
                         onValueChange = { pageSectionTitle = it },
                         placeholder = "e.g. Definitives 1939",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    DesktopFormField(
+                        label = "Section Intro (Optional)",
+                        value = pageSectionIntro,
+                        onValueChange = { pageSectionIntro = it },
+                        placeholder = "e.g. Narrative paragraph describing the stamp issue...",
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = false,
+                    )
+
+                    DesktopFormField(
+                        label = "Section Summary (Optional)",
+                        value = pageSectionSummary,
+                        onValueChange = { pageSectionSummary = it },
+                        placeholder = "e.g. Technical details, printings, or varieties summary...",
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = false,
+                    )
+
+                    DesktopFormField(
+                        label = "Footnote (Optional)",
+                        value = pageFootnote,
+                        onValueChange = { pageFootnote = it },
+                        placeholder = pageSet?.footnote?.takeIf { it.isNotBlank() } ?: "Bottom-pinned footnote inside border (e.g. Continued on page 2)",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    DesktopFormField(
+                        label = "Page Footer (Optional)",
+                        value = pageFooter,
+                        onValueChange = { pageFooter = it },
+                        placeholder = pageSet?.pageFooter?.takeIf { it.isNotBlank() } ?: "Album default running footer (below border)",
                         modifier = Modifier.fillMaxWidth(),
                     )
 
@@ -512,6 +600,308 @@ fun EditPageAttributesDialog(
                                     }
                                 }
                             }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                DesktopFormField(
+                                    label = "Title Top Offset (mm)",
+                                    value = titleTopOffset,
+                                    onValueChange = { titleTopOffset = it },
+                                    placeholder = defaultTitleTopOffsetLabel,
+                                    suffix = "mm",
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    if (titleTopOffset == defaultTitleTopOffsetLabel) {
+                                                        titleTopOffset = ""
+                                                    }
+                                                } else {
+                                                    if (titleTopOffset.isBlank()) {
+                                                        titleTopOffset = defaultTitleTopOffsetLabel
+                                                    }
+                                                }
+                                            },
+                                )
+                                if (titleTopOffset.isNotBlank() && titleTopOffset != defaultTitleTopOffsetLabel) {
+                                    IconButton(
+                                        onClick = { titleTopOffset = defaultTitleTopOffsetLabel },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Reset to default",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                DesktopFormField(
+                                    label = "Title Spacing (mm)",
+                                    value = titleSpacing,
+                                    onValueChange = { titleSpacing = it },
+                                    placeholder = defaultTitleSpacingLabel,
+                                    suffix = "mm",
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    if (titleSpacing == defaultTitleSpacingLabel) {
+                                                        titleSpacing = ""
+                                                    }
+                                                } else {
+                                                    if (titleSpacing.isBlank()) {
+                                                        titleSpacing = defaultTitleSpacingLabel
+                                                    }
+                                                }
+                                            },
+                                )
+                                if (titleSpacing.isNotBlank() && titleSpacing != defaultTitleSpacingLabel) {
+                                    IconButton(
+                                        onClick = { titleSpacing = defaultTitleSpacingLabel },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Reset to default",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                DesktopFormField(
+                                    label = "Subtitle Spacing (mm)",
+                                    value = subtitleSpacing,
+                                    onValueChange = { subtitleSpacing = it },
+                                    placeholder = defaultSubtitleSpacingLabel,
+                                    suffix = "mm",
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    if (subtitleSpacing == defaultSubtitleSpacingLabel) {
+                                                        subtitleSpacing = ""
+                                                    }
+                                                } else {
+                                                    if (subtitleSpacing.isBlank()) {
+                                                        subtitleSpacing = defaultSubtitleSpacingLabel
+                                                    }
+                                                }
+                                            },
+                                )
+                                if (subtitleSpacing.isNotBlank() && subtitleSpacing != defaultSubtitleSpacingLabel) {
+                                    IconButton(
+                                        onClick = { subtitleSpacing = defaultSubtitleSpacingLabel },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Reset to default",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                DesktopFormField(
+                                    label = "Section Title Spacing (mm)",
+                                    value = sectionTitleSpacing,
+                                    onValueChange = { sectionTitleSpacing = it },
+                                    placeholder = defaultSectionTitleSpacingLabel,
+                                    suffix = "mm",
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    if (sectionTitleSpacing == defaultSectionTitleSpacingLabel) {
+                                                        sectionTitleSpacing = ""
+                                                    }
+                                                } else {
+                                                    if (sectionTitleSpacing.isBlank()) {
+                                                        sectionTitleSpacing = defaultSectionTitleSpacingLabel
+                                                    }
+                                                }
+                                            },
+                                )
+                                if (sectionTitleSpacing.isNotBlank() && sectionTitleSpacing != defaultSectionTitleSpacingLabel) {
+                                    IconButton(
+                                        onClick = { sectionTitleSpacing = defaultSectionTitleSpacingLabel },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Reset to default",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                DesktopFormField(
+                                    label = "Section Intro Spacing (mm)",
+                                    value = sectionIntroSpacing,
+                                    onValueChange = { sectionIntroSpacing = it },
+                                    placeholder = defaultSectionIntroSpacingLabel,
+                                    suffix = "mm",
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    if (sectionIntroSpacing == defaultSectionIntroSpacingLabel) {
+                                                        sectionIntroSpacing = ""
+                                                    }
+                                                } else {
+                                                    if (sectionIntroSpacing.isBlank()) {
+                                                        sectionIntroSpacing = defaultSectionIntroSpacingLabel
+                                                    }
+                                                }
+                                            },
+                                )
+                                if (sectionIntroSpacing.isNotBlank() && sectionIntroSpacing != defaultSectionIntroSpacingLabel) {
+                                    IconButton(
+                                        onClick = { sectionIntroSpacing = defaultSectionIntroSpacingLabel },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Reset to default",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                DesktopFormField(
+                                    label = "Section Summary Spacing (mm)",
+                                    value = sectionSummarySpacing,
+                                    onValueChange = { sectionSummarySpacing = it },
+                                    placeholder = defaultSectionSummarySpacingLabel,
+                                    suffix = "mm",
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    if (sectionSummarySpacing == defaultSectionSummarySpacingLabel) {
+                                                        sectionSummarySpacing = ""
+                                                    }
+                                                } else {
+                                                    if (sectionSummarySpacing.isBlank()) {
+                                                        sectionSummarySpacing = defaultSectionSummarySpacingLabel
+                                                    }
+                                                }
+                                            },
+                                )
+                                if (sectionSummarySpacing.isNotBlank() && sectionSummarySpacing != defaultSectionSummarySpacingLabel) {
+                                    IconButton(
+                                        onClick = { sectionSummarySpacing = defaultSectionSummarySpacingLabel },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Reset to default",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                DesktopFormField(
+                                    label = "Footnote Bottom Offset (mm)",
+                                    value = footnoteBottomOffset,
+                                    onValueChange = { footnoteBottomOffset = it },
+                                    placeholder = defaultFootnoteBottomOffsetLabel,
+                                    suffix = "mm",
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    if (footnoteBottomOffset == defaultFootnoteBottomOffsetLabel) {
+                                                        footnoteBottomOffset = ""
+                                                    }
+                                                } else {
+                                                    if (footnoteBottomOffset.isBlank()) {
+                                                        footnoteBottomOffset = defaultFootnoteBottomOffsetLabel
+                                                    }
+                                                }
+                                            },
+                                )
+                                if (footnoteBottomOffset.isNotBlank() && footnoteBottomOffset != defaultFootnoteBottomOffsetLabel) {
+                                    IconButton(
+                                        onClick = { footnoteBottomOffset = defaultFootnoteBottomOffsetLabel },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Reset to default",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
                         }
 
                         val pageSetDefaultPreset = pageSet?.let { PageSizePreset.fromDimensions(it.pageWidth, it.pageHeight) }

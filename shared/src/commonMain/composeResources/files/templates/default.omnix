@@ -11,21 +11,33 @@ for f in custom_fonts
 end
 
 if not_empty(page_set.header)
-    default_header page_set.header, font=page_set.header_font, align="center", offset=8
+    default_header page_set.header, font=page_set.header_font, align=page_set.header_align, offset=8
 end
 
 if not_empty(page_set.title)
-    default_title page_set.title, font=page_set.title_font, align="center", top_offset=6, offset=5
+    default_title page_set.title, font=page_set.title_font, align="center", top_offset=page_set.title_top_offset, offset=page_set.title_spacing
 end
 
 if not_empty(page_set.subtitle)
-    default_subtitle page_set.subtitle, font=page_set.subtitle_font, align="center", offset=3
+    default_subtitle page_set.subtitle, font=page_set.subtitle_font, align="center", offset=page_set.subtitle_spacing
 end
 
-default_section_title font=page_set.section_title_font, align="center", offset=3
+default_section_title font=page_set.section_title_font, align="center", offset=page_set.section_title_spacing
+
+if not_empty(page_set.footnote)
+    default_footnote page_set.footnote, font=page_set.page_font, align="center", offset=page_set.footnote_bottom_offset
+end
+
+if not_empty(page_set.page_footer)
+    default_page_footer page_set.page_footer, font=page_set.page_font, align=page_set.page_footer_align, offset=5
+end
 
 for p in page_set.pages
     page ...p
+
+    if not_empty(p.section_intro)
+        paragraph p.section_intro, font=page_set.page_font, align="justified"
+    end
 
     for el in p.elements
         switch el.type
@@ -47,5 +59,9 @@ for p in page_set.pages
             case "text"
                 text ...el
         end
+    end
+
+    if not_empty(p.section_summary)
+        paragraph p.section_summary, font=page_set.page_font, align="justified"
     end
 end

@@ -379,4 +379,34 @@ class AlbumEasyAstEmitterTest {
         assertTrue(!txt.contains("ALBUM_DEFINE_FONT"), "Must not emit ALBUM_DEFINE_FONT for standard AlbumEasy fonts")
         assertTrue(txt.contains("PAGE_TEXT_CENTRE (HB 12.0 \"Standard Helvetica Text\")"))
     }
+
+    @Test
+    fun `emits ALBUM_PAGES_FOOTER for below-border page footer and inside-border footnote`() {
+        val config =
+            AstPageConfig(
+                footnote =
+                    AstRunningBandSpec(
+                        centerText = "Continued on page 2",
+                        font = AstFontSpec("Helvetica", 8.0, FontStyleSpec.NORMAL),
+                    ),
+                pageFooter =
+                    AstRunningBandSpec(
+                        rightText = "GB Album 2026",
+                        font = AstFontSpec("Helvetica", 8.0, FontStyleSpec.NORMAL),
+                        offsetMm = 2.0,
+                    ),
+            )
+
+        val ast =
+            OmnixAlbumAst(
+                title = "Footnote Test",
+                defaultPageConfig = config,
+                pages = listOf(AstPage(pageIndex = 1, config = config, nodes = emptyList())),
+            )
+
+        val txt = emitter.emit(ast)
+        assertTrue(txt.contains("ALBUM_PAGES_FOOTER (HN 8.0 R \"GB Album 2026\")"), "Must emit ALBUM_PAGES_FOOTER for page footer")
+        assertTrue(txt.contains("ALBUM_PAGES_FOOTER_PAD (2.0)"), "Must emit ALBUM_PAGES_FOOTER_PAD for page footer offset")
+        assertTrue(txt.contains("PAGE_TEXT_CENTRE (HN 8.0 \"Continued on page 2\""), "Must emit inside-border footnote text")
+    }
 }

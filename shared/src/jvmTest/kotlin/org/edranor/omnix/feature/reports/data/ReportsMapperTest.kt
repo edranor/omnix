@@ -66,6 +66,17 @@ class ReportsMapperTest {
                 subtitle_font_size = 15.0,
                 section_title_font = "TB",
                 section_title_font_size = 13.0,
+                footnote = "Test Footnote",
+                page_footer = "Test Page Footer",
+                header_align = "left",
+                page_footer_align = "right",
+                title_top_offset = 6.0,
+                title_spacing = 5.0,
+                subtitle_spacing = 3.0,
+                section_title_spacing = 3.0,
+                section_intro_spacing = 4.0,
+                section_summary_spacing = 4.5,
+                footnote_bottom_offset = 2.5,
             )
 
         val domainModel = pageSetEntity.toDomainModel()
@@ -90,6 +101,17 @@ class ReportsMapperTest {
         assertEquals("TI", domainModel.itemFont)
         assertEquals(9.0, domainModel.itemFontSize)
         assertEquals("Black", domainModel.mountColor)
+        assertEquals("Test Footnote", domainModel.footnote)
+        assertEquals("Test Page Footer", domainModel.pageFooter)
+        assertEquals("left", domainModel.headerAlign)
+        assertEquals("right", domainModel.pageFooterAlign)
+        assertEquals(6.0, domainModel.titleTopOffset)
+        assertEquals(5.0, domainModel.titleSpacing)
+        assertEquals(3.0, domainModel.subtitleSpacing)
+        assertEquals(3.0, domainModel.sectionTitleSpacing)
+        assertEquals(4.0, domainModel.sectionIntroSpacing)
+        assertEquals(4.5, domainModel.sectionSummarySpacing)
+        assertEquals(2.5, domainModel.footnoteBottomOffset)
         assertEquals("standard.html", domainModel.templateFilename)
         assertEquals(210.0, domainModel.pageWidth)
         assertEquals(297.0, domainModel.pageHeight)
@@ -167,6 +189,17 @@ class ReportsMapperTest {
                 header_ = "Page 1 Header",
                 subtitle = "Page 1 Subtitle",
                 section_title = "Definitives 1939",
+                section_intro = "Intro paragraph about the stamps",
+                section_summary = "Summary technical specs",
+                footnote = "Page Footnote",
+                page_footer = "Page Running Footer",
+                title_top_offset = 7.0,
+                title_spacing = 4.0,
+                subtitle_spacing = 2.5,
+                section_title_spacing = 3.5,
+                section_intro_spacing = 5.0,
+                section_summary_spacing = 5.5,
+                footnote_bottom_offset = 3.0,
             )
 
         val domain = pageEntity.toDomainModel()
@@ -181,6 +214,17 @@ class ReportsMapperTest {
         assertEquals("Page 1 Header", domain.header)
         assertEquals("Page 1 Subtitle", domain.subtitle)
         assertEquals("Definitives 1939", domain.sectionTitle)
+        assertEquals("Intro paragraph about the stamps", domain.sectionIntro)
+        assertEquals("Summary technical specs", domain.sectionSummary)
+        assertEquals("Page Footnote", domain.footnote)
+        assertEquals("Page Running Footer", domain.pageFooter)
+        assertEquals(7.0, domain.titleTopOffset)
+        assertEquals(4.0, domain.titleSpacing)
+        assertEquals(2.5, domain.subtitleSpacing)
+        assertEquals(3.5, domain.sectionTitleSpacing)
+        assertEquals(5.0, domain.sectionIntroSpacing)
+        assertEquals(5.5, domain.sectionSummarySpacing)
+        assertEquals(3.0, domain.footnoteBottomOffset)
         assertEquals("set_1", domain.setId)
         assertEquals("ds_1", domain.filterId)
         assertEquals("ds_1", domain.datasetId)
@@ -202,6 +246,17 @@ class ReportsMapperTest {
         assertEquals(pageEntity.header_, convertedBack.header_)
         assertEquals(pageEntity.subtitle, convertedBack.subtitle)
         assertEquals(pageEntity.section_title, convertedBack.section_title)
+        assertEquals(pageEntity.section_intro, convertedBack.section_intro)
+        assertEquals(pageEntity.section_summary, convertedBack.section_summary)
+        assertEquals(pageEntity.footnote, convertedBack.footnote)
+        assertEquals(pageEntity.page_footer, convertedBack.page_footer)
+        assertEquals(pageEntity.title_top_offset, convertedBack.title_top_offset)
+        assertEquals(pageEntity.title_spacing, convertedBack.title_spacing)
+        assertEquals(pageEntity.subtitle_spacing, convertedBack.subtitle_spacing)
+        assertEquals(pageEntity.section_title_spacing, convertedBack.section_title_spacing)
+        assertEquals(pageEntity.section_intro_spacing, convertedBack.section_intro_spacing)
+        assertEquals(pageEntity.section_summary_spacing, convertedBack.section_summary_spacing)
+        assertEquals(pageEntity.footnote_bottom_offset, convertedBack.footnote_bottom_offset)
         assertEquals(pageEntity.page_set_id, convertedBack.page_set_id)
         assertEquals(pageEntity.sequence, convertedBack.sequence)
         assertEquals(pageEntity.name, convertedBack.name)
@@ -244,6 +299,17 @@ class ReportsMapperTest {
                 header_ = null,
                 subtitle = null,
                 section_title = null,
+                section_intro = null,
+                section_summary = null,
+                footnote = null,
+                page_footer = null,
+                title_top_offset = null,
+                title_spacing = null,
+                subtitle_spacing = null,
+                section_title_spacing = null,
+                section_intro_spacing = null,
+                section_summary_spacing = null,
+                footnote_bottom_offset = null,
             )
 
         val domain = pageEntity.toDomainModel()
@@ -256,6 +322,17 @@ class ReportsMapperTest {
         assertEquals(null, domain.header)
         assertEquals(null, domain.subtitle)
         assertEquals(null, domain.sectionTitle)
+        assertEquals(null, domain.sectionIntro)
+        assertEquals(null, domain.sectionSummary)
+        assertEquals(null, domain.footnote)
+        assertEquals(null, domain.pageFooter)
+        assertEquals(null, domain.titleTopOffset)
+        assertEquals(null, domain.titleSpacing)
+        assertEquals(null, domain.subtitleSpacing)
+        assertEquals(null, domain.sectionTitleSpacing)
+        assertEquals(null, domain.sectionIntroSpacing)
+        assertEquals(null, domain.sectionSummarySpacing)
+        assertEquals(null, domain.footnoteBottomOffset)
     }
 
     @Test

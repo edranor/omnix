@@ -186,6 +186,17 @@ class DatabaseSchemaTest {
             subtitle_font_size = 14.0,
             section_title_font = "TB",
             section_title_font_size = 12.0,
+            footnote = null,
+            page_footer = null,
+            header_align = "center",
+            page_footer_align = "center",
+            title_top_offset = 6.0,
+            title_spacing = 3.0,
+            subtitle_spacing = 3.0,
+            section_title_spacing = 3.0,
+            section_intro_spacing = 6.0,
+            section_summary_spacing = 6.0,
+            footnote_bottom_offset = 4.0,
         )
 
         database.pageSetsQueries.insertPrintablePage(
@@ -210,6 +221,17 @@ class DatabaseSchemaTest {
             header_ = null,
             subtitle = null,
             section_title = null,
+            section_intro = null,
+            section_summary = null,
+            footnote = null,
+            page_footer = null,
+            title_top_offset = null,
+            title_spacing = null,
+            subtitle_spacing = null,
+            section_title_spacing = null,
+            section_intro_spacing = null,
+            section_summary_spacing = null,
+            footnote_bottom_offset = null,
         )
 
         database.pageSetsQueries.insertPageElement(

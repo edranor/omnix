@@ -39,6 +39,17 @@ import kotlinx.serialization.Serializable
  * @property subtitleFontSize Optional default font size in points for page subtitles (defaults to 14.0).
  * @property sectionTitleFont Optional default font family code for section titles (defaults to "Times").
  * @property sectionTitleFontSize Optional default font size in points for section titles (defaults to 12.0).
+ * @property footnote Optional default footnote text anchored inside bottom border.
+ * @property pageFooter Optional default running footer text below bottom border.
+ * @property headerAlign Alignment code for the header ("left", "center", "right").
+ * @property pageFooterAlign Alignment code for the page footer ("left", "center", "right").
+ * @property titleTopOffset Spacing above inside-border title in millimeters.
+ * @property titleSpacing Vertical spacing below inside-border title in millimeters.
+ * @property subtitleSpacing Vertical spacing below inside-border subtitle in millimeters.
+ * @property sectionTitleSpacing Vertical spacing below inside-border section title in millimeters.
+ * @property sectionIntroSpacing Vertical spacing below section intro narrative in millimeters.
+ * @property sectionSummarySpacing Vertical spacing below section summary in millimeters.
+ * @property footnoteBottomOffset Inset spacing for footnote from bottom border in millimeters.
  */
 data class PageSetModel(
     val id: String,
@@ -75,6 +86,17 @@ data class PageSetModel(
     val subtitleFontSize: Double? = 14.0,
     val sectionTitleFont: String? = "Times",
     val sectionTitleFontSize: Double? = 12.0,
+    val footnote: String? = null,
+    val pageFooter: String? = null,
+    val headerAlign: String = "center",
+    val pageFooterAlign: String = "center",
+    val titleTopOffset: Double = 6.0,
+    val titleSpacing: Double = 3.0,
+    val subtitleSpacing: Double = 3.0,
+    val sectionTitleSpacing: Double = 3.0,
+    val sectionIntroSpacing: Double = 6.0,
+    val sectionSummarySpacing: Double = 6.0,
+    val footnoteBottomOffset: Double = 4.0,
 ) {
     /**
      * Effective scope mode based on whether a thematic scope is assigned.
@@ -205,6 +227,17 @@ data class PageSizePreset(
  * @property header Optional header text override for this page above the border.
  * @property subtitle Optional subtitle text override for this page.
  * @property sectionTitle Optional section title text override for this page.
+ * @property sectionIntro Optional introductory narrative paragraph override before stamp items.
+ * @property sectionSummary Optional technical details summary paragraph override after stamp items.
+ * @property footnote Optional footnote text override anchored inside bottom border.
+ * @property pageFooter Optional running footer override below bottom border.
+ * @property titleTopOffset Optional spacing override above title in millimeters.
+ * @property titleSpacing Optional vertical spacing override below title in millimeters.
+ * @property subtitleSpacing Optional vertical spacing override below subtitle in millimeters.
+ * @property sectionTitleSpacing Optional vertical spacing override below section title in millimeters.
+ * @property sectionIntroSpacing Optional vertical spacing override below section intro in millimeters.
+ * @property sectionSummarySpacing Optional vertical spacing override below section summary in millimeters.
+ * @property footnoteBottomOffset Optional inset spacing override for footnote from bottom border in millimeters.
  */
 data class PageModel(
     val id: String,
@@ -229,6 +262,17 @@ data class PageModel(
     val header: String? = null,
     val subtitle: String? = null,
     val sectionTitle: String? = null,
+    val sectionIntro: String? = null,
+    val sectionSummary: String? = null,
+    val footnote: String? = null,
+    val pageFooter: String? = null,
+    val titleTopOffset: Double? = null,
+    val titleSpacing: Double? = null,
+    val subtitleSpacing: Double? = null,
+    val sectionTitleSpacing: Double? = null,
+    val sectionIntroSpacing: Double? = null,
+    val sectionSummarySpacing: Double? = null,
+    val footnoteBottomOffset: Double? = null,
 ) {
     val titleFont: String?
         get() = titleFontFamily

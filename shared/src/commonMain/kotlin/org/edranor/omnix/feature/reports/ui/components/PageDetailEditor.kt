@@ -112,6 +112,18 @@ internal fun PageDetailEditor(
     var itemFontFamily by remember(page.id) { mutableStateOf(page.itemFontFamily ?: "") }
     var itemFontSize by remember(page.id) { mutableStateOf(page.itemFontSize?.toString() ?: "") }
 
+    var pageSectionIntroText by remember(page.id) { mutableStateOf(page.sectionIntro ?: "") }
+    var pageSectionSummaryText by remember(page.id) { mutableStateOf(page.sectionSummary ?: "") }
+    var pageFootnoteText by remember(page.id) { mutableStateOf(page.footnote ?: "") }
+    var pageFooterText by remember(page.id) { mutableStateOf(page.pageFooter ?: "") }
+    var titleTopOffset by remember(page.id) { mutableStateOf(page.titleTopOffset?.toString() ?: "") }
+    var titleSpacing by remember(page.id) { mutableStateOf(page.titleSpacing?.toString() ?: "") }
+    var subtitleSpacing by remember(page.id) { mutableStateOf(page.subtitleSpacing?.toString() ?: "") }
+    var sectionTitleSpacing by remember(page.id) { mutableStateOf(page.sectionTitleSpacing?.toString() ?: "") }
+    var sectionIntroSpacing by remember(page.id) { mutableStateOf(page.sectionIntroSpacing?.toString() ?: "") }
+    var sectionSummarySpacing by remember(page.id) { mutableStateOf(page.sectionSummarySpacing?.toString() ?: "") }
+    var footnoteBottomOffset by remember(page.id) { mutableStateOf(page.footnoteBottomOffset?.toString() ?: "") }
+
     var templateDropdownExpanded by remember { mutableStateOf(false) }
     var fontDropdownExpanded by remember { mutableStateOf(false) }
     var titleFontDropdownExpanded by remember { mutableStateOf(false) }
@@ -161,6 +173,10 @@ internal fun PageDetailEditor(
             title = pageTitleText.ifBlank { null },
             subtitle = pageSubtitleText.ifBlank { null },
             sectionTitle = pageSectionTitleText.ifBlank { null },
+            sectionIntro = pageSectionIntroText.ifBlank { null },
+            sectionSummary = pageSectionSummaryText.ifBlank { null },
+            footnote = pageFootnoteText.ifBlank { null },
+            pageFooter = pageFooterText.ifBlank { null },
             sequence = sequence.toLongOrNull() ?: page.sequence,
             setId = selectedSetId,
             filterId = selectedFilterId,
@@ -176,6 +192,13 @@ internal fun PageDetailEditor(
             fontSize = fontSize.toDoubleOrNull(),
             itemFontFamily = itemFontFamily.ifBlank { null },
             itemFontSize = itemFontSize.toDoubleOrNull(),
+            titleTopOffset = titleTopOffset.toDoubleOrNull(),
+            titleSpacing = titleSpacing.toDoubleOrNull(),
+            subtitleSpacing = subtitleSpacing.toDoubleOrNull(),
+            sectionTitleSpacing = sectionTitleSpacing.toDoubleOrNull(),
+            sectionIntroSpacing = sectionIntroSpacing.toDoubleOrNull(),
+            sectionSummarySpacing = sectionSummarySpacing.toDoubleOrNull(),
+            footnoteBottomOffset = footnoteBottomOffset.toDoubleOrNull(),
         )
     }
 
@@ -362,6 +385,36 @@ internal fun PageDetailEditor(
                                     value = pageSectionTitleText,
                                     onValueChange = { pageSectionTitleText = it },
                                     placeholder = "e.g. Definitives 1939",
+                                )
+
+                                DesktopFormField(
+                                    label = "Section Intro (Optional)",
+                                    value = pageSectionIntroText,
+                                    onValueChange = { pageSectionIntroText = it },
+                                    placeholder = "e.g. Narrative paragraph describing the stamp issue...",
+                                    singleLine = false,
+                                )
+
+                                DesktopFormField(
+                                    label = "Section Summary (Optional)",
+                                    value = pageSectionSummaryText,
+                                    onValueChange = { pageSectionSummaryText = it },
+                                    placeholder = "e.g. Technical details, printings, or varieties summary...",
+                                    singleLine = false,
+                                )
+
+                                DesktopFormField(
+                                    label = "Footnote (Optional)",
+                                    value = pageFootnoteText,
+                                    onValueChange = { pageFootnoteText = it },
+                                    placeholder = parentPageSet.footnote?.takeIf { it.isNotBlank() } ?: "Bottom-pinned footnote inside border (e.g. Continued on page 2)",
+                                )
+
+                                DesktopFormField(
+                                    label = "Page Footer (Optional)",
+                                    value = pageFooterText,
+                                    onValueChange = { pageFooterText = it },
+                                    placeholder = parentPageSet.pageFooter?.takeIf { it.isNotBlank() } ?: "Album default running footer (below border)",
                                 )
 
                                 Row(
@@ -733,6 +786,98 @@ internal fun PageDetailEditor(
                                         suffix = "mm",
                                         modifier = Modifier.weight(1f),
                                     )
+                                }
+
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(vertical = Dimens.spacingSmall),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                )
+
+                                Text(
+                                    text = "Vertical Content Spacing Overrides",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    DesktopFormField(
+                                        label = "Title Top Offset",
+                                        value = titleTopOffset,
+                                        onValueChange = { titleTopOffset = it },
+                                        placeholder = "Inherit (${parentPageSet.titleTopOffset})",
+                                        suffix = "mm",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    DesktopFormField(
+                                        label = "Title Spacing",
+                                        value = titleSpacing,
+                                        onValueChange = { titleSpacing = it },
+                                        placeholder = "Inherit (${parentPageSet.titleSpacing})",
+                                        suffix = "mm",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    DesktopFormField(
+                                        label = "Subtitle Spacing",
+                                        value = subtitleSpacing,
+                                        onValueChange = { subtitleSpacing = it },
+                                        placeholder = "Inherit (${parentPageSet.subtitleSpacing})",
+                                        suffix = "mm",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    DesktopFormField(
+                                        label = "Section Title Spacing",
+                                        value = sectionTitleSpacing,
+                                        onValueChange = { sectionTitleSpacing = it },
+                                        placeholder = "Inherit (${parentPageSet.sectionTitleSpacing})",
+                                        suffix = "mm",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    DesktopFormField(
+                                        label = "Section Intro Spacing",
+                                        value = sectionIntroSpacing,
+                                        onValueChange = { sectionIntroSpacing = it },
+                                        placeholder = "Inherit (${parentPageSet.sectionIntroSpacing})",
+                                        suffix = "mm",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    DesktopFormField(
+                                        label = "Section Summary Spacing",
+                                        value = sectionSummarySpacing,
+                                        onValueChange = { sectionSummarySpacing = it },
+                                        placeholder = "Inherit (${parentPageSet.sectionSummarySpacing})",
+                                        suffix = "mm",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    DesktopFormField(
+                                        label = "Footnote Bottom Offset",
+                                        value = footnoteBottomOffset,
+                                        onValueChange = { footnoteBottomOffset = it },
+                                        placeholder = "Inherit (${parentPageSet.footnoteBottomOffset})",
+                                        suffix = "mm",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
