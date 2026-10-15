@@ -19,6 +19,8 @@ package org.edranor.omnix.feature.reports.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -76,6 +78,10 @@ class EditPageSetDialogTest {
 
         // Standard fields are visible
         composeTestRule.onNodeWithText("Initial Page Set").assertIsDisplayed()
+
+        // Save is disabled initially when there are no changes
+        composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+
         composeTestRule.onNodeWithText("Initial Page Set").performTextReplacement("Updated Page Set")
         composeTestRule.waitForIdle()
 
@@ -85,6 +91,7 @@ class EditPageSetDialogTest {
 
         // Accordion is collapsed
         composeTestRule.onNodeWithText("Advanced Settings").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save").assertIsEnabled()
 
         // Save without opening accordion
         composeTestRule.onNodeWithText("Save").performClick()
@@ -98,6 +105,31 @@ class EditPageSetDialogTest {
         assertEquals(20.0, savedPageSet.topMargin)
         assertEquals(5.0, savedPageSet.horizontalSpacing)
         assertEquals(2.0, savedPageSet.mountBorderSize)
+    }
+
+    @Test
+    fun testEditPageSetDialog_saveDisabledInitiallyUntilModified() {
+        composeTestRule.setContent {
+            EditPageSetDialog(
+                pageSet = samplePageSet,
+                templates = emptyList(),
+                onSave = {},
+                onDismiss = {},
+            )
+        }
+
+        // Save is disabled initially
+        composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+
+        // Modify name
+        composeTestRule.onNodeWithText("Initial Page Set").performTextReplacement("Changed Page Set")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Save").assertIsEnabled()
+
+        // Revert name back to original
+        composeTestRule.onNodeWithText("Changed Page Set").performTextReplacement("Initial Page Set")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
     }
 
     @Test
@@ -479,5 +511,29 @@ class EditPageSetDialogTest {
 
         assertNotNull(savedPageSet)
         assertNull(savedPageSet.themeId)
+    }
+
+    @Test
+    fun testEditPageSetDialog_editsSubtitleAndSectionTitle() {
+        var savedPageSet: PageSetModel? = null
+
+        composeTestRule.setContent {
+            EditPageSetDialog(
+                pageSet = samplePageSet.copy(title = "Initial Title", subtitle = "Initial Subtitle"),
+                templates = listOf("initial.jinja"),
+                onSave = { savedPageSet = it },
+                onDismiss = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Initial Subtitle").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Initial Subtitle").performTextReplacement("Updated Subtitle")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedPageSet)
+        assertEquals("Updated Subtitle", savedPageSet.subtitle)
     }
 }

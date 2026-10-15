@@ -276,7 +276,7 @@ To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 quer
    - **`all_inventory_images_string`**: Concatenation of all image URIs attached to the physical copy (`db://image/{id}|||...`).
    - Aggregated `quantity` (sum across locations), `location` (first location name alphabetically), and a formatted `locations_string` (`location_id::location_name::quantity` joined by `|||`) via correlated subqueries over `inventory_item_location_view`.
 4. **`category_summary_view`**: Pre-aggregates total reference items, inventory items, owned counts (`status = 'OWNED'`), and wanted counts (`status = 'WANTED'`) grouped by category schema. Powers the high-performance reference data dashboard.
-5. **`printable_page_element_view`**: Denormalizes page set elements by joining `page_element` with `reference_item_view`, simplifying the Page Editor UI and AlbumEasy PDF generation.
+5. **`printable_page_element_view`**: Denormalizes page set elements by joining `page_element` with `reference_item_view`, simplifying the Page Editor UI and Direct PDF generation.
 6. **`report_definition_view`**: Joins `report_definition` with `category_schema` to project report definitions with human-readable category names and system template badges.
 7. **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.
 8. **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
@@ -469,7 +469,7 @@ Omnix provides `shared/src/commonMain/composeResources/files/reference_data/coln
 ### Pre-Decimal Currency Converter Plugin (`pre_decimal_converter.py`)
 For Colnect imports of British (GB) stamps, face values frequently appear with irregular notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of `shared/src/commonMain/composeResources/files/plugins/pre_decimal_converter.py` (which is bundled and automatically extracted to `~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`) is to fix non-standard face values such as `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`.
 - **Purpose**:
-  1. **Malformed String & Suffix Normalization**: Cleans irregular apostrophes and suffixes (converting `2'6s` into `2/6` with `d` suffix, and pre-decimal `6p` into `6` with `d` suffix). Injects `_override_currency_prefix` and `_override_currency_suffix` along with cleaned `face_value` into the item's details. This guarantees `ReferenceItemModel.displayFaceValue` formats items with their proper currency symbols (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy template output.
+  1. **Malformed String & Suffix Normalization**: Cleans irregular apostrophes and suffixes (converting `2'6s` into `2/6` with `d` suffix, and pre-decimal `6p` into `6` with `d` suffix). Injects `_override_currency_prefix` and `_override_currency_suffix` along with cleaned `face_value` into the item's details. This guarantees `ReferenceItemModel.displayFaceValue` formats items with their proper currency symbols (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and album page output.
   2. **Numeric Pence Calculation (`face_value_num`)**: Normalizes typography and fractions (`½`, `¼`, `¾`, `1/2`), computing total pence as a floating-point number (12d per shilling, 240d per pound: e.g., `2/6` = 30.0d, `10s` = 120.0d). This enables correct numeric sorting by face value across all pre-decimal items.
 - **Protocol**: Operates over Omnix's standard two-way JSON stdio pipeline, supporting both single-item processing and high-throughput batch operations (`"action": "UPDATE_ITEMS"` with `bulkUpdates`).
 
@@ -838,7 +838,7 @@ Omnix comes pre-seeded with fifteen production-ready templates. Template files a
 5. `FULL_INVENTORY_CSV`: Strict RFC 4180 CSV export with double-quote escaping (`replace({'"': '""'})`).
 6. `WEB_SHOWCASE_HTML`: Self-contained, responsive dark/light grid showcase with client-side search and an interactive lightbox reading `data-*` attributes (safeguarding titles containing apostrophes or quotes).
 7. `ASTRO_WEB_BUNDLE_MD`: Astro/Hugo static site generator directory bundle producing per-item Markdown files with YAML frontmatter (`layout: collectible`), bundled image binaries, and `site.json`.
-8. `INTERACTIVE_DIGITAL_EXHIBIT_HTML`: Compiles AlbumEasy digital Page Sets into responsive web exhibits with high-resolution image viewing.
+8. `INTERACTIVE_DIGITAL_EXHIBIT_HTML`: Compiles digital Page Sets into responsive web exhibits with high-resolution image viewing.
 9. `CERTIFIED_REGISTRY_HTML`: Specialized census registry for third-party graded specimens (PCGS, NGC, PSE, PMG).
 10. `DUPLICATES_TRADERS_HTML`: Surplus copy inventory sheet with condition grades, asking prices, and bourse trade checkboxes.
 11. `COLLECTION_DASHBOARD_HTML`: Executive collection KPI dashboard with portfolio metrics, Top 10 Crown Jewels, and country/grade share charts.

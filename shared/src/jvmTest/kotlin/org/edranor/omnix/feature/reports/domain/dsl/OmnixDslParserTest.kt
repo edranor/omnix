@@ -591,4 +591,342 @@ class OmnixDslParserTest {
         assertEquals("Page Title Stmt", ast.pages[2].config.insideBorderHeader?.centerText)
         kotlin.test.assertNull(ast.pages[3].config.insideBorderHeader)
     }
+
+    @Test
+    fun testEmptyAndNotEmptyFunctions() {
+        val script =
+            """
+            set null_var = null
+            set empty_str = ""
+            set blank_str = "   "
+            set text_var = "Great Britain"
+            
+            page
+                if empty(null_var)
+                    text "null is empty"
+                end
+                if empty(empty_str)
+                    text "empty string is empty"
+                end
+                if empty(blank_str)
+                    text "blank string is empty"
+                end
+                if not_empty(text_var)
+                    text "text is not empty"
+                end
+                if not_empty(null_var)
+                    text "should not appear"
+                end
+                if not_empty(blank_str)
+                    text "should not appear either"
+                end
+            """.trimIndent()
+
+        val ast = builder.parseScript(script)
+        assertEquals(1, ast.pages.size)
+        val texts = ast.pages[0].nodes.filterIsInstance<AstPageNode.TextBlock>().map { it.text }
+        assertEquals(
+            listOf(
+                "null is empty",
+                "empty string is empty",
+                "blank string is empty",
+                "text is not empty",
+            ),
+            texts,
+        )
+    }
+
+    @Test
+    fun testFourTierHierarchy_directivesAndOverrides() {
+        val script =
+            """
+            default_header "v1 2026-10-14", font=font("Helvetica", 10.0), align="left", offset=2.0
+            default_title "Great Britain", font=font("Times", 20.0, "bold"), offset=5.0
+            default_subtitle "King George VI 1936-52", font=font("Times", 14.0), offset=4.0
+            default_section_title "Definitives 1939", font=font("Times", 12.0), offset=3.0
+
+            page
+            page header="v2 2026-10-15", title="United Kingdom", subtitle="Queen Elizabeth II", section_title="Commemoratives 1953"
+            page
+                header ""
+                title ""
+                subtitle ""
+                section_title ""
+            """.trimIndent()
+
+        val ast = builder.parseScript(script)
+        assertEquals(3, ast.pages.size)
+
+        // Page 1 inherits all 4 tiers from default
+        val p1 = ast.pages[0]
+        assertEquals("v1 2026-10-14", p1.config.aboveBorderHeader?.leftText)
+        assertEquals("Helvetica", p1.config.aboveBorderHeader?.font?.family)
+        assertEquals(10.0, p1.config.aboveBorderHeader?.font?.sizePt)
+
+        assertEquals("Great Britain", p1.config.insideBorderTitle?.centerText)
+        assertEquals("Times", p1.config.insideBorderTitle?.font?.family)
+        assertEquals(20.0, p1.config.insideBorderTitle?.font?.sizePt)
+
+        assertEquals("King George VI 1936-52", p1.config.insideBorderSubtitle?.centerText)
+        assertEquals("Times", p1.config.insideBorderSubtitle?.font?.family)
+        assertEquals(14.0, p1.config.insideBorderSubtitle?.font?.sizePt)
+
+        assertEquals("Definitives 1939", p1.config.insideBorderSectionTitle?.centerText)
+        assertEquals("Times", p1.config.insideBorderSectionTitle?.font?.family)
+        assertEquals(12.0, p1.config.insideBorderSectionTitle?.font?.sizePt)
+
+        // Page 2 overrides all 4 tiers via page arguments
+        val p2 = ast.pages[1]
+        assertEquals("v2 2026-10-15", p2.config.aboveBorderHeader?.leftText)
+        assertEquals("United Kingdom", p2.config.insideBorderTitle?.centerText)
+        assertEquals("Queen Elizabeth II", p2.config.insideBorderSubtitle?.centerText)
+        assertEquals("Commemoratives 1953", p2.config.insideBorderSectionTitle?.centerText)
+
+        // Page 3 suppresses all 4 tiers via empty strings
+        val p3 = ast.pages[2]
+        kotlin.test.assertNull(p3.config.aboveBorderHeader)
+        kotlin.test.assertNull(p3.config.insideBorderTitle)
+        kotlin.test.assertNull(p3.config.insideBorderSubtitle)
+        kotlin.test.assertNull(p3.config.insideBorderSectionTitle)
+    }
+
+    @Test
+    fun testBuildFromPageSet_fourTierHierarchy() {
+        val pageSet =
+            PageSetModel(
+                id = "ps_full",
+                name = "Full Hierarchy Set",
+                header = "v1 2026-10-14",
+                headerFont = "Times",
+                headerFontSize = 10.0,
+                title = "Great Britain",
+                titleFont = "Times",
+                titleFontSize = 20.0,
+                subtitle = "King George VI",
+                subtitleFont = "Times",
+                subtitleFontSize = 14.0,
+                sectionTitleFont = "Times",
+                sectionTitleFontSize = 12.0,
+            )
+
+        val page1 =
+            PageModel(
+                id = "p1",
+                pageSetId = "ps_full",
+                sequence = 1,
+                name = "Page 1",
+                sectionTitle = "1937 Coronation",
+            )
+        val page2 =
+            PageModel(
+                id = "p2",
+                pageSetId = "ps_full",
+                sequence = 2,
+                name = "Page 2",
+                header = "v2 Custom Header",
+                title = "Custom Title",
+                subtitle = "Custom Subtitle",
+                sectionTitle = "Custom Section Title",
+            )
+        val page3 =
+            PageModel(
+                id = "p3",
+                pageSetId = "ps_full",
+                sequence = 3,
+                name = "Page 3",
+                header = "",
+                title = "",
+                subtitle = "",
+                sectionTitle = "",
+            )
+
+        val ast =
+            builder.buildFromPageSet(
+                pageSet = pageSet,
+                pages = listOf(page1 to emptyList(), page2 to emptyList(), page3 to emptyList()),
+                referenceItems = emptyMap(),
+                templateContent = BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                customFonts = emptyList(),
+            )
+
+        // Page 1: inherits header, title, subtitle from album, has page-level sectionTitle
+        assertEquals("v1 2026-10-14", ast.pages[0].config.aboveBorderHeader?.centerText)
+        assertEquals("Great Britain", ast.pages[0].config.insideBorderTitle?.centerText)
+        assertEquals("King George VI", ast.pages[0].config.insideBorderSubtitle?.centerText)
+        assertEquals("1937 Coronation", ast.pages[0].config.insideBorderSectionTitle?.centerText)
+
+        // Page 2: overrides all
+        assertEquals("v2 Custom Header", ast.pages[1].config.aboveBorderHeader?.centerText)
+        assertEquals("Custom Title", ast.pages[1].config.insideBorderTitle?.centerText)
+        assertEquals("Custom Subtitle", ast.pages[1].config.insideBorderSubtitle?.centerText)
+        assertEquals("Custom Section Title", ast.pages[1].config.insideBorderSectionTitle?.centerText)
+
+        // Page 3: suppresses all with blank strings
+        kotlin.test.assertNull(ast.pages[2].config.aboveBorderHeader)
+        kotlin.test.assertNull(ast.pages[2].config.insideBorderTitle)
+        kotlin.test.assertNull(ast.pages[2].config.insideBorderSubtitle)
+        kotlin.test.assertNull(ast.pages[2].config.insideBorderSectionTitle)
+    }
+
+    @Test
+    fun testTitleTopOffset_dslParsingAndDefaulting() {
+        val dsl =
+            """
+            default_title "Global Title", offset=5.0
+            page
+            page title="Page Title 2", top_offset=8.5
+            page
+                title "Page Title 3", top_pad=4.0
+            page
+                title "Page Title 4", top_offset=0.0
+            """.trimIndent()
+
+        val ast = builder.parseScript(dsl)
+        // Default top offset is 6.0 mm
+        assertEquals(6.0, ast.defaultPageConfig.insideBorderHeader?.topOffsetMm)
+        assertEquals(6.0, ast.pages[0].config.insideBorderHeader?.topOffsetMm)
+
+        // Page 2 specifies top_offset=8.5
+        assertEquals(8.5, ast.pages[1].config.insideBorderHeader?.topOffsetMm)
+
+        // Page 3 specifies top_pad=4.0
+        assertEquals(4.0, ast.pages[2].config.insideBorderHeader?.topOffsetMm)
+
+        // Page 4 specifies top_offset=0.0
+        assertEquals(0.0, ast.pages[3].config.insideBorderHeader?.topOffsetMm)
+    }
+
+    @Test
+    fun testTitleTopOffset_layoutCalculation() {
+        val dsl =
+            """
+            default_page_size 215.9, 279.4
+            default_margins 15.0, 15.0, 15.0, 15.0
+            default_page_border 0.5, 0.1, 0.0, 1.0
+            default_title "Padded Title", top_offset=7.0
+            page
+            """.trimIndent()
+
+        val ast = builder.parseScript(dsl)
+        val layouts = OmnixPageLayoutCalculator.calculateDocumentLayout(ast)
+        assertEquals(1, layouts.size)
+
+        // Top margin = 15.0. Border frame Y = 15.0.
+        // Inside border start = borderFrameY + max(borderPadding.topMm (0.0), 2.0) = 17.0
+        // With top_offset = 7.0, title yMm should be 17.0 + 7.0 = 24.0 mm
+        val titleBox = layouts[0].bandTexts.first { box -> box.lines.any { it.contains("Padded Title") } }
+        assertEquals(24.0, titleBox.yMm, 0.01)
+    }
+
+    @Test
+    fun `parses paragraph with inline side-by-side image on left`() {
+        val dsl =
+            """
+            default_page_size 210.0, 297.0
+            default_margins 20.0, 20.0, 20.0, 20.0
+            page
+                paragraph "Historical commentary describing watermark varieties.",
+                    image_path="stamps/watermark.png",
+                    image_width=40.0,
+                    image_height=30.0,
+                    image_position="left",
+                    image_caption="Crown CA Watermark"
+            """.trimIndent()
+
+        val ast = builder.parseScript(dsl)
+        assertEquals(1, ast.pages.size)
+        val nodes = ast.pages[0].nodes
+        assertEquals(1, nodes.size)
+
+        val section = nodes[0] as AstPageNode.MultiColumnSection
+        assertEquals(2, section.columns.size)
+        assertEquals(40.0, section.columnWidthsMm[0])
+
+        // Column 0 is Image
+        val col0Nodes = section.columns[0]
+        assertEquals(1, col0Nodes.size)
+        val imgRow = col0Nodes[0] as AstPageNode.ItemRow
+        val imgBox = imgRow.items[0] as AstRowItem.ItemBox
+        assertEquals("stamps/watermark.png", imgBox.path)
+        assertEquals("Crown CA Watermark", imgBox.footerCenterText)
+
+        // Column 1 is Paragraph Text
+        val col1Nodes = section.columns[1]
+        assertEquals(1, col1Nodes.size)
+        val textBlock = col1Nodes[0] as AstPageNode.TextBlock
+        assertEquals("Historical commentary describing watermark varieties.", textBlock.text)
+        assertTrue(textBlock.isParagraph)
+    }
+
+    @Test
+    fun `parses paragraph with inline side-by-side image on right`() {
+        val dsl =
+            """
+            default_page_size 210.0, 297.0
+            default_margins 20.0, 20.0, 20.0, 20.0
+            page
+                paragraph "Narrative on left with illustration on right.",
+                    image_path="stamps/illustration.png",
+                    image_width=50.0,
+                    image_height=40.0,
+                    image_position="right"
+            """.trimIndent()
+
+        val ast = builder.parseScript(dsl)
+        val section = ast.pages[0].nodes[0] as AstPageNode.MultiColumnSection
+        assertEquals(2, section.columns.size)
+
+        // Column 0 is Text
+        val textBlock = section.columns[0][0] as AstPageNode.TextBlock
+        assertEquals("Narrative on left with illustration on right.", textBlock.text)
+
+        // Column 1 is Image
+        val imgRow = section.columns[1][0] as AstPageNode.ItemRow
+        val imgBox = imgRow.items[0] as AstRowItem.ItemBox
+        assertEquals("stamps/illustration.png", imgBox.path)
+        assertEquals(50.0, section.columnWidthsMm[1])
+    }
+
+    @Test
+    fun `builds MultiColumnSection from PageElementModel paragraph with image`() {
+        val pageSet = PageSetModel(id = "ps1", name = "Test Album", pageWidth = 210.0, pageHeight = 297.0)
+        val page = PageModel(id = "p1", pageSetId = "ps1", sequence = 1L, name = "Page 1")
+        val paragraphElement =
+            PageElementModel(
+                id = "elem_para",
+                pageId = "p1",
+                sequence = 1L,
+                elementType = PageElementType.PARAGRAPH,
+                textContent = "Paragraph with attached image",
+                imagePath = "db://image/123",
+                width = 45.0,
+                // Right
+                hPosition = 1.0,
+                imageCaption = "Plate flaw",
+                showBorder = true,
+            )
+
+        val template = BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+        val ast =
+            builder.buildFromPageSet(
+                pageSet = pageSet,
+                pages = listOf(page to listOf(paragraphElement)),
+                referenceItems = emptyMap(),
+                templateContent = template,
+                resolvedImagePaths = mapOf("db://image/123" to "resolved_img.png"),
+            )
+
+        val section = ast.pages[0].nodes.filterIsInstance<AstPageNode.MultiColumnSection>().firstOrNull()
+        assertNotNull(section, "Should create a MultiColumnSection for paragraph with inline image")
+        assertEquals(2, section.columns.size)
+
+        // Image is on right (hPosition = 1.0)
+        val textBlock = section.columns[0][0] as AstPageNode.TextBlock
+        assertEquals("Paragraph with attached image", textBlock.text)
+
+        val imgRow = section.columns[1][0] as AstPageNode.ItemRow
+        val imgBox = imgRow.items[0] as AstRowItem.ItemBox
+        assertEquals("resolved_img.png", imgBox.path)
+        assertEquals("Plate flaw", imgBox.footerCenterText)
+    }
 }

@@ -305,4 +305,166 @@ class DirectPdfGeneratorTest {
 
             tempDir.toFile().deleteRecursively()
         }
+
+    @Test
+    fun `generates valid PDF using built-in Caladea Carlito Pagella and Bonum fonts`() =
+        runTest {
+            val tempDir = Files.createTempDirectory("omnix_builtin_fonts_test")
+            val pdfFile = tempDir.resolve("fonts_output.pdf").toFile()
+
+            val pageConfig =
+                AstPageConfig(
+                    widthMm = 210.0,
+                    heightMm = 297.0,
+                    leftMarginMm = 20.0,
+                    rightMarginMm = 20.0,
+                    topMarginMm = 20.0,
+                    bottomMarginMm = 20.0,
+                    aboveBorderHeader =
+                        AstRunningBandSpec(
+                            centerText = "Built-in Fonts Test",
+                            font = AstFontSpec("Pagella", 14.0, FontStyleSpec.BOLD),
+                        ),
+                )
+
+            val ast =
+                OmnixAlbumAst(
+                    title = "Built-in Fonts Test",
+                    defaultPageConfig = pageConfig,
+                    pages =
+                        listOf(
+                            AstPage(
+                                pageIndex = 1,
+                                config = pageConfig,
+                                nodes =
+                                    listOf(
+                                        AstPageNode.TextBlock(
+                                            text = "Caladea serif text sample",
+                                            isParagraph = false,
+                                            font = AstFontSpec("Caladea", 11.0, FontStyleSpec.NORMAL),
+                                            align = TextBlockAlign.CENTER,
+                                        ),
+                                        AstPageNode.TextBlock(
+                                            text = "Carlito sans-serif text sample",
+                                            isParagraph = false,
+                                            font = AstFontSpec("Carlito", 11.0, FontStyleSpec.BOLD),
+                                            align = TextBlockAlign.CENTER,
+                                        ),
+                                        AstPageNode.TextBlock(
+                                            text = "Pagella Palatino-compatible text sample",
+                                            isParagraph = false,
+                                            font = AstFontSpec("Pagella", 11.0, FontStyleSpec.ITALIC),
+                                            align = TextBlockAlign.CENTER,
+                                        ),
+                                        AstPageNode.TextBlock(
+                                            text = "Bonum Bookman-compatible text sample",
+                                            isParagraph = false,
+                                            font = AstFontSpec("Bonum", 11.0, FontStyleSpec.BOLD_ITALIC),
+                                            align = TextBlockAlign.CENTER,
+                                        ),
+                                    ),
+                            ),
+                        ),
+                )
+
+            val result = generator.generatePdf(ast, pdfFile.absolutePath, tempDir.toString())
+            assertTrue(result.success, "PDF generation should succeed, error: ${result.errorMessage}")
+            assertTrue(pdfFile.exists(), "Output PDF must exist")
+            assertTrue(pdfFile.length() > 0, "Output PDF must not be empty")
+
+            Loader.loadPDF(pdfFile).use { doc ->
+                val text = PDFTextStripper().getText(doc)
+                assertTrue(text.contains("Built-in Fonts Test"), "PDF must contain header text")
+                assertTrue(text.contains("Caladea serif text sample"), "PDF must contain Caladea text")
+                assertTrue(text.contains("Carlito sans-serif text sample"), "PDF must contain Carlito text")
+                assertTrue(text.contains("Pagella Palatino-compatible text sample"), "PDF must contain Pagella text")
+                assertTrue(text.contains("Bonum Bookman-compatible text sample"), "PDF must contain Bonum text")
+            }
+
+            tempDir.toFile().deleteRecursively()
+        }
+
+    @Test
+    fun `generates valid PDF with MultiColumnSection containing inline image and paragraph`() =
+        runTest {
+            val tempDir = Files.createTempDirectory("omnix_multicol_test")
+            val pdfFile = tempDir.resolve("multicol.pdf").toFile()
+            val imgFile = tempDir.resolve("sample.png").toFile()
+
+            val image = java.awt.image.BufferedImage(10, 10, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            javax.imageio.ImageIO.write(image, "PNG", imgFile)
+
+            val pageConfig =
+                AstPageConfig(
+                    widthMm = 210.0,
+                    heightMm = 297.0,
+                    leftMarginMm = 20.0,
+                    rightMarginMm = 20.0,
+                    topMarginMm = 20.0,
+                    bottomMarginMm = 20.0,
+                    horizontalSpacingMm = 5.0,
+                    verticalSpacingMm = 5.0,
+                )
+
+            val ast =
+                OmnixAlbumAst(
+                    title = "MultiColumn Test",
+                    defaultPageConfig = pageConfig,
+                    pages =
+                        listOf(
+                            AstPage(
+                                pageIndex = 1,
+                                config = pageConfig,
+                                nodes =
+                                    listOf(
+                                        AstPageNode.MultiColumnSection(
+                                            columnWidthsMm = listOf(50.0, 115.0),
+                                            gapMm = 5.0,
+                                            columns =
+                                                listOf(
+                                                    listOf(
+                                                        AstPageNode.ItemRow(
+                                                            align = RowAlignmentMode.FIXED,
+                                                            font = AstFontSpec("Helvetica", 8.0, FontStyleSpec.NORMAL),
+                                                            borderThicknessMm = 0.2,
+                                                            horizontalSpacingMm = 5.0,
+                                                            verticalSpacingMm = 5.0,
+                                                            items =
+                                                                listOf(
+                                                                    AstRowItem.ItemBox(
+                                                                        itemWidthMm = 40.0,
+                                                                        itemHeightMm = 30.0,
+                                                                        path = imgFile.absolutePath,
+                                                                        footerCenterText = "Inline Figure",
+                                                                    ),
+                                                                ),
+                                                        ),
+                                                    ),
+                                                    listOf(
+                                                        AstPageNode.TextBlock(
+                                                            text = "This is a detailed paragraph displayed alongside the figure on its left.",
+                                                            isParagraph = true,
+                                                            font = AstFontSpec("Helvetica", 10.0, FontStyleSpec.NORMAL),
+                                                            align = TextBlockAlign.LEFT,
+                                                        ),
+                                                    ),
+                                                ),
+                                        ),
+                                    ),
+                            ),
+                        ),
+                )
+
+            val result = generator.generatePdf(ast, pdfFile.absolutePath, tempDir.toFile().absolutePath)
+            assertTrue(result.success, "PDF generation should succeed: ${result.errorMessage}")
+            assertTrue(pdfFile.exists() && pdfFile.length() > 0)
+
+            Loader.loadPDF(pdfFile).use { doc ->
+                val text = PDFTextStripper().getText(doc)
+                assertTrue(text.contains("Inline Figure"))
+                assertTrue(text.contains("alongside the figure"))
+            }
+
+            tempDir.toFile().deleteRecursively()
+        }
 }

@@ -58,7 +58,7 @@ fun PageEditorLineBreakDialog(
     initialFontFamily: String = "",
     initialFontSize: String = "",
     customFonts: List<AlbumEasyCustomFont> = emptyList(),
-    defaultFontFamily: String = "HN",
+    defaultFontFamily: String = "Helvetica",
     defaultFontSize: Double = 8.0,
     onConfirm: (rowAlignment: String, fontFamily: String?, fontSize: Double?) -> Unit,
     onDismiss: () -> Unit,

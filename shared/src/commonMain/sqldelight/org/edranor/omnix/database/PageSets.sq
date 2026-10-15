@@ -22,15 +22,15 @@ INSERT INTO page_set (
     id, name, country_id, section_id, template_filename, page_width, page_height, top_margin, bottom_margin, left_margin, right_margin,
     horizontal_spacing, vertical_spacing, mount_border_size, default_header, default_sub_header, default_footer,
     header, header_font, header_font_size, page_font, page_font_size, item_font, item_font_size, mount_color, theme_id, title,
-    title_font, title_font_size
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    title_font, title_font_size, subtitle, subtitle_font, subtitle_font_size, section_title_font, section_title_font_size
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePageSet:
 UPDATE page_set SET
     name = ?, country_id = ?, section_id = ?, template_filename = ?, page_width = ?, page_height = ?, top_margin = ?, bottom_margin = ?, left_margin = ?, right_margin = ?,
     horizontal_spacing = ?, vertical_spacing = ?, mount_border_size = ?, default_header = ?, default_sub_header = ?, default_footer = ?,
     header = ?, header_font = ?, header_font_size = ?, page_font = ?, page_font_size = ?, item_font = ?, item_font_size = ?, mount_color = ?, theme_id = ?, title = ?,
-    title_font = ?, title_font_size = ?
+    title_font = ?, title_font_size = ?, subtitle = ?, subtitle_font = ?, subtitle_font_size = ?, section_title_font = ?, section_title_font_size = ?
 WHERE id = ?;
 
 deletePageSet:
@@ -50,14 +50,14 @@ insertPrintablePage:
 INSERT INTO printable_page (
     id, page_set_id, sequence, name, set_id, filter_id, template_filename,
     row_spacing, col_spacing, font_family, font_size, item_font_family, item_font_size, page_width, page_height, title,
-    title_font_family, title_font_size
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    title_font_family, title_font_size, header, subtitle, section_title
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePrintablePage:
 UPDATE printable_page SET
     sequence = ?, name = ?, set_id = ?, filter_id = ?, template_filename = ?,
     row_spacing = ?, col_spacing = ?, font_family = ?, font_size = ?, item_font_family = ?, item_font_size = ?, page_width = ?, page_height = ?, title = ?,
-    title_font_family = ?, title_font_size = ?
+    title_font_family = ?, title_font_size = ?, header = ?, subtitle = ?, section_title = ?
 WHERE id = ?;
 
 deletePrintablePage:

@@ -63,16 +63,21 @@ data class PageSetExportData(
     val defaultSubHeader: String? = null,
     val defaultFooter: String? = null,
     val header: String? = null,
-    val headerFont: String? = "TB",
-    val headerFontSize: Double? = 24.0,
-    val pageFont: String? = "HN",
+    val headerFont: String? = "Times",
+    val headerFontSize: Double? = 10.0,
+    val pageFont: String? = "Helvetica",
     val pageFontSize: Double? = 10.0,
-    val itemFont: String? = "HN",
+    val itemFont: String? = "Helvetica",
     val itemFontSize: Double? = 8.0,
     val mountColor: String? = "Black",
     val title: String? = null,
-    val titleFont: String? = "TB",
+    val titleFont: String? = "Times",
     val titleFontSize: Double? = 20.0,
+    val subtitle: String? = null,
+    val subtitleFont: String? = "Times",
+    val subtitleFontSize: Double? = 14.0,
+    val sectionTitleFont: String? = "Times",
+    val sectionTitleFontSize: Double? = 12.0,
 )
 
 /**
@@ -96,6 +101,9 @@ data class PageExportData(
     val title: String? = null,
     val titleFontFamily: String? = null,
     val titleFontSize: Double? = null,
+    val header: String? = null,
+    val subtitle: String? = null,
+    val sectionTitle: String? = null,
 )
 
 /**

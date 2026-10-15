@@ -181,6 +181,11 @@ class DatabaseSchemaTest {
             title = "Set Title",
             title_font = "TB",
             title_font_size = 20.0,
+            subtitle = null,
+            subtitle_font = "TB",
+            subtitle_font_size = 14.0,
+            section_title_font = "TB",
+            section_title_font_size = 12.0,
         )
 
         database.pageSetsQueries.insertPrintablePage(
@@ -202,6 +207,9 @@ class DatabaseSchemaTest {
             title = "Page Title",
             title_font_family = "TB",
             title_font_size = 20.0,
+            header_ = null,
+            subtitle = null,
+            section_title = null,
         )
 
         database.pageSetsQueries.insertPageElement(

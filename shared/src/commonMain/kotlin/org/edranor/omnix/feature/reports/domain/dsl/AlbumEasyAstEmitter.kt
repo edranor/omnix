@@ -9,6 +9,7 @@
 
 package org.edranor.omnix.feature.reports.domain.dsl
 
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import kotlin.math.round
 
 /**
@@ -32,10 +33,55 @@ class AlbumEasyAstEmitter {
     fun emitWithWarnings(ast: OmnixAlbumAst): AlbumEasyEmissionResult {
         val sb = StringBuilder()
         val warnings = ast.warnings.toMutableList()
-        val customFontsByFamily = ast.customFonts.associateBy({ it.fontName.lowercase() }, { it.alias })
-        val customFontAliases = ast.customFonts.map { it.alias.lowercase() }.toSet()
 
-        fun resolveAeFontCode(font: AstFontSpec): String = toAlbumEasyFontCode(font, customFontsByFamily, customFontAliases)
+        val allUsedFonts = collectAllFonts(ast)
+        val effectiveCustomFonts = ast.customFonts.toMutableList()
+        val customFontAliases = effectiveCustomFonts.map { it.alias.lowercase() }.toMutableSet()
+        val customFontsByFamily = effectiveCustomFonts.associateBy({ it.fontName.lowercase() }, { it.alias }).toMutableMap()
+        for (cf in effectiveCustomFonts) {
+            customFontsByFamily[cf.alias.lowercase()] = cf.alias
+        }
+        val customFontsBySpec = mutableMapOf<Pair<String, FontStyleSpec>, String>()
+
+        for (font in allUsedFonts) {
+            val cleanedFamily = cleanFamilyName(font.family)
+            val lowerFamily = cleanedFamily.lowercase()
+            if (isStandardAlbumEasyFamily(lowerFamily)) continue
+
+            val matchedExisting =
+                effectiveCustomFonts.firstOrNull {
+                    it.alias.equals(cleanedFamily, ignoreCase = true) ||
+                        it.fontName.equals(cleanedFamily, ignoreCase = true) ||
+                        it.fontName.equals(resolveSystemFontName(font), ignoreCase = true)
+                }
+
+            if (matchedExisting != null && font.style == FontStyleSpec.NORMAL) {
+                customFontsBySpec[lowerFamily to font.style] = matchedExisting.alias
+                customFontsByFamily[lowerFamily] = matchedExisting.alias
+                continue
+            }
+
+            val fontName = resolveSystemFontName(font)
+            val existingFace =
+                effectiveCustomFonts.firstOrNull {
+                    it.fontName.equals(fontName, ignoreCase = true)
+                }
+
+            if (existingFace != null) {
+                customFontsBySpec[lowerFamily to font.style] = existingFace.alias
+            } else {
+                val alias = resolveFontAlias(font, customFontAliases)
+                val synthesized = AlbumEasyCustomFont(alias = alias, fontName = fontName)
+                effectiveCustomFonts.add(synthesized)
+                customFontAliases.add(alias.lowercase())
+                customFontsByFamily[lowerFamily] = alias
+                customFontsByFamily[fontName.lowercase()] = alias
+                customFontsBySpec[lowerFamily to font.style] = alias
+            }
+        }
+
+        fun resolveAeFontCode(font: AstFontSpec): String =
+            toAlbumEasyFontCode(font, customFontsByFamily, customFontAliases, customFontsBySpec)
 
         val base = ast.defaultPageConfig
 
@@ -46,9 +92,9 @@ class AlbumEasyAstEmitter {
         emitMarginsCommand(sb, base)
         sb.appendLine("ALBUM_PAGES_SPACING (${fmt(base.horizontalSpacingMm)} ${fmt(base.verticalSpacingMm)})")
 
-        if (ast.customFonts.isNotEmpty()) {
+        if (effectiveCustomFonts.isNotEmpty()) {
             sb.appendLine()
-            for (font in ast.customFonts) {
+            for (font in effectiveCustomFonts) {
                 sb.appendLine("ALBUM_DEFINE_FONT (${font.alias} \"${escapeAeString(font.fontName)}\")")
             }
         }
@@ -147,6 +193,24 @@ class AlbumEasyAstEmitter {
                         mt.font,
                     )} ${fmt(mt.font.sizePt)} $sideCode \"${escapeAeString(mt.text)}\" ${fmt(mt.offsetMm)})",
                 )
+            }
+
+            cfg.insideBorderSubtitle?.takeIf { it.enabled && it.hasAnyText }?.let { sub ->
+                val fontCode = resolveAeFontCode(sub.font)
+                val fontSize = fmt(sub.font.sizePt)
+                val text = escapeAeString(sub.centerText.ifEmpty { sub.leftText }.ifEmpty { sub.rightText })
+                val vspaceSuffix = if (sub.offsetMm != 0.0) " ${fmt(sub.offsetMm)}" else ""
+                sb.appendLine()
+                sb.appendLine("PAGE_TEXT_CENTRE ($fontCode $fontSize \"$text\"$vspaceSuffix)")
+            }
+
+            cfg.insideBorderSectionTitle?.takeIf { it.enabled && it.hasAnyText }?.let { sec ->
+                val fontCode = resolveAeFontCode(sec.font)
+                val fontSize = fmt(sec.font.sizePt)
+                val text = escapeAeString(sec.centerText.ifEmpty { sec.leftText }.ifEmpty { sec.rightText })
+                val vspaceSuffix = if (sec.offsetMm != 0.0) " ${fmt(sec.offsetMm)}" else ""
+                sb.appendLine()
+                sb.appendLine("PAGE_TEXT_CENTRE ($fontCode $fontSize \"$text\"$vspaceSuffix)")
             }
 
             emitNodeList(sb, page.nodes, cfg, ::resolveAeFontCode, warnings)
@@ -391,16 +455,14 @@ class AlbumEasyAstEmitter {
                 }
 
                 is AstPageNode.MultiColumnSection -> {
+                    warnings.add("Multi-column layout is not supported by AlbumEasy. Columns were exported sequentially as a fallback.")
                     sb.appendLine()
-                    val widthsStr = node.columnWidthsMm.joinToString(" ") { fmt(it) }
-                    sb.appendLine("PAGE_COLUMN_START ($widthsStr ${fmt(node.gapMm)})")
-                    node.columns.forEachIndexed { colIdx, colNodes ->
-                        if (colIdx > 0) {
-                            sb.appendLine("PAGE_COLUMN_NEXT")
-                        }
+                    sb.appendLine(
+                        "# NOTE: AlbumEasy does not support multi-column layouts. The following column elements are emitted sequentially.",
+                    )
+                    node.columns.forEach { colNodes ->
                         emitNodeList(sb, colNodes, pageConfig, resolveAeFontCode, warnings)
                     }
-                    sb.appendLine("PAGE_COLUMN_END")
                 }
             }
         }
@@ -494,15 +556,158 @@ class AlbumEasyAstEmitter {
             else -> "C" to ""
         }
 
+    private fun collectAllFonts(ast: OmnixAlbumAst): List<AstFontSpec> {
+        val fonts = mutableListOf<AstFontSpec>()
+
+        fun collectConfig(cfg: AstPageConfig) {
+            fonts.add(cfg.defaultFont)
+            cfg.defaultItemFont?.let { fonts.add(it) }
+            cfg.aboveBorderHeader?.font?.let { fonts.add(it) }
+            cfg.insideBorderHeader?.font?.let { fonts.add(it) }
+            cfg.insideBorderSubtitle?.font?.let { fonts.add(it) }
+            cfg.insideBorderSectionTitle?.font?.let { fonts.add(it) }
+            cfg.footer?.font?.let { fonts.add(it) }
+            for (mt in cfg.marginTexts) {
+                fonts.add(mt.font)
+            }
+            cfg.defaultItemStyle.insideFont?.let { fonts.add(it) }
+            cfg.defaultItemStyle.footerFont?.let { fonts.add(it) }
+            cfg.defaultItemStyle.headingFont?.let { fonts.add(it) }
+        }
+
+        collectConfig(ast.defaultPageConfig)
+
+        fun collectNodes(nodes: List<AstPageNode>) {
+            for (node in nodes) {
+                when (node) {
+                    is AstPageNode.ItemRow -> {
+                        fonts.add(node.font)
+                        for (item in node.items) {
+                            if (item is AstRowItem.ItemBox) {
+                                item.heading?.font?.let { fonts.add(it) }
+                                item.style.insideFont?.let { fonts.add(it) }
+                                item.style.footerFont?.let { fonts.add(it) }
+                                item.style.headingFont?.let { fonts.add(it) }
+                            }
+                        }
+                    }
+                    is AstPageNode.TextBlock -> {
+                        fonts.add(node.font)
+                    }
+                    is AstPageNode.MultiColumnSection -> {
+                        for (col in node.columns) {
+                            collectNodes(col)
+                        }
+                    }
+                    is AstPageNode.VerticalSpace, is AstPageNode.HorizontalRule -> {}
+                }
+            }
+        }
+
+        for (page in ast.pages) {
+            collectConfig(page.config)
+            collectNodes(page.nodes)
+        }
+
+        return fonts
+    }
+
     companion object {
+        fun cleanFamilyName(family: String): String {
+            val trimmed = family.trim()
+            val lower = trimmed.lowercase()
+            return when {
+                lower.endsWith(" bold italic") -> trimmed.dropLast(12).trim()
+                lower.endsWith(" bold_italic") -> trimmed.dropLast(12).trim()
+                lower.endsWith(" regular") -> trimmed.dropLast(8).trim()
+                lower.endsWith(" normal") -> trimmed.dropLast(7).trim()
+                lower.endsWith(" bold") -> trimmed.dropLast(5).trim()
+                lower.endsWith(" italic") -> trimmed.dropLast(7).trim()
+                else -> trimmed
+            }
+        }
+
+        fun isStandardAlbumEasyFamily(family: String): Boolean {
+            val lower = cleanFamilyName(family).lowercase()
+            return lower in
+                setOf(
+                    "times", "times new roman", "tn", "tb", "ti", "tbi",
+                    "courier", "courier new", "cn", "cb", "ci", "cbi",
+                    "helvetica", "arial", "hn", "hb", "hi", "hbi",
+                )
+        }
+
+        fun resolveSystemFontName(font: AstFontSpec): String {
+            val cleanedFamily = cleanFamilyName(font.family)
+            val lower = cleanedFamily.lowercase()
+            val baseName =
+                when (lower) {
+                    "caladea" -> "Caladea"
+                    "cambria" -> "Cambria"
+                    "carlito" -> "Carlito"
+                    "calibri" -> "Calibri"
+                    "pagella", "tex gyre pagella", "texgyre pagella" -> "TeX Gyre Pagella"
+                    "palatino", "palatino linotype" -> "Palatino Linotype"
+                    "bonum", "tex gyre bonum", "texgyre bonum" -> "TeX Gyre Bonum"
+                    "bookman", "bookman old style" -> "Bookman Old Style"
+                    else -> cleanedFamily
+                }
+            return when (font.style) {
+                FontStyleSpec.NORMAL -> baseName
+                FontStyleSpec.BOLD -> "$baseName Bold"
+                FontStyleSpec.ITALIC -> "$baseName Italic"
+                FontStyleSpec.BOLD_ITALIC -> "$baseName Bold Italic"
+            }
+        }
+
+        fun resolveFontAlias(
+            font: AstFontSpec,
+            existingAliases: Set<String>,
+        ): String {
+            val cleanedFamily = cleanFamilyName(font.family)
+            val rawAlpha = cleanedFamily.filter { it.isLetterOrDigit() || it == '_' }
+            val base =
+                if (rawAlpha.length < 2) {
+                    (rawAlpha + "Font").take(9)
+                } else {
+                    rawAlpha.take(9)
+                }
+            val suffix =
+                when (font.style) {
+                    FontStyleSpec.NORMAL -> ""
+                    FontStyleSpec.BOLD -> "_B"
+                    FontStyleSpec.ITALIC -> "_I"
+                    FontStyleSpec.BOLD_ITALIC -> "_BI"
+                }
+            val candidate = base + suffix
+            if (candidate.lowercase() !in existingAliases && candidate.length in 2..12) {
+                return candidate
+            }
+            var counter = 1
+            while (true) {
+                val numSuffix = "$counter$suffix"
+                val trimmedBase = base.take((12 - numSuffix.length).coerceAtLeast(2))
+                val withNum = trimmedBase + numSuffix
+                if (withNum.lowercase() !in existingAliases && withNum.length in 2..12) {
+                    return withNum
+                }
+                counter++
+            }
+        }
+
         fun toAlbumEasyFontCode(
             font: AstFontSpec,
             customFontsByFamily: Map<String, String> = emptyMap(),
             customFontAliases: Set<String> = emptySet(),
+            customFontsBySpec: Map<Pair<String, FontStyleSpec>, String> = emptyMap(),
         ): String {
-            val lowerFamily = font.family.trim().lowercase()
+            val cleaned = cleanFamilyName(font.family)
+            val lowerFamily = cleaned.lowercase()
+
+            customFontsBySpec[lowerFamily to font.style]?.let { return it }
+
             if (lowerFamily in customFontAliases) {
-                return font.family.trim()
+                return cleaned
             }
             customFontsByFamily[lowerFamily]?.let { return it }
 

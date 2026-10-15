@@ -82,7 +82,7 @@ fun EditCustomFontDialog(
 
     val isBuiltInConflict =
         remember(cleanAlias) {
-            AlbumEasyBuiltInFonts.BUILT_IN_FONTS.any { it.code.equals(cleanAlias, ignoreCase = true) }
+            AlbumEasyBuiltInFonts.isReservedCodeOrFamily(cleanAlias)
         }
 
     val isDuplicateAlias =

@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,6 +87,7 @@ fun EditPageAttributesDialog(
     collectibleSets: List<CollectibleSetModel> = emptyList(),
     savedFilters: List<SavedDatasetModel> = emptyList(),
     onSave: (PageModel) -> Unit,
+    onGeneratePdf: ((PageModel) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val defaultColSpacing = pageSet?.horizontalSpacing ?: 5.0
@@ -94,7 +96,10 @@ fun EditPageAttributesDialog(
     val defaultRowSpacingLabel = "Default ($defaultRowSpacing mm)"
 
     var pageName by remember { mutableStateOf(page.name ?: "") }
+    var pageHeader by remember { mutableStateOf(page.header ?: "") }
     var pageTitle by remember { mutableStateOf(page.title ?: "") }
+    var pageSubtitle by remember { mutableStateOf(page.subtitle ?: "") }
+    var pageSectionTitle by remember { mutableStateOf(page.sectionTitle ?: "") }
     var selectedSetId by remember { mutableStateOf(page.setId) }
     var selectedFilterId by remember { mutableStateOf(page.filterId) }
     var setDropdownExpanded by remember { mutableStateOf(false) }
@@ -134,26 +139,35 @@ fun EditPageAttributesDialog(
         focusRequester.requestFocus()
     }
 
-    val performSave = {
-        onSave(
-            page.copy(
-                name = pageName.takeIf { it.isNotBlank() },
-                title = pageTitle.takeIf { it.isNotBlank() },
-                setId = selectedSetId,
-                filterId = selectedFilterId,
-                rowSpacing = rowSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
-                colSpacing = colSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
-                titleFontFamily = titleFontFamily.takeIf { it.isNotBlank() },
-                titleFontSize = titleFontSize.toDoubleOrNull(),
-                fontFamily = fontFamily.takeIf { it.isNotBlank() },
-                fontSize = fontSize.toDoubleOrNull(),
-                itemFontFamily = itemFontFamily.takeIf { it.isNotBlank() },
-                itemFontSize = itemFontSize.toDoubleOrNull(),
-                pageWidth = pageWidth.toDoubleOrNull(),
-                pageHeight = pageHeight.toDoubleOrNull(),
-                templateFilename = templateFilename?.takeIf { it.isNotBlank() },
-            ),
+    fun buildUpdatedPage(): PageModel =
+        page.copy(
+            name = pageName.takeIf { it.isNotBlank() },
+            header = pageHeader.takeIf { it.isNotBlank() },
+            title = pageTitle.takeIf { it.isNotBlank() },
+            subtitle = pageSubtitle.takeIf { it.isNotBlank() },
+            sectionTitle = pageSectionTitle.takeIf { it.isNotBlank() },
+            setId = selectedSetId,
+            filterId = selectedFilterId,
+            datasetId = selectedFilterId,
+            rowSpacing = rowSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
+            colSpacing = colSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
+            titleFontFamily = titleFontFamily.takeIf { it.isNotBlank() },
+            titleFontSize = titleFontSize.toDoubleOrNull(),
+            fontFamily = fontFamily.takeIf { it.isNotBlank() },
+            fontSize = fontSize.toDoubleOrNull(),
+            itemFontFamily = itemFontFamily.takeIf { it.isNotBlank() },
+            itemFontSize = itemFontSize.toDoubleOrNull(),
+            pageWidth = pageWidth.toDoubleOrNull(),
+            pageHeight = pageHeight.toDoubleOrNull(),
+            templateFilename = templateFilename?.takeIf { it.isNotBlank() },
         )
+
+    val hasChanges = buildUpdatedPage() != page
+
+    val performSave = {
+        if (hasChanges) {
+            onSave(buildUpdatedPage())
+        }
     }
 
     Dialog(
@@ -227,26 +241,45 @@ fun EditPageAttributesDialog(
                             .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        DesktopFormField(
-                            label = "Page Name",
-                            value = pageName,
-                            onValueChange = { pageName = it },
-                            placeholder = "e.g. Page 1",
-                            modifier = Modifier.focusRequester(focusRequester).weight(1f),
-                        )
+                    DesktopFormField(
+                        label = "Page Name",
+                        value = pageName,
+                        onValueChange = { pageName = it },
+                        placeholder = "e.g. Page 1",
+                        modifier = Modifier.focusRequester(focusRequester).fillMaxWidth(),
+                    )
 
-                        DesktopFormField(
-                            label = "Page Title (Optional)",
-                            value = pageTitle,
-                            onValueChange = { pageTitle = it },
-                            placeholder = pageSet?.title?.takeIf { it.isNotBlank() } ?: "Title text displayed inside border",
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    DesktopFormField(
+                        label = "Header (Optional)",
+                        value = pageHeader,
+                        onValueChange = { pageHeader = it },
+                        placeholder = pageSet?.header?.takeIf { it.isNotBlank() } ?: "Album default header (above border)",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    DesktopFormField(
+                        label = "Page Title (Optional)",
+                        value = pageTitle,
+                        onValueChange = { pageTitle = it },
+                        placeholder = pageSet?.title?.takeIf { it.isNotBlank() } ?: "Album default title",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    DesktopFormField(
+                        label = "Page Subtitle (Optional)",
+                        value = pageSubtitle,
+                        onValueChange = { pageSubtitle = it },
+                        placeholder = pageSet?.subtitle?.takeIf { it.isNotBlank() } ?: "Album default subtitle",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    DesktopFormField(
+                        label = "Section Title (Optional)",
+                        value = pageSectionTitle,
+                        onValueChange = { pageSectionTitle = it },
+                        placeholder = "e.g. Definitives 1939",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -596,23 +629,52 @@ fun EditPageAttributesDialog(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(36.dp),
-                        ) {
-                            Text("Cancel")
+                        if (onGeneratePdf != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    val updated = buildUpdatedPage()
+                                    if (updated != page) {
+                                        onSave(updated)
+                                    }
+                                    onGeneratePdf(updated)
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.height(36.dp),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.PictureAsPdf,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Generate PDF")
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.width(1.dp))
                         }
-                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                        Button(
-                            onClick = performSave,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(36.dp),
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Save")
+                            OutlinedButton(
+                                onClick = onDismiss,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.height(36.dp),
+                            ) {
+                                Text("Cancel")
+                            }
+                            Button(
+                                onClick = performSave,
+                                enabled = hasChanges,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.height(36.dp),
+                            ) {
+                                Text("Save")
+                            }
                         }
                     }
                 }

@@ -182,16 +182,21 @@ class PageSetImporter(
                 defaultSubHeader = bundle.pageSet.defaultSubHeader,
                 defaultFooter = bundle.pageSet.defaultFooter,
                 header = bundle.pageSet.header,
-                headerFont = bundle.pageSet.headerFont ?: "TB",
-                headerFontSize = bundle.pageSet.headerFontSize ?: 24.0,
-                pageFont = bundle.pageSet.pageFont ?: "HN",
+                headerFont = bundle.pageSet.headerFont ?: "Times",
+                headerFontSize = bundle.pageSet.headerFontSize ?: 10.0,
+                pageFont = bundle.pageSet.pageFont ?: "Helvetica",
                 pageFontSize = bundle.pageSet.pageFontSize ?: 10.0,
-                itemFont = bundle.pageSet.itemFont ?: "HN",
+                itemFont = bundle.pageSet.itemFont ?: "Helvetica",
                 itemFontSize = bundle.pageSet.itemFontSize ?: 8.0,
                 mountColor = bundle.pageSet.mountColor ?: "Black",
                 title = bundle.pageSet.title,
-                titleFont = bundle.pageSet.titleFont ?: "TB",
+                titleFont = bundle.pageSet.titleFont ?: "Times",
                 titleFontSize = bundle.pageSet.titleFontSize ?: 20.0,
+                subtitle = bundle.pageSet.subtitle,
+                subtitleFont = bundle.pageSet.subtitleFont ?: "Times",
+                subtitleFontSize = bundle.pageSet.subtitleFontSize ?: 14.0,
+                sectionTitleFont = bundle.pageSet.sectionTitleFont ?: "Times",
+                sectionTitleFontSize = bundle.pageSet.sectionTitleFontSize ?: 12.0,
             )
         pageSetRepository.insertPageSet(pageSetModel)
 
@@ -228,6 +233,9 @@ class PageSetImporter(
                     title = pageData.title,
                     titleFontFamily = pageData.titleFontFamily,
                     titleFontSize = pageData.titleFontSize,
+                    header = pageData.header,
+                    subtitle = pageData.subtitle,
+                    sectionTitle = pageData.sectionTitle,
                 )
             pageSetRepository.insertPage(pageModel)
 

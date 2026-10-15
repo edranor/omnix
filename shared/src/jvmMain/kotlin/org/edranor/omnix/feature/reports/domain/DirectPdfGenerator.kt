@@ -61,7 +61,7 @@ actual class DirectPdfGenerator actual constructor(
                             creator = "Omnix"
                         }
 
-                    val loadedCustomFonts = mutableMapOf<String, PDFont>()
+                    val loadedFonts = mutableMapOf<String, PDFont>()
                     for (cf in ast.customFonts) {
                         val path = cf.filePath
                         if (!path.isNullOrBlank()) {
@@ -69,15 +69,15 @@ actual class DirectPdfGenerator actual constructor(
                             if (fontFile.exists() && fontFile.isFile) {
                                 runCatching {
                                     val pdFont = PDType0Font.load(doc, fontFile)
-                                    loadedCustomFonts[cf.alias.lowercase()] = pdFont
-                                    loadedCustomFonts[cf.fontName.lowercase()] = pdFont
+                                    loadedFonts[cf.alias.lowercase()] = pdFont
+                                    loadedFonts[cf.fontName.lowercase()] = pdFont
                                 }
                             }
                         }
                     }
 
                     for (layout in pageLayouts) {
-                        renderPage(doc, layout, loadedCustomFonts, workingDir ?: outFile.parent)
+                        renderPage(doc, layout, loadedFonts, workingDir ?: outFile.parent)
                     }
 
                     doc.save(outFile)
@@ -101,7 +101,7 @@ actual class DirectPdfGenerator actual constructor(
     private suspend fun renderPage(
         doc: PDDocument,
         layout: PositionedPageLayout,
-        customFonts: Map<String, PDFont>,
+        fontCache: MutableMap<String, PDFont>,
         workingDir: String?,
     ) {
         val pageW = mmToPt(layout.widthMm)
@@ -193,13 +193,13 @@ actual class DirectPdfGenerator actual constructor(
 
             // 6. Running header/footer bands
             for (bandBox in layout.bandTexts) {
-                renderTextBox(cs, bandBox, ::yPt, customFonts)
+                renderTextBox(doc, cs, bandBox, ::yPt, fontCache)
             }
 
             // 7. Content elements
             for (el in layout.elements) {
                 when (el) {
-                    is PositionedTextBox -> renderTextBox(cs, el, ::yPt, customFonts)
+                    is PositionedTextBox -> renderTextBox(doc, cs, el, ::yPt, fontCache)
                     is PositionedHorizontalRule -> {
                         cs.setStrokingColor(toAwtColor(el.color, Color.BLACK))
                         cs.setLineWidth(mmToPt(el.thicknessMm).coerceAtLeast(0.15f))
@@ -207,19 +207,20 @@ actual class DirectPdfGenerator actual constructor(
                         val y = yPt(el.yMm)
                         drawLine(cs, mmToPt(el.x1Mm), y, mmToPt(el.x2Mm), y)
                     }
-                    is PositionedItemBox -> renderItemBox(doc, cs, el, ::yPt, customFonts, workingDir)
+                    is PositionedItemBox -> renderItemBox(doc, cs, el, ::yPt, fontCache, workingDir)
                 }
             }
         }
     }
 
     private fun renderTextBox(
+        doc: PDDocument,
         cs: PDPageContentStream,
         box: PositionedTextBox,
         yPt: (Double) -> Float,
-        customFonts: Map<String, PDFont>,
+        fontCache: MutableMap<String, PDFont>,
     ) {
-        val pdFont = resolvePdfFont(box.font, customFonts)
+        val pdFont = resolvePdfFont(doc, box.font, fontCache)
         val fontSizePt = box.font.sizePt.toFloat().coerceAtLeast(1f)
         val textAreaLeftPt = mmToPt(box.textXMm)
         val textAreaWidthPt = mmToPt(box.textWidthMm)
@@ -375,12 +376,12 @@ actual class DirectPdfGenerator actual constructor(
         cs: PDPageContentStream,
         item: PositionedItemBox,
         yPt: (Double) -> Float,
-        customFonts: Map<String, PDFont>,
+        fontCache: MutableMap<String, PDFont>,
         workingDir: String?,
     ) {
         // 1. Optional heading above item box
         item.heading?.let { h ->
-            val hFont = resolvePdfFont(h.font, customFonts)
+            val hFont = resolvePdfFont(doc, h.font, fontCache)
             val hSize = h.font.sizePt.toFloat().coerceAtLeast(1f)
             val cleanText = sanitizeForFont(h.text, hFont)
             val textW = measureTextWidthPt(hFont, hSize, cleanText)
@@ -454,7 +455,7 @@ actual class DirectPdfGenerator actual constructor(
 
         // 5. Inside-box text lines (vertically centered inside inner item box)
         if (item.insideLines.isNotEmpty()) {
-            val insideFont = resolvePdfFont(item.insideFont, customFonts)
+            val insideFont = resolvePdfFont(doc, item.insideFont, fontCache)
             val insideSizePt = item.insideFont.sizePt.toFloat().coerceAtLeast(1f)
             val lineHMm = OmnixPageLayoutCalculator.fontLineHeightMm(item.insideFont)
             val totalTextHMm = item.insideLines.size * lineHMm
@@ -481,7 +482,7 @@ actual class DirectPdfGenerator actual constructor(
         }
 
         // 6. Below-box footers (left, center, right)
-        val footerFont = resolvePdfFont(item.footerFont, customFonts)
+        val footerFont = resolvePdfFont(doc, item.footerFont, fontCache)
         val footerSizePt = item.footerFont.sizePt.toFloat().coerceAtLeast(1f)
         val footerLineHMm = OmnixPageLayoutCalculator.fontLineHeightMm(item.footerFont)
         val footerAscentMm = item.footerFont.sizePt * OmnixPageLayoutCalculator.PT_TO_MM * 0.82
@@ -710,15 +711,36 @@ actual class DirectPdfGenerator actual constructor(
     }
 
     private fun resolvePdfFont(
+        doc: PDDocument,
         fontSpec: AstFontSpec,
-        customFonts: Map<String, PDFont>,
+        fontCache: MutableMap<String, PDFont>,
     ): PDFont {
         val lower = fontSpec.family.trim().lowercase()
-        customFonts[lower]?.let { return it }
+        fontCache[lower]?.let { return it }
+
+        val fontKey = "${lower}_${fontSpec.style.name}"
+        fontCache[fontKey]?.let { return it }
+
+        val bundledResourcePath = getBundledFontResourcePath(lower, fontSpec.style)
+        if (bundledResourcePath != null) {
+            val loaded =
+                runCatching {
+                    DirectPdfGenerator::class.java.classLoader?.getResourceAsStream(bundledResourcePath)?.use { stream ->
+                        PDType0Font.load(doc, stream)
+                    }
+                }.getOrNull()
+            if (loaded != null) {
+                fontCache[fontKey] = loaded
+                return loaded
+            }
+        }
 
         val stdName =
             when {
-                lower.startsWith("times") || lower in setOf("tn", "tb", "ti", "tbi") ->
+                lower.startsWith("times") || lower in setOf("tn", "tb", "ti", "tbi") ||
+                    lower.contains("serif") || lower.contains("caladea") || lower.contains("cambria") ||
+                    lower.contains("pagella") || lower.contains("palatino") || lower.contains("bonum") ||
+                    lower.contains("bookman") ->
                     when (fontSpec.style) {
                         FontStyleSpec.BOLD -> Standard14Fonts.FontName.TIMES_BOLD
                         FontStyleSpec.ITALIC -> Standard14Fonts.FontName.TIMES_ITALIC
@@ -740,7 +762,51 @@ actual class DirectPdfGenerator actual constructor(
                         FontStyleSpec.NORMAL -> Standard14Fonts.FontName.HELVETICA
                     }
             }
-        return PDType1Font(stdName)
+        val type1 = PDType1Font(stdName)
+        fontCache[fontKey] = type1
+        return type1
+    }
+
+    private fun getBundledFontResourcePath(
+        family: String,
+        style: FontStyleSpec,
+    ): String? {
+        val baseDir = "composeResources/omnix.shared.generated.resources/font"
+        return when {
+            family.contains("caladea") || family.contains("cambria") -> {
+                when (style) {
+                    FontStyleSpec.BOLD -> "$baseDir/caladea_bold.ttf"
+                    FontStyleSpec.ITALIC -> "$baseDir/caladea_italic.ttf"
+                    FontStyleSpec.BOLD_ITALIC -> "$baseDir/caladea_bold_italic.ttf"
+                    FontStyleSpec.NORMAL -> "$baseDir/caladea_regular.ttf"
+                }
+            }
+            family.contains("carlito") || family.contains("calibri") -> {
+                when (style) {
+                    FontStyleSpec.BOLD -> "$baseDir/carlito_bold.ttf"
+                    FontStyleSpec.ITALIC -> "$baseDir/carlito_italic.ttf"
+                    FontStyleSpec.BOLD_ITALIC -> "$baseDir/carlito_bold_italic.ttf"
+                    FontStyleSpec.NORMAL -> "$baseDir/carlito_regular.ttf"
+                }
+            }
+            family.contains("pagella") || family.contains("palatino") -> {
+                when (style) {
+                    FontStyleSpec.BOLD -> "$baseDir/texgyre_pagella_bold.otf"
+                    FontStyleSpec.ITALIC -> "$baseDir/texgyre_pagella_italic.otf"
+                    FontStyleSpec.BOLD_ITALIC -> "$baseDir/texgyre_pagella_bold_italic.otf"
+                    FontStyleSpec.NORMAL -> "$baseDir/texgyre_pagella_regular.otf"
+                }
+            }
+            family.contains("bonum") || family.contains("bookman") -> {
+                when (style) {
+                    FontStyleSpec.BOLD -> "$baseDir/texgyre_bonum_bold.otf"
+                    FontStyleSpec.ITALIC -> "$baseDir/texgyre_bonum_italic.otf"
+                    FontStyleSpec.BOLD_ITALIC -> "$baseDir/texgyre_bonum_bold_italic.otf"
+                    FontStyleSpec.NORMAL -> "$baseDir/texgyre_bonum_regular.otf"
+                }
+            }
+            else -> null
+        }
     }
 
     private fun sanitizeForFont(

@@ -122,18 +122,48 @@ class PageSetDetailEditorTest {
         // Both header title and form field initially show "Original Album"
         assertEquals(2, composeTestRule.onAllNodesWithText("Original Album").fetchSemanticsNodes().size)
 
+        // Save Changes is disabled initially when there are no changes
+        composeTestRule.onNodeWithText("Save Changes").assertIsNotEnabled()
+
         // Replace text in the Page Set Name input field (second node matching "Original Album")
         composeTestRule.onAllNodesWithText("Original Album")[1].performTextReplacement("Renamed Album")
         composeTestRule.waitForIdle()
 
         // Both header title and form field now show "Renamed Album" live before saving
         assertEquals(2, composeTestRule.onAllNodesWithText("Renamed Album").fetchSemanticsNodes().size)
+        composeTestRule.onNodeWithText("Save Changes").assertIsEnabled()
 
         composeTestRule.onNodeWithText("Save Changes").performClick()
         composeTestRule.waitForIdle()
 
         assertNotNull(savedModel)
         assertEquals("Renamed Album", savedModel.name)
+    }
+
+    @Test
+    fun testPageSetDetailEditor_saveChangesDisabledInitiallyUntilModified() {
+        composeTestRule.setContent {
+            PageSetDetailEditor(
+                pageSet = existingPageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                isCreating = false,
+                onSave = {},
+            )
+        }
+
+        // Save Changes is disabled initially
+        composeTestRule.onNodeWithText("Save Changes").assertIsNotEnabled()
+
+        // Modify name
+        composeTestRule.onAllNodesWithText("Original Album")[1].performTextReplacement("Modified Album")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Save Changes").assertIsEnabled()
+
+        // Revert name back to original
+        composeTestRule.onAllNodesWithText("Modified Album")[1].performTextReplacement("Original Album")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Save Changes").assertIsNotEnabled()
     }
 
     @Test

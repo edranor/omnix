@@ -30,6 +30,7 @@ class OmnixDslException(
 data class DslPageSetObject(
     val name: String,
     val title: String,
+    val subtitle: String = "",
     val header: String,
     val width: Double,
     val height: Double,
@@ -43,6 +44,8 @@ data class DslPageSetObject(
     val mountColor: String,
     val headerFont: AstFontSpec,
     val titleFont: AstFontSpec = AstFontSpec(family = "Times", sizePt = 20.0, style = FontStyleSpec.BOLD),
+    val subtitleFont: AstFontSpec = AstFontSpec(family = "Times", sizePt = 14.0, style = FontStyleSpec.NORMAL),
+    val sectionTitleFont: AstFontSpec = AstFontSpec(family = "Times", sizePt = 12.0, style = FontStyleSpec.NORMAL),
     val pageFont: AstFontSpec = AstFontSpec(family = "Helvetica", sizePt = 10.0),
     val itemFont: AstFontSpec = AstFontSpec(family = "Helvetica", sizePt = 8.0),
     val pages: List<DslPageObject>,
@@ -53,6 +56,7 @@ data class DslPageSetObject(
         when (name) {
             "name" -> this.name
             "title" -> this.title
+            "subtitle" -> this.subtitle
             "header" -> header
             "width", "page_width" -> width
             "height", "page_height" -> height
@@ -66,6 +70,8 @@ data class DslPageSetObject(
             "mount_color" -> mountColor
             "header_font" -> headerFont
             "title_font" -> titleFont
+            "subtitle_font" -> subtitleFont
+            "section_title_font" -> sectionTitleFont
             "page_font", "font" -> pageFont
             "item_font" -> itemFont
             "pages" -> pages
@@ -81,6 +87,9 @@ data class DslPageObject(
     val id: String,
     val name: String,
     val title: String? = null,
+    val header: String? = null,
+    val subtitle: String? = null,
+    val sectionTitle: String? = null,
     val number: Int,
     val width: Double?,
     val height: Double?,
@@ -96,6 +105,9 @@ data class DslPageObject(
             "id" -> id
             "name" -> name
             "title" -> title ?: ""
+            "header" -> header
+            "subtitle" -> subtitle
+            "section_title" -> sectionTitle
             "number", "sequence" -> number
             "width", "page_width" -> width
             "height", "page_height" -> height
@@ -112,6 +124,9 @@ data class DslPageObject(
         buildMap {
             put("id", id)
             if (title != null) put("title", title)
+            if (header != null) put("header", header)
+            if (subtitle != null) put("subtitle", subtitle)
+            if (sectionTitle != null) put("section_title", sectionTitle)
             if (width != null) put("width", width)
             if (height != null) put("height", height)
             if (horizontalSpacing != null) put("horizontal_spacing", horizontalSpacing)
@@ -193,6 +208,16 @@ class OmnixAstBuilder {
                 .fromFamilyAndSize(pageSet.titleFont, pageSet.titleFontSize ?: 20.0)
                 .resolveAgainst(AstFontSpec(family = "Times", sizePt = 20.0, style = FontStyleSpec.BOLD))
 
+        val subtitleFontSpec =
+            DslFontValue
+                .fromFamilyAndSize(pageSet.subtitleFont, pageSet.subtitleFontSize ?: 14.0)
+                .resolveAgainst(AstFontSpec(family = "Times", sizePt = 14.0, style = FontStyleSpec.NORMAL))
+
+        val sectionTitleFontSpec =
+            DslFontValue
+                .fromFamilyAndSize(pageSet.sectionTitleFont, pageSet.sectionTitleFontSize ?: 12.0)
+                .resolveAgainst(AstFontSpec(family = "Times", sizePt = 12.0, style = FontStyleSpec.NORMAL))
+
         val pageFontSpec =
             DslFontValue
                 .fromFamilyAndSize(pageSet.pageFont, pageSet.pageFontSize ?: 10.0)
@@ -235,6 +260,9 @@ class OmnixAstBuilder {
                     id = p.id,
                     name = p.name ?: "",
                     title = p.title,
+                    header = p.header,
+                    subtitle = p.subtitle,
+                    sectionTitle = p.sectionTitle,
                     number = if (p.sequence > 0L) p.sequence.toInt() else index + 1,
                     width = p.pageWidth,
                     height = p.pageHeight,
@@ -251,6 +279,7 @@ class OmnixAstBuilder {
             DslPageSetObject(
                 name = pageSet.name,
                 title = pageSet.title ?: "",
+                subtitle = pageSet.subtitle ?: "",
                 header = pageSet.header ?: "",
                 width = pageSet.pageWidth ?: 215.9,
                 height = pageSet.pageHeight ?: 279.4,
@@ -264,6 +293,8 @@ class OmnixAstBuilder {
                 mountColor = normalizeMountColor(pageSet.mountColor),
                 headerFont = headerFontSpec,
                 titleFont = titleFontSpec,
+                subtitleFont = subtitleFontSpec,
+                sectionTitleFont = sectionTitleFontSpec,
                 pageFont = pageFontSpec,
                 itemFont = itemFontSpec,
                 pages = dslPages,
@@ -429,6 +460,9 @@ class OmnixAstBuilder {
                     }
                 val leftIndent = element.padding ?: 0.0
                 val rightIndent = element.rightPadding ?: leftIndent
+                val rawImagePath = element.imagePath ?: ""
+                val resolvedImagePath = resolvedImagePaths[rawImagePath] ?: rawImagePath
+                val imagePos = if (element.isImageOnRight) "right" else "left"
                 val spread =
                     buildMap<String, Any?> {
                         put("id", element.id)
@@ -439,6 +473,13 @@ class OmnixAstBuilder {
                         put("left_indent", leftIndent)
                         put("right_indent", rightIndent)
                         put("border", element.showBorder)
+                        if (resolvedImagePath.isNotBlank()) {
+                            put("image_path", resolvedImagePath)
+                            put("image_width", element.width ?: 40.0)
+                            put("image_height", element.height ?: 40.0)
+                            put("image_position", imagePos)
+                            put("image_caption", element.imageCaption ?: "")
+                        }
                     }
                 DslElementObject(type = "paragraph", properties = spread, spreadParameters = spread)
             }
@@ -1717,6 +1758,8 @@ class OmnixAstBuilder {
                                 "right",
                                 "inner",
                                 "outer",
+                                "top_offset",
+                                "top_pad",
                                 "color",
                                 "border",
                                 "border_style",
@@ -1732,6 +1775,10 @@ class OmnixAstBuilder {
                 put("header", headerSpec)
                 put("default_title", headerSpec)
                 put("title", headerSpec)
+                put("default_subtitle", headerSpec)
+                put("subtitle", headerSpec)
+                put("default_section_title", headerSpec)
+                put("section_title", headerSpec)
 
                 val footerSpec =
                     spec(
@@ -1805,7 +1852,17 @@ class OmnixAstBuilder {
                     "page",
                     spec(
                         positional = listOf("width", "height", "horizontal_spacing", "vertical_spacing", "font", "item_font", "id"),
-                        extraNamed = listOf("page_font", "title", "title_font"),
+                        extraNamed =
+                            listOf(
+                                "page_font",
+                                "title",
+                                "title_font",
+                                "header",
+                                "subtitle",
+                                "section_title",
+                                "top_offset",
+                                "top_pad",
+                            ),
                     ),
                 )
                 put("row", spec(listOf("align", "font", "border", "horizontal_spacing", "vertical_spacing", "valign", "indent", "id")))
@@ -1923,6 +1980,11 @@ class OmnixAstBuilder {
                                 "corner_radius",
                                 "border_color",
                                 "bg_color",
+                                "image_path",
+                                "image_width",
+                                "image_height",
+                                "image_position",
+                                "image_caption",
                             ),
                     ),
                 )
@@ -2107,7 +2169,20 @@ class OmnixAstBuilder {
             val spec =
                 directiveSpecs[name]
                     ?: throw OmnixDslException("Unknown directive '$name'", stmt.line)
-            val isRunningBand = name in setOf("default_header", "header", "default_footer", "footer")
+            val isRunningBand =
+                name in
+                    setOf(
+                        "default_header",
+                        "header",
+                        "default_footer",
+                        "footer",
+                        "default_title",
+                        "title",
+                        "default_subtitle",
+                        "subtitle",
+                        "default_section_title",
+                        "section_title",
+                    )
             val args = bindArguments(name, spec, stmt.args, stmt.line, preserveRunningPlaceholders = isRunningBand)
 
             when (name) {
@@ -2171,6 +2246,10 @@ class OmnixAstBuilder {
                 "header" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applyHeader(p.config, args, stmt.line) }
                 "default_title" -> defaultPageConfig = applyTitle(defaultPageConfig, args, stmt.line)
                 "title" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applyTitle(p.config, args, stmt.line) }
+                "default_subtitle" -> defaultPageConfig = applySubtitle(defaultPageConfig, args, stmt.line)
+                "subtitle" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applySubtitle(p.config, args, stmt.line) }
+                "default_section_title" -> defaultPageConfig = applySectionTitle(defaultPageConfig, args, stmt.line)
+                "section_title" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applySectionTitle(p.config, args, stmt.line) }
 
                 "default_footer" -> defaultPageConfig = applyFooter(defaultPageConfig, args, stmt.line)
                 "footer" -> requireCurrentPage(name, stmt.line).let { p -> p.config = applyFooter(p.config, args, stmt.line) }
@@ -2332,23 +2411,17 @@ class OmnixAstBuilder {
             )
         }
 
-        private fun applyHeader(
-            base: AstPageConfig,
+        private fun buildRunningBandSpec(
+            existing: AstRunningBandSpec,
             args: Map<String, Any?>,
             line: Int,
-        ): AstPageConfig {
+            defaultPosition: RunningBandPosition,
+        ): AstRunningBandSpec {
             val position =
                 RunningBandPosition.fromString(
                     args["position"]?.let { asString(it) },
-                    default = RunningBandPosition.ABOVE_BORDER,
+                    default = defaultPosition,
                 )
-            val existing =
-                if (position == RunningBandPosition.INSIDE_BORDER) {
-                    base.insideBorderHeader
-                } else {
-                    base.aboveBorderHeader
-                } ?: AstRunningBandSpec(position = position)
-
             val align = TextBlockAlign.fromString(args["align"]?.let { asString(it) }, TextBlockAlign.CENTER)
             val positionalText = args["text"]?.let { asString(it) }
 
@@ -2371,6 +2444,9 @@ class OmnixAstBuilder {
             val resolvedFont =
                 args["font"]?.let { coerceFontSpec(it, existing.font, line) } ?: existing.font
             val offsetMm = args["offset"]?.let { asDouble(it, "offset", line) } ?: existing.offsetMm
+            val topOffsetMm =
+                (args["top_offset"] ?: args["top_pad"])?.let { asDouble(it, "top_offset", line) }
+                    ?: existing.topOffsetMm
             val color = args["color"]?.let { asString(it) } ?: existing.color
             val borderMm = args["border"]?.let { coerceBorderThickness(it, 0.25, line) } ?: existing.boxBorderThicknessMm
             val borderStyle = args["border_style"]?.let { BorderLineStyle.fromString(asString(it)) } ?: existing.boxBorderStyle
@@ -2381,26 +2457,56 @@ class OmnixAstBuilder {
             val bgColor = args["bg_color"]?.let { asString(it) } ?: existing.boxBackgroundColor
             val enabled = args["enabled"]?.let { asBoolean(it, "enabled", line) } ?: true
 
-            val updated =
-                existing.copy(
-                    leftText = leftText,
-                    centerText = centerText,
-                    rightText = rightText,
-                    innerText = innerText,
-                    outerText = outerText,
-                    position = position,
-                    font = resolvedFont,
-                    offsetMm = offsetMm,
-                    color = color,
-                    boxBorderThicknessMm = borderMm,
-                    boxBorderStyle = borderStyle,
-                    boxWidth = boxWidth,
-                    boxPadding = boxPadding,
-                    boxCornerRadiusMm = cornerRadius,
-                    boxBorderColor = borderColor,
-                    boxBackgroundColor = bgColor,
-                    enabled = enabled,
+            return existing.copy(
+                leftText = leftText,
+                centerText = centerText,
+                rightText = rightText,
+                innerText = innerText,
+                outerText = outerText,
+                position = position,
+                font = resolvedFont,
+                offsetMm = offsetMm,
+                topOffsetMm = topOffsetMm,
+                color = color,
+                boxBorderThicknessMm = borderMm,
+                boxBorderStyle = borderStyle,
+                boxWidth = boxWidth,
+                boxPadding = boxPadding,
+                boxCornerRadiusMm = cornerRadius,
+                boxBorderColor = borderColor,
+                boxBackgroundColor = bgColor,
+                enabled = enabled,
+            )
+        }
+
+        private fun applyHeader(
+            base: AstPageConfig,
+            args: Map<String, Any?>,
+            line: Int,
+        ): AstPageConfig {
+            val position =
+                RunningBandPosition.fromString(
+                    args["position"]?.let { asString(it) },
+                    default = RunningBandPosition.ABOVE_BORDER,
                 )
+            val positionalText = args["text"]?.let { asString(it) }
+            val centerText = args["center"]?.let { asString(it) }
+            if ((positionalText != null && positionalText.isBlank()) || (centerText != null && centerText.isBlank())) {
+                return if (position == RunningBandPosition.INSIDE_BORDER) {
+                    base.copy(insideBorderHeader = null)
+                } else {
+                    base.copy(aboveBorderHeader = null)
+                }
+            }
+
+            val existing =
+                if (position == RunningBandPosition.INSIDE_BORDER) {
+                    base.insideBorderHeader
+                } else {
+                    base.aboveBorderHeader
+                } ?: AstRunningBandSpec(position = position)
+
+            val updated = buildRunningBandSpec(existing, args, line, position)
 
             return if (position == RunningBandPosition.INSIDE_BORDER) {
                 base.copy(insideBorderHeader = updated)
@@ -2426,7 +2532,75 @@ class OmnixAstBuilder {
             if (!titleArgs.containsKey("offset")) {
                 titleArgs["offset"] = 5.0
             }
-            return applyHeader(base, titleArgs, line)
+            if (!titleArgs.containsKey("top_offset") && !titleArgs.containsKey("top_pad")) {
+                titleArgs["top_offset"] = 6.0
+            }
+            val existing =
+                base.insideBorderHeader
+                    ?: AstRunningBandSpec(
+                        position = RunningBandPosition.INSIDE_BORDER,
+                        font = AstFontSpec(family = "Times", sizePt = 20.0, style = FontStyleSpec.BOLD),
+                        offsetMm = 5.0,
+                        topOffsetMm = 6.0,
+                    )
+            val updated = buildRunningBandSpec(existing, titleArgs, line, RunningBandPosition.INSIDE_BORDER)
+            return base.copy(insideBorderHeader = updated)
+        }
+
+        private fun applySubtitle(
+            base: AstPageConfig,
+            args: Map<String, Any?>,
+            line: Int,
+        ): AstPageConfig {
+            val positionalText = args["text"]?.let { asString(it) }
+            val centerText = args["center"]?.let { asString(it) }
+            if ((positionalText != null && positionalText.isBlank()) || (centerText != null && centerText.isBlank())) {
+                return base.copy(insideBorderSubtitle = null)
+            }
+            val subArgs = args.toMutableMap()
+            if (!subArgs.containsKey("position")) {
+                subArgs["position"] = "inside_border"
+            }
+            if (!subArgs.containsKey("offset")) {
+                subArgs["offset"] = 3.0
+            }
+            val existing =
+                base.insideBorderSubtitle
+                    ?: AstRunningBandSpec(
+                        position = RunningBandPosition.INSIDE_BORDER,
+                        font = AstFontSpec(family = "Times", sizePt = 14.0, style = FontStyleSpec.NORMAL),
+                        offsetMm = 3.0,
+                    )
+            val updated = buildRunningBandSpec(existing, subArgs, line, RunningBandPosition.INSIDE_BORDER)
+            return base.copy(insideBorderSubtitle = updated)
+        }
+
+        private fun applySectionTitle(
+            base: AstPageConfig,
+            args: Map<String, Any?>,
+            line: Int,
+        ): AstPageConfig {
+            val positionalText = args["text"]?.let { asString(it) }
+            val centerText = args["center"]?.let { asString(it) }
+            if ((positionalText != null && positionalText.isBlank()) || (centerText != null && centerText.isBlank())) {
+                return base.copy(insideBorderSectionTitle = null)
+            }
+            val secArgs = args.toMutableMap()
+            if (!secArgs.containsKey("position")) {
+                secArgs["position"] = "inside_border"
+            }
+            if (!secArgs.containsKey("offset")) {
+                secArgs["offset"] = 3.0
+            }
+            val existing =
+                base.insideBorderSectionTitle
+                    ?: AstRunningBandSpec(
+                        position = RunningBandPosition.INSIDE_BORDER,
+                        font = AstFontSpec(family = "Times", sizePt = 12.0, style = FontStyleSpec.NORMAL),
+                        offsetMm = 3.0,
+                    )
+            val updated = buildRunningBandSpec(existing, secArgs, line, RunningBandPosition.INSIDE_BORDER)
+            return base.copy(insideBorderSectionTitle = updated)
         }
 
         private fun applyFooter(
@@ -2619,13 +2793,15 @@ class OmnixAstBuilder {
                     if (pageTitle.isNullOrBlank()) {
                         pageConfig.copy(insideBorderHeader = null)
                     } else {
-                        applyHeader(
+                        applyTitle(
                             base = pageConfig,
                             args =
                                 buildMap {
                                     put("position", "inside_border")
                                     put("center", pageTitle)
                                     put("offset", pageConfig.insideBorderHeader?.offsetMm ?: 5.0)
+                                    val topOffset = args["top_offset"] ?: args["top_pad"] ?: pageConfig.insideBorderHeader?.topOffsetMm ?: 6.0
+                                    put("top_offset", topOffset)
                                     if (args.containsKey("title_font")) {
                                         put("font", args["title_font"])
                                     }
@@ -2635,7 +2811,7 @@ class OmnixAstBuilder {
                     }
             } else if (args.containsKey("title_font") && pageConfig.insideBorderHeader != null) {
                 pageConfig =
-                    applyHeader(
+                    applyTitle(
                         base = pageConfig,
                         args =
                             mapOf(
@@ -2644,6 +2820,79 @@ class OmnixAstBuilder {
                             ),
                         line = line,
                     )
+            }
+            if (args.containsKey("header")) {
+                val pageHeader = args["header"]?.let { asString(it) }
+                pageConfig =
+                    if (pageHeader.isNullOrBlank()) {
+                        pageConfig.copy(aboveBorderHeader = null)
+                    } else {
+                        val existingHeader = pageConfig.aboveBorderHeader
+                        val targetAlign =
+                            when {
+                                existingHeader?.leftText?.isNotEmpty() == true -> "left"
+                                existingHeader?.rightText?.isNotEmpty() == true -> "right"
+                                existingHeader?.innerText?.isNotEmpty() == true -> "inner"
+                                existingHeader?.outerText?.isNotEmpty() == true -> "outer"
+                                else -> "center"
+                            }
+                        applyHeader(
+                            base =
+                                pageConfig.copy(
+                                    aboveBorderHeader =
+                                        existingHeader?.copy(
+                                            leftText = "",
+                                            centerText = "",
+                                            rightText = "",
+                                            innerText = "",
+                                            outerText = "",
+                                        ),
+                                ),
+                            args =
+                                buildMap {
+                                    put("position", "above_border")
+                                    put(targetAlign, pageHeader)
+                                    put("offset", existingHeader?.offsetMm ?: 8.0)
+                                },
+                            line = line,
+                        )
+                    }
+            }
+            if (args.containsKey("subtitle")) {
+                val pageSubtitle = args["subtitle"]?.let { asString(it) }
+                pageConfig =
+                    if (pageSubtitle.isNullOrBlank()) {
+                        pageConfig.copy(insideBorderSubtitle = null)
+                    } else {
+                        applySubtitle(
+                            base = pageConfig,
+                            args =
+                                buildMap {
+                                    put("position", "inside_border")
+                                    put("center", pageSubtitle)
+                                    put("offset", pageConfig.insideBorderSubtitle?.offsetMm ?: 3.0)
+                                },
+                            line = line,
+                        )
+                    }
+            }
+            if (args.containsKey("section_title")) {
+                val pageSectionTitle = args["section_title"]?.let { asString(it) }
+                pageConfig =
+                    if (pageSectionTitle.isNullOrBlank()) {
+                        pageConfig.copy(insideBorderSectionTitle = null)
+                    } else {
+                        applySectionTitle(
+                            base = pageConfig,
+                            args =
+                                buildMap {
+                                    put("position", "inside_border")
+                                    put("center", pageSectionTitle)
+                                    put("offset", pageConfig.insideBorderSectionTitle?.offsetMm ?: 3.0)
+                                },
+                            line = line,
+                        )
+                    }
             }
             val id = args["id"]?.let { asString(it) }
             currentPage = PageBuilder(pageIndex = nextIndex, elementId = id, config = pageConfig)
@@ -3034,6 +3283,87 @@ class OmnixAstBuilder {
             val borderColor = args["border_color"]?.let { asString(it) } ?: page.config.ruleColor
             val bgColor = args["bg_color"]?.let { asString(it) } ?: "transparent"
 
+            val imagePath = args["image_path"]?.let { asString(it) }?.takeIf { it.isNotBlank() }
+            if (isParagraph && imagePath != null) {
+                val imgWidth = args["image_width"]?.let { asDouble(it, "image_width", line) } ?: 40.0
+                val imgHeight = args["image_height"]?.let { asDouble(it, "image_height", line) } ?: 40.0
+                val imgPos = args["image_position"]?.let { asString(it).lowercase() } ?: "left"
+                val imgCaption = args["image_caption"]?.let { asString(it) } ?: ""
+
+                val baseStyle = page.config.defaultItemStyle
+                val imageBox =
+                    AstRowItem.ItemBox(
+                        elementId = args["id"]?.let { asString(it) + "_img" },
+                        path = imagePath,
+                        itemWidthMm = imgWidth,
+                        itemHeightMm = imgHeight,
+                        mountBorderMm = 0.0,
+                        widthMm = imgWidth,
+                        heightMm = imgHeight,
+                        insideText = "",
+                        footerCenterText = imgCaption,
+                        showFrame = borderMm > 0.0,
+                        style =
+                            baseStyle.copy(
+                                borderThicknessMm = borderMm,
+                                borderStyle = if (borderMm > 0.0) borderStyle else BorderLineStyle.NONE,
+                            ),
+                    )
+                val imageRow =
+                    AstPageNode.ItemRow(
+                        elementId = args["id"]?.let { asString(it) + "_row" },
+                        align = RowAlignmentMode.FIXED,
+                        valign = RowVerticalAlign.TOP,
+                        font = font,
+                        borderThicknessMm = borderMm,
+                        horizontalSpacingMm = 0.0,
+                        verticalSpacingMm = vspace,
+                        items = listOf(imageBox),
+                    )
+
+                val textBox =
+                    AstPageNode.TextBlock(
+                        elementId = args["id"]?.let { asString(it) },
+                        text = text,
+                        isParagraph = true,
+                        font = font,
+                        align = align,
+                        leftIndentMm = leftIndent,
+                        rightIndentMm = rightIndent,
+                        vspaceMm = vspace,
+                        color = color,
+                        boxBorderThicknessMm = borderMm,
+                        boxBorderStyle = borderStyle,
+                        boxWidth = boxWidth,
+                        boxPadding = boxPadding,
+                        boxCornerRadiusMm = cornerRadius,
+                        boxBorderColor = borderColor,
+                        boxBackgroundColor = bgColor,
+                    )
+
+                val gapMm = page.config.horizontalSpacingMm.coerceAtLeast(3.0)
+                val baseUsableWidth = page.config.widthMm - page.config.leftMarginMm - page.config.rightMarginMm
+                val totalUsableWidth = (baseUsableWidth - leftIndent - rightIndent).coerceAtLeast(imgWidth + 20.0)
+                val textColWidth = (totalUsableWidth - imgWidth - gapMm).coerceAtLeast(20.0)
+
+                val (colWidths, columns) =
+                    if (imgPos == "right") {
+                        listOf(textColWidth, imgWidth) to listOf(listOf(textBox), listOf(imageRow))
+                    } else {
+                        listOf(imgWidth, textColWidth) to listOf(listOf(imageRow), listOf(textBox))
+                    }
+
+                page.currentTargetNodeList().add(
+                    AstPageNode.MultiColumnSection(
+                        elementId = args["id"]?.let { asString(it) },
+                        columnWidthsMm = colWidths,
+                        gapMm = gapMm,
+                        columns = columns,
+                    ),
+                )
+                return
+            }
+
             page.currentTargetNodeList().add(
                 AstPageNode.TextBlock(
                     elementId = args["id"]?.let { asString(it) },
@@ -3101,7 +3431,7 @@ class OmnixAstBuilder {
         private fun evalCallExpr(
             expr: CallExpr,
             preserveRunningPlaceholders: Boolean,
-        ): Any =
+        ): Any? =
             when (expr.name) {
                 "font" -> {
                     val spec = directiveSpecs.getValue("font")
@@ -3118,8 +3448,46 @@ class OmnixAstBuilder {
                     val bound = bindArguments("padding", spec, expr.args, expr.line, preserveRunningPlaceholders)
                     parsePaddingConstructor(bound, positionalCount, expr.line)
                 }
+                "empty" -> {
+                    if (expr.args.size != 1) {
+                        throw OmnixDslException("'empty(...)' expects exactly 1 argument (got ${expr.args.size})", expr.line)
+                    }
+                    val arg = expr.args[0]
+                    val v =
+                        when (arg) {
+                            is PositionalArg -> evalExpr(arg.expr, preserveRunningPlaceholders)
+                            is NamedArg -> evalExpr(arg.expr, preserveRunningPlaceholders)
+                            is SpreadArg -> throw OmnixDslException("Spread argument not allowed in 'empty(...)'", expr.line)
+                        }
+                    when (v) {
+                        null -> true
+                        is String -> v.isBlank()
+                        is Collection<*> -> v.isEmpty()
+                        is Map<*, *> -> v.isEmpty()
+                        else -> false
+                    }
+                }
+                "not_empty" -> {
+                    if (expr.args.size != 1) {
+                        throw OmnixDslException("'not_empty(...)' expects exactly 1 argument (got ${expr.args.size})", expr.line)
+                    }
+                    val arg = expr.args[0]
+                    val v =
+                        when (arg) {
+                            is PositionalArg -> evalExpr(arg.expr, preserveRunningPlaceholders)
+                            is NamedArg -> evalExpr(arg.expr, preserveRunningPlaceholders)
+                            is SpreadArg -> throw OmnixDslException("Spread argument not allowed in 'not_empty(...)'", expr.line)
+                        }
+                    when (v) {
+                        null -> false
+                        is String -> v.isNotBlank()
+                        is Collection<*> -> v.isNotEmpty()
+                        is Map<*, *> -> v.isNotEmpty()
+                        else -> true
+                    }
+                }
                 else -> throw OmnixDslException(
-                    "Unknown value constructor '${expr.name}(...)' (supported constructors: font, padding)",
+                    "Unknown value constructor '${expr.name}(...)' (supported constructors: font, padding, empty, not_empty)",
                     expr.line,
                 )
             }
@@ -3330,6 +3698,7 @@ class OmnixAstBuilder {
             name: String,
             line: Int,
         ): Any? {
+            if (name == "null") return null
             for (i in scopes.indices.reversed()) {
                 val scope = scopes.elementAt(i)
                 if (name in scope) {
@@ -3407,7 +3776,7 @@ class OmnixAstBuilder {
                 null -> false
                 is Boolean -> value
                 is Number -> value.toDouble() != 0.0
-                is String -> value.isNotEmpty()
+                is String -> value.isNotBlank()
                 is Collection<*> -> value.isNotEmpty()
                 else -> true
             }

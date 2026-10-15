@@ -252,6 +252,13 @@ fun PageEditorDialogOrchestrator(
     }
 
     if (showAddParagraphDialog) {
+        val editingElem = editingElementId?.let { id -> elements.find { it.id == id } }
+        val pageItems =
+            elements
+                .filter { it.elementType == PageElementType.ITEM }
+                .mapNotNull { it.referenceItemId?.let { id -> state.itemDetails[id] } }
+                .distinctBy { it.id }
+
         PageEditorParagraphDialog(
             isEditing = editingElementId != null,
             initialContent = newParagraphContent,
@@ -263,7 +270,32 @@ fun PageEditorDialogOrchestrator(
             initialVSpace = newParagraphVSpace,
             initialShowBorder = newParagraphShowBorder,
             customFonts = state.customFonts,
-            onConfirmWithBorder = { content, alignment, family, parsedSize, padding, rightPadding, vSpace, border ->
+            initialImagePath = editingElem?.imagePath ?: "",
+            initialReferenceItemId = editingElem?.referenceItemId,
+            initialImagePosition = if (editingElem?.isImageOnRight == true) "RIGHT" else "LEFT",
+            initialImageWidth = editingElem?.width?.toString() ?: "",
+            initialImageHeight = editingElem?.height?.toString() ?: "",
+            initialImageCaption = editingElem?.imageCaption ?: "",
+            initialImageBorder = editingElem?.showBorder ?: false,
+            pageItems = pageItems,
+            onLoadImageBlob = { viewModel.loadImageBlob(it) },
+            onConfirmWithImage = {
+                    content,
+                    alignment,
+                    family,
+                    parsedSize,
+                    padding,
+                    rightPadding,
+                    vSpace,
+                    border,
+                    imgPath,
+                    refId,
+                    imgW,
+                    imgH,
+                    imgPos,
+                    imgCaption,
+                    _,
+                ->
                 if (editingElementId == null) {
                     viewModel.processIntent(
                         PageEditorViewModel.Action.AddElement(
@@ -276,6 +308,12 @@ fun PageEditorDialogOrchestrator(
                             rightPadding = rightPadding,
                             vspace = vSpace,
                             showBorder = border,
+                            imagePath = imgPath,
+                            referenceItemId = refId,
+                            width = imgW,
+                            height = imgH,
+                            hPosition = if (imgPos == "RIGHT") 1.0 else 0.0,
+                            imageCaption = imgCaption,
                         ),
                     )
                 } else {
@@ -293,6 +331,12 @@ fun PageEditorDialogOrchestrator(
                                     rightPadding = rightPadding,
                                     vspace = vSpace,
                                     showBorder = border,
+                                    imagePath = imgPath,
+                                    referenceItemId = refId,
+                                    width = imgW,
+                                    height = imgH,
+                                    hPosition = if (imgPos == "RIGHT") 1.0 else 0.0,
+                                    imageCaption = imgCaption,
                                 ),
                             ),
                         )
@@ -567,6 +611,11 @@ fun PageEditorDialogOrchestrator(
             savedFilters = state.savedDatasets,
             onSave = { updatedPage ->
                 viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(updatedPage))
+                onShowEditPageAttributesDialogChange(false)
+            },
+            onGeneratePdf = { updatedPage ->
+                viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(updatedPage))
+                viewModel.processIntent(PageEditorViewModel.Action.GeneratePagePdf)
                 onShowEditPageAttributesDialogChange(false)
             },
             onDismiss = { onShowEditPageAttributesDialogChange(false) },

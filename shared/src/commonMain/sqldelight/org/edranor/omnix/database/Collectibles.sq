@@ -357,16 +357,21 @@ CREATE TABLE page_set (
     default_sub_header TEXT,
     default_footer TEXT,
     header TEXT,
-    header_font TEXT DEFAULT 'TB',
-    header_font_size REAL DEFAULT 24.0,
-    page_font TEXT DEFAULT 'HN',
+    header_font TEXT DEFAULT 'Times',
+    header_font_size REAL DEFAULT 10.0,
+    page_font TEXT DEFAULT 'Helvetica',
     page_font_size REAL DEFAULT 10.0,
-    item_font TEXT DEFAULT 'HN',
+    item_font TEXT DEFAULT 'Helvetica',
     item_font_size REAL DEFAULT 8.0,
     mount_color TEXT DEFAULT 'Black',
     title TEXT,
-    title_font TEXT DEFAULT 'TB',
+    title_font TEXT DEFAULT 'Times',
     title_font_size REAL DEFAULT 20.0,
+    subtitle TEXT,
+    subtitle_font TEXT DEFAULT 'Times',
+    subtitle_font_size REAL DEFAULT 14.0,
+    section_title_font TEXT DEFAULT 'Times',
+    section_title_font_size REAL DEFAULT 12.0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -389,6 +394,9 @@ CREATE TABLE printable_page (
     title_font_size REAL CHECK (title_font_size IS NULL OR title_font_size > 0),
     page_width REAL CHECK (page_width > 0),
     page_height REAL CHECK (page_height > 0),
+    header TEXT,
+    subtitle TEXT,
+    section_title TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (page_set_id, sequence)
 );

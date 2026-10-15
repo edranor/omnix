@@ -71,6 +71,7 @@ class PageSetExporter(
      * @param includeCatalogItemsAndImages If true, packages all catalog item records and images into the bundle.
      * @return The populated [PageSetExportBundle].
      */
+    @Suppress("LongMethod")
     suspend fun exportPageSet(
         pageSetId: String,
         includeCatalogItemsAndImages: Boolean,
@@ -124,6 +125,9 @@ class PageSetExporter(
                     title = page.title,
                     titleFontFamily = page.titleFontFamily,
                     titleFontSize = page.titleFontSize,
+                    header = page.header,
+                    subtitle = page.subtitle,
+                    sectionTitle = page.sectionTitle,
                 )
             }
 
@@ -164,6 +168,11 @@ class PageSetExporter(
                 title = pageSet.title,
                 titleFont = pageSet.titleFont,
                 titleFontSize = pageSet.titleFontSize,
+                subtitle = pageSet.subtitle,
+                subtitleFont = pageSet.subtitleFont,
+                subtitleFontSize = pageSet.subtitleFontSize,
+                sectionTitleFont = pageSet.sectionTitleFont,
+                sectionTitleFontSize = pageSet.sectionTitleFontSize,
             )
 
         return PageSetExportBundle(

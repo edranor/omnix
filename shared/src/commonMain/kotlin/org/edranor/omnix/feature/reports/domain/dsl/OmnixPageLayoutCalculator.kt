@@ -252,8 +252,9 @@ object OmnixPageLayoutCalculator {
             )
         }
 
-        // 2. Inside-border header (at top of content area, advances currentYMm)
+        // 2. Inside-border header / title (at top of content area, advances currentYMm)
         cfg.insideBorderHeader?.takeIf { it.enabled && it.hasAnyText }?.let { hdr ->
+            currentYMm += hdr.topOffsetMm
             val laidOut =
                 layoutRunningBand(
                     band = hdr,
@@ -266,6 +267,40 @@ object OmnixPageLayoutCalculator {
             bandTexts.addAll(laidOut)
             val maxBottom = laidOut.maxOfOrNull { it.yMm + it.heightMm } ?: currentYMm
             currentYMm = maxBottom + hdr.offsetMm
+        }
+
+        // 2b. Inside-border subtitle (below title, advances currentYMm)
+        cfg.insideBorderSubtitle?.takeIf { it.enabled && it.hasAnyText }?.let { sub ->
+            currentYMm += sub.topOffsetMm
+            val laidOut =
+                layoutRunningBand(
+                    band = sub,
+                    pageIndex = page.pageIndex,
+                    totalPages = totalPages,
+                    xMm = contentLeftMm,
+                    yMm = currentYMm,
+                    widthMm = contentWidthMm,
+                )
+            bandTexts.addAll(laidOut)
+            val maxBottom = laidOut.maxOfOrNull { it.yMm + it.heightMm } ?: currentYMm
+            currentYMm = maxBottom + sub.offsetMm
+        }
+
+        // 2c. Inside-border section title (below subtitle, advances currentYMm)
+        cfg.insideBorderSectionTitle?.takeIf { it.enabled && it.hasAnyText }?.let { sec ->
+            currentYMm += sec.topOffsetMm
+            val laidOut =
+                layoutRunningBand(
+                    band = sec,
+                    pageIndex = page.pageIndex,
+                    totalPages = totalPages,
+                    xMm = contentLeftMm,
+                    yMm = currentYMm,
+                    widthMm = contentWidthMm,
+                )
+            bandTexts.addAll(laidOut)
+            val maxBottom = laidOut.maxOfOrNull { it.yMm + it.heightMm } ?: currentYMm
+            currentYMm = maxBottom + sec.offsetMm
         }
 
         // 3. Footer (below border or inside bottom of border)
@@ -766,7 +801,11 @@ object OmnixPageLayoutCalculator {
         if (text.isEmpty()) return 0.0
         val lowerFamily = font.family.trim().lowercase()
         val isMono = lowerFamily.startsWith("courier") || lowerFamily in setOf("cn", "cb", "ci", "cbi")
-        val isSerif = lowerFamily.startsWith("times") || lowerFamily in setOf("tn", "tb", "ti", "tbi")
+        val isSerif =
+            lowerFamily.startsWith("times") || lowerFamily in setOf("tn", "tb", "ti", "tbi") ||
+                lowerFamily.contains("serif") || lowerFamily.contains("caladea") || lowerFamily.contains("cambria") ||
+                lowerFamily.contains("pagella") || lowerFamily.contains("palatino") || lowerFamily.contains("bonum") ||
+                lowerFamily.contains("bookman")
         val isBold = font.style == FontStyleSpec.BOLD || font.style == FontStyleSpec.BOLD_ITALIC
 
         var totalEm = 0.0
@@ -774,16 +813,39 @@ object OmnixPageLayoutCalculator {
             val charEm =
                 if (isMono) {
                     0.60
+                } else if (isSerif) {
+                    val base =
+                        when (ch) {
+                            ' ', '\t', '.', ',', ':', ';' -> 0.250
+                            '\'', '`' -> 0.180
+                            '|' -> 0.200
+                            'i', 'l', 'j', 't' -> 0.278
+                            'I', '!', 'f', 'r', '(', ')', '[', ']', '-', '/', '\u2018', '\u2019' -> 0.333
+                            's' -> 0.389
+                            '"' -> 0.408
+                            'a', 'c', 'e', 'v', 'y', 'z', '\u201C', '\u201D' -> 0.444
+                            in '0'..'9', 'b', 'd', 'g', 'h', 'k', 'n', 'o', 'p', 'q', 'u', 'x', '\u2013' -> 0.500
+                            'F', 'P', 'S', 'Z', '\u00D7' -> 0.556
+                            'E', 'L', 'T' -> 0.611
+                            'B', 'C', 'R' -> 0.667
+                            'A', 'D', 'G', 'H', 'K', 'N', 'O', 'Q', 'U', 'V', 'X', 'Y', 'w' -> 0.722
+                            '\u00BC', '\u00BD', '\u00BE' -> 0.750
+                            'm', '&' -> 0.778
+                            'M' -> 0.889
+                            'W' -> 0.944
+                            else -> 0.500
+                        }
+                    if (isBold) base * 1.05 else base
                 } else {
                     val base =
                         when (ch) {
-                            ' ', '\t' -> if (isSerif) 0.25 else 0.278
-                            'i', 'l', 'I', '!', '.', ',', ':', ';', '\'', '|', '`' -> if (isSerif) 0.28 else 0.278
-                            'j', 'f', 't', 'r', '(', ')', '[', ']', '{', '}', '"', '-' -> if (isSerif) 0.34 else 0.333
-                            'm', 'w', 'M', 'W', '@', '%' -> if (isSerif) 0.86 else 0.889
-                            in 'A'..'Z' -> if (isSerif) 0.66 else 0.68
-                            in '0'..'9' -> if (isSerif) 0.50 else 0.556
-                            else -> if (isSerif) 0.48 else 0.525
+                            ' ', '\t' -> 0.278
+                            'i', 'l', 'I', '!', '.', ',', ':', ';', '\'', '|', '`' -> 0.278
+                            'j', 'f', 't', 'r', '(', ')', '[', ']', '{', '}', '"', '-' -> 0.333
+                            'm', 'w', 'M', 'W', '@', '%' -> 0.889
+                            in 'A'..'Z' -> 0.68
+                            in '0'..'9' -> 0.556
+                            else -> 0.525
                         }
                     if (isBold) base * 1.05 else base
                 }
@@ -821,7 +883,7 @@ object OmnixPageLayoutCalculator {
                         current.append(word)
                     } else {
                         val candidate = "$current $word"
-                        if (estimateTextWidthMm(candidate, font) <= maxWidthMm) {
+                        if (estimateTextWidthMm(candidate, font) <= maxWidthMm + 0.18) {
                             current.append(' ').append(word)
                         } else {
                             result.add(current.toString())

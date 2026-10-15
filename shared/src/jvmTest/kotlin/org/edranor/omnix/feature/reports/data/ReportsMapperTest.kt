@@ -61,6 +61,11 @@ class ReportsMapperTest {
                 title = "British Empire Inside Title",
                 title_font = "TB",
                 title_font_size = 22.0,
+                subtitle = "Reign of King George",
+                subtitle_font = "TB",
+                subtitle_font_size = 15.0,
+                section_title_font = "TB",
+                section_title_font_size = 13.0,
             )
 
         val domainModel = pageSetEntity.toDomainModel()
@@ -73,6 +78,11 @@ class ReportsMapperTest {
         assertEquals("British Empire Inside Title", domainModel.title)
         assertEquals("TB", domainModel.titleFont)
         assertEquals(22.0, domainModel.titleFontSize)
+        assertEquals("Reign of King George", domainModel.subtitle)
+        assertEquals("TB", domainModel.subtitleFont)
+        assertEquals(15.0, domainModel.subtitleFontSize)
+        assertEquals("TB", domainModel.sectionTitleFont)
+        assertEquals(13.0, domainModel.sectionTitleFontSize)
         assertEquals("TB", domainModel.headerFont)
         assertEquals(24.0, domainModel.headerFontSize)
         assertEquals("HN", domainModel.pageFont)
@@ -104,6 +114,11 @@ class ReportsMapperTest {
         assertEquals(pageSetEntity.title, entityBack.title)
         assertEquals(pageSetEntity.title_font, entityBack.title_font)
         assertEquals(pageSetEntity.title_font_size, entityBack.title_font_size)
+        assertEquals(pageSetEntity.subtitle, entityBack.subtitle)
+        assertEquals(pageSetEntity.subtitle_font, entityBack.subtitle_font)
+        assertEquals(pageSetEntity.subtitle_font_size, entityBack.subtitle_font_size)
+        assertEquals(pageSetEntity.section_title_font, entityBack.section_title_font)
+        assertEquals(pageSetEntity.section_title_font_size, entityBack.section_title_font_size)
         assertEquals(pageSetEntity.header_font, entityBack.header_font)
         assertEquals(pageSetEntity.header_font_size, entityBack.header_font_size)
         assertEquals(pageSetEntity.page_font, entityBack.page_font)
@@ -149,6 +164,9 @@ class ReportsMapperTest {
                 title = "Page 1 Inside Title",
                 title_font_family = "TB",
                 title_font_size = 18.0,
+                header_ = "Page 1 Header",
+                subtitle = "Page 1 Subtitle",
+                section_title = "Definitives 1939",
             )
 
         val domain = pageEntity.toDomainModel()
@@ -160,6 +178,9 @@ class ReportsMapperTest {
         assertEquals("TB", domain.titleFontFamily)
         assertEquals("TB", domain.titleFont)
         assertEquals(18.0, domain.titleFontSize)
+        assertEquals("Page 1 Header", domain.header)
+        assertEquals("Page 1 Subtitle", domain.subtitle)
+        assertEquals("Definitives 1939", domain.sectionTitle)
         assertEquals("set_1", domain.setId)
         assertEquals("ds_1", domain.filterId)
         assertEquals("ds_1", domain.datasetId)
@@ -178,6 +199,9 @@ class ReportsMapperTest {
         assertEquals(pageEntity.title, convertedBack.title)
         assertEquals(pageEntity.title_font_family, convertedBack.title_font_family)
         assertEquals(pageEntity.title_font_size, convertedBack.title_font_size)
+        assertEquals(pageEntity.header_, convertedBack.header_)
+        assertEquals(pageEntity.subtitle, convertedBack.subtitle)
+        assertEquals(pageEntity.section_title, convertedBack.section_title)
         assertEquals(pageEntity.page_set_id, convertedBack.page_set_id)
         assertEquals(pageEntity.sequence, convertedBack.sequence)
         assertEquals(pageEntity.name, convertedBack.name)
@@ -217,6 +241,9 @@ class ReportsMapperTest {
                 title = null,
                 title_font_family = null,
                 title_font_size = null,
+                header_ = null,
+                subtitle = null,
+                section_title = null,
             )
 
         val domain = pageEntity.toDomainModel()
@@ -226,6 +253,9 @@ class ReportsMapperTest {
         assertEquals(null, domain.title)
         assertEquals(null, domain.titleFontFamily)
         assertEquals(null, domain.titleFontSize)
+        assertEquals(null, domain.header)
+        assertEquals(null, domain.subtitle)
+        assertEquals(null, domain.sectionTitle)
     }
 
     @Test

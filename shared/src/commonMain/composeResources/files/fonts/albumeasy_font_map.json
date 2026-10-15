@@ -1,0 +1,20 @@
+{
+  "Times": {
+    "NORMAL": "TN",
+    "BOLD": "TB",
+    "ITALIC": "TI",
+    "BOLD_ITALIC": "TBI"
+  },
+  "Helvetica": {
+    "NORMAL": "HN",
+    "BOLD": "HB",
+    "ITALIC": "HI",
+    "BOLD_ITALIC": "HBI"
+  },
+  "Courier": {
+    "NORMAL": "CN",
+    "BOLD": "CB",
+    "ITALIC": "CI",
+    "BOLD_ITALIC": "CBI"
+  }
+}

@@ -87,6 +87,11 @@ open class PageSetRepository(
                 title = entity.title,
                 title_font = entity.title_font,
                 title_font_size = entity.title_font_size,
+                subtitle = entity.subtitle,
+                subtitle_font = entity.subtitle_font,
+                subtitle_font_size = entity.subtitle_font_size,
+                section_title_font = entity.section_title_font,
+                section_title_font_size = entity.section_title_font_size,
             )
         }
     }
@@ -124,6 +129,11 @@ open class PageSetRepository(
                 title = entity.title,
                 title_font = entity.title_font,
                 title_font_size = entity.title_font_size,
+                subtitle = entity.subtitle,
+                subtitle_font = entity.subtitle_font,
+                subtitle_font_size = entity.subtitle_font_size,
+                section_title_font = entity.section_title_font,
+                section_title_font_size = entity.section_title_font_size,
             )
         }
     }
@@ -161,6 +171,9 @@ open class PageSetRepository(
                 title = entity.title,
                 title_font_family = entity.title_font_family,
                 title_font_size = entity.title_font_size,
+                header_ = entity.header_,
+                subtitle = entity.subtitle,
+                section_title = entity.section_title,
             )
         }
     }
@@ -186,6 +199,9 @@ open class PageSetRepository(
                 title = entity.title,
                 title_font_family = entity.title_font_family,
                 title_font_size = entity.title_font_size,
+                header_ = entity.header_,
+                subtitle = entity.subtitle,
+                section_title = entity.section_title,
             )
         }
     }

@@ -29,7 +29,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -83,6 +85,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -91,6 +94,35 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
+import omnix.shared.generated.resources.Res
+import omnix.shared.generated.resources.caladea_bold
+import omnix.shared.generated.resources.caladea_bold_italic
+import omnix.shared.generated.resources.caladea_italic
+import omnix.shared.generated.resources.caladea_regular
+import omnix.shared.generated.resources.carlito_bold
+import omnix.shared.generated.resources.carlito_bold_italic
+import omnix.shared.generated.resources.carlito_italic
+import omnix.shared.generated.resources.carlito_regular
+import omnix.shared.generated.resources.liberation_mono_bold
+import omnix.shared.generated.resources.liberation_mono_bold_italic
+import omnix.shared.generated.resources.liberation_mono_italic
+import omnix.shared.generated.resources.liberation_mono_regular
+import omnix.shared.generated.resources.liberation_sans_bold
+import omnix.shared.generated.resources.liberation_sans_bold_italic
+import omnix.shared.generated.resources.liberation_sans_italic
+import omnix.shared.generated.resources.liberation_sans_regular
+import omnix.shared.generated.resources.liberation_serif_bold
+import omnix.shared.generated.resources.liberation_serif_bold_italic
+import omnix.shared.generated.resources.liberation_serif_italic
+import omnix.shared.generated.resources.liberation_serif_regular
+import omnix.shared.generated.resources.texgyre_bonum_bold
+import omnix.shared.generated.resources.texgyre_bonum_bold_italic
+import omnix.shared.generated.resources.texgyre_bonum_italic
+import omnix.shared.generated.resources.texgyre_bonum_regular
+import omnix.shared.generated.resources.texgyre_pagella_bold
+import omnix.shared.generated.resources.texgyre_pagella_bold_italic
+import omnix.shared.generated.resources.texgyre_pagella_italic
+import omnix.shared.generated.resources.texgyre_pagella_regular
 import org.edranor.omnix.core.utils.decodeImageBitmap
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
@@ -110,6 +142,7 @@ import org.edranor.omnix.feature.reports.domain.findRowInsertionSlot
 import org.edranor.omnix.feature.reports.domain.wrapBoxText
 import org.edranor.omnix.feature.reports.presentation.ItemOwnershipInfo
 import org.edranor.omnix.ui.components.onPointerEvent
+import org.jetbrains.compose.resources.Font
 import kotlin.math.roundToInt
 
 /**
@@ -132,7 +165,9 @@ data class ResolvedPageLayout(
     val vSpacingMm: Double,
     val albumHeader: AlbumHeaderInfo? = null,
     val pageTitle: AlbumHeaderInfo? = null,
-    val footerFontFamily: String = "HN",
+    val pageSubtitle: AlbumHeaderInfo? = null,
+    val pageSectionTitle: AlbumHeaderInfo? = null,
+    val footerFontFamily: String = "Helvetica",
     val footerFontSizePt: Double = 8.0,
     val hasBorder: Boolean = false,
 )
@@ -142,10 +177,11 @@ data class ResolvedPageLayout(
  */
 data class AlbumHeaderInfo(
     val text: String,
-    val fontFamily: String = "HN",
+    val fontFamily: String = "Helvetica",
     val fontSizePt: Double = 14.0,
     val alignment: String = "C",
     val padMm: Double = 0.0,
+    val topPadMm: Double = 0.0,
 )
 
 /**
@@ -244,7 +280,7 @@ internal fun parseAlbumHeader(template: String?): AlbumHeaderInfo? {
         )
     val match = regex.find(template)
     if (match != null) {
-        val font = match.groupValues[1].takeIf { it.isNotBlank() } ?: "HN"
+        val font = match.groupValues[1].takeIf { it.isNotBlank() } ?: "Helvetica"
         val size = match.groupValues[2].toDoubleOrNull() ?: 14.0
         val align = match.groupValues[3].takeIf { it.isNotBlank() } ?: "C"
         val text = match.groupValues[4].replace("\\\"", "\"").replace("\\n", "\n")
@@ -266,7 +302,7 @@ internal fun parseAlbumHeader(template: String?): AlbumHeaderInfo? {
             RegexOption.IGNORE_CASE,
         )
     val dslMatch = dslRegex.find(template) ?: return null
-    val font = dslMatch.groupValues[1].takeIf { it.isNotBlank() } ?: "HN"
+    val font = dslMatch.groupValues[1].takeIf { it.isNotBlank() } ?: "Helvetica"
     val size = dslMatch.groupValues[2].toDoubleOrNull() ?: 14.0
     val alignRaw = dslMatch.groupValues[3].uppercase()
     val align =
@@ -292,6 +328,9 @@ internal fun parseAlbumHeader(template: String?): AlbumHeaderInfo? {
  */
 internal fun parseAlbumTitle(template: String?): AlbumHeaderInfo? {
     if (template.isNullOrBlank()) return null
+    val topPadRegex = Regex("""(?:top_offset|top_pad)\s*=\s*([\d.]+)""", RegexOption.IGNORE_CASE)
+    val parsedTopPad = topPadRegex.find(template)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 6.0
+
     val regex =
         Regex(
             """ALBUM_PAGES_TITLE\s*\(\s*(?:([A-Za-z0-9]+)\s+)?(?:([\d.]+)\s+)?\"((?:\\.|[^\"])*)\"(?:\s+([\d.]+))?\s*\)""",
@@ -301,7 +340,7 @@ internal fun parseAlbumTitle(template: String?): AlbumHeaderInfo? {
     if (match != null) {
         val text = match.groupValues[3].replace("\\\"", "\"").replace("\\n", "\n")
         if (text.isBlank()) return null
-        val font = match.groupValues[1].takeIf { it.isNotBlank() } ?: "HN"
+        val font = match.groupValues[1].takeIf { it.isNotBlank() } ?: "Helvetica"
         val size = match.groupValues[2].toDoubleOrNull() ?: 14.0
         val pad = match.groupValues[4].toDoubleOrNull() ?: 5.0
         return AlbumHeaderInfo(
@@ -310,26 +349,34 @@ internal fun parseAlbumTitle(template: String?): AlbumHeaderInfo? {
             fontSizePt = size,
             alignment = "C",
             padMm = pad,
+            topPadMm = parsedTopPad,
         )
     }
     val dslRegex =
         Regex(
-            """(?:default_)?title\s+(?:font\(\s*([A-Za-z0-9]+)\s+([\d.]+)\s*\)\s+)?\"((?:\\.|[^\"])*)\"(?:\s+([\d.]+))?""",
+            """(?:default_)?title\s+(?:font\(\s*([A-Za-z0-9]+)\s+([\d.]+)\s*\)\s+)?\"((?:\\.|[^\"])*)\"""",
             RegexOption.IGNORE_CASE,
         )
     val dslMatch = dslRegex.find(template)
     if (dslMatch != null) {
         val text = dslMatch.groupValues[3].replace("\\\"", "\"").replace("\\n", "\n")
         if (text.isBlank()) return null
-        val font = dslMatch.groupValues[1].takeIf { it.isNotBlank() } ?: "HN"
+        val font = dslMatch.groupValues[1].takeIf { it.isNotBlank() } ?: "Helvetica"
         val size = dslMatch.groupValues[2].toDoubleOrNull() ?: 14.0
-        val pad = dslMatch.groupValues[4].toDoubleOrNull() ?: 5.0
+        val offsetNamed =
+            Regex(
+                """\boffset\s*=\s*([\d.]+)""",
+                RegexOption.IGNORE_CASE,
+            ).find(template)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+        val offsetPositional = Regex("""\"(?:\\.|[^\"])*\"\s+([\d.]+)""").find(template)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+        val pad = offsetNamed ?: offsetPositional ?: 5.0
         return AlbumHeaderInfo(
             text = text,
             fontFamily = font,
             fontSizePt = size,
             alignment = "C",
             padMm = pad,
+            topPadMm = parsedTopPad,
         )
     }
     return null
@@ -342,7 +389,7 @@ internal fun parseHasBorder(template: String?): Boolean {
     if (template.isNullOrBlank()) return false
     val regex = Regex("""ALBUM_PAGES_BORDER\s*\(""", RegexOption.IGNORE_CASE)
     if (regex.containsMatchIn(template)) return true
-    val dslRegex = Regex("""^\s*(?:default_)?border\s+[\d.]+""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+    val dslRegex = Regex("""^\s*(?:default_)?(?:page_)?border\s+[\d.]+""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
     return dslRegex.containsMatchIn(template)
 }
 
@@ -397,15 +444,113 @@ internal fun resolvePreviewFontFamily(
     familyCode: String?,
     customFonts: List<AlbumEasyCustomFont> = emptyList(),
 ): FontFamily {
-    val code = familyCode?.trim()?.uppercase() ?: "HN"
+    val code = familyCode?.trim()?.uppercase() ?: "HELVETICA"
     val customFont = customFonts.find { it.alias.equals(code, ignoreCase = true) }
     val matchTarget = (customFont?.name?.uppercase() ?: code)
     return when {
+        matchTarget.contains("CARLITO") || matchTarget.contains("CALIBRI") -> FontFamily.SansSerif
         matchTarget.startsWith("T") || matchTarget.contains("TIMES") || matchTarget.contains("SERIF") ||
-            matchTarget.contains("ROMAN") || matchTarget.contains("GARAMOND") || matchTarget.contains("GEORGIA") -> FontFamily.Serif
+            matchTarget.contains("ROMAN") || matchTarget.contains("GARAMOND") || matchTarget.contains("GEORGIA") ||
+            matchTarget.contains("CALADEA") || matchTarget.contains("CAMBRIA") ||
+            matchTarget.contains("PAGELLA") || matchTarget.contains("PALATINO") ||
+            matchTarget.contains("BONUM") || matchTarget.contains("BOOKMAN") -> FontFamily.Serif
         matchTarget.startsWith("C") || matchTarget.contains("COURIER") || matchTarget.contains("MONO") ||
             matchTarget.contains("CONSOLAS") -> FontFamily.Monospace
         else -> FontFamily.SansSerif
+    }
+}
+
+private data class BundledPreviewFontFamilies(
+    val serif: FontFamily,
+    val sansSerif: FontFamily,
+    val monospace: FontFamily,
+    val caladea: FontFamily,
+    val carlito: FontFamily,
+    val pagella: FontFamily,
+    val bonum: FontFamily,
+) {
+    fun resolve(
+        familyCode: String?,
+        customFonts: List<AlbumEasyCustomFont> = emptyList(),
+    ): FontFamily {
+        val code = familyCode?.trim()?.uppercase() ?: "HELVETICA"
+        val customFont = customFonts.find { it.alias.equals(code, ignoreCase = true) }
+        val matchTarget = (customFont?.name?.uppercase() ?: code)
+        return when {
+            matchTarget.contains("PAGELLA") || matchTarget.contains("PALATINO") -> pagella
+            matchTarget.contains("BONUM") || matchTarget.contains("BOOKMAN") -> bonum
+            matchTarget.contains("CALADEA") || matchTarget.contains("CAMBRIA") -> caladea
+            matchTarget.contains("CARLITO") || matchTarget.contains("CALIBRI") -> carlito
+            matchTarget.startsWith("T") || matchTarget.contains("TIMES") || matchTarget.contains("SERIF") ||
+                matchTarget.contains("ROMAN") || matchTarget.contains("GARAMOND") || matchTarget.contains("GEORGIA") -> serif
+            matchTarget.startsWith("C") || matchTarget.contains("COURIER") || matchTarget.contains("MONO") ||
+                matchTarget.contains("CONSOLAS") -> monospace
+            else -> sansSerif
+        }
+    }
+}
+
+@Composable
+private fun rememberBundledPreviewFontFamilies(): BundledPreviewFontFamilies {
+    val serif =
+        FontFamily(
+            Font(Res.font.liberation_serif_regular, FontWeight.Normal, FontStyle.Normal),
+            Font(Res.font.liberation_serif_bold, FontWeight.Bold, FontStyle.Normal),
+            Font(Res.font.liberation_serif_italic, FontWeight.Normal, FontStyle.Italic),
+            Font(Res.font.liberation_serif_bold_italic, FontWeight.Bold, FontStyle.Italic),
+        )
+    val sansSerif =
+        FontFamily(
+            Font(Res.font.liberation_sans_regular, FontWeight.Normal, FontStyle.Normal),
+            Font(Res.font.liberation_sans_bold, FontWeight.Bold, FontStyle.Normal),
+            Font(Res.font.liberation_sans_italic, FontWeight.Normal, FontStyle.Italic),
+            Font(Res.font.liberation_sans_bold_italic, FontWeight.Bold, FontStyle.Italic),
+        )
+    val monospace =
+        FontFamily(
+            Font(Res.font.liberation_mono_regular, FontWeight.Normal, FontStyle.Normal),
+            Font(Res.font.liberation_mono_bold, FontWeight.Bold, FontStyle.Normal),
+            Font(Res.font.liberation_mono_italic, FontWeight.Normal, FontStyle.Italic),
+            Font(Res.font.liberation_mono_bold_italic, FontWeight.Bold, FontStyle.Italic),
+        )
+    val caladea =
+        FontFamily(
+            Font(Res.font.caladea_regular, FontWeight.Normal, FontStyle.Normal),
+            Font(Res.font.caladea_bold, FontWeight.Bold, FontStyle.Normal),
+            Font(Res.font.caladea_italic, FontWeight.Normal, FontStyle.Italic),
+            Font(Res.font.caladea_bold_italic, FontWeight.Bold, FontStyle.Italic),
+        )
+    val carlito =
+        FontFamily(
+            Font(Res.font.carlito_regular, FontWeight.Normal, FontStyle.Normal),
+            Font(Res.font.carlito_bold, FontWeight.Bold, FontStyle.Normal),
+            Font(Res.font.carlito_italic, FontWeight.Normal, FontStyle.Italic),
+            Font(Res.font.carlito_bold_italic, FontWeight.Bold, FontStyle.Italic),
+        )
+    val pagella =
+        FontFamily(
+            Font(Res.font.texgyre_pagella_regular, FontWeight.Normal, FontStyle.Normal),
+            Font(Res.font.texgyre_pagella_bold, FontWeight.Bold, FontStyle.Normal),
+            Font(Res.font.texgyre_pagella_italic, FontWeight.Normal, FontStyle.Italic),
+            Font(Res.font.texgyre_pagella_bold_italic, FontWeight.Bold, FontStyle.Italic),
+        )
+    val bonum =
+        FontFamily(
+            Font(Res.font.texgyre_bonum_regular, FontWeight.Normal, FontStyle.Normal),
+            Font(Res.font.texgyre_bonum_bold, FontWeight.Bold, FontStyle.Normal),
+            Font(Res.font.texgyre_bonum_italic, FontWeight.Normal, FontStyle.Italic),
+            Font(Res.font.texgyre_bonum_bold_italic, FontWeight.Bold, FontStyle.Italic),
+        )
+    return remember(serif, sansSerif, monospace, caladea, carlito, pagella, bonum) {
+        BundledPreviewFontFamilies(
+            serif = serif,
+            sansSerif = sansSerif,
+            monospace = monospace,
+            caladea = caladea,
+            carlito = carlito,
+            pagella = pagella,
+            bonum = bonum,
+        )
     }
 }
 
@@ -415,7 +560,7 @@ internal fun resolvePreviewFontFamily(
 internal fun resolvePreviewFontWeight(familyCode: String?): FontWeight {
     val code = familyCode?.trim()?.uppercase() ?: ""
     return when {
-        code.contains("B") || code.contains("BOLD") -> FontWeight.Bold
+        code in setOf("TB", "HB", "CB", "TBI", "HBI", "CBI") || code.contains("BOLD") -> FontWeight.Bold
         else -> FontWeight.Normal
     }
 }
@@ -426,7 +571,8 @@ internal fun resolvePreviewFontWeight(familyCode: String?): FontWeight {
 internal fun resolvePreviewFontStyle(familyCode: String?): FontStyle {
     val code = familyCode?.trim()?.uppercase() ?: ""
     return when {
-        code.contains("I") || code.contains("ITALIC") || code.contains("OBLIQUE") -> FontStyle.Italic
+        code in setOf("TI", "HI", "CI", "TBI", "HBI", "CBI") ||
+            code.contains("ITALIC") || code.contains("OBLIQUE") -> FontStyle.Italic
         else -> FontStyle.Normal
     }
 }
@@ -500,8 +646,10 @@ internal fun resolvePageLayout(
     val hSpace = page?.colSpacing ?: templateSpacing?.first ?: pageSet?.horizontalSpacing ?: 5.0
     val vSpace = page?.rowSpacing ?: templateSpacing?.second ?: pageSet?.verticalSpacing ?: 5.0
 
-    val effectiveHeader = resolveEffectiveHeader(pageSet, albumHeader)
+    val effectiveHeader = resolveEffectiveHeader(pageSet, page, albumHeader)
     val effectiveTitle = resolveEffectiveTitle(pageSet, page, templateContent)
+    val effectiveSubtitle = resolveEffectiveSubtitle(pageSet, page)
+    val effectiveSectionTitle = resolveEffectiveSectionTitle(pageSet, page)
 
     return ResolvedPageLayout(
         pageWidthMm = width,
@@ -514,7 +662,9 @@ internal fun resolvePageLayout(
         vSpacingMm = vSpace,
         albumHeader = effectiveHeader,
         pageTitle = effectiveTitle,
-        footerFontFamily = footerFont?.first ?: "HN",
+        pageSubtitle = effectiveSubtitle,
+        pageSectionTitle = effectiveSectionTitle,
+        footerFontFamily = footerFont?.first ?: "Helvetica",
         footerFontSizePt = footerFont?.second ?: 8.0,
         hasBorder = hasBorder,
     )
@@ -522,14 +672,26 @@ internal fun resolvePageLayout(
 
 private fun resolveEffectiveHeader(
     pageSet: PageSetModel?,
+    page: PageModel?,
     albumHeader: AlbumHeaderInfo?,
 ): AlbumHeaderInfo? {
+    val pageHeader = page?.header
+    if (pageHeader != null) {
+        if (pageHeader.isBlank()) return null
+        return AlbumHeaderInfo(
+            text = pageHeader,
+            fontFamily = pageSet?.headerFont ?: "Times",
+            fontSizePt = pageSet?.headerFontSize ?: 10.0,
+            alignment = "C",
+            padMm = 8.0,
+        )
+    }
     return albumHeader
         ?: pageSet?.header?.takeIf { it.isNotBlank() }?.let {
             AlbumHeaderInfo(
                 text = it,
-                fontFamily = pageSet.headerFont ?: "TB",
-                fontSizePt = pageSet.headerFontSize ?: 24.0,
+                fontFamily = pageSet.headerFont ?: "Times",
+                fontSizePt = pageSet.headerFontSize ?: 10.0,
                 alignment = "C",
                 padMm = 8.0,
             )
@@ -546,22 +708,59 @@ private fun resolveEffectiveTitle(
         if (pageTitle.isBlank()) return null
         return AlbumHeaderInfo(
             text = pageTitle,
-            fontFamily = page.titleFontFamily ?: pageSet?.titleFont ?: "TB",
+            fontFamily = page.titleFontFamily ?: pageSet?.titleFont ?: "Times",
             fontSizePt = page.titleFontSize ?: pageSet?.titleFontSize ?: 20.0,
             alignment = "C",
             padMm = 5.0,
+            topPadMm = 6.0,
         )
     }
     return parseAlbumTitle(templateContent)
         ?: pageSet?.title?.takeIf { it.isNotBlank() }?.let {
             AlbumHeaderInfo(
                 text = it,
-                fontFamily = pageSet.titleFont ?: "TB",
+                fontFamily = pageSet.titleFont ?: "Times",
                 fontSizePt = pageSet.titleFontSize ?: 20.0,
                 alignment = "C",
                 padMm = 5.0,
+                topPadMm = 6.0,
             )
         }
+}
+
+private fun resolveEffectiveSubtitle(
+    pageSet: PageSetModel?,
+    page: PageModel?,
+): AlbumHeaderInfo? {
+    val effectiveText =
+        if (page?.subtitle != null) {
+            page.subtitle.takeIf { it.isNotBlank() }
+        } else {
+            pageSet?.subtitle?.takeIf { it.isNotBlank() }
+        } ?: return null
+
+    return AlbumHeaderInfo(
+        text = effectiveText,
+        fontFamily = pageSet?.subtitleFont ?: "Times",
+        fontSizePt = pageSet?.subtitleFontSize ?: 14.0,
+        alignment = "C",
+        padMm = 3.0,
+    )
+}
+
+private fun resolveEffectiveSectionTitle(
+    pageSet: PageSetModel?,
+    page: PageModel?,
+): AlbumHeaderInfo? {
+    val effectiveText = page?.sectionTitle?.takeIf { it.isNotBlank() } ?: return null
+
+    return AlbumHeaderInfo(
+        text = effectiveText,
+        fontFamily = pageSet?.sectionTitleFont ?: "Times",
+        fontSizePt = pageSet?.sectionTitleFontSize ?: 12.0,
+        alignment = "C",
+        padMm = 3.0,
+    )
 }
 
 /**
@@ -615,6 +814,7 @@ fun PageVisualPreview(
     val usableHeight = (pageHeightMm - topMargin - bottomMargin).coerceAtLeast(10.0)
 
     val isFit = zoomScale == null
+    val bundledFonts = rememberBundledPreviewFontFamilies()
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize().padding(16.dp).testTag("page_visual_preview"),
@@ -712,7 +912,8 @@ fun PageVisualPreview(
                     if (layout.albumHeader != null && layout.albumHeader.text.isNotBlank()) {
                         val ah = layout.albumHeader
                         val albumHeaderFontMm = ah.fontSizePt * 0.3528
-                        val albumHeaderHeightMm = albumHeaderFontMm * 1.35
+                        val albumHeaderFactor = if (ah.fontSizePt >= 16.0) 0.90 else 0.85
+                        val albumHeaderHeightMm = albumHeaderFontMm * albumHeaderFactor
                         val headerY = (topMargin - ah.padMm - albumHeaderHeightMm).coerceAtLeast(1.0)
                         Box(
                             modifier =
@@ -730,8 +931,9 @@ fun PageVisualPreview(
                             Text(
                                 text = ah.text,
                                 fontSize = (albumHeaderFontMm * scale).sp,
-                                letterSpacing = resolvePreviewLetterSpacing(ah.fontFamily),
-                                fontFamily = resolvePreviewFontFamily(ah.fontFamily),
+                                lineHeight = (albumHeaderHeightMm * scale).sp,
+                                letterSpacing = 0.sp,
+                                fontFamily = bundledFonts.resolve(ah.fontFamily),
                                 fontWeight =
                                     resolvePreviewFontWeight(
                                         ah.fontFamily,
@@ -792,7 +994,9 @@ fun PageVisualPreview(
                         if (layout.pageTitle != null && layout.pageTitle.text.isNotBlank()) {
                             val pt = layout.pageTitle
                             val titleFontMm = pt.fontSizePt * 0.3528
-                            val titleHeightMm = titleFontMm * 1.35
+                            val titleFactor = if (pt.fontSizePt >= 16.0) 0.90 else 0.85
+                            val titleHeightMm = titleFontMm * titleFactor
+                            currentY += pt.topPadMm
                             val titleY = currentY
                             Box(
                                 modifier =
@@ -810,8 +1014,9 @@ fun PageVisualPreview(
                                 Text(
                                     text = pt.text,
                                     fontSize = (titleFontMm * scale).sp,
-                                    letterSpacing = resolvePreviewLetterSpacing(pt.fontFamily),
-                                    fontFamily = resolvePreviewFontFamily(pt.fontFamily),
+                                    lineHeight = (titleHeightMm * scale).sp,
+                                    letterSpacing = 0.sp,
+                                    fontFamily = bundledFonts.resolve(pt.fontFamily),
                                     fontWeight =
                                         resolvePreviewFontWeight(
                                             pt.fontFamily,
@@ -826,15 +1031,92 @@ fun PageVisualPreview(
                             currentY += titleHeightMm + pt.padMm
                         }
 
+                        // Render page subtitle inside border below title
+                        if (layout.pageSubtitle != null && layout.pageSubtitle.text.isNotBlank()) {
+                            val ps = layout.pageSubtitle
+                            val subFontMm = ps.fontSizePt * 0.3528
+                            val subFactor = if (ps.fontSizePt >= 16.0) 0.90 else 0.85
+                            val subHeightMm = subFontMm * subFactor
+                            if (layout.pageTitle == null || layout.pageTitle.text.isBlank()) {
+                                currentY += ps.topPadMm
+                            }
+                            val subY = currentY
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .offset(x = 0.dp, y = (subY * scale).dp)
+                                        .width((usableWidth * scale).dp)
+                                        .heightIn(min = (subHeightMm * scale).dp),
+                            ) {
+                                val textAlign =
+                                    when (ps.alignment.uppercase()) {
+                                        "L" -> TextAlign.Start
+                                        "R" -> TextAlign.End
+                                        else -> TextAlign.Center
+                                    }
+                                Text(
+                                    text = ps.text,
+                                    fontSize = (subFontMm * scale).sp,
+                                    lineHeight = (subHeightMm * scale).sp,
+                                    letterSpacing = 0.sp,
+                                    fontFamily = bundledFonts.resolve(ps.fontFamily),
+                                    fontWeight = resolvePreviewFontWeight(ps.fontFamily),
+                                    fontStyle = resolvePreviewFontStyle(ps.fontFamily),
+                                    textAlign = textAlign,
+                                    softWrap = false,
+                                    maxLines = 1,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            currentY += subHeightMm + ps.padMm
+                        }
+
+                        // Render page section title inside border below subtitle
+                        if (layout.pageSectionTitle != null && layout.pageSectionTitle.text.isNotBlank()) {
+                            val pst = layout.pageSectionTitle
+                            val secFontMm = pst.fontSizePt * 0.3528
+                            val secFactor = if (pst.fontSizePt >= 16.0) 0.90 else 0.85
+                            val secHeightMm = secFontMm * secFactor
+                            val secY = currentY
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .offset(x = 0.dp, y = (secY * scale).dp)
+                                        .width((usableWidth * scale).dp)
+                                        .heightIn(min = (secHeightMm * scale).dp),
+                            ) {
+                                val textAlign =
+                                    when (pst.alignment.uppercase()) {
+                                        "L" -> TextAlign.Start
+                                        "R" -> TextAlign.End
+                                        else -> TextAlign.Center
+                                    }
+                                Text(
+                                    text = pst.text,
+                                    fontSize = (secFontMm * scale).sp,
+                                    lineHeight = (secHeightMm * scale).sp,
+                                    letterSpacing = 0.sp,
+                                    fontFamily = bundledFonts.resolve(pst.fontFamily),
+                                    fontWeight = resolvePreviewFontWeight(pst.fontFamily),
+                                    fontStyle = resolvePreviewFontStyle(pst.fontFamily),
+                                    textAlign = textAlign,
+                                    softWrap = false,
+                                    maxLines = 1,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            currentY += secHeightMm + pst.padMm
+                        }
+
                         val defaultRowFontFamily =
                             page?.itemFontFamily?.takeIf { it.isNotBlank() }
                                 ?: pageSet.itemFont?.takeIf { it.isNotBlank() }
-                                ?: "HN"
+                                ?: "Helvetica"
                         val defaultRowFontSize = page?.itemFontSize ?: pageSet.itemFontSize ?: 8.0
                         val defaultPageFontFamily =
                             page?.fontFamily?.takeIf { it.isNotBlank() }
                                 ?: pageSet.pageFont?.takeIf { it.isNotBlank() }
-                                ?: "HN"
+                                ?: "Helvetica"
                         val defaultPageFontSize = page?.fontSize ?: pageSet.pageFontSize ?: 10.0
 
                         // Group elements into rows separated by LINE_BREAK or TEXT
@@ -987,7 +1269,7 @@ fun PageVisualPreview(
                         for (previewRow in rows) {
                             val row = previewRow.elements
                             if (row.isEmpty()) {
-                                val emptyRowHeight = 10.0
+                                val emptyRowHeight = 0.0
                                 val lb = previewRow.lineBreakElement
                                 if (lb != null) {
                                     val elemIdx = elements.indexOfFirst { it.id == lb.id }
@@ -1037,7 +1319,6 @@ fun PageVisualPreview(
                                         )
                                     }
                                 }
-                                currentY += emptyRowHeight + vSpacing
                                 continue
                             }
 
@@ -1113,10 +1394,22 @@ fun PageVisualPreview(
                                 // Default AlbumEasy border inset: outer width (0.5) + inner width (0.1) + padding (1.0) = 1.6 mm
                                 val borderInset = if (layout.hasBorder) 1.6 else 0.0
                                 val textLeftMm = hSpacing + padding + borderInset
-                                val textWidthMm =
+                                val totalRowWidthMm =
                                     (usableWidth - (2 * (hSpacing + borderInset)) - padding - rightPadding).coerceAtLeast(
                                         10.0,
                                     )
+
+                                val hasInlineImage = isParagraph && element.hasInlineImage
+                                val imageW = if (hasInlineImage) (element.width ?: 40.0) else 0.0
+                                val imageH = if (hasInlineImage) (element.height ?: 40.0) else 0.0
+                                val isImageRight = element.isImageOnRight
+                                val gapMm = if (hasInlineImage) 5.0 else 0.0
+                                val textWidthMm =
+                                    if (hasInlineImage) {
+                                        (totalRowWidthMm - imageW - gapMm).coerceAtLeast(10.0)
+                                    } else {
+                                        totalRowWidthMm
+                                    }
 
                                 // Account for wrapped lines across text width using OmnixPageLayoutCalculator
                                 val astFont =
@@ -1138,22 +1431,37 @@ fun PageVisualPreview(
                                         textStr.split('\n')
                                     }
 
-                                val totalEstimatedLines =
+                                val wrappedParagraphLines =
                                     if (isParagraph) {
                                         org.edranor.omnix.feature.reports.domain.dsl.OmnixPageLayoutCalculator
                                             .wrapTextToLines(textStr, textWidthMm, astFont)
-                                            .size
-                                            .coerceAtLeast(1)
+                                    } else {
+                                        emptyList()
+                                    }
+
+                                val totalEstimatedLines =
+                                    if (isParagraph) {
+                                        wrappedParagraphLines.size.coerceAtLeast(1)
                                     } else {
                                         lines.size.coerceAtLeast(1)
                                     }
-                                val singleLineFactor = if (fontSizePt >= 16.0) 0.9 else 0.75
+                                val singleLineFactor = if (fontSizePt >= 16.0) 0.90 else 0.85
                                 val effectiveFactor = if (isParagraph) lineSpacingFactor else singleLineFactor
                                 val calculatedHeightMm = totalEstimatedLines * (fontSizeMm * effectiveFactor)
                                 val textHeightMm = maxOf(calculatedHeightMm, fontSizeMm * effectiveFactor)
 
+                                val captionExtraMm =
+                                    if (hasInlineImage && !element.imageCaption.isNullOrBlank()) {
+                                        fontSizeMm + 2.0
+                                    } else {
+                                        0.0
+                                    }
+                                val totalImageHeightMm = if (hasInlineImage) (imageH + captionExtraMm) else 0.0
+                                val effectiveContentHeightMm =
+                                    if (hasInlineImage) maxOf(textHeightMm, totalImageHeightMm) else textHeightMm
+
                                 val postSpacing = element.vspace ?: 0.0
-                                val totalRowHeightMm = textHeightMm + postSpacing
+                                val totalRowHeightMm = effectiveContentHeightMm + postSpacing
                                 val elemIdx = elements.indexOfFirst { it.id == element.id }
 
                                 allRowLayoutInfos.add(
@@ -1169,8 +1477,8 @@ fun PageVisualPreview(
                                     Rect(
                                         left = with(density) { (textLeftMm * scale).dp.toPx() },
                                         top = with(density) { (currentY * scale).dp.toPx() },
-                                        right = with(density) { ((textLeftMm + textWidthMm) * scale).dp.toPx() },
-                                        bottom = with(density) { ((currentY + textHeightMm) * scale).dp.toPx() },
+                                        right = with(density) { ((textLeftMm + totalRowWidthMm) * scale).dp.toPx() },
+                                        bottom = with(density) { ((currentY + effectiveContentHeightMm) * scale).dp.toPx() },
                                     )
                                 itemBoundsMap[element.id] = rowBounds
 
@@ -1255,6 +1563,9 @@ fun PageVisualPreview(
                                         }
                                     }
 
+                                val resolvedFontFamily = bundledFonts.resolve(fontCode)
+                                val resolvedFontWeight = resolvePreviewFontWeight(fontCode)
+                                val resolvedFontStyle = resolvePreviewFontStyle(fontCode)
                                 val tagPrefix = if (isParagraph) "preview_paragraph_" else "preview_text_"
                                 val textBorderModifier =
                                     if (element.showBorder) {
@@ -1268,36 +1579,152 @@ fun PageVisualPreview(
                                     } else {
                                         Modifier
                                     }
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .offset(x = (textLeftMm * scale).dp, y = (currentY * scale).dp)
-                                            .then(dragTransformModifier)
-                                            .width((textWidthMm * scale).dp)
-                                            .heightIn(min = (textHeightMm * scale).dp)
-                                            .then(textBorderModifier)
-                                            .then(highlightModifier)
-                                            .then(rowHoverModifier)
-                                            .then(rowHoverTrackingModifier)
-                                            .then(rowClickModifier)
-                                            .then(rowDragModifier)
-                                            .testTag("$tagPrefix${element.id}"),
-                                ) {
-                                    Text(
-                                        text = if (isParagraph) lines.joinToString("\n\n") else textStr,
-                                        fontSize = fontSizeSp,
-                                        lineHeight = lineHeightSp,
-                                        letterSpacing = resolvePreviewLetterSpacing(fontCode, isParagraph),
-                                        fontFamily = resolvePreviewFontFamily(fontCode),
-                                        fontWeight = resolvePreviewFontWeight(fontCode),
-                                        fontStyle = resolvePreviewFontStyle(fontCode),
-                                        textAlign = textAlignment,
-                                        modifier = Modifier.fillMaxWidth().align(boxAlignment),
-                                        onTextLayout = if (isParagraph) onParagraphTextLayout else null,
-                                    )
+                                val paragraphLetterSpacing =
+                                    if (isParagraph && resolvePreviewFontFamily(fontCode) == FontFamily.Serif) {
+                                        (-0.003).em
+                                    } else {
+                                        0.sp
+                                    }
+
+                                @Composable
+                                fun ParagraphTextContent(textColWidthMm: Double) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .width((textColWidthMm * scale).dp)
+                                                .heightIn(min = (textHeightMm * scale).dp)
+                                                .then(textBorderModifier),
+                                    ) {
+                                        Text(
+                                            text = if (isParagraph) lines.joinToString("\n\n") else textStr,
+                                            fontSize = fontSizeSp,
+                                            lineHeight = lineHeightSp,
+                                            letterSpacing = paragraphLetterSpacing,
+                                            fontFamily = resolvedFontFamily,
+                                            fontWeight = resolvedFontWeight,
+                                            fontStyle = resolvedFontStyle,
+                                            textAlign = textAlignment,
+                                            modifier = Modifier.fillMaxWidth().align(boxAlignment),
+                                            onTextLayout = if (isParagraph) onParagraphTextLayout else null,
+                                        )
+                                    }
                                 }
 
-                                currentY += textHeightMm + postSpacing
+                                if (hasInlineImage) {
+                                    val imgPath = element.imagePath ?: ""
+                                    val hasBorder = element.showBorder
+                                    val mountColor = pageSet.mountColor ?: "Black"
+                                    val isBlackMount = mountColor.equals("Black", ignoreCase = true)
+                                    val imgBgColor = if (isBlackMount) Color.Black else Color(0xFFF2F2F2)
+                                    val imgBorderColor = if (isBlackMount) Color.Black else Color.DarkGray
+
+                                    @Composable
+                                    fun InlineImageBox() {
+                                        Column(
+                                            modifier = Modifier.width((imageW * scale).dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .size((imageW * scale).dp, (imageH * scale).dp)
+                                                        .then(
+                                                            if (hasBorder) {
+                                                                Modifier.background(imgBgColor).border(0.5.dp, imgBorderColor)
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                        ),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (imgPath.startsWith("db://image/") && onLoadImageBlob != null) {
+                                                    val imageId = imgPath.removePrefix("db://image/")
+                                                    var imageBytes by remember(imageId) { mutableStateOf<ByteArray?>(null) }
+                                                    LaunchedEffect(imageId) {
+                                                        imageBytes = onLoadImageBlob(imageId)
+                                                    }
+                                                    val bitmap =
+                                                        remember(imageBytes) {
+                                                            imageBytes?.let { decodeImageBitmap(it) }
+                                                        }
+                                                    if (bitmap != null) {
+                                                        androidx.compose.foundation.Image(
+                                                            bitmap = bitmap,
+                                                            contentDescription = element.imageCaption,
+                                                            modifier = Modifier.fillMaxSize(),
+                                                            contentScale = ContentScale.Fit,
+                                                        )
+                                                    }
+                                                } else if (imgPath.isNotBlank()) {
+                                                    val painterResource = asyncPainterResource(data = "file://$imgPath")
+                                                    KamelImage(
+                                                        resource = painterResource,
+                                                        contentDescription = element.imageCaption,
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        contentScale = ContentScale.Fit,
+                                                    )
+                                                }
+                                            }
+                                            if (!element.imageCaption.isNullOrBlank()) {
+                                                Spacer(modifier = Modifier.height((1.5 * scale).dp))
+                                                Text(
+                                                    text = element.imageCaption,
+                                                    fontSize = (fontSizeMm * scale * 0.85).sp,
+                                                    fontFamily = resolvedFontFamily,
+                                                    textAlign = TextAlign.Center,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .offset(x = (textLeftMm * scale).dp, y = (currentY * scale).dp)
+                                                .then(dragTransformModifier)
+                                                .width((totalRowWidthMm * scale).dp)
+                                                .then(highlightModifier)
+                                                .then(rowHoverModifier)
+                                                .then(rowHoverTrackingModifier)
+                                                .then(rowClickModifier)
+                                                .then(rowDragModifier)
+                                                .testTag("$tagPrefix${element.id}"),
+                                        verticalAlignment = Alignment.Top,
+                                    ) {
+                                        if (!isImageRight) {
+                                            InlineImageBox()
+                                            Spacer(modifier = Modifier.width((gapMm * scale).dp))
+                                            ParagraphTextContent(textWidthMm)
+                                        } else {
+                                            ParagraphTextContent(textWidthMm)
+                                            Spacer(modifier = Modifier.width((gapMm * scale).dp))
+                                            InlineImageBox()
+                                        }
+                                    }
+                                } else {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .offset(x = (textLeftMm * scale).dp, y = (currentY * scale).dp)
+                                                .then(dragTransformModifier)
+                                                .width((textWidthMm * scale).dp)
+                                                .heightIn(min = (textHeightMm * scale).dp)
+                                                .then(highlightModifier)
+                                                .then(rowHoverModifier)
+                                                .then(rowHoverTrackingModifier)
+                                                .then(rowClickModifier)
+                                                .then(rowDragModifier)
+                                                .testTag("$tagPrefix${element.id}"),
+                                    ) {
+                                        ParagraphTextContent(textWidthMm)
+                                    }
+                                }
+
+                                currentY += effectiveContentHeightMm + postSpacing
                             } else {
                                 // It's a row of ITEMS, IMAGES, and SPACERS
                                 if (lastRowWasText) {
@@ -1819,8 +2246,8 @@ fun PageVisualPreview(
                                                     text = boxText,
                                                     fontSize = (rowFontSizeMm * scale).sp,
                                                     lineHeight = (rowFontSizeMm * scale * 1.15).sp,
-                                                    letterSpacing = resolvePreviewLetterSpacing(rowFontFamily),
-                                                    fontFamily = resolvePreviewFontFamily(rowFontFamily),
+                                                    letterSpacing = 0.sp,
+                                                    fontFamily = bundledFonts.resolve(rowFontFamily),
                                                     color = textColor,
                                                     textAlign = TextAlign.Center,
                                                     modifier =
@@ -1866,8 +2293,8 @@ fun PageVisualPreview(
                                                         text = catCode,
                                                         fontSize = (rowFontSizeMm * scale).sp,
                                                         lineHeight = (rowFontSizeMm * scale).sp,
-                                                        letterSpacing = resolvePreviewLetterSpacing(rowFontFamily),
-                                                        fontFamily = resolvePreviewFontFamily(rowFontFamily),
+                                                        letterSpacing = 0.sp,
+                                                        fontFamily = bundledFonts.resolve(rowFontFamily),
                                                         color = captionColor,
                                                         modifier = Modifier.align(Alignment.TopStart),
                                                         maxLines = 1,
@@ -1879,8 +2306,8 @@ fun PageVisualPreview(
                                                         text = yearStr,
                                                         fontSize = (rowFontSizeMm * scale).sp,
                                                         lineHeight = (rowFontSizeMm * scale).sp,
-                                                        letterSpacing = resolvePreviewLetterSpacing(rowFontFamily),
-                                                        fontFamily = resolvePreviewFontFamily(rowFontFamily),
+                                                        letterSpacing = 0.sp,
+                                                        fontFamily = bundledFonts.resolve(rowFontFamily),
                                                         color = captionColor,
                                                         modifier = Modifier.align(Alignment.TopEnd),
                                                         maxLines = 1,
@@ -2144,8 +2571,8 @@ fun PageVisualPreview(
                                                     text = element.imageCaption,
                                                     fontSize = (rowFontSizeMm * scale).sp,
                                                     lineHeight = (rowFontSizeMm * scale).sp,
-                                                    letterSpacing = resolvePreviewLetterSpacing(rowFontFamily),
-                                                    fontFamily = resolvePreviewFontFamily(rowFontFamily),
+                                                    letterSpacing = 0.sp,
+                                                    fontFamily = bundledFonts.resolve(rowFontFamily),
                                                     color = Color.DarkGray,
                                                     modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
                                                     textAlign = TextAlign.Center,

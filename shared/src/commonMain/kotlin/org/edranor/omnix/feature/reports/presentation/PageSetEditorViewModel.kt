@@ -32,6 +32,7 @@ import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.DirectPdfGenerator
+import org.edranor.omnix.feature.reports.domain.GeneratePagePdfUseCase
 import org.edranor.omnix.feature.reports.domain.PageImageResolver
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
@@ -51,6 +52,7 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param imageRepository Optional repository for loading image blobs from database.
  * @param externalToolsLauncher Platform launcher for external editors and templates.
  * @param pageSetExporter Optional exporter for generating portable page set layouts and bundles.
+ * @param pagePdfGenerationUseCase Use case coordinating PDF generation and viewing.
  */
 class PageSetEditorViewModel(
     private val pageSetRepository: PageSetRepository,
@@ -60,6 +62,15 @@ class PageSetEditorViewModel(
     private val imageRepository: ImageRepository? = null,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val pageSetExporter: PageSetExporter? = null,
+    private val pagePdfGenerationUseCase: GeneratePagePdfUseCase =
+        GeneratePagePdfUseCase(
+            pageSetRepository = pageSetRepository,
+            settingsRepository = settingsRepository,
+            albumEasyGenerator = albumEasyGenerator,
+            directPdfGenerator = directPdfGenerator,
+            externalToolsLauncher = externalToolsLauncher,
+            imageRepository = imageRepository,
+        ),
 ) : ViewModel() {
     /**
      * User intents supported by [PageSetEditorViewModel].
@@ -91,6 +102,12 @@ class PageSetEditorViewModel(
 
         /** Exports the page set as an AlbumEasy (.txt) file along with resolved image assets. */
         data object ExportAlbumEasyTxt : Intent
+
+        /** Triggers native PDF generation for a single page. */
+        data class GeneratePagePdf(val pageId: String) : Intent
+
+        /** Exports a single page as an AlbumEasy (.txt) file along with resolved image assets. */
+        data class ExportPageAlbumEasyTxt(val pageId: String) : Intent
 
         /** Clears the user notification message. */
         data object ClearMessage : Intent
@@ -166,6 +183,8 @@ class PageSetEditorViewModel(
             is Intent.DeletePage -> deletePage(intent.pageId)
             is Intent.GeneratePdf -> generatePdf(openInGui = false)
             is Intent.ExportAlbumEasyTxt -> generatePdf(openInGui = true)
+            is Intent.GeneratePagePdf -> generatePagePdf(intent.pageId, openInGui = false)
+            is Intent.ExportPageAlbumEasyTxt -> generatePagePdf(intent.pageId, openInGui = true)
             is Intent.ClearMessage -> clearMessage()
         }
     }
@@ -390,6 +409,17 @@ class PageSetEditorViewModel(
                     reduce(Action.SetMessage("Error: ${result.message}"))
                 }
             }
+        }
+    }
+
+    private fun generatePagePdf(
+        pageId: String,
+        openInGui: Boolean = false,
+    ) {
+        val currentPageSet = _pageSet.value ?: return
+        viewModelScope.launch {
+            val result = pagePdfGenerationUseCase.generatePagePdf(currentPageSet, pageId, openInGui)
+            reduce(Action.SetMessage(result.message))
         }
     }
 

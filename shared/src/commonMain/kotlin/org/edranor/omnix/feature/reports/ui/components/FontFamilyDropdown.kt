@@ -17,10 +17,8 @@
 
 package org.edranor.omnix.feature.reports.ui.components
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.domain.AlbumEasyBuiltInFonts
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.ui.components.DesktopDropdownField
@@ -66,7 +63,10 @@ fun FontFamilyDropdown(
     var expanded by remember { mutableStateOf(false) }
     val allOptions = remember(customFonts) { AlbumEasyBuiltInFonts.getAllAvailableFonts(customFonts) }
 
-    val selectedOption = allOptions.find { it.code.equals(fontFamily.trim(), ignoreCase = true) }
+    val selectedOption =
+        remember(fontFamily, allOptions) {
+            AlbumEasyBuiltInFonts.findFontOption(fontFamily, allOptions)
+        }
     val displayValue =
         when {
             selectedOption != null -> selectedOption.displayName
@@ -80,7 +80,7 @@ fun FontFamilyDropdown(
         value = displayValue,
         expanded = expanded,
         onExpandedChange = { expanded = it },
-        placeholder = defaultOptionLabel ?: "HN",
+        placeholder = defaultOptionLabel ?: "Helvetica Regular",
         modifier = modifier,
     ) {
         if (defaultOptionLabel != null) {
@@ -100,24 +100,20 @@ fun FontFamilyDropdown(
         allOptions.forEach { option ->
             DropdownMenuItem(
                 text = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            text = option.code,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            text = option.displayName,
+                            style = textStyle,
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = option.displayName,
-                                style = textStyle,
-                            )
-                            Text(
-                                text = if (option.isCustom) "Custom Font" else "Built-in PDF",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        Text(
+                            text = if (option.isCustom) "Custom Font" else "Built-in PDF",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 },
                 onClick = {

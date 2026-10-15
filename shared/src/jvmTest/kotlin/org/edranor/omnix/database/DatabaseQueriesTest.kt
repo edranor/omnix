@@ -974,6 +974,11 @@ class DatabaseQueriesTest {
             title = "Canada Jubilee Title",
             title_font = "TB",
             title_font_size = 20.0,
+            subtitle = null,
+            subtitle_font = "TB",
+            subtitle_font_size = 14.0,
+            section_title_font = "TB",
+            section_title_font_size = 12.0,
         )
         pageSetsQueries.insertPrintablePage(
             id = "page_1",
@@ -994,6 +999,9 @@ class DatabaseQueriesTest {
             title = "Page 1 Title Override",
             title_font_family = "TB",
             title_font_size = 22.0,
+            header_ = null,
+            subtitle = null,
+            section_title = null,
         )
         pageSetsQueries.insertPrintablePage(
             id = "page_2",
@@ -1014,6 +1022,9 @@ class DatabaseQueriesTest {
             title = null,
             title_font_family = null,
             title_font_size = null,
+            header_ = null,
+            subtitle = null,
+            section_title = null,
         )
 
         // 4. Insert elements out of sequence order to test ORDER BY sequence ASC:
@@ -1168,6 +1179,11 @@ class DatabaseQueriesTest {
             title = null,
             title_font = "TB",
             title_font_size = 20.0,
+            subtitle = null,
+            subtitle_font = "TB",
+            subtitle_font_size = 14.0,
+            section_title_font = "TB",
+            section_title_font_size = 12.0,
         )
         pageSetsQueries.insertPrintablePage(
             id = "test_page",
@@ -1188,6 +1204,9 @@ class DatabaseQueriesTest {
             title = null,
             title_font_family = null,
             title_font_size = null,
+            header_ = null,
+            subtitle = null,
+            section_title = null,
         )
 
         val allowedValues = listOf("LEFT", "CENTER", "RIGHT", "JUSTIFY", "FS", "ES", "LS", "L", "C", "R", null)

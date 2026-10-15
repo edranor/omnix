@@ -101,14 +101,19 @@ fun EditPageSetDialog(
     var sectionDropdownExpanded by remember { mutableStateOf(false) }
     var themeDropdownExpanded by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf(pageSet.title ?: "") }
-    var titleFont by remember { mutableStateOf(pageSet.titleFont ?: "TB") }
+    var titleFont by remember { mutableStateOf(pageSet.titleFont ?: "Times") }
     var titleFontSize by remember { mutableStateOf((pageSet.titleFontSize ?: 20.0).toString()) }
+    var subtitle by remember { mutableStateOf(pageSet.subtitle ?: "") }
+    var subtitleFont by remember { mutableStateOf(pageSet.subtitleFont ?: "Times") }
+    var subtitleFontSize by remember { mutableStateOf((pageSet.subtitleFontSize ?: 14.0).toString()) }
+    var sectionTitleFont by remember { mutableStateOf(pageSet.sectionTitleFont ?: "Times") }
+    var sectionTitleFontSize by remember { mutableStateOf((pageSet.sectionTitleFontSize ?: 12.0).toString()) }
     var header by remember { mutableStateOf(pageSet.header ?: "") }
-    var headerFont by remember { mutableStateOf(pageSet.headerFont ?: "TB") }
-    var headerFontSize by remember { mutableStateOf((pageSet.headerFontSize ?: 24.0).toString()) }
-    var pageFont by remember { mutableStateOf(pageSet.pageFont ?: "HN") }
+    var headerFont by remember { mutableStateOf(pageSet.headerFont ?: "Times") }
+    var headerFontSize by remember { mutableStateOf((pageSet.headerFontSize ?: 10.0).toString()) }
+    var pageFont by remember { mutableStateOf(pageSet.pageFont ?: "Helvetica") }
     var pageFontSize by remember { mutableStateOf((pageSet.pageFontSize ?: 10.0).toString()) }
-    var itemFont by remember { mutableStateOf(pageSet.itemFont ?: "HN") }
+    var itemFont by remember { mutableStateOf(pageSet.itemFont ?: "Helvetica") }
     var itemFontSize by remember { mutableStateOf((pageSet.itemFontSize ?: 8.0).toString()) }
     var selectedPreset by remember { mutableStateOf(PageSizePreset.fromDimensions(pageSet.pageWidth, pageSet.pageHeight)) }
     var width by remember { mutableStateOf(pageSet.pageWidth.toString()) }
@@ -133,55 +138,67 @@ fun EditPageSetDialog(
         focusRequester.requestFocus()
     }
 
+    fun buildUpdatedPageSet(): PageSetModel {
+        val hSpace = if (pageSet.horizontalSpacing == null && hSpacing == "5.0") null else hSpacing.toDoubleOrNull() ?: pageSet.horizontalSpacing
+        val vSpace = if (pageSet.verticalSpacing == null && vSpacing == "5.0") null else vSpacing.toDoubleOrNull() ?: pageSet.verticalSpacing
+        val mBorder = if (pageSet.mountBorderSize == null && mountBorder == "0.5") null else mountBorder.toDoubleOrNull() ?: pageSet.mountBorderSize
+        val pw = if (pageSet.pageWidth == null && width == "210.0") null else width.toDoubleOrNull() ?: pageSet.pageWidth
+        val ph = if (pageSet.pageHeight == null && height == "297.0") null else height.toDoubleOrNull() ?: pageSet.pageHeight
+        val topM = if (pageSet.topMargin == null && topMargin == "20.0") null else topMargin.toDoubleOrNull() ?: pageSet.topMargin
+        val botM = if (pageSet.bottomMargin == null && bottomMargin == "20.0") null else bottomMargin.toDoubleOrNull() ?: pageSet.bottomMargin
+        val leftM = if (pageSet.leftMargin == null && leftMargin == "20.0") null else leftMargin.toDoubleOrNull() ?: pageSet.leftMargin
+        val rightM = if (pageSet.rightMargin == null && rightMargin == "20.0") null else rightMargin.toDoubleOrNull() ?: pageSet.rightMargin
+        val hText = header.ifBlank { null }
+        val tText = title.ifBlank { null }
+        val subText = subtitle.ifBlank { null }
+        val hSize = if (pageSet.headerFontSize == null && headerFontSize == "10.0") null else headerFontSize.toDoubleOrNull() ?: pageSet.headerFontSize ?: 10.0
+        val tSize = if (pageSet.titleFontSize == null && titleFontSize == "20.0") null else titleFontSize.toDoubleOrNull() ?: pageSet.titleFontSize ?: 20.0
+        val subSize = if (pageSet.subtitleFontSize == null && subtitleFontSize == "14.0") null else subtitleFontSize.toDoubleOrNull() ?: pageSet.subtitleFontSize ?: 14.0
+        val secSize = if (pageSet.sectionTitleFontSize == null && sectionTitleFontSize == "12.0") null else sectionTitleFontSize.toDoubleOrNull() ?: pageSet.sectionTitleFontSize ?: 12.0
+        val pSize = if (pageSet.pageFontSize == null && pageFontSize == "10.0") null else pageFontSize.toDoubleOrNull() ?: pageSet.pageFontSize ?: 10.0
+        val iSize = if (pageSet.itemFontSize == null && itemFontSize == "8.0") null else itemFontSize.toDoubleOrNull() ?: pageSet.itemFontSize ?: 8.0
+        val effectiveCountryId = selectedCountryId
+        val effectiveSectionId = if (scopeMode == PageSetScopeMode.GEOGRAPHIC) selectedSectionId else null
+        val effectiveThemeId = if (scopeMode == PageSetScopeMode.THEMATIC) selectedThemeId else null
+        return pageSet.copy(
+            name = name.trim(),
+            countryId = effectiveCountryId,
+            sectionId = effectiveSectionId,
+            themeId = effectiveThemeId,
+            title = tText,
+            titleFont = if (pageSet.titleFont == null && (titleFont == "Times" || titleFont == "Times Regular")) null else titleFont,
+            titleFontSize = tSize,
+            subtitle = subText,
+            subtitleFont = if (pageSet.subtitleFont == null && (subtitleFont == "Times" || subtitleFont == "Times Regular")) null else subtitleFont,
+            subtitleFontSize = subSize,
+            sectionTitleFont = if (pageSet.sectionTitleFont == null && (sectionTitleFont == "Times" || sectionTitleFont == "Times Regular")) null else sectionTitleFont,
+            sectionTitleFontSize = secSize,
+            header = hText,
+            headerFont = if (pageSet.headerFont == null && (headerFont == "Times" || headerFont == "Times Regular")) null else headerFont,
+            headerFontSize = hSize,
+            pageFont = if (pageSet.pageFont == null && (pageFont == "Helvetica" || pageFont == "Helvetica Regular")) null else pageFont,
+            pageFontSize = pSize,
+            itemFont = if (pageSet.itemFont == null && (itemFont == "Helvetica" || itemFont == "Helvetica Regular")) null else itemFont,
+            itemFontSize = iSize,
+            templateFilename = templateFilename?.takeIf { it.isNotBlank() },
+            pageWidth = pw,
+            pageHeight = ph,
+            topMargin = topM,
+            bottomMargin = botM,
+            leftMargin = leftM,
+            rightMargin = rightM,
+            horizontalSpacing = hSpace,
+            verticalSpacing = vSpace,
+            mountBorderSize = mBorder,
+            mountColor = if (pageSet.mountColor == null && mountColor == "Black") null else mountColor,
+        )
+    }
+
+    val hasChanges = name.isNotBlank() && buildUpdatedPageSet() != pageSet
+
     val performSave = {
-        if (name.isNotBlank()) {
-            val hSpace = hSpacing.toDoubleOrNull() ?: pageSet.horizontalSpacing
-            val vSpace = vSpacing.toDoubleOrNull() ?: pageSet.verticalSpacing
-            val mBorder = mountBorder.toDoubleOrNull() ?: pageSet.mountBorderSize
-            val pw = width.toDoubleOrNull() ?: pageSet.pageWidth
-            val ph = height.toDoubleOrNull() ?: pageSet.pageHeight
-            val topM = topMargin.toDoubleOrNull() ?: pageSet.topMargin
-            val botM = bottomMargin.toDoubleOrNull() ?: pageSet.bottomMargin
-            val leftM = leftMargin.toDoubleOrNull() ?: pageSet.leftMargin
-            val rightM = rightMargin.toDoubleOrNull() ?: pageSet.rightMargin
-            val hText = header.ifBlank { null }
-            val tText = title.ifBlank { null }
-            val hSize = headerFontSize.toDoubleOrNull() ?: 24.0
-            val tSize = titleFontSize.toDoubleOrNull() ?: 20.0
-            val pSize = pageFontSize.toDoubleOrNull() ?: 10.0
-            val iSize = itemFontSize.toDoubleOrNull() ?: 8.0
-            val effectiveCountryId = selectedCountryId
-            val effectiveSectionId = if (scopeMode == PageSetScopeMode.GEOGRAPHIC) selectedSectionId else null
-            val effectiveThemeId = if (scopeMode == PageSetScopeMode.THEMATIC) selectedThemeId else null
-            onSave(
-                pageSet.copy(
-                    name = name,
-                    countryId = effectiveCountryId,
-                    sectionId = effectiveSectionId,
-                    themeId = effectiveThemeId,
-                    title = tText,
-                    titleFont = titleFont,
-                    titleFontSize = tSize,
-                    header = hText,
-                    headerFont = headerFont,
-                    headerFontSize = hSize,
-                    pageFont = pageFont,
-                    pageFontSize = pSize,
-                    itemFont = itemFont,
-                    itemFontSize = iSize,
-                    templateFilename = templateFilename,
-                    pageWidth = pw,
-                    pageHeight = ph,
-                    topMargin = topM,
-                    bottomMargin = botM,
-                    leftMargin = leftM,
-                    rightMargin = rightM,
-                    horizontalSpacing = hSpace,
-                    verticalSpacing = vSpace,
-                    mountBorderSize = mBorder,
-                    mountColor = mountColor,
-                ),
-            )
+        if (hasChanges) {
+            onSave(buildUpdatedPageSet())
         }
     }
 
@@ -424,25 +441,29 @@ fun EditPageSetDialog(
                         }
                     }
 
-                    Row(
+                    DesktopFormField(
+                        label = "Header Text (Optional)",
+                        value = header,
+                        onValueChange = { header = it },
+                        placeholder = "e.g. v1 2026-10-14",
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        DesktopFormField(
-                            label = "Header Text (Optional)",
-                            value = header,
-                            onValueChange = { header = it },
-                            placeholder = "e.g. Great Britain King George VI",
-                            modifier = Modifier.weight(1f),
-                        )
-                        DesktopFormField(
-                            label = "Page Title (Optional)",
-                            value = title,
-                            onValueChange = { title = it },
-                            placeholder = "Default title text displayed inside border",
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    )
+
+                    DesktopFormField(
+                        label = "Page Title (Optional)",
+                        value = title,
+                        onValueChange = { title = it },
+                        placeholder = "e.g. Great Britain",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    DesktopFormField(
+                        label = "Page Subtitle (Optional)",
+                        value = subtitle,
+                        onValueChange = { subtitle = it },
+                        placeholder = "e.g. King George VI 1936-52",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
                     DesktopDropdownField(
                         label = "Page Size Preset",
@@ -539,6 +560,50 @@ fun EditPageSetDialog(
                                 value = titleFontSize,
                                 onValueChange = { titleFontSize = it },
                                 placeholder = "20.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = subtitleFont,
+                                onFontFamilyChange = { subtitleFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Subtitle Font",
+                            )
+                            DesktopFormField(
+                                label = "Subtitle Font Size",
+                                value = subtitleFontSize,
+                                onValueChange = { subtitleFontSize = it },
+                                placeholder = "14.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = sectionTitleFont,
+                                onFontFamilyChange = { sectionTitleFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Section Title Font",
+                            )
+                            DesktopFormField(
+                                label = "Section Title Font Size",
+                                value = sectionTitleFontSize,
+                                onValueChange = { sectionTitleFontSize = it },
+                                placeholder = "12.0",
                                 suffix = "pt",
                                 modifier = Modifier.width(140.dp),
                             )
@@ -710,7 +775,7 @@ fun EditPageSetDialog(
                         Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                         Button(
                             onClick = performSave,
-                            enabled = name.isNotBlank(),
+                            enabled = hasChanges,
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.height(36.dp),
                         ) {

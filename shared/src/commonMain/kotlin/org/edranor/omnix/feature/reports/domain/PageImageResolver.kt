@@ -46,7 +46,7 @@ object PageImageResolver {
         externalToolsLauncher: ExternalToolsLauncher,
     ): List<PageElementModel> {
         return elements.map { elem ->
-            if (elem.elementType == PageElementType.IMAGE) {
+            if (elem.elementType == PageElementType.IMAGE || elem.hasInlineImage) {
                 val rawPath = elem.imagePath ?: ""
                 if (rawPath.startsWith("db://image/")) {
                     val blobId = rawPath.removePrefix("db://image/")

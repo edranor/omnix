@@ -32,16 +32,21 @@ fun Page_set.toDomainModel(): PageSetModel =
         defaultSubHeader = default_sub_header,
         defaultFooter = default_footer,
         header = header_,
-        headerFont = header_font ?: "TB",
-        headerFontSize = header_font_size ?: 24.0,
-        pageFont = page_font ?: "HN",
+        headerFont = header_font ?: "Times",
+        headerFontSize = header_font_size ?: 10.0,
+        pageFont = page_font ?: "Helvetica",
         pageFontSize = page_font_size ?: 10.0,
-        itemFont = item_font ?: "HN",
+        itemFont = item_font ?: "Helvetica",
         itemFontSize = item_font_size ?: 8.0,
         mountColor = mount_color ?: "Black",
         title = title,
-        titleFont = title_font ?: "TB",
+        titleFont = title_font ?: "Times",
         titleFontSize = title_font_size ?: 20.0,
+        subtitle = subtitle,
+        subtitleFont = subtitle_font ?: "Times",
+        subtitleFontSize = subtitle_font_size ?: 14.0,
+        sectionTitleFont = section_title_font ?: "Times",
+        sectionTitleFontSize = section_title_font_size ?: 12.0,
     )
 
 /** Maps a domain [PageSetModel] to a [Page_set] database entity. */
@@ -66,17 +71,22 @@ fun PageSetModel.toEntity(): Page_set =
         default_sub_header = defaultSubHeader,
         default_footer = defaultFooter,
         header_ = header,
-        header_font = headerFont ?: "TB",
-        header_font_size = headerFontSize ?: 24.0,
-        page_font = pageFont ?: "HN",
+        header_font = headerFont ?: "Times",
+        header_font_size = headerFontSize ?: 10.0,
+        page_font = pageFont ?: "Helvetica",
         page_font_size = pageFontSize ?: 10.0,
-        item_font = itemFont ?: "HN",
+        item_font = itemFont ?: "Helvetica",
         item_font_size = itemFontSize ?: 8.0,
         mount_color = mountColor ?: "Black",
         created_at = null,
         title = title,
-        title_font = titleFont ?: "TB",
+        title_font = titleFont ?: "Times",
         title_font_size = titleFontSize ?: 20.0,
+        subtitle = subtitle,
+        subtitle_font = subtitleFont ?: "Times",
+        subtitle_font_size = subtitleFontSize ?: 14.0,
+        section_title_font = sectionTitleFont ?: "Times",
+        section_title_font_size = sectionTitleFontSize ?: 12.0,
     )
 
 /** Maps a [Printable_page] database entity to a domain [PageModel]. */
@@ -101,6 +111,9 @@ fun Printable_page.toDomainModel() =
         title = title,
         titleFontFamily = title_font_family,
         titleFontSize = title_font_size,
+        header = header_,
+        subtitle = subtitle,
+        sectionTitle = section_title,
     )
 
 /** Maps a domain [PageModel] to a [Printable_page] database entity. */
@@ -125,6 +138,9 @@ fun PageModel.toEntity() =
         title = title,
         title_font_family = titleFontFamily,
         title_font_size = titleFontSize,
+        header_ = header,
+        subtitle = subtitle,
+        section_title = sectionTitle,
     )
 
 /** Maps a [Page_element] database entity to a domain [PageElementModel]. */

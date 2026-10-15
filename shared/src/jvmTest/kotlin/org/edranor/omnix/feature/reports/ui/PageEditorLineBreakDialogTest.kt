@@ -144,7 +144,7 @@ class PageEditorLineBreakDialogTest {
                 initialFontFamily = "",
                 initialFontSize = "",
                 customFonts = listOf(customFont),
-                defaultFontFamily = "HN",
+                defaultFontFamily = "Helvetica",
                 defaultFontSize = 8.0,
                 onConfirm = { alignment, family, size ->
                     confirmedAlignment = alignment
@@ -156,7 +156,7 @@ class PageEditorLineBreakDialogTest {
         }
 
         // Open font dropdown
-        composeTestRule.onNodeWithText("Default (HN)").performClick()
+        composeTestRule.onNodeWithText("Default (Helvetica)").performClick()
         composeTestRule.waitForIdle()
 
         // Select custom font (display name includes alias: "MyCustomFont (CF1)")
@@ -171,7 +171,7 @@ class PageEditorLineBreakDialogTest {
         composeTestRule.waitForIdle()
 
         assertEquals("FS", confirmedAlignment)
-        assertEquals("CF1", confirmedFontFamily)
+        assertEquals("MyCustomFont", confirmedFontFamily)
         assertEquals(12.5, confirmedFontSize)
     }
 
@@ -183,9 +183,9 @@ class PageEditorLineBreakDialogTest {
             PageEditorLineBreakDialog(
                 isEditing = true,
                 initialAlignment = "FS",
-                initialFontFamily = "TN",
+                initialFontFamily = "Times",
                 initialFontSize = "",
-                defaultFontFamily = "HN",
+                defaultFontFamily = "Helvetica",
                 defaultFontSize = 8.0,
                 onConfirm = { _, family, _ ->
                     confirmedFontFamily = family
@@ -194,12 +194,12 @@ class PageEditorLineBreakDialogTest {
             )
         }
 
-        // TN is initially selected -> displayName is "Times-Roman Normal (TN)"
-        composeTestRule.onNodeWithText("Times-Roman Normal (TN)").performClick()
+        // Times is initially selected -> displayName is "Times Regular"
+        composeTestRule.onNodeWithText("Times Regular").performClick()
         composeTestRule.waitForIdle()
 
         // Reset to default
-        composeTestRule.onNodeWithText("Default (HN)").performClick()
+        composeTestRule.onNodeWithText("Default (Helvetica)").performClick()
         composeTestRule.waitForIdle()
 
         // Confirm

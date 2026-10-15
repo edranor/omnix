@@ -936,6 +936,12 @@ fun PageSetListScreen(
                                         ?: onViewPageSet?.invoke(set.id)
                                 },
                                 onDelete = { pageToDelete = page.id },
+                                onGeneratePdf = {
+                                    editorViewModel.processIntent(PageSetEditorViewModel.Intent.GeneratePagePdf(page.id))
+                                },
+                                onExportAlbumEasyTxt = {
+                                    editorViewModel.processIntent(PageSetEditorViewModel.Intent.ExportPageAlbumEasyTxt(page.id))
+                                },
                             )
                         } else {
                             EmptyStudioPrompt()

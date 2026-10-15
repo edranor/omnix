@@ -36,6 +36,8 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.Button
@@ -84,10 +86,15 @@ internal fun PageDetailEditor(
     onAddPage: () -> Unit,
     onOpenPageDesigner: () -> Unit,
     onDelete: () -> Unit,
+    onGeneratePdf: (() -> Unit)? = null,
+    onExportAlbumEasyTxt: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var pageName by remember(page.id) { mutableStateOf(page.name ?: "") }
+    var pageHeaderText by remember(page.id) { mutableStateOf(page.header ?: "") }
     var pageTitleText by remember(page.id) { mutableStateOf(page.title ?: "") }
+    var pageSubtitleText by remember(page.id) { mutableStateOf(page.subtitle ?: "") }
+    var pageSectionTitleText by remember(page.id) { mutableStateOf(page.sectionTitle ?: "") }
     var sequence by remember(page.id) { mutableStateOf(page.sequence.toString()) }
     var selectedSetId by remember(page.id) { mutableStateOf(page.setId) }
     var selectedFilterId by remember(page.id) { mutableStateOf(page.filterId) }
@@ -113,29 +120,29 @@ internal fun PageDetailEditor(
 
     val allFonts = remember(customFonts) { AlbumEasyBuiltInFonts.getAllAvailableFonts(customFonts) }
     val parentTitleFontName =
-        allFonts.find { it.code.equals((parentPageSet.titleFont ?: "TB").trim(), ignoreCase = true) }?.displayName
-            ?: (parentPageSet.titleFont ?: "TB")
+        AlbumEasyBuiltInFonts.findFontOption(parentPageSet.titleFont ?: "Times Bold", allFonts)?.displayName
+            ?: (parentPageSet.titleFont ?: "Times Bold")
     val selectedTitleFontName =
         if (titleFontFamily.isNotBlank()) {
-            allFonts.find { it.code.equals(titleFontFamily.trim(), ignoreCase = true) }?.displayName ?: titleFontFamily
+            AlbumEasyBuiltInFonts.findFontOption(titleFontFamily, allFonts)?.displayName ?: titleFontFamily
         } else {
             "Inherit ($parentTitleFontName)"
         }
     val parentPageFontName =
-        allFonts.find { it.code.equals((parentPageSet.pageFont ?: "HN").trim(), ignoreCase = true) }?.displayName
-            ?: (parentPageSet.pageFont ?: "HN")
+        AlbumEasyBuiltInFonts.findFontOption(parentPageSet.pageFont ?: "Helvetica Regular", allFonts)?.displayName
+            ?: (parentPageSet.pageFont ?: "Helvetica Regular")
     val selectedFontName =
         if (fontFamily.isNotBlank()) {
-            allFonts.find { it.code.equals(fontFamily.trim(), ignoreCase = true) }?.displayName ?: fontFamily
+            AlbumEasyBuiltInFonts.findFontOption(fontFamily, allFonts)?.displayName ?: fontFamily
         } else {
             "Inherit ($parentPageFontName)"
         }
     val parentItemFontName =
-        allFonts.find { it.code.equals((parentPageSet.itemFont ?: "HN").trim(), ignoreCase = true) }?.displayName
-            ?: (parentPageSet.itemFont ?: "HN")
+        AlbumEasyBuiltInFonts.findFontOption(parentPageSet.itemFont ?: "Helvetica Regular", allFonts)?.displayName
+            ?: (parentPageSet.itemFont ?: "Helvetica Regular")
     val selectedItemFontName =
         if (itemFontFamily.isNotBlank()) {
-            allFonts.find { it.code.equals(itemFontFamily.trim(), ignoreCase = true) }?.displayName ?: itemFontFamily
+            AlbumEasyBuiltInFonts.findFontOption(itemFontFamily, allFonts)?.displayName ?: itemFontFamily
         } else {
             "Inherit ($parentItemFontName)"
         }
@@ -150,7 +157,10 @@ internal fun PageDetailEditor(
     fun buildUpdatedPage(): PageModel {
         return page.copy(
             name = pageName.ifBlank { null },
+            header = pageHeaderText.ifBlank { null },
             title = pageTitleText.ifBlank { null },
+            subtitle = pageSubtitleText.ifBlank { null },
+            sectionTitle = pageSectionTitleText.ifBlank { null },
             sequence = sequence.toLongOrNull() ?: page.sequence,
             setId = selectedSetId,
             filterId = selectedFilterId,
@@ -206,6 +216,30 @@ internal fun PageDetailEditor(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                 ) {
+                    if (onGeneratePdf != null) {
+                        OutlinedButton(
+                            onClick = onGeneratePdf,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Generate PDF", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+
+                    if (onExportAlbumEasyTxt != null) {
+                        OutlinedButton(
+                            onClick = onExportAlbumEasyTxt,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Export AlbumEasy (.txt)", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+
                     FilledTonalButton(
                         onClick = onAddPage,
                         shape = RoundedCornerShape(8.dp),
@@ -303,11 +337,31 @@ internal fun PageDetailEditor(
                                 }
 
                                 DesktopFormField(
+                                    label = "Header (Optional)",
+                                    value = pageHeaderText,
+                                    onValueChange = { pageHeaderText = it },
+                                    placeholder = parentPageSet.header?.takeIf { it.isNotBlank() } ?: "Album default header (above border)",
+                                )
+
+                                DesktopFormField(
                                     label = "Page Title (Optional)",
                                     value = pageTitleText,
                                     onValueChange = { pageTitleText = it },
-                                    placeholder = parentPageSet.title?.takeIf { it.isNotBlank() } ?: "Title text displayed inside border",
-                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = parentPageSet.title?.takeIf { it.isNotBlank() } ?: "Album default title",
+                                )
+
+                                DesktopFormField(
+                                    label = "Page Subtitle (Optional)",
+                                    value = pageSubtitleText,
+                                    onValueChange = { pageSubtitleText = it },
+                                    placeholder = parentPageSet.subtitle?.takeIf { it.isNotBlank() } ?: "Album default subtitle",
+                                )
+
+                                DesktopFormField(
+                                    label = "Section Title (Optional)",
+                                    value = pageSectionTitleText,
+                                    onValueChange = { pageSectionTitleText = it },
+                                    placeholder = "e.g. Definitives 1939",
                                 )
 
                                 Row(
@@ -717,6 +771,7 @@ internal fun PageDetailEditor(
 
                 Button(
                     onClick = { onSave(buildUpdatedPage()) },
+                    enabled = buildUpdatedPage() != page,
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                 ) {

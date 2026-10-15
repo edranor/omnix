@@ -465,11 +465,13 @@ class PageVisualPreviewTest {
         assertEquals((-0.015).em, resolvePreviewLetterSpacing("HB", isParagraph = false))
         assertEquals((-0.015).em, resolvePreviewLetterSpacing("HI", isParagraph = false))
         assertEquals(0.sp, resolvePreviewLetterSpacing("TB", isParagraph = true))
+        assertEquals(0.sp, resolvePreviewLetterSpacing("TN", isParagraph = true))
         assertEquals(0.sp, resolvePreviewLetterSpacing("TN", isParagraph = false))
         assertEquals(0.sp, resolvePreviewLetterSpacing("CN", isParagraph = false))
 
         // Directly with resolved FontFamily
         assertEquals(0.sp, resolvePreviewLetterSpacing(FontFamily.Serif))
+        assertEquals(0.sp, resolvePreviewLetterSpacing(FontFamily.Serif, isParagraph = true))
         assertEquals(0.sp, resolvePreviewLetterSpacing(FontFamily.Monospace))
         assertEquals((-0.015).em, resolvePreviewLetterSpacing(FontFamily.SansSerif))
         assertEquals((-0.02).em, resolvePreviewLetterSpacing(FontFamily.SansSerif, isParagraph = true))
@@ -477,6 +479,7 @@ class PageVisualPreviewTest {
         // Custom font resolution (e.g. CF1 mapping to Times New Roman)
         val customTimes = listOf(AlbumEasyCustomFont(alias = "CF1", fontName = "Times New Roman"))
         assertEquals(0.sp, resolvePreviewLetterSpacing("CF1", customFonts = customTimes))
+        assertEquals(0.sp, resolvePreviewLetterSpacing("CF1", customFonts = customTimes, isParagraph = true))
         val customSans = listOf(AlbumEasyCustomFont(alias = "CF2", fontName = "Arial"))
         assertEquals((-0.02).em, resolvePreviewLetterSpacing("CF2", customFonts = customSans, isParagraph = true))
     }
@@ -2126,6 +2129,15 @@ class PageVisualPreviewTest {
         assertNotNull(layout4.pageTitle)
         assertEquals("Template Title", layout4.pageTitle.text)
         assertEquals(4.0, layout4.pageTitle.padMm)
+        assertEquals(6.0, layout4.pageTitle.topPadMm)
+
+        // 5. Template DSL with explicit top_offset
+        val dslTemplate = "default_title \"DSL Title\", top_offset=8.5, offset=4.0"
+        val layout5 = resolvePageLayout(pageSetNoTitle, pageDefault, dslTemplate)
+        assertNotNull(layout5.pageTitle)
+        assertEquals("DSL Title", layout5.pageTitle.text)
+        assertEquals(4.0, layout5.pageTitle.padMm)
+        assertEquals(8.5, layout5.pageTitle.topPadMm)
     }
 
     @Test
@@ -2188,5 +2200,184 @@ class PageVisualPreviewTest {
         assertEquals("Page Title", layout3.pageTitle.text)
         assertEquals("TR", layout3.pageTitle.fontFamily)
         assertEquals(14.0, layout3.pageTitle.fontSizePt)
+    }
+
+    @Test
+    fun testPageVisualPreview_serifParagraphLineWrappingMatchesPdfMetrics() {
+        val kgviParagraph =
+            "Following the accession of King George VI, the Post Office released its first definitive series on 10 May 1937, just " +
+                "ahead of the Coronation. Designed collaboratively, the stamps pair a bas-relief portrait by Edmund Dulac with " +
+                "typography and national floral emblems by Eric Gill."
+
+        val paragraphElem =
+            PageElementModel(
+                id = "elem_para_serif",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "PARAGRAPH",
+                textContent = kgviParagraph,
+                textAlignment = "JUSTIFY",
+                fontFamily = "TN",
+                padding = 0.0,
+                vspace = 0.0,
+                rightPadding = 0.0,
+                fontSize = 10.0,
+            )
+
+        val template =
+            """
+            ALBUM_PAGES_SIZE (210.0 297.0)
+            ALBUM_PAGES_MARGINS (20.0 12.0 12.0 12.0)
+            ALBUM_PAGES_SPACING (5.0 5.0)
+            ALBUM_PAGES_BORDER (0.5 0.1 0.0 1.0)
+            """.trimIndent()
+
+        var capturedLayout: TextLayoutResult? = null
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet =
+                    samplePageSet.copy(
+                        pageWidth = 210.0,
+                        pageHeight = 297.0,
+                        leftMargin = 20.0,
+                        rightMargin = 12.0,
+                        horizontalSpacing = 5.0,
+                    ),
+                page = samplePage.copy(fontFamily = "TN", fontSize = 10.0),
+                elements = listOf(paragraphElem),
+                itemDetails = emptyMap(),
+                templateContent = template,
+                onParagraphTextLayout = { capturedLayout = it },
+            )
+        }
+
+        val astFont =
+            org.edranor.omnix.feature.reports.domain.dsl.AstFontSpec(
+                family = "TN",
+                sizePt = 10.0,
+            )
+        val expectedLines1 =
+            org.edranor.omnix.feature.reports.domain.dsl.OmnixPageLayoutCalculator.wrapTextToLines(
+                text = kgviParagraph,
+                maxWidthMm = 164.8,
+                font = astFont,
+            )
+        assertEquals(3, expectedLines1.size, "PDF layout calculator should wrap paragraph 1 into 3 lines")
+
+        val layout1 = capturedLayout ?: error("capturedLayout was null")
+        assertEquals(3, layout1.lineCount, "First Serif 10pt paragraph should wrap into 3 lines matching PDF Times Roman")
+        val renderedText1 = layout1.layoutInput.text.text
+        val p1Line0 = renderedText1.substring(layout1.getLineStart(0), layout1.getLineEnd(0)).trim()
+        val p1Line1 = renderedText1.substring(layout1.getLineStart(1), layout1.getLineEnd(1)).trim()
+        val p1Line2 = renderedText1.substring(layout1.getLineStart(2), layout1.getLineEnd(2)).trim()
+        assertTrue(p1Line0.endsWith("just"), "Paragraph 1 line 0 should end with 'just', was: '$p1Line0'")
+        assertTrue(p1Line1.endsWith("with"), "Paragraph 1 line 1 should end with 'with', was: '$p1Line1'")
+        assertEquals("typography and national floral emblems by Eric Gill.", p1Line2)
+        assertEquals(expectedLines1[0], p1Line0)
+        assertEquals(expectedLines1[1], p1Line1)
+        assertEquals(expectedLines1[2], p1Line2)
+
+        val kgviParagraph2 =
+            "Printed in photogravure by Harrison & Sons on paper watermarked with the Multiple Crown and 'GvIR' Cypher " +
+                "(comb perf 14¾ × 14). Collectors designate this 1937 group as the original \"Dark Colours\" prior to wartime ink " +
+                "pigment changes."
+        val expectedLines2 =
+            org.edranor.omnix.feature.reports.domain.dsl.OmnixPageLayoutCalculator.wrapTextToLines(
+                text = kgviParagraph2,
+                maxWidthMm = 164.8,
+                font = astFont,
+            )
+        assertEquals(3, expectedLines2.size, "PDF layout calculator should wrap paragraph 2 into 3 lines")
+
+        val paragraphElem2 = paragraphElem.copy(id = "elem_para_serif_2", textContent = kgviParagraph2)
+        var capturedLayout2: TextLayoutResult? = null
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet =
+                    samplePageSet.copy(
+                        pageWidth = 210.0,
+                        pageHeight = 297.0,
+                        leftMargin = 20.0,
+                        rightMargin = 12.0,
+                        horizontalSpacing = 5.0,
+                    ),
+                page = samplePage.copy(fontFamily = "TN", fontSize = 10.0),
+                elements = listOf(paragraphElem2),
+                itemDetails = emptyMap(),
+                templateContent = template,
+                onParagraphTextLayout = { capturedLayout2 = it },
+            )
+        }
+
+        val layout2 = capturedLayout2 ?: error("capturedLayout2 was null")
+        assertEquals(3, layout2.lineCount, "Second Serif 10pt paragraph should wrap into 3 lines matching PDF Times Roman")
+        val renderedText2 = layout2.layoutInput.text.text
+        val p2Line0 = renderedText2.substring(layout2.getLineStart(0), layout2.getLineEnd(0)).trim()
+        val p2Line1 = renderedText2.substring(layout2.getLineStart(1), layout2.getLineEnd(1)).trim()
+        val p2Line2 = renderedText2.substring(layout2.getLineStart(2), layout2.getLineEnd(2)).trim()
+        assertTrue(p2Line0.endsWith("Cypher"), "Paragraph 2 line 0 should end with 'Cypher', was: '$p2Line0'")
+        assertTrue(p2Line1.endsWith("ink"), "Paragraph 2 line 1 should end with 'ink', was: '$p2Line1'")
+        assertEquals("pigment changes.", p2Line2)
+        assertEquals(expectedLines2[0], p2Line0)
+        assertEquals(expectedLines2[1], p2Line1)
+        assertEquals(expectedLines2[2], p2Line2)
+    }
+
+    @Test
+    fun testPageVisualPreview_emptyLineBreakBeforeParagraph_doesNotAddPhantomGap() {
+        val itemElem =
+            PageElementModel(
+                id = "elem_item_row",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                width = 25.0,
+                height = 30.0,
+            )
+        val lbElem =
+            PageElementModel(
+                id = "elem_stray_lb",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "LINE_BREAK",
+            )
+        val paraElem =
+            PageElementModel(
+                id = "elem_para_after",
+                pageId = "page_1",
+                sequence = 3L,
+                elementType = "PARAGRAPH",
+                textContent = "Printed in photogravure by Harrison & Sons.",
+                fontSize = 10.0,
+            )
+
+        var yWithoutLb = 0f
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem, paraElem),
+                itemDetails = emptyMap(),
+            )
+        }
+        val itemTopWithoutLb = composeTestRule.onNodeWithTag("preview_item_elem_item_row").fetchSemanticsNode().boundsInRoot.top
+        val paraTopWithoutLb = composeTestRule.onNodeWithTag("preview_paragraph_elem_para_after").fetchSemanticsNode().boundsInRoot.top
+        yWithoutLb = paraTopWithoutLb - itemTopWithoutLb
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem, lbElem, paraElem),
+                itemDetails = emptyMap(),
+            )
+        }
+        val itemTopWithLb = composeTestRule.onNodeWithTag("preview_item_elem_item_row").fetchSemanticsNode().boundsInRoot.top
+        val paraTopWithLb = composeTestRule.onNodeWithTag("preview_paragraph_elem_para_after").fetchSemanticsNode().boundsInRoot.top
+        val yWithLb = paraTopWithLb - itemTopWithLb
+
+        assertEquals(yWithoutLb, yWithLb, 0.5f, "Empty LINE_BREAK before PARAGRAPH must not add a phantom vertical gap")
     }
 }

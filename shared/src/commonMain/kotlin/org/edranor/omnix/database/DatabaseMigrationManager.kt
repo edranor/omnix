@@ -67,24 +67,36 @@ class DatabaseMigrationManager {
     private fun ensureTypographyColumnsExist(driver: SqlDriver) {
         val statements =
             listOf(
-                "ALTER TABLE page_set ADD COLUMN page_font TEXT DEFAULT 'HN';",
+                "ALTER TABLE page_set ADD COLUMN page_font TEXT DEFAULT 'Helvetica';",
                 "ALTER TABLE page_set ADD COLUMN page_font_size REAL DEFAULT 10.0;",
-                "ALTER TABLE page_set ADD COLUMN item_font TEXT DEFAULT 'HN';",
+                "ALTER TABLE page_set ADD COLUMN item_font TEXT DEFAULT 'Helvetica';",
                 "ALTER TABLE page_set ADD COLUMN item_font_size REAL DEFAULT 8.0;",
                 "ALTER TABLE printable_page ADD COLUMN item_font_family TEXT;",
                 "ALTER TABLE printable_page ADD COLUMN item_font_size REAL;",
                 "ALTER TABLE page_set ADD COLUMN title TEXT;",
                 "ALTER TABLE printable_page ADD COLUMN title TEXT;",
-                "ALTER TABLE page_set ADD COLUMN title_font TEXT DEFAULT 'TB';",
+                "ALTER TABLE page_set ADD COLUMN title_font TEXT DEFAULT 'Times';",
                 "ALTER TABLE page_set ADD COLUMN title_font_size REAL DEFAULT 20.0;",
                 "ALTER TABLE printable_page ADD COLUMN title_font_family TEXT;",
                 "ALTER TABLE printable_page ADD COLUMN title_font_size REAL;",
+                "ALTER TABLE page_set ADD COLUMN subtitle TEXT;",
+                "ALTER TABLE page_set ADD COLUMN subtitle_font TEXT DEFAULT 'Times';",
+                "ALTER TABLE page_set ADD COLUMN subtitle_font_size REAL DEFAULT 14.0;",
+                "ALTER TABLE page_set ADD COLUMN section_title_font TEXT DEFAULT 'Times';",
+                "ALTER TABLE page_set ADD COLUMN section_title_font_size REAL DEFAULT 12.0;",
+                "ALTER TABLE printable_page ADD COLUMN header TEXT;",
+                "ALTER TABLE printable_page ADD COLUMN subtitle TEXT;",
+                "ALTER TABLE printable_page ADD COLUMN section_title TEXT;",
+                "UPDATE page_set SET header_font = 'Times' WHERE header_font = 'TB';",
+                "UPDATE page_set SET title_font = 'Times' WHERE title_font = 'TB';",
+                "UPDATE page_set SET page_font = 'Helvetica' WHERE page_font = 'HN';",
+                "UPDATE page_set SET item_font = 'Helvetica' WHERE item_font = 'HN';",
             )
         for (sql in statements) {
             try {
                 driver.execute(null, sql, 0)
             } catch (_: Exception) {
-                // Column already exists
+                // Column already exists or update handled
             }
         }
     }

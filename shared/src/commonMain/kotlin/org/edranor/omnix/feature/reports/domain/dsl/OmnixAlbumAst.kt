@@ -1,4 +1,4 @@
-@file:Suppress("UndocumentedPublicClass", "UndocumentedPublicFunction")
+@file:Suppress("UndocumentedPublicClass", "UndocumentedPublicFunction", "LongMethod")
 
 package org.edranor.omnix.feature.reports.domain.dsl
 
@@ -140,6 +140,10 @@ data class DslFontValue(
                                 normalizedFamily = trimmed.dropLast(" italic".length).trim()
                                 inferredStyle = FontStyleSpec.ITALIC
                             }
+                            lower.endsWith(" regular") -> {
+                                normalizedFamily = trimmed.dropLast(" regular".length).trim()
+                                inferredStyle = FontStyleSpec.NORMAL
+                            }
                             lower.endsWith(" normal") -> {
                                 normalizedFamily = trimmed.dropLast(" normal".length).trim()
                                 inferredStyle = FontStyleSpec.NORMAL
@@ -152,6 +156,10 @@ data class DslFontValue(
                             "helvetica" -> normalizedFamily = "Helvetica"
                             "times", "times new roman" -> normalizedFamily = "Times"
                             "courier", "courier new" -> normalizedFamily = "Courier"
+                            "caladea", "cambria" -> normalizedFamily = "Caladea"
+                            "carlito", "calibri" -> normalizedFamily = "Carlito"
+                            "pagella", "palatino", "palatino linotype", "tex gyre pagella", "texgyre pagella" -> normalizedFamily = "Pagella"
+                            "bonum", "bookman", "bookman old style", "tex gyre bonum", "texgyre bonum" -> normalizedFamily = "Bonum"
                         }
                     }
                 }
@@ -369,6 +377,7 @@ data class AstRunningBandSpec(
     val position: RunningBandPosition = RunningBandPosition.ABOVE_BORDER,
     val font: AstFontSpec = AstFontSpec(family = "Times", sizePt = 16.0, style = FontStyleSpec.BOLD),
     val offsetMm: Double = 8.0,
+    val topOffsetMm: Double = 0.0,
     val startPageNumber: Int = 1,
     val dateFormat: String = "yyyy-MM-dd",
     val color: String = "black",
@@ -471,6 +480,8 @@ data class AstPageConfig(
     val cropMarks: AstCropMarksSpec? = null,
     val aboveBorderHeader: AstRunningBandSpec? = null,
     val insideBorderHeader: AstRunningBandSpec? = null,
+    val insideBorderSubtitle: AstRunningBandSpec? = null,
+    val insideBorderSectionTitle: AstRunningBandSpec? = null,
     val footer: AstRunningBandSpec? = null,
     val marginTexts: List<AstMarginTextSpec> = emptyList(),
     val quadrille: AstQuadrilleSpec? = null,
@@ -480,6 +491,9 @@ data class AstPageConfig(
     val ruleColor: String = "black",
     val defaultItemStyle: AstItemStyle = AstItemStyle(),
 ) {
+    val insideBorderTitle: AstRunningBandSpec?
+        get() = insideBorderHeader
+
     val effectiveItemFont: AstFontSpec
         get() = defaultItemFont ?: defaultFont
 }

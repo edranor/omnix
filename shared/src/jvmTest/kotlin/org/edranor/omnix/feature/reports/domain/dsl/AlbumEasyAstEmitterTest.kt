@@ -211,4 +211,172 @@ class AlbumEasyAstEmitterTest {
         assertTrue(txt.contains("ALBUM_PAGES_TITLE (HN 14.0 \"Page 1 Inside Title Override\" 5.0)"))
         assertTrue(txt.contains("ALBUM_PAGES_TITLE (\"\")"))
     }
+
+    @Test
+    fun `emits PAGE_TEXT_CENTRE for insideBorderSubtitle and insideBorderSectionTitle`() {
+        val config =
+            AstPageConfig(
+                insideBorderSubtitle =
+                    AstRunningBandSpec(
+                        centerText = "King George VI",
+                        font = AstFontSpec("Times", 14.0, FontStyleSpec.NORMAL),
+                        offsetMm = 4.0,
+                    ),
+                insideBorderSectionTitle =
+                    AstRunningBandSpec(
+                        centerText = "Definitives 1939",
+                        font = AstFontSpec("Times", 12.0, FontStyleSpec.NORMAL),
+                        offsetMm = 3.0,
+                    ),
+            )
+        val ast =
+            OmnixAlbumAst(
+                title = "Album",
+                defaultPageConfig = config,
+                pages = listOf(AstPage(pageIndex = 1, config = config, nodes = emptyList())),
+            )
+        val txt = emitter.emit(ast)
+        assertTrue(txt.contains("PAGE_TEXT_CENTRE (TN 14.0 \"King George VI\" 4.0)"))
+        assertTrue(txt.contains("PAGE_TEXT_CENTRE (TN 12.0 \"Definitives 1939\" 3.0)"))
+    }
+
+    @Test
+    fun `emits sequential fallback and warning for MultiColumnSection`() {
+        val config = AstPageConfig()
+        val imgBox = AstRowItem.ItemBox(path = "stamps/img.png", itemWidthMm = 40.0, itemHeightMm = 30.0)
+        val imgRow =
+            AstPageNode.ItemRow(
+                font = AstFontSpec("Helvetica", 10.0),
+                borderThicknessMm = 0.0,
+                horizontalSpacingMm = 5.0,
+                verticalSpacingMm = 5.0,
+                items = listOf(imgBox),
+            )
+        val textBox =
+            AstPageNode.TextBlock(
+                text = "Paragraph text content.",
+                isParagraph = true,
+                font = AstFontSpec("Helvetica", 10.0),
+                align = TextBlockAlign.JUSTIFY,
+            )
+
+        val section =
+            AstPageNode.MultiColumnSection(
+                columnWidthsMm = listOf(40.0, 100.0),
+                gapMm = 5.0,
+                columns = listOf(listOf(imgRow), listOf(textBox)),
+            )
+
+        val ast =
+            OmnixAlbumAst(
+                title = "Album",
+                defaultPageConfig = config,
+                pages = listOf(AstPage(pageIndex = 1, config = config, nodes = listOf(section))),
+            )
+
+        val result = emitter.emitWithWarnings(ast)
+        assertTrue(result.warnings.any { it.contains("Multi-column layout is not supported by AlbumEasy") })
+        assertTrue(result.content.contains("STAMP_ADD_IMG (40.0 30.0 \"stamps/img.png\" \"\" \"\" \"\")"))
+        assertTrue(result.content.contains("PAGE_TEXT_PARAGRAPH_START"))
+        assertTrue(result.content.contains("Paragraph text content."))
+    }
+
+    @Test
+    fun `emits ALBUM_DEFINE_FONT automatically when Caladea is used in paragraph`() {
+        val config = AstPageConfig()
+        val paragraphNode =
+            AstPageNode.TextBlock(
+                text = "Following the accession of King George VI...",
+                isParagraph = true,
+                font = AstFontSpec("Caladea", 10.0, FontStyleSpec.NORMAL),
+                align = TextBlockAlign.JUSTIFY,
+                leftIndentMm = 0.0,
+                rightIndentMm = 0.0,
+                vspaceMm = 8.0,
+            )
+
+        val ast =
+            OmnixAlbumAst(
+                title = "GB KGVI",
+                defaultPageConfig = config,
+                pages = listOf(AstPage(pageIndex = 1, config = config, nodes = listOf(paragraphNode))),
+            )
+
+        val txt = emitter.emit(ast)
+        assertTrue(txt.contains("ALBUM_DEFINE_FONT (Caladea \"Caladea\")"), "Must define Caladea custom font")
+        assertTrue(
+            txt.contains("PAGE_TEXT_PARAGRAPH_START (Caladea 10.0 JUSTIFIED 0.0 8.0 0.0)"),
+            "Must use Caladea font identifier in paragraph",
+        )
+        assertTrue(txt.contains("Following the accession of King George VI..."))
+    }
+
+    @Test
+    fun `emits style-specific ALBUM_DEFINE_FONT variants for bold and italic non-standard fonts`() {
+        val config = AstPageConfig()
+        val titleNode =
+            AstPageNode.TextBlock(
+                text = "Bold Heading",
+                isParagraph = false,
+                font = AstFontSpec("Carlito", 14.0, FontStyleSpec.BOLD),
+                align = TextBlockAlign.CENTER,
+            )
+        val italicNode =
+            AstPageNode.TextBlock(
+                text = "Italic Commentary",
+                isParagraph = false,
+                font = AstFontSpec("Pagella", 11.0, FontStyleSpec.ITALIC),
+                align = TextBlockAlign.CENTER,
+            )
+        val bonumBoldItalicNode =
+            AstPageNode.TextBlock(
+                text = "Bold Italic Note",
+                isParagraph = false,
+                font = AstFontSpec("Bonum", 10.0, FontStyleSpec.BOLD_ITALIC),
+                align = TextBlockAlign.CENTER,
+            )
+
+        val ast =
+            OmnixAlbumAst(
+                title = "Font Style Test",
+                defaultPageConfig = config,
+                pages = listOf(AstPage(pageIndex = 1, config = config, nodes = listOf(titleNode, italicNode, bonumBoldItalicNode))),
+            )
+
+        val txt = emitter.emit(ast)
+        assertTrue(txt.contains("ALBUM_DEFINE_FONT (Carlito_B \"Carlito Bold\")"))
+        assertTrue(txt.contains("PAGE_TEXT_CENTRE (Carlito_B 14.0 \"Bold Heading\")"))
+
+        assertTrue(txt.contains("ALBUM_DEFINE_FONT (Pagella_I \"TeX Gyre Pagella Italic\")"))
+        assertTrue(txt.contains("PAGE_TEXT_CENTRE (Pagella_I 11.0 \"Italic Commentary\")"))
+
+        assertTrue(txt.contains("ALBUM_DEFINE_FONT (Bonum_BI \"TeX Gyre Bonum Bold Italic\")"))
+        assertTrue(txt.contains("PAGE_TEXT_CENTRE (Bonum_BI 10.0 \"Bold Italic Note\")"))
+    }
+
+    @Test
+    fun `does not emit ALBUM_DEFINE_FONT for standard AlbumEasy fonts`() {
+        val config =
+            AstPageConfig(
+                defaultFont = AstFontSpec("Times", 10.0, FontStyleSpec.NORMAL),
+            )
+        val textNode =
+            AstPageNode.TextBlock(
+                text = "Standard Helvetica Text",
+                isParagraph = false,
+                font = AstFontSpec("Helvetica", 12.0, FontStyleSpec.BOLD),
+                align = TextBlockAlign.CENTER,
+            )
+
+        val ast =
+            OmnixAlbumAst(
+                title = "Standard Fonts",
+                defaultPageConfig = config,
+                pages = listOf(AstPage(pageIndex = 1, config = config, nodes = listOf(textNode))),
+            )
+
+        val txt = emitter.emit(ast)
+        assertTrue(!txt.contains("ALBUM_DEFINE_FONT"), "Must not emit ALBUM_DEFINE_FONT for standard AlbumEasy fonts")
+        assertTrue(txt.contains("PAGE_TEXT_CENTRE (HB 12.0 \"Standard Helvetica Text\")"))
+    }
 }

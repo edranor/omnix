@@ -20,6 +20,8 @@ package org.edranor.omnix.feature.reports.ui
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -69,7 +71,7 @@ class EditPageAttributesDialogTest {
             pageSetId = "pset_1",
             sequence = 1L,
             name = "Page 1",
-            fontFamily = "HN",
+            fontFamily = "Helvetica",
             fontSize = 10.0,
         )
 
@@ -97,16 +99,16 @@ class EditPageAttributesDialogTest {
         }
 
         // The labels indicate typography settings
-        composeTestRule.onNodeWithText("Page Text Font Family").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Page Text Font Size").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Item Font Family").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Item Font Size").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page Text Font Family").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page Text Font Size").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Item Font Family").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Item Font Size").performScrollTo().assertIsDisplayed()
 
-        // The font family dropdown displays the initial font display name ("Helvetica Normal (HN)")
-        composeTestRule.onNodeWithText("Helvetica Normal (HN)").assertIsDisplayed()
+        // The font family dropdown displays the initial font display name ("Helvetica Regular")
+        composeTestRule.onAllNodesWithText("Helvetica Regular")[0].performScrollTo().assertIsDisplayed()
 
         // Click to expand the dropdown
-        composeTestRule.onNodeWithText("Helvetica Normal (HN)").performClick()
+        composeTestRule.onAllNodesWithText("Helvetica Regular")[0].performClick()
         composeTestRule.waitForIdle()
 
         // Scroll to and select the custom font
@@ -119,7 +121,7 @@ class EditPageAttributesDialogTest {
         composeTestRule.waitForIdle()
 
         assertNotNull(savedPage)
-        assertEquals("CF1", savedPage.fontFamily)
+        assertEquals("CustomSerif", savedPage.fontFamily)
     }
 
     @Test
@@ -137,14 +139,48 @@ class EditPageAttributesDialogTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Item Font Family").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Item Font Size").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Item Font Family").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Item Font Size").performScrollTo().assertIsDisplayed()
+
+        // Save is disabled initially when there are no changes
+        composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+
+        // Modify a field to enable save
+        composeTestRule.onNodeWithText("Page 1").performTextReplacement("Updated Test Page")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Save").assertIsEnabled()
 
         composeTestRule.onNodeWithText("Save").performClick()
         composeTestRule.waitForIdle()
 
         assertNotNull(savedPage)
+        assertEquals("Updated Test Page", savedPage.name)
         assertEquals(null, savedPage.fontFamily)
+    }
+
+    @Test
+    fun testEditPageAttributesDialog_saveDisabledInitiallyUntilModified() {
+        composeTestRule.setContent {
+            EditPageAttributesDialog(
+                page = samplePage,
+                pageSet = samplePageSet,
+                onSave = {},
+                onDismiss = {},
+            )
+        }
+
+        // Save is disabled initially
+        composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+
+        // Modify page name
+        composeTestRule.onNodeWithText("Page 1").performTextReplacement("Modified Name")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Save").assertIsEnabled()
+
+        // Revert back to original name
+        composeTestRule.onNodeWithText("Modified Name").performTextReplacement("Page 1")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
     }
 
     @Test
@@ -160,7 +196,7 @@ class EditPageAttributesDialogTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Item Font Size").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Item Font Size").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("10.0").performTextReplacement("14.5")
         composeTestRule.waitForIdle()
 
@@ -184,7 +220,7 @@ class EditPageAttributesDialogTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Item Font Size").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Item Font Size").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("10.0").performTextReplacement("")
         composeTestRule.waitForIdle()
 
@@ -201,7 +237,7 @@ class EditPageAttributesDialogTest {
 
         composeTestRule.setContent {
             EditPageAttributesDialog(
-                page = samplePage.copy(fontFamily = "HN"),
+                page = samplePage.copy(fontFamily = "Helvetica"),
                 pageSet = samplePageSet,
                 templates = listOf("default.omnix"),
                 customFonts = sampleCustomFonts,
@@ -210,16 +246,16 @@ class EditPageAttributesDialogTest {
             )
         }
 
-        // Dropdown displays "Helvetica Normal (HN)" initially
-        composeTestRule.onNodeWithText("Helvetica Normal (HN)").assertIsDisplayed()
+        // Dropdown displays "Helvetica Regular" initially
+        composeTestRule.onAllNodesWithText("Helvetica Regular")[0].performScrollTo().assertIsDisplayed()
 
         // Open dropdown
-        composeTestRule.onNodeWithText("Helvetica Normal (HN)").performClick()
+        composeTestRule.onAllNodesWithText("Helvetica Regular")[0].performClick()
         composeTestRule.waitForIdle()
 
-        // Select built-in Times Bold (TB)
-        composeTestRule.onNodeWithText("Times Bold (TB)").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("Times Bold (TB)").performClick()
+        // Select built-in Times Regular
+        composeTestRule.onNodeWithText("Times Regular").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Times Regular").performClick()
         composeTestRule.waitForIdle()
 
         // Save
@@ -227,7 +263,7 @@ class EditPageAttributesDialogTest {
         composeTestRule.waitForIdle()
 
         assertNotNull(savedPage)
-        assertEquals("TB", savedPage.fontFamily)
+        assertEquals("Times Regular", savedPage.fontFamily)
     }
 
     @Test
@@ -237,26 +273,26 @@ class EditPageAttributesDialogTest {
         composeTestRule.setContent {
             // Calling without passing customFonts explicitly to test default parameter value
             EditPageAttributesDialog(
-                page = samplePage.copy(fontFamily = "HN"),
+                page = samplePage.copy(fontFamily = "Helvetica"),
                 pageSet = samplePageSet,
                 onSave = { savedPage = it },
                 onDismiss = {},
             )
         }
 
-        composeTestRule.onNodeWithText("Helvetica Normal (HN)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Helvetica Normal (HN)").performClick()
+        composeTestRule.onAllNodesWithText("Helvetica Regular")[0].performScrollTo().assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Helvetica Regular")[0].performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Courier Bold (CB)").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("Courier Bold (CB)").performClick()
+        composeTestRule.onNodeWithText("Courier Regular").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Courier Regular").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Save").performClick()
         composeTestRule.waitForIdle()
 
         assertNotNull(savedPage)
-        assertEquals("CB", savedPage.fontFamily)
+        assertEquals("Courier Regular", savedPage.fontFamily)
     }
 
     @Test
@@ -307,12 +343,12 @@ class EditPageAttributesDialogTest {
         }
 
         // Standard fields are visible without expanding accordion
-        composeTestRule.onNodeWithText("Advanced Overrides").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Original Name").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Advanced Overrides").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Original Name").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Original Name").performTextReplacement("Updated Name")
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("10.0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("10.0").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("10.0").performTextReplacement("12.0")
         composeTestRule.waitForIdle()
 
@@ -347,7 +383,7 @@ class EditPageAttributesDialogTest {
         }
 
         // Expand "Advanced Overrides"
-        composeTestRule.onNodeWithText("Advanced Overrides").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Advanced Overrides").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Advanced Overrides").performClick()
         composeTestRule.waitForIdle()
 
@@ -383,7 +419,7 @@ class EditPageAttributesDialogTest {
         }
 
         // Expand "Advanced Overrides"
-        composeTestRule.onNodeWithText("Advanced Overrides").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Advanced Overrides").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Advanced Overrides").performClick()
         composeTestRule.waitForIdle()
 
@@ -435,7 +471,7 @@ class EditPageAttributesDialogTest {
         }
 
         // Expand accordion
-        composeTestRule.onNodeWithText("Advanced Overrides").performClick()
+        composeTestRule.onNodeWithText("Advanced Overrides").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Reset Page Size Preset to Default
@@ -476,7 +512,7 @@ class EditPageAttributesDialogTest {
         }
 
         // Expand accordion
-        composeTestRule.onNodeWithText("Advanced Overrides").performClick()
+        composeTestRule.onNodeWithText("Advanced Overrides").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Select template override
@@ -509,7 +545,7 @@ class EditPageAttributesDialogTest {
         }
 
         // Expand "Advanced Overrides"
-        composeTestRule.onNodeWithText("Advanced Overrides").performClick()
+        composeTestRule.onNodeWithText("Advanced Overrides").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Verify Default (X mm) placeholder format matching other dialog fields (visible on focus in M3)
@@ -534,13 +570,13 @@ class EditPageAttributesDialogTest {
         }
 
         // Expand "Advanced Overrides"
-        composeTestRule.onNodeWithText("Advanced Overrides").performClick()
+        composeTestRule.onNodeWithText("Advanced Overrides").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Verify fallback to 5.0 mm default placeholder for both fields when pageSet spacing is null
         composeTestRule.onAllNodesWithText("Default (5.0 mm)").assertCountEquals(2)
-        composeTestRule.onAllNodesWithText("Default (5.0 mm)")[0].assertIsDisplayed()
-        composeTestRule.onAllNodesWithText("Default (5.0 mm)")[1].assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Default (5.0 mm)")[0].performScrollTo().assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Default (5.0 mm)")[1].performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -555,13 +591,13 @@ class EditPageAttributesDialogTest {
         }
 
         // Expand "Advanced Overrides"
-        composeTestRule.onNodeWithText("Advanced Overrides").performClick()
+        composeTestRule.onNodeWithText("Advanced Overrides").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Verify fallback to 5.0 mm default placeholder for both fields when pageSet is null
         composeTestRule.onAllNodesWithText("Default (5.0 mm)").assertCountEquals(2)
-        composeTestRule.onAllNodesWithText("Default (5.0 mm)")[0].assertIsDisplayed()
-        composeTestRule.onAllNodesWithText("Default (5.0 mm)")[1].assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Default (5.0 mm)")[0].performScrollTo().assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Default (5.0 mm)")[1].performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -578,12 +614,12 @@ class EditPageAttributesDialogTest {
         }
 
         // Expand "Advanced Overrides"
-        composeTestRule.onNodeWithText("Advanced Overrides").performClick()
+        composeTestRule.onNodeWithText("Advanced Overrides").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         // Verify custom values are displayed initially
-        composeTestRule.onNodeWithText("9.0").assertIsDisplayed()
-        composeTestRule.onNodeWithText("8.0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("9.0").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("8.0").performScrollTo().assertIsDisplayed()
 
         // Click reset icons (trailing icons with contentDescription "Reset to default")
         composeTestRule.onAllNodesWithContentDescription("Reset to default").assertCountEquals(2)
@@ -650,5 +686,75 @@ class EditPageAttributesDialogTest {
         assertNotNull(savedPage)
         assertEquals("set_uk", savedPage.setId)
         assertEquals("1840 Penny Black Issue", savedPage.name)
+    }
+
+    @Test
+    fun testEditPageAttributesDialog_editsHeaderSubtitleAndSectionTitle() {
+        var savedPage: PageModel? = null
+
+        composeTestRule.setContent {
+            EditPageAttributesDialog(
+                page =
+                    samplePage.copy(
+                        header = "Old Header",
+                        title = "Old Title",
+                        subtitle = "Old Subtitle",
+                        sectionTitle = "Old Section Title",
+                    ),
+                pageSet = samplePageSet,
+                onSave = { savedPage = it },
+                onDismiss = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Old Header").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Old Header").performTextReplacement("New Header")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Old Subtitle").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Old Subtitle").performTextReplacement("New Subtitle")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Old Section Title").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Old Section Title").performTextReplacement("New Section Title")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedPage)
+        assertEquals("New Header", savedPage.header)
+        assertEquals("Old Title", savedPage.title)
+        assertEquals("New Subtitle", savedPage.subtitle)
+        assertEquals("New Section Title", savedPage.sectionTitle)
+    }
+
+    @Test
+    fun testEditPageAttributesDialog_generatePdf_savesAndInvokesCallback() {
+        var savedPage: PageModel? = null
+        var pdfGeneratedPage: PageModel? = null
+
+        composeTestRule.setContent {
+            EditPageAttributesDialog(
+                page = samplePage.copy(name = "Page Alpha"),
+                pageSet = samplePageSet,
+                onSave = { savedPage = it },
+                onGeneratePdf = { pdfGeneratedPage = it },
+                onDismiss = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Page Alpha").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page Alpha").performTextReplacement("Page Beta")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Generate PDF").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Generate PDF").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedPage)
+        assertEquals("Page Beta", savedPage.name)
+        assertNotNull(pdfGeneratedPage)
+        assertEquals("Page Beta", pdfGeneratedPage.name)
     }
 }

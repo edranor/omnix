@@ -194,4 +194,82 @@ class PageEditorParagraphDialogTest {
 
         composeTestRule.onNodeWithText("Delete").assertDoesNotExist()
     }
+
+    @Test
+    fun testPageEditorParagraphDialog_sideBySideImageLeft() {
+        var confirmedContent: String? = null
+        var confirmedImagePath: String? = null
+        var confirmedImagePos: String? = null
+        var confirmedImageWidth: Double? = null
+        var confirmedImageHeight: Double? = null
+        var confirmedCaption: String? = null
+        var confirmedBorder: Boolean? = null
+
+        composeTestRule.setContent {
+            PageEditorParagraphDialog(
+                isEditing = false,
+                initialContent = "Exhibit description beside stamp image.",
+                initialImagePath = "stamps/sample.png",
+                initialImagePosition = "LEFT",
+                initialImageWidth = "45.0",
+                initialImageHeight = "35.0",
+                initialImageCaption = "Watermark error",
+                initialImageBorder = true,
+                onConfirmWithImage = { content, _, _, _, _, _, _, _, imgPath, _, imgW, imgH, imgPos, caption, border ->
+                    confirmedContent = content
+                    confirmedImagePath = imgPath
+                    confirmedImagePos = imgPos
+                    confirmedImageWidth = imgW
+                    confirmedImageHeight = imgH
+                    confirmedCaption = caption
+                    confirmedBorder = border
+                },
+                onDismiss = {},
+            )
+        }
+
+        // Verify side-by-side section elements are displayed
+        composeTestRule.onNodeWithText("Include Side-by-Side Image").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Left (before text)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Right (after text)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Show Border Around Image").assertExists()
+
+        // Click Add
+        composeTestRule.onNodeWithText("Add").performClick()
+
+        assertEquals("Exhibit description beside stamp image.", confirmedContent)
+        assertEquals("stamps/sample.png", confirmedImagePath)
+        assertEquals("LEFT", confirmedImagePos)
+        assertEquals(45.0, confirmedImageWidth)
+        assertEquals(35.0, confirmedImageHeight)
+        assertEquals("Watermark error", confirmedCaption)
+        assertEquals(true, confirmedBorder)
+    }
+
+    @Test
+    fun testPageEditorParagraphDialog_sideBySideImageRight() {
+        var confirmedImagePath: String? = null
+        var confirmedImagePos: String? = null
+
+        composeTestRule.setContent {
+            PageEditorParagraphDialog(
+                isEditing = true,
+                initialContent = "Text with image on right",
+                initialImagePath = "stamps/right.png",
+                initialImagePosition = "LEFT",
+                onConfirmWithImage = { _, _, _, _, _, _, _, _, imgPath, _, _, _, imgPos, _, _ ->
+                    confirmedImagePath = imgPath
+                    confirmedImagePos = imgPos
+                },
+                onDismiss = {},
+            )
+        }
+
+        // Switch to Right
+        composeTestRule.onNodeWithText("Right (after text)").performClick()
+        composeTestRule.onNodeWithText("Save").performClick()
+
+        assertEquals("stamps/right.png", confirmedImagePath)
+        assertEquals("RIGHT", confirmedImagePos)
+    }
 }

@@ -252,7 +252,9 @@ fun PageElementsList(
                                     PageElementType.LINE_BREAK -> Icons.Outlined.ArrowDownward
                                 }
                             val catalogItem = if (element.elementType == PageElementType.ITEM) itemDetails[element.referenceItemId] else null
-                            val isImageElem = element.elementType == PageElementType.IMAGE && !element.imagePath.isNullOrBlank()
+                            val isImageElem =
+                                (element.elementType == PageElementType.IMAGE || element.hasInlineImage) &&
+                                    !element.imagePath.isNullOrBlank()
                             Box(
                                 modifier = Modifier.size(36.dp),
                                 contentAlignment = Alignment.Center,
@@ -266,7 +268,7 @@ fun PageElementsList(
                                         enableLightbox = false,
                                     )
                                 } else if (isImageElem) {
-                                    val path = element.imagePath
+                                    val path = element.imagePath ?: ""
                                     if (path.startsWith("db://image/")) {
                                         val blobId = path.removePrefix("db://image/")
                                         var bytes by remember(path) { mutableStateOf<ByteArray?>(null) }
@@ -319,7 +321,13 @@ fun PageElementsList(
                                             item?.catalogCode ?: "Item"
                                         }
                                         PageElementType.TEXT -> "Text"
-                                        PageElementType.PARAGRAPH -> "Paragraph"
+                                        PageElementType.PARAGRAPH -> {
+                                            if (element.hasInlineImage) {
+                                                "Paragraph (with Image - ${if (element.isImageOnRight) "Right" else "Left"})"
+                                            } else {
+                                                "Paragraph"
+                                            }
+                                        }
                                         PageElementType.IMAGE -> "Image"
                                         PageElementType.SPACER -> "Spacer"
                                         PageElementType.VSPACER -> "Vertical Spacer"
@@ -367,8 +375,14 @@ fun PageElementsList(
                                         val textContent = element.textContent ?: ""
                                         if (textContent.isNotBlank()) {
                                             val singleLineText = textContent.replace(Regex("""\s+"""), " ")
+                                            val displayText =
+                                                if (element.hasInlineImage) {
+                                                    "${element.width ?: 40.0} × ${element.height ?: 40.0} mm image • $singleLineText"
+                                                } else {
+                                                    singleLineText
+                                                }
                                             Text(
-                                                text = singleLineText,
+                                                text = displayText,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,

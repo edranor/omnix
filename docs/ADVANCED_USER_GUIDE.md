@@ -9,7 +9,8 @@ Welcome to the **Omnix Advanced User Manual** — an in-depth technical and arch
 - Pebble/Jinja templating syntax, custom report design, and Static Site Generation (SSG).
 - Event-driven report automation triggers.
 - Embedded QuickJS sandboxing and custom importer plugins.
-- Dynamic data transformation rules, formula engines, and AlbumEasy layout blueprints.
+- Dynamic data transformation rules, formula engines, and Omnix Page DSL layout blueprints.
+- In-process vector PDF album generation and bidirectional AlbumEasy script interchange.
 
 ---
 
@@ -37,12 +38,13 @@ Welcome to the **Omnix Advanced User Manual** — an in-depth technical and arch
    - [Bulk Image Import](#bulk-image-import)
 6. [Dynamic Data Mapping: Category Schema vs. Transformation Rules](#6-dynamic-data-mapping-category-schema-vs-transformation-rules)
 7. [Page Sets & Printing](#7-page-sets--printing)
-   - [Templating Engine (Jinja/Pebble)](#templating-engine-jinjapebble)
+   - [Omnix Page DSL Engine](#omnix-page-dsl-engine)
    - [The Data Model](#the-data-model)
+   - [4-Tier Text Hierarchy](#4-tier-text-hierarchy)
    - [Page Dimensions, Presets & Resolution Precedence](#page-dimensions-presets--resolution-precedence)
    - [Page Layout Philosophy & Element-Driven Layout](#page-layout-philosophy--element-driven-layout)
    - [Catalog Item Picker & Advanced Search](#catalog-item-picker--advanced-search)
-   - [Example Template](#example-template)
+   - [Template Management & Omnix Page DSL](#template-management--omnix-page-dsl)
    - [Managing Templates](#managing-templates)
 8. [Templated Reporting System & Static Website Creator](#8-templated-reporting-system--static-website-creator)
    - [Built-In System Templates](#built-in-system-templates)
@@ -53,7 +55,7 @@ Welcome to the **Omnix Advanced User Manual** — an in-depth technical and arch
    - [Tabbed Allocation Dialog (Details, Financials, Certification, Photos)](#allocating--managing-inventory-items-inventoryallocationdialog)
    - [Inventory Bulk Operations & Schema Customization](#inventory-bulk-operations--schema-customization)
 10. [Settings & External Tools](#10-settings--external-tools)
-    - [General, Locations, and AlbumEasy Settings](#general-locations-and-albumeasy-settings)
+    - [General and Location Settings](#general-and-location-settings)
     - [External Tools & Custom Plugins](#external-tools--custom-plugins)
     - [Custom Importer Scripts Manager](#custom-importer-scripts-manager)
 11. [Appendix: Database Design Architecture](#11-appendix-database-design-architecture)
@@ -82,8 +84,8 @@ Omnix organizes its features into a clean, collapsible side navigation drawer ac
 | **Inventory** | Inventory Screen | Master physical specimen registry, financial valuation, and stock allocations. |
 | **Collections** | ▾ *Collapsible* | |
 | ↳ *Sets* | Sets Screen | Curate definitive series, commemorative issues, auto-discovery review queue, completeness-driven valuations, and pro-rata distributions. |
-| ↳ *Page Sets* | Page Sets Screen | Create and curate digital album pages and compile printable PDFs via AlbumEasy. |
-| ↳ *Page Templates* | Templates Screen | Manage Jinja/Pebble page layout templates for custom album styling. |
+| ↳ *Page Sets* | Page Sets Screen | Create and curate digital album pages and compile printable vector PDFs via Omnix's native Direct PDF engine. |
+| ↳ *Page Templates* | Templates Screen | Manage Omnix Page DSL (`.omnix`) page layout templates for custom album styling. |
 | **Reports** | Reports Screen | Run valuation, audit, want list, and gain/loss reports, or generate standalone web showcases and SSG directory bundles. |
 | **Database** | ▾ *Collapsible* | |
 | ↳ *Import Data...* | File Picker / Import Dialog | Non-destructive import of Omnix JSON, CSV, or QuickJS-parsed data. |
@@ -99,7 +101,7 @@ Omnix organizes its features into a clean, collapsible side navigation drawer ac
 | ↳ *Import/Export Blueprints* | Blueprints Manager | Share and synchronize layout blueprint JSON files across workspaces. |
 | ↳ *Core Fields Default Schema...* | Core Schema Dialog | Customize display labels and default system column mappings. |
 | ↳ *Import Overrides (Global)...* | Import Overrides Editor | Tailor `*_reference_data.json` profile mappings for automated seeding. |
-| **Settings** | Application Settings | Configure General, Locations, AlbumEasy, Tools, and Importers. |
+| **Settings** | Application Settings | Configure General, Locations, Tools, Custom Fonts, and Importers. |
 | **About** | About Dialog | App version info, license agreements, and system diagnostics. |
 | **Exit Omnix** | Exit Action | Safely flush database buffers and exit the application. |
 
@@ -111,7 +113,7 @@ A foundational architectural design choice in Omnix is the distinct division of 
   In practice, collectors should create separate databases for distinct collectible hobbies (e.g. `Stamps.db`, `Coins.db`, `Banknotes.db`). Different collecting disciplines operate on completely different ontologies:
   - Catalog reference publishers differ entirely (e.g., Stanley Gibbons/Scott vs. Krause/RIC).
   - Condition grading systems are specialized (e.g., *Mint Never Hinged / Lightly Hinged* vs. *F/VF/XF/AU/MS strike luster*).
-  - Physical albums, binder pages, and AlbumEasy layout configurations are independent.
+  - Physical albums, binder pages, and page layout configurations are independent.
   Keeping distinct hobbies in dedicated SQLite database files ensures workspaces remain lightweight, search queries execute instantaneously, and backups or exports remain clean and isolated. Seamless switching between databases is readily available from the side navigation drawer.
 
 - **Categories for Sub-Genre Schema Specialization:**
@@ -139,7 +141,7 @@ When you create a brand new database, it acts as a completely blank slate. While
 > **Colnect Reference Data & Plugin Setup**:
 > 1. **Reference Data Blueprint**: A comprehensive Colnect reference data profile is provided at `shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json`. You can copy this file into your local `Omnix/Config/ReferenceData` folder (by default `~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`) if you wish to customize it before importing Colnect CSV files. This guarantees that publishers, default catalogs, short country names, denominations, and starter inventory locations are automatically configured during the import.
 > 2. **Pre-decimal GB Stamps Converter Plugin**: For British (GB) stamps, Colnect often exports face values with irregular apostrophe, shilling, or pence notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of the `pre_decimal_converter.py` plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`. Copy `<project_root>/plugins/pre_decimal_converter.py` into your local `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`). In Omnix, register it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). Running this plugin against imported GB items:
->    - Fixes malformed strings (e.g., `2'6s` &rarr; `2/6d`, `6p` &rarr; `6d`) and injects explicit currency symbol prefix/suffix overrides (`_override_currency_prefix`, `_override_currency_suffix`), ensuring values display with their proper currency symbols (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy exports.
+>    - Fixes malformed strings (e.g., `2'6s` &rarr; `2/6d`, `6p` &rarr; `6d`) and injects explicit currency symbol prefix/suffix overrides (`_override_currency_prefix`, `_override_currency_suffix`), ensuring values display with their proper currency symbols (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and album page exports.
 >    - Accurately computes the total numeric value in pence (`face_value_num`, converting 12d per shilling, 240d per pound, and fractions like `½` or `1/2`), allowing items to sort correctly by face value in catalog and inventory views.
 
 4. **Manual Tweaking**: If you do not use an import blueprint, you should visit the **Reference Data** menu post-import to assign a "Default Catalog" to your newly created Categories and Countries, and apply any preferred "Short Names" manually.
@@ -476,7 +478,7 @@ Omnix provides an intelligent, multi-engine import pipeline:
   > [!TIP]
   > **Pre-import Setup for Colnect**:
   > - **Reference Data Blueprint**: You can copy `shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json` to your local `Omnix/Config/ReferenceData` folder (`~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`) to inspect or customize defaults. This ensures that default catalogs, country display names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
-  > - **Pre-decimal GB Stamps Plugin**: For British stamps, copy `<project_root>/plugins/pre_decimal_converter.py` into your `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`). The main point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`, ensuring proper currency symbol display in AlbumEasy and the page editor, as well as calculating exact numeric pence for proper face value sorting.
+  > - **Pre-decimal GB Stamps Plugin**: For British stamps, copy `<project_root>/plugins/pre_decimal_converter.py` into your `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`). The main point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`, ensuring proper currency symbol display in page editors and album exports, as well as calculating exact numeric pence for proper face value sorting.
 - **Custom JavaScript Importers (QuickJS)**: Omnix allows collectors to import data from *any* external source, spreadsheet format, or auction export by writing lightweight JavaScript parsing scripts. When you click **Import Data...**, a dropdown lets you select from your registered **Custom Importer Scripts** (configured in **Settings > Importers**). QuickJS executes the script safely in a background coroutine, parsing each CSV row and transforming it into Omnix's canonical JSON schema.
 
 ### Embedded QuickJS & Custom Importer Plugins
@@ -574,77 +576,99 @@ While they serve different purposes, both systems ultimately ensure data is avai
 
 ## 7. Page Sets & Printing
 
-Omnix integrates directly with AlbumEasy to generate professional, printable PDF albums of your collections. 
-Because AlbumEasy uses simple text files to generate its layouts, Omnix acts as a dynamic templating engine that automatically injects your collection data into those files.
+Omnix includes a native, in-process vector PDF generation engine for digital album creation, backed by the human-readable **Omnix Page DSL** (`.omnix`) and a typed Abstract Syntax Tree (`OmnixAlbumAst`). Layout calculation evaluates rows, bounding boxes, text wrapping, baseline offsets, and multi-tier running bands with pixel-accurate preview in Compose Desktop and direct PDF compilation via OpenPDF. For external interoperability, Omnix also supports bidirectional export to AlbumEasy `.txt` scripts.
 
-### Templating Engine (Jinja/Pebble)
-Omnix uses the Pebble templating engine (which uses standard Jinja syntax) to render your templates. This means you have full control over logic, loops, conditionals, and math directly inside your `.jinja` template files.
+### Omnix Page DSL Engine
+Album page templates are written in the **Omnix Page DSL** (`.omnix`), providing concise, declarative syntax with full support for loops, conditionals, pattern matching, string interpolation, and the spread operator (`...`).
 
-When you generate an album, Omnix provides a powerful data model (the `context`) to the template engine. You can access these variables using double curly braces `{{ }}` and execute logic using `{% %}`.
+When evaluating a template, Omnix injects your page set metadata and item details into the DSL execution context.
 
 ### The Data Model
-The following variables are exposed to your template:
+The following objects and properties are accessible within your `.omnix` template:
 
-- `page_set` (also accessible as `album` for backward compatibility): An object containing the page set's global settings.
-  - `page_set.name`: The identifier name of the page set (used for `ALBUM_TITLE`).
-  - `page_set.header`: The header text of the page set (used for `ALBUM_PAGES_HEADER`).
-  - `page_set.header_font`: Font family code for the page set header (defaults to `"TB"`).
-  - `page_set.header_fontsize`: Font size in points for the page set header (defaults to `24.0`).
-  - `page_set.title`: Backward-compatible alias for `page_set.name`.
-  - `page_set.page_width` (or `page_set.width`): Global page width in millimeters (defaults to `215.9`).
-  - `page_set.page_height` (or `page_set.height`): Global page height in millimeters (defaults to `279.4`).
+- `page_set`: An object containing the page set's global properties and album defaults:
+  - `page_set.name`: The identifier name of the page set.
+  - `page_set.header`: Default running header text (Level 0, above page border).
+  - `page_set.header_font`: Default running header font family (e.g. `"Times"`).
+  - `page_set.header_font_size`: Default running header font size in points (e.g. `10.0`).
+  - `page_set.title`: Default album title (Level 1, top inside page border).
+  - `page_set.title_font`: Default album title font family (e.g. `"Times"`).
+  - `page_set.title_font_size`: Default album title font size in points (e.g. `20.0`).
+  - `page_set.subtitle`: Default album subtitle (Level 2, below title inside border).
+  - `page_set.subtitle_font`: Default subtitle font family (e.g. `"Times"`).
+  - `page_set.subtitle_font_size`: Default subtitle font size in points (e.g. `14.0`).
+  - `page_set.section_title_font`: Default section title font family (e.g. `"Times"`).
+  - `page_set.section_title_font_size`: Default section title font size in points (e.g. `12.0`).
+  - `page_set.page_font`: Default page typography font family (defaults to `"Times"`).
+  - `page_set.page_font_size`: Default page typography font size in points (defaults to `11.0`).
+  - `page_set.item_font`: Default stamp caption font family (defaults to `"Helvetica"`).
+  - `page_set.item_font_size`: Default stamp caption font size in points (defaults to `8.0`).
+  - `page_set.width`: Global page width in millimeters (defaults to `215.9`).
+  - `page_set.height`: Global page height in millimeters (defaults to `279.4`).
   - `page_set.mount_border`: The default mount border size in millimeters.
-  - `page_set.v_spacing`: The vertical row spacing in millimeters.
-  - `page_set.h_spacing`: The horizontal item spacing in millimeters.
-  - `page_set.left_margin`, `page_set.right_margin`, `page_set.top_margin`, `page_set.bottom_margin`: Page margins in millimeters (defaults to `10.0` mm).
-  - `page_set.default_header`, `page_set.default_sub_header`, `page_set.default_footer`: Default header, sub-header, and footer text for all pages in the set.
-  - `page_set.template_filename`: The selected `.jinja` template filename.
+  - `page_set.mount_color`: Mount background color (`"black"` or `"transparent"`).
+  - `page_set.horizontal_spacing` (or `page_set.h_spacing`): Horizontal item spacing in millimeters.
+  - `page_set.vertical_spacing` (or `page_set.v_spacing`): Vertical row spacing in millimeters.
+  - `page_set.left_margin`, `page_set.right_margin`, `page_set.top_margin`, `page_set.bottom_margin`: Margins in millimeters.
+  - `page_set.template_filename`: The selected `.omnix` template filename.
+  - `page_set.pages`: A list of all page objects in the page set.
 
-- `pages`: A list of page objects. Each `page` contains:
-  - `page.name` (or `page.title`): The name of the page.
-  - `page.sequence`: The page sequence number (1-based index).
-  - `page.page_width` (or `page.width`): Page-specific width in millimeters (falls back to `page_set.page_width` if not overridden).
-  - `page.page_height` (or `page.height`): Page-specific height in millimeters (falls back to `page_set.page_height` if not overridden).
-  - `page.row_spacing` (or `page.v_spacing`): Vertical row spacing override in millimeters (falls back to `page_set.v_spacing` if not set).
-  - `page.col_spacing` (or `page.h_spacing`): Horizontal column spacing override in millimeters (falls back to `page_set.h_spacing` if not set).
-  - `page.font_family`: Default font family for elements on this page (defaults to `"HN"`).
-  - `page.font_size`: Default font size for elements on this page (defaults to `10.0`).
-  - `page.template_filename`: Page-specific `.jinja` template override (falls back to `page_set.template_filename` if not specified).
-  - `page.elements`: A list of visual elements placed on the page.
+- `pages` (or `page_set.pages`): The list of pages. Each `page` (often iterated as `p`) provides:
+  - `p.id`: Unique page identifier.
+  - `p.name`: The name of the page.
+  - `p.sequence` (or `p.number`): The page sequence number (1-based index).
+  - `p.header`: Page-specific running header override (Level 0, above border; blank string `""` suppresses).
+  - `p.title`: Page-specific title override (Level 1, inside border; blank string `""` suppresses).
+  - `p.subtitle`: Page-specific subtitle override (Level 2, inside border; blank string `""` suppresses).
+  - `p.section_title`: Page-specific section/issue title (Level 3, inside border, e.g. `"Definitives 1939"`).
+  - `p.width`: Page-specific width override in millimeters (falls back to `page_set.width`).
+  - `p.height`: Page-specific height override in millimeters (falls back to `page_set.height`).
+  - `p.horizontal_spacing`: Horizontal spacing override in millimeters.
+  - `p.vertical_spacing`: Vertical spacing override in millimeters.
+  - `p.page_font`: Page-specific font family override.
+  - `p.item_font`: Page-specific item caption font override.
+  - `p.template_filename`: Page-specific `.omnix` template override.
+  - `p.elements`: A list of visual elements placed on the page.
 
-- `custom_fonts`: A list of registered AlbumEasy custom fonts. Each font provides:
-  - `font.alias`: The 2-letter uppercase font code used in AlbumEasy font directives (e.g. `MY`, `G1`).
-  - `font.name` / `font.font_name`: The font family name or font file path.
+- `custom_fonts`: A list of registered custom TrueType/OpenType fonts. Each font provides:
+  - `f.alias`: Font alias identifier (used in `define_font`).
+  - `f.family`: The font family name.
 
-- `element`: An object inside `page.elements` representing a collectible stamp, text block, horizontal spacer, vertical spacer, or line break:
-  - `element.type`: The element type (`ITEM`, `TEXT`, `SPACER`, `VSPACER`, or `LINE_BREAK`).
-  - `element.title`: The title of the collectible (for `ITEM`).
-  - `element.width`: The width in millimeters (for `ITEM` mounts or horizontal `SPACER`).
-  - `element.height` (or `element.v_space`): The height in millimeters (for `ITEM` mounts or vertical `VSPACER`).
-  - `element.text_content`: The text content (for `TEXT`, automatically escaped for AlbumEasy).
-  - `element.text_alignment`: The alignment (`LEFT`, `CENTER`, `RIGHT`, or for `LINE_BREAK`: `FS` for full spacing, `ES` for equal spacing, `LS` for left spacing).
-  - `element.font_family`: Font family (for `TEXT` or row captions on `LINE_BREAK`, defaults to page/page-set default).
-  - `element.font_size`: Font size (for `TEXT` or row captions on `LINE_BREAK`, defaults to page/page-set default).
-  - `element.item`: The full `ReferenceItemModel` object, allowing access to custom dynamic properties via `{{ element.item.details["FieldName"] }}`.
-  - Convenience item properties (accessible directly on `element` in both `snake_case` and `camelCase`):
-    - `element.catalog_code` / `element.catalogCode`: The item's primary catalog reference code.
-    - `element.issue_year` / `element.issueYear`: The numerical issue year.
-    - `element.issue_date` / `element.issueDate`: The full issue date string.
-    - `element.face_value` / `element.faceValue`: The formatted face value.
-    - `element.raw_face_value` / `element.rawFaceValue`: The unformatted raw face value.
-    - `element.display_face_value` / `element.displayFaceValue`: The display denomination.
-    - `element.country` / `element.country_name` / `element.countryName`: The country name.
-    - `element.country_short_name` / `element.countryShortName`: Short ISO / country code.
-    - `element.category_name` / `element.categoryName`: The category name.
-    - `element.category_code` / `element.categoryCode`: The category code.
-    - `element.default_catalog_name` / `element.defaultCatalogName`: Primary catalog identifier name.
-    - `element.default_catalog_full_name` / `element.defaultCatalogFullName`: Full catalog name.
-    - `element.source_code` / `element.sourceCode`: The source importer identifier.
-    - `element.source_full_name` / `element.sourceFullName`: Full source publisher name.
-    - `element.denomination_name` / `element.denominationName`: Denomination name.
-    - `element.show_border` / `element.showBorder`: Image/stamp border flag.
-    - `element.image_path` / `element.imagePath`: Path to resolved image asset.
-    - `element.image_caption` / `element.imageCaption`: Optional image caption.
+- `element`: An object inside `page.elements` (often iterated as `el`) representing a collectible stamp, row, text block, paragraph, spacer, vertical spacer, rule, or image:
+  - `el.type`: Element type (`"item"`, `"row"`, `"text"`, `"paragraph"`, `"spacer"`, `"vspace"`, `"rule"`, `"image"`).
+  - `el.title`: The title of the collectible (for `"item"`).
+  - `el.width`: Mount width in millimeters.
+  - `el.height`: Mount height in millimeters.
+  - `el.face_value`: Formatted denomination string (e.g. `2/6d`, `10s`, `£1`).
+  - `el.raw_face_value`: Unformatted raw face value.
+  - `el.colors`: Color description string.
+  - `el.catalog_code`: Primary catalog reference code (e.g. `SG 462`).
+  - `el.issue_year`: Numerical issue year.
+  - `el.issue_date`: Full issue date string.
+  - `el.country`: Country name.
+  - `el.category_name`: Category name.
+  - `el.text_content`: Text content (for `"text"` or `"paragraph"`).
+  - `el.text_alignment`: Alignment (`"left"`, `"center"`, `"right"`, `"justified"`, or for rows: `"fixed"`, `"spread"`, `"left"`).
+  - `el.font_family`: Font family override.
+  - `el.font_size`: Font size override in points.
+  - `el.image_path`: Path to resolved image asset.
+  - `el.image_caption`: Optional image caption.
+  - `el.item`: The full `ReferenceItemModel` object, allowing custom field access via `el.item.details["FieldName"]`.
+
+### 4-Tier Text Hierarchy
+Omnix organizes album text into a structured four-tier hierarchy designed to eliminate repetitive page-by-page text placement:
+
+| Level | Directive | Placement | Typical Usage | Default Styling | Page Override |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| **0** | `default_header` / `header` | Above page border | Running band / version (e.g., `"v1 2026-10-14"`) | 10pt Times | `p.header` or `header "..."` |
+| **1** | `default_title` / `title` | Inside border (top) | Album / nation title (e.g., `"Great Britain"`) | 20pt Bold Times | `p.title` or `title "..."` |
+| **2** | `default_subtitle` / `subtitle` | Inside border (below title) | Reign / era subtitle (e.g., `"King George VI 1936-52"`) | 14pt Normal Times | `p.subtitle` or `subtitle "..."` |
+| **3** | `default_section_title` / `section_title` | Inside border (below subtitle) | Page issue / section (e.g., `"Definitives 1939"`) | 12pt Normal Times | `p.section_title` or `section_title "..."` |
+
+**Inheritance & Overrides Rules:**
+- **Album-Level Defaults**: Defined once at the page set level (via UI dialogs or `default_header`, `default_title`, `default_subtitle`, `default_section_title` directives).
+- **Per-Page Customization**: An individual page can override any tier with custom text (e.g. via `page ...p` or explicit `title "..."`), or suppress any tier by supplying an empty string (`""`).
+- **Clean Expression Functions**: Use `not_empty(x)` or `empty(x)` in DSL conditionals to evaluate fields safely (`null`, `""`, and whitespace-only strings evaluate to empty).
 
 ### Page Dimensions, Presets & Resolution Precedence
 
@@ -741,9 +765,19 @@ for f in custom_fonts
     define_font f.alias, f.family
 end
 
-if page_set.header != ""
+if not_empty(page_set.header)
     default_header page_set.header, font=page_set.header_font, align="center", offset=8
 end
+
+if not_empty(page_set.title)
+    default_title page_set.title, font=page_set.title_font, align="center", offset=5
+end
+
+if not_empty(page_set.subtitle)
+    default_subtitle page_set.subtitle, font=page_set.subtitle_font, align="center", offset=3
+end
+
+default_section_title font=page_set.section_title_font, align="center", offset=3
 
 for p in page_set.pages
     page ...p
@@ -847,7 +881,7 @@ Reports on the **Reports** dashboard are automatically organized into visual cat
 - **Want Lists**: Wishlists and acquisition targets.
 - **Financial & Accounting**: ROI summaries and capital gains tax schedules.
 - **Catalog Publishing & Web Showcases**: Self-contained web showcases, SSG directory bundles, and catalog completion gap checklists.
-- **Digital Exhibits**: Interactive web exhibits compiled directly from AlbumEasy digital Page Sets.
+- **Digital Exhibits**: Interactive web exhibits compiled directly from digital Page Sets.
 
 Within each group, reports are neatly listed alphabetically by title, accompanied by group item counts and visual dividers.
 
@@ -876,7 +910,7 @@ Omnix provides a comprehensive system for managing your physical collection, tra
 
 ### Digital Page Sets vs. Physical Storage
 
-- **Page Sets (Digital Layout Templates):** Page Sets are digital templates used to lay out catalog reference items on pages and compile printable PDFs using AlbumEasy. Digital page elements represent catalog items (`referenceItemId`), not physical inventory items. Designing pages does not create or alter physical locations.
+- **Page Sets (Digital Layout Templates):** Page Sets are digital templates used to lay out catalog reference items on pages and compile printable vector PDFs using Omnix's Direct PDF engine (with optional AlbumEasy export). Digital page elements represent catalog items (`referenceItemId`), not physical inventory items. Designing pages does not create or alter physical locations.
 - **Physical Hierarchical Locations:** Physical storage is managed independently in the **Manage Locations** screen. You can organize your storage into hierarchical trees (e.g., `Lighthouse Album 1 > Page 12 > Row 3` or `Storage Safe > Box A`).
   - When creating or editing locations, you can set a **Parent Location** (or "None (Top Level)").
   - Quick type presets are available: **Album**, **Page**, **Binder**, **Stockbook**, **Box**, **Shelf**, **Safe**.
@@ -953,7 +987,7 @@ In the main **Inventory Screen**, collectors can manage large volumes of allocat
 - **Inventory Extension Menu (`⋮`)**: When one or more inventory items are selected, open the header action menu to perform operations in bulk:
   - **Bulk Change Status...**: Move selected items between lifecycle states (`OWNED`, `WANTED`, `SOLD`, `TRADED`, `IN_TRANSIT`) simultaneously.
   - **Bulk Transfer Location...**: Reassign selected copies from one physical storage location to another (e.g., relocating an album box or transferring incoming items from `In Transit` into a designated `Vault` or `Safe`).
-  - **Bulk Add to Page Set...**: Mount all selected specimens' reference catalog items into a chosen AlbumEasy page set in one operation.
+  - **Bulk Add to Page Set...**: Mount all selected specimens' reference catalog items into a chosen page set in one operation.
   - **Bulk Delete...**: Remove selected inventory copy records from the database after a confirmation prompt.
 - **Category Inventory Schema Editor**: Click the Schema Editor icon in the Inventory screen header to jump directly into the category's **Inventory Schema** tab. Define custom attributes tracked on your physical specimens (such as *Grading Company*, *Certification Number*, *Centering*, or *Die Variety*), configure autocomplete options, and persist configurations via **"Save as Blueprint"**.
 
@@ -1156,7 +1190,7 @@ To eliminate redundant SQL joins and simplify query execution across screens, th
   - **`all_inventory_images_string`**: Pipe-delimited list of all copy image URIs for fast list-level rendering.
   - Aggregated `quantity`, primary `location`, and a formatted `locations_string` (`location_id::location_name::quantity` delimited by `|||`).
 - **`category_summary_view`**: Summarizes total reference items, inventory items, owned counts, and wanted counts grouped per category.
-- **`printable_page_element_view`**: Denormalizes digital page elements with catalog reference item details for visual preview and AlbumEasy PDF generation.
+- **`printable_page_element_view`**: Denormalizes digital page elements with catalog reference item details for visual preview and Direct PDF compilation.
 - **`report_definition_view`**: Joins report definitions with category schemas to resolve human-readable category names, system template flags, and execution modes (`SINGLE_FILE`, `DIRECTORY_BUNDLE`).
 - **`country_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per country.
 - **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
@@ -1274,7 +1308,8 @@ Omnix relies on the incredible work of the open-source community and third-party
 - **Koin Dependency Injection** (Insert-Koin)
 - **QuickJS Engine** (Fabrice Bellard) — Powering the Colnect importer
 - **Pebble Templates** (Mitchell Bösecke) — Powering the Reporting and Static Site Generator
-- **AlbumEasy** (Colin Bogle) — Powering the PDF Page compiler
+- **OpenPDF** — Powering native in-process vector PDF album page compilation
+- **AlbumEasy** (Colin Bogle) — External interchange format support
 - **Colnect** — Providing the massive, community-driven collectibles database that users can import.
 
 ---

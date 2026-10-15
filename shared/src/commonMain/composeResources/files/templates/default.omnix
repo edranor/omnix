@@ -10,13 +10,19 @@ for f in custom_fonts
     define_font f.alias, f.family
 end
 
-if page_set.header != ""
+if not_empty(page_set.header)
     default_header page_set.header, font=page_set.header_font, align="center", offset=8
 end
 
-if page_set.title != ""
-    default_header page_set.title, font=page_set.title_font, position="inside_border", align="center", offset=5
+if not_empty(page_set.title)
+    default_title page_set.title, font=page_set.title_font, align="center", top_offset=6, offset=5
 end
+
+if not_empty(page_set.subtitle)
+    default_subtitle page_set.subtitle, font=page_set.subtitle_font, align="center", offset=3
+end
+
+default_section_title font=page_set.section_title_font, align="center", offset=3
 
 for p in page_set.pages
     page ...p

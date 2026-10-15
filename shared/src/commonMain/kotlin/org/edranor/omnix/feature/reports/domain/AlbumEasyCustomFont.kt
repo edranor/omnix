@@ -58,19 +58,145 @@ data class AlbumEasyFontOption(
 object AlbumEasyBuiltInFonts {
     val BUILT_IN_FONTS =
         listOf(
-            AlbumEasyFontOption("HN", "Helvetica Normal (HN)"),
-            AlbumEasyFontOption("HB", "Helvetica Bold (HB)"),
-            AlbumEasyFontOption("HI", "Helvetica Italic (HI)"),
-            AlbumEasyFontOption("HBI", "Helvetica Bold Italic (HBI)"),
-            AlbumEasyFontOption("TN", "Times-Roman Normal (TN)"),
-            AlbumEasyFontOption("TB", "Times Bold (TB)"),
-            AlbumEasyFontOption("TI", "Times Italic (TI)"),
-            AlbumEasyFontOption("TBI", "Times Bold Italic (TBI)"),
-            AlbumEasyFontOption("CN", "Courier Normal (CN)"),
-            AlbumEasyFontOption("CB", "Courier Bold (CB)"),
-            AlbumEasyFontOption("CI", "Courier Italic (CI)"),
-            AlbumEasyFontOption("CBI", "Courier Bold Italic (CBI)"),
+            AlbumEasyFontOption("Times Regular", "Times Regular"),
+            AlbumEasyFontOption("Times Bold", "Times Bold"),
+            AlbumEasyFontOption("Times Italic", "Times Italic"),
+            AlbumEasyFontOption("Times Bold Italic", "Times Bold Italic"),
+            AlbumEasyFontOption("Helvetica Regular", "Helvetica Regular"),
+            AlbumEasyFontOption("Helvetica Bold", "Helvetica Bold"),
+            AlbumEasyFontOption("Helvetica Italic", "Helvetica Italic"),
+            AlbumEasyFontOption("Helvetica Bold Italic", "Helvetica Bold Italic"),
+            AlbumEasyFontOption("Courier Regular", "Courier Regular"),
+            AlbumEasyFontOption("Courier Bold", "Courier Bold"),
+            AlbumEasyFontOption("Courier Italic", "Courier Italic"),
+            AlbumEasyFontOption("Courier Bold Italic", "Courier Bold Italic"),
+            AlbumEasyFontOption("Caladea Regular", "Caladea Regular"),
+            AlbumEasyFontOption("Caladea Bold", "Caladea Bold"),
+            AlbumEasyFontOption("Caladea Italic", "Caladea Italic"),
+            AlbumEasyFontOption("Caladea Bold Italic", "Caladea Bold Italic"),
+            AlbumEasyFontOption("Carlito Regular", "Carlito Regular"),
+            AlbumEasyFontOption("Carlito Bold", "Carlito Bold"),
+            AlbumEasyFontOption("Carlito Italic", "Carlito Italic"),
+            AlbumEasyFontOption("Carlito Bold Italic", "Carlito Bold Italic"),
+            AlbumEasyFontOption("Pagella Regular", "Pagella Regular"),
+            AlbumEasyFontOption("Pagella Bold", "Pagella Bold"),
+            AlbumEasyFontOption("Pagella Italic", "Pagella Italic"),
+            AlbumEasyFontOption("Pagella Bold Italic", "Pagella Bold Italic"),
+            AlbumEasyFontOption("Bonum Regular", "Bonum Regular"),
+            AlbumEasyFontOption("Bonum Bold", "Bonum Bold"),
+            AlbumEasyFontOption("Bonum Italic", "Bonum Italic"),
+            AlbumEasyFontOption("Bonum Bold Italic", "Bonum Bold Italic"),
         )
+
+    val RESERVED_CODES =
+        setOf(
+            "TIMES",
+            "HELVETICA",
+            "COURIER",
+            "CALADEA",
+            "CARLITO",
+            "PAGELLA",
+            "BONUM",
+            "PALATINO",
+            "BOOKMAN",
+            "CAMBRIA",
+            "CALIBRI",
+            "TIMES REGULAR",
+            "TIMES BOLD",
+            "TIMES ITALIC",
+            "TIMES BOLD ITALIC",
+            "HELVETICA REGULAR",
+            "HELVETICA BOLD",
+            "HELVETICA ITALIC",
+            "HELVETICA BOLD ITALIC",
+            "COURIER REGULAR",
+            "COURIER BOLD",
+            "COURIER ITALIC",
+            "COURIER BOLD ITALIC",
+            "CALADEA REGULAR",
+            "CALADEA BOLD",
+            "CALADEA ITALIC",
+            "CALADEA BOLD ITALIC",
+            "CARLITO REGULAR",
+            "CARLITO BOLD",
+            "CARLITO ITALIC",
+            "CARLITO BOLD ITALIC",
+            "PAGELLA REGULAR",
+            "PAGELLA BOLD",
+            "PAGELLA ITALIC",
+            "PAGELLA BOLD ITALIC",
+            "BONUM REGULAR",
+            "BONUM BOLD",
+            "BONUM ITALIC",
+            "BONUM BOLD ITALIC",
+            "HN",
+            "HB",
+            "HI",
+            "HBI",
+            "TN",
+            "TB",
+            "TI",
+            "TBI",
+            "CN",
+            "CB",
+            "CI",
+            "CBI",
+        )
+
+    /**
+     * Checks if the given font code or family represents a reserved built-in AlbumEasy font code.
+     */
+    fun isReservedCodeOrFamily(code: String): Boolean = code.trim().uppercase() in RESERVED_CODES
+
+    /**
+     * Resolves a font identifier (clean name, style variant, legacy code, or custom font)
+     * to its corresponding [AlbumEasyFontOption].
+     */
+    fun findFontOption(
+        code: String?,
+        allOptions: List<AlbumEasyFontOption> = BUILT_IN_FONTS,
+    ): AlbumEasyFontOption? {
+        if (code.isNullOrBlank()) return null
+        val trimmed = code.trim()
+        allOptions.find { it.code.equals(trimmed, ignoreCase = true) }?.let { return it }
+        val aliasTarget =
+            when (trimmed.uppercase()) {
+                "TN", "TIMES", "TIMES NEW ROMAN" -> "Times Regular"
+                "TB" -> "Times Bold"
+                "TI" -> "Times Italic"
+                "TBI" -> "Times Bold Italic"
+                "HN", "HELVETICA", "ARIAL" -> "Helvetica Regular"
+                "HB" -> "Helvetica Bold"
+                "HI" -> "Helvetica Italic"
+                "HBI" -> "Helvetica Bold Italic"
+                "CN", "COURIER", "COURIER NEW" -> "Courier Regular"
+                "CB" -> "Courier Bold"
+                "CI" -> "Courier Italic"
+                "CBI" -> "Courier Bold Italic"
+                "CALADEA", "CAMBRIA" -> "Caladea Regular"
+                "CAMBRIA BOLD" -> "Caladea Bold"
+                "CAMBRIA ITALIC" -> "Caladea Italic"
+                "CAMBRIA BOLD ITALIC" -> "Caladea Bold Italic"
+                "CARLITO", "CALIBRI" -> "Carlito Regular"
+                "CALIBRI BOLD" -> "Carlito Bold"
+                "CALIBRI ITALIC" -> "Carlito Italic"
+                "CALIBRI BOLD ITALIC" -> "Carlito Bold Italic"
+                "PAGELLA", "PALATINO", "PALATINO LINOTYPE", "TEX GYRE PAGELLA", "TEXGYRE PAGELLA" -> "Pagella Regular"
+                "PALATINO BOLD", "TEX GYRE PAGELLA BOLD", "TEXGYRE PAGELLA BOLD" -> "Pagella Bold"
+                "PALATINO ITALIC", "TEX GYRE PAGELLA ITALIC", "TEXGYRE PAGELLA ITALIC" -> "Pagella Italic"
+                "PALATINO BOLD ITALIC", "TEX GYRE PAGELLA BOLD ITALIC", "TEXGYRE PAGELLA BOLD ITALIC" -> "Pagella Bold Italic"
+                "BONUM", "BOOKMAN", "BOOKMAN OLD STYLE", "TEX GYRE BONUM", "TEXGYRE BONUM" -> "Bonum Regular"
+                "BOOKMAN BOLD", "TEX GYRE BONUM BOLD", "TEXGYRE BONUM BOLD" -> "Bonum Bold"
+                "BOOKMAN ITALIC", "TEX GYRE BONUM ITALIC", "TEXGYRE BONUM ITALIC" -> "Bonum Italic"
+                "BOOKMAN BOLD ITALIC", "TEX GYRE BONUM BOLD ITALIC", "TEXGYRE BONUM BOLD ITALIC" -> "Bonum Bold Italic"
+                else -> null
+            }
+        if (aliasTarget != null) {
+            allOptions.find { it.code.equals(aliasTarget, ignoreCase = true) }?.let { return it }
+        }
+        allOptions.find { it.displayName.equals(trimmed, ignoreCase = true) }?.let { return it }
+        return null
+    }
 
     /**
      * Combines standard AlbumEasy built-in fonts with configured custom fonts.
@@ -82,7 +208,7 @@ object AlbumEasyBuiltInFonts {
         val customs =
             customFonts.map { font ->
                 AlbumEasyFontOption(
-                    code = font.alias,
+                    code = font.fontName,
                     displayName = "${font.fontName} (${font.alias})",
                     isCustom = true,
                 )

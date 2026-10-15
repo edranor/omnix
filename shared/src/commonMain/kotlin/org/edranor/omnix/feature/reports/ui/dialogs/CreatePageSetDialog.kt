@@ -108,6 +108,11 @@ fun CreatePageSetDialog(
         themeId: String?,
         titleFont: String?,
         titleFontSize: Double?,
+        subtitle: String?,
+        subtitleFont: String?,
+        subtitleFontSize: Double?,
+        sectionTitleFont: String?,
+        sectionTitleFontSize: Double?,
     ) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -121,13 +126,18 @@ fun CreatePageSetDialog(
     var themeDropdownExpanded by remember { mutableStateOf(false) }
     var newPageSetHeader by remember { mutableStateOf("") }
     var newPageSetTitle by remember { mutableStateOf("") }
-    var newPageSetTitleFont by remember { mutableStateOf("TB") }
+    var newPageSetTitleFont by remember { mutableStateOf("Times") }
     var newPageSetTitleFontSize by remember { mutableStateOf("20.0") }
-    var newPageSetHeaderFont by remember { mutableStateOf("TB") }
-    var newPageSetHeaderFontSize by remember { mutableStateOf("24.0") }
-    var newPageSetPageFont by remember { mutableStateOf("HN") }
+    var newPageSetSubtitle by remember { mutableStateOf("") }
+    var newPageSetSubtitleFont by remember { mutableStateOf("Times") }
+    var newPageSetSubtitleFontSize by remember { mutableStateOf("14.0") }
+    var newPageSetSectionTitleFont by remember { mutableStateOf("Times") }
+    var newPageSetSectionTitleFontSize by remember { mutableStateOf("12.0") }
+    var newPageSetHeaderFont by remember { mutableStateOf("Times") }
+    var newPageSetHeaderFontSize by remember { mutableStateOf("10.0") }
+    var newPageSetPageFont by remember { mutableStateOf("Helvetica") }
     var newPageSetPageFontSize by remember { mutableStateOf("10.0") }
-    var newPageSetItemFont by remember { mutableStateOf("HN") }
+    var newPageSetItemFont by remember { mutableStateOf("Helvetica") }
     var newPageSetItemFontSize by remember { mutableStateOf("8.0") }
     var selectedPreset by remember { mutableStateOf(PageSizePreset.US_LETTER) }
     var presetDropdownExpanded by remember { mutableStateOf(false) }
@@ -165,8 +175,11 @@ fun CreatePageSetDialog(
             val mBorder = newMountBorder.toDoubleOrNull() ?: 2.0
             val headerText = newPageSetHeader.ifBlank { null }
             val titleText = newPageSetTitle.ifBlank { null }
-            val headerFontSizeVal = newPageSetHeaderFontSize.toDoubleOrNull() ?: 24.0
+            val subtitleText = newPageSetSubtitle.ifBlank { null }
+            val headerFontSizeVal = newPageSetHeaderFontSize.toDoubleOrNull() ?: 10.0
             val titleFontSizeVal = newPageSetTitleFontSize.toDoubleOrNull() ?: 20.0
+            val subtitleFontSizeVal = newPageSetSubtitleFontSize.toDoubleOrNull() ?: 14.0
+            val sectionTitleFontSizeVal = newPageSetSectionTitleFontSize.toDoubleOrNull() ?: 12.0
             onCreate(
                 newPageSetName,
                 selectedTemplate,
@@ -189,6 +202,11 @@ fun CreatePageSetDialog(
                 if (scopeMode == PageSetScopeMode.THEMATIC) selectedThemeId else null,
                 newPageSetTitleFont,
                 titleFontSizeVal,
+                subtitleText,
+                newPageSetSubtitleFont,
+                subtitleFontSizeVal,
+                newPageSetSectionTitleFont,
+                sectionTitleFontSizeVal,
             )
         }
     }
@@ -440,17 +458,25 @@ fun CreatePageSetDialog(
                             label = "Header Text (Optional)",
                             value = newPageSetHeader,
                             onValueChange = { newPageSetHeader = it },
-                            placeholder = "e.g. Great Britain King George VI",
+                            placeholder = "e.g. v1 2026-10-14",
                             modifier = Modifier.weight(1f),
                         )
                         DesktopFormField(
                             label = "Page Title (Optional)",
                             value = newPageSetTitle,
                             onValueChange = { newPageSetTitle = it },
-                            placeholder = "Default title text displayed inside border",
+                            placeholder = "e.g. Great Britain",
                             modifier = Modifier.weight(1f),
                         )
                     }
+
+                    DesktopFormField(
+                        label = "Page Subtitle (Optional)",
+                        value = newPageSetSubtitle,
+                        onValueChange = { newPageSetSubtitle = it },
+                        placeholder = "e.g. King George VI 1936-52",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
                     DesktopDropdownField(
                         label = "Page Size Preset",
@@ -524,7 +550,7 @@ fun CreatePageSetDialog(
                                 label = "Header Font Size",
                                 value = newPageSetHeaderFontSize,
                                 onValueChange = { newPageSetHeaderFontSize = it },
-                                placeholder = "24.0",
+                                placeholder = "10.0",
                                 suffix = "pt",
                                 modifier = Modifier.width(140.dp),
                             )
@@ -547,6 +573,50 @@ fun CreatePageSetDialog(
                                 value = newPageSetTitleFontSize,
                                 onValueChange = { newPageSetTitleFontSize = it },
                                 placeholder = "20.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = newPageSetSubtitleFont,
+                                onFontFamilyChange = { newPageSetSubtitleFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Subtitle Font",
+                            )
+                            DesktopFormField(
+                                label = "Subtitle Font Size",
+                                value = newPageSetSubtitleFontSize,
+                                onValueChange = { newPageSetSubtitleFontSize = it },
+                                placeholder = "14.0",
+                                suffix = "pt",
+                                modifier = Modifier.width(140.dp),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FontFamilyDropdown(
+                                fontFamily = newPageSetSectionTitleFont,
+                                onFontFamilyChange = { newPageSetSectionTitleFont = it },
+                                customFonts = customFonts,
+                                modifier = Modifier.weight(1f),
+                                labelText = "Section Title Font",
+                            )
+                            DesktopFormField(
+                                label = "Section Title Font Size",
+                                value = newPageSetSectionTitleFontSize,
+                                onValueChange = { newPageSetSectionTitleFontSize = it },
+                                placeholder = "12.0",
                                 suffix = "pt",
                                 modifier = Modifier.width(140.dp),
                             )
@@ -732,6 +802,54 @@ fun CreatePageSetDialog(
 }
 
 /**
+ * Backward-compatible overload of [CreatePageSetDialog] without subtitle and section title parameters.
+ */
+@Composable
+fun CreatePageSetDialog(
+    templates: List<String>,
+    customFonts: List<AlbumEasyCustomFont> = emptyList(),
+    countries: List<CountryModel> = emptyList(),
+    catalogSections: List<CatalogSectionModel> = emptyList(),
+    themes: List<ThemeModel> = emptyList(),
+    initialScopeMode: PageSetScopeMode = PageSetScopeMode.GEOGRAPHIC,
+    onCreate: (
+        name: String,
+        templateFilename: String?,
+        title: String?,
+        pageWidth: Double,
+        pageHeight: Double,
+        topMargin: Double,
+        bottomMargin: Double,
+        leftMargin: Double,
+        rightMargin: Double,
+        horizontalSpacing: Double,
+        verticalSpacing: Double,
+        mountBorderSize: Double,
+        header: String?,
+        headerFont: String?,
+        headerFontSize: Double?,
+        mountColor: String?,
+        countryId: String?,
+        sectionId: String?,
+        themeId: String?,
+        titleFont: String?,
+        titleFontSize: Double?,
+    ) -> Unit,
+    onDismiss: () -> Unit,
+) = CreatePageSetDialog(
+    templates = templates,
+    customFonts = customFonts,
+    countries = countries,
+    catalogSections = catalogSections,
+    themes = themes,
+    initialScopeMode = initialScopeMode,
+    onCreate = { n, t, tit, w, h, tm, bm, lm, rm, hs, vs, mb, hdr, hf, hfs, mc, cId, sId, thId, tf, tfs, _, _, _, _, _ ->
+        onCreate(n, t, tit, w, h, tm, bm, lm, rm, hs, vs, mb, hdr, hf, hfs, mc, cId, sId, thId, tf, tfs)
+    },
+    onDismiss = onDismiss,
+)
+
+/**
  * Backward-compatible overload of [CreatePageSetDialog] without country/section scoping parameters.
  */
 @Composable
@@ -763,7 +881,7 @@ fun CreatePageSetDialog(
     countries = emptyList(),
     catalogSections = emptyList(),
     themes = emptyList(),
-    onCreate = { n, t, tit, w, h, tm, bm, lm, rm, hs, vs, mb, hdr, hf, hfs, mc, _, _, _, _, _ ->
+    onCreate = { n, t, tit, w, h, tm, bm, lm, rm, hs, vs, mb, hdr, hf, hfs, mc, _, _, _, _, _, _, _, _, _, _ ->
         onCreate(n, t, tit, w, h, tm, bm, lm, rm, hs, vs, mb, hdr, hf, hfs, mc)
     },
     onDismiss = onDismiss,

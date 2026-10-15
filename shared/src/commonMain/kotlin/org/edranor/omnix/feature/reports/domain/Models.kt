@@ -34,6 +34,11 @@ import kotlinx.serialization.Serializable
  * @property title Optional default page title text displayed inside the page border.
  * @property titleFont Optional default font family code for page titles inside border (defaults to "TB").
  * @property titleFontSize Optional default font size in points for page titles inside border (defaults to 20.0).
+ * @property subtitle Optional default page subtitle text displayed under page title.
+ * @property subtitleFont Optional default font family code for page subtitles (defaults to "Times").
+ * @property subtitleFontSize Optional default font size in points for page subtitles (defaults to 14.0).
+ * @property sectionTitleFont Optional default font family code for section titles (defaults to "Times").
+ * @property sectionTitleFontSize Optional default font size in points for section titles (defaults to 12.0).
  */
 data class PageSetModel(
     val id: String,
@@ -55,16 +60,21 @@ data class PageSetModel(
     val defaultSubHeader: String? = null,
     val defaultFooter: String? = null,
     val header: String? = null,
-    val headerFont: String? = "TB",
-    val headerFontSize: Double? = 24.0,
-    val pageFont: String? = "HN",
+    val headerFont: String? = "Times",
+    val headerFontSize: Double? = 10.0,
+    val pageFont: String? = "Helvetica",
     val pageFontSize: Double? = 10.0,
-    val itemFont: String? = "HN",
+    val itemFont: String? = "Helvetica",
     val itemFontSize: Double? = 8.0,
     val mountColor: String? = "Black",
     val title: String? = null,
-    val titleFont: String? = "TB",
+    val titleFont: String? = "Times",
     val titleFontSize: Double? = 20.0,
+    val subtitle: String? = null,
+    val subtitleFont: String? = "Times",
+    val subtitleFontSize: Double? = 14.0,
+    val sectionTitleFont: String? = "Times",
+    val sectionTitleFontSize: Double? = 12.0,
 ) {
     /**
      * Effective scope mode based on whether a thematic scope is assigned.
@@ -192,6 +202,9 @@ data class PageSizePreset(
  * @property title Optional page title text override for this page inside the border.
  * @property titleFontFamily Optional title font family override for this page.
  * @property titleFontSize Optional title font size override for this page.
+ * @property header Optional header text override for this page above the border.
+ * @property subtitle Optional subtitle text override for this page.
+ * @property sectionTitle Optional section title text override for this page.
  */
 data class PageModel(
     val id: String,
@@ -213,6 +226,9 @@ data class PageModel(
     val title: String? = null,
     val titleFontFamily: String? = null,
     val titleFontSize: Double? = null,
+    val header: String? = null,
+    val subtitle: String? = null,
+    val sectionTitle: String? = null,
 ) {
     val titleFont: String?
         get() = titleFontFamily
@@ -399,4 +415,22 @@ data class PageElementModel(
         imageCaption = imageCaption,
         showBorder = showBorder,
     )
+
+    /**
+     * Whether this element is a paragraph with a side-by-side attached image.
+     */
+    val hasInlineImage: Boolean
+        get() = elementType == PageElementType.PARAGRAPH && !imagePath.isNullOrBlank()
+
+    /**
+     * Whether the inline image should be displayed on the right of the paragraph text.
+     */
+    val isImageOnRight: Boolean
+        get() = (hPosition ?: 0.0) >= 0.5
+
+    /**
+     * Whether the inline image should be displayed on the left of the paragraph text.
+     */
+    val isImageOnLeft: Boolean
+        get() = !isImageOnRight
 }
