@@ -30,6 +30,7 @@ import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.reports.data.PageSetRepository
@@ -1148,5 +1149,106 @@ class PageEditorViewModelTest {
             viewModel.processIntent(PageEditorViewModel.Action.SetPreviewZoom(null))
             advanceUntilIdle()
             assertNull(viewModel.state.value.previewZoomScale)
+        }
+
+    @Test
+    fun testUpdatePageWithSetIdAutoPopulatesElementsWhenEmpty() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_pop", "stamps", "Stamps", "[]", "[]", null)
+            referenceItemsRepository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_1",
+                    title = "1d Black",
+                    issueYear = 1840,
+                ),
+            )
+            referenceItemsRepository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_2",
+                    title = "2d Blue",
+                    issueYear = 1840,
+                ),
+            )
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_line_engraved",
+                category_id = "cat_pop",
+                country_id = null,
+                name = "Line Engraved Issues",
+                code = null,
+                set_type = "SERIES",
+                description = null,
+                start_year = 1840L,
+                end_year = 1840L,
+                expected_items_count = 2L,
+                is_auto_discovered = 0L,
+                is_imported = 0L,
+                parent_set_id = null,
+            )
+            database.collectiblesQueries.insertCollectibleSetItem("set_line_engraved", "stamp_1", 1L)
+            database.collectiblesQueries.insertCollectibleSetItem("set_line_engraved", "stamp_2", 2L)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+            assertEquals(0, viewModel.state.value.elements.size)
+
+            val updatedPage =
+                PageModel(
+                    id = "page1",
+                    pageSetId = "album1",
+                    sequence = 1L,
+                    name = "Line Engraved Page",
+                    setId = "set_line_engraved",
+                )
+            viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(updatedPage))
+            advanceUntilIdle()
+
+            val savedElements = pageSetRepository.getElementsForPage("page1")
+            assertEquals(2, savedElements.filter { it.elementType == PageElementType.ITEM }.size)
+            assertEquals(
+                listOf("stamp_1", "stamp_2"),
+                savedElements.filter { it.elementType == PageElementType.ITEM }.map { it.referenceItemId },
+            )
+            assertEquals(savedElements.size, viewModel.state.value.elements.size)
+            assertTrue(viewModel.state.value.renderedMarkup.isNotBlank())
+        }
+
+    @Test
+    fun testPopulateFromSetExplicitAction() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_pop_explicit", "stamps", "Stamps", "[]", "[]", null)
+            referenceItemsRepository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_pop_1",
+                    title = "Penny Black",
+                    issueYear = 1840,
+                ),
+            )
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_explicit_pop",
+                category_id = "cat_pop_explicit",
+                country_id = null,
+                name = "Explicit Pop Set",
+                code = null,
+                set_type = "SERIES",
+                description = null,
+                start_year = 1840L,
+                end_year = 1840L,
+                expected_items_count = 1L,
+                is_auto_discovered = 0L,
+                is_imported = 0L,
+                parent_set_id = null,
+            )
+            database.collectiblesQueries.insertCollectibleSetItem("set_explicit_pop", "stamp_pop_1", 1L)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            viewModel.processIntent(PageEditorViewModel.Action.PopulateFromSet("page1", "set_explicit_pop"))
+            advanceUntilIdle()
+
+            val elements = pageSetRepository.getElementsForPage("page1")
+            assertEquals(1, elements.filter { it.elementType == PageElementType.ITEM }.size)
+            assertEquals("stamp_pop_1", elements.first { it.elementType == PageElementType.ITEM }.referenceItemId)
+            assertEquals("Populated 1 stamps from set", viewModel.state.value.message)
         }
 }

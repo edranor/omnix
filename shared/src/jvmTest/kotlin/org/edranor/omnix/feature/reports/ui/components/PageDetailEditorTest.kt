@@ -21,6 +21,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -175,20 +177,23 @@ class PageDetailEditorTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Initial Header").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Initial Header").performTextReplacement("New Header")
+        composeTestRule.onNodeWithText("Content").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Initial Title").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Initial Title").performTextReplacement("New Title")
+        composeTestRule.onNode(hasText("Initial Header") and hasSetTextAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Initial Header") and hasSetTextAction()).performTextReplacement("New Header")
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Initial Subtitle").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Initial Subtitle").performTextReplacement("New Subtitle")
+        composeTestRule.onNode(hasText("Initial Title") and hasSetTextAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Initial Title") and hasSetTextAction()).performTextReplacement("New Title")
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Initial Section").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Initial Section").performTextReplacement("New Section")
+        composeTestRule.onNode(hasText("Initial Subtitle") and hasSetTextAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Initial Subtitle") and hasSetTextAction()).performTextReplacement("New Subtitle")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(hasText("Initial Section") and hasSetTextAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Initial Section") and hasSetTextAction()).performTextReplacement("New Section")
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Save Changes").performClick()
@@ -199,5 +204,46 @@ class PageDetailEditorTest {
         assertEquals("New Title", savedPage.title)
         assertEquals("New Subtitle", savedPage.subtitle)
         assertEquals("New Section", savedPage.sectionTitle)
+    }
+
+    @Test
+    fun testPageDetailEditor_tabNavigation_andPreviewToggle() {
+        composeTestRule.setContent {
+            PageDetailEditor(
+                page = samplePage,
+                parentPageSet = samplePageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                onSave = {},
+                onAddPage = {},
+                onOpenPageDesigner = {},
+                onDelete = {},
+            )
+        }
+
+        // Initially on General & Layout tab
+        composeTestRule.onNodeWithText("General & Layout").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Content").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Typography & Spacing").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page Information & Source").assertIsDisplayed()
+
+        // Switch to Content tab
+        composeTestRule.onNodeWithText("Content").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Page Headings & Titles").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Footers & Footnotes").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Section Content").assertIsDisplayed()
+
+        // Switch to Typography & Spacing tab
+        composeTestRule.onNodeWithText("Typography & Spacing").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Page Typography").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Spacing Overrides").assertIsDisplayed()
+
+        // Toggle Preview button
+        composeTestRule.onNodeWithText("Hide Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Hide Preview").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Show Preview").assertIsDisplayed()
     }
 }

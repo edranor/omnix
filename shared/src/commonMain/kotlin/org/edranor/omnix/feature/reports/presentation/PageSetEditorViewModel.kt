@@ -23,18 +23,24 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.DirectPdfGenerator
 import org.edranor.omnix.feature.reports.domain.GeneratePagePdfUseCase
+import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageImageResolver
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
 import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
 import org.edranor.omnix.feature.reports.domain.PageSetExporter
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -52,6 +58,8 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param imageRepository Optional repository for loading image blobs from database.
  * @param externalToolsLauncher Platform launcher for external editors and templates.
  * @param pageSetExporter Optional exporter for generating portable page set layouts and bundles.
+ * @param collectibleSetRepository Optional repository for loading collectible set items.
+ * @param autoLayoutEngine Optional layout engine calculating stamp auto-flow and line breaks.
  * @param pagePdfGenerationUseCase Use case coordinating PDF generation and viewing.
  */
 class PageSetEditorViewModel(
@@ -62,6 +70,8 @@ class PageSetEditorViewModel(
     private val imageRepository: ImageRepository? = null,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val pageSetExporter: PageSetExporter? = null,
+    private val collectibleSetRepository: CollectibleSetRepository? = null,
+    private val autoLayoutEngine: PageSetAutoLayoutEngine? = null,
     private val pagePdfGenerationUseCase: GeneratePagePdfUseCase =
         GeneratePagePdfUseCase(
             pageSetRepository = pageSetRepository,
@@ -93,6 +103,9 @@ class PageSetEditorViewModel(
 
         /** Updates the properties of a page. */
         data class UpdatePage(val page: PageModel) : Intent
+
+        /** Populates elements on the page from the specified collectible set. */
+        data class PopulatePageFromSet(val pageId: String, val setId: String) : Intent
 
         /** Deletes a page by its identifier. */
         data class DeletePage(val pageId: String) : Intent
@@ -180,6 +193,7 @@ class PageSetEditorViewModel(
             is Intent.UpdateAlbum -> updatePageSet(intent.updatedAlbum)
             is Intent.AddPage -> addPage(intent.pageSetId)
             is Intent.UpdatePage -> updatePage(intent.page)
+            is Intent.PopulatePageFromSet -> populatePageFromSet(intent.pageId, intent.setId)
             is Intent.DeletePage -> deletePage(intent.pageId)
             is Intent.GeneratePdf -> generatePdf(openInGui = false)
             is Intent.ExportAlbumEasyTxt -> generatePdf(openInGui = true)
@@ -285,9 +299,60 @@ class PageSetEditorViewModel(
         }
     }
 
+    private suspend fun populatePageFromSetInternal(
+        pageId: String,
+        setId: String,
+    ): Int {
+        val ps = _pageSet.value
+        val items = collectibleSetRepository?.getSetItems(setId)?.firstOrNull() ?: emptyList()
+        if (items.isEmpty()) return 0
+        val rawElements =
+            items.mapIndexed { idx, item ->
+                PageElementModel(
+                    id = "el_" + generateUuidString(),
+                    pageId = pageId,
+                    sequence = idx + 1L,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = item.referenceItemId,
+                )
+            }
+        val laidOut =
+            if (autoLayoutEngine != null && ps != null) {
+                autoLayoutEngine.applyAutoLayout(ps, rawElements)
+            } else {
+                rawElements
+            }
+        pageSetRepository.savePageElements(pageId, laidOut)
+        return items.size
+    }
+
+    private fun populatePageFromSet(
+        pageId: String,
+        setId: String,
+    ) {
+        viewModelScope.launch {
+            val count = populatePageFromSetInternal(pageId, setId)
+            if (count > 0) {
+                reduce(Action.SetMessage("Populated $count stamps from set"))
+            } else {
+                reduce(Action.SetMessage("Source set contains no items."))
+            }
+        }
+    }
+
     private fun updatePage(page: PageModel) {
         viewModelScope.launch {
             pageSetRepository.updatePage(page)
+            val setId = page.setId
+            if (!setId.isNullOrBlank()) {
+                val existing = pageSetRepository.getElementsForPage(page.id)
+                if (existing.isEmpty()) {
+                    val count = populatePageFromSetInternal(page.id, setId)
+                    if (count > 0) {
+                        reduce(Action.SetMessage("Page attributes updated and populated $count stamps from set"))
+                    }
+                }
+            }
             _pageSet.value?.id?.let { pageSetId ->
                 reduce(Action.PagesUpdated(pageSetRepository.getPagesForPageSet(pageSetId)))
             }
@@ -307,10 +372,17 @@ class PageSetEditorViewModel(
         reduce(Action.SetMessage(null))
     }
 
+    @Suppress("LongMethod")
     private fun generatePdf(openInGui: Boolean = false) {
         viewModelScope.launch {
             val currentPageSet = _pageSet.value ?: return@launch
             val currentPages = _pages.value
+
+            for (p in currentPages) {
+                if (!p.setId.isNullOrBlank() && pageSetRepository.getElementsForPage(p.id).isEmpty()) {
+                    populatePageFromSetInternal(p.id, p.setId)
+                }
+            }
 
             var templatesLoc = settingsRepository.templatesLocation.first()
             if (templatesLoc.isBlank()) {
@@ -418,6 +490,10 @@ class PageSetEditorViewModel(
     ) {
         val currentPageSet = _pageSet.value ?: return
         viewModelScope.launch {
+            val page = pageSetRepository.getPagesForPageSet(currentPageSet.id).find { it.id == pageId }
+            if (page != null && !page.setId.isNullOrBlank() && pageSetRepository.getElementsForPage(page.id).isEmpty()) {
+                populatePageFromSetInternal(page.id, page.setId)
+            }
             val result = pagePdfGenerationUseCase.generatePagePdf(currentPageSet, pageId, openInGui)
             reduce(Action.SetMessage(result.message))
         }
@@ -453,6 +529,39 @@ class PageSetEditorViewModel(
             null
         }
     }
+
+    /**
+     * Loads the elements associated with a specific page for live visual preview.
+     */
+    suspend fun getElementsForPage(pageId: String): List<PageElementModel> =
+        try {
+            pageSetRepository.getElementsForPage(pageId)
+        } catch (e: Exception) {
+            OmnixLogger.e("PageSetEditorViewModel", "Error fetching elements for page $pageId: ${e.message}", e)
+            emptyList()
+        }
+
+    /**
+     * Loads the text content of a template file for live layout preview.
+     */
+    suspend fun getTemplateContent(filename: String?): String? =
+        try {
+            val templateFile =
+                if (filename.isNullOrBlank()) {
+                    BuiltInTemplates.DEFAULT_TEMPLATE_NAME
+                } else {
+                    filename
+                }
+            var templatesLoc = settingsRepository.templatesLocation.first()
+            if (templatesLoc.isBlank()) {
+                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+            }
+            externalToolsLauncher.readTextFile(templatesLoc, templateFile)
+                ?: BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+        } catch (e: Exception) {
+            OmnixLogger.e("PageSetEditorViewModel", "Error reading template $filename: ${e.message}", e)
+            BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+        }
 }
 
 typealias AlbumEditorViewModel = PageSetEditorViewModel

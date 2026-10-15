@@ -908,6 +908,7 @@ fun PageSetListScreen(
                                     }
                                 },
                                 onDelete = { pageSetToDelete = set.id },
+                                loadTemplateContent = { filename -> editorViewModel.getTemplateContent(filename) },
                             )
                         } else {
                             EmptyStudioPrompt()
@@ -942,6 +943,11 @@ fun PageSetListScreen(
                                 onExportAlbumEasyTxt = {
                                     editorViewModel.processIntent(PageSetEditorViewModel.Intent.ExportPageAlbumEasyTxt(page.id))
                                 },
+                                onPopulateFromSet = { pageId, setId ->
+                                    editorViewModel.processIntent(PageSetEditorViewModel.Intent.PopulatePageFromSet(pageId, setId))
+                                },
+                                loadElements = { pageId -> editorViewModel.getElementsForPage(pageId) },
+                                loadTemplateContent = { filename -> editorViewModel.getTemplateContent(filename) },
                             )
                         } else {
                             EmptyStudioPrompt()

@@ -19,12 +19,16 @@ package org.edranor.omnix.feature.reports.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +45,8 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Topic
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,11 +72,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.ThemeModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyBuiltInFonts
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
+import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
+import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSetScopeMode
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
@@ -98,6 +108,7 @@ internal fun PageSetDetailEditor(
     onExport: () -> Unit = {},
     onDelete: () -> Unit = {},
     onCancelCreate: () -> Unit = {},
+    loadTemplateContent: (suspend (String?) -> String?)? = null,
     modifier: Modifier = Modifier,
 ) {
     var name by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.name) }
@@ -173,6 +184,69 @@ internal fun PageSetDetailEditor(
     var pageFontDropdownExpanded by remember { mutableStateOf(false) }
     var itemFontDropdownExpanded by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableStateOf(0) }
+    var showPreview by remember { mutableStateOf(false) }
+    var templateContent by remember(templateFilename) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(templateFilename) {
+        if (loadTemplateContent != null) {
+            templateContent = loadTemplateContent(templateFilename)
+        }
+    }
+
+    val samplePreviewPage =
+        remember(
+            pageSet.id,
+            title,
+            subtitle,
+            header,
+            footnote,
+            pageFooter,
+        ) {
+            PageModel(
+                id = "preview_sample",
+                pageSetId = pageSet.id,
+                name = name.ifBlank { "Sample Page" },
+                header = header.ifBlank { null },
+                title = title.ifBlank { null },
+                subtitle = subtitle.ifBlank { null },
+                sectionTitle = "Sample Section",
+                sectionIntro = "Narrative intro describing the stamps and issue background...",
+                sectionSummary = "Technical summary detailing printings and watermark variations.",
+                footnote = footnote.ifBlank { null },
+                pageFooter = pageFooter.ifBlank { null },
+                sequence = 1,
+            )
+        }
+
+    val sampleElements =
+        remember {
+            listOf(
+                PageElementModel(
+                    id = "sample_elem_1",
+                    pageId = "preview_sample",
+                    sequence = 1L,
+                    elementType = PageElementType.ITEM,
+                    width = 36.0,
+                    height = 48.0,
+                ),
+                PageElementModel(
+                    id = "sample_elem_2",
+                    pageId = "preview_sample",
+                    sequence = 2L,
+                    elementType = PageElementType.ITEM,
+                    width = 36.0,
+                    height = 48.0,
+                ),
+                PageElementModel(
+                    id = "sample_elem_3",
+                    pageId = "preview_sample",
+                    sequence = 3L,
+                    elementType = PageElementType.ITEM,
+                    width = 36.0,
+                    height = 48.0,
+                ),
+            )
+        }
 
     val nameFocusRequester = remember { FocusRequester() }
     LaunchedEffect(pageSet.id, isCreating) {
@@ -256,963 +330,1048 @@ internal fun PageSetDetailEditor(
             modifier
                 .fillMaxSize(),
     ) {
-        Column(
+        // Detail Header & Action Toolbar
+        Row(
             modifier =
                 Modifier
-                    .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(Dimens.paddingLarge),
-            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                    .padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingMedium),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Detail Header & Action Toolbar
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = headerTitle,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text =
+                        if (isCreating) {
+                            "Create a new Page Set & configure album properties"
+                        } else {
+                            "Page Set Configuration & Album Properties"
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = headerTitle,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                OutlinedButton(
+                    onClick = { showPreview = !showPreview },
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = if (showPreview) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
                     )
-                    Text(
-                        text =
-                            if (isCreating) {
-                                "Create a new Page Set & configure album properties"
-                            } else {
-                                "Page Set Configuration & Album Properties"
-                            },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (showPreview) "Hide Preview" else "Show Preview", style = MaterialTheme.typography.labelLarge)
                 }
 
                 if (!isCreating) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                    OutlinedButton(
+                        onClick = onGeneratePdf,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     ) {
-                        OutlinedButton(
-                            onClick = onGeneratePdf,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Generate PDF", style = MaterialTheme.typography.labelLarge)
-                        }
+                        Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Generate PDF", style = MaterialTheme.typography.labelLarge)
+                    }
 
-                        OutlinedButton(
-                            onClick = onExportAlbumEasyTxt,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Export AlbumEasy (.txt)", style = MaterialTheme.typography.labelLarge)
-                        }
+                    OutlinedButton(
+                        onClick = onExportAlbumEasyTxt,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Export AlbumEasy (.txt)", style = MaterialTheme.typography.labelLarge)
+                    }
 
-                        FilledTonalButton(
-                            onClick = onAddPage,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add Page")
-                        }
+                    FilledTonalButton(
+                        onClick = onAddPage,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Add Page")
+                    }
 
-                        OutlinedButton(
-                            onClick = onExport,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    OutlinedButton(
+                        onClick = onExport,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Export")
+                    }
+                }
+            }
+        }
+
+        PrimaryTabRow(
+            selectedTabIndex = selectedTabIndex,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Tab(
+                selected = selectedTabIndex == 0,
+                onClick = { selectedTabIndex = 0 },
+                text = { Text("General & Layout") },
+                icon = { Icon(Icons.Outlined.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+            Tab(
+                selected = selectedTabIndex == 1,
+                onClick = { selectedTabIndex = 1 },
+                text = { Text("Typography & Mounts") },
+                icon = { Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+        }
+
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val isWide = maxWidth >= 900.dp
+            val resolvedTemplateContent =
+                templateContent ?: BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+
+            @Composable
+            fun PreviewCard(cardModifier: Modifier = Modifier) {
+                Card(
+                    modifier = cardModifier,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(Dimens.paddingSmall),
+                    ) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Export")
+                            Text(
+                                text = "Live Album Preview",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "Auto-fit",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            PageVisualPreview(
+                                pageSet = buildUpdatedModel(),
+                                page = samplePreviewPage,
+                                elements = sampleElements,
+                                itemDetails = emptyMap(),
+                                templateContent = resolvedTemplateContent,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     }
                 }
             }
 
-            PrimaryTabRow(
-                selectedTabIndex = selectedTabIndex,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Tab(
-                    selected = selectedTabIndex == 0,
-                    onClick = { selectedTabIndex = 0 },
-                    text = { Text("General & Layout") },
-                    icon = { Icon(Icons.Outlined.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                )
-                Tab(
-                    selected = selectedTabIndex == 1,
-                    onClick = { selectedTabIndex = 1 },
-                    text = { Text("Typography & Mounts") },
-                    icon = { Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                )
-            }
-
-            if (selectedTabIndex == 0) {
-                // Tab 0: General & Layout
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                ) {
-                    // Left Column: General Settings
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            @Composable
+            fun TabContent() {
+                if (selectedTabIndex == 0) {
+                    // Tab 0: General & Layout
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                     ) {
-                        // Card 1: General Settings
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        // Left Column: General Settings
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                            // Card 1: General Settings
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                             ) {
-                                Text(
-                                    text = "General Settings",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                DesktopFormField(
-                                    label = "Page Set Name",
-                                    value = name,
-                                    onValueChange = { name = it },
-                                    placeholder = "e.g. British Empire",
-                                    focusRequester = nameFocusRequester,
-                                )
-
-                                Text(
-                                    text = "Album Scope Mode",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                                 ) {
-                                    FilterChip(
-                                        selected = scopeMode == PageSetScopeMode.GEOGRAPHIC,
-                                        onClick = { scopeMode = PageSetScopeMode.GEOGRAPHIC },
-                                        label = { Text("Geographic") },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Public,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        },
-                                        modifier = Modifier.weight(1f),
+                                    Text(
+                                        text = "General Settings",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
                                     )
-                                    FilterChip(
-                                        selected = scopeMode == PageSetScopeMode.THEMATIC,
-                                        onClick = { scopeMode = PageSetScopeMode.THEMATIC },
-                                        label = { Text("Thematic") },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Topic,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
 
-                                if (scopeMode == PageSetScopeMode.GEOGRAPHIC) {
+                                    DesktopFormField(
+                                        label = "Page Set Name",
+                                        value = name,
+                                        onValueChange = { name = it },
+                                        placeholder = "e.g. British Empire",
+                                        focusRequester = nameFocusRequester,
+                                    )
+
+                                    Text(
+                                        text = "Album Scope Mode",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        val activeCountryName =
-                                            countries.find { it.id == selectedCountryId }?.effectiveDisplayName ?: "All Countries (None)"
-                                        DesktopDropdownField(
-                                            label = "Country Scope",
-                                            value = activeCountryName,
-                                            expanded = countryDropdownExpanded,
-                                            onExpandedChange = { countryDropdownExpanded = it },
+                                        FilterChip(
+                                            selected = scopeMode == PageSetScopeMode.GEOGRAPHIC,
+                                            onClick = { scopeMode = PageSetScopeMode.GEOGRAPHIC },
+                                            label = { Text("Geographic") },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Public,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            },
                                             modifier = Modifier.weight(1f),
+                                        )
+                                        FilterChip(
+                                            selected = scopeMode == PageSetScopeMode.THEMATIC,
+                                            onClick = { scopeMode = PageSetScopeMode.THEMATIC },
+                                            label = { Text("Thematic") },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Topic,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+
+                                    if (scopeMode == PageSetScopeMode.GEOGRAPHIC) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                                         ) {
-                                            DropdownMenuItem(
-                                                text = { Text("All Countries (None)") },
-                                                onClick = {
-                                                    selectedCountryId = null
-                                                    countryDropdownExpanded = false
-                                                },
-                                            )
-                                            countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
+                                            val activeCountryName =
+                                                countries.find { it.id == selectedCountryId }?.effectiveDisplayName ?: "All Countries (None)"
+                                            DesktopDropdownField(
+                                                label = "Country Scope",
+                                                value = activeCountryName,
+                                                expanded = countryDropdownExpanded,
+                                                onExpandedChange = { countryDropdownExpanded = it },
+                                                modifier = Modifier.weight(1f),
+                                            ) {
                                                 DropdownMenuItem(
-                                                    text = { Text(country.effectiveDisplayName) },
+                                                    text = { Text("All Countries (None)") },
                                                     onClick = {
-                                                        selectedCountryId = country.id
+                                                        selectedCountryId = null
                                                         countryDropdownExpanded = false
                                                     },
                                                 )
+                                                countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(country.effectiveDisplayName) },
+                                                        onClick = {
+                                                            selectedCountryId = country.id
+                                                            countryDropdownExpanded = false
+                                                        },
+                                                    )
+                                                }
                                             }
-                                        }
 
-                                        val activeSectionName =
-                                            catalogSections.find { it.id == selectedSectionId }?.name ?: "All Sections (None)"
-                                        DesktopDropdownField(
-                                            label = "Catalog Section Scope",
-                                            value = activeSectionName,
-                                            expanded = sectionDropdownExpanded,
-                                            onExpandedChange = { sectionDropdownExpanded = it },
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text("All Sections (None)") },
-                                                onClick = {
-                                                    selectedSectionId = null
-                                                    sectionDropdownExpanded = false
-                                                },
-                                            )
-                                            catalogSections.forEach { section ->
+                                            val activeSectionName =
+                                                catalogSections.find { it.id == selectedSectionId }?.name ?: "All Sections (None)"
+                                            DesktopDropdownField(
+                                                label = "Catalog Section Scope",
+                                                value = activeSectionName,
+                                                expanded = sectionDropdownExpanded,
+                                                onExpandedChange = { sectionDropdownExpanded = it },
+                                                modifier = Modifier.weight(1f),
+                                            ) {
                                                 DropdownMenuItem(
-                                                    text = { Text(section.name) },
+                                                    text = { Text("All Sections (None)") },
                                                     onClick = {
-                                                        selectedSectionId = section.id
+                                                        selectedSectionId = null
                                                         sectionDropdownExpanded = false
                                                     },
                                                 )
+                                                catalogSections.forEach { section ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(section.name) },
+                                                        onClick = {
+                                                            selectedSectionId = section.id
+                                                            sectionDropdownExpanded = false
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        ) {
+                                            val activeThemeName =
+                                                themes.find { it.id == selectedThemeId }?.name ?: "All Themes (None)"
+                                            DesktopDropdownField(
+                                                label = "Theme Scope",
+                                                value = activeThemeName,
+                                                expanded = themeDropdownExpanded,
+                                                onExpandedChange = { themeDropdownExpanded = it },
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("All Themes (None)") },
+                                                    onClick = {
+                                                        selectedThemeId = null
+                                                        themeDropdownExpanded = false
+                                                    },
+                                                )
+                                                themes.sortedBy { it.name.lowercase() }.forEach { theme ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(theme.name) },
+                                                        onClick = {
+                                                            selectedThemeId = theme.id
+                                                            themeDropdownExpanded = false
+                                                        },
+                                                    )
+                                                }
+                                            }
+
+                                            val activeCountryName =
+                                                countries.find { it.id == selectedCountryId }?.effectiveDisplayName ?: "All Countries (None)"
+                                            DesktopDropdownField(
+                                                label = "Country Scope (Optional)",
+                                                value = activeCountryName,
+                                                expanded = countryDropdownExpanded,
+                                                onExpandedChange = { countryDropdownExpanded = it },
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("All Countries (None)") },
+                                                    onClick = {
+                                                        selectedCountryId = null
+                                                        countryDropdownExpanded = false
+                                                    },
+                                                )
+                                                countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(country.effectiveDisplayName) },
+                                                        onClick = {
+                                                            selectedCountryId = country.id
+                                                            countryDropdownExpanded = false
+                                                        },
+                                                    )
+                                                }
                                             }
                                         }
                                     }
-                                } else {
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Header Text (Optional)",
+                                            value = header,
+                                            onValueChange = { header = it },
+                                            placeholder = "Album header text displayed on pages",
+                                            modifier = Modifier.weight(2f),
+                                        )
+
+                                        val activeHeaderAlignLabel =
+                                            when (headerAlign.uppercase()) {
+                                                "L" -> "Left"
+                                                "R" -> "Right"
+                                                else -> "Center"
+                                            }
+                                        DesktopDropdownField(
+                                            label = "Alignment",
+                                            value = activeHeaderAlignLabel,
+                                            expanded = headerAlignDropdownExpanded,
+                                            onExpandedChange = { headerAlignDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            listOf("Left" to "L", "Center" to "C", "Right" to "R").forEach { (label, code) ->
+                                                DropdownMenuItem(
+                                                    text = { Text(label) },
+                                                    onClick = {
+                                                        headerAlign = code
+                                                        headerAlignDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    DesktopFormField(
+                                        label = "Page Title (Optional)",
+                                        value = title,
+                                        onValueChange = { title = it },
+                                        placeholder = "Default title text displayed inside page border",
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Page Subtitle (Optional)",
+                                        value = subtitle,
+                                        onValueChange = { subtitle = it },
+                                        placeholder = "Default subtitle text displayed under page title",
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Footnote (Optional)",
+                                        value = footnote,
+                                        onValueChange = { footnote = it },
+                                        placeholder = "Default footnote text inside bottom of page border",
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Page Footer (Optional)",
+                                            value = pageFooter,
+                                            onValueChange = { pageFooter = it },
+                                            placeholder = "Default page footer text below bottom border",
+                                            modifier = Modifier.weight(2f),
+                                        )
+
+                                        val activeFooterAlignLabel =
+                                            when (pageFooterAlign.uppercase()) {
+                                                "L" -> "Left"
+                                                "R" -> "Right"
+                                                else -> "Center"
+                                            }
+                                        DesktopDropdownField(
+                                            label = "Alignment",
+                                            value = activeFooterAlignLabel,
+                                            expanded = pageFooterAlignDropdownExpanded,
+                                            onExpandedChange = { pageFooterAlignDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            listOf("Left" to "L", "Center" to "C", "Right" to "R").forEach { (label, code) ->
+                                                DropdownMenuItem(
+                                                    text = { Text(label) },
+                                                    onClick = {
+                                                        pageFooterAlign = code
+                                                        pageFooterAlignDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    DesktopDropdownField(
+                                        label = "AlbumEasy Template",
+                                        value = templateFilename ?: "None (Built-in Default)",
+                                        expanded = templateDropdownExpanded,
+                                        onExpandedChange = { templateDropdownExpanded = it },
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("None (Built-in Default)") },
+                                            onClick = {
+                                                templateFilename = null
+                                                templateDropdownExpanded = false
+                                            },
+                                        )
+                                        templates.forEach { filename ->
+                                            DropdownMenuItem(
+                                                text = { Text(filename) },
+                                                onClick = {
+                                                    templateFilename = filename
+                                                    templateDropdownExpanded = false
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Right Column: Paper Dimensions & Page Margins
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                        ) {
+                            // Card 2: Paper & Dimensions
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    Text(
+                                        text = "Paper & Page Dimensions",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    DesktopDropdownField(
+                                        label = "Page Size Preset",
+                                        value = selectedPreset.displayName,
+                                        expanded = presetDropdownExpanded,
+                                        onExpandedChange = { presetDropdownExpanded = it },
+                                    ) {
+                                        PageSizePreset.entries.forEach { preset ->
+                                            DropdownMenuItem(
+                                                text = { Text(preset.displayName) },
+                                                onClick = {
+                                                    selectedPreset = preset
+                                                    presetDropdownExpanded = false
+                                                    if (preset != PageSizePreset.CUSTOM) {
+                                                        width = preset.widthMm.toString()
+                                                        height = preset.heightMm.toString()
+                                                        topMargin = preset.topMarginMm.toString()
+                                                        bottomMargin = preset.bottomMarginMm.toString()
+                                                        leftMargin = preset.leftMarginMm.toString()
+                                                        rightMargin = preset.rightMarginMm.toString()
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                                     ) {
-                                        val activeThemeName =
-                                            themes.find { it.id == selectedThemeId }?.name ?: "All Themes (None)"
-                                        DesktopDropdownField(
-                                            label = "Theme Scope",
-                                            value = activeThemeName,
-                                            expanded = themeDropdownExpanded,
-                                            onExpandedChange = { themeDropdownExpanded = it },
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text("All Themes (None)") },
-                                                onClick = {
-                                                    selectedThemeId = null
-                                                    themeDropdownExpanded = false
-                                                },
-                                            )
-                                            themes.sortedBy { it.name.lowercase() }.forEach { theme ->
-                                                DropdownMenuItem(
-                                                    text = { Text(theme.name) },
-                                                    onClick = {
-                                                        selectedThemeId = theme.id
-                                                        themeDropdownExpanded = false
-                                                    },
-                                                )
-                                            }
-                                        }
-
-                                        val activeCountryName =
-                                            countries.find { it.id == selectedCountryId }?.effectiveDisplayName ?: "All Countries (None)"
-                                        DesktopDropdownField(
-                                            label = "Country Scope (Optional)",
-                                            value = activeCountryName,
-                                            expanded = countryDropdownExpanded,
-                                            onExpandedChange = { countryDropdownExpanded = it },
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text("All Countries (None)") },
-                                                onClick = {
-                                                    selectedCountryId = null
-                                                    countryDropdownExpanded = false
-                                                },
-                                            )
-                                            countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
-                                                DropdownMenuItem(
-                                                    text = { Text(country.effectiveDisplayName) },
-                                                    onClick = {
-                                                        selectedCountryId = country.id
-                                                        countryDropdownExpanded = false
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopFormField(
-                                        label = "Header Text (Optional)",
-                                        value = header,
-                                        onValueChange = { header = it },
-                                        placeholder = "Album header text displayed on pages",
-                                        modifier = Modifier.weight(2f),
-                                    )
-
-                                    val activeHeaderAlignLabel =
-                                        when (headerAlign.uppercase()) {
-                                            "L" -> "Left"
-                                            "R" -> "Right"
-                                            else -> "Center"
-                                        }
-                                    DesktopDropdownField(
-                                        label = "Alignment",
-                                        value = activeHeaderAlignLabel,
-                                        expanded = headerAlignDropdownExpanded,
-                                        onExpandedChange = { headerAlignDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        listOf("Left" to "L", "Center" to "C", "Right" to "R").forEach { (label, code) ->
-                                            DropdownMenuItem(
-                                                text = { Text(label) },
-                                                onClick = {
-                                                    headerAlign = code
-                                                    headerAlignDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-
-                                DesktopFormField(
-                                    label = "Page Title (Optional)",
-                                    value = title,
-                                    onValueChange = { title = it },
-                                    placeholder = "Default title text displayed inside page border",
-                                )
-
-                                DesktopFormField(
-                                    label = "Page Subtitle (Optional)",
-                                    value = subtitle,
-                                    onValueChange = { subtitle = it },
-                                    placeholder = "Default subtitle text displayed under page title",
-                                )
-
-                                DesktopFormField(
-                                    label = "Footnote (Optional)",
-                                    value = footnote,
-                                    onValueChange = { footnote = it },
-                                    placeholder = "Default footnote text inside bottom of page border",
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopFormField(
-                                        label = "Page Footer (Optional)",
-                                        value = pageFooter,
-                                        onValueChange = { pageFooter = it },
-                                        placeholder = "Default page footer text below bottom border",
-                                        modifier = Modifier.weight(2f),
-                                    )
-
-                                    val activeFooterAlignLabel =
-                                        when (pageFooterAlign.uppercase()) {
-                                            "L" -> "Left"
-                                            "R" -> "Right"
-                                            else -> "Center"
-                                        }
-                                    DesktopDropdownField(
-                                        label = "Alignment",
-                                        value = activeFooterAlignLabel,
-                                        expanded = pageFooterAlignDropdownExpanded,
-                                        onExpandedChange = { pageFooterAlignDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        listOf("Left" to "L", "Center" to "C", "Right" to "R").forEach { (label, code) ->
-                                            DropdownMenuItem(
-                                                text = { Text(label) },
-                                                onClick = {
-                                                    pageFooterAlign = code
-                                                    pageFooterAlignDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-
-                                DesktopDropdownField(
-                                    label = "AlbumEasy Template",
-                                    value = templateFilename ?: "None (Built-in Default)",
-                                    expanded = templateDropdownExpanded,
-                                    onExpandedChange = { templateDropdownExpanded = it },
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("None (Built-in Default)") },
-                                        onClick = {
-                                            templateFilename = null
-                                            templateDropdownExpanded = false
-                                        },
-                                    )
-                                    templates.forEach { filename ->
-                                        DropdownMenuItem(
-                                            text = { Text(filename) },
-                                            onClick = {
-                                                templateFilename = filename
-                                                templateDropdownExpanded = false
+                                        DesktopFormField(
+                                            label = "Page Width",
+                                            value = width,
+                                            onValueChange = {
+                                                width = it
+                                                selectedPreset = PageSizePreset.CUSTOM
                                             },
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        DesktopFormField(
+                                            label = "Page Height",
+                                            value = height,
+                                            onValueChange = {
+                                                height = it
+                                                selectedPreset = PageSizePreset.CUSTOM
+                                            },
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Card 3: Margins (Compact 2x2 grid)
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    Text(
+                                        text = "Page Margins",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Top Margin",
+                                            value = topMargin,
+                                            onValueChange = { topMargin = it },
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        DesktopFormField(
+                                            label = "Bottom Margin",
+                                            value = bottomMargin,
+                                            onValueChange = { bottomMargin = it },
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Left (Binding Side)",
+                                            value = leftMargin,
+                                            onValueChange = { leftMargin = it },
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        DesktopFormField(
+                                            label = "Right Margin",
+                                            value = rightMargin,
+                                            onValueChange = { rightMargin = it },
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
                                         )
                                     }
                                 }
                             }
                         }
                     }
-
-                    // Right Column: Paper Dimensions & Page Margins
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                } else {
+                    // Tab 1: Typography & Mounts
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                     ) {
-                        // Card 2: Paper & Dimensions
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        // Left Column: Typography
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                            // Card 4: Typography
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                             ) {
-                                Text(
-                                    text = "Paper & Page Dimensions",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                DesktopDropdownField(
-                                    label = "Page Size Preset",
-                                    value = selectedPreset.displayName,
-                                    expanded = presetDropdownExpanded,
-                                    onExpandedChange = { presetDropdownExpanded = it },
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                                 ) {
-                                    PageSizePreset.entries.forEach { preset ->
-                                        DropdownMenuItem(
-                                            text = { Text(preset.displayName) },
-                                            onClick = {
-                                                selectedPreset = preset
-                                                presetDropdownExpanded = false
-                                                if (preset != PageSizePreset.CUSTOM) {
-                                                    width = preset.widthMm.toString()
-                                                    height = preset.heightMm.toString()
-                                                    topMargin = preset.topMarginMm.toString()
-                                                    bottomMargin = preset.bottomMarginMm.toString()
-                                                    leftMargin = preset.leftMarginMm.toString()
-                                                    rightMargin = preset.rightMarginMm.toString()
-                                                }
-                                            },
+                                    Text(
+                                        text = "Typography",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopDropdownField(
+                                            label = "Header Font",
+                                            value = selectedFontName,
+                                            expanded = fontDropdownExpanded,
+                                            onExpandedChange = { fontDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            allFonts.forEach { font ->
+                                                DropdownMenuItem(
+                                                    text = { Text(font.displayName) },
+                                                    onClick = {
+                                                        headerFont = font.code
+                                                        fontDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        DesktopFormField(
+                                            label = "Header Font Size",
+                                            value = headerFontSize,
+                                            onValueChange = { headerFontSize = it },
+                                            suffix = "pt",
+                                            modifier = Modifier.width(140.dp),
                                         )
                                     }
-                                }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                ) {
-                                    DesktopFormField(
-                                        label = "Page Width",
-                                        value = width,
-                                        onValueChange = {
-                                            width = it
-                                            selectedPreset = PageSizePreset.CUSTOM
-                                        },
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    DesktopFormField(
-                                        label = "Page Height",
-                                        value = height,
-                                        onValueChange = {
-                                            height = it
-                                            selectedPreset = PageSizePreset.CUSTOM
-                                        },
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopDropdownField(
+                                            label = "Title Font",
+                                            value = selectedTitleFontName,
+                                            expanded = titleFontDropdownExpanded,
+                                            onExpandedChange = { titleFontDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            allFonts.forEach { font ->
+                                                DropdownMenuItem(
+                                                    text = { Text(font.displayName) },
+                                                    onClick = {
+                                                        titleFont = font.code
+                                                        titleFontDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        DesktopFormField(
+                                            label = "Title Font Size",
+                                            value = titleFontSize,
+                                            onValueChange = { titleFontSize = it },
+                                            placeholder = "20.0",
+                                            suffix = "pt",
+                                            modifier = Modifier.width(140.dp),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopDropdownField(
+                                            label = "Subtitle Font",
+                                            value = selectedSubtitleFontName,
+                                            expanded = subtitleFontDropdownExpanded,
+                                            onExpandedChange = { subtitleFontDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            allFonts.forEach { font ->
+                                                DropdownMenuItem(
+                                                    text = { Text(font.displayName) },
+                                                    onClick = {
+                                                        subtitleFont = font.code
+                                                        subtitleFontDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        DesktopFormField(
+                                            label = "Subtitle Font Size",
+                                            value = subtitleFontSize,
+                                            onValueChange = { subtitleFontSize = it },
+                                            placeholder = "14.0",
+                                            suffix = "pt",
+                                            modifier = Modifier.width(140.dp),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopDropdownField(
+                                            label = "Section Title Font",
+                                            value = selectedSectionTitleFontName,
+                                            expanded = sectionTitleFontDropdownExpanded,
+                                            onExpandedChange = { sectionTitleFontDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            allFonts.forEach { font ->
+                                                DropdownMenuItem(
+                                                    text = { Text(font.displayName) },
+                                                    onClick = {
+                                                        sectionTitleFont = font.code
+                                                        sectionTitleFontDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        DesktopFormField(
+                                            label = "Section Title Font Size",
+                                            value = sectionTitleFontSize,
+                                            onValueChange = { sectionTitleFontSize = it },
+                                            placeholder = "12.0",
+                                            suffix = "pt",
+                                            modifier = Modifier.width(140.dp),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopDropdownField(
+                                            label = "Page Text Font",
+                                            value = selectedPageFontName,
+                                            expanded = pageFontDropdownExpanded,
+                                            onExpandedChange = { pageFontDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            allFonts.forEach { font ->
+                                                DropdownMenuItem(
+                                                    text = { Text(font.displayName) },
+                                                    onClick = {
+                                                        pageFont = font.code
+                                                        pageFontDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        DesktopFormField(
+                                            label = "Page Text Font Size",
+                                            value = pageFontSize,
+                                            onValueChange = { pageFontSize = it },
+                                            suffix = "pt",
+                                            modifier = Modifier.width(140.dp),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopDropdownField(
+                                            label = "Item Font",
+                                            value = selectedItemFontName,
+                                            expanded = itemFontDropdownExpanded,
+                                            onExpandedChange = { itemFontDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            allFonts.forEach { font ->
+                                                DropdownMenuItem(
+                                                    text = { Text(font.displayName) },
+                                                    onClick = {
+                                                        itemFont = font.code
+                                                        itemFontDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        DesktopFormField(
+                                            label = "Item Font Size",
+                                            value = itemFontSize,
+                                            onValueChange = { itemFontSize = it },
+                                            suffix = "pt",
+                                            modifier = Modifier.width(140.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        // Card 3: Margins (Compact 2x2 grid)
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        // Right Column: Mounts & Element Spacing
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                            // Card 5: Mounts & Element Spacing
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                             ) {
-                                Text(
-                                    text = "Page Margins",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                                 ) {
-                                    DesktopFormField(
-                                        label = "Top Margin",
-                                        value = topMargin,
-                                        onValueChange = { topMargin = it },
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
+                                    Text(
+                                        text = "Mounts & Element Spacing",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
                                     )
-                                    DesktopFormField(
-                                        label = "Bottom Margin",
-                                        value = bottomMargin,
-                                        onValueChange = { bottomMargin = it },
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Mount Border Padding",
+                                            value = mountBorder,
+                                            onValueChange = { mountBorder = it },
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+
+                                        DesktopDropdownField(
+                                            label = "Mount Color",
+                                            value = mountColor,
+                                            expanded = mountColorDropdownExpanded,
+                                            onExpandedChange = { mountColorDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            listOf("Black", "Clear", "White").forEach { color ->
+                                                DropdownMenuItem(
+                                                    text = { Text(color) },
+                                                    onClick = {
+                                                        mountColor = color
+                                                        mountColorDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Horizontal Item Spacing",
+                                            value = hSpacing,
+                                            onValueChange = { hSpacing = it },
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+
+                                        DesktopFormField(
+                                            label = "Vertical Item Spacing",
+                                            value = vSpacing,
+                                            onValueChange = { vSpacing = it },
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
                                 }
+                            }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                            // Card 6: Vertical Content Spacing
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                                 ) {
-                                    DesktopFormField(
-                                        label = "Left (Binding Side)",
-                                        value = leftMargin,
-                                        onValueChange = { leftMargin = it },
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
+                                    Text(
+                                        text = "Vertical Content Spacing (mm)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
                                     )
-                                    DesktopFormField(
-                                        label = "Right Margin",
-                                        value = rightMargin,
-                                        onValueChange = { rightMargin = it },
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Title Top Gap",
+                                            value = titleTopOffset,
+                                            onValueChange = { titleTopOffset = it },
+                                            placeholder = "6.0",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        DesktopFormField(
+                                            label = "Title Spacing",
+                                            value = titleSpacing,
+                                            onValueChange = { titleSpacing = it },
+                                            placeholder = "5.0",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Subtitle Spacing",
+                                            value = subtitleSpacing,
+                                            onValueChange = { subtitleSpacing = it },
+                                            placeholder = "3.0",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        DesktopFormField(
+                                            label = "Section Title Spacing",
+                                            value = sectionTitleSpacing,
+                                            onValueChange = { sectionTitleSpacing = it },
+                                            placeholder = "3.0",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Section Intro Spacing",
+                                            value = sectionIntroSpacing,
+                                            onValueChange = { sectionIntroSpacing = it },
+                                            placeholder = "3.0",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        DesktopFormField(
+                                            label = "Section Summary Spacing",
+                                            value = sectionSummarySpacing,
+                                            onValueChange = { sectionSummarySpacing = it },
+                                            placeholder = "3.0",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Footnote Bottom Gap",
+                                            value = footnoteBottomOffset,
+                                            onValueChange = { footnoteBottomOffset = it },
+                                            placeholder = "2.0",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            } else {
-                // Tab 1: Typography & Mounts
+            }
+
+            if (isWide && showPreview) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
                     horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                 ) {
-                    // Left Column: Typography
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1.15f).fillMaxHeight().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                     ) {
-                        // Card 4: Typography
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                            ) {
-                                Text(
-                                    text = "Typography",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopDropdownField(
-                                        label = "Header Font",
-                                        value = selectedFontName,
-                                        expanded = fontDropdownExpanded,
-                                        onExpandedChange = { fontDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        allFonts.forEach { font ->
-                                            DropdownMenuItem(
-                                                text = { Text(font.displayName) },
-                                                onClick = {
-                                                    headerFont = font.code
-                                                    fontDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-
-                                    DesktopFormField(
-                                        label = "Header Font Size",
-                                        value = headerFontSize,
-                                        onValueChange = { headerFontSize = it },
-                                        suffix = "pt",
-                                        modifier = Modifier.width(140.dp),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopDropdownField(
-                                        label = "Title Font",
-                                        value = selectedTitleFontName,
-                                        expanded = titleFontDropdownExpanded,
-                                        onExpandedChange = { titleFontDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        allFonts.forEach { font ->
-                                            DropdownMenuItem(
-                                                text = { Text(font.displayName) },
-                                                onClick = {
-                                                    titleFont = font.code
-                                                    titleFontDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-
-                                    DesktopFormField(
-                                        label = "Title Font Size",
-                                        value = titleFontSize,
-                                        onValueChange = { titleFontSize = it },
-                                        placeholder = "20.0",
-                                        suffix = "pt",
-                                        modifier = Modifier.width(140.dp),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopDropdownField(
-                                        label = "Subtitle Font",
-                                        value = selectedSubtitleFontName,
-                                        expanded = subtitleFontDropdownExpanded,
-                                        onExpandedChange = { subtitleFontDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        allFonts.forEach { font ->
-                                            DropdownMenuItem(
-                                                text = { Text(font.displayName) },
-                                                onClick = {
-                                                    subtitleFont = font.code
-                                                    subtitleFontDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-
-                                    DesktopFormField(
-                                        label = "Subtitle Font Size",
-                                        value = subtitleFontSize,
-                                        onValueChange = { subtitleFontSize = it },
-                                        placeholder = "14.0",
-                                        suffix = "pt",
-                                        modifier = Modifier.width(140.dp),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopDropdownField(
-                                        label = "Section Title Font",
-                                        value = selectedSectionTitleFontName,
-                                        expanded = sectionTitleFontDropdownExpanded,
-                                        onExpandedChange = { sectionTitleFontDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        allFonts.forEach { font ->
-                                            DropdownMenuItem(
-                                                text = { Text(font.displayName) },
-                                                onClick = {
-                                                    sectionTitleFont = font.code
-                                                    sectionTitleFontDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-
-                                    DesktopFormField(
-                                        label = "Section Title Font Size",
-                                        value = sectionTitleFontSize,
-                                        onValueChange = { sectionTitleFontSize = it },
-                                        placeholder = "12.0",
-                                        suffix = "pt",
-                                        modifier = Modifier.width(140.dp),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopDropdownField(
-                                        label = "Page Text Font",
-                                        value = selectedPageFontName,
-                                        expanded = pageFontDropdownExpanded,
-                                        onExpandedChange = { pageFontDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        allFonts.forEach { font ->
-                                            DropdownMenuItem(
-                                                text = { Text(font.displayName) },
-                                                onClick = {
-                                                    pageFont = font.code
-                                                    pageFontDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-
-                                    DesktopFormField(
-                                        label = "Page Text Font Size",
-                                        value = pageFontSize,
-                                        onValueChange = { pageFontSize = it },
-                                        suffix = "pt",
-                                        modifier = Modifier.width(140.dp),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopDropdownField(
-                                        label = "Item Font",
-                                        value = selectedItemFontName,
-                                        expanded = itemFontDropdownExpanded,
-                                        onExpandedChange = { itemFontDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        allFonts.forEach { font ->
-                                            DropdownMenuItem(
-                                                text = { Text(font.displayName) },
-                                                onClick = {
-                                                    itemFont = font.code
-                                                    itemFontDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-
-                                    DesktopFormField(
-                                        label = "Item Font Size",
-                                        value = itemFontSize,
-                                        onValueChange = { itemFontSize = it },
-                                        suffix = "pt",
-                                        modifier = Modifier.width(140.dp),
-                                    )
-                                }
-                            }
-                        }
+                        TabContent()
                     }
-
-                    // Right Column: Mounts & Element Spacing
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                    ) {
-                        // Card 5: Mounts & Element Spacing
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                            ) {
-                                Text(
-                                    text = "Mounts & Element Spacing",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopFormField(
-                                        label = "Mount Border Padding",
-                                        value = mountBorder,
-                                        onValueChange = { mountBorder = it },
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-
-                                    DesktopDropdownField(
-                                        label = "Mount Color",
-                                        value = mountColor,
-                                        expanded = mountColorDropdownExpanded,
-                                        onExpandedChange = { mountColorDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        listOf("Black", "Clear", "White").forEach { color ->
-                                            DropdownMenuItem(
-                                                text = { Text(color) },
-                                                onClick = {
-                                                    mountColor = color
-                                                    mountColorDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopFormField(
-                                        label = "Horizontal Item Spacing",
-                                        value = hSpacing,
-                                        onValueChange = { hSpacing = it },
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-
-                                    DesktopFormField(
-                                        label = "Vertical Item Spacing",
-                                        value = vSpacing,
-                                        onValueChange = { vSpacing = it },
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
-                        }
-
-                        // Card 6: Vertical Content Spacing
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                            ) {
-                                Text(
-                                    text = "Vertical Content Spacing (mm)",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopFormField(
-                                        label = "Title Top Gap",
-                                        value = titleTopOffset,
-                                        onValueChange = { titleTopOffset = it },
-                                        placeholder = "6.0",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    DesktopFormField(
-                                        label = "Title Spacing",
-                                        value = titleSpacing,
-                                        onValueChange = { titleSpacing = it },
-                                        placeholder = "5.0",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopFormField(
-                                        label = "Subtitle Spacing",
-                                        value = subtitleSpacing,
-                                        onValueChange = { subtitleSpacing = it },
-                                        placeholder = "3.0",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    DesktopFormField(
-                                        label = "Section Title Spacing",
-                                        value = sectionTitleSpacing,
-                                        onValueChange = { sectionTitleSpacing = it },
-                                        placeholder = "3.0",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopFormField(
-                                        label = "Section Intro Spacing",
-                                        value = sectionIntroSpacing,
-                                        onValueChange = { sectionIntroSpacing = it },
-                                        placeholder = "3.0",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    DesktopFormField(
-                                        label = "Section Summary Spacing",
-                                        value = sectionSummarySpacing,
-                                        onValueChange = { sectionSummarySpacing = it },
-                                        placeholder = "3.0",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopFormField(
-                                        label = "Footnote Bottom Gap",
-                                        value = footnoteBottomOffset,
-                                        onValueChange = { footnoteBottomOffset = it },
-                                        placeholder = "2.0",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
-                        }
+                    PreviewCard(cardModifier = Modifier.weight(0.85f).fillMaxHeight())
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.paddingLarge),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    TabContent()
+                    if (showPreview) {
+                        PreviewCard(cardModifier = Modifier.fillMaxWidth().height(500.dp))
                     }
                 }
             }

@@ -202,4 +202,46 @@ class PageSetDetailEditorTest {
         composeTestRule.onNodeWithText("Paper & Page Dimensions").assertIsDisplayed()
         composeTestRule.onNodeWithText("Header Font").assertDoesNotExist()
     }
+
+    @Test
+    fun testPageSetDetailEditor_previewToggle_andVerticalSpacingControls() {
+        composeTestRule.setContent {
+            PageSetDetailEditor(
+                pageSet = existingPageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                isCreating = false,
+                onSave = {},
+            )
+        }
+
+        // Preview toggle button is visible
+        composeTestRule.onNodeWithText("Show Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Live Album Preview").assertDoesNotExist()
+
+        // Toggle preview on
+        composeTestRule.onNodeWithText("Show Preview").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Hide Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Live Album Preview").assertIsDisplayed()
+
+        // Navigate to Typography & Mounts tab and verify vertical spacing controls are visible alongside preview
+        composeTestRule.onNodeWithText("Typography & Mounts").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Vertical Content Spacing (mm)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Title Top Gap").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Title Spacing").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Subtitle Spacing").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Section Title Spacing").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Section Intro Spacing").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Section Summary Spacing").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Footnote Bottom Gap").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Live Album Preview").assertIsDisplayed()
+
+        // Toggle preview off
+        composeTestRule.onNodeWithText("Hide Preview").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Show Preview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Live Album Preview").assertDoesNotExist()
+    }
 }

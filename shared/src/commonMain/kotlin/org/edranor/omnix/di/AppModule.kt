@@ -365,6 +365,8 @@ val appModule =
                 directPdfGenerator = get(),
                 imageRepository = getOrNull(),
                 pageSetExporter = getOrNull(),
+                collectibleSetRepository = getOrNull(),
+                autoLayoutEngine = getOrNull(),
             )
         }
         factory { org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine(get()) }

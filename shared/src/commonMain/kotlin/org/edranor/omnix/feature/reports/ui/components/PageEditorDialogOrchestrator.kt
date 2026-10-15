@@ -618,6 +618,9 @@ fun PageEditorDialogOrchestrator(
                 viewModel.processIntent(PageEditorViewModel.Action.GeneratePagePdf)
                 onShowEditPageAttributesDialogChange(false)
             },
+            onPopulateFromSet = { pageId, setId ->
+                viewModel.processIntent(PageEditorViewModel.Action.PopulateFromSet(pageId, setId))
+            },
             onDismiss = { onShowEditPageAttributesDialogChange(false) },
         )
     }

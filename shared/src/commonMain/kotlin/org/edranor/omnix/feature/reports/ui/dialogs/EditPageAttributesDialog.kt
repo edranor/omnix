@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.reports.ui.dialogs
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,12 +33,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,6 +91,7 @@ fun EditPageAttributesDialog(
     savedFilters: List<SavedDatasetModel> = emptyList(),
     onSave: (PageModel) -> Unit,
     onGeneratePdf: ((PageModel) -> Unit)? = null,
+    onPopulateFromSet: ((pageId: String, setId: String) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val defaultColSpacing = pageSet?.horizontalSpacing ?: 5.0
@@ -442,6 +446,42 @@ fun EditPageAttributesDialog(
                                     },
                                 )
                             }
+                        }
+                    }
+
+                    if (selectedSetId != null && onPopulateFromSet != null) {
+                        val activeSetName = collectibleSets.find { it.id == selectedSetId }?.name ?: "Set"
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    val updated = buildUpdatedPage()
+                                    onSave(updated)
+                                    onPopulateFromSet(page.id, selectedSetId!!)
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Populate Stamps from Set",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            Text(
+                                text = "Flows all items from '$activeSetName' onto this page",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
 

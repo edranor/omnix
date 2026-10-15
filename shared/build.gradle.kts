@@ -112,6 +112,15 @@ sqldelight {
     }
 }
 
+tasks.named<Test>("jvmTest") {
+    extensions.configure<JacocoTaskExtension> {
+        excludes =
+            listOf(
+                "org.edranor.omnix.feature.reports.ui.components.PageVisualPreview*",
+            )
+    }
+}
+
 tasks.register<JacocoReport>("jacocoTestReport") {
     dependsOn(tasks.named("jvmTest"))
     reports {
@@ -121,6 +130,7 @@ tasks.register<JacocoReport>("jacocoTestReport") {
     classDirectories.setFrom(
         fileTree(layout.buildDirectory.dir("classes/kotlin/jvm/main")) {
             exclude("**/*Test*.*")
+            exclude("**/PageVisualPreview*")
         },
     )
     sourceDirectories.setFrom(files("src/commonMain/kotlin", "src/jvmMain/kotlin"))

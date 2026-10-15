@@ -19,12 +19,16 @@ package org.edranor.omnix.feature.reports.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,13 +37,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,21 +62,29 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyBuiltInFonts
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
+import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.SavedDatasetModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.DesktopFormField
 
 /**
  * Direct inline editor for configuring a specific Page's attributes, overrides, and designer launcher.
@@ -88,8 +104,17 @@ internal fun PageDetailEditor(
     onDelete: () -> Unit,
     onGeneratePdf: (() -> Unit)? = null,
     onExportAlbumEasyTxt: (() -> Unit)? = null,
+    onPopulateFromSet: ((pageId: String, setId: String) -> Unit)? = null,
+    loadElements: (suspend (String) -> List<PageElementModel>)? = null,
+    loadTemplateContent: (suspend (String?) -> String?)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val scope = rememberCoroutineScope()
+    var showPreview by remember { mutableStateOf(true) }
+    var templateFilename by remember(page.id) { mutableStateOf(page.templateFilename) }
+    var pageElements by remember(page.id) { mutableStateOf<List<PageElementModel>>(emptyList()) }
+    var templateContent by remember(templateFilename, parentPageSet.templateFilename) { mutableStateOf<String?>(null) }
+
     var pageName by remember(page.id) { mutableStateOf(page.name ?: "") }
     var pageHeaderText by remember(page.id) { mutableStateOf(page.header ?: "") }
     var pageTitleText by remember(page.id) { mutableStateOf(page.title ?: "") }
@@ -100,7 +125,6 @@ internal fun PageDetailEditor(
     var selectedFilterId by remember(page.id) { mutableStateOf(page.filterId) }
     var setDropdownExpanded by remember { mutableStateOf(false) }
     var filterDropdownExpanded by remember { mutableStateOf(false) }
-    var templateFilename by remember(page.id) { mutableStateOf(page.templateFilename) }
     var rowSpacing by remember(page.id) { mutableStateOf(page.rowSpacing?.toString() ?: "") }
     var colSpacing by remember(page.id) { mutableStateOf(page.colSpacing?.toString() ?: "") }
     var pageWidth by remember(page.id) { mutableStateOf(page.pageWidth?.toString() ?: "") }
@@ -129,6 +153,49 @@ internal fun PageDetailEditor(
     var titleFontDropdownExpanded by remember { mutableStateOf(false) }
     var itemFontDropdownExpanded by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableStateOf(0) }
+
+    LaunchedEffect(page.id) {
+        if (loadElements != null) {
+            pageElements = loadElements(page.id)
+        }
+    }
+
+    LaunchedEffect(templateFilename, parentPageSet.templateFilename) {
+        if (loadTemplateContent != null) {
+            templateContent = loadTemplateContent(templateFilename ?: parentPageSet.templateFilename)
+        }
+    }
+
+    val sampleElements =
+        remember(page.id) {
+            listOf(
+                PageElementModel(
+                    id = "sample_1",
+                    pageId = page.id,
+                    sequence = 1L,
+                    elementType = PageElementType.ITEM,
+                    width = 36.0,
+                    height = 48.0,
+                ),
+                PageElementModel(
+                    id = "sample_2",
+                    pageId = page.id,
+                    sequence = 2L,
+                    elementType = PageElementType.ITEM,
+                    width = 36.0,
+                    height = 48.0,
+                ),
+                PageElementModel(
+                    id = "sample_3",
+                    pageId = page.id,
+                    sequence = 3L,
+                    elementType = PageElementType.ITEM,
+                    width = 36.0,
+                    height = 48.0,
+                ),
+            )
+        }
+    val effectiveElements = if (pageElements.isNotEmpty()) pageElements else sampleElements
 
     val allFonts = remember(customFonts) { AlbumEasyBuiltInFonts.getAllAvailableFonts(customFonts) }
     val parentTitleFontName =
@@ -207,290 +274,443 @@ internal fun PageDetailEditor(
             modifier
                 .fillMaxSize(),
     ) {
-        Column(
+        // Detail Header & Action Toolbar
+        Row(
             modifier =
                 Modifier
-                    .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(Dimens.paddingLarge),
-            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                    .padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingMedium),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Detail Header & Action Toolbar
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = pageTitle,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Page within page set: ${parentPageSet.name}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = pageTitle,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "Page within page set: ${parentPageSet.name}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                ) {
-                    if (onGeneratePdf != null) {
-                        OutlinedButton(
-                            onClick = onGeneratePdf,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Generate PDF", style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-
-                    if (onExportAlbumEasyTxt != null) {
-                        OutlinedButton(
-                            onClick = onExportAlbumEasyTxt,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Export AlbumEasy (.txt)", style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-
-                    FilledTonalButton(
-                        onClick = onAddPage,
+                if (onGeneratePdf != null) {
+                    OutlinedButton(
+                        onClick = onGeneratePdf,
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Page")
-                    }
-
-                    OutlinedButton(
-                        onClick = onOpenPageDesigner,
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Open in Page Designer",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Text("Generate PDF", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+
+                if (onExportAlbumEasyTxt != null) {
+                    OutlinedButton(
+                        onClick = onExportAlbumEasyTxt,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Export AlbumEasy (.txt)", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { showPreview = !showPreview },
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = if (showPreview) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (showPreview) "Hide Preview" else "Show Preview", style = MaterialTheme.typography.labelLarge)
+                }
+
+                if (selectedSetId != null && onPopulateFromSet != null) {
+                    FilledTonalButton(
+                        onClick = {
+                            val updated = buildUpdatedPage()
+                            onSave(updated)
+                            onPopulateFromSet(page.id, selectedSetId!!)
+                            scope.launch {
+                                if (loadElements != null) {
+                                    pageElements = loadElements(page.id)
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Populate Stamps", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+
+                FilledTonalButton(
+                    onClick = onAddPage,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add Page")
+                }
+
+                OutlinedButton(
+                    onClick = onOpenPageDesigner,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Open in Page Designer",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
+        PrimaryTabRow(
+            selectedTabIndex = selectedTabIndex,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Tab(
+                selected = selectedTabIndex == 0,
+                onClick = { selectedTabIndex = 0 },
+                text = { Text("General & Layout") },
+                icon = { Icon(Icons.Outlined.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+            Tab(
+                selected = selectedTabIndex == 1,
+                onClick = { selectedTabIndex = 1 },
+                text = { Text("Content") },
+                icon = { Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+            Tab(
+                selected = selectedTabIndex == 2,
+                onClick = { selectedTabIndex = 2 },
+                text = { Text("Typography & Spacing") },
+                icon = { Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+        }
+
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val isWide = maxWidth >= 900.dp
+            val resolvedTemplateContent =
+                templateContent ?: BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+
+            @Composable
+            fun PreviewCard(cardModifier: Modifier = Modifier) {
+                Card(
+                    modifier = cardModifier,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(Dimens.paddingSmall),
+                    ) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Live Page Preview",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "Auto-fit",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            PageVisualPreview(
+                                pageSet = parentPageSet,
+                                page = buildUpdatedPage(),
+                                elements = effectiveElements,
+                                itemDetails = emptyMap(),
+                                templateContent = resolvedTemplateContent,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             }
 
-            PrimaryTabRow(
-                selectedTabIndex = selectedTabIndex,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Tab(
-                    selected = selectedTabIndex == 0,
-                    onClick = { selectedTabIndex = 0 },
-                    text = { Text("General & Layout") },
-                    icon = { Icon(Icons.Outlined.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                )
-                Tab(
-                    selected = selectedTabIndex == 1,
-                    onClick = { selectedTabIndex = 1 },
-                    text = { Text("Typography & Spacing") },
-                    icon = { Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                )
-            }
-
-            if (selectedTabIndex == 0) {
-                // Tab 0: General & Layout
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                ) {
-                    // Left Column: Page Information
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            @Composable
+            fun TabContent() {
+                if (selectedTabIndex == 0) {
+                    // Tab 0: General & Layout
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                     ) {
-                        // Card 1: Page Information
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        // Left Column: Page Information
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                            // Card 1: Page Information
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                             ) {
-                                Text(
-                                    text = "Page Information",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                                 ) {
-                                    DesktopFormField(
-                                        label = "Page Name / Subtitle",
-                                        value = pageName,
-                                        onValueChange = { pageName = it },
-                                        placeholder = "e.g. 1935 Silver Jubilee Issue",
-                                        modifier = Modifier.weight(2.5f),
+                                    Text(
+                                        text = "Page Information & Source",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
                                     )
 
-                                    DesktopFormField(
-                                        label = "Sequence",
-                                        value = sequence,
-                                        onValueChange = { sequence = it },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-
-                                DesktopFormField(
-                                    label = "Header (Optional)",
-                                    value = pageHeaderText,
-                                    onValueChange = { pageHeaderText = it },
-                                    placeholder = parentPageSet.header?.takeIf { it.isNotBlank() } ?: "Album default header (above border)",
-                                )
-
-                                DesktopFormField(
-                                    label = "Page Title (Optional)",
-                                    value = pageTitleText,
-                                    onValueChange = { pageTitleText = it },
-                                    placeholder = parentPageSet.title?.takeIf { it.isNotBlank() } ?: "Album default title",
-                                )
-
-                                DesktopFormField(
-                                    label = "Page Subtitle (Optional)",
-                                    value = pageSubtitleText,
-                                    onValueChange = { pageSubtitleText = it },
-                                    placeholder = parentPageSet.subtitle?.takeIf { it.isNotBlank() } ?: "Album default subtitle",
-                                )
-
-                                DesktopFormField(
-                                    label = "Section Title (Optional)",
-                                    value = pageSectionTitleText,
-                                    onValueChange = { pageSectionTitleText = it },
-                                    placeholder = "e.g. Definitives 1939",
-                                )
-
-                                DesktopFormField(
-                                    label = "Section Intro (Optional)",
-                                    value = pageSectionIntroText,
-                                    onValueChange = { pageSectionIntroText = it },
-                                    placeholder = "e.g. Narrative paragraph describing the stamp issue...",
-                                    singleLine = false,
-                                )
-
-                                DesktopFormField(
-                                    label = "Section Summary (Optional)",
-                                    value = pageSectionSummaryText,
-                                    onValueChange = { pageSectionSummaryText = it },
-                                    placeholder = "e.g. Technical details, printings, or varieties summary...",
-                                    singleLine = false,
-                                )
-
-                                DesktopFormField(
-                                    label = "Footnote (Optional)",
-                                    value = pageFootnoteText,
-                                    onValueChange = { pageFootnoteText = it },
-                                    placeholder = parentPageSet.footnote?.takeIf { it.isNotBlank() } ?: "Bottom-pinned footnote inside border (e.g. Continued on page 2)",
-                                )
-
-                                DesktopFormField(
-                                    label = "Page Footer (Optional)",
-                                    value = pageFooterText,
-                                    onValueChange = { pageFooterText = it },
-                                    placeholder = parentPageSet.pageFooter?.takeIf { it.isNotBlank() } ?: "Album default running footer (below border)",
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                ) {
-                                    val candidateSets =
-                                        remember(collectibleSets, parentPageSet.countryId, parentPageSet.sectionId) {
-                                            val filtered =
-                                                collectibleSets.filter { itemSet ->
-                                                    val matchesCountry =
-                                                        parentPageSet.countryId.isNullOrBlank() ||
-                                                            itemSet.countryId == parentPageSet.countryId
-                                                    val matchesSection =
-                                                        parentPageSet.sectionId.isNullOrBlank() ||
-                                                            itemSet.sectionId == parentPageSet.sectionId
-                                                    matchesCountry && matchesSection
-                                                }
-                                            if (filtered.isNotEmpty()) {
-                                                filtered.sortedBy { it.name.lowercase() }
-                                            } else {
-                                                collectibleSets.sortedBy { it.name.lowercase() }
-                                            }
-                                        }
-                                    val activeSetName =
-                                        collectibleSets.find { it.id == selectedSetId }?.name ?: "None (Custom)"
-                                    DesktopDropdownField(
-                                        label = "Source Set",
-                                        value = activeSetName,
-                                        expanded = setDropdownExpanded,
-                                        onExpandedChange = { setDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                                     ) {
-                                        DropdownMenuItem(
-                                            text = { Text("None (Custom)") },
-                                            onClick = {
-                                                selectedSetId = null
-                                                setDropdownExpanded = false
-                                            },
+                                        DesktopFormField(
+                                            label = "Page Name / Subtitle",
+                                            value = pageName,
+                                            onValueChange = { pageName = it },
+                                            placeholder = "e.g. 1935 Silver Jubilee Issue",
+                                            modifier = Modifier.weight(2.5f),
                                         )
-                                        candidateSets.forEach { itemSet ->
-                                            DropdownMenuItem(
-                                                text = { Text(itemSet.name) },
-                                                onClick = {
-                                                    selectedSetId = itemSet.id
-                                                    if (pageName.isBlank()) {
-                                                        pageName = itemSet.name
+
+                                        DesktopFormField(
+                                            label = "Sequence",
+                                            value = sequence,
+                                            onValueChange = { sequence = it },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        val candidateSets =
+                                            remember(collectibleSets, parentPageSet.countryId, parentPageSet.sectionId) {
+                                                val filtered =
+                                                    collectibleSets.filter { itemSet ->
+                                                        val matchesCountry =
+                                                            parentPageSet.countryId.isNullOrBlank() ||
+                                                                itemSet.countryId == parentPageSet.countryId
+                                                        val matchesSection =
+                                                            parentPageSet.sectionId.isNullOrBlank() ||
+                                                                itemSet.sectionId == parentPageSet.sectionId
+                                                        matchesCountry && matchesSection
                                                     }
+                                                if (filtered.isNotEmpty()) {
+                                                    filtered.sortedBy { it.name.lowercase() }
+                                                } else {
+                                                    collectibleSets.sortedBy { it.name.lowercase() }
+                                                }
+                                            }
+                                        val activeSetName =
+                                            collectibleSets.find { it.id == selectedSetId }?.name ?: "None (Custom)"
+                                        DesktopDropdownField(
+                                            label = "Source Set",
+                                            value = activeSetName,
+                                            expanded = setDropdownExpanded,
+                                            onExpandedChange = { setDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("None (Custom)") },
+                                                onClick = {
+                                                    selectedSetId = null
                                                     setDropdownExpanded = false
                                                 },
                                             )
+                                            candidateSets.forEach { itemSet ->
+                                                DropdownMenuItem(
+                                                    text = { Text(itemSet.name) },
+                                                    onClick = {
+                                                        selectedSetId = itemSet.id
+                                                        if (pageName.isBlank()) {
+                                                            pageName = itemSet.name
+                                                        }
+                                                        setDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        val activeFilterName =
+                                            savedDatasets.find { it.id == selectedFilterId }?.name ?: "None (All Items)"
+                                        DesktopDropdownField(
+                                            label = "Source Filter",
+                                            value = activeFilterName,
+                                            expanded = filterDropdownExpanded,
+                                            onExpandedChange = { filterDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("None (All Items)") },
+                                                onClick = {
+                                                    selectedFilterId = null
+                                                    filterDropdownExpanded = false
+                                                },
+                                            )
+                                            savedDatasets.forEach { ds ->
+                                                DropdownMenuItem(
+                                                    text = { Text(ds.name) },
+                                                    onClick = {
+                                                        selectedFilterId = ds.id
+                                                        filterDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
 
-                                    val activeFilterName =
-                                        savedDatasets.find { it.id == selectedFilterId }?.name ?: "None (All Items)"
+                                    if (selectedSetId != null && onPopulateFromSet != null) {
+                                        val activeSetName = collectibleSets.find { it.id == selectedSetId }?.name ?: "Set"
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        ) {
+                                            FilledTonalButton(
+                                                onClick = {
+                                                    val updated = buildUpdatedPage()
+                                                    onSave(updated)
+                                                    onPopulateFromSet(page.id, selectedSetId!!)
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                            ) {
+                                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "Populate Stamps from Set",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                            }
+                                            Text(
+                                                text = "Flows all items from '$activeSetName' onto this page",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Right Column: Dimensions Overrides & Template Override
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                        ) {
+                            // Card 2: Dimensions Overrides
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    Text(
+                                        text = "Dimensions Overrides (Optional)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Page Width Override",
+                                            value = pageWidth,
+                                            onValueChange = { pageWidth = it },
+                                            placeholder = "Inherit (${parentPageSet.pageWidth ?: 210.0})",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+
+                                        DesktopFormField(
+                                            label = "Page Height Override",
+                                            value = pageHeight,
+                                            onValueChange = { pageHeight = it },
+                                            placeholder = "Inherit (${parentPageSet.pageHeight ?: 297.0})",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Card 3: Template Override
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    Text(
+                                        text = "Template Override",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    val defaultLabel = "Inherit (${parentPageSet.templateFilename ?: "None"})"
                                     DesktopDropdownField(
-                                        label = "Source Filter",
-                                        value = activeFilterName,
-                                        expanded = filterDropdownExpanded,
-                                        onExpandedChange = { filterDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
+                                        label = "Template Override",
+                                        value = templateFilename ?: defaultLabel,
+                                        expanded = templateDropdownExpanded,
+                                        onExpandedChange = { templateDropdownExpanded = it },
                                     ) {
                                         DropdownMenuItem(
-                                            text = { Text("None (All Items)") },
+                                            text = { Text(defaultLabel) },
                                             onClick = {
-                                                selectedFilterId = null
-                                                filterDropdownExpanded = false
+                                                templateFilename = null
+                                                templateDropdownExpanded = false
                                             },
                                         )
-                                        savedDatasets.forEach { ds ->
+                                        templates.forEach { filename ->
                                             DropdownMenuItem(
-                                                text = { Text(ds.name) },
+                                                text = { Text(filename) },
                                                 onClick = {
-                                                    selectedFilterId = ds.id
-                                                    filterDropdownExpanded = false
+                                                    templateFilename = filename
+                                                    templateDropdownExpanded = false
                                                 },
                                             )
                                         }
@@ -499,388 +719,451 @@ internal fun PageDetailEditor(
                             }
                         }
                     }
-
-                    // Right Column: Dimensions Overrides & Template Override
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                } else if (selectedTabIndex == 1) {
+                    // Tab 1: Content
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                     ) {
-                        // Card 2: Dimensions Overrides
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        // Left Column: Page Headings, Titles & Footers
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                             ) {
-                                Text(
-                                    text = "Dimensions Overrides (Optional)",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                                 ) {
-                                    DesktopFormField(
-                                        label = "Page Width Override",
-                                        value = pageWidth,
-                                        onValueChange = { pageWidth = it },
-                                        placeholder = "Inherit (${parentPageSet.pageWidth ?: 210.0})",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
+                                    Text(
+                                        text = "Page Headings & Titles",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
                                     )
 
                                     DesktopFormField(
-                                        label = "Page Height Override",
-                                        value = pageHeight,
-                                        onValueChange = { pageHeight = it },
-                                        placeholder = "Inherit (${parentPageSet.pageHeight ?: 297.0})",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
+                                        label = "Header (Optional)",
+                                        value = pageHeaderText,
+                                        onValueChange = { pageHeaderText = it },
+                                        placeholder = parentPageSet.header?.takeIf { it.isNotBlank() } ?: "Album default header (above border)",
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Page Title (Optional)",
+                                        value = pageTitleText,
+                                        onValueChange = { pageTitleText = it },
+                                        placeholder = parentPageSet.title?.takeIf { it.isNotBlank() } ?: "Album default title",
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Page Subtitle (Optional)",
+                                        value = pageSubtitleText,
+                                        onValueChange = { pageSubtitleText = it },
+                                        placeholder = parentPageSet.subtitle?.takeIf { it.isNotBlank() } ?: "Album default subtitle",
+                                    )
+                                }
+                            }
+
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    Text(
+                                        text = "Footers & Footnotes",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Footnote (Optional)",
+                                        value = pageFootnoteText,
+                                        onValueChange = { pageFootnoteText = it },
+                                        placeholder = parentPageSet.footnote?.takeIf { it.isNotBlank() } ?: "Bottom-pinned footnote inside border (e.g. Continued on page 2)",
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Page Footer (Optional)",
+                                        value = pageFooterText,
+                                        onValueChange = { pageFooterText = it },
+                                        placeholder = parentPageSet.pageFooter?.takeIf { it.isNotBlank() } ?: "Album default running footer (below border)",
                                     )
                                 }
                             }
                         }
 
-                        // Card 3: Template Override
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        // Right Column: Section Content
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                             ) {
-                                Text(
-                                    text = "Template Override",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                val defaultLabel = "Inherit (${parentPageSet.templateFilename ?: "None"})"
-                                DesktopDropdownField(
-                                    label = "Template Override",
-                                    value = templateFilename ?: defaultLabel,
-                                    expanded = templateDropdownExpanded,
-                                    onExpandedChange = { templateDropdownExpanded = it },
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                                 ) {
-                                    DropdownMenuItem(
-                                        text = { Text(defaultLabel) },
-                                        onClick = {
-                                            templateFilename = null
-                                            templateDropdownExpanded = false
-                                        },
+                                    Text(
+                                        text = "Section Content",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
                                     )
-                                    templates.forEach { filename ->
-                                        DropdownMenuItem(
-                                            text = { Text(filename) },
-                                            onClick = {
-                                                templateFilename = filename
-                                                templateDropdownExpanded = false
-                                            },
+
+                                    DesktopFormField(
+                                        label = "Section Title (Optional)",
+                                        value = pageSectionTitleText,
+                                        onValueChange = { pageSectionTitleText = it },
+                                        placeholder = "e.g. Definitives 1939",
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Section Intro (Optional)",
+                                        value = pageSectionIntroText,
+                                        onValueChange = { pageSectionIntroText = it },
+                                        placeholder = "e.g. Narrative paragraph describing the stamp issue...",
+                                        singleLine = false,
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Section Summary (Optional)",
+                                        value = pageSectionSummaryText,
+                                        onValueChange = { pageSectionSummaryText = it },
+                                        placeholder = "e.g. Technical details, printings, or varieties summary...",
+                                        singleLine = false,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Tab 2: Typography & Spacing
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                    ) {
+                        // Left Column: Page Typography
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                        ) {
+                            // Card 4: Page Typography
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    Text(
+                                        text = "Page Typography",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopDropdownField(
+                                            label = "Title Font Family",
+                                            value = selectedTitleFontName,
+                                            expanded = titleFontDropdownExpanded,
+                                            onExpandedChange = { titleFontDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Inherit ($parentTitleFontName)") },
+                                                onClick = {
+                                                    titleFontFamily = ""
+                                                    titleFontDropdownExpanded = false
+                                                },
+                                            )
+                                            allFonts.forEach { font ->
+                                                DropdownMenuItem(
+                                                    text = { Text(font.displayName) },
+                                                    onClick = {
+                                                        titleFontFamily = font.code
+                                                        titleFontDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        DesktopFormField(
+                                            label = "Title Font Size",
+                                            value = titleFontSize,
+                                            onValueChange = { titleFontSize = it },
+                                            placeholder = "Inherit (${parentPageSet.titleFontSize ?: 20.0})",
+                                            suffix = "pt",
+                                            modifier = Modifier.width(140.dp),
                                         )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopDropdownField(
+                                            label = "Page Text Font Family",
+                                            value = selectedFontName,
+                                            expanded = fontDropdownExpanded,
+                                            onExpandedChange = { fontDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Inherit ($parentPageFontName)") },
+                                                onClick = {
+                                                    fontFamily = ""
+                                                    fontDropdownExpanded = false
+                                                },
+                                            )
+                                            allFonts.forEach { font ->
+                                                DropdownMenuItem(
+                                                    text = { Text(font.displayName) },
+                                                    onClick = {
+                                                        fontFamily = font.code
+                                                        fontDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        DesktopFormField(
+                                            label = "Page Text Font Size",
+                                            value = fontSize,
+                                            onValueChange = { fontSize = it },
+                                            placeholder = "Inherit (${parentPageSet.pageFontSize ?: 10.0})",
+                                            suffix = "pt",
+                                            modifier = Modifier.width(140.dp),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        DesktopDropdownField(
+                                            label = "Item Font Family",
+                                            value = selectedItemFontName,
+                                            expanded = itemFontDropdownExpanded,
+                                            onExpandedChange = { itemFontDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Inherit ($parentItemFontName)") },
+                                                onClick = {
+                                                    itemFontFamily = ""
+                                                    itemFontDropdownExpanded = false
+                                                },
+                                            )
+                                            allFonts.forEach { font ->
+                                                DropdownMenuItem(
+                                                    text = { Text(font.displayName) },
+                                                    onClick = {
+                                                        itemFontFamily = font.code
+                                                        itemFontDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        DesktopFormField(
+                                            label = "Item Font Size",
+                                            value = itemFontSize,
+                                            onValueChange = { itemFontSize = it },
+                                            placeholder = "Inherit (${parentPageSet.itemFontSize ?: 8.0})",
+                                            suffix = "pt",
+                                            modifier = Modifier.width(140.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Right Column: Spacing Overrides
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                        ) {
+                            // Card 5: Spacing Overrides
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    Text(
+                                        text = "Spacing Overrides",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Col Spacing Override",
+                                            value = colSpacing,
+                                            onValueChange = { colSpacing = it },
+                                            placeholder = "Inherit (${parentPageSet.horizontalSpacing ?: 5.0})",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+
+                                        DesktopFormField(
+                                            label = "Row Spacing Override",
+                                            value = rowSpacing,
+                                            onValueChange = { rowSpacing = it },
+                                            placeholder = "Inherit (${parentPageSet.verticalSpacing ?: 5.0})",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = Dimens.spacingSmall),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    )
+
+                                    Text(
+                                        text = "Vertical Content Spacing Overrides",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Title Top Offset",
+                                            value = titleTopOffset,
+                                            onValueChange = { titleTopOffset = it },
+                                            placeholder = "Inherit (${parentPageSet.titleTopOffset})",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        DesktopFormField(
+                                            label = "Title Spacing",
+                                            value = titleSpacing,
+                                            onValueChange = { titleSpacing = it },
+                                            placeholder = "Inherit (${parentPageSet.titleSpacing})",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Subtitle Spacing",
+                                            value = subtitleSpacing,
+                                            onValueChange = { subtitleSpacing = it },
+                                            placeholder = "Inherit (${parentPageSet.subtitleSpacing})",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        DesktopFormField(
+                                            label = "Section Title Spacing",
+                                            value = sectionTitleSpacing,
+                                            onValueChange = { sectionTitleSpacing = it },
+                                            placeholder = "Inherit (${parentPageSet.sectionTitleSpacing})",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Section Intro Spacing",
+                                            value = sectionIntroSpacing,
+                                            onValueChange = { sectionIntroSpacing = it },
+                                            placeholder = "Inherit (${parentPageSet.sectionIntroSpacing})",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        DesktopFormField(
+                                            label = "Section Summary Spacing",
+                                            value = sectionSummarySpacing,
+                                            onValueChange = { sectionSummarySpacing = it },
+                                            placeholder = "Inherit (${parentPageSet.sectionSummarySpacing})",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        DesktopFormField(
+                                            label = "Footnote Bottom Offset",
+                                            value = footnoteBottomOffset,
+                                            onValueChange = { footnoteBottomOffset = it },
+                                            placeholder = "Inherit (${parentPageSet.footnoteBottomOffset})",
+                                            suffix = "mm",
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Spacer(modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
                         }
                     }
                 }
-            } else {
-                // Tab 1: Typography & Spacing
+            }
+
+            if (isWide && showPreview) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
                     horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                 ) {
-                    // Left Column: Page Typography
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1.15f).fillMaxHeight().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                     ) {
-                        // Card 4: Page Typography
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                            ) {
-                                Text(
-                                    text = "Page Typography",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopDropdownField(
-                                        label = "Title Font Family",
-                                        value = selectedTitleFontName,
-                                        expanded = titleFontDropdownExpanded,
-                                        onExpandedChange = { titleFontDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("Inherit ($parentTitleFontName)") },
-                                            onClick = {
-                                                titleFontFamily = ""
-                                                titleFontDropdownExpanded = false
-                                            },
-                                        )
-                                        allFonts.forEach { font ->
-                                            DropdownMenuItem(
-                                                text = { Text(font.displayName) },
-                                                onClick = {
-                                                    titleFontFamily = font.code
-                                                    titleFontDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-
-                                    DesktopFormField(
-                                        label = "Title Font Size",
-                                        value = titleFontSize,
-                                        onValueChange = { titleFontSize = it },
-                                        placeholder = "Inherit (${parentPageSet.titleFontSize ?: 20.0})",
-                                        suffix = "pt",
-                                        modifier = Modifier.width(140.dp),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopDropdownField(
-                                        label = "Page Text Font Family",
-                                        value = selectedFontName,
-                                        expanded = fontDropdownExpanded,
-                                        onExpandedChange = { fontDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("Inherit ($parentPageFontName)") },
-                                            onClick = {
-                                                fontFamily = ""
-                                                fontDropdownExpanded = false
-                                            },
-                                        )
-                                        allFonts.forEach { font ->
-                                            DropdownMenuItem(
-                                                text = { Text(font.displayName) },
-                                                onClick = {
-                                                    fontFamily = font.code
-                                                    fontDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-
-                                    DesktopFormField(
-                                        label = "Page Text Font Size",
-                                        value = fontSize,
-                                        onValueChange = { fontSize = it },
-                                        placeholder = "Inherit (${parentPageSet.pageFontSize ?: 10.0})",
-                                        suffix = "pt",
-                                        modifier = Modifier.width(140.dp),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                    verticalAlignment = Alignment.Bottom,
-                                ) {
-                                    DesktopDropdownField(
-                                        label = "Item Font Family",
-                                        value = selectedItemFontName,
-                                        expanded = itemFontDropdownExpanded,
-                                        onExpandedChange = { itemFontDropdownExpanded = it },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("Inherit ($parentItemFontName)") },
-                                            onClick = {
-                                                itemFontFamily = ""
-                                                itemFontDropdownExpanded = false
-                                            },
-                                        )
-                                        allFonts.forEach { font ->
-                                            DropdownMenuItem(
-                                                text = { Text(font.displayName) },
-                                                onClick = {
-                                                    itemFontFamily = font.code
-                                                    itemFontDropdownExpanded = false
-                                                },
-                                            )
-                                        }
-                                    }
-
-                                    DesktopFormField(
-                                        label = "Item Font Size",
-                                        value = itemFontSize,
-                                        onValueChange = { itemFontSize = it },
-                                        placeholder = "Inherit (${parentPageSet.itemFontSize ?: 8.0})",
-                                        suffix = "pt",
-                                        modifier = Modifier.width(140.dp),
-                                    )
-                                }
-                            }
-                        }
+                        TabContent()
                     }
-
-                    // Right Column: Spacing Overrides
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                    ) {
-                        // Card 5: Spacing Overrides
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                            ) {
-                                Text(
-                                    text = "Spacing Overrides",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                ) {
-                                    DesktopFormField(
-                                        label = "Col Spacing Override",
-                                        value = colSpacing,
-                                        onValueChange = { colSpacing = it },
-                                        placeholder = "Inherit (${parentPageSet.horizontalSpacing ?: 5.0})",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-
-                                    DesktopFormField(
-                                        label = "Row Spacing Override",
-                                        value = rowSpacing,
-                                        onValueChange = { rowSpacing = it },
-                                        placeholder = "Inherit (${parentPageSet.verticalSpacing ?: 5.0})",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(vertical = Dimens.spacingSmall),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                )
-
-                                Text(
-                                    text = "Vertical Content Spacing Overrides",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                ) {
-                                    DesktopFormField(
-                                        label = "Title Top Offset",
-                                        value = titleTopOffset,
-                                        onValueChange = { titleTopOffset = it },
-                                        placeholder = "Inherit (${parentPageSet.titleTopOffset})",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    DesktopFormField(
-                                        label = "Title Spacing",
-                                        value = titleSpacing,
-                                        onValueChange = { titleSpacing = it },
-                                        placeholder = "Inherit (${parentPageSet.titleSpacing})",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                ) {
-                                    DesktopFormField(
-                                        label = "Subtitle Spacing",
-                                        value = subtitleSpacing,
-                                        onValueChange = { subtitleSpacing = it },
-                                        placeholder = "Inherit (${parentPageSet.subtitleSpacing})",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    DesktopFormField(
-                                        label = "Section Title Spacing",
-                                        value = sectionTitleSpacing,
-                                        onValueChange = { sectionTitleSpacing = it },
-                                        placeholder = "Inherit (${parentPageSet.sectionTitleSpacing})",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                ) {
-                                    DesktopFormField(
-                                        label = "Section Intro Spacing",
-                                        value = sectionIntroSpacing,
-                                        onValueChange = { sectionIntroSpacing = it },
-                                        placeholder = "Inherit (${parentPageSet.sectionIntroSpacing})",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    DesktopFormField(
-                                        label = "Section Summary Spacing",
-                                        value = sectionSummarySpacing,
-                                        onValueChange = { sectionSummarySpacing = it },
-                                        placeholder = "Inherit (${parentPageSet.sectionSummarySpacing})",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                ) {
-                                    DesktopFormField(
-                                        label = "Footnote Bottom Offset",
-                                        value = footnoteBottomOffset,
-                                        onValueChange = { footnoteBottomOffset = it },
-                                        placeholder = "Inherit (${parentPageSet.footnoteBottomOffset})",
-                                        suffix = "mm",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
+                    PreviewCard(cardModifier = Modifier.weight(0.85f).fillMaxHeight())
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.paddingLarge),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    TabContent()
+                    if (showPreview) {
+                        PreviewCard(cardModifier = Modifier.fillMaxWidth().height(500.dp))
                     }
                 }
             }

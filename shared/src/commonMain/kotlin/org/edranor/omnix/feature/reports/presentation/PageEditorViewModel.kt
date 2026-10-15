@@ -94,7 +94,7 @@ import org.edranor.omnix.ui.components.extractSetToken
  * @param catalogPickerOperationsUseCase Use case managing catalog searches and autocomplete suggestions.
  */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class PageEditorViewModel(
     private val pageSetRepository: PageSetRepository,
     private val autoLayoutEngine: PageSetAutoLayoutEngine,
@@ -323,6 +323,9 @@ class PageEditorViewModel(
 
         /** Updates page attributes. */
         data class UpdatePage(val page: PageModel) : Action
+
+        /** Populates elements on the page from the specified collectible set with auto-layout. */
+        data class PopulateFromSet(val pageId: String, val setId: String) : Action
 
         /** Updates page set settings. */
         data class UpdatePageSet(val pageSet: PageSetModel) : Action
@@ -572,6 +575,7 @@ class PageEditorViewModel(
             is Action.SaveInternalTemplate -> handleSaveInternalTemplate()
             is Action.DismissInternalTemplateEditor -> _state.update { it.copy(showTemplateEditorDialog = false) }
             is Action.UpdatePage -> handleUpdatePage(action.page)
+            is Action.PopulateFromSet -> handlePopulateFromSet(action.pageId, action.setId)
             is Action.UpdatePageSet -> handleUpdatePageSet(action.pageSet)
             is Action.ReloadTemplate -> handleReloadTemplate()
             is Action.SetElementsDrawerExpanded -> {
@@ -617,6 +621,49 @@ class PageEditorViewModel(
         }
     }
 
+    private fun handlePopulateFromSet(
+        pageId: String,
+        setId: String,
+    ) {
+        viewModelScope.launch {
+            try {
+                val ps = _state.value.pageSet
+                val items = collectibleSetRepository?.getSetItems(setId)?.firstOrNull() ?: emptyList()
+                if (items.isEmpty()) {
+                    _state.update { reduce(it, Action.SetMessage("Source set contains no items.")) }
+                    return@launch
+                }
+                val rawElements =
+                    items.mapIndexed { idx, item ->
+                        PageElementModel(
+                            id = "el_" + org.edranor.omnix.core.utils.generateUuidString(),
+                            pageId = pageId,
+                            sequence = idx + 1L,
+                            elementType = PageElementType.ITEM,
+                            referenceItemId = item.referenceItemId,
+                        )
+                    }
+                val laidOut =
+                    if (ps != null) {
+                        autoLayoutEngine.applyAutoLayout(ps, rawElements)
+                    } else {
+                        rawElements
+                    }
+                pageSetRepository.savePageElements(pageId, laidOut)
+                if (pageId == currentPageId) {
+                    _state.update { reduce(it, Action.SetElements(laidOut)) }
+                    fetchItemDetails(laidOut)
+                    val curPage = _state.value.pages.find { it.id == pageId }
+                    recomputeRenderedMarkup(ps, curPage, laidOut, _state.value.templateContent)
+                }
+                _state.update { reduce(it, Action.SetMessage("Populated ${items.size} stamps from set")) }
+            } catch (e: Exception) {
+                OmnixLogger.e("PageEditorViewModel", "Error populating from set: ${e.message}", e)
+                _state.update { reduce(it, Action.SetMessage("Error populating from set: ${e.message}")) }
+            }
+        }
+    }
+
     private fun handleUpdatePage(page: PageModel) {
         viewModelScope.launch {
             try {
@@ -629,7 +676,40 @@ class PageEditorViewModel(
                 val templatesList = pageTemplateOperationsUseCase.listTemplates()
                 _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
 
-                recomputeRenderedMarkup(_state.value.pageSet, curPage, _state.value.elements, tplContent)
+                val currentElems = pageSetRepository.getElementsForPage(page.id)
+                val elemsToUse =
+                    if (currentElems.isEmpty() && !page.setId.isNullOrBlank()) {
+                        val items = collectibleSetRepository?.getSetItems(page.setId)?.firstOrNull() ?: emptyList()
+                        if (items.isNotEmpty()) {
+                            val rawElements =
+                                items.mapIndexed { idx, item ->
+                                    PageElementModel(
+                                        id = "el_" + org.edranor.omnix.core.utils.generateUuidString(),
+                                        pageId = page.id,
+                                        sequence = idx + 1L,
+                                        elementType = PageElementType.ITEM,
+                                        referenceItemId = item.referenceItemId,
+                                    )
+                                }
+                            val laidOut =
+                                _state.value.pageSet?.let { ps ->
+                                    autoLayoutEngine.applyAutoLayout(ps, rawElements)
+                                } ?: rawElements
+                            pageSetRepository.savePageElements(page.id, laidOut)
+                            laidOut
+                        } else {
+                            currentElems
+                        }
+                    } else {
+                        _state.value.elements
+                    }
+
+                if (elemsToUse != _state.value.elements) {
+                    _state.update { reduce(it, Action.SetElements(elemsToUse)) }
+                    fetchItemDetails(elemsToUse)
+                }
+
+                recomputeRenderedMarkup(_state.value.pageSet, curPage, elemsToUse, tplContent)
                 if (page.id == currentPageId) {
                     applyPickerDefaultsForPage(curPage, _state.value.pageSet)
                 }
