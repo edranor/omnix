@@ -131,6 +131,8 @@ data class DslPageObject(
     val font: DslFontValue?,
     val titleFont: DslFontValue? = null,
     val itemFont: DslFontValue? = null,
+    val showCatalogCode: Boolean = true,
+    val showIssueYear: Boolean = true,
     val elements: List<DslElementObject>,
 ) {
     fun getProperty(prop: String): Any? =
@@ -160,6 +162,8 @@ data class DslPageObject(
             "title_font" -> titleFont
             "font", "page_font" -> font
             "item_font" -> itemFont
+            "show_catalog_code" -> showCatalogCode
+            "show_issue_year" -> showIssueYear
             "elements" -> elements
             else -> null
         }
@@ -322,13 +326,13 @@ class OmnixAstBuilder {
                     sectionSummary = p.sectionSummary,
                     footnote = p.footnote,
                     pageFooter = p.pageFooter,
-                    titleTopOffset = p.titleTopOffset,
-                    titleSpacing = p.titleSpacing,
-                    subtitleSpacing = p.subtitleSpacing,
-                    sectionTitleSpacing = p.sectionTitleSpacing,
-                    sectionIntroSpacing = p.sectionIntroSpacing,
-                    sectionSummarySpacing = p.sectionSummarySpacing,
-                    footnoteBottomOffset = p.footnoteBottomOffset,
+                    titleTopOffset = p.titleTopOffset ?: pageSet.titleTopOffset,
+                    titleSpacing = p.titleSpacing ?: pageSet.titleSpacing,
+                    subtitleSpacing = p.subtitleSpacing ?: pageSet.subtitleSpacing,
+                    sectionTitleSpacing = p.sectionTitleSpacing ?: pageSet.sectionTitleSpacing,
+                    sectionIntroSpacing = p.sectionIntroSpacing ?: pageSet.sectionIntroSpacing,
+                    sectionSummarySpacing = p.sectionSummarySpacing ?: pageSet.sectionSummarySpacing,
+                    footnoteBottomOffset = p.footnoteBottomOffset ?: pageSet.footnoteBottomOffset,
                     number = if (p.sequence > 0L) p.sequence.toInt() else index + 1,
                     width = p.pageWidth,
                     height = p.pageHeight,
@@ -337,6 +341,8 @@ class OmnixAstBuilder {
                     font = pageFont,
                     titleFont = titleFont,
                     itemFont = itemFont,
+                    showCatalogCode = p.showCatalogCode,
+                    showIssueYear = p.showIssueYear,
                     elements = dslElements,
                 )
             }

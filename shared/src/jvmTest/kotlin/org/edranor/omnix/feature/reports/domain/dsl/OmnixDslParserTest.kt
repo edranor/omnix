@@ -1071,4 +1071,126 @@ class OmnixDslParserTest {
         assertEquals(6.5, cfg.insideBorderSectionTitle?.offsetMm)
         assertEquals(5.5, cfg.footnote?.offsetMm)
     }
+
+    @Test
+    fun `buildFromPageSet falls back to pageSet sectionIntroSpacing and sectionSummarySpacing`() {
+        val pageSet =
+            PageSetModel(
+                id = "ps_spacing_fallback",
+                name = "KGVI Album",
+                title = "Great Britain",
+                sectionIntroSpacing = 8.5,
+                sectionSummarySpacing = 9.5,
+            )
+        val page =
+            PageModel(
+                id = "p_spacing_fallback",
+                pageSetId = "ps_spacing_fallback",
+                sequence = 1L,
+                name = "1937 Definitives",
+                sectionIntro = "Intro text here",
+                sectionSummary = "Summary text here",
+            )
+
+        val ast =
+            builder.buildFromPageSet(
+                pageSet = pageSet,
+                pages = listOf(page to emptyList()),
+                referenceItems = emptyMap(),
+                templateContent = BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+            )
+
+        val astPage = ast.pages[0]
+        val textBlocks = astPage.nodes.filterIsInstance<AstPageNode.TextBlock>()
+        val introBlock = textBlocks.find { it.text.contains("Intro text here") }
+        val summaryBlock = textBlocks.find { it.text.contains("Summary text here") }
+
+        assertNotNull(introBlock)
+        assertEquals(8.5, introBlock.vspaceMm)
+
+        assertNotNull(summaryBlock)
+        // summaryBlock vspace is from paragraph node, but preceding vertical space or block has 9.5
+        val vspaceNodes = astPage.nodes.filterIsInstance<AstPageNode.VerticalSpace>()
+        assertTrue(vspaceNodes.any { it.heightMm == 9.5 })
+    }
+
+    @Test
+    fun `buildFromPageSet omits issue year when showIssueYear is false on page`() {
+        val pageSet =
+            PageSetModel(
+                id = "ps_year",
+                name = "KGVI Album",
+            )
+        val page =
+            PageModel(
+                id = "p_year",
+                pageSetId = "ps_year",
+                sequence = 1L,
+                name = "1937 Definitives",
+                showIssueYear = false,
+                showCatalogCode = true,
+            )
+        val elem =
+            PageElementModel(
+                id = "elem1",
+                pageId = "p_year",
+                sequence = 1L,
+                elementType = PageElementType.ITEM,
+                referenceItemId = "ref1",
+                width = 25.0,
+                height = 30.0,
+            )
+        val refItem =
+            ReferenceItemModel(
+                id = "ref1",
+                title = "1d Scarlet",
+                catalogCode = "SG 464",
+                issueYear = 1937,
+            )
+
+        val ast =
+            builder.buildFromPageSet(
+                pageSet = pageSet,
+                pages = listOf(page to listOf(elem)),
+                referenceItems = mapOf("ref1" to refItem),
+                templateContent = BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+            )
+
+        val astPage = ast.pages[0]
+        val rows = astPage.nodes.filterIsInstance<AstPageNode.ItemRow>()
+        assertTrue(rows.isNotEmpty())
+        val item = rows.first().items.first() as AstRowItem.ItemBox
+        // With only catalog code shown (single footer item), it should be centered
+        assertEquals("", item.footerLeftText)
+        assertEquals("SG 464", item.footerCenterText)
+        assertEquals("", item.footerRightText)
+
+        // When both are enabled, it should use left and right
+        val bothPage = page.copy(showIssueYear = true, showCatalogCode = true)
+        val astBoth =
+            builder.buildFromPageSet(
+                pageSet = pageSet,
+                pages = listOf(bothPage to listOf(elem)),
+                referenceItems = mapOf("ref1" to refItem),
+                templateContent = BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+            )
+        val itemBoth = astBoth.pages[0].nodes.filterIsInstance<AstPageNode.ItemRow>().first().items.first() as AstRowItem.ItemBox
+        assertEquals("SG 464", itemBoth.footerLeftText)
+        assertEquals("", itemBoth.footerCenterText)
+        assertEquals("1937", itemBoth.footerRightText)
+
+        // When only issue year is enabled (single footer item), it should be centered
+        val yearOnlyPage = page.copy(showIssueYear = true, showCatalogCode = false)
+        val astYearOnly =
+            builder.buildFromPageSet(
+                pageSet = pageSet,
+                pages = listOf(yearOnlyPage to listOf(elem)),
+                referenceItems = mapOf("ref1" to refItem),
+                templateContent = BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+            )
+        val itemYearOnly = astYearOnly.pages[0].nodes.filterIsInstance<AstPageNode.ItemRow>().first().items.first() as AstRowItem.ItemBox
+        assertEquals("", itemYearOnly.footerLeftText)
+        assertEquals("1937", itemYearOnly.footerCenterText)
+        assertEquals("", itemYearOnly.footerRightText)
+    }
 }

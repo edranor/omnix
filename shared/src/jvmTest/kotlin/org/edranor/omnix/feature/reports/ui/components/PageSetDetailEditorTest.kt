@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -140,6 +141,34 @@ class PageSetDetailEditorTest {
 
         assertNotNull(savedModel)
         assertEquals("Renamed Album", savedModel.name)
+    }
+
+    @Test
+    fun testPageSetDetailEditor_defaultLayoutHintPresetSelectionAndSave() {
+        var savedModel: PageSetModel? = null
+
+        composeTestRule.setContent {
+            PageSetDetailEditor(
+                pageSet = existingPageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                isCreating = false,
+                onSave = { savedModel = it },
+            )
+        }
+
+        // Layout Presets now lives on General & Layout tab (the default initial tab)
+        composeTestRule.onNodeWithContentDescription("Layout Presets").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Diamond (3, 4, 3)").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save Changes").assertIsEnabled().performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedModel)
+        assertEquals("3, 4, 3", savedModel.defaultLayoutHint)
     }
 
     @Test

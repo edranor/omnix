@@ -208,6 +208,7 @@ class PageSetImporter(
                 sectionIntroSpacing = bundle.pageSet.sectionIntroSpacing,
                 sectionSummarySpacing = bundle.pageSet.sectionSummarySpacing,
                 footnoteBottomOffset = bundle.pageSet.footnoteBottomOffset,
+                defaultLayoutHint = bundle.pageSet.defaultLayoutHint,
             )
         pageSetRepository.insertPageSet(pageSetModel)
 
@@ -260,6 +261,9 @@ class PageSetImporter(
                     footnoteBottomOffset = pageData.footnoteBottomOffset,
                     searchQuery = pageData.searchQuery,
                     sortQuery = pageData.sortQuery,
+                    layoutHint = pageData.layoutHint,
+                    showCatalogCode = pageData.showCatalogCode,
+                    showIssueYear = pageData.showIssueYear,
                 )
             pageSetRepository.insertPage(pageModel)
 

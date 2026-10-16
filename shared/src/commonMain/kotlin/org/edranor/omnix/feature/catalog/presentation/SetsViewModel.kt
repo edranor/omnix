@@ -761,10 +761,15 @@ class SetsViewModel(
                                     current.selectedSectionId,
                                     current.catalogSections,
                                 )
+                            val updatedSelected =
+                                current.selectedSet?.let { sel ->
+                                    setList.find { it.id == sel.id } ?: sel
+                                }
                             current.copy(
                                 allSets = evaluated,
                                 sets = filtered,
                                 setsBySection = grouped,
+                                selectedSet = updatedSelected,
                                 isLoading = false,
                             )
                         }
@@ -791,14 +796,15 @@ class SetsViewModel(
             return
         }
 
+        val isAlreadySelected = _state.value.selectedSet?.id == setId
         val cachedSet = _state.value.sets.firstOrNull { it.set.id == setId }?.set
         if (cachedSet != null) {
             _state.update {
                 it.copy(
                     selectedSet = cachedSet,
-                    selectedSetItems = emptyList(),
-                    selectedSetValuations = emptyList(),
-                    allocatedValues = emptyMap(),
+                    selectedSetItems = if (isAlreadySelected) it.selectedSetItems else emptyList(),
+                    selectedSetValuations = if (isAlreadySelected) it.selectedSetValuations else emptyList(),
+                    allocatedValues = if (isAlreadySelected) it.allocatedValues else emptyMap(),
                 )
             }
         }
@@ -830,7 +836,17 @@ class SetsViewModel(
         // Observe items
         launch {
             setRepository.getSetItems(setId).collect { items ->
-                val currentSet = _state.value.selectedSet ?: initialSet
+                val baseSet = _state.value.selectedSet ?: initialSet
+                val hasSubSets = _state.value.allSets.any { it.set.parentSetId == setId }
+                val currentSet =
+                    if (!hasSubSets) {
+                        baseSet.copy(
+                            memberItemsCount = items.size.toLong(),
+                            ownedItemsCount = items.count { it.ownedQuantity > 0 }.toLong(),
+                        )
+                    } else {
+                        baseSet
+                    }
                 val setVal = currentSet.latestValuationPrice ?: 0.0
                 val distMode = currentSet.latestDistributionMode ?: "AUTO"
                 val allocated =
@@ -1139,8 +1155,84 @@ class SetsViewModel(
     ) {
         viewModelScope.launch(defaultDispatcher) {
             try {
+                _state.update { current ->
+                    val isSelected = current.selectedSet?.id == setId
+                    val remainingItems =
+                        if (isSelected) {
+                            current.selectedSetItems.filterNot { it.referenceItemId == referenceItemId }
+                        } else {
+                            current.selectedSetItems
+                        }
+                    val existingSetRes = current.allSets.find { it.set.id == setId }
+                    if (existingSetRes != null) {
+                        val hasSubSets = current.allSets.any { it.set.parentSetId == setId }
+                        val newCount =
+                            if (!hasSubSets && isSelected) {
+                                remainingItems.size.toLong()
+                            } else {
+                                (existingSetRes.set.memberItemsCount - 1).coerceAtLeast(0)
+                            }
+                        val wasOwned =
+                            if (isSelected) {
+                                current.selectedSetItems.find { it.referenceItemId == referenceItemId }?.let { it.ownedQuantity > 0 } ?: false
+                            } else {
+                                false
+                            }
+                        val newOwnedCount =
+                            if (!hasSubSets && isSelected) {
+                                remainingItems.count { it.ownedQuantity > 0 }.toLong()
+                            } else {
+                                if (wasOwned) {
+                                    (existingSetRes.set.ownedItemsCount - 1).coerceAtLeast(0)
+                                } else {
+                                    existingSetRes.set.ownedItemsCount
+                                }
+                            }
+                        val updatedTargetSet =
+                            existingSetRes.set.copy(
+                                memberItemsCount = newCount,
+                                ownedItemsCount = newOwnedCount,
+                            )
+                        val evaluated =
+                            if (isSelected) {
+                                SetCompletenessEvaluator.evaluate(updatedTargetSet, remainingItems)
+                            } else {
+                                SetCompletenessEvaluator.evaluate(updatedTargetSet)
+                            }
+                        val updatedAllSets =
+                            current.allSets.map { res ->
+                                if (res.set.id == setId) evaluated else res
+                            }
+                        val (filtered, grouped) =
+                            filterAndGroupSets(
+                                updatedAllSets,
+                                current.selectedCountryId,
+                                current.selectedCountryGroupId,
+                                current.selectedSectionId,
+                                current.catalogSections,
+                            )
+                        current.copy(
+                            allSets = updatedAllSets,
+                            sets = filtered,
+                            setsBySection = grouped,
+                            selectedSet = if (isSelected) updatedTargetSet else current.selectedSet,
+                            selectedSetItems = remainingItems,
+                        )
+                    } else if (isSelected) {
+                        val updatedSet =
+                            current.selectedSet.copy(
+                                memberItemsCount = remainingItems.size.toLong(),
+                                ownedItemsCount = remainingItems.count { it.ownedQuantity > 0 }.toLong(),
+                            )
+                        current.copy(
+                            selectedSet = updatedSet,
+                            selectedSetItems = remainingItems,
+                        )
+                    } else {
+                        current
+                    }
+                }
                 setRepository.removeItemFromSet(setId, referenceItemId)
-                selectSet(setId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

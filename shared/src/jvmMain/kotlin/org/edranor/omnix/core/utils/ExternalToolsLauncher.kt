@@ -90,6 +90,16 @@ actual class ExternalToolsLauncher {
         if (!file.exists()) {
             return resetDefaultTemplate(directoryPath)
         }
+        try {
+            val content = file.readText()
+            val isFactoryTemplate = content.contains("album title=page_set.name") && content.contains("for el in p.elements")
+            val isOutdatedFactoryTemplate = isFactoryTemplate && (!content.contains("show_issue_year") || !content.contains("section_intro_spacing") || !content.contains("footer_center"))
+            if (isOutdatedFactoryTemplate && !content.contains("# USER_CUSTOMIZED")) {
+                file.writeText(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE)
+            }
+        } catch (_: Exception) {
+            // Non-fatal if read or update fails
+        }
         return true
     }
 

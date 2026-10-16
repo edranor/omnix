@@ -208,4 +208,453 @@ class PageSetAutoLayoutEngineTest {
             assertEquals(PageElementType.LINE_BREAK, layouted[3].elementType) // Wrap after TEXT
             assertEquals(PageElementType.ITEM, layouted[4].elementType) // e3
         }
+
+    @Test
+    fun testExplicitLayoutHintWrapsAccordingToSpecifiedPattern() =
+        runTest {
+            setupData()
+
+            val pageSet =
+                PageSetModel(
+                    id = "album1",
+                    name = "Test Page Set",
+                    templateFilename = null,
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                )
+
+            // 4 stamps of item1 (34mm each). Usable width is 170mm.
+            // 4 * 34 + 3 * 5 = 151mm <= 170mm. All 4 normally fit in 1 row!
+            val elements =
+                listOf(
+                    PageElementModel("e1", "p1", 1L, "ITEM", "item1"),
+                    PageElementModel("e2", "p1", 2L, "ITEM", "item1"),
+                    PageElementModel("e3", "p1", 3L, "ITEM", "item1"),
+                    PageElementModel("e4", "p1", 4L, "ITEM", "item1"),
+                )
+
+            // With layoutHint = "2, 2", it should produce: e1, e2, LINE_BREAK, e3, e4
+            val layouted = engine.applyAutoLayout(pageSet, elements, layoutHint = "2, 2")
+
+            assertEquals(5, layouted.size)
+            assertEquals("e1", layouted[0].id)
+            assertEquals("e2", layouted[1].id)
+            assertEquals(PageElementType.LINE_BREAK, layouted[2].elementType)
+            assertEquals("e3", layouted[3].id)
+            assertEquals("e4", layouted[4].id)
+        }
+
+    @Test
+    fun testDefaultLayoutHintUsedWhenPageHintNull() =
+        runTest {
+            setupData()
+
+            val pageSet =
+                PageSetModel(
+                    id = "album1",
+                    name = "Test Page Set",
+                    templateFilename = null,
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultLayoutHint = "2, 2",
+                )
+
+            val elements =
+                listOf(
+                    PageElementModel("e1", "p1", 1L, "ITEM", "item1"),
+                    PageElementModel("e2", "p1", 2L, "ITEM", "item1"),
+                    PageElementModel("e3", "p1", 3L, "ITEM", "item1"),
+                    PageElementModel("e4", "p1", 4L, "ITEM", "item1"),
+                )
+
+            val layouted = engine.applyAutoLayout(pageSet, elements, layoutHint = null)
+
+            assertEquals(5, layouted.size)
+            assertEquals("e1", layouted[0].id)
+            assertEquals("e2", layouted[1].id)
+            assertEquals(PageElementType.LINE_BREAK, layouted[2].elementType)
+            assertEquals("e3", layouted[3].id)
+            assertEquals("e4", layouted[4].id)
+        }
+
+    @Test
+    fun testLayoutHintCannotOverflowPhysicalPageWidth() =
+        runTest {
+            setupData()
+
+            val pageSet =
+                PageSetModel(
+                    id = "album1",
+                    name = "Test Page Set",
+                    templateFilename = null,
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                )
+
+            // item2 is 64mm wide (with mount). Usable width is 170mm.
+            // 2 items = 64 + 5 + 64 = 133mm.
+            // 3 items = 133 + 5 + 64 = 202mm > 170mm.
+            // Max that physically fits is 2.
+            val elements =
+                listOf(
+                    PageElementModel("e1", "p1", 1L, "ITEM", "item2"),
+                    PageElementModel("e2", "p1", 2L, "ITEM", "item2"),
+                    PageElementModel("e3", "p1", 3L, "ITEM", "item2"),
+                )
+
+            // Hint requests 5 in row 1, but physical margins force wrap after 2
+            val layouted = engine.applyAutoLayout(pageSet, elements, layoutHint = "5")
+
+            assertEquals(4, layouted.size)
+            assertEquals("e1", layouted[0].id)
+            assertEquals("e2", layouted[1].id)
+            assertEquals(PageElementType.LINE_BREAK, layouted[2].elementType)
+            assertEquals("e3", layouted[3].id)
+        }
+
+    @Test
+    fun testPlanMultiPagePopulation_singlePageWhenItemsFit() =
+        runTest {
+            setupData()
+            val pageSet =
+                PageSetModel(
+                    id = "album1",
+                    name = "Test Album",
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                )
+            val startPage = PageModel(id = "p1", pageSetId = "album1", sequence = 1, name = "Page 1")
+            val elements = (1..4).map { PageElementModel("e$it", "p1", it.toLong(), "ITEM", "item1") }
+
+            val plans = engine.planMultiPagePopulation(pageSet, startPage, listOf(startPage), elements, layoutHint = "4")
+
+            assertEquals(1, plans.size)
+            assertEquals("p1", plans[0].page.id)
+            assertEquals(false, plans[0].isNewPage)
+            assertEquals(4, plans[0].itemCount)
+        }
+
+    @Test
+    fun testPlanMultiPagePopulation_splitsAcrossPagesWhenItemsExceedHeight() =
+        runTest {
+            setupData()
+            // Make page height short (e.g. 100mm, with 20mm top & bottom margin = 60mm usable content height)
+            // Each row of item1 is 40mm + 4mm mount + 6mm caption = 50mm.
+            // Row 1 takes 50mm. Row 2 would take 50mm + 5mm gap = 55mm (total 105mm > 60mm usable).
+            // So only 1 row can fit per page!
+            val pageSet =
+                PageSetModel(
+                    id = "album_short",
+                    name = "Short Album",
+                    pageWidth = 210.0,
+                    pageHeight = 100.0,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                )
+            val startPage = PageModel(id = "p1", pageSetId = "album_short", sequence = 1, name = "Page 1")
+            // 4 items with layoutHint = "2" -> 2 rows of 2 items each
+            val elements = (1..4).map { PageElementModel("e$it", "p1", it.toLong(), "ITEM", "item1") }
+
+            val plans = engine.planMultiPagePopulation(pageSet, startPage, listOf(startPage), elements, layoutHint = "2")
+
+            // Should be split across 2 pages!
+            assertEquals(2, plans.size)
+            assertEquals("p1", plans[0].page.id)
+            assertEquals(false, plans[0].isNewPage)
+            assertEquals(2, plans[0].itemCount)
+
+            assertEquals(2, plans[1].page.sequence)
+            assertEquals(true, plans[1].isNewPage)
+            assertEquals("Page 2", plans[1].page.name)
+            assertEquals(2, plans[1].itemCount)
+        }
+
+    @Test
+    fun testPlanMultiPagePopulation_reusesExistingSubsequentPage() =
+        runTest {
+            setupData()
+            val pageSet =
+                PageSetModel(
+                    id = "album_short",
+                    name = "Short Album",
+                    pageWidth = 210.0,
+                    pageHeight = 100.0,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                )
+            val startPage = PageModel(id = "p1", pageSetId = "album_short", sequence = 1, name = "Page 1")
+            val existingPage2 = PageModel(id = "p2", pageSetId = "album_short", sequence = 2, name = "My Page 2")
+            val elements = (1..4).map { PageElementModel("e$it", "p1", it.toLong(), "ITEM", "item1") }
+
+            val plans = engine.planMultiPagePopulation(pageSet, startPage, listOf(startPage, existingPage2), elements, layoutHint = "2")
+
+            assertEquals(2, plans.size)
+            assertEquals("p1", plans[0].page.id)
+            assertEquals(false, plans[0].isNewPage)
+
+            assertEquals("p2", plans[1].page.id)
+            assertEquals(false, plans[1].isNewPage)
+            assertEquals("My Page 2", plans[1].page.name)
+            assertEquals(2, plans[1].itemCount)
+        }
+
+    @Test
+    fun testCreateContinuationPage_inheritsLayoutAndContextProperties_withOptionBContinuationTitle() {
+        val original =
+            PageModel(
+                id = "p1",
+                pageSetId = "set1",
+                sequence = 1L,
+                name = "Page 1",
+                setId = "set_definitives",
+                filterId = "filter_all",
+                datasetId = "dataset_1",
+                templateFilename = "custom.omnix",
+                rowSpacing = 8.0,
+                colSpacing = 6.0,
+                fontFamily = "Times",
+                fontSize = 12.0,
+                itemFontFamily = "HN",
+                itemFontSize = 9.0,
+                pageWidth = 220.0,
+                pageHeight = 290.0,
+                title = "1940 Definitives",
+                titleFontFamily = "TB",
+                titleFontSize = 22.0,
+                header = "British Empire",
+                subtitle = "KGVI Issue",
+                sectionTitle = "High Values",
+                sectionIntro = "Detailed introduction for the definitive series...",
+                sectionSummary = "End of definitive series summary",
+                footnote = "Printed on watermarked paper",
+                pageFooter = "Page 1 of Definitive Study",
+                searchQuery = "KGVI",
+                sortQuery = "year ASC",
+                layoutHint = "3",
+                showCatalogCode = false,
+                showIssueYear = true,
+            )
+
+        val continuation = original.createContinuationPage(2L)
+
+        // Verifying inherited layout and context properties
+        assertEquals("set1", continuation.pageSetId)
+        assertEquals(2L, continuation.sequence)
+        assertEquals("Page 2", continuation.name)
+        assertEquals("set_definitives", continuation.setId)
+        assertEquals("filter_all", continuation.filterId)
+        assertEquals("dataset_1", continuation.datasetId)
+        assertEquals("custom.omnix", continuation.templateFilename)
+        assertEquals(8.0, continuation.rowSpacing)
+        assertEquals(6.0, continuation.colSpacing)
+        assertEquals("Times", continuation.fontFamily)
+        assertEquals(12.0, continuation.fontSize)
+        assertEquals("HN", continuation.itemFontFamily)
+        assertEquals(9.0, continuation.itemFontSize)
+        assertEquals(220.0, continuation.pageWidth)
+        assertEquals(290.0, continuation.pageHeight)
+        assertEquals("TB", continuation.titleFontFamily)
+        assertEquals(22.0, continuation.titleFontSize)
+        assertEquals("British Empire", continuation.header)
+        assertEquals("KGVI Issue", continuation.subtitle)
+        assertEquals("High Values (continued)", continuation.sectionTitle)
+        assertEquals("Printed on watermarked paper", continuation.footnote)
+        assertEquals("Page 1 of Definitive Study", continuation.pageFooter)
+        assertEquals("KGVI", continuation.searchQuery)
+        assertEquals("year ASC", continuation.sortQuery)
+        assertEquals("3", continuation.layoutHint)
+        assertEquals(false, continuation.showCatalogCode)
+        assertEquals(true, continuation.showIssueYear)
+
+        // Option B: title and sectionTitle have continuation suffix
+        assertEquals("1940 Definitives (continued)", continuation.title)
+        assertEquals("High Values (continued)", continuation.sectionTitle)
+
+        // Section intro & summary should be cleared on raw continuation page creation
+        assertEquals(null, continuation.sectionIntro)
+        assertEquals(null, continuation.sectionSummary)
+
+        // Repeating continuation does not duplicate (continued) suffix
+        val page3 = continuation.createContinuationPage(3L)
+        assertEquals("1940 Definitives (continued)", page3.title)
+        assertEquals("High Values (continued)", page3.sectionTitle)
+    }
+
+    @Test
+    fun testPlanMultiPagePopulation_continuationPageInheritsPropertiesFromStartPage() =
+        runTest {
+            setupData()
+            val pageSet =
+                PageSetModel(
+                    id = "album_short",
+                    name = "Short Album",
+                    pageWidth = 210.0,
+                    pageHeight = 100.0,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                )
+            val startPage =
+                PageModel(
+                    id = "p1",
+                    pageSetId = "album_short",
+                    sequence = 1,
+                    name = "Page 1",
+                    setId = "set_stamps",
+                    title = "Commemoratives",
+                    sectionTitle = "Flora",
+                    header = "Album Header",
+                    fontFamily = "Times",
+                    showCatalogCode = false,
+                )
+            val elements = (1..4).map { PageElementModel("e$it", "p1", it.toLong(), "ITEM", "item1") }
+
+            val plans = engine.planMultiPagePopulation(pageSet, startPage, listOf(startPage), elements, layoutHint = "2")
+
+            assertEquals(2, plans.size)
+            val newPage = plans[1].page
+            assertEquals(true, plans[1].isNewPage)
+            assertEquals("Commemoratives (continued)", newPage.title)
+            assertEquals("Flora (continued)", newPage.sectionTitle)
+            assertEquals("set_stamps", newPage.setId)
+            assertEquals("Album Header", newPage.header)
+            assertEquals("Times", newPage.fontFamily)
+            assertEquals(false, newPage.showCatalogCode)
+        }
+
+    @Test
+    fun testPlanMultiPagePopulation_transfersSectionSummaryToFinalContinuationPage() =
+        runTest {
+            setupData()
+            val pageSet =
+                PageSetModel(
+                    id = "album_summary",
+                    name = "Album Summary Test",
+                    pageWidth = 210.0,
+                    pageHeight = 100.0,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                )
+            val startPage =
+                PageModel(
+                    id = "p1",
+                    pageSetId = "album_summary",
+                    sequence = 1,
+                    name = "Page 1",
+                    title = "Definitives",
+                    sectionTitle = "Machins",
+                    sectionIntro = "Intro on page 1",
+                    sectionSummary = "Detailed technical specs at end of set",
+                    sectionSummarySpacing = 4.0,
+                )
+            val elements = (1..6).map { PageElementModel("e$it", "p1", it.toLong(), "ITEM", "item1") }
+
+            val plans = engine.planMultiPagePopulation(pageSet, startPage, listOf(startPage), elements, layoutHint = "2")
+
+            // Multi-page overflow should create 2 or more plans
+            assertEquals(true, plans.size >= 2)
+
+            // Page 1 keeps sectionIntro, but clears sectionSummary
+            val page1 = plans.first().page
+            assertEquals("Intro on page 1", page1.sectionIntro)
+            assertEquals(null, page1.sectionSummary)
+            assertEquals(null, page1.sectionSummarySpacing)
+
+            // Final page inherits sectionTitle with (continued), has NO sectionIntro, but HAS sectionSummary!
+            val finalPage = plans.last().page
+            assertEquals("Machins (continued)", finalPage.sectionTitle)
+            assertEquals("Definitives (continued)", finalPage.title)
+            assertEquals(null, finalPage.sectionIntro)
+            assertEquals("Detailed technical specs at end of set", finalPage.sectionSummary)
+            assertEquals(4.0, finalPage.sectionSummarySpacing)
+        }
+
+    @Test
+    fun testPartitionGroupedBySize() =
+        runTest {
+            setupData()
+
+            val pageSet =
+                PageSetModel(
+                    id = "album_size",
+                    name = "Album Size",
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                )
+
+            // Interleaved item1 (30x40) and item2 (60x40)
+            val elements =
+                listOf(
+                    PageElementModel("e1", "p1", 1L, "ITEM", "item1"),
+                    PageElementModel("e2", "p1", 2L, "ITEM", "item2"),
+                    PageElementModel("e3", "p1", 3L, "ITEM", "item1"),
+                    PageElementModel("e4", "p1", 4L, "ITEM", "item2"),
+                    PageElementModel("e5", "p1", 5L, "ITEM", "item1"),
+                )
+
+            val rows = engine.partitionIntoRows(pageSet, elements, layoutHint = "size")
+
+            // Should cluster into 2 distinct rows: all 3 item1s in row 1, both item2s in row 2
+            assertEquals(2, rows.size)
+            assertEquals(listOf("e1", "e3", "e5"), rows[0].map { it.id })
+            assertEquals(listOf("e2", "e4"), rows[1].map { it.id })
+
+            // Test with max constraint: "size, 2"
+            val rowsCapped = engine.partitionIntoRows(pageSet, elements, layoutHint = "size, 2")
+            // Group 1 (3 items) capped at 2 per row -> balanced into [2, 1]
+            // Group 2 (2 items) capped at 2 per row -> [2]
+            assertEquals(3, rowsCapped.size)
+            assertEquals(listOf("e1", "e3"), rowsCapped[0].map { it.id })
+            assertEquals(listOf("e5"), rowsCapped[1].map { it.id })
+            assertEquals(listOf("e2", "e4"), rowsCapped[2].map { it.id })
+        }
 }

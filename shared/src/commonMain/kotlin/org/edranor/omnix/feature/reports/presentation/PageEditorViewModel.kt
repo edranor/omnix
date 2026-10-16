@@ -63,6 +63,7 @@ import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementOperationsUseCase
 import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PagePopulationPlan
 import org.edranor.omnix.feature.reports.domain.PageSelectionQueryHelper
 import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -336,7 +337,11 @@ class PageEditorViewModel(
             val searchQuery: String? = null,
             val explicitItemIds: List<String>? = null,
             val sortQuery: String? = null,
+            val layoutHint: String? = null,
         ) : Action
+
+        /** Moves overflowing elements on a page to a new or existing subsequent page. */
+        data class MoveOverflowToNextPage(val pageId: String) : Action
 
         /** Updates page set settings. */
         data class UpdatePageSet(val pageSet: PageSetModel) : Action
@@ -588,6 +593,7 @@ class PageEditorViewModel(
             is Action.UpdatePage -> handleUpdatePage(action.page)
             is Action.PopulateFromSet -> handlePopulatePageItems(Action.PopulatePageItems(action.pageId, setId = action.setId))
             is Action.PopulatePageItems -> handlePopulatePageItems(action)
+            is Action.MoveOverflowToNextPage -> handleMoveOverflowToNextPage(action.pageId)
             is Action.UpdatePageSet -> handleUpdatePageSet(action.pageSet)
             is Action.ReloadTemplate -> handleReloadTemplate()
             is Action.SetElementsDrawerExpanded -> {
@@ -732,20 +738,67 @@ class PageEditorViewModel(
                     return@launch
                 }
 
-                val laidOut =
-                    if (ps != null) {
-                        autoLayoutEngine.applyAutoLayout(ps, rawElements)
-                    } else {
-                        rawElements
+                val startPage = _state.value.pages.find { it.id == pageId }
+                val existingPages = _state.value.pages
+                val effectiveHint =
+                    action.layoutHint
+                        ?: startPage?.layoutHint
+                        ?: ps?.defaultLayoutHint
+
+                if (ps != null && startPage != null) {
+                    val plans =
+                        autoLayoutEngine.planMultiPagePopulation(
+                            pageSet = ps,
+                            startPage = startPage,
+                            existingPages = existingPages,
+                            rawElements = rawElements,
+                            layoutHint = effectiveHint,
+                        )
+                    for (plan in plans) {
+                        if (plan.isNewPage) {
+                            pageSetRepository.insertPage(plan.page)
+                        } else {
+                            pageSetRepository.updatePage(plan.page)
+                        }
+                        pageSetRepository.savePageElements(plan.page.id, plan.elements)
                     }
-                pageSetRepository.savePageElements(pageId, laidOut)
-                if (pageId == currentPageId) {
-                    _state.update { reduce(it, Action.SetElements(laidOut)) }
-                    fetchItemDetails(laidOut)
-                    val curPage = _state.value.pages.find { it.id == pageId }
-                    recomputeRenderedMarkup(ps, curPage, laidOut, _state.value.templateContent)
+
+                    val updatedPages = pageSetRepository.getPagesForPageSet(ps.id)
+                    _state.update { reduce(it, Action.SetPages(updatedPages)) }
+
+                    val curPlan = plans.find { it.page.id == pageId } ?: plans.first()
+                    val laidOut = curPlan.elements
+                    if (pageId == currentPageId) {
+                        _state.update { reduce(it, Action.SetElements(laidOut)) }
+                        fetchItemDetails(laidOut)
+                        val curPage = updatedPages.find { it.id == pageId }
+                        recomputeRenderedMarkup(ps, curPage, laidOut, _state.value.templateContent)
+                    }
+                    val totalItems = plans.sumOf { it.itemCount }
+                    val message =
+                        if (plans.size > 1) {
+                            "Populated $totalItems items across ${plans.size} pages"
+                        } else {
+                            "Populated $totalItems items onto page"
+                        }
+                    _state.update { reduce(it, Action.SetMessage(message)) }
+                } else {
+                    val laidOut =
+                        if (ps != null) {
+                            autoLayoutEngine.applyAutoLayout(ps, rawElements, layoutHint = effectiveHint)
+                        } else {
+                            rawElements
+                        }
+                    pageSetRepository.savePageElements(pageId, laidOut)
+                    if (pageId == currentPageId) {
+                        _state.update { reduce(it, Action.SetElements(laidOut)) }
+                        fetchItemDetails(laidOut)
+                        val curPage = _state.value.pages.find { it.id == pageId }
+                        recomputeRenderedMarkup(ps, curPage, laidOut, _state.value.templateContent)
+                    }
+                    val itemCount = laidOut.count { it.elementType == PageElementType.ITEM }
+                    _state.update { reduce(it, Action.SetMessage("Populated $itemCount items onto page")) }
                 }
-                _state.update { reduce(it, Action.SetMessage("Populated ${laidOut.size} items onto page")) }
             } catch (e: Exception) {
                 OmnixLogger.e("PageEditorViewModel", "Error populating page items: ${e.message}", e)
                 _state.update { reduce(it, Action.SetMessage("Error populating page items: ${e.message}")) }
@@ -753,9 +806,202 @@ class PageEditorViewModel(
         }
     }
 
+    private fun handleMoveOverflowToNextPage(pageId: String) {
+        viewModelScope.launch {
+            try {
+                val ps = _state.value.pageSet ?: return@launch
+                val allPages = pageSetRepository.getPagesForPageSet(ps.id)
+                val curPage = allPages.find { it.id == pageId } ?: return@launch
+                val elements = pageSetRepository.getElementsForPage(pageId)
+                if (elements.isEmpty()) return@launch
+
+                val usableHeight = autoLayoutEngine.computeUsableContentHeight(ps, curPage)
+                val rows = autoLayoutEngine.partitionIntoRows(ps, elements)
+                var curHeight = 0.0
+                val rowsToKeep = mutableListOf<List<PageElementModel>>()
+                val rowsToMove = mutableListOf<List<PageElementModel>>()
+
+                for (row in rows) {
+                    val rowH = row.maxOfOrNull { autoLayoutEngine.computeElementHeight(it, ps.mountBorderSize ?: 0.0) } ?: 30.0
+                    val neededHeight = if (rowsToKeep.isEmpty()) rowH else (curHeight + (ps.verticalSpacing ?: 5.0) + rowH)
+                    if (neededHeight <= usableHeight || rowsToKeep.isEmpty()) {
+                        curHeight = neededHeight
+                        rowsToKeep.add(row)
+                    } else {
+                        rowsToMove.add(row)
+                    }
+                }
+
+                if (rowsToMove.isEmpty()) {
+                    _state.update { reduce(it, Action.SetMessage("No overflowing items to move.")) }
+                    return@launch
+                }
+
+                val nextSequence = curPage.sequence + 1
+                val existingNextPage = allPages.find { it.sequence == nextSequence }
+                val targetPage =
+                    if (existingNextPage != null) {
+                        existingNextPage
+                    } else {
+                        val newPage = curPage.createContinuationPage(nextSequence)
+                        pageSetRepository.insertPage(newPage)
+                        newPage
+                    }
+
+                val keptElements = rowsToKeep.flatten()
+                val laidOutCurrent =
+                    autoLayoutEngine.applyAutoLayout(
+                        ps,
+                        keptElements,
+                        layoutHint = curPage.layoutHint ?: ps.defaultLayoutHint,
+                    )
+                pageSetRepository.savePageElements(curPage.id, laidOutCurrent)
+
+                val elementsToMove = rowsToMove.flatten().map { it.copy(pageId = targetPage.id) }
+                val existingTargetElements = pageSetRepository.getElementsForPage(targetPage.id)
+                val targetCombined = existingTargetElements + elementsToMove
+                val laidOutTarget =
+                    autoLayoutEngine.applyAutoLayout(
+                        ps,
+                        targetCombined,
+                        layoutHint = targetPage.layoutHint ?: ps.defaultLayoutHint,
+                    )
+                pageSetRepository.savePageElements(targetPage.id, laidOutTarget)
+
+                val updatedPages = pageSetRepository.getPagesForPageSet(ps.id)
+                _state.update { reduce(it, Action.SetPages(updatedPages)) }
+
+                if (pageId == currentPageId) {
+                    _state.update { reduce(it, Action.SetElements(laidOutCurrent)) }
+                    fetchItemDetails(laidOutCurrent)
+                    val activePage = updatedPages.find { it.id == pageId }
+                    recomputeRenderedMarkup(ps, activePage, laidOutCurrent, _state.value.templateContent)
+                }
+
+                val movedCount = elementsToMove.count { it.elementType == PageElementType.ITEM }
+                _state.update { reduce(it, Action.SetMessage("Moved $movedCount overflowing items to ${targetPage.name}")) }
+            } catch (e: Exception) {
+                OmnixLogger.e("PageEditorViewModel", "Error moving overflow: ${e.message}", e)
+                _state.update { reduce(it, Action.SetMessage("Error moving overflow: ${e.message}")) }
+            }
+        }
+    }
+
+    private data class PageUpdateResult(
+        val elementsToUse: List<PageElementModel>,
+        val message: String,
+    )
+
+    private suspend fun processPageElementsOnUpdate(
+        page: PageModel,
+        oldPage: PageModel?,
+        curPage: PageModel,
+        updatedPages: List<PageModel>,
+        currentElems: List<PageElementModel>,
+    ): PageUpdateResult {
+        if (currentElems.isEmpty() && !page.setId.isNullOrBlank()) {
+            return populateEmptyPageFromSet(page, curPage, updatedPages, currentElems)
+        }
+        if (currentElems.isNotEmpty() && oldPage?.layoutHint != page.layoutHint) {
+            return reapplyLayoutHintOnPage(page, curPage, updatedPages, currentElems)
+        }
+        return PageUpdateResult(_state.value.elements, "Page attributes updated")
+    }
+
+    private suspend fun populateEmptyPageFromSet(
+        page: PageModel,
+        curPage: PageModel,
+        updatedPages: List<PageModel>,
+        currentElems: List<PageElementModel>,
+    ): PageUpdateResult {
+        val setId = page.setId ?: return PageUpdateResult(currentElems, "Page attributes updated")
+        val items = collectibleSetRepository?.getSetItems(setId)?.firstOrNull() ?: emptyList()
+        if (items.isEmpty()) return PageUpdateResult(currentElems, "Page attributes updated")
+
+        val rawElements =
+            items.mapIndexed { idx, item ->
+                PageElementModel(
+                    id = "el_" + org.edranor.omnix.core.utils.generateUuidString(),
+                    pageId = page.id,
+                    sequence = idx + 1L,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = item.referenceItemId,
+                )
+            }
+        val ps =
+            _state.value.pageSet ?: run {
+                pageSetRepository.savePageElements(page.id, rawElements)
+                return PageUpdateResult(rawElements, "Page attributes updated")
+            }
+        val effectiveHint = page.layoutHint ?: ps.defaultLayoutHint
+        val plans =
+            autoLayoutEngine.planMultiPagePopulation(
+                pageSet = ps,
+                startPage = curPage,
+                existingPages = updatedPages,
+                rawElements = rawElements,
+                layoutHint = effectiveHint,
+            )
+        applyMultiPagePlans(page.pageSetId, plans)
+        val totalCount = plans.sumOf { it.itemCount }
+        val msg =
+            if (plans.size > 1) {
+                "Populated $totalCount items across ${plans.size} pages"
+            } else {
+                "Page attributes updated and populated $totalCount items from selection"
+            }
+        val elems = plans.firstOrNull { it.page.id == page.id }?.elements ?: rawElements
+        return PageUpdateResult(elems, msg)
+    }
+
+    private suspend fun reapplyLayoutHintOnPage(
+        page: PageModel,
+        curPage: PageModel,
+        updatedPages: List<PageModel>,
+        currentElems: List<PageElementModel>,
+    ): PageUpdateResult {
+        val ps = _state.value.pageSet ?: return PageUpdateResult(currentElems, "Page attributes updated")
+        val effectiveHint = page.layoutHint ?: ps.defaultLayoutHint
+        val plans =
+            autoLayoutEngine.planMultiPagePopulation(
+                pageSet = ps,
+                startPage = curPage,
+                existingPages = updatedPages,
+                rawElements = currentElems,
+                layoutHint = effectiveHint,
+            )
+        applyMultiPagePlans(page.pageSetId, plans)
+        val totalCount = plans.sumOf { it.itemCount }
+        val msg =
+            if (plans.size > 1) {
+                "Re-applied layout hint to $totalCount items across ${plans.size} pages"
+            } else {
+                "Re-applied layout hint to $totalCount items"
+            }
+        val elems = plans.firstOrNull { it.page.id == page.id }?.elements ?: currentElems
+        return PageUpdateResult(elems, msg)
+    }
+
+    private suspend fun applyMultiPagePlans(
+        pageSetId: String,
+        plans: List<PagePopulationPlan>,
+    ) {
+        for (plan in plans) {
+            if (plan.isNewPage) {
+                pageSetRepository.insertPage(plan.page)
+            } else {
+                pageSetRepository.updatePage(plan.page)
+            }
+            pageSetRepository.savePageElements(plan.page.id, plan.elements)
+        }
+        val refreshedPages = pageSetRepository.getPagesForPageSet(pageSetId)
+        _state.update { reduce(it, Action.SetPages(refreshedPages)) }
+    }
+
     private fun handleUpdatePage(page: PageModel) {
         viewModelScope.launch {
             try {
+                val oldPage = _state.value.pages.find { it.id == page.id }
                 pageSetRepository.updatePage(page)
                 val updatedPages = pageSetRepository.getPagesForPageSet(page.pageSetId)
                 _state.update { reduce(it, Action.SetPages(updatedPages)) }
@@ -766,32 +1012,8 @@ class PageEditorViewModel(
                 _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
 
                 val currentElems = pageSetRepository.getElementsForPage(page.id)
-                val elemsToUse =
-                    if (currentElems.isEmpty() && !page.setId.isNullOrBlank()) {
-                        val items = collectibleSetRepository?.getSetItems(page.setId)?.firstOrNull() ?: emptyList()
-                        if (items.isNotEmpty()) {
-                            val rawElements =
-                                items.mapIndexed { idx, item ->
-                                    PageElementModel(
-                                        id = "el_" + org.edranor.omnix.core.utils.generateUuidString(),
-                                        pageId = page.id,
-                                        sequence = idx + 1L,
-                                        elementType = PageElementType.ITEM,
-                                        referenceItemId = item.referenceItemId,
-                                    )
-                                }
-                            val laidOut =
-                                _state.value.pageSet?.let { ps ->
-                                    autoLayoutEngine.applyAutoLayout(ps, rawElements)
-                                } ?: rawElements
-                            pageSetRepository.savePageElements(page.id, laidOut)
-                            laidOut
-                        } else {
-                            currentElems
-                        }
-                    } else {
-                        _state.value.elements
-                    }
+                val (elemsToUse, updateMessage) =
+                    processPageElementsOnUpdate(page, oldPage, curPage, updatedPages, currentElems)
 
                 if (elemsToUse != _state.value.elements) {
                     _state.update { reduce(it, Action.SetElements(elemsToUse)) }
@@ -802,7 +1024,7 @@ class PageEditorViewModel(
                 if (page.id == currentPageId) {
                     applyPickerDefaultsForPage(curPage, _state.value.pageSet)
                 }
-                _state.update { reduce(it, Action.SetMessage("Page attributes updated")) }
+                _state.update { reduce(it, Action.SetMessage(updateMessage)) }
             } catch (e: Exception) {
                 OmnixLogger.e("PageEditorViewModel", "Error updating page: ${e.message}", e)
                 _state.update { reduce(it, Action.SetMessage("Error updating page: ${e.message}")) }
@@ -1254,11 +1476,18 @@ class PageEditorViewModel(
         val pageId = currentPageId ?: return
         viewModelScope.launch {
             val pageSet = pageSetRepository.getPageSetById(action.pageSetId) ?: return@launch
-            val elems = pageElementOperationsUseCase.applyAutoLayout(pageSet, pageId)
+            val elems =
+                pageElementOperationsUseCase.applyAutoLayout(
+                    pageSet = pageSet,
+                    pageId = pageId,
+                )
+            val updatedPages = pageSetRepository.getPagesForPageSet(pageSet.id)
+            _state.update { reduce(it, Action.SetPages(updatedPages)) }
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)
-            val curPage = _state.value.pages.find { it.id == pageId }
+            val curPage = updatedPages.find { it.id == pageId }
             recomputeRenderedMarkup(pageSet, curPage, elems, _state.value.templateContent)
+            _state.update { reduce(it, Action.SetMessage("Auto-layout applied")) }
         }
     }
 

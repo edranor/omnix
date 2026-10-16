@@ -63,6 +63,8 @@ internal fun DesktopDropdownField(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     org.edranor.omnix.ui.components.DesktopDropdownField(
@@ -71,6 +73,8 @@ internal fun DesktopDropdownField(
         expanded = expanded,
         onExpandedChange = onExpandedChange,
         modifier = modifier,
+        placeholder = placeholder,
+        trailingIcon = trailingIcon,
         content = content,
     )
 }

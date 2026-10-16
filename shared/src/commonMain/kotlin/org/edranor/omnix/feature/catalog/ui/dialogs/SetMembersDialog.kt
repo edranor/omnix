@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -105,6 +106,7 @@ internal fun SetMembersDialog(
         remember(set, items) {
             SetCompletenessEvaluator.evaluate(set, items)
         }
+    val listState = rememberLazyListState()
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -261,6 +263,7 @@ internal fun SetMembersDialog(
                     }
                 } else {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {

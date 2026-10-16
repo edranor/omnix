@@ -36,16 +36,30 @@ for p in page_set.pages
     page ...p
 
     if not_empty(p.section_intro)
-        paragraph p.section_intro, font=page_set.page_font, align="justified"
+        paragraph p.section_intro, font=page_set.page_font, align="justified", vspace=p.section_intro_spacing
     end
 
     for el in p.elements
         switch el.type
             case "item"
+                set f_left = ""
+                set f_center = ""
+                set f_right = ""
+                set has_cat = p.show_catalog_code and not_empty(el.catalog_code)
+                set has_year = p.show_issue_year and not_empty(el.issue_year)
+                if has_cat and has_year
+                    set f_left = el.catalog_code
+                    set f_right = el.issue_year
+                elif has_cat
+                    set f_center = el.catalog_code
+                elif has_year
+                    set f_center = el.issue_year
+                end
                 item ...el,
                     inside="{el.face_value}\n\n{el.colors}",
-                    footer_left=el.catalog_code,
-                    footer_right=el.issue_year
+                    footer_left=f_left,
+                    footer_center=f_center,
+                    footer_right=f_right
             case "row"
                 row ...el
             case "spacer"
@@ -62,6 +76,7 @@ for p in page_set.pages
     end
 
     if not_empty(p.section_summary)
+        vspace p.section_summary_spacing
         paragraph p.section_summary, font=page_set.page_font, align="justified"
     end
 end

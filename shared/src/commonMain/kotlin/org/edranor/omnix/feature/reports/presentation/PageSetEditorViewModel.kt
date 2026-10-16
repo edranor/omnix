@@ -123,6 +123,7 @@ class PageSetEditorViewModel(
             val searchQuery: String? = null,
             val explicitItemIds: List<String>? = null,
             val sortQuery: String? = null,
+            val layoutHint: String? = null,
         ) : Intent
 
         /** Deletes a page by its identifier. */
@@ -142,6 +143,9 @@ class PageSetEditorViewModel(
 
         /** Clears the user notification message. */
         data object ClearMessage : Intent
+
+        /** Moves overflowing elements on a page to a new or existing subsequent page. */
+        data class MoveOverflowToNextPage(val pageId: String) : Intent
     }
 
     /**
@@ -220,6 +224,7 @@ class PageSetEditorViewModel(
                     searchQuery = intent.searchQuery,
                     explicitItemIds = intent.explicitItemIds,
                     sortQuery = intent.sortQuery,
+                    layoutHint = intent.layoutHint,
                 )
             is Intent.DeletePage -> deletePage(intent.pageId)
             is Intent.GeneratePdf -> generatePdf(openInGui = false)
@@ -227,6 +232,7 @@ class PageSetEditorViewModel(
             is Intent.GeneratePagePdf -> generatePagePdf(intent.pageId, openInGui = false)
             is Intent.ExportPageAlbumEasyTxt -> generatePagePdf(intent.pageId, openInGui = true)
             is Intent.ClearMessage -> clearMessage()
+            is Intent.MoveOverflowToNextPage -> moveOverflowToNextPage(intent.pageId)
         }
     }
 
@@ -334,7 +340,8 @@ class PageSetEditorViewModel(
         searchQuery: String? = null,
         explicitItemIds: List<String>? = null,
         sortQuery: String? = null,
-    ): Int {
+        layoutHint: String? = null,
+    ): Pair<Int, Int> {
         val ps = _pageSet.value
         val rawElements = mutableListOf<PageElementModel>()
 
@@ -431,16 +438,48 @@ class PageSetEditorViewModel(
             }
         }
 
-        if (rawElements.isEmpty()) return 0
+        if (rawElements.isEmpty()) return 0 to 0
 
-        val laidOut =
-            if (autoLayoutEngine != null && ps != null) {
-                autoLayoutEngine.applyAutoLayout(ps, rawElements)
-            } else {
-                rawElements
+        val startPage = _pages.value.find { it.id == pageId }
+        val existingPages = _pages.value
+        val effectiveHint =
+            layoutHint
+                ?: startPage?.layoutHint
+                ?: ps?.defaultLayoutHint
+
+        if (autoLayoutEngine != null && ps != null && startPage != null) {
+            val plans =
+                autoLayoutEngine.planMultiPagePopulation(
+                    pageSet = ps,
+                    startPage = startPage,
+                    existingPages = existingPages,
+                    rawElements = rawElements,
+                    layoutHint = effectiveHint,
+                )
+            for (plan in plans) {
+                if (plan.isNewPage) {
+                    pageSetRepository.insertPage(plan.page)
+                } else {
+                    pageSetRepository.updatePage(plan.page)
+                }
+                pageSetRepository.savePageElements(plan.page.id, plan.elements)
             }
-        pageSetRepository.savePageElements(pageId, laidOut)
-        return laidOut.size
+            _pageSet.value?.id?.let { pageSetId ->
+                reduce(Action.PagesUpdated(pageSetRepository.getPagesForPageSet(pageSetId)))
+            }
+            val totalItems = plans.sumOf { it.itemCount }
+            return totalItems to plans.size
+        } else {
+            val laidOut =
+                if (autoLayoutEngine != null && ps != null) {
+                    autoLayoutEngine.applyAutoLayout(ps, rawElements, layoutHint = effectiveHint)
+                } else {
+                    rawElements
+                }
+            pageSetRepository.savePageElements(pageId, laidOut)
+            val count = laidOut.count { it.elementType == PageElementType.ITEM }
+            return count to 1
+        }
     }
 
     private fun populatePageItems(
@@ -450,27 +489,127 @@ class PageSetEditorViewModel(
         searchQuery: String? = null,
         explicitItemIds: List<String>? = null,
         sortQuery: String? = null,
+        layoutHint: String? = null,
     ) {
         viewModelScope.launch {
-            val count = populatePageItemsInternal(pageId, setId, filterId, searchQuery, explicitItemIds, sortQuery)
+            val (count, pageCount) =
+                populatePageItemsInternal(
+                    pageId,
+                    setId,
+                    filterId,
+                    searchQuery,
+                    explicitItemIds,
+                    sortQuery,
+                    layoutHint,
+                )
             if (count > 0) {
-                reduce(Action.SetMessage("Populated $count items onto page"))
+                if (pageCount > 1) {
+                    reduce(Action.SetMessage("Populated $count items across $pageCount pages"))
+                } else {
+                    reduce(Action.SetMessage("Populated $count items onto page"))
+                }
             } else {
                 reduce(Action.SetMessage("No items match the selection."))
             }
         }
     }
 
+    /**
+     * Re-applies automatic flow layout and line breaks to existing elements on a page.
+     *
+     * @param pageId The ID of the page to re-layout.
+     * @param layoutHint Optional layout hint override. If null, falls back to page's layoutHint or pageSet's default.
+     * @return The updated list of laid out [PageElementModel].
+     */
+    suspend fun applyAutoLayout(
+        pageId: String,
+        layoutHint: String? = null,
+    ): List<PageElementModel> {
+        val ps = _pageSet.value ?: return emptyList()
+        val currentElements = pageSetRepository.getElementsForPage(pageId)
+        if (currentElements.isEmpty()) return emptyList()
+        val allPages = pageSetRepository.getPagesForPageSet(ps.id)
+        val curPage = allPages.find { it.id == pageId } ?: return emptyList()
+        val effectiveHint =
+            layoutHint
+                ?: curPage.layoutHint
+                ?: ps.defaultLayoutHint
+        val laidOut =
+            if (autoLayoutEngine != null) {
+                val plans =
+                    autoLayoutEngine.planMultiPagePopulation(
+                        pageSet = ps,
+                        startPage = curPage,
+                        existingPages = allPages,
+                        rawElements = currentElements,
+                        layoutHint = effectiveHint,
+                    )
+                for (plan in plans) {
+                    if (plan.isNewPage) {
+                        pageSetRepository.insertPage(plan.page)
+                    }
+                    pageSetRepository.savePageElements(plan.page.id, plan.elements)
+                }
+                if (plans.any { it.isNewPage }) {
+                    reduce(Action.PagesUpdated(pageSetRepository.getPagesForPageSet(ps.id)))
+                }
+                plans.firstOrNull { it.page.id == pageId }?.elements ?: currentElements
+            } else {
+                pageSetRepository.savePageElements(pageId, currentElements)
+                currentElements
+            }
+        return laidOut
+    }
+
     private fun updatePage(page: PageModel) {
         viewModelScope.launch {
+            val oldPage = _pages.value.find { it.id == page.id }
             pageSetRepository.updatePage(page)
             val hasSelection = !page.setId.isNullOrBlank() || !page.filterId.isNullOrBlank() || !page.searchQuery.isNullOrBlank()
-            if (hasSelection) {
-                val existing = pageSetRepository.getElementsForPage(page.id)
-                if (existing.isEmpty()) {
-                    val count = populatePageItemsInternal(page.id, page.setId, page.filterId, page.searchQuery, null, page.sortQuery)
-                    if (count > 0) {
+            val existing = pageSetRepository.getElementsForPage(page.id)
+            if (hasSelection && existing.isEmpty()) {
+                val (count, pageCount) =
+                    populatePageItemsInternal(
+                        page.id,
+                        page.setId,
+                        page.filterId,
+                        page.searchQuery,
+                        null,
+                        page.sortQuery,
+                        page.layoutHint,
+                    )
+                if (count > 0) {
+                    if (pageCount > 1) {
+                        reduce(Action.SetMessage("Page attributes updated and populated $count items across $pageCount pages"))
+                    } else {
                         reduce(Action.SetMessage("Page attributes updated and populated $count items from selection"))
+                    }
+                }
+            } else if (existing.isNotEmpty() && oldPage?.layoutHint != page.layoutHint) {
+                val ps = _pageSet.value
+                if (autoLayoutEngine != null && ps != null) {
+                    val effectiveHint = page.layoutHint ?: ps.defaultLayoutHint
+                    val allPages = pageSetRepository.getPagesForPageSet(ps.id)
+                    val curPage = allPages.find { it.id == page.id } ?: page
+                    val plans =
+                        autoLayoutEngine.planMultiPagePopulation(
+                            pageSet = ps,
+                            startPage = curPage,
+                            existingPages = allPages,
+                            rawElements = existing,
+                            layoutHint = effectiveHint,
+                        )
+                    for (plan in plans) {
+                        if (plan.isNewPage) {
+                            pageSetRepository.insertPage(plan.page)
+                        }
+                        pageSetRepository.savePageElements(plan.page.id, plan.elements)
+                    }
+                    val totalCount = plans.sumOf { it.itemCount }
+                    if (plans.size > 1) {
+                        reduce(Action.SetMessage("Re-applied layout hint to $totalCount items across ${plans.size} pages"))
+                    } else {
+                        reduce(Action.SetMessage("Re-applied layout hint to $totalCount items"))
                     }
                 }
             }
@@ -525,6 +664,66 @@ class PageSetEditorViewModel(
             _pageSet.value?.id?.let { pageSetId ->
                 reduce(Action.PagesUpdated(pageSetRepository.getPagesForPageSet(pageSetId)))
             }
+        }
+    }
+
+    private fun moveOverflowToNextPage(pageId: String) {
+        viewModelScope.launch {
+            val ps = _pageSet.value ?: return@launch
+            val allPages = pageSetRepository.getPagesForPageSet(ps.id)
+            val curPage = allPages.find { it.id == pageId } ?: return@launch
+            val engine = autoLayoutEngine ?: return@launch
+            val elements = pageSetRepository.getElementsForPage(pageId)
+            if (elements.isEmpty()) return@launch
+
+            val usableHeight = engine.computeUsableContentHeight(ps, curPage)
+            val rows = engine.partitionIntoRows(ps, elements)
+            var curHeight = 0.0
+            val rowsToKeep = mutableListOf<List<PageElementModel>>()
+            val rowsToMove = mutableListOf<List<PageElementModel>>()
+
+            for (row in rows) {
+                val rowH = row.maxOfOrNull { engine.computeElementHeight(it, ps.mountBorderSize ?: 0.0) } ?: 30.0
+                val neededHeight = if (rowsToKeep.isEmpty()) rowH else (curHeight + (ps.verticalSpacing ?: 5.0) + rowH)
+                if (neededHeight <= usableHeight || rowsToKeep.isEmpty()) {
+                    curHeight = neededHeight
+                    rowsToKeep.add(row)
+                } else {
+                    rowsToMove.add(row)
+                }
+            }
+
+            if (rowsToMove.isEmpty()) {
+                reduce(Action.SetMessage("No overflowing items to move."))
+                return@launch
+            }
+
+            val nextSequence = curPage.sequence + 1
+            val existingNextPage = allPages.find { it.sequence == nextSequence }
+            val targetPage =
+                if (existingNextPage != null) {
+                    existingNextPage
+                } else {
+                    val newPage = curPage.createContinuationPage(nextSequence)
+                    pageSetRepository.insertPage(newPage)
+                    newPage
+                }
+
+            val keptElements = rowsToKeep.flatten()
+            val laidOutCurrent = engine.applyAutoLayout(ps, keptElements, layoutHint = curPage.layoutHint ?: ps.defaultLayoutHint)
+            pageSetRepository.savePageElements(curPage.id, laidOutCurrent)
+
+            val elementsToMove = rowsToMove.flatten().map { it.copy(pageId = targetPage.id) }
+            val existingTargetElements = pageSetRepository.getElementsForPage(targetPage.id)
+            val targetCombined = existingTargetElements + elementsToMove
+            val laidOutTarget = engine.applyAutoLayout(ps, targetCombined, layoutHint = targetPage.layoutHint ?: ps.defaultLayoutHint)
+            pageSetRepository.savePageElements(targetPage.id, laidOutTarget)
+
+            val updatedPages = pageSetRepository.getPagesForPageSet(ps.id)
+            reduce(Action.PagesUpdated(updatedPages))
+
+            val movedCount = elementsToMove.count { it.elementType == PageElementType.ITEM }
+            reduce(Action.SetMessage("Moved $movedCount overflowing items to ${targetPage.name}"))
         }
     }
 
@@ -736,6 +935,27 @@ class PageSetEditorViewModel(
         for (chunk in ids.chunked(100)) {
             val items = repo.getReferenceItemsByIds(chunk).firstOrNull() ?: emptyList()
             items.forEach { result[it.id] = it }
+        }
+        return result
+    }
+
+    /**
+     * Loads item ownership and specimen photo info for a list of page elements for live visual preview.
+     */
+    suspend fun getItemOwnership(elements: List<PageElementModel>): Map<String, ItemOwnershipInfo> {
+        val repo = referenceItemsRepository ?: return emptyMap()
+        val ids = elements.mapNotNull { it.referenceItemId }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val result = mutableMapOf<String, ItemOwnershipInfo>()
+        for (id in ids) {
+            val summaries = repo.getInventorySummaryForReferenceItem(id).firstOrNull() ?: emptyList()
+            val hasWanted = summaries.any { it.status.equals("WANTED", ignoreCase = true) }
+            val ownedSummaries = summaries.filter { it.status.equals("OWNED", ignoreCase = true) }
+            val isOwned = ownedSummaries.isNotEmpty() && !hasWanted
+            val specimenHash =
+                ownedSummaries.firstNotNullOfOrNull { it.primaryImageHash?.takeIf { h -> h.isNotBlank() } }
+                    ?: summaries.firstNotNullOfOrNull { it.primaryImageHash?.takeIf { h -> h.isNotBlank() } }
+            result[id] = ItemOwnershipInfo(isOwned = isOwned, specimenImageHash = specimenHash)
         }
         return result
     }

@@ -77,6 +77,7 @@ class ReportsMapperTest {
                 section_intro_spacing = 4.0,
                 section_summary_spacing = 4.5,
                 footnote_bottom_offset = 2.5,
+                default_layout_hint = "3, 4, 3",
             )
 
         val domainModel = pageSetEntity.toDomainModel()
@@ -125,6 +126,7 @@ class ReportsMapperTest {
         assertEquals("British Empire", domainModel.defaultHeader)
         assertEquals("Reign of Queen Victoria", domainModel.defaultSubHeader)
         assertEquals("Page {page}", domainModel.defaultFooter)
+        assertEquals("3, 4, 3", domainModel.defaultLayoutHint)
 
         val entityBack = domainModel.toEntity()
         assertEquals(pageSetEntity.id, entityBack.id)
@@ -161,6 +163,7 @@ class ReportsMapperTest {
         assertEquals(pageSetEntity.default_header, entityBack.default_header)
         assertEquals(pageSetEntity.default_sub_header, entityBack.default_sub_header)
         assertEquals(pageSetEntity.default_footer, entityBack.default_footer)
+        assertEquals(pageSetEntity.default_layout_hint, entityBack.default_layout_hint)
     }
 
     @Test
@@ -202,6 +205,9 @@ class ReportsMapperTest {
                 footnote_bottom_offset = 3.0,
                 search_query = "year:1938",
                 sort_query = "face_value ASC",
+                layout_hint = "2, 3, 2",
+                show_catalog_code = 1L,
+                show_issue_year = 0L,
             )
 
         val domain = pageEntity.toDomainModel()
@@ -239,6 +245,7 @@ class ReportsMapperTest {
         assertEquals(8.5, domain.itemFontSize)
         assertEquals(210.0, domain.pageWidth)
         assertEquals(297.0, domain.pageHeight)
+        assertEquals("2, 3, 2", domain.layoutHint)
 
         val convertedBack = domain.toEntity()
         assertEquals(pageEntity.id, convertedBack.id)
@@ -277,6 +284,11 @@ class ReportsMapperTest {
         assertEquals(pageEntity.search_query, convertedBack.search_query)
         assertEquals("face_value ASC", domain.sortQuery)
         assertEquals(pageEntity.sort_query, convertedBack.sort_query)
+        assertEquals(pageEntity.layout_hint, convertedBack.layout_hint)
+        assertEquals(true, domain.showCatalogCode)
+        assertEquals(false, domain.showIssueYear)
+        assertEquals(pageEntity.show_catalog_code, convertedBack.show_catalog_code)
+        assertEquals(pageEntity.show_issue_year, convertedBack.show_issue_year)
     }
 
     @Test
@@ -318,6 +330,9 @@ class ReportsMapperTest {
                 footnote_bottom_offset = null,
                 search_query = null,
                 sort_query = null,
+                layout_hint = null,
+                show_catalog_code = null,
+                show_issue_year = null,
             )
 
         val domain = pageEntity.toDomainModel()
@@ -342,6 +357,8 @@ class ReportsMapperTest {
         assertEquals(null, domain.sectionSummarySpacing)
         assertEquals(null, domain.footnoteBottomOffset)
         assertEquals(null, domain.sortQuery)
+        assertEquals(true, domain.showCatalogCode)
+        assertEquals(true, domain.showIssueYear)
     }
 
     @Test

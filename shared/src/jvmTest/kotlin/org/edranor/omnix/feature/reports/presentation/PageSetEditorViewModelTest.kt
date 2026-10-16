@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -32,6 +33,7 @@ import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.reports.data.PageSetRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.DirectPdfGenerator
+import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
@@ -291,5 +293,440 @@ class PageSetEditorViewModelTest {
             assertEquals(1, elements.filter { it.elementType == PageElementType.ITEM }.size)
             assertEquals("picked_2", elements.first { it.elementType == PageElementType.ITEM }.referenceItemId)
             assertEquals("Populated 1 items onto page", viewModel.message.value)
+        }
+
+    @Test
+    fun testPageSetEditorViewModel_getItemOwnership() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_own", "stamps", "Stamps", "[]", "[]", null)
+            referenceItemsRepository.insertReferenceItem(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_own_1",
+                    title = "Owned Stamp",
+                    issueYear = 1940,
+                ),
+            )
+            referenceItemsRepository.insertReferenceItem(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_own_2",
+                    title = "Wanted Stamp",
+                    issueYear = 1940,
+                ),
+            )
+
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_own_1",
+                reference_item_id = "ref_own_1",
+                condition_id = null,
+                status = "OWNED",
+                custom_attributes = "{}",
+                acquisition_date = null,
+                acquisition_date_num = null,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                disposition_notes = null,
+                sold_to = null,
+            )
+            database.collectiblesQueries.insertImageBlob("hash_specimen_1", byteArrayOf(1, 2, 3))
+            database.collectiblesQueries.insertInventoryItemImage(
+                id = "img_inv_own_1",
+                inventory_item_id = "inv_own_1",
+                image_hash = "hash_specimen_1",
+                original_filename = "specimen1.jpg",
+                caption = "Specimen Scan",
+                is_primary = 1L,
+                sort_order = 0L,
+            )
+
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_own_2",
+                reference_item_id = "ref_own_2",
+                condition_id = null,
+                status = "WANTED",
+                custom_attributes = "{}",
+                acquisition_date = null,
+                acquisition_date_num = null,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                disposition_notes = null,
+                sold_to = null,
+            )
+
+            val elems =
+                listOf(
+                    org.edranor.omnix.feature.reports.domain.PageElementModel(
+                        id = "e_own_1",
+                        pageId = "page_1",
+                        sequence = 1L,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "ref_own_1",
+                    ),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel(
+                        id = "e_own_2",
+                        pageId = "page_1",
+                        sequence = 2L,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "ref_own_2",
+                    ),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel(
+                        id = "e_no_ref",
+                        pageId = "page_1",
+                        sequence = 3L,
+                        elementType = PageElementType.IMAGE,
+                        referenceItemId = null,
+                    ),
+                )
+
+            val ownership = viewModel.getItemOwnership(elems)
+            assertEquals(2, ownership.size)
+            assertTrue(ownership.containsKey("ref_own_1"))
+            assertTrue(ownership["ref_own_1"]?.isOwned == true)
+            assertEquals("hash_specimen_1", ownership["ref_own_1"]?.specimenImageHash)
+
+            assertTrue(ownership.containsKey("ref_own_2"))
+            assertEquals(false, ownership["ref_own_2"]?.isOwned)
+        }
+
+    @Test
+    fun testUpdatePage_whenLayoutHintChangesOnPopulatedPage_autoReappliesLayout() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet("ps_test"))
+
+            val elements =
+                (1..4).map { i ->
+                    org.edranor.omnix.feature.reports.domain.PageElementModel(
+                        id = "el_$i",
+                        pageId = "page_1",
+                        sequence = i.toLong(),
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "ref_$i",
+                    )
+                }
+            pageSetRepository.savePageElements("page_1", elements)
+
+            val initialElements = pageSetRepository.getElementsForPage("page_1")
+            assertEquals(4, initialElements.size)
+            assertTrue(initialElements.none { it.elementType == PageElementType.LINE_BREAK })
+
+            val curPage = pageSetRepository.getPagesForPageSet("ps_test").first { it.id == "page_1" }
+            viewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(curPage.copy(layoutHint = "2, 2")))
+
+            val updatedElements = pageSetRepository.getElementsForPage("page_1")
+            // 2 items + 1 line break + 2 items = 5 elements
+            assertEquals(5, updatedElements.size)
+            assertEquals(PageElementType.ITEM, updatedElements[0].elementType)
+            assertEquals(PageElementType.ITEM, updatedElements[1].elementType)
+            assertEquals(PageElementType.LINE_BREAK, updatedElements[2].elementType)
+            assertEquals(PageElementType.ITEM, updatedElements[3].elementType)
+            assertEquals(PageElementType.ITEM, updatedElements[4].elementType)
+        }
+
+    @Test
+    fun testApplyAutoLayout_rearrangesElementsAndSaves() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet("ps_test"))
+
+            val elements =
+                (1..4).map { i ->
+                    org.edranor.omnix.feature.reports.domain.PageElementModel(
+                        id = "el_$i",
+                        pageId = "page_1",
+                        sequence = i.toLong(),
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "ref_$i",
+                    )
+                }
+            pageSetRepository.savePageElements("page_1", elements)
+
+            val laidOut = viewModel.applyAutoLayout("page_1", "3, 1")
+            assertEquals(5, laidOut.size)
+            assertEquals(PageElementType.ITEM, laidOut[0].elementType)
+            assertEquals(PageElementType.ITEM, laidOut[1].elementType)
+            assertEquals(PageElementType.ITEM, laidOut[2].elementType)
+            assertEquals(PageElementType.LINE_BREAK, laidOut[3].elementType)
+            assertEquals(PageElementType.ITEM, laidOut[4].elementType)
+
+            val fromRepo = pageSetRepository.getElementsForPage("page_1")
+            assertEquals(laidOut.size, fromRepo.size)
+        }
+
+    @Test
+    fun testPopulatePageItems_messageReportsItemCountExcludingLineBreaks() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            (1..4).forEach { i ->
+                referenceItemsRepository.insertReferenceItem(
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                        id = "item_lb_$i",
+                        title = "Item LB $i",
+                        issueYear = (1930 + i).toLong(),
+                    ),
+                )
+            }
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_lb",
+                category_id = "cat1",
+                country_id = null,
+                parent_set_id = null,
+                name = "Set LB",
+                code = null,
+                set_type = "SERIES",
+                description = null,
+                start_year = null,
+                end_year = null,
+                expected_items_count = null,
+                is_auto_discovered = 0L,
+                is_imported = 0L,
+            )
+            (1..4).forEach { i ->
+                database.collectiblesQueries.insertCollectibleSetItem("set_lb", "item_lb_$i", i.toLong())
+            }
+
+            viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet("ps_test"))
+            val page = pageSetRepository.getPagesForPageSet("ps_test").first { it.id == "page_1" }
+            viewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(page.copy(layoutHint = "2, 2")))
+
+            viewModel.processIntent(
+                PageSetEditorViewModel.Intent.PopulatePageFromSet(
+                    pageId = "page_1",
+                    setId = "set_lb",
+                ),
+            )
+
+            val elements = pageSetRepository.getElementsForPage("page_1")
+            // 4 items + 1 line break = 5 elements
+            assertEquals(5, elements.size)
+            assertEquals(4, elements.count { it.elementType == PageElementType.ITEM })
+            assertEquals(1, elements.count { it.elementType == PageElementType.LINE_BREAK })
+            // Message must say "Populated 4 items onto page" and not 5
+            assertEquals("Populated 4 items onto page", viewModel.message.value)
+        }
+
+    @Test
+    fun testPopulatePageItems_whenOverflowing_createsPagesAndDistributesItems() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            (1..4).forEach { i ->
+                referenceItemsRepository.insertReferenceItem(
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                        id = "item_overflow_$i",
+                        title = "Item Overflow $i",
+                        issueYear = 1940,
+                    ),
+                )
+            }
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_overflow",
+                category_id = "cat1",
+                country_id = null,
+                parent_set_id = null,
+                name = "Set Overflow",
+                code = null,
+                set_type = "SERIES",
+                description = null,
+                start_year = null,
+                end_year = null,
+                expected_items_count = null,
+                is_auto_discovered = 0L,
+                is_imported = 0L,
+            )
+            (1..4).forEach { i ->
+                database.collectiblesQueries.insertCollectibleSetItem("set_overflow", "item_overflow_$i", i.toLong())
+            }
+
+            val ps = pageSetRepository.getPageSetById("ps_test")!!
+            pageSetRepository.updatePageSet(ps.copy(pageHeight = 100.0))
+
+            viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet("ps_test"))
+            val page = pageSetRepository.getPagesForPageSet("ps_test").first { it.id == "page_1" }
+            viewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(page.copy(layoutHint = "2")))
+
+            viewModel.processIntent(
+                PageSetEditorViewModel.Intent.PopulatePageFromSet(
+                    pageId = "page_1",
+                    setId = "set_overflow",
+                ),
+            )
+
+            val updatedPages = pageSetRepository.getPagesForPageSet("ps_test")
+            assertEquals(2, updatedPages.size)
+
+            val page1Elements = pageSetRepository.getElementsForPage("page_1")
+            assertEquals(2, page1Elements.count { it.elementType == PageElementType.ITEM })
+
+            val page2 = updatedPages.first { it.sequence == 2L }
+            val page2Elements = pageSetRepository.getElementsForPage(page2.id)
+            assertEquals(2, page2Elements.count { it.elementType == PageElementType.ITEM })
+
+            assertEquals("Populated 4 items across 2 pages", viewModel.message.value)
+        }
+
+    @Test
+    fun testMoveOverflowToNextPage_transfersOverflowingElements() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            (1..4).forEach { i ->
+                referenceItemsRepository.insertReferenceItem(
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                        id = "item_mv_$i",
+                        title = "Item MV $i",
+                        issueYear = 1940,
+                    ),
+                )
+            }
+
+            val ps = pageSetRepository.getPageSetById("ps_test")!!
+            pageSetRepository.updatePageSet(ps.copy(pageHeight = 100.0))
+
+            val elements =
+                listOf(
+                    PageElementModel(
+                        id = "e1",
+                        pageId = "page_1",
+                        sequence = 1L,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_mv_1",
+                    ),
+                    PageElementModel(
+                        id = "e2",
+                        pageId = "page_1",
+                        sequence = 2L,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_mv_2",
+                    ),
+                    PageElementModel(id = "b1", pageId = "page_1", sequence = 3L, elementType = PageElementType.LINE_BREAK),
+                    PageElementModel(
+                        id = "e3",
+                        pageId = "page_1",
+                        sequence = 4L,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_mv_3",
+                    ),
+                    PageElementModel(
+                        id = "e4",
+                        pageId = "page_1",
+                        sequence = 5L,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_mv_4",
+                    ),
+                )
+            pageSetRepository.savePageElements("page_1", elements)
+
+            viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet("ps_test"))
+            viewModel.pages.first { it.isNotEmpty() }
+
+            viewModel.processIntent(PageSetEditorViewModel.Intent.MoveOverflowToNextPage("page_1"))
+            advanceUntilIdle()
+
+            val updatedPages = pageSetRepository.getPagesForPageSet("ps_test")
+            assertEquals(2, updatedPages.size)
+
+            val page1Elements = pageSetRepository.getElementsForPage("page_1")
+            assertEquals(2, page1Elements.count { it.elementType == PageElementType.ITEM })
+
+            val page2 = updatedPages.first { it.sequence == 2L }
+            val page2Elements = pageSetRepository.getElementsForPage(page2.id)
+            assertEquals(2, page2Elements.count { it.elementType == PageElementType.ITEM })
+            assertTrue(viewModel.message.value?.contains("Moved 2 overflowing items to Page 2") == true)
+        }
+
+    @Test
+    fun testUpdatePage_layoutHintChangeOverflows_automaticallyDistributesAcrossPages() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            (1..4).forEach { i ->
+                referenceItemsRepository.insertReferenceItem(
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                        id = "item_ps_lh_$i",
+                        title = "Item PS LH $i",
+                        issueYear = 1940,
+                    ),
+                )
+            }
+
+            val ps = pageSetRepository.getPageSetById("ps_test")!!
+            pageSetRepository.updatePageSet(ps.copy(pageHeight = 100.0))
+
+            val elements =
+                (1..4).map { i ->
+                    PageElementModel(
+                        id = "e_ps_lh_$i",
+                        pageId = "page_1",
+                        sequence = i.toLong(),
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_ps_lh_$i",
+                    )
+                }
+            pageSetRepository.savePageElements("page_1", elements)
+
+            viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet("ps_test"))
+            advanceUntilIdle()
+
+            val curPage = pageSetRepository.getPagesForPageSet("ps_test").first { it.id == "page_1" }
+            viewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(curPage.copy(layoutHint = "2")))
+            advanceUntilIdle()
+
+            val updatedPages = pageSetRepository.getPagesForPageSet("ps_test")
+            assertEquals(2, updatedPages.size)
+
+            val page1Elements = pageSetRepository.getElementsForPage("page_1")
+            assertEquals(2, page1Elements.count { it.elementType == PageElementType.ITEM })
+
+            val page2 = updatedPages.first { it.sequence == 2L }
+            val page2Elements = pageSetRepository.getElementsForPage(page2.id)
+            assertEquals(2, page2Elements.count { it.elementType == PageElementType.ITEM })
+
+            assertTrue(viewModel.message.value?.contains("Re-applied layout hint to 4 items across 2 pages") == true)
+        }
+
+    @Test
+    fun testApplyAutoLayout_overflows_automaticallyDistributesAcrossPages() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            (1..4).forEach { i ->
+                referenceItemsRepository.insertReferenceItem(
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                        id = "item_ps_al_$i",
+                        title = "Item PS AL $i",
+                        issueYear = 1940,
+                    ),
+                )
+            }
+
+            val ps = pageSetRepository.getPageSetById("ps_test")!!
+            pageSetRepository.updatePageSet(ps.copy(pageHeight = 100.0))
+
+            val curPage = pageSetRepository.getPagesForPageSet("ps_test").first { it.id == "page_1" }
+            pageSetRepository.updatePage(curPage.copy(layoutHint = "2"))
+
+            val elements =
+                (1..4).map { i ->
+                    PageElementModel(
+                        id = "e_ps_al_$i",
+                        pageId = "page_1",
+                        sequence = i.toLong(),
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_ps_al_$i",
+                    )
+                }
+            pageSetRepository.savePageElements("page_1", elements)
+
+            viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet("ps_test"))
+            advanceUntilIdle()
+
+            viewModel.applyAutoLayout("page_1")
+            advanceUntilIdle()
+
+            val updatedPages = pageSetRepository.getPagesForPageSet("ps_test")
+            assertEquals(2, updatedPages.size)
+
+            val page1Elements = pageSetRepository.getElementsForPage("page_1")
+            assertEquals(2, page1Elements.count { it.elementType == PageElementType.ITEM })
+
+            val page2 = updatedPages.first { it.sequence == 2L }
+            val page2Elements = pageSetRepository.getElementsForPage(page2.id)
+            assertEquals(2, page2Elements.count { it.elementType == PageElementType.ITEM })
         }
 }

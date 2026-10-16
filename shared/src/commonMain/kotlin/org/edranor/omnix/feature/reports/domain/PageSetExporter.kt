@@ -141,6 +141,9 @@ class PageSetExporter(
                     footnoteBottomOffset = page.footnoteBottomOffset,
                     searchQuery = page.searchQuery,
                     sortQuery = page.sortQuery,
+                    layoutHint = page.layoutHint,
+                    showCatalogCode = page.showCatalogCode,
+                    showIssueYear = page.showIssueYear,
                 )
             }
 
@@ -197,6 +200,7 @@ class PageSetExporter(
                 sectionIntroSpacing = pageSet.sectionIntroSpacing,
                 sectionSummarySpacing = pageSet.sectionSummarySpacing,
                 footnoteBottomOffset = pageSet.footnoteBottomOffset,
+                defaultLayoutHint = pageSet.defaultLayoutHint,
             )
 
         return PageSetExportBundle(

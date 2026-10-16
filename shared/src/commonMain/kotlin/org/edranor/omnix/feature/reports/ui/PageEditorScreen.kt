@@ -498,6 +498,9 @@ fun PageEditorScreen(
                                     viewModel.processIntent(PageEditorViewModel.Action.SelectElement(it))
                                 },
                                 zoomScale = state.previewZoomScale,
+                                onMoveOverflowToNextPage = {
+                                    viewModel.processIntent(PageEditorViewModel.Action.MoveOverflowToNextPage(pageId))
+                                },
                             )
                             SnackbarHost(
                                 hostState = snackbarHostState,
@@ -609,6 +612,9 @@ fun PageEditorScreen(
                                         viewModel.processIntent(PageEditorViewModel.Action.SelectElement(it))
                                     },
                                     zoomScale = state.previewZoomScale,
+                                    onMoveOverflowToNextPage = {
+                                        viewModel.processIntent(PageEditorViewModel.Action.MoveOverflowToNextPage(pageId))
+                                    },
                                 )
                                 PageEditorToolPalette(
                                     onAddCatalogItem = handleAddCatalogItem,

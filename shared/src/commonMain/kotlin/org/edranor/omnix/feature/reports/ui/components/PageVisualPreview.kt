@@ -49,6 +49,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.SpaceBar
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -844,6 +845,252 @@ private fun resolveEffectivePageFooter(
 }
 
 /**
+ * Calculated overflow information for page preview.
+ */
+data class PageOverflowInfo(
+    val hasOverflow: Boolean,
+    val overflowMm: Double,
+    val overflowingElementIds: Set<String>,
+    val overflowingItemCount: Int,
+    val maxContentBottomY: Double,
+)
+
+/**
+ * Calculates whether elements exceed the printable vertical content height on the page.
+ */
+@Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth")
+internal fun computePageOverflowInfo(
+    pageSet: PageSetModel,
+    page: PageModel?,
+    layout: ResolvedPageLayout,
+    elements: List<PageElementModel>,
+    itemDetails: Map<String, ReferenceItemModel>,
+): PageOverflowInfo {
+    val usableWidth = (layout.pageWidthMm - layout.leftMarginMm - layout.rightMarginMm).coerceAtLeast(10.0)
+    val usableHeight = (layout.pageHeightMm - layout.topMarginMm - layout.bottomMarginMm).coerceAtLeast(10.0)
+    val mountBorder = pageSet.mountBorderSize ?: 2.0
+    val vSpacing = layout.vSpacingMm
+
+    val fn = layout.pageFootnote
+    val fnHeightMm =
+        if (fn != null && fn.text.isNotBlank()) {
+            val fnFontMm = fn.fontSizePt * 0.3528
+            fnFontMm * 0.85 + layout.footnoteBottomOffset
+        } else {
+            0.0
+        }
+    val maxContentBottomY = (usableHeight - fnHeightMm).coerceAtLeast(0.0)
+
+    var currentY = if (layout.hasBorder) 2.0 else 0.0
+
+    if (layout.pageTitle != null && layout.pageTitle.text.isNotBlank()) {
+        val pt = layout.pageTitle
+        val titleFontMm = pt.fontSizePt * 0.3528
+        val titleFactor = if (pt.fontSizePt >= 16.0) 0.90 else 0.85
+        val titleHeightMm = titleFontMm * titleFactor
+        currentY += pt.topPadMm + titleHeightMm + pt.padMm
+    }
+
+    if (layout.pageSubtitle != null && layout.pageSubtitle.text.isNotBlank()) {
+        val ps = layout.pageSubtitle
+        val subFontMm = ps.fontSizePt * 0.3528
+        val subFactor = if (ps.fontSizePt >= 16.0) 0.90 else 0.85
+        val subHeightMm = subFontMm * subFactor
+        if (layout.pageTitle == null || layout.pageTitle.text.isBlank()) {
+            currentY += ps.topPadMm
+        }
+        currentY += subHeightMm + ps.padMm
+    }
+
+    if (layout.pageSectionTitle != null && layout.pageSectionTitle.text.isNotBlank()) {
+        val pst = layout.pageSectionTitle
+        val secFontMm = pst.fontSizePt * 0.3528
+        val secFactor = if (pst.fontSizePt >= 16.0) 0.90 else 0.85
+        val secHeightMm = secFontMm * secFactor
+        currentY += secHeightMm + pst.padMm
+    }
+
+    val defaultPageFontSize = page?.fontSize ?: pageSet.pageFontSize ?: 10.0
+    if (layout.pageSectionIntro != null && layout.pageSectionIntro.isNotBlank()) {
+        val introFontMm = defaultPageFontSize * 0.3528
+        val borderInset = if (layout.hasBorder) 1.6 else 0.0
+        val introWidthMm = (usableWidth - (2 * (layout.hSpacingMm + borderInset))).coerceAtLeast(10.0)
+        val defaultPageFontFamily =
+            page?.fontFamily?.takeIf { it.isNotBlank() } ?: pageSet.pageFont?.takeIf { it.isNotBlank() } ?: "Helvetica"
+        val astFont =
+            org.edranor.omnix.feature.reports.domain.dsl.DslFontValue.fromFamilyAndSize(defaultPageFontFamily, defaultPageFontSize)
+                .resolveAgainst(
+                    org.edranor.omnix.feature.reports.domain.dsl.AstFontSpec(family = defaultPageFontFamily, sizePt = defaultPageFontSize),
+                )
+        val wrappedLines =
+            org.edranor.omnix.feature.reports.domain.dsl.OmnixPageLayoutCalculator.wrapTextToLines(
+                layout.pageSectionIntro,
+                introWidthMm,
+                astFont,
+            )
+        val introLinesCount = wrappedLines.size.coerceAtLeast(1)
+        val introHeightMm = introLinesCount * (introFontMm * 1.05)
+        currentY += introHeightMm + layout.sectionIntroSpacing
+    }
+
+    val rows = mutableListOf<List<PageElementModel>>()
+    var currentRow = mutableListOf<PageElementModel>()
+    for (element in elements) {
+        when (element.elementType) {
+            PageElementType.LINE_BREAK -> {
+                if (currentRow.isNotEmpty()) {
+                    rows.add(currentRow)
+                    currentRow = mutableListOf()
+                }
+            }
+            PageElementType.TEXT, PageElementType.PARAGRAPH, PageElementType.VSPACER -> {
+                if (currentRow.isNotEmpty()) {
+                    rows.add(currentRow)
+                    currentRow = mutableListOf()
+                }
+                rows.add(listOf(element))
+            }
+            PageElementType.ITEM, PageElementType.SPACER, PageElementType.IMAGE -> {
+                currentRow.add(element)
+            }
+        }
+    }
+    if (currentRow.isNotEmpty()) {
+        rows.add(currentRow)
+    }
+
+    var lastRowWasText = false
+    val overflowingElementIds = mutableSetOf<String>()
+    var maxBottomY = currentY
+
+    val defaultRowFontSize = page?.itemFontSize ?: pageSet.itemFontSize ?: 8.0
+    val rowFontSizeMm = defaultRowFontSize * 0.3528
+    val captionGapMm = 1.0
+    val textBelowHeightMm = captionGapMm + rowFontSizeMm
+    val showCat = page?.showCatalogCode ?: true
+    val showYear = page?.showIssueYear ?: true
+
+    for (row in rows) {
+        if (row.isEmpty()) continue
+        val firstType = row.first().elementType
+        if (firstType == PageElementType.VSPACER) {
+            val vSpace = row.first().height ?: row.first().width ?: 10.0
+            if (currentY + vSpace > maxContentBottomY) {
+                overflowingElementIds.add(row.first().id)
+            }
+            currentY += vSpace
+            maxBottomY = maxOf(maxBottomY, currentY)
+            lastRowWasText = false
+            continue
+        }
+        if (firstType == PageElementType.TEXT || firstType == PageElementType.PARAGRAPH) {
+            if (lastRowWasText) {
+                currentY += vSpacing
+            }
+            lastRowWasText = true
+            val elem = row.first()
+            val elemFontSize = elem.fontSize ?: defaultPageFontSize
+            val elemFontMm = elemFontSize * 0.3528
+            val textH =
+                if (firstType == PageElementType.PARAGRAPH) {
+                    val borderInset = if (layout.hasBorder) 1.6 else 0.0
+                    val paraWidth = (usableWidth - (2 * (layout.hSpacingMm + borderInset))).coerceAtLeast(10.0)
+                    val fam = elem.fontFamily ?: page?.fontFamily ?: pageSet.pageFont ?: "Helvetica"
+                    val astFont =
+                        org.edranor.omnix.feature.reports.domain.dsl.DslFontValue.fromFamilyAndSize(fam, elemFontSize)
+                            .resolveAgainst(org.edranor.omnix.feature.reports.domain.dsl.AstFontSpec(family = fam, sizePt = elemFontSize))
+                    val lines =
+                        org.edranor.omnix.feature.reports.domain.dsl.OmnixPageLayoutCalculator.wrapTextToLines(
+                            elem.textContent ?: "",
+                            paraWidth,
+                            astFont,
+                        )
+                    lines.size.coerceAtLeast(1) * (elemFontMm * 1.05)
+                } else {
+                    elemFontMm * 0.85
+                }
+            if (currentY + textH > maxContentBottomY) {
+                overflowingElementIds.add(elem.id)
+            }
+            currentY += textH
+            maxBottomY = maxOf(maxBottomY, currentY)
+            continue
+        }
+
+        lastRowWasText = false
+        var rowMaxHeight = 0.0
+        for (element in row) {
+            var h = 0.0
+            var hasTextBelow = false
+            when (element.elementType) {
+                PageElementType.ITEM -> {
+                    val refId = element.referenceItemId
+                    val item = itemDetails[refId]
+                    val baseH = element.height ?: item?.details?.get("Height")?.toDoubleOrNull() ?: 30.0
+                    h = baseH + (mountBorder * 2)
+                    val catCode = if (showCat) item?.catalogCode else null
+                    val year = if (showYear) (item?.issueYear ?: element.referenceYear) else null
+                    hasTextBelow = !catCode.isNullOrBlank() || year != null
+                }
+                PageElementType.IMAGE -> {
+                    val baseH = element.height ?: 20.0
+                    val borderOffset = if (element.showBorder) (mountBorder * 2) else 0.0
+                    h = baseH + borderOffset
+                    hasTextBelow = !element.imageCaption.isNullOrBlank()
+                }
+                PageElementType.SPACER -> {
+                    h = 10.0
+                }
+                else -> Unit
+            }
+            val effectiveH = h + if (hasTextBelow) textBelowHeightMm else 0.0
+            if (effectiveH > rowMaxHeight) rowMaxHeight = effectiveH
+        }
+
+        val rowBottom = currentY + rowMaxHeight
+        if (rowBottom > maxContentBottomY) {
+            row.forEach { overflowingElementIds.add(it.id) }
+        }
+        currentY += rowMaxHeight + vSpacing
+        maxBottomY = maxOf(maxBottomY, rowBottom)
+    }
+
+    if (layout.pageSectionSummary != null && layout.pageSectionSummary.isNotBlank()) {
+        val summaryFontMm = defaultPageFontSize * 0.3528
+        val borderInset = if (layout.hasBorder) 1.6 else 0.0
+        val summaryWidthMm = (usableWidth - (2 * (layout.hSpacingMm + borderInset))).coerceAtLeast(10.0)
+        val defaultPageFontFamily =
+            page?.fontFamily?.takeIf { it.isNotBlank() } ?: pageSet.pageFont?.takeIf { it.isNotBlank() } ?: "Helvetica"
+        val astFont =
+            org.edranor.omnix.feature.reports.domain.dsl.DslFontValue.fromFamilyAndSize(defaultPageFontFamily, defaultPageFontSize)
+                .resolveAgainst(
+                    org.edranor.omnix.feature.reports.domain.dsl.AstFontSpec(family = defaultPageFontFamily, sizePt = defaultPageFontSize),
+                )
+        val wrappedLines =
+            org.edranor.omnix.feature.reports.domain.dsl.OmnixPageLayoutCalculator.wrapTextToLines(
+                layout.pageSectionSummary,
+                summaryWidthMm,
+                astFont,
+            )
+        val summaryHeightMm = wrappedLines.size.coerceAtLeast(1) * (summaryFontMm * 1.05)
+        currentY += layout.sectionSummarySpacing + summaryHeightMm
+        maxBottomY = maxOf(maxBottomY, currentY)
+    }
+
+    val hasOverflow = overflowingElementIds.isNotEmpty()
+    val overflowMm = if (hasOverflow) (maxBottomY - maxContentBottomY).coerceAtLeast(0.0) else 0.0
+    val overflowingItemCount = elements.count { it.id in overflowingElementIds && it.elementType == PageElementType.ITEM }
+
+    return PageOverflowInfo(
+        hasOverflow = hasOverflow,
+        overflowMm = overflowMm,
+        overflowingElementIds = overflowingElementIds,
+        overflowingItemCount = overflowingItemCount,
+        maxContentBottomY = maxContentBottomY,
+    )
+}
+
+/**
  * Composable that displays an interactive or visual layout preview of a printable page.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
@@ -856,9 +1103,11 @@ fun PageVisualPreview(
     itemOwnership: Map<String, ItemOwnershipInfo> = emptyMap(),
     progressModeEnabled: Boolean = false,
     showSpecimenPhotos: Boolean = true,
+    showStampPhotos: Boolean = true,
     showLayoutIndicators: Boolean = false,
     onToggleProgressMode: (() -> Unit)? = null,
     onToggleShowSpecimenPhotos: (() -> Unit)? = null,
+    onToggleShowStampPhotos: (() -> Unit)? = null,
     onViewItemDetail: ((String) -> Unit)? = null,
     onEdit: ((PageElementModel) -> Unit)? = null,
     onReorder: ((fromIndex: Int, toIndex: Int) -> Unit)? = null,
@@ -872,6 +1121,7 @@ fun PageVisualPreview(
     selectedElementId: String? = null,
     onSelectElement: ((String?) -> Unit)? = null,
     zoomScale: Float? = null,
+    onMoveOverflowToNextPage: (() -> Unit)? = null,
 ) {
     if (pageSet == null) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -910,8 +1160,68 @@ fun PageVisualPreview(
         val itemBoundsMap = remember { mutableMapOf<String, Rect>() }
         val previewRowInfos = remember { mutableListOf<VisualPreviewRowInfo>() }
         val allRowLayoutInfos = remember { mutableListOf<VisualPreviewRowLayoutInfo>() }
+        val overflowInfo =
+            remember(pageSet, page, layout, elements, itemDetails) {
+                computePageOverflowInfo(pageSet, page, layout, elements, itemDetails)
+            }
         val pageRowSlots = remember { mutableListOf<VisualPreviewRowSlot>() }
         val pageRowCentersY = remember { mutableListOf<Double>() }
+
+        if (overflowInfo.hasOverflow) {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),
+                            shape = RoundedCornerShape(8.dp),
+                        )
+                        .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .zIndex(300f)
+                        .testTag("preview_overflow_banner"),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    val overflowFormatted = (overflowInfo.overflowMm * 10).roundToInt() / 10.0
+                    Text(
+                        text = "Content exceeds page height by $overflowFormatted mm (${overflowInfo.overflowingItemCount} items overflowing)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    if (onMoveOverflowToNextPage != null) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .background(
+                                        color = MaterialTheme.colorScheme.error,
+                                        shape = RoundedCornerShape(4.dp),
+                                    )
+                                    .clickable { onMoveOverflowToNextPage() }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .testTag("preview_move_overflow_button"),
+                        ) {
+                            Text(
+                                text = "Move to Next Page",
+                                color = MaterialTheme.colorScheme.onError,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         // Calculate scale
         val viewportWidthDp = maxWidth
@@ -1972,8 +2282,10 @@ fun PageVisualPreview(
                                                 }
                                                 w = baseW + (mountBorder * 2)
                                                 h = baseH + (mountBorder * 2)
-                                                val catCode = item?.catalogCode
-                                                val year = item?.issueYear ?: element.referenceYear
+                                                val showCat = page?.showCatalogCode ?: true
+                                                val showYear = page?.showIssueYear ?: true
+                                                val catCode = if (showCat) item?.catalogCode else null
+                                                val year = if (showYear) (item?.issueYear ?: element.referenceYear) else null
                                                 hasTextBelow = !catCode.isNullOrBlank() || year != null
                                             }
                                             PageElementType.IMAGE -> {
@@ -2141,6 +2453,7 @@ fun PageVisualPreview(
                                                 fallbackImage
                                             }
 
+                                        val isElementOverflowing = element.id in overflowInfo.overflowingElementIds
                                         val mountBgColor =
                                             when {
                                                 isMissing -> Color.Transparent
@@ -2149,6 +2462,7 @@ fun PageVisualPreview(
                                             }
                                         val mountBorderColor =
                                             when {
+                                                isElementOverflowing -> Color.Red
                                                 isMissing -> Color.Gray
                                                 isBlackMount -> Color.Black
                                                 else -> Color.DarkGray
@@ -2193,6 +2507,20 @@ fun PageVisualPreview(
                                                                     alpha = 0.7f,
                                                                 )
                                                             },
+                                                        topLeft = Offset(-offset, -offset),
+                                                        size = Size(size.width + offset * 2f, size.height + offset * 2f),
+                                                        style = Stroke(width = strokeWidth),
+                                                    )
+                                                }
+                                            } else if (isElementOverflowing) {
+                                                Modifier.drawWithContent {
+                                                    drawContent()
+                                                    val strokeWidth = 1.5.dp.toPx()
+                                                    val gap = 2.dp.toPx()
+                                                    val halfStroke = strokeWidth / 2f
+                                                    val offset = gap + halfStroke
+                                                    drawRect(
+                                                        color = Color.Red.copy(alpha = 0.85f),
                                                         topLeft = Offset(-offset, -offset),
                                                         size = Size(size.width + offset * 2f, size.height + offset * 2f),
                                                         style = Stroke(width = strokeWidth),
@@ -2402,7 +2730,8 @@ fun PageVisualPreview(
                                             }
 
                                             val canRenderImage =
-                                                !effectiveImagePath.isNullOrBlank() &&
+                                                showStampPhotos &&
+                                                    !effectiveImagePath.isNullOrBlank() &&
                                                     (onLoadImageBlob != null || !effectiveImagePath.startsWith("db://image/"))
                                             val displayItem =
                                                 item ?: ReferenceItemModel(
@@ -2470,12 +2799,34 @@ fun PageVisualPreview(
                                                             ),
                                                 )
                                             }
+
+                                            if (isElementOverflowing) {
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .padding(2.dp)
+                                                            .background(Color.Red, RoundedCornerShape(3.dp))
+                                                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                                                            .testTag("preview_overflowing_item_${element.id}"),
+                                                ) {
+                                                    Text(
+                                                        text = "!",
+                                                        color = Color.White,
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                }
+                                            }
                                         }
 
-                                        val catCode = item?.catalogCode
-                                        val yearStr = (item?.issueYear ?: element.referenceYear)?.toString()
+                                        val showCat = page?.showCatalogCode ?: true
+                                        val showYear = page?.showIssueYear ?: true
+                                        val catCode = if (showCat) item?.catalogCode else null
+                                        val yearStr = if (showYear) (item?.issueYear ?: element.referenceYear)?.toString() else null
                                         if (!catCode.isNullOrBlank() || !yearStr.isNullOrBlank()) {
                                             val captionColor = Color.DarkGray
+                                            val hasBoth = !catCode.isNullOrBlank() && !yearStr.isNullOrBlank()
                                             Box(
                                                 modifier =
                                                     Modifier
@@ -2493,7 +2844,7 @@ fun PageVisualPreview(
                                                         letterSpacing = 0.sp,
                                                         fontFamily = bundledFonts.resolve(rowFontFamily),
                                                         color = captionColor,
-                                                        modifier = Modifier.align(Alignment.TopStart),
+                                                        modifier = Modifier.align(if (hasBoth) Alignment.TopStart else Alignment.TopCenter),
                                                         maxLines = 1,
                                                         softWrap = false,
                                                     )
@@ -2506,7 +2857,7 @@ fun PageVisualPreview(
                                                         letterSpacing = 0.sp,
                                                         fontFamily = bundledFonts.resolve(rowFontFamily),
                                                         color = captionColor,
-                                                        modifier = Modifier.align(Alignment.TopEnd),
+                                                        modifier = Modifier.align(if (hasBoth) Alignment.TopEnd else Alignment.TopCenter),
                                                         maxLines = 1,
                                                         softWrap = false,
                                                     )
@@ -3050,6 +3401,51 @@ fun PageVisualPreview(
                                     maxLines = 1,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
+                            }
+                        }
+
+                        // Render red dashed overflow boundary line
+                        if (overflowInfo.hasOverflow) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .offset(x = 0.dp, y = (overflowInfo.maxContentBottomY * scale).dp)
+                                        .width((usableWidth * scale).dp)
+                                        .height(1.dp)
+                                        .drawWithContent {
+                                            val strokeWidth = 1.5.dp.toPx()
+                                            val dashLength = 6.dp.toPx()
+                                            val gapLength = 4.dp.toPx()
+                                            var curX = 0f
+                                            while (curX < size.width) {
+                                                val endX = minOf(curX + dashLength, size.width)
+                                                drawLine(
+                                                    color = Color.Red,
+                                                    start = Offset(curX, 0f),
+                                                    end = Offset(endX, 0f),
+                                                    strokeWidth = strokeWidth,
+                                                )
+                                                curX += dashLength + gapLength
+                                            }
+                                        }
+                                        .zIndex(150f)
+                                        .testTag("preview_overflow_boundary_line"),
+                            ) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 0.dp, y = (-12).dp)
+                                            .background(Color.Red.copy(alpha = 0.9f), RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = "Page Limit (Overflow)",
+                                        color = Color.White,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
                     }

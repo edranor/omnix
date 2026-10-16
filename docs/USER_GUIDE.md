@@ -379,7 +379,7 @@ flowchart LR
 ### Sub-Tabbed Inspector Layout
 When creating or editing a Page Set or individual Page, the editor uses a clean, two-tabbed inspector layout to keep all controls visible without excessive vertical scrolling:
 - **General & Layout**:
-  - **Left column**: Name, Header text, Geographic or Thematic scoping rules, and default album template (`default.omnix`).
+  - **Left column**: Name, Header text, Geographic or Thematic scoping rules, Default Layout Hint (e.g. `3x2`, `2,3,2`, or `3x2, 2`), and default album template (`default.omnix`).
   - **Right column**: Paper presets, exact page width and height dimensions, and margin settings (Left, Right, Top, Bottom).
 - **Typography & Mounts / Spacing**:
   - **Left column**: 3-tier typography hierarchy (Header Font, Page Text Font, and Item Font with compact 140dp input fields).
@@ -392,6 +392,28 @@ Typography is organized into three distinct tiers:
 3. **Item Font**: Controls stamp box titles, captions, denominations, and catalog codes.
 
 Individual pages can also define font family and font size overrides under **Page Attributes** (**Typography & Spacing** tab) without altering the global Page Set defaults.
+
+### Page Options & Layout Hints
+Omnix gives you fine-grained control over how stamps and captions appear on each page:
+- **Page-Level Layout Hint**: While the Page Set defines a default layout pattern, each page can specify an override in the **General & Layout** tab (e.g. `3x2` for two rows of three, `2,3,2` for staggered rows, `balanced`, or `size` to group by physical dimensions).
+- **Group by Size Layout Strategy**: Specifying `size` (or `group-by-size`, with optional maximum items per row such as `size, 4`) groups stamps with matching physical dimensions into dedicated, uniform rows rather than mixing stamps of disparate heights/widths on the same row.
+- **Show Catalog Code & Show Issue Year**: Configured per page under **Page Options**, these toggles let you choose whether catalog references and/or issue years appear beneath the stamp mounts on that specific page.
+- **Centered Single Footers**: When only one item is displayed below a stamp (e.g. only the catalog code is shown, or an item has no recorded year), Omnix automatically centers the label directly beneath the mount box for a balanced, symmetrical appearance.
+
+### Multi-Page Auto-Pagination & Continuation Pages
+When populating items from a set, running auto-layout, or changing layout hints, the number of stamps may exceed what can physically fit on a single page:
+- **Automatic Multi-Page Overflow**: Omnix automatically calculates usable page height (considering margins, title, subtitle, section title/intro, and footnotes). If items exceed available vertical space, the engine distributes overflowing rows across subsequent pages, automatically generating continuation pages in sequence as needed.
+- **Continuation Page Inheritance**: Continuation pages automatically inherit all layout geometry, typography, custom margins, item display toggles (`show_catalog_code`, `show_issue_year`), and selection criteria (`setId`, filters) from the originating page.
+- **Section Header & Title Continuation Suffix**: Continuation pages automatically append `(continued)` to the section header (`section_title`) and page title (e.g. *"Machin Definitives (continued)"*).
+- **Narrative Flow & Concluding Summary**: Opening narrative paragraphs (`section_intro`) remain on the first page, while the concluding technical section summary (`section_summary`) automatically migrates to the final continuation page where the section concludes, with full bottom clearance reserved so text is never cropped.
+- **Visual Overflow Indicators & Boundary**: If stamps overflow the page height during manual arrangement, Omnix displays a red dashed **Page Limit (Overflow)** boundary line on the canvas, flags overflowing item boxes with warning badges, and displays a warning banner with a **Move to Next Page** action button.
+
+### Interactive Live Page Preview & Progress Mode
+The Page Editor and Page dialog include an interactive WYSIWYG preview toolbar:
+- **Preview Loading Indicator**: When switching between pages in the Preview tab, a clean loading spinner and indicator prevent abrupt flashing of placeholder content while the page's stamps and catalog details are loaded.
+- **Progress Mode Toggle (Checklist icon)**: Instantly visualize album progress directly inside the page preview without opening the designer. Owned items render in full color (displaying personal specimen photos if available), while missing items render in desaturated monochrome grayscale.
+- **Hide Stamp Photos (Photo icon)**: Toggle photos on or off to inspect stamp mount placeholders showing centered denomination, colors, and title text as they appear in an empty album.
+- **Detached Preview Window**: Pop the preview out into an expandable separate window for high-resolution inspection.
 
 ### Geographic & Thematic Album Scoping
 When creating or editing a page set, you can tailor its scoping mode:

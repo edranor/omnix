@@ -50,6 +50,7 @@ import kotlinx.serialization.Serializable
  * @property sectionIntroSpacing Vertical spacing below section intro narrative in millimeters.
  * @property sectionSummarySpacing Vertical spacing below section summary in millimeters.
  * @property footnoteBottomOffset Inset spacing for footnote from bottom border in millimeters.
+ * @property defaultLayoutHint Optional default layout hint (e.g. "3, 4, 3", "max:3", "balanced", "pyramid") for pages.
  */
 data class PageSetModel(
     val id: String,
@@ -97,6 +98,7 @@ data class PageSetModel(
     val sectionIntroSpacing: Double = 6.0,
     val sectionSummarySpacing: Double = 6.0,
     val footnoteBottomOffset: Double = 4.0,
+    val defaultLayoutHint: String? = null,
 ) {
     /**
      * Effective scope mode based on whether a thematic scope is assigned.
@@ -240,6 +242,9 @@ data class PageSizePreset(
  * @property footnoteBottomOffset Optional inset spacing override for footnote from bottom border in millimeters.
  * @property searchQuery Optional free-text search filter query for this page.
  * @property sortQuery Optional sort order query clause for items on this page.
+ * @property layoutHint Optional layout hint (e.g. "3, 4, 3", "max:3", "balanced", "pyramid") for items on this page.
+ * @property showCatalogCode Whether to display catalog references below stamp items on this page (defaults to true).
+ * @property showIssueYear Whether to display issue years below stamp items on this page (defaults to true).
  */
 data class PageModel(
     val id: String,
@@ -277,9 +282,45 @@ data class PageModel(
     val footnoteBottomOffset: Double? = null,
     val searchQuery: String? = null,
     val sortQuery: String? = null,
+    val layoutHint: String? = null,
+    val showCatalogCode: Boolean = true,
+    val showIssueYear: Boolean = true,
 ) {
     val titleFont: String?
         get() = titleFontFamily
+
+    /**
+     * Creates a subsequent continuation page inheriting layout, styling, and selection context.
+     *
+     * @param nextSequence Sequence number for the continuation page.
+     * @param id Optional explicit identifier (generates a UUID by default).
+     * @param layoutHintOverride Optional override for the layout hint.
+     * @return A new [PageModel] continuation instance.
+     */
+    fun createContinuationPage(
+        nextSequence: Long,
+        id: String = "page_" + org.edranor.omnix.core.utils.generateUuidString(),
+        layoutHintOverride: String? = null,
+    ): PageModel {
+        val inheritedTitle =
+            title?.let { t ->
+                if (t.isNotBlank() && !t.endsWith("(continued)") && !t.endsWith("(cont.)")) "$t (continued)" else t
+            }
+        val inheritedSectionTitle =
+            sectionTitle?.let { st ->
+                if (st.isNotBlank() && !st.endsWith("(continued)") && !st.endsWith("(cont.)")) "$st (continued)" else st
+            }
+        return copy(
+            id = id,
+            sequence = nextSequence,
+            name = "Page $nextSequence",
+            title = inheritedTitle,
+            sectionTitle = inheritedSectionTitle,
+            sectionIntro = null,
+            sectionSummary = null,
+            layoutHint = layoutHintOverride ?: layoutHint,
+        )
+    }
 }
 
 /**

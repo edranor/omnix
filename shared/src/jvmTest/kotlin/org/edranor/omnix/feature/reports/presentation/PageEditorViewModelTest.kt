@@ -1342,4 +1342,240 @@ class PageEditorViewModelTest {
             assertEquals("stamp_match_1", elements.first { it.elementType == PageElementType.ITEM }.referenceItemId)
             assertEquals("Populated 1 items onto page", viewModel.state.value.message)
         }
+
+    @Test
+    fun testPopulatePageItems_createsMultiplePagesWhenOverflowing() =
+        runTest(testDispatcher) {
+            val ps = pageSetRepository.getPageSetById("album1")!!
+            pageSetRepository.updatePageSet(ps.copy(pageHeight = 100.0))
+
+            database.collectiblesQueries.insertCategory("cat_of", "stamps", "Stamps", "[]", "[]", null)
+            (1..4).forEach { i ->
+                referenceItemsRepository.insertReferenceItem(
+                    ReferenceItemModel(
+                        id = "item_ov_$i",
+                        categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat_of"),
+                        title = "Item OV $i",
+                        issueYear = 1940,
+                    ),
+                )
+            }
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_ov",
+                category_id = "cat_of",
+                country_id = null,
+                name = "Set OV",
+                code = null,
+                set_type = "SERIES",
+                description = null,
+                start_year = 1940L,
+                end_year = 1940L,
+                expected_items_count = 4L,
+                is_auto_discovered = 0L,
+                is_imported = 0L,
+                parent_set_id = null,
+            )
+            (1..4).forEach { i ->
+                database.collectiblesQueries.insertCollectibleSetItem("set_ov", "item_ov_$i", i.toLong())
+            }
+
+            val page = pageSetRepository.getPagesForPageSet("album1").first { it.id == "page1" }
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(page.copy(layoutHint = "2")))
+            advanceUntilIdle()
+
+            viewModel.processIntent(
+                PageEditorViewModel.Action.PopulatePageItems(
+                    pageId = "page1",
+                    setId = "set_ov",
+                ),
+            )
+            advanceUntilIdle()
+
+            val updatedPages = pageSetRepository.getPagesForPageSet("album1")
+            assertEquals(2, updatedPages.size)
+
+            val page1Elements = pageSetRepository.getElementsForPage("page1")
+            assertEquals(2, page1Elements.count { it.elementType == PageElementType.ITEM })
+
+            val page2 = updatedPages.first { it.sequence == 2L }
+            val page2Elements = pageSetRepository.getElementsForPage(page2.id)
+            assertEquals(2, page2Elements.count { it.elementType == PageElementType.ITEM })
+
+            assertEquals("Populated 4 items across 2 pages", viewModel.state.value.message)
+        }
+
+    @Test
+    fun testMoveOverflowToNextPage_movesOverflowingRowsToNextPage() =
+        runTest(testDispatcher) {
+            val ps = pageSetRepository.getPageSetById("album1")!!
+            pageSetRepository.updatePageSet(ps.copy(pageHeight = 100.0))
+
+            database.collectiblesQueries.insertCategory("cat_mv", "stamps", "Stamps", "[]", "[]", null)
+            (1..4).forEach { i ->
+                referenceItemsRepository.insertReferenceItem(
+                    ReferenceItemModel(
+                        id = "item_mv_$i",
+                        categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat_mv"),
+                        title = "Item MV $i",
+                        issueYear = 1940,
+                    ),
+                )
+            }
+
+            val elements =
+                listOf(
+                    PageElementModel(
+                        id = "e1",
+                        pageId = "page1",
+                        sequence = 1L,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_mv_1",
+                    ),
+                    PageElementModel(
+                        id = "e2",
+                        pageId = "page1",
+                        sequence = 2L,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_mv_2",
+                    ),
+                    PageElementModel(id = "b1", pageId = "page1", sequence = 3L, elementType = PageElementType.LINE_BREAK),
+                    PageElementModel(
+                        id = "e3",
+                        pageId = "page1",
+                        sequence = 4L,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_mv_3",
+                    ),
+                    PageElementModel(
+                        id = "e4",
+                        pageId = "page1",
+                        sequence = 5L,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_mv_4",
+                    ),
+                )
+            pageSetRepository.savePageElements("page1", elements)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            viewModel.processIntent(PageEditorViewModel.Action.MoveOverflowToNextPage("page1"))
+            advanceUntilIdle()
+
+            val updatedPages = pageSetRepository.getPagesForPageSet("album1")
+            assertEquals(2, updatedPages.size)
+
+            val page1Elements = pageSetRepository.getElementsForPage("page1")
+            assertEquals(2, page1Elements.count { it.elementType == PageElementType.ITEM })
+
+            val page2 = updatedPages.first { it.sequence == 2L }
+            val page2Elements = pageSetRepository.getElementsForPage(page2.id)
+            assertEquals(2, page2Elements.count { it.elementType == PageElementType.ITEM })
+            assertTrue(viewModel.state.value.message?.contains("Moved 2 overflowing items to Page 2") == true)
+        }
+
+    @Test
+    fun testUpdatePage_layoutHintChangeOverflows_automaticallyDistributesAcrossPages() =
+        runTest(testDispatcher) {
+            val ps = pageSetRepository.getPageSetById("album1")!!
+            pageSetRepository.updatePageSet(ps.copy(pageHeight = 100.0))
+
+            database.collectiblesQueries.insertCategory("cat_lh", "stamps", "Stamps", "[]", "[]", null)
+            (1..4).forEach { i ->
+                referenceItemsRepository.insertReferenceItem(
+                    ReferenceItemModel(
+                        id = "item_lh_$i",
+                        categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat_lh"),
+                        title = "Item LH $i",
+                        issueYear = 1940,
+                    ),
+                )
+            }
+
+            // Initially layout hint was 4 per row, all 4 fit in one row
+            val elements =
+                (1..4).map { i ->
+                    PageElementModel(
+                        id = "e_lh_$i",
+                        pageId = "page1",
+                        sequence = i.toLong(),
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_lh_$i",
+                    )
+                }
+            pageSetRepository.savePageElements("page1", elements)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            val curPage = pageSetRepository.getPagesForPageSet("album1").first { it.id == "page1" }
+            // Update page with layoutHint = "2", forcing 2 rows. On height 100, second row overflows!
+            viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(curPage.copy(layoutHint = "2")))
+            advanceUntilIdle()
+
+            val updatedPages = pageSetRepository.getPagesForPageSet("album1")
+            assertEquals(2, updatedPages.size)
+
+            val page1Elements = pageSetRepository.getElementsForPage("page1")
+            assertEquals(2, page1Elements.count { it.elementType == PageElementType.ITEM })
+
+            val page2 = updatedPages.first { it.sequence == 2L }
+            val page2Elements = pageSetRepository.getElementsForPage(page2.id)
+            assertEquals(2, page2Elements.count { it.elementType == PageElementType.ITEM })
+
+            assertTrue(viewModel.state.value.message?.contains("Re-applied layout hint to 4 items across 2 pages") == true)
+        }
+
+    @Test
+    fun testApplyAutoLayout_overflows_automaticallyDistributesAcrossPages() =
+        runTest(testDispatcher) {
+            val ps = pageSetRepository.getPageSetById("album1")!!
+            pageSetRepository.updatePageSet(ps.copy(pageHeight = 100.0))
+
+            database.collectiblesQueries.insertCategory("cat_al", "stamps", "Stamps", "[]", "[]", null)
+            (1..4).forEach { i ->
+                referenceItemsRepository.insertReferenceItem(
+                    ReferenceItemModel(
+                        id = "item_al_$i",
+                        categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat_al"),
+                        title = "Item AL $i",
+                        issueYear = 1940,
+                    ),
+                )
+            }
+
+            val curPage = pageSetRepository.getPagesForPageSet("album1").first { it.id == "page1" }
+            pageSetRepository.updatePage(curPage.copy(layoutHint = "2"))
+
+            val elements =
+                (1..4).map { i ->
+                    PageElementModel(
+                        id = "e_al_$i",
+                        pageId = "page1",
+                        sequence = i.toLong(),
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "item_al_$i",
+                    )
+                }
+            pageSetRepository.savePageElements("page1", elements)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            viewModel.processIntent(PageEditorViewModel.Action.ApplyAutoLayout("album1"))
+            advanceUntilIdle()
+
+            val updatedPages = pageSetRepository.getPagesForPageSet("album1")
+            assertEquals(2, updatedPages.size)
+
+            val page1Elements = pageSetRepository.getElementsForPage("page1")
+            assertEquals(2, page1Elements.count { it.elementType == PageElementType.ITEM })
+
+            val page2 = updatedPages.first { it.sequence == 2L }
+            val page2Elements = pageSetRepository.getElementsForPage(page2.id)
+            assertEquals(2, page2Elements.count { it.elementType == PageElementType.ITEM })
+        }
 }

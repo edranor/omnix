@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.VisualPreviewRowInfo
@@ -47,6 +48,7 @@ import org.edranor.omnix.feature.reports.domain.findNewRowSlot
 import org.edranor.omnix.feature.reports.domain.findRowInsertionSlot
 import org.edranor.omnix.feature.reports.presentation.ItemOwnershipInfo
 import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
+import org.edranor.omnix.feature.reports.ui.components.computePageOverflowInfo
 import org.edranor.omnix.feature.reports.ui.components.createMonochromeColorMatrix
 import org.edranor.omnix.feature.reports.ui.components.parseAlbumHeader
 import org.edranor.omnix.feature.reports.ui.components.parseHasBorder
@@ -2420,5 +2422,247 @@ class PageVisualPreviewTest {
         composeTestRule.onNodeWithTag("preview_item_elem_stamp_1").assertIsDisplayed()
         composeTestRule.onNodeWithText("1½d", substring = true).assertIsDisplayed()
         composeTestRule.onNodeWithText("Red-Brown", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_catalogCodeAndYearDisplayedByDefault() {
+        val itemElem =
+            PageElementModel(
+                id = "elem_stamp_def",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_def",
+                referenceFaceValue = "1d",
+                referenceYear = 1937,
+            )
+        val refItem =
+            ReferenceItemModel(
+                id = "ref_def",
+                title = "Definitive",
+                faceValue = "1d",
+                catalogCode = "SG-100",
+                issueYear = 1937,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_def" to refItem),
+                showSpecimenPhotos = false,
+            )
+        }
+
+        composeTestRule.onNodeWithText("SG-100").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1937").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_catalogCodeAndYearOmittedWhenDisabledAtPageSetLevel() {
+        val itemElem =
+            PageElementModel(
+                id = "elem_stamp_disabled",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_dis",
+                referenceFaceValue = "1d",
+                referenceYear = 1937,
+            )
+        val refItem =
+            ReferenceItemModel(
+                id = "ref_dis",
+                title = "Definitive",
+                faceValue = "1d",
+                catalogCode = "SG-200",
+                issueYear = 1937,
+            )
+
+        val pageNoFooters = samplePage.copy(showCatalogCode = false, showIssueYear = false)
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = pageNoFooters,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_dis" to refItem),
+                showSpecimenPhotos = false,
+            )
+        }
+
+        composeTestRule.onNodeWithText("SG-200").assertDoesNotExist()
+        composeTestRule.onNodeWithText("1937").assertDoesNotExist()
+    }
+
+    @Test
+    fun testPageVisualPreview_pageLevelCatalogCodeDisabledAndYearEnabled() {
+        val itemElem =
+            PageElementModel(
+                id = "elem_stamp_override",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_ovr",
+                referenceFaceValue = "1d",
+                referenceYear = 1937,
+            )
+        val refItem =
+            ReferenceItemModel(
+                id = "ref_ovr",
+                title = "Definitive",
+                faceValue = "1d",
+                catalogCode = "SG-300",
+                issueYear = 1937,
+            )
+
+        val pageWithSettings = samplePage.copy(showCatalogCode = false, showIssueYear = true)
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = pageWithSettings,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_ovr" to refItem),
+                showSpecimenPhotos = false,
+            )
+        }
+
+        composeTestRule.onNodeWithText("SG-300").assertDoesNotExist()
+        composeTestRule.onNodeWithText("1937").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_whenShowStampPhotosFalse_hidesImageAndRendersMountBoxText() {
+        var requestedImageId: String? = null
+        val itemElem =
+            PageElementModel(
+                id = "elem_stamp_hide_photo",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_hide_photo",
+                referenceFaceValue = "2½d",
+                referenceYear = 1937,
+                referenceTitle = "King George VI",
+            )
+        val refItem =
+            ReferenceItemModel(
+                id = "ref_hide_photo",
+                title = "King George VI",
+                faceValue = "2½d",
+                primaryImage = "db://image/sample_stamp_img",
+                details = mapOf("Colors" to "Ultramarine"),
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_hide_photo" to refItem),
+                showStampPhotos = false,
+                onLoadImageBlob = { id ->
+                    requestedImageId = id
+                    null
+                },
+            )
+        }
+
+        composeTestRule.waitForIdle()
+        // Image was NOT requested because showStampPhotos is false
+        kotlin.test.assertNull(requestedImageId)
+        // Mount box text is rendered instead
+        composeTestRule.onNodeWithText("2½d", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Ultramarine", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun testComputePageOverflowInfo_whenElementsFit_reportsNoOverflow() {
+        val layout = resolvePageLayout(samplePageSet, samplePage, templateContent = null)
+        val elements =
+            listOf(
+                PageElementModel(
+                    id = "e1",
+                    pageId = "page_1",
+                    sequence = 1L,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = "ref1",
+                ),
+            )
+        val overflowInfo = computePageOverflowInfo(samplePageSet, samplePage, layout, elements, emptyMap())
+        assertEquals(false, overflowInfo.hasOverflow)
+        assertEquals(0, overflowInfo.overflowingItemCount)
+        assertTrue(overflowInfo.overflowingElementIds.isEmpty())
+        assertEquals(0.0, overflowInfo.overflowMm)
+    }
+
+    @Test
+    fun testComputePageOverflowInfo_whenElementsOverflow_detectsOverflowAndIds() {
+        val shortPageSet = samplePageSet.copy(pageHeight = 70.0, topMargin = 10.0, bottomMargin = 10.0)
+        val layout = resolvePageLayout(shortPageSet, samplePage, templateContent = null)
+        val elements =
+            listOf(
+                PageElementModel(id = "e1", pageId = "page_1", sequence = 1L, elementType = PageElementType.ITEM, referenceItemId = "ref1"),
+                PageElementModel(id = "b1", pageId = "page_1", sequence = 2L, elementType = PageElementType.LINE_BREAK),
+                PageElementModel(id = "e2", pageId = "page_1", sequence = 3L, elementType = PageElementType.ITEM, referenceItemId = "ref2"),
+            )
+        val overflowInfo = computePageOverflowInfo(shortPageSet, samplePage, layout, elements, emptyMap())
+        assertEquals(true, overflowInfo.hasOverflow)
+        assertEquals(1, overflowInfo.overflowingItemCount)
+        assertTrue(overflowInfo.overflowingElementIds.contains("e2"))
+        assertTrue(overflowInfo.overflowMm > 0.0)
+    }
+
+    @Test
+    fun testPageVisualPreview_displaysOverflowBannerAndBoundaryLineWhenOverflowing() {
+        val shortPageSet = samplePageSet.copy(pageHeight = 70.0, topMargin = 10.0, bottomMargin = 10.0)
+        val elements =
+            listOf(
+                PageElementModel(id = "e1", pageId = "page_1", sequence = 1L, elementType = PageElementType.ITEM, referenceItemId = "ref1"),
+                PageElementModel(id = "b1", pageId = "page_1", sequence = 2L, elementType = PageElementType.LINE_BREAK),
+                PageElementModel(id = "e2", pageId = "page_1", sequence = 3L, elementType = PageElementType.ITEM, referenceItemId = "ref2"),
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = shortPageSet,
+                page = samplePage,
+                elements = elements,
+                itemDetails = emptyMap(),
+            )
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("preview_overflow_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("preview_overflow_boundary_line").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_clickingMoveToNextPage_triggersCallback() {
+        val shortPageSet = samplePageSet.copy(pageHeight = 70.0, topMargin = 10.0, bottomMargin = 10.0)
+        val elements =
+            listOf(
+                PageElementModel(id = "e1", pageId = "page_1", sequence = 1L, elementType = PageElementType.ITEM, referenceItemId = "ref1"),
+                PageElementModel(id = "b1", pageId = "page_1", sequence = 2L, elementType = PageElementType.LINE_BREAK),
+                PageElementModel(id = "e2", pageId = "page_1", sequence = 3L, elementType = PageElementType.ITEM, referenceItemId = "ref2"),
+            )
+        var moved = false
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = shortPageSet,
+                page = samplePage,
+                elements = elements,
+                itemDetails = emptyMap(),
+                onMoveOverflowToNextPage = { moved = true },
+            )
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("preview_move_overflow_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("preview_move_overflow_button").performClick()
+        assertTrue(moved)
     }
 }

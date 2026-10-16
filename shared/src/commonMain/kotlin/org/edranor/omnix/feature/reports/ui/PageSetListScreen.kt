@@ -948,7 +948,7 @@ fun PageSetListScreen(
                                 onPopulateFromSet = { pageId, setId ->
                                     editorViewModel.processIntent(PageSetEditorViewModel.Intent.PopulatePageFromSet(pageId, setId))
                                 },
-                                onPopulatePageItems = { pageId, setId, filterId, searchQuery, explicitIds, sort ->
+                                onPopulatePageItems = { pageId, setId, filterId, searchQuery, explicitIds, sort, hint ->
                                     editorViewModel.processIntent(
                                         PageSetEditorViewModel.Intent.PopulatePageItems(
                                             pageId = pageId,
@@ -957,6 +957,7 @@ fun PageSetListScreen(
                                             searchQuery = searchQuery,
                                             explicitItemIds = explicitIds,
                                             sortQuery = sort,
+                                            layoutHint = hint,
                                         ),
                                     )
                                 },
@@ -966,6 +967,8 @@ fun PageSetListScreen(
                                 loadElements = { pageId -> editorViewModel.getElementsForPage(pageId) },
                                 loadTemplateContent = { filename -> editorViewModel.getTemplateContent(filename) },
                                 loadItemDetails = { elems -> editorViewModel.getItemDetails(elems) },
+                                loadItemOwnership = { elems -> editorViewModel.getItemOwnership(elems) },
+                                onApplyAutoLayout = { pageId, hint -> editorViewModel.applyAutoLayout(pageId, hint) },
                                 onLoadImageBlob = { id -> editorViewModel.loadImageBlob(id) },
                             )
                         } else {

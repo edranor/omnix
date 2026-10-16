@@ -623,7 +623,7 @@ fun PageEditorDialogOrchestrator(
             onPopulateFromSet = { pageId, setId ->
                 viewModel.processIntent(PageEditorViewModel.Action.PopulateFromSet(pageId, setId))
             },
-            onPopulatePageItems = { pageId, setId, filterId, query, explicitIds, sort ->
+            onPopulatePageItems = { pageId, setId, filterId, query, explicitIds, sort, hint ->
                 viewModel.processIntent(
                     PageEditorViewModel.Action.PopulatePageItems(
                         pageId = pageId,
@@ -632,6 +632,7 @@ fun PageEditorDialogOrchestrator(
                         searchQuery = query,
                         explicitItemIds = explicitIds,
                         sortQuery = sort,
+                        layoutHint = hint,
                     ),
                 )
             },

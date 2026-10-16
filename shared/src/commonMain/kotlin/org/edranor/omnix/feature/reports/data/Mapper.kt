@@ -58,6 +58,7 @@ fun Page_set.toDomainModel(): PageSetModel =
         sectionIntroSpacing = section_intro_spacing ?: 6.0,
         sectionSummarySpacing = section_summary_spacing ?: 6.0,
         footnoteBottomOffset = footnote_bottom_offset ?: 4.0,
+        defaultLayoutHint = default_layout_hint,
     )
 
 /** Maps a domain [PageSetModel] to a [Page_set] database entity. */
@@ -109,6 +110,7 @@ fun PageSetModel.toEntity(): Page_set =
         section_intro_spacing = sectionIntroSpacing,
         section_summary_spacing = sectionSummarySpacing,
         footnote_bottom_offset = footnoteBottomOffset,
+        default_layout_hint = defaultLayoutHint,
     )
 
 /** Maps a [Printable_page] database entity to a domain [PageModel]. */
@@ -149,6 +151,9 @@ fun Printable_page.toDomainModel() =
         footnoteBottomOffset = footnote_bottom_offset,
         searchQuery = search_query,
         sortQuery = sort_query,
+        layoutHint = layout_hint,
+        showCatalogCode = (show_catalog_code ?: 1L) != 0L,
+        showIssueYear = (show_issue_year ?: 1L) != 0L,
     )
 
 /** Maps a domain [PageModel] to a [Printable_page] database entity. */
@@ -189,6 +194,9 @@ fun PageModel.toEntity() =
         footnote_bottom_offset = footnoteBottomOffset,
         search_query = searchQuery,
         sort_query = sortQuery,
+        layout_hint = layoutHint,
+        show_catalog_code = if (showCatalogCode) 1L else 0L,
+        show_issue_year = if (showIssueYear) 1L else 0L,
     )
 
 /** Maps a [Page_element] database entity to a domain [PageElementModel]. */

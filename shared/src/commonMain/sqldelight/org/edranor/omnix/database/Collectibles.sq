@@ -383,6 +383,7 @@ CREATE TABLE page_set (
     section_intro_spacing REAL DEFAULT 6.0,
     section_summary_spacing REAL DEFAULT 6.0,
     footnote_bottom_offset REAL DEFAULT 4.0,
+    default_layout_hint TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -421,6 +422,9 @@ CREATE TABLE printable_page (
     footnote_bottom_offset REAL CHECK (footnote_bottom_offset IS NULL OR footnote_bottom_offset >= 0),
     search_query TEXT,
     sort_query TEXT,
+    layout_hint TEXT,
+    show_catalog_code INTEGER DEFAULT 1 CHECK (show_catalog_code IS NULL OR show_catalog_code IN (0, 1)),
+    show_issue_year INTEGER DEFAULT 1 CHECK (show_issue_year IS NULL OR show_issue_year IN (0, 1)),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (page_set_id, sequence)
 );

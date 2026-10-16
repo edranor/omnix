@@ -134,6 +134,7 @@ data class PositionedHeading(
 /**
  * Shared millimeter layout calculator for [OmnixAlbumAst].
  */
+@Suppress("LargeClass")
 object OmnixPageLayoutCalculator {
     const val PT_TO_MM = 25.4 / 72.0
 
@@ -458,15 +459,21 @@ object OmnixPageLayoutCalculator {
     ): Double {
         var cursorY = startYMm
         var lastNodeWasText = false
+        var lastTextVspaceMm = 0.0
         for (node in nodes) {
             when (node) {
                 is AstPageNode.VerticalSpace -> {
                     cursorY = (cursorY + node.heightMm).coerceAtLeast(0.0)
+                    lastNodeWasText = false
+                    lastTextVspaceMm = 0.0
                 }
                 is AstPageNode.HorizontalRule -> {
                     if (lastNodeWasText) {
-                        cursorY += defaultVerticalSpacingMm
+                        if (lastTextVspaceMm <= 0.0) {
+                            cursorY += defaultVerticalSpacingMm
+                        }
                         lastNodeWasText = false
+                        lastTextVspaceMm = 0.0
                     }
                     cursorY += node.vspaceMm / 2.0
                     outElements.add(
@@ -486,9 +493,10 @@ object OmnixPageLayoutCalculator {
                 }
                 is AstPageNode.TextBlock -> {
                     if (lastNodeWasText) {
-                        cursorY += defaultVerticalSpacingMm
+                        cursorY += if (lastTextVspaceMm > 0.0) 0.0 else defaultVerticalSpacingMm
                     }
                     lastNodeWasText = true
+                    lastTextVspaceMm = node.vspaceMm
                     val box =
                         layoutTextBox(
                             elementId = node.elementId,
@@ -515,15 +523,21 @@ object OmnixPageLayoutCalculator {
                 }
                 is AstPageNode.ItemRow -> {
                     if (lastNodeWasText) {
-                        cursorY += defaultVerticalSpacingMm
+                        if (lastTextVspaceMm <= 0.0) {
+                            cursorY += defaultVerticalSpacingMm
+                        }
                         lastNodeWasText = false
+                        lastTextVspaceMm = 0.0
                     }
                     cursorY = layoutItemRow(node, rowAreaLeftMm, rowAreaWidthMm, cursorY, outElements)
                 }
                 is AstPageNode.MultiColumnSection -> {
                     if (lastNodeWasText) {
-                        cursorY += defaultVerticalSpacingMm
+                        if (lastTextVspaceMm <= 0.0) {
+                            cursorY += defaultVerticalSpacingMm
+                        }
                         lastNodeWasText = false
+                        lastTextVspaceMm = 0.0
                     }
                     var colX = textAreaLeftMm
                     var maxColBottom = cursorY

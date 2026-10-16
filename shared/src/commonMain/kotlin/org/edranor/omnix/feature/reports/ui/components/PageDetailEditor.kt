@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.reports.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,10 +38,9 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.HideImage
@@ -49,8 +48,6 @@ import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SpaceBar
-import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.ZoomIn
@@ -58,6 +55,8 @@ import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -96,10 +95,12 @@ import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageCandidateSetsResolver
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementType
+import org.edranor.omnix.feature.reports.domain.PageLayoutHintResolver
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSelectionQueryHelper
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.SavedDatasetModel
+import org.edranor.omnix.feature.reports.presentation.ItemOwnershipInfo
 import org.edranor.omnix.feature.reports.ui.CatalogPickerDialog
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopDropdownField
@@ -135,6 +136,7 @@ internal fun PageDetailEditor(
             searchQuery: String?,
             explicitItemIds: List<String>?,
             sortQuery: String?,
+            layoutHint: String?,
         ) -> Unit
     )? = null,
     fetchMatchCount: (suspend (String) -> Long)? = null,
@@ -143,6 +145,8 @@ internal fun PageDetailEditor(
     loadElements: (suspend (String) -> List<PageElementModel>)? = null,
     loadTemplateContent: (suspend (String?) -> String?)? = null,
     loadItemDetails: (suspend (List<PageElementModel>) -> Map<String, ReferenceItemModel>)? = null,
+    loadItemOwnership: (suspend (List<PageElementModel>) -> Map<String, ItemOwnershipInfo>)? = null,
+    onApplyAutoLayout: (suspend (pageId: String, layoutHint: String?) -> List<PageElementModel>)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -151,9 +155,10 @@ internal fun PageDetailEditor(
     var templateFilename by remember(page.id) { mutableStateOf(page.templateFilename) }
     var pageElements by remember(page.id) { mutableStateOf<List<PageElementModel>>(emptyList()) }
     var itemDetails by remember(page.id) { mutableStateOf<Map<String, ReferenceItemModel>>(emptyMap()) }
+    var itemOwnership by remember(page.id) { mutableStateOf<Map<String, ItemOwnershipInfo>>(emptyMap()) }
     var previewZoomScale by remember { mutableStateOf<Float?>(null) }
-    var showSpecimenPhotos by remember { mutableStateOf(true) }
-    var showLayoutIndicators by remember { mutableStateOf(false) }
+    var showStampPhotos by remember { mutableStateOf(true) }
+    var progressModeEnabled by remember { mutableStateOf(false) }
     var templateContent by remember(templateFilename, parentPageSet.templateFilename) { mutableStateOf<String?>(null) }
 
     var pageName by remember(page.id) { mutableStateOf(page.name ?: "") }
@@ -167,8 +172,25 @@ internal fun PageDetailEditor(
     var pageSearchQuery by remember(page.id) { mutableStateOf(page.searchQuery ?: "") }
     var showSearchBuilder by remember(page.id) { mutableStateOf(false) }
     var pageSortQuery by remember(page.id) { mutableStateOf(page.sortQuery ?: "") }
+    var pageLayoutHint by remember(page.id) { mutableStateOf(page.layoutHint ?: "") }
+    val isPresetMatch =
+        remember(pageLayoutHint) {
+            PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.any {
+                it.second.equals(pageLayoutHint.trim(), ignoreCase = true)
+            }
+        }
+    var showCustomPatternField by remember(page.id) {
+        mutableStateOf(
+            page.layoutHint?.isNotBlank() == true &&
+                !PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.any {
+                    it.second.equals((page.layoutHint ?: "").trim(), ignoreCase = true)
+                },
+        )
+    }
+    var lastAppliedHint by remember(page.id) { mutableStateOf(page.layoutHint) }
     var showSortBuilder by remember(page.id) { mutableStateOf(false) }
     var sortPresetsExpanded by remember(page.id) { mutableStateOf(false) }
+    var layoutPresetsExpanded by remember(page.id) { mutableStateOf(false) }
     var matchCount by remember { mutableStateOf<Long?>(null) }
     var showCatalogPicker by remember { mutableStateOf(false) }
     var pickerSearchQuery by remember { mutableStateOf("") }
@@ -206,6 +228,8 @@ internal fun PageDetailEditor(
     var fontSize by remember(page.id) { mutableStateOf(page.fontSize?.toString() ?: "") }
     var itemFontFamily by remember(page.id) { mutableStateOf(page.itemFontFamily ?: "") }
     var itemFontSize by remember(page.id) { mutableStateOf(page.itemFontSize?.toString() ?: "") }
+    var showCatalogCode by remember(page.id) { mutableStateOf(page.showCatalogCode) }
+    var showIssueYear by remember(page.id) { mutableStateOf(page.showIssueYear) }
 
     var pageSectionIntroText by remember(page.id) { mutableStateOf(page.sectionIntro ?: "") }
     var pageSectionSummaryText by remember(page.id) { mutableStateOf(page.sectionSummary ?: "") }
@@ -224,20 +248,31 @@ internal fun PageDetailEditor(
     var titleFontDropdownExpanded by remember { mutableStateOf(false) }
     var itemFontDropdownExpanded by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableStateOf(0) }
+    var isLoadingElements by remember(page.id) { mutableStateOf(loadElements != null) }
 
     LaunchedEffect(page.id) {
         if (loadElements != null) {
+            isLoadingElements = true
             val elems = loadElements(page.id)
             pageElements = elems
             if (loadItemDetails != null && elems.isNotEmpty()) {
                 itemDetails = loadItemDetails(elems)
             }
+            if (loadItemOwnership != null && elems.isNotEmpty()) {
+                itemOwnership = loadItemOwnership(elems)
+            }
+            isLoadingElements = false
+        } else {
+            isLoadingElements = false
         }
     }
 
     LaunchedEffect(pageElements) {
         if (loadItemDetails != null && pageElements.isNotEmpty()) {
             itemDetails = loadItemDetails(pageElements)
+        }
+        if (loadItemOwnership != null && pageElements.isNotEmpty()) {
+            itemOwnership = loadItemOwnership(pageElements)
         }
     }
 
@@ -247,45 +282,7 @@ internal fun PageDetailEditor(
         }
     }
 
-    val sampleElements =
-        remember(page.id) {
-            listOf(
-                PageElementModel(
-                    id = "sample_1",
-                    pageId = page.id,
-                    sequence = 1L,
-                    elementType = PageElementType.ITEM,
-                    width = 24.0,
-                    height = 30.0,
-                    referenceFaceValue = "1d",
-                    referenceYear = 1935,
-                    referenceTitle = "Sample Stamp 1",
-                ),
-                PageElementModel(
-                    id = "sample_2",
-                    pageId = page.id,
-                    sequence = 2L,
-                    elementType = PageElementType.ITEM,
-                    width = 24.0,
-                    height = 30.0,
-                    referenceFaceValue = "2½d",
-                    referenceYear = 1935,
-                    referenceTitle = "Sample Stamp 2",
-                ),
-                PageElementModel(
-                    id = "sample_3",
-                    pageId = page.id,
-                    sequence = 3L,
-                    elementType = PageElementType.ITEM,
-                    width = 24.0,
-                    height = 30.0,
-                    referenceFaceValue = "1/-",
-                    referenceYear = 1935,
-                    referenceTitle = "Sample Stamp 3",
-                ),
-            )
-        }
-    val effectiveElements = if (pageElements.isNotEmpty()) pageElements else sampleElements
+    val effectiveElements = pageElements
 
     val allFonts = remember(customFonts) { AlbumEasyBuiltInFonts.getAllAvailableFonts(customFonts) }
     val parentTitleFontName =
@@ -340,6 +337,7 @@ internal fun PageDetailEditor(
             datasetId = selectedFilterId,
             searchQuery = pageSearchQuery.ifBlank { null },
             sortQuery = pageSortQuery.ifBlank { null },
+            layoutHint = pageLayoutHint.ifBlank { null },
             templateFilename = templateFilename,
             rowSpacing = rowSpacing.toDoubleOrNull(),
             colSpacing = colSpacing.toDoubleOrNull(),
@@ -358,7 +356,27 @@ internal fun PageDetailEditor(
             sectionIntroSpacing = sectionIntroSpacing.toDoubleOrNull(),
             sectionSummarySpacing = sectionSummarySpacing.toDoubleOrNull(),
             footnoteBottomOffset = footnoteBottomOffset.toDoubleOrNull(),
+            showCatalogCode = showCatalogCode,
+            showIssueYear = showIssueYear,
         )
+    }
+
+    LaunchedEffect(pageLayoutHint) {
+        val currentTrimmed = pageLayoutHint.ifBlank { null }
+        if (currentTrimmed != lastAppliedHint) {
+            if (pageElements.any { it.elementType == PageElementType.ITEM }) {
+                kotlinx.coroutines.delay(400)
+                lastAppliedHint = currentTrimmed
+                val updated = buildUpdatedPage().copy(layoutHint = currentTrimmed)
+                onSave(updated)
+                if (onApplyAutoLayout != null) {
+                    val newElems = onApplyAutoLayout(page.id, currentTrimmed)
+                    if (newElems.isNotEmpty()) {
+                        pageElements = newElems
+                    }
+                }
+            }
+        }
     }
 
     Column(
@@ -444,6 +462,7 @@ internal fun PageDetailEditor(
                                 pageSearchQuery.ifBlank { null },
                                 null,
                                 pageSortQuery.ifBlank { null },
+                                pageLayoutHint.ifBlank { null },
                             )
                             scope.launch {
                                 if (loadElements != null) {
@@ -514,25 +533,21 @@ internal fun PageDetailEditor(
                 selected = selectedTabIndex == 0,
                 onClick = { selectedTabIndex = 0 },
                 text = { Text("General & Layout") },
-                icon = { Icon(Icons.Outlined.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
             Tab(
                 selected = selectedTabIndex == 1,
                 onClick = { selectedTabIndex = 1 },
                 text = { Text("Content") },
-                icon = { Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
             Tab(
                 selected = selectedTabIndex == 2,
                 onClick = { selectedTabIndex = 2 },
                 text = { Text("Typography & Spacing") },
-                icon = { Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
             Tab(
                 selected = selectedTabIndex == 3,
                 onClick = { selectedTabIndex = 3 },
                 text = { Text("Preview") },
-                icon = { Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
         }
 
@@ -569,25 +584,25 @@ internal fun PageDetailEditor(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 TooltipIconButton(
-                                    text = if (showSpecimenPhotos) "Hide Stamp Photos" else "Show Stamp Photos",
-                                    onClick = { showSpecimenPhotos = !showSpecimenPhotos },
+                                    text = if (progressModeEnabled) "Hide Progress Mode" else "Show Progress Mode",
+                                    onClick = { progressModeEnabled = !progressModeEnabled },
                                 ) {
                                     Icon(
-                                        imageVector = if (showSpecimenPhotos) Icons.Outlined.Photo else Icons.Outlined.HideImage,
-                                        contentDescription = if (showSpecimenPhotos) "Hide Photos" else "Show Photos",
+                                        imageVector = Icons.Outlined.Checklist,
+                                        contentDescription = if (progressModeEnabled) "Hide Progress Mode" else "Show Progress Mode",
                                         modifier = Modifier.size(18.dp),
-                                        tint = if (showSpecimenPhotos) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (progressModeEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 TooltipIconButton(
-                                    text = if (showLayoutIndicators) "Hide Spacing Indicators" else "Show Spacing Indicators",
-                                    onClick = { showLayoutIndicators = !showLayoutIndicators },
+                                    text = if (showStampPhotos) "Hide Stamp Photos" else "Show Stamp Photos",
+                                    onClick = { showStampPhotos = !showStampPhotos },
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.SpaceBar,
-                                        contentDescription = "Spacing Indicators",
+                                        imageVector = if (showStampPhotos) Icons.Outlined.Photo else Icons.Outlined.HideImage,
+                                        contentDescription = if (showStampPhotos) "Hide Photos" else "Show Photos",
                                         modifier = Modifier.size(18.dp),
-                                        tint = if (showLayoutIndicators) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (showStampPhotos) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 TooltipIconButton(
@@ -640,18 +655,25 @@ internal fun PageDetailEditor(
                             }
                         }
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            PageVisualPreview(
-                                pageSet = parentPageSet,
-                                page = buildUpdatedPage(),
-                                elements = effectiveElements,
-                                itemDetails = itemDetails,
-                                showSpecimenPhotos = showSpecimenPhotos,
-                                showLayoutIndicators = showLayoutIndicators,
-                                onLoadImageBlob = onLoadImageBlob,
-                                zoomScale = previewZoomScale,
-                                templateContent = resolvedTemplateContent,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            if (isLoadingElements) {
+                                PreviewLoadingIndicator()
+                            } else {
+                                PageVisualPreview(
+                                    pageSet = parentPageSet,
+                                    page = buildUpdatedPage(),
+                                    elements = effectiveElements,
+                                    itemDetails = itemDetails,
+                                    itemOwnership = itemOwnership,
+                                    progressModeEnabled = progressModeEnabled,
+                                    showSpecimenPhotos = true,
+                                    showStampPhotos = showStampPhotos,
+                                    showLayoutIndicators = false,
+                                    onLoadImageBlob = onLoadImageBlob,
+                                    zoomScale = previewZoomScale,
+                                    templateContent = resolvedTemplateContent,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }
@@ -911,8 +933,143 @@ internal fun PageDetailEditor(
                                         modifier = Modifier.fillMaxWidth(),
                                     )
 
+                                    val layoutDropdownLabel =
+                                        when {
+                                            pageLayoutHint.isBlank() && !parentPageSet.defaultLayoutHint.isNullOrBlank() ->
+                                                "Default (${PageLayoutHintResolver.getLayoutPresetLabel(parentPageSet.defaultLayoutHint)})"
+                                            pageLayoutHint.isBlank() ->
+                                                "Default / Flow"
+                                            isPresetMatch ->
+                                                PageLayoutHintResolver.getLayoutPresetLabel(pageLayoutHint)
+                                            else ->
+                                                "Custom Pattern ($pageLayoutHint)"
+                                        }
+
+                                    DesktopDropdownField(
+                                        label = "Layout Hint",
+                                        value = layoutDropdownLabel,
+                                        expanded = layoutPresetsExpanded,
+                                        onExpandedChange = { layoutPresetsExpanded = it },
+                                        trailingIcon = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
+                                                if (pageLayoutHint.isNotBlank()) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            pageLayoutHint = ""
+                                                            showCustomPatternField = false
+                                                            lastAppliedHint = null
+                                                            if (pageElements.any { it.elementType == PageElementType.ITEM }) {
+                                                                val updated = buildUpdatedPage().copy(layoutHint = null)
+                                                                onSave(updated)
+                                                                if (onApplyAutoLayout != null) {
+                                                                    scope.launch {
+                                                                        val newElems = onApplyAutoLayout(page.id, null)
+                                                                        if (newElems.isNotEmpty()) {
+                                                                            pageElements = newElems
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        },
+                                                        modifier = Modifier.size(24.dp),
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.Close,
+                                                            contentDescription = "Clear layout hint",
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
+                                                    }
+                                                }
+                                                IconButton(
+                                                    onClick = { layoutPresetsExpanded = !layoutPresetsExpanded },
+                                                    modifier = Modifier.size(24.dp),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.ArrowDropDown,
+                                                        contentDescription = "Layout Presets",
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.forEach { (label, presetHint) ->
+                                            val itemLabel =
+                                                if (presetHint.isBlank() && !parentPageSet.defaultLayoutHint.isNullOrBlank()) {
+                                                    "Default (Inherit: ${PageLayoutHintResolver.getLayoutPresetLabel(
+                                                        parentPageSet.defaultLayoutHint,
+                                                    )})"
+                                                } else {
+                                                    label
+                                                }
+                                            DropdownMenuItem(
+                                                text = { Text(itemLabel) },
+                                                onClick = {
+                                                    val newHint = presetHint
+                                                    pageLayoutHint = newHint
+                                                    showCustomPatternField = false
+                                                    layoutPresetsExpanded = false
+                                                    val currentTrimmed = newHint.ifBlank { null }
+                                                    lastAppliedHint = currentTrimmed
+                                                    if (pageElements.any { it.elementType == PageElementType.ITEM }) {
+                                                        val updated = buildUpdatedPage().copy(layoutHint = currentTrimmed)
+                                                        onSave(updated)
+                                                        if (onApplyAutoLayout != null) {
+                                                            scope.launch {
+                                                                val newElems = onApplyAutoLayout(page.id, currentTrimmed)
+                                                                if (newElems.isNotEmpty()) {
+                                                                    pageElements = newElems
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                        }
+                                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                        DropdownMenuItem(
+                                            text = { Text("Custom Pattern...") },
+                                            onClick = {
+                                                showCustomPatternField = true
+                                                layoutPresetsExpanded = false
+                                            },
+                                        )
+                                    }
+
+                                    if (showCustomPatternField || (pageLayoutHint.isNotBlank() && !isPresetMatch)) {
+                                        DesktopFormField(
+                                            label = "Custom Layout Pattern",
+                                            value = pageLayoutHint,
+                                            onValueChange = { pageLayoutHint = it },
+                                            placeholder = "e.g. 3, 4, 3 or max:4 or 2, 4, 2",
+                                            trailingIcon = {
+                                                if (pageLayoutHint.isNotBlank()) {
+                                                    IconButton(
+                                                        onClick = { pageLayoutHint = "" },
+                                                        modifier = Modifier.size(24.dp),
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.Close,
+                                                            contentDescription = "Clear custom layout pattern",
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth().padding(top = Dimens.spacingSmall),
+                                        )
+                                    }
+
                                     val hasSourceSelection =
-                                        !selectedSetId.isNullOrBlank() || !selectedFilterId.isNullOrBlank() || pageSearchQuery.isNotBlank() || pageSortQuery.isNotBlank()
+                                        !selectedSetId.isNullOrBlank() ||
+                                            !selectedFilterId.isNullOrBlank() ||
+                                            pageSearchQuery.isNotBlank() ||
+                                            pageSortQuery.isNotBlank() ||
+                                            pageLayoutHint.isNotBlank()
                                     if (onPopulatePageItems != null || (selectedSetId != null && onPopulateFromSet != null)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
@@ -921,8 +1078,6 @@ internal fun PageDetailEditor(
                                         ) {
                                             FilledTonalButton(
                                                 onClick = {
-                                                    val updated = buildUpdatedPage()
-                                                    onSave(updated)
                                                     if (onPopulatePageItems != null) {
                                                         onPopulatePageItems(
                                                             page.id,
@@ -931,6 +1086,7 @@ internal fun PageDetailEditor(
                                                             pageSearchQuery.ifBlank { null },
                                                             null,
                                                             pageSortQuery.ifBlank { null },
+                                                            pageLayoutHint.ifBlank { null },
                                                         )
                                                     } else if (selectedSetId != null && onPopulateFromSet != null) {
                                                         onPopulateFromSet(page.id, selectedSetId!!)
@@ -1385,6 +1541,34 @@ internal fun PageDetailEditor(
                                             modifier = Modifier.width(140.dp),
                                         )
                                     }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.clickable { showCatalogCode = !showCatalogCode },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Checkbox(
+                                                checked = showCatalogCode,
+                                                onCheckedChange = { showCatalogCode = it },
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Show Catalog Code", style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                        Row(
+                                            modifier = Modifier.clickable { showIssueYear = !showIssueYear },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Checkbox(
+                                                checked = showIssueYear,
+                                                onCheckedChange = { showIssueYear = it },
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Show Issue Year", style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1640,25 +1824,25 @@ internal fun PageDetailEditor(
                             horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                         ) {
                             TooltipIconButton(
-                                text = if (showSpecimenPhotos) "Hide Stamp Photos" else "Show Stamp Photos",
-                                onClick = { showSpecimenPhotos = !showSpecimenPhotos },
+                                text = if (progressModeEnabled) "Hide Progress Mode" else "Show Progress Mode",
+                                onClick = { progressModeEnabled = !progressModeEnabled },
                             ) {
                                 Icon(
-                                    imageVector = if (showSpecimenPhotos) Icons.Outlined.Photo else Icons.Outlined.HideImage,
-                                    contentDescription = if (showSpecimenPhotos) "Hide Photos" else "Show Photos",
+                                    imageVector = Icons.Outlined.Checklist,
+                                    contentDescription = if (progressModeEnabled) "Hide Progress Mode" else "Show Progress Mode",
                                     modifier = Modifier.size(20.dp),
-                                    tint = if (showSpecimenPhotos) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (progressModeEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             TooltipIconButton(
-                                text = if (showLayoutIndicators) "Hide Spacing Indicators" else "Show Spacing Indicators",
-                                onClick = { showLayoutIndicators = !showLayoutIndicators },
+                                text = if (showStampPhotos) "Hide Stamp Photos" else "Show Stamp Photos",
+                                onClick = { showStampPhotos = !showStampPhotos },
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.SpaceBar,
-                                    contentDescription = "Spacing Indicators",
+                                    imageVector = if (showStampPhotos) Icons.Outlined.Photo else Icons.Outlined.HideImage,
+                                    contentDescription = if (showStampPhotos) "Hide Photos" else "Show Photos",
                                     modifier = Modifier.size(20.dp),
-                                    tint = if (showLayoutIndicators) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (showStampPhotos) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             TooltipIconButton(
@@ -1719,18 +1903,25 @@ internal fun PageDetailEditor(
                                 .fillMaxWidth()
                                 .padding(16.dp),
                     ) {
-                        PageVisualPreview(
-                            pageSet = parentPageSet,
-                            page = buildUpdatedPage(),
-                            elements = effectiveElements,
-                            itemDetails = itemDetails,
-                            showSpecimenPhotos = showSpecimenPhotos,
-                            showLayoutIndicators = showLayoutIndicators,
-                            onLoadImageBlob = onLoadImageBlob,
-                            zoomScale = previewZoomScale,
-                            templateContent = resolvedTemplateContent,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        if (isLoadingElements) {
+                            PreviewLoadingIndicator()
+                        } else {
+                            PageVisualPreview(
+                                pageSet = parentPageSet,
+                                page = buildUpdatedPage(),
+                                elements = effectiveElements,
+                                itemDetails = itemDetails,
+                                itemOwnership = itemOwnership,
+                                progressModeEnabled = progressModeEnabled,
+                                showSpecimenPhotos = true,
+                                showStampPhotos = showStampPhotos,
+                                showLayoutIndicators = false,
+                                onLoadImageBlob = onLoadImageBlob,
+                                zoomScale = previewZoomScale,
+                                templateContent = resolvedTemplateContent,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             }
@@ -1799,6 +1990,7 @@ internal fun PageDetailEditor(
                         pageSearchQuery.ifBlank { null },
                         pickedIds,
                         pageSortQuery.ifBlank { null },
+                        pageLayoutHint.ifBlank { null },
                     )
                     if (loadElements != null) {
                         scope.launch {
@@ -1865,5 +2057,28 @@ internal fun PageDetailEditor(
                 showSortBuilder = false
             },
         )
+    }
+}
+
+@Composable
+private fun PreviewLoadingIndicator() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(36.dp),
+                strokeWidth = 3.dp,
+            )
+            Text(
+                text = "Loading items...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

@@ -120,4 +120,81 @@ class OmnixPageLayoutCalculatorTest {
         // Footer should be below the border (y >= borderBottom)
         assertTrue(footer.yMm >= borderBottom)
     }
+
+    @Test
+    fun `respects text block custom vspaceMm and does not add redundant defaultVerticalSpacingMm before item rows`() {
+        val config =
+            AstPageConfig(
+                widthMm = 210.0,
+                heightMm = 297.0,
+                topMarginMm = 20.0,
+                bottomMarginMm = 20.0,
+                leftMarginMm = 20.0,
+                rightMarginMm = 20.0,
+                verticalSpacingMm = 8.0,
+                pageBorder = null,
+            )
+
+        val textNodeWithVspace =
+            AstPageNode.TextBlock(
+                text = "Section Intro Text",
+                isParagraph = true,
+                font = AstFontSpec("Helvetica", 10.0),
+                align = TextBlockAlign.CENTER,
+                vspaceMm = 15.0,
+            )
+
+        val itemBox =
+            AstRowItem.ItemBox(
+                itemWidthMm = 30.0,
+                itemHeightMm = 40.0,
+            )
+        val rowNode =
+            AstPageNode.ItemRow(
+                font = AstFontSpec("Helvetica", 8.0),
+                borderThicknessMm = 0.2,
+                horizontalSpacingMm = 5.0,
+                verticalSpacingMm = 8.0,
+                items = listOf(itemBox),
+            )
+
+        val pageWithVspace = AstPage(pageIndex = 1, config = config, nodes = listOf(textNodeWithVspace, rowNode))
+        val layoutWithVspace =
+            OmnixPageLayoutCalculator.calculateDocumentLayout(
+                OmnixAlbumAst(title = "T1", defaultPageConfig = config, pages = listOf(pageWithVspace)),
+            ).first()
+
+        val textElement = layoutWithVspace.elements.filterIsInstance<PositionedTextBox>().first()
+        val itemBoxElement = layoutWithVspace.elements.filterIsInstance<PositionedItemBox>().first()
+
+        // The item box top (outerYMm) should be text bottom + 15.0 (the vspaceMm), WITHOUT adding verticalSpacingMm (8.0)
+        val expectedYWithoutExtraDefaultSpacing = textElement.yMm + textElement.heightMm + 15.0
+        assertTrue(
+            kotlin.math.abs(itemBoxElement.outerYMm - expectedYWithoutExtraDefaultSpacing) < 0.01,
+            "Item box outerYMm (${itemBoxElement.outerYMm}) should equal text bottom + vspaceMm ($expectedYWithoutExtraDefaultSpacing)",
+        )
+
+        // Contrast with a text block that has vspaceMm = 0.0: defaultVerticalSpacingMm (8.0) is added
+        val textNodeWithoutVspace =
+            AstPageNode.TextBlock(
+                text = "Section Intro Text",
+                isParagraph = true,
+                font = AstFontSpec("Helvetica", 10.0),
+                align = TextBlockAlign.CENTER,
+                vspaceMm = 0.0,
+            )
+        val pageWithoutVspace = AstPage(pageIndex = 1, config = config, nodes = listOf(textNodeWithoutVspace, rowNode))
+        val layoutWithoutVspace =
+            OmnixPageLayoutCalculator.calculateDocumentLayout(
+                OmnixAlbumAst(title = "T2", defaultPageConfig = config, pages = listOf(pageWithoutVspace)),
+            ).first()
+
+        val textElement2 = layoutWithoutVspace.elements.filterIsInstance<PositionedTextBox>().first()
+        val itemBoxElement2 = layoutWithoutVspace.elements.filterIsInstance<PositionedItemBox>().first()
+        val expectedYWithDefaultSpacing = textElement2.yMm + textElement2.heightMm + 8.0
+        assertTrue(
+            kotlin.math.abs(itemBoxElement2.outerYMm - expectedYWithDefaultSpacing) < 0.01,
+            "Item box outerYMm (${itemBoxElement2.outerYMm}) should equal text bottom + defaultVerticalSpacingMm ($expectedYWithDefaultSpacing)",
+        )
+    }
 }

@@ -36,16 +36,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.ZoomIn
@@ -57,6 +55,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
@@ -84,6 +83,7 @@ import org.edranor.omnix.feature.reports.domain.AlbumEasyBuiltInFonts
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementType
+import org.edranor.omnix.feature.reports.domain.PageLayoutHintResolver
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSetScopeMode
@@ -175,10 +175,26 @@ internal fun PageSetDetailEditor(
     var vSpacing by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.verticalSpacing ?: 5.0).toString()) }
     var mountBorder by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.mountBorderSize ?: 0.5).toString()) }
     var mountColor by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.mountColor ?: "Black") }
+    var defaultLayoutHint by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.defaultLayoutHint ?: "") }
+    val isPresetMatch =
+        remember(defaultLayoutHint) {
+            PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.any {
+                it.second.equals(defaultLayoutHint.trim(), ignoreCase = true)
+            }
+        }
+    var showCustomPatternField by remember(pageSet.id, isCreating) {
+        mutableStateOf(
+            pageSet.defaultLayoutHint?.isNotBlank() == true &&
+                !PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.any {
+                    it.second.equals((pageSet.defaultLayoutHint ?: "").trim(), ignoreCase = true)
+                },
+        )
+    }
     var templateFilename by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.templateFilename) }
 
     var presetDropdownExpanded by remember { mutableStateOf(false) }
     var templateDropdownExpanded by remember { mutableStateOf(false) }
+    var layoutPresetsExpanded by remember { mutableStateOf(false) }
     var mountColorDropdownExpanded by remember { mutableStateOf(false) }
     var headerAlignDropdownExpanded by remember { mutableStateOf(false) }
     var pageFooterAlignDropdownExpanded by remember { mutableStateOf(false) }
@@ -329,6 +345,7 @@ internal fun PageSetDetailEditor(
             verticalSpacing = if (pageSet.verticalSpacing == null && vSpacing == "5.0") null else vSpacing.toDoubleOrNull() ?: pageSet.verticalSpacing,
             mountBorderSize = if (pageSet.mountBorderSize == null && mountBorder == "0.5") null else mountBorder.toDoubleOrNull() ?: pageSet.mountBorderSize,
             mountColor = if (pageSet.mountColor == null && mountColor == "Black") null else mountColor,
+            defaultLayoutHint = defaultLayoutHint.trim().ifBlank { null },
             templateFilename = templateFilename?.takeIf { it.isNotBlank() },
         )
     }
@@ -451,25 +468,21 @@ internal fun PageSetDetailEditor(
                 selected = selectedTabIndex == 0,
                 onClick = { selectedTabIndex = 0 },
                 text = { Text("General & Layout") },
-                icon = { Icon(Icons.Outlined.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
             Tab(
                 selected = selectedTabIndex == 1,
                 onClick = { selectedTabIndex = 1 },
                 text = { Text("Content") },
-                icon = { Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
             Tab(
                 selected = selectedTabIndex == 2,
                 onClick = { selectedTabIndex = 2 },
                 text = { Text("Typography & Mounts") },
-                icon = { Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
             Tab(
                 selected = selectedTabIndex == 3,
                 onClick = { selectedTabIndex = 3 },
                 text = { Text("Preview") },
-                icon = { Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
         }
 
@@ -796,6 +809,115 @@ internal fun PageSetDetailEditor(
                                     }
                                 }
                             }
+
+                            // Card 2: Default Layout Hint
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    Text(
+                                        text = "Default Layout Hint",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    val layoutDropdownLabel =
+                                        when {
+                                            defaultLayoutHint.isBlank() -> "Default / Flow"
+                                            isPresetMatch -> PageLayoutHintResolver.getLayoutPresetLabel(defaultLayoutHint)
+                                            else -> "Custom Pattern ($defaultLayoutHint)"
+                                        }
+
+                                    DesktopDropdownField(
+                                        label = "Layout Hint",
+                                        value = layoutDropdownLabel,
+                                        expanded = layoutPresetsExpanded,
+                                        onExpandedChange = { layoutPresetsExpanded = it },
+                                        trailingIcon = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
+                                                if (defaultLayoutHint.isNotBlank()) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            defaultLayoutHint = ""
+                                                            showCustomPatternField = false
+                                                        },
+                                                        modifier = Modifier.size(24.dp),
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.Close,
+                                                            contentDescription = "Clear default layout hint",
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
+                                                    }
+                                                }
+                                                IconButton(
+                                                    onClick = { layoutPresetsExpanded = !layoutPresetsExpanded },
+                                                    modifier = Modifier.size(24.dp),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.ArrowDropDown,
+                                                        contentDescription = "Layout Presets",
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.forEach { (label, presetHint) ->
+                                            DropdownMenuItem(
+                                                text = { Text(label) },
+                                                onClick = {
+                                                    defaultLayoutHint = presetHint
+                                                    showCustomPatternField = false
+                                                    layoutPresetsExpanded = false
+                                                },
+                                            )
+                                        }
+                                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                        DropdownMenuItem(
+                                            text = { Text("Custom Pattern...") },
+                                            onClick = {
+                                                showCustomPatternField = true
+                                                layoutPresetsExpanded = false
+                                            },
+                                        )
+                                    }
+
+                                    if (showCustomPatternField || (defaultLayoutHint.isNotBlank() && !isPresetMatch)) {
+                                        DesktopFormField(
+                                            label = "Custom Layout Pattern",
+                                            value = defaultLayoutHint,
+                                            onValueChange = { defaultLayoutHint = it },
+                                            placeholder = "e.g. 3, 4, 3 or max:4 or 2, 4, 2",
+                                            trailingIcon = {
+                                                if (defaultLayoutHint.isNotBlank()) {
+                                                    IconButton(
+                                                        onClick = { defaultLayoutHint = "" },
+                                                        modifier = Modifier.size(24.dp),
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.Close,
+                                                            contentDescription = "Clear custom layout pattern",
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth().padding(top = Dimens.spacingSmall),
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         // Right Column: Paper Dimensions & Page Margins
@@ -803,7 +925,7 @@ internal fun PageSetDetailEditor(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                         ) {
-                            // Card 2: Paper & Dimensions
+                            // Card 3: Paper & Dimensions
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp),
@@ -873,7 +995,7 @@ internal fun PageSetDetailEditor(
                                 }
                             }
 
-                            // Card 3: Margins (Compact 2x2 grid)
+                            // Card 4: Margins (Compact 2x2 grid)
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp),

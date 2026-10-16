@@ -1347,4 +1347,39 @@ class PageSetExportImportTest {
             assertEquals("1", item2.faceValue)
             assertEquals("1½", item3.faceValue)
         }
+
+    @Test
+    fun testPageSetExportImport_preservesShowCatalogCodeAndShowIssueYear() =
+        runTest {
+            val pageSetId = "ps_flags_test"
+            val pageId = "p_flags_test"
+
+            val pageSet =
+                PageSetModel(
+                    id = pageSetId,
+                    name = "Flags Test Album",
+                )
+            pageSetRepository.insertPageSet(pageSet)
+
+            val page =
+                PageModel(
+                    id = pageId,
+                    pageSetId = pageSetId,
+                    sequence = 1L,
+                    name = "Flags Page",
+                    showCatalogCode = true,
+                    showIssueYear = false,
+                )
+            pageSetRepository.insertPage(page)
+
+            val bundle = pageSetExporter.exportPageSet(pageSetId, includeCatalogItemsAndImages = false)
+            assertEquals(true, bundle.pages[0].showCatalogCode)
+            assertEquals(false, bundle.pages[0].showIssueYear)
+
+            val importResult = pageSetImporter.importPageSet(bundle, importMissingCatalogItems = false)
+            val importedPages = pageSetRepository.getPagesForPageSet(importResult.pageSetId)
+            assertEquals(1, importedPages.size)
+            assertEquals(true, importedPages[0].showCatalogCode)
+            assertEquals(false, importedPages[0].showIssueYear)
+        }
 }

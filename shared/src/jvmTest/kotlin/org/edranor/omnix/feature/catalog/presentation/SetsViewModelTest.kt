@@ -1088,4 +1088,32 @@ class SetsViewModelTest {
             assertNull(clearedState.selectedCountryGroupId)
             assertEquals(2, clearedState.sets.size)
         }
+
+    @Test
+    fun testRemoveItemFromSet_removesItemAndPreservesSelectedSetItems() =
+        runTest {
+            val set =
+                CollectibleSetModel(
+                    id = "set_multi",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Wildings Multi",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set, listOf("item_1", "item_2")))
+
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet("set_multi"))
+            var state = viewModel.state.value
+            assertEquals("set_multi", state.selectedSet?.id)
+            assertEquals(2, state.selectedSetItems.size)
+
+            viewModel.onIntent(SetsViewModel.Intent.RemoveItemFromSet("set_multi", "item_1"))
+
+            state = viewModel.state.value
+            assertEquals("set_multi", state.selectedSet?.id)
+            assertEquals(1, state.selectedSetItems.size)
+            assertEquals("item_2", state.selectedSetItems[0].referenceItemId)
+            assertEquals(1L, state.selectedSet?.memberItemsCount)
+            assertEquals(1L, state.sets.find { it.set.id == "set_multi" }?.set?.memberItemsCount)
+            assertEquals(1L, state.allSets.find { it.set.id == "set_multi" }?.set?.memberItemsCount)
+        }
 }

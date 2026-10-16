@@ -83,6 +83,9 @@ class GeneratePagePdfUseCase(
             page.templateFilename?.takeIf { it.isNotBlank() }
                 ?: pageSetData.templateFilename?.takeIf { it.isNotBlank() }
                 ?: BuiltInTemplates.DEFAULT_TEMPLATE_NAME
+        if (templateFile == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+            externalToolsLauncher.ensureDefaultTemplateExists(templatesLoc)
+        }
         var templateContent = externalToolsLauncher.readTextFile(templatesLoc, templateFile) ?: ""
         if (templateContent.isBlank()) {
             externalToolsLauncher.ensureDefaultTemplateExists(templatesLoc)

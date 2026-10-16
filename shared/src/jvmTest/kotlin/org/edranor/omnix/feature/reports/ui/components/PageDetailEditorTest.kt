@@ -24,6 +24,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,10 +36,12 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
+import org.edranor.omnix.feature.reports.presentation.ItemOwnershipInfo
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -301,8 +305,9 @@ class PageDetailEditorTest {
         composeTestRule.waitForIdle()
 
         // Preview toolbar icons
+        composeTestRule.onNodeWithContentDescription("Show Progress Mode").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Hide Photos").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Spacing Indicators").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Spacing Indicators").assertDoesNotExist()
         composeTestRule.onNodeWithContentDescription("Zoom In").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Zoom Out").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Fit to Preview").assertIsDisplayed()
@@ -315,6 +320,63 @@ class PageDetailEditorTest {
         composeTestRule.onNodeWithContentDescription("Hide Photos").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Show Photos").assertIsDisplayed()
+
+        // Toggle progress mode button
+        composeTestRule.onNodeWithContentDescription("Show Progress Mode").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Hide Progress Mode").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageDetailEditor_loadsItemOwnership_andTogglesProgressModeInDialog() {
+        var ownershipRequested = false
+        val itemElem =
+            org.edranor.omnix.feature.reports.domain.PageElementModel(
+                id = "elem_page_stamp_own",
+                pageId = "p_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_stamp_own",
+                referenceFaceValue = "1/-",
+                referenceYear = 1935,
+            )
+
+        composeTestRule.setContent {
+            PageDetailEditor(
+                page = samplePage,
+                parentPageSet = samplePageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                onSave = {},
+                onAddPage = {},
+                onOpenPageDesigner = {},
+                onDelete = {},
+                loadElements = { listOf(itemElem) },
+                loadItemOwnership = {
+                    ownershipRequested = true
+                    mapOf("ref_stamp_own" to ItemOwnershipInfo(isOwned = true))
+                },
+            )
+        }
+
+        // Switch to Preview tab
+        composeTestRule.onNodeWithText("Preview").performClick()
+        composeTestRule.waitForIdle()
+
+        assertTrue(ownershipRequested)
+
+        // Open separate window dialog preview
+        composeTestRule.onNodeWithContentDescription("Open Preview in Separate Window").performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify Progress Mode toggle exists in dialog and can be toggled
+        composeTestRule.onAllNodesWithContentDescription("Show Progress Mode").onLast().assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithContentDescription("Hide Progress Mode").onLast().assertIsDisplayed()
+
+        // Close dialog
+        composeTestRule.onNodeWithContentDescription("Close Preview").performClick()
+        composeTestRule.waitForIdle()
     }
 
     @Test
@@ -407,7 +469,7 @@ class PageDetailEditorTest {
                 onAddPage = {},
                 onOpenPageDesigner = {},
                 onDelete = {},
-                onPopulatePageItems = { pageId, setId, filterId, query, explicitIds, _ ->
+                onPopulatePageItems = { pageId, setId, filterId, query, explicitIds, _, _ ->
                     populatedPageId = pageId
                     populatedSearchQuery = query
                 },
@@ -429,12 +491,14 @@ class PageDetailEditorTest {
         // Match count indicator badge displays
         composeTestRule.onNodeWithText("7 matching").assertIsDisplayed()
 
-        // Click Populate Page Items
+        // Click Populate Page Items (Option B: does not auto-save page attributes)
         composeTestRule.onNodeWithText("Populate Page Items").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals("p_1", populatedPageId)
         assertEquals("year:1937", populatedSearchQuery)
+        composeTestRule.onNodeWithText("Save Changes").performClick()
+        composeTestRule.waitForIdle()
         assertNotNull(savedPage)
         assertEquals("year:1937", savedPage.searchQuery)
 
@@ -457,7 +521,7 @@ class PageDetailEditorTest {
                 onAddPage = {},
                 onOpenPageDesigner = {},
                 onDelete = {},
-                onPopulatePageItems = { _, _, _, _, _, _ -> },
+                onPopulatePageItems = { _, _, _, _, _, _, _ -> },
                 onSearchPickerItems = { _, _ -> emptyList() },
             )
         }
@@ -509,7 +573,7 @@ class PageDetailEditorTest {
                 onAddPage = {},
                 onOpenPageDesigner = {},
                 onDelete = {},
-                onPopulatePageItems = { _, _, _, _, _, sort ->
+                onPopulatePageItems = { _, _, _, _, _, sort, _ ->
                     populatedSortQuery = sort
                 },
             )
@@ -531,6 +595,8 @@ class PageDetailEditorTest {
         composeTestRule.waitForIdle()
 
         assertEquals("face_value ASC", populatedSortQuery)
+        composeTestRule.onNodeWithText("Save Changes").performClick()
+        composeTestRule.waitForIdle()
         assertNotNull(savedPage)
         assertEquals("face_value ASC", savedPage.sortQuery)
 
@@ -561,5 +627,121 @@ class PageDetailEditorTest {
 
         composeTestRule.onNodeWithText("Sort Builder").assertIsDisplayed()
         composeTestRule.onNodeWithText("Apply Sort").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageDetailEditor_layoutHintPresetSelectionAndPopulate() {
+        var populatedLayoutHint: String? = null
+        var savedPage: PageModel? = null
+
+        composeTestRule.setContent {
+            PageDetailEditor(
+                page = samplePage,
+                parentPageSet = samplePageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                onSave = { savedPage = it },
+                onAddPage = {},
+                onOpenPageDesigner = {},
+                onDelete = {},
+                onPopulatePageItems = { _, _, _, _, _, _, hint ->
+                    populatedLayoutHint = hint
+                },
+            )
+        }
+
+        // Layout Hint field displayed
+        composeTestRule.onNodeWithText("Layout Hint").assertIsDisplayed()
+
+        // Open Presets dropdown
+        composeTestRule.onNodeWithContentDescription("Layout Presets").performClick()
+        composeTestRule.waitForIdle()
+
+        // Select Diamond (3, 4, 3) preset
+        composeTestRule.onNodeWithText("Diamond (3, 4, 3)").performClick()
+        composeTestRule.waitForIdle()
+
+        // Click Populate Page Items (Option B: populates items without auto-saving page attributes)
+        composeTestRule.onNodeWithText("Populate Page Items").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("3, 4, 3", populatedLayoutHint)
+        composeTestRule.onNodeWithText("Save Changes").performClick()
+        composeTestRule.waitForIdle()
+        assertNotNull(savedPage)
+        assertEquals("3, 4, 3", savedPage.layoutHint)
+
+        // Clear layout hint
+        composeTestRule.onNodeWithContentDescription("Clear layout hint").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("3, 4, 3").assertDoesNotExist()
+    }
+
+    @Test
+    fun testPageDetailEditor_whenPageHasItems_changingLayoutHintAutoReappliesLayout() {
+        var autoLayoutAppliedHint: String? = "UNINVOKED"
+        var savedPage: PageModel? = null
+
+        val itemElements =
+            (1..4).map { i ->
+                org.edranor.omnix.feature.reports.domain.PageElementModel(
+                    id = "el_$i",
+                    pageId = "p_1",
+                    sequence = i.toLong(),
+                    elementType = "ITEM",
+                    referenceItemId = "ref_$i",
+                    referenceFaceValue = "${i}d",
+                    referenceYear = 1935,
+                )
+            }
+
+        composeTestRule.setContent {
+            PageDetailEditor(
+                page = samplePage,
+                parentPageSet = samplePageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                onSave = { savedPage = it },
+                onAddPage = {},
+                onOpenPageDesigner = {},
+                onDelete = {},
+                loadElements = { itemElements },
+                onApplyAutoLayout = { _, hint ->
+                    autoLayoutAppliedHint = hint
+                    listOf(
+                        itemElements[0],
+                        itemElements[1],
+                        org.edranor.omnix.feature.reports.domain.PageElementModel(
+                            id = "break_1",
+                            pageId = "p_1",
+                            sequence = 3L,
+                            elementType = "LINE_BREAK",
+                        ),
+                        itemElements[2],
+                        itemElements[3],
+                    )
+                },
+            )
+        }
+
+        composeTestRule.waitForIdle()
+
+        // Open Presets dropdown
+        composeTestRule.onNodeWithContentDescription("Layout Presets").performClick()
+        composeTestRule.waitForIdle()
+
+        // Select Diamond (3, 4, 3) preset
+        composeTestRule.onNodeWithText("Diamond (3, 4, 3)").performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify onApplyAutoLayout was invoked automatically without clicking "Populate Page Items"
+        assertEquals("3, 4, 3", autoLayoutAppliedHint)
+        assertNotNull(savedPage)
+        assertEquals("3, 4, 3", savedPage.layoutHint)
+
+        // Clear layout hint
+        composeTestRule.onNodeWithContentDescription("Clear layout hint").performClick()
+        composeTestRule.waitForIdle()
+        assertNull(autoLayoutAppliedHint)
     }
 }

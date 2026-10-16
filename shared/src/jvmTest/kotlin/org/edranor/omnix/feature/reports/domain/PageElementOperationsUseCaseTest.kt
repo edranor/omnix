@@ -197,6 +197,35 @@ class PageElementOperationsUseCaseTest {
         }
 
     @Test
+    fun testApplyAutoLayout_overflowDistributesToNextPage() =
+        runTest(testDispatcher) {
+            val pageSet = pageSetRepository.getPageSetById("album1")!!
+            pageSetRepository.updatePageSet(pageSet.copy(pageHeight = 100.0))
+
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            (1..4).forEach { i ->
+                referenceItemsRepository.insertReferenceItem(
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                        id = "ref_auto_$i",
+                        categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat1"),
+                        title = "Item Auto $i",
+                        issueYear = 1940,
+                    ),
+                )
+            }
+            operationsUseCase.addItems("page1", listOf("ref_auto_1", "ref_auto_2", "ref_auto_3", "ref_auto_4"))
+            val updatedPs = pageSetRepository.getPageSetById("album1")!!
+            val laidOutPage1 = operationsUseCase.applyAutoLayout(updatedPs, "page1", layoutHint = "2")
+            assertEquals(2, laidOutPage1.count { it.elementType == PageElementType.ITEM })
+
+            val pages = pageSetRepository.getPagesForPageSet("album1")
+            assertEquals(2, pages.size)
+            val page2 = pages.first { it.sequence == 2L }
+            val laidOutPage2 = pageSetRepository.getElementsForPage(page2.id)
+            assertEquals(2, laidOutPage2.count { it.elementType == PageElementType.ITEM })
+        }
+
+    @Test
     fun testMoveElementToNewRow_splitsRowWithLineBreaks() =
         runTest(testDispatcher) {
             val items = operationsUseCase.addItems("page1", listOf("ref1", "ref2", "ref3"))

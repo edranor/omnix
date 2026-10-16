@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.reports.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,6 +81,7 @@ import org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageCandidateSetsResolver
+import org.edranor.omnix.feature.reports.domain.PageLayoutHintResolver
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSelectionQueryHelper
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -117,6 +120,7 @@ fun EditPageAttributesDialog(
             searchQuery: String?,
             explicitItemIds: List<String>?,
             sortQuery: String?,
+            layoutHint: String?,
         ) -> Unit
     )? = null,
     fetchMatchCount: (suspend (String) -> Long)? = null,
@@ -183,9 +187,25 @@ fun EditPageAttributesDialog(
     var selectedFilterId by remember { mutableStateOf(page.filterId) }
     var searchQuery by remember { mutableStateOf(page.searchQuery ?: "") }
     var sortQuery by remember { mutableStateOf(page.sortQuery ?: "") }
+    var layoutHint by remember { mutableStateOf(page.layoutHint ?: "") }
+    val isPresetMatch =
+        remember(layoutHint) {
+            PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.any {
+                it.second.equals(layoutHint.trim(), ignoreCase = true)
+            }
+        }
+    var showCustomPatternField by remember {
+        mutableStateOf(
+            page.layoutHint?.isNotBlank() == true &&
+                !PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.any {
+                    it.second.equals((page.layoutHint ?: "").trim(), ignoreCase = true)
+                },
+        )
+    }
     var showSearchBuilder by remember { mutableStateOf(false) }
     var showSortBuilder by remember { mutableStateOf(false) }
     var sortPresetsExpanded by remember { mutableStateOf(false) }
+    var layoutPresetsExpanded by remember { mutableStateOf(false) }
     var matchCount by remember { mutableStateOf<Long?>(null) }
     var showCatalogPicker by remember { mutableStateOf(false) }
     var pickerSearchQuery by remember { mutableStateOf("") }
@@ -225,6 +245,8 @@ fun EditPageAttributesDialog(
     var fontSize by remember { mutableStateOf(page.fontSize?.toString() ?: "") }
     var itemFontFamily by remember { mutableStateOf(page.itemFontFamily ?: "") }
     var itemFontSize by remember { mutableStateOf(page.itemFontSize?.toString() ?: "") }
+    var showCatalogCode by remember { mutableStateOf(page.showCatalogCode) }
+    var showIssueYear by remember { mutableStateOf(page.showIssueYear) }
     var pageWidth by remember { mutableStateOf(page.pageWidth?.toString() ?: "") }
     var pageHeight by remember { mutableStateOf(page.pageHeight?.toString() ?: "") }
     var templateFilename by remember { mutableStateOf(page.templateFilename) }
@@ -264,6 +286,7 @@ fun EditPageAttributesDialog(
             datasetId = selectedFilterId,
             searchQuery = searchQuery.takeIf { it.isNotBlank() },
             sortQuery = sortQuery.takeIf { it.isNotBlank() },
+            layoutHint = layoutHint.takeIf { it.isNotBlank() },
             rowSpacing = rowSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
             colSpacing = colSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
             titleFontFamily = titleFontFamily.takeIf { it.isNotBlank() },
@@ -282,6 +305,8 @@ fun EditPageAttributesDialog(
             sectionIntroSpacing = sectionIntroSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
             sectionSummarySpacing = sectionSummarySpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
             footnoteBottomOffset = footnoteBottomOffset.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
+            showCatalogCode = showCatalogCode,
+            showIssueYear = showIssueYear,
         )
 
     val hasChanges = buildUpdatedPage() != page
@@ -633,8 +658,113 @@ fun EditPageAttributesDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
+                    val layoutDropdownLabel =
+                        when {
+                            layoutHint.isBlank() && !pageSet?.defaultLayoutHint.isNullOrBlank() ->
+                                "Default (${PageLayoutHintResolver.getLayoutPresetLabel(pageSet?.defaultLayoutHint)})"
+                            layoutHint.isBlank() ->
+                                "Default / Flow"
+                            isPresetMatch ->
+                                PageLayoutHintResolver.getLayoutPresetLabel(layoutHint)
+                            else ->
+                                "Custom Pattern ($layoutHint)"
+                        }
+
+                    DesktopDropdownField(
+                        label = "Layout Hint",
+                        value = layoutDropdownLabel,
+                        expanded = layoutPresetsExpanded,
+                        onExpandedChange = { layoutPresetsExpanded = it },
+                        trailingIcon = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                if (layoutHint.isNotBlank()) {
+                                    IconButton(
+                                        onClick = {
+                                            layoutHint = ""
+                                            showCustomPatternField = false
+                                        },
+                                        modifier = Modifier.size(24.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Clear layout hint",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { layoutPresetsExpanded = !layoutPresetsExpanded },
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ArrowDropDown,
+                                        contentDescription = "Layout Presets",
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.forEach { (label, presetHint) ->
+                            val itemLabel =
+                                if (presetHint.isBlank() && !pageSet?.defaultLayoutHint.isNullOrBlank()) {
+                                    "Default (Inherit: ${PageLayoutHintResolver.getLayoutPresetLabel(pageSet?.defaultLayoutHint)})"
+                                } else {
+                                    label
+                                }
+                            DropdownMenuItem(
+                                text = { Text(itemLabel) },
+                                onClick = {
+                                    layoutHint = presetHint
+                                    showCustomPatternField = false
+                                    layoutPresetsExpanded = false
+                                },
+                            )
+                        }
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        DropdownMenuItem(
+                            text = { Text("Custom Pattern...") },
+                            onClick = {
+                                showCustomPatternField = true
+                                layoutPresetsExpanded = false
+                            },
+                        )
+                    }
+
+                    if (showCustomPatternField || (layoutHint.isNotBlank() && !isPresetMatch)) {
+                        DesktopFormField(
+                            label = "Custom Layout Pattern",
+                            value = layoutHint,
+                            onValueChange = { layoutHint = it },
+                            placeholder = "e.g. 3, 4, 3 or max:4 or 2, 4, 2",
+                            trailingIcon = {
+                                if (layoutHint.isNotBlank()) {
+                                    IconButton(
+                                        onClick = { layoutHint = "" },
+                                        modifier = Modifier.size(24.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Clear custom layout pattern",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(top = Dimens.spacingSmall),
+                        )
+                    }
+
                     val hasSourceSelection =
-                        !selectedSetId.isNullOrBlank() || !selectedFilterId.isNullOrBlank() || searchQuery.isNotBlank() || sortQuery.isNotBlank()
+                        !selectedSetId.isNullOrBlank() ||
+                            !selectedFilterId.isNullOrBlank() ||
+                            searchQuery.isNotBlank() ||
+                            sortQuery.isNotBlank() ||
+                            layoutHint.isNotBlank()
                     if (onPopulatePageItems != null || (selectedSetId != null && onPopulateFromSet != null)) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
@@ -643,8 +773,6 @@ fun EditPageAttributesDialog(
                         ) {
                             FilledTonalButton(
                                 onClick = {
-                                    val updated = buildUpdatedPage()
-                                    onSave(updated)
                                     if (onPopulatePageItems != null) {
                                         onPopulatePageItems(
                                             page.id,
@@ -653,6 +781,7 @@ fun EditPageAttributesDialog(
                                             searchQuery.ifBlank { null },
                                             null,
                                             sortQuery.ifBlank { null },
+                                            layoutHint.ifBlank { null },
                                         )
                                     } else if (selectedSetId != null && onPopulateFromSet != null) {
                                         onPopulateFromSet(page.id, selectedSetId!!)
@@ -788,6 +917,34 @@ fun EditPageAttributesDialog(
                             suffix = "pt",
                             modifier = Modifier.width(140.dp),
                         )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.clickable { showCatalogCode = !showCatalogCode },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = showCatalogCode,
+                                onCheckedChange = { showCatalogCode = it },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Show Catalog Code", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Row(
+                            modifier = Modifier.clickable { showIssueYear = !showIssueYear },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = showIssueYear,
+                                onCheckedChange = { showIssueYear = it },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Show Issue Year", style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
 
                     ExpandableSection(
@@ -1398,6 +1555,7 @@ fun EditPageAttributesDialog(
                         searchQuery.ifBlank { null },
                         pickedIds,
                         sortQuery.ifBlank { null },
+                        layoutHint.ifBlank { null },
                     )
                 }
                 showCatalogPicker = false

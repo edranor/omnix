@@ -610,6 +610,7 @@ The following objects and properties are accessible within your `.omnix` templat
   - `page_set.horizontal_spacing` (or `page_set.h_spacing`): Horizontal item spacing in millimeters.
   - `page_set.vertical_spacing` (or `page_set.v_spacing`): Vertical row spacing in millimeters.
   - `page_set.left_margin`, `page_set.right_margin`, `page_set.top_margin`, `page_set.bottom_margin`: Margins in millimeters.
+  - `page_set.layout_hint`: Global default layout hint string for arranging stamp rows across the album (e.g. `"3x2"`, `"2,3,2"`, or `"3x2, 2"`).
   - `page_set.template_filename`: The selected `.omnix` template filename.
   - `page_set.pages`: A list of all page objects in the page set.
 
@@ -621,6 +622,11 @@ The following objects and properties are accessible within your `.omnix` templat
   - `p.title`: Page-specific title override (Level 1, inside border; blank string `""` suppresses).
   - `p.subtitle`: Page-specific subtitle override (Level 2, inside border; blank string `""` suppresses).
   - `p.section_title`: Page-specific section/issue title (Level 3, inside border, e.g. `"Definitives 1939"`).
+  - `p.section_intro`: Optional introductory text paragraph for the page/section.
+  - `p.section_intro_spacing`: Vertical spacing in millimeters after the section introductory paragraph (e.g. `4.0`).
+  - `p.show_catalog_code`: Boolean flag indicating whether catalog codes should be displayed below stamp mounts on this page (defaults to `true`).
+  - `p.show_issue_year`: Boolean flag indicating whether issue years should be displayed below stamp mounts on this page (defaults to `true`).
+  - `p.layout_hint`: Page-specific layout hint override for arranging stamp items into rows (e.g. `"3x2"`, `"2,3,2"`; falls back to `page_set.layout_hint`).
   - `p.width`: Page-specific width override in millimeters (falls back to `page_set.width`).
   - `p.height`: Page-specific height override in millimeters (falls back to `page_set.height`).
   - `p.horizontal_spacing`: Horizontal spacing override in millimeters.
@@ -706,6 +712,17 @@ Each page set defines a global default template, but individual pages can option
 
 When exporting a multi-page PDF for an entire Page Set containing pages with individual template overrides, Omnix dynamically renders each page using its designated template while seamlessly preserving the overall album structure.
 
+#### Layout Hint Resolution Precedence & Syntax
+When automatically arranging stamp items into rows across an album page, the layout engine resolves the row structure using:
+1. **Page-Level Override (`page.layout_hint`):** Configured in the **Edit Page Attributes** dialog (**General & Layout** tab).
+2. **Page Set Album Default (`page_set.layout_hint`):** Configured in the **Page Set Settings** dialog (**General & Layout** tab).
+3. **Auto-Layout Fallback:** When no hint is provided (or when the layout hint string is blank), Omnix's `PageSetAutoLayoutEngine` automatically calculates an aesthetically balanced grid based on total items and available printable height.
+
+**Supported Layout Hint Syntax:**
+- **Grid Pattern (`NxM`):** For example, `"3x2"` arranges up to 6 stamps as 2 rows of 3 stamps.
+- **Comma-Separated Counts (`N1, N2, ...`):** For example, `"2, 3, 2"` creates three rows containing 2, 3, and 2 stamps respectively.
+- **Repetition Format (`NxM, Remainder`):** For example, `"3x2, 2"` creates two rows of 3 stamps followed by a final row of 2 stamps (total 8 stamps).
+
 #### Page Editor Toolbar & Live Template Evaluation
 The Page Editor Top App Bar provides immediate control over template markup and layout settings:
 - **Page Set Settings (Tune icon):** Configure the page set name, header, 3-tier typography (`Header Font`, `Page Text Font`, `Item Font`), physical page dimensions, margins, item spacing, mount borders, and template selection using the compact sub-tabbed inspector dialog (`General & Layout` and `Typography & Mounts`).
@@ -782,13 +799,31 @@ default_section_title font=page_set.section_title_font, align="center", offset=3
 for p in page_set.pages
     page ...p
 
+    if not_empty(p.section_intro)
+        paragraph p.section_intro, font=page_set.page_font, align="justified", vspace=p.section_intro_spacing
+    end
+
     for el in p.elements
         switch el.type
             case "item"
+                set f_left = ""
+                set f_center = ""
+                set f_right = ""
+                set has_cat = p.show_catalog_code and not_empty(el.catalog_code)
+                set has_year = p.show_issue_year and not_empty(el.issue_year)
+                if has_cat and has_year
+                    set f_left = el.catalog_code
+                    set f_right = el.issue_year
+                elif has_cat
+                    set f_center = el.catalog_code
+                elif has_year
+                    set f_center = el.issue_year
+                end
                 item ...el,
                     inside="{el.face_value}\n\n{el.colors}",
-                    footer_left=el.catalog_code,
-                    footer_right=el.issue_year
+                    footer_left=f_left,
+                    footer_center=f_center,
+                    footer_right=f_right
             case "row"
                 row ...el
             case "spacer"

@@ -261,15 +261,34 @@ class PageElementOperationsUseCase(
      *
      * @param pageSet Parent page set containing dimensional parameters.
      * @param pageId Target page ID.
+     * @param layoutHint Optional layout hint specifying row counts, max items per row, or geometric shapes.
      * @return Updated list of [PageElementModel] with computed layout coordinates.
      */
     suspend fun applyAutoLayout(
         pageSet: PageSetModel,
         pageId: String,
+        layoutHint: String? = null,
     ): List<PageElementModel> {
         val currentElements = pageSetRepository.getElementsForPage(pageId)
-        val newElements = autoLayoutEngine.applyAutoLayout(pageSet, currentElements)
-        pageSetRepository.savePageElements(pageId, newElements)
+        val allPages = pageSetRepository.getPagesForPageSet(pageSet.id)
+        val page = allPages.find { it.id == pageId } ?: return emptyList()
+        val effectiveHint = layoutHint ?: page.layoutHint ?: pageSet.defaultLayoutHint
+        val plans =
+            autoLayoutEngine.planMultiPagePopulation(
+                pageSet = pageSet,
+                startPage = page,
+                existingPages = allPages,
+                rawElements = currentElements,
+                layoutHint = effectiveHint,
+            )
+        for (plan in plans) {
+            if (plan.isNewPage) {
+                pageSetRepository.insertPage(plan.page)
+            } else {
+                pageSetRepository.updatePage(plan.page)
+            }
+            pageSetRepository.savePageElements(plan.page.id, plan.elements)
+        }
         return pageSetRepository.getElementsForPage(pageId)
     }
 

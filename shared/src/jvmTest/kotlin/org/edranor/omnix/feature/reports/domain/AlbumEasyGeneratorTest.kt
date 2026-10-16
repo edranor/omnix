@@ -57,6 +57,8 @@ class AlbumEasyGeneratorTest {
     private suspend fun setupData() {
         database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
         database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+        database.collectiblesQueries.insertPublisher("pub1", "SG", "Stanley Gibbons", 1L)
+        database.collectiblesQueries.insertCountryDefaultPublisher("co1", "cat1", "pub1")
 
         repository.insertReferenceItem(
             ReferenceItemModel(
@@ -1202,5 +1204,145 @@ class AlbumEasyGeneratorTest {
 
             assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "Bulk Item bulk_ref_1" "")"""))
             assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "Bulk Item bulk_ref_550" "")"""))
+        }
+
+    @Test
+    fun testDefaultTemplate_itemFooters_omittedWhenDisabledAtPageSetLevel() =
+        runTest {
+            setupData()
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_footers_test",
+                    categoryId = CategoryId("cat1"),
+                    countryId = CountryId("co1"),
+                    title = "Jubilee 1935",
+                    issueYear = 1935,
+                    faceValue = "2d",
+                    catalogCode = "SG-456",
+                    details = mapOf("Size" to "25 x 30 mm"),
+                ),
+            )
+            database.collectiblesQueries.insertPublisherCode("item_footers_test", "pub1", "SG-456", null, null, null)
+
+            val pageSet =
+                PageSetModel(
+                    id = "ps_no_footers",
+                    name = "No Footers Album",
+                )
+            val page =
+                PageModel(
+                    id = "p_1",
+                    pageSetId = "ps_no_footers",
+                    sequence = 1L,
+                    name = "Page 1",
+                    showCatalogCode = false,
+                    showIssueYear = false,
+                )
+            val element =
+                PageElementModel(
+                    id = "el_1",
+                    pageId = "p_1",
+                    sequence = 1L,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = "item_footers_test",
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(Pair(page, listOf(element))),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            assertFalse(output.contains("SG-456"), "Catalog code should be omitted when page showCatalogCode is false")
+            assertFalse(output.contains("1935"), "Issue year should be omitted when page showIssueYear is false")
+        }
+
+    @Test
+    fun testDefaultTemplate_itemFooters_independentPageSettings() =
+        runTest {
+            setupData()
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_footers_override",
+                    categoryId = CategoryId("cat1"),
+                    countryId = CountryId("co1"),
+                    title = "Coronation 1937",
+                    issueYear = 1937,
+                    faceValue = "1.5d",
+                    catalogCode = "SG-789",
+                    details = mapOf("Size" to "25 x 30 mm"),
+                ),
+            )
+            database.collectiblesQueries.insertPublisherCode("item_footers_override", "pub1", "SG-789", null, null, null)
+
+            val pageSet = PageSetModel(id = "ps_test", name = "Test Album")
+            val page =
+                PageModel(
+                    id = "p_override",
+                    pageSetId = "ps_test",
+                    sequence = 1L,
+                    name = "Page 1",
+                    showCatalogCode = true,
+                    showIssueYear = false,
+                )
+            val element =
+                PageElementModel(
+                    id = "el_override",
+                    pageId = "p_override",
+                    sequence = 1L,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = "item_footers_override",
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(Pair(page, listOf(element))),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            assertTrue(output.contains("SG-789"), "Catalog code should be present when page showCatalogCode is true")
+            assertFalse(output.contains("1937"), "Issue year should be omitted when page showIssueYear is false")
+        }
+
+    @Test
+    fun testDefaultTemplate_itemFooters_enabledByDefault() =
+        runTest {
+            setupData()
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_footers_default",
+                    categoryId = CategoryId("cat1"),
+                    countryId = CountryId("co1"),
+                    title = "Victory 1946",
+                    issueYear = 1946,
+                    faceValue = "3d",
+                    catalogCode = "SG-999",
+                    details = mapOf("Size" to "25 x 30 mm"),
+                ),
+            )
+            database.collectiblesQueries.insertPublisherCode("item_footers_default", "pub1", "SG-999", null, null, null)
+
+            val pageSet = PageSetModel(id = "ps_default", name = "Default Album")
+            val page = PageModel(id = "p_default", pageSetId = "ps_default", sequence = 1L, name = "Page 1")
+            val element =
+                PageElementModel(
+                    id = "el_default",
+                    pageId = "p_default",
+                    sequence = 1L,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = "item_footers_default",
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(Pair(page, listOf(element))),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            assertTrue(output.contains("SG-999"), "Catalog code should be present by default")
+            assertTrue(output.contains("1946"), "Issue year should be present by default")
         }
 }

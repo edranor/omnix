@@ -771,7 +771,7 @@ class EditPageAttributesDialogTest {
                 pageSet = samplePageSet,
                 onSave = { savedPage = it },
                 onDismiss = {},
-                onPopulatePageItems = { pageId, setId, filterId, query, explicitIds, _ ->
+                onPopulatePageItems = { pageId, setId, filterId, query, explicitIds, _, _ ->
                     populatedPageId = pageId
                     populatedSearchQuery = query
                 },
@@ -800,6 +800,8 @@ class EditPageAttributesDialogTest {
 
         assertEquals("page_1", populatedPageId)
         assertEquals("year:1937", populatedSearchQuery)
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
         assertNotNull(savedPage)
         assertEquals("year:1937", savedPage.searchQuery)
 
@@ -818,7 +820,7 @@ class EditPageAttributesDialogTest {
                 pageSet = samplePageSet,
                 onSave = {},
                 onDismiss = {},
-                onPopulatePageItems = { _, _, _, _, _, _ -> },
+                onPopulatePageItems = { _, _, _, _, _, _, _ -> },
                 onSearchPickerItems = { _, _ -> emptyList() },
             )
         }
@@ -862,7 +864,7 @@ class EditPageAttributesDialogTest {
                 pageSet = samplePageSet,
                 onSave = { savedPage = it },
                 onDismiss = {},
-                onPopulatePageItems = { _, _, _, _, _, sort ->
+                onPopulatePageItems = { _, _, _, _, _, sort, _ ->
                     populatedSortQuery = sort
                 },
             )
@@ -884,6 +886,8 @@ class EditPageAttributesDialogTest {
         composeTestRule.waitForIdle()
 
         assertEquals("face_value ASC", populatedSortQuery)
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
         assertNotNull(savedPage)
         assertEquals("face_value ASC", savedPage.sortQuery)
 
@@ -910,5 +914,49 @@ class EditPageAttributesDialogTest {
 
         composeTestRule.onNodeWithText("Sort Builder").assertIsDisplayed()
         composeTestRule.onNodeWithText("Apply Sort").assertIsDisplayed()
+    }
+
+    @Test
+    fun testEditPageAttributesDialog_layoutHintPresetSelectionAndPopulate() {
+        var populatedLayoutHint: String? = null
+        var savedPage: PageModel? = null
+
+        composeTestRule.setContent {
+            EditPageAttributesDialog(
+                page = samplePage,
+                pageSet = samplePageSet,
+                onSave = { savedPage = it },
+                onDismiss = {},
+                onPopulatePageItems = { _, _, _, _, _, _, hint ->
+                    populatedLayoutHint = hint
+                },
+            )
+        }
+
+        // Layout Hint field displayed
+        composeTestRule.onNodeWithText("Layout Hint").performScrollTo().assertIsDisplayed()
+
+        // Open Presets dropdown
+        composeTestRule.onNodeWithContentDescription("Layout Presets").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        // Select Diamond (3, 4, 3) preset
+        composeTestRule.onNodeWithText("Diamond (3, 4, 3)").performClick()
+        composeTestRule.waitForIdle()
+
+        // Click Populate Page Items (Option B: populates items without auto-saving page attributes)
+        composeTestRule.onNodeWithText("Populate Page Items").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("3, 4, 3", populatedLayoutHint)
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+        assertNotNull(savedPage)
+        assertEquals("3, 4, 3", savedPage.layoutHint)
+
+        // Clear layout hint
+        composeTestRule.onNodeWithContentDescription("Clear layout hint").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("3, 4, 3").assertDoesNotExist()
     }
 }
