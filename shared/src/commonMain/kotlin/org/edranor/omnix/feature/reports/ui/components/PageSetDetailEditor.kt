@@ -39,13 +39,17 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -186,6 +190,7 @@ internal fun PageSetDetailEditor(
     var itemFontDropdownExpanded by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableStateOf(0) }
     var showPreviewDialog by remember { mutableStateOf(false) }
+    var previewZoomScale by remember { mutableStateOf<Float?>(null) }
     var templateContent by remember(templateFilename) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(templateFilename) {
@@ -451,12 +456,18 @@ internal fun PageSetDetailEditor(
             Tab(
                 selected = selectedTabIndex == 1,
                 onClick = { selectedTabIndex = 1 },
-                text = { Text("Typography & Mounts") },
-                icon = { Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                text = { Text("Content") },
+                icon = { Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
             Tab(
                 selected = selectedTabIndex == 2,
                 onClick = { selectedTabIndex = 2 },
+                text = { Text("Typography & Mounts") },
+                icon = { Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+            Tab(
+                selected = selectedTabIndex == 3,
+                onClick = { selectedTabIndex = 3 },
                 text = { Text("Preview") },
                 icon = { Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
@@ -494,11 +505,43 @@ internal fun PageSetDetailEditor(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                             ) {
-                                Text(
-                                    text = "Auto-fit",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                TooltipIconButton(
+                                    text = "Zoom Out",
+                                    onClick = {
+                                        val current = previewZoomScale ?: 1.0f
+                                        previewZoomScale = (current - 0.15f).coerceAtLeast(0.4f)
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ZoomOut,
+                                        contentDescription = "Zoom Out",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                TooltipIconButton(
+                                    text = "Fit to Preview",
+                                    onClick = { previewZoomScale = null },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.FitScreen,
+                                        contentDescription = "Fit to Preview",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = if (previewZoomScale == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TooltipIconButton(
+                                    text = "Zoom In",
+                                    onClick = {
+                                        val current = previewZoomScale ?: 1.0f
+                                        previewZoomScale = (current + 0.15f).coerceAtMost(2.5f)
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ZoomIn,
+                                        contentDescription = "Zoom In",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                                 TooltipIconButton(
                                     text = "Open Preview in Separate Window",
                                     onClick = { showPreviewDialog = true },
@@ -518,6 +561,7 @@ internal fun PageSetDetailEditor(
                                 elements = sampleElements,
                                 itemDetails = emptyMap(),
                                 templateContent = resolvedTemplateContent,
+                                zoomScale = previewZoomScale,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -555,23 +599,56 @@ internal fun PageSetDetailEditor(
                                         fontWeight = FontWeight.Bold,
                                     )
 
-                                    DesktopFormField(
-                                        label = "Page Set Name",
-                                        value = name,
-                                        onValueChange = { name = it },
-                                        placeholder = "e.g. British Empire",
-                                        focusRequester = nameFocusRequester,
-                                    )
-
-                                    Text(
-                                        text = "Album Scope Mode",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.Bottom,
                                     ) {
+                                        DesktopFormField(
+                                            label = "Page Set Name",
+                                            value = name,
+                                            onValueChange = { name = it },
+                                            placeholder = "e.g. British Empire",
+                                            focusRequester = nameFocusRequester,
+                                            modifier = Modifier.weight(1.5f),
+                                        )
+
+                                        DesktopDropdownField(
+                                            label = "AlbumEasy Template",
+                                            value = templateFilename ?: "None (Built-in Default)",
+                                            expanded = templateDropdownExpanded,
+                                            onExpandedChange = { templateDropdownExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("None (Built-in Default)") },
+                                                onClick = {
+                                                    templateFilename = null
+                                                    templateDropdownExpanded = false
+                                                },
+                                            )
+                                            templates.forEach { filename ->
+                                                DropdownMenuItem(
+                                                    text = { Text(filename) },
+                                                    onClick = {
+                                                        templateFilename = filename
+                                                        templateDropdownExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "Album Scope Mode",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                         FilterChip(
                                             selected = scopeMode == PageSetScopeMode.GEOGRAPHIC,
                                             onClick = { scopeMode = PageSetScopeMode.GEOGRAPHIC },
@@ -583,7 +660,6 @@ internal fun PageSetDetailEditor(
                                                     modifier = Modifier.size(16.dp),
                                                 )
                                             },
-                                            modifier = Modifier.weight(1f),
                                         )
                                         FilterChip(
                                             selected = scopeMode == PageSetScopeMode.THEMATIC,
@@ -596,7 +672,6 @@ internal fun PageSetDetailEditor(
                                                     modifier = Modifier.size(16.dp),
                                                 )
                                             },
-                                            modifier = Modifier.weight(1f),
                                         )
                                     }
 
@@ -717,127 +792,6 @@ internal fun PageSetDetailEditor(
                                                     )
                                                 }
                                             }
-                                        }
-                                    }
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                        verticalAlignment = Alignment.Bottom,
-                                    ) {
-                                        DesktopFormField(
-                                            label = "Header Text (Optional)",
-                                            value = header,
-                                            onValueChange = { header = it },
-                                            placeholder = "Album header text displayed on pages",
-                                            modifier = Modifier.weight(2f),
-                                        )
-
-                                        val activeHeaderAlignLabel =
-                                            when (headerAlign.uppercase()) {
-                                                "L" -> "Left"
-                                                "R" -> "Right"
-                                                else -> "Center"
-                                            }
-                                        DesktopDropdownField(
-                                            label = "Alignment",
-                                            value = activeHeaderAlignLabel,
-                                            expanded = headerAlignDropdownExpanded,
-                                            onExpandedChange = { headerAlignDropdownExpanded = it },
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            listOf("Left" to "L", "Center" to "C", "Right" to "R").forEach { (label, code) ->
-                                                DropdownMenuItem(
-                                                    text = { Text(label) },
-                                                    onClick = {
-                                                        headerAlign = code
-                                                        headerAlignDropdownExpanded = false
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    DesktopFormField(
-                                        label = "Page Title (Optional)",
-                                        value = title,
-                                        onValueChange = { title = it },
-                                        placeholder = "Default title text displayed inside page border",
-                                    )
-
-                                    DesktopFormField(
-                                        label = "Page Subtitle (Optional)",
-                                        value = subtitle,
-                                        onValueChange = { subtitle = it },
-                                        placeholder = "Default subtitle text displayed under page title",
-                                    )
-
-                                    DesktopFormField(
-                                        label = "Footnote (Optional)",
-                                        value = footnote,
-                                        onValueChange = { footnote = it },
-                                        placeholder = "Default footnote text inside bottom of page border",
-                                    )
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                                        verticalAlignment = Alignment.Bottom,
-                                    ) {
-                                        DesktopFormField(
-                                            label = "Page Footer (Optional)",
-                                            value = pageFooter,
-                                            onValueChange = { pageFooter = it },
-                                            placeholder = "Default page footer text below bottom border",
-                                            modifier = Modifier.weight(2f),
-                                        )
-
-                                        val activeFooterAlignLabel =
-                                            when (pageFooterAlign.uppercase()) {
-                                                "L" -> "Left"
-                                                "R" -> "Right"
-                                                else -> "Center"
-                                            }
-                                        DesktopDropdownField(
-                                            label = "Alignment",
-                                            value = activeFooterAlignLabel,
-                                            expanded = pageFooterAlignDropdownExpanded,
-                                            onExpandedChange = { pageFooterAlignDropdownExpanded = it },
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            listOf("Left" to "L", "Center" to "C", "Right" to "R").forEach { (label, code) ->
-                                                DropdownMenuItem(
-                                                    text = { Text(label) },
-                                                    onClick = {
-                                                        pageFooterAlign = code
-                                                        pageFooterAlignDropdownExpanded = false
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    DesktopDropdownField(
-                                        label = "AlbumEasy Template",
-                                        value = templateFilename ?: "None (Built-in Default)",
-                                        expanded = templateDropdownExpanded,
-                                        onExpandedChange = { templateDropdownExpanded = it },
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("None (Built-in Default)") },
-                                            onClick = {
-                                                templateFilename = null
-                                                templateDropdownExpanded = false
-                                            },
-                                        )
-                                        templates.forEach { filename ->
-                                            DropdownMenuItem(
-                                                text = { Text(filename) },
-                                                onClick = {
-                                                    templateFilename = filename
-                                                    templateDropdownExpanded = false
-                                                },
-                                            )
                                         }
                                     }
                                 }
@@ -979,8 +933,131 @@ internal fun PageSetDetailEditor(
                             }
                         }
                     }
+                } else if (selectedTabIndex == 1) {
+                    // Tab 1: Content
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                    ) {
+                        // Left Column: Running Headers & Footers
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                        ) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    Text(
+                                        text = "Running Headers & Footers",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Header (Optional)",
+                                        value = header,
+                                        onValueChange = { header = it },
+                                        placeholder = "Running header above border",
+                                    )
+
+                                    DesktopDropdownField(
+                                        label = "Header Align",
+                                        value = headerAlign,
+                                        expanded = headerAlignDropdownExpanded,
+                                        onExpandedChange = { headerAlignDropdownExpanded = it },
+                                    ) {
+                                        listOf("Left", "Centre", "Right").forEach { align ->
+                                            DropdownMenuItem(
+                                                text = { Text(align) },
+                                                onClick = {
+                                                    headerAlign = align
+                                                    headerAlignDropdownExpanded = false
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                    DesktopFormField(
+                                        label = "Page Footer (Optional)",
+                                        value = pageFooter,
+                                        onValueChange = { pageFooter = it },
+                                        placeholder = "Running footer below border",
+                                    )
+
+                                    DesktopDropdownField(
+                                        label = "Footer Align",
+                                        value = pageFooterAlign,
+                                        expanded = pageFooterAlignDropdownExpanded,
+                                        onExpandedChange = { pageFooterAlignDropdownExpanded = it },
+                                    ) {
+                                        listOf("Left", "Centre", "Right").forEach { align ->
+                                            DropdownMenuItem(
+                                                text = { Text(align) },
+                                                onClick = {
+                                                    pageFooterAlign = align
+                                                    pageFooterAlignDropdownExpanded = false
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Right Column: Page Titles & Footnotes
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                        ) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                ) {
+                                    Text(
+                                        text = "Page Titles & Footnotes",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Page Title (Optional)",
+                                        value = title,
+                                        onValueChange = { title = it },
+                                        placeholder = "Default page title",
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Page Subtitle (Optional)",
+                                        value = subtitle,
+                                        onValueChange = { subtitle = it },
+                                        placeholder = "Default page subtitle",
+                                    )
+
+                                    DesktopFormField(
+                                        label = "Footnote (Optional)",
+                                        value = footnote,
+                                        onValueChange = { footnote = it },
+                                        placeholder = "Bottom-pinned footnote inside border",
+                                    )
+                                }
+                            }
+                        }
+                    }
                 } else {
-                    // Tab 1: Typography & Mounts
+                    // Tab 2: Typography & Mounts
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
@@ -1391,19 +1468,19 @@ internal fun PageSetDetailEditor(
             }
 
             when (selectedTabIndex) {
-                0, 1 -> {
+                0, 1, 2 -> {
                     Column(
                         modifier =
                             Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(Dimens.paddingLarge),
+                                .padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingMedium),
                         verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                     ) {
                         TabContent()
                     }
                 }
-                2 -> {
+                3 -> {
                     PreviewCard(cardModifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium))
                 }
             }
@@ -1509,20 +1586,63 @@ internal fun PageSetDetailEditor(
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "Live preview with auto-fit rendering",
+                                text = if (previewZoomScale == null) "Live preview with auto-fit rendering" else "Zoom: ${(previewZoomScale!! * 100).toInt()}%",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TooltipIconButton(
-                            text = "Close Preview",
-                            onClick = { showPreviewDialog = false },
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = "Close Preview",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            TooltipIconButton(
+                                text = "Zoom Out",
+                                onClick = {
+                                    val current = previewZoomScale ?: 1.0f
+                                    previewZoomScale = (current - 0.15f).coerceAtLeast(0.4f)
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ZoomOut,
+                                    contentDescription = "Zoom Out",
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            TooltipIconButton(
+                                text = "Fit to Preview",
+                                onClick = { previewZoomScale = null },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FitScreen,
+                                    contentDescription = "Fit to Preview",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = if (previewZoomScale == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TooltipIconButton(
+                                text = "Zoom In",
+                                onClick = {
+                                    val current = previewZoomScale ?: 1.0f
+                                    previewZoomScale = (current + 0.15f).coerceAtMost(2.5f)
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ZoomIn,
+                                    contentDescription = "Zoom In",
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            TooltipIconButton(
+                                text = "Close Preview",
+                                onClick = { showPreviewDialog = false },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Close Preview",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -1539,6 +1659,7 @@ internal fun PageSetDetailEditor(
                             elements = sampleElements,
                             itemDetails = emptyMap(),
                             templateContent = resolvedTemplateContent,
+                            zoomScale = previewZoomScale,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }

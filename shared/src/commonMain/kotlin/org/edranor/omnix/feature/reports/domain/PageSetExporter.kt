@@ -139,6 +139,8 @@ class PageSetExporter(
                     sectionIntroSpacing = page.sectionIntroSpacing,
                     sectionSummarySpacing = page.sectionSummarySpacing,
                     footnoteBottomOffset = page.footnoteBottomOffset,
+                    searchQuery = page.searchQuery,
+                    sortQuery = page.sortQuery,
                 )
             }
 

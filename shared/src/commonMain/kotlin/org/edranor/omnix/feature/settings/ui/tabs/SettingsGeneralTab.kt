@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
@@ -62,6 +63,7 @@ fun SettingsGeneralTab(
     onUpdateFontScale: (Float) -> Unit,
     onUpdateTextEditorPath: (String) -> Unit,
     onUpdateBackupOnExit: (Boolean) -> Unit,
+    onUpdateNavigationShortcutsMode: (org.edranor.omnix.ui.navigation.NavigationShortcutsMode) -> Unit = {},
     onAddFont: (AlbumEasyCustomFont) -> Unit = {},
     onUpdateFont: (oldAlias: String, font: AlbumEasyCustomFont) -> Unit = { _, _ -> },
     onDeleteFont: (alias: String) -> Unit = {},
@@ -193,6 +195,80 @@ fun SettingsGeneralTab(
                         checked = state.backupOnExit,
                         onCheckedChange = onUpdateBackupOnExit,
                     )
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
+                )
+
+                // Navigation Shortcuts Row
+                var shortcutsDropdownExpanded by remember { mutableStateOf(false) }
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = "Navigation Shortcuts",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                text = "Shortcut keys to switch top-level screens (Catalog, Inventory, Sets, Page Sets, Reports).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        androidx.compose.foundation.layout.Box {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { shortcutsDropdownExpanded = true },
+                                shape = RoundedCornerShape(6.dp),
+                            ) {
+                                Text(state.navigationShortcutsMode.displayName)
+                            }
+
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = shortcutsDropdownExpanded,
+                                onDismissRequest = { shortcutsDropdownExpanded = false },
+                            ) {
+                                org.edranor.omnix.ui.navigation.NavigationShortcutsMode.entries.forEach { mode ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(mode.displayName) },
+                                        onClick = {
+                                            onUpdateNavigationShortcutsMode(mode)
+                                            shortcutsDropdownExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (state.navigationShortcutsMode != org.edranor.omnix.ui.navigation.NavigationShortcutsMode.DISABLED) {
+                        Text(
+                            text =
+                                when (state.navigationShortcutsMode) {
+                                    org.edranor.omnix.ui.navigation.NavigationShortcutsMode.BOTH ->
+                                        "Active: F1/Ctrl+1 (Catalog) · F2/Ctrl+2 (Inventory) · F4/Ctrl+3 (Sets) · F5/Ctrl+4 (Page Sets) · F6/Ctrl+5 (Reports)"
+                                    org.edranor.omnix.ui.navigation.NavigationShortcutsMode.STANDARD ->
+                                        "Active: Ctrl+1 (Catalog) · Ctrl+2 (Inventory) · Ctrl+3 (Sets) · Ctrl+4 (Page Sets) · Ctrl+5 (Reports)"
+                                    org.edranor.omnix.ui.navigation.NavigationShortcutsMode.FUNCTION_KEYS ->
+                                        "Active: F1 (Catalog) · F2 (Inventory) · F4 (Sets) · F5 (Page Sets) · F6 (Reports)"
+                                    org.edranor.omnix.ui.navigation.NavigationShortcutsMode.DISABLED -> ""
+                                },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }

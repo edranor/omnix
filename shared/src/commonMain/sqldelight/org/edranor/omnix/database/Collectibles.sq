@@ -419,6 +419,8 @@ CREATE TABLE printable_page (
     section_intro_spacing REAL CHECK (section_intro_spacing IS NULL OR section_intro_spacing >= 0),
     section_summary_spacing REAL CHECK (section_summary_spacing IS NULL OR section_summary_spacing >= 0),
     footnote_bottom_offset REAL CHECK (footnote_bottom_offset IS NULL OR footnote_bottom_offset >= 0),
+    search_query TEXT,
+    sort_query TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (page_set_id, sequence)
 );

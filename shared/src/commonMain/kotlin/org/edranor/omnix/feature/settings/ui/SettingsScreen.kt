@@ -392,6 +392,9 @@ fun SettingsScreen(
                                 onUpdateBackupOnExit = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateBackupOnExit(it))
                                 },
+                                onUpdateNavigationShortcutsMode = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateNavigationShortcutsMode(it))
+                                },
                                 onAddFont = {
                                     viewModel.processIntent(SettingsViewModel.Intent.AddAlbumEasyCustomFont(it))
                                 },

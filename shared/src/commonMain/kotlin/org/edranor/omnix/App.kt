@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import kotlinx.coroutines.launch
 import org.edranor.omnix.di.appModule
 import org.edranor.omnix.di.repositoryModule
@@ -46,6 +47,7 @@ import org.edranor.omnix.ui.components.navigation.DrawerDatabaseActions
 import org.edranor.omnix.ui.navigation.AppDestination
 import org.edranor.omnix.ui.navigation.ItemDetailsSource
 import org.edranor.omnix.ui.navigation.ItemDetailsTab
+import org.edranor.omnix.ui.navigation.handleNavigationKeyEvent
 import org.edranor.omnix.ui.navigation.rememberNavigationStack
 import org.koin.compose.KoinApplication
 import org.koin.compose.KoinContext
@@ -173,20 +175,32 @@ fun App(
                 AboutDialog(onDismiss = { showAboutDialog = false })
             }
 
+            val shortcutsMode = settingsState.navigationShortcutsMode
+            val navigateToDestination: (AppDestination) -> Unit = { dest ->
+                if (drawerState.isOpen) {
+                    scope.launch { drawerState.close() }
+                }
+                if (dest is AppDestination.Catalog) {
+                    navigationStack.resetTo(AppDestination.Catalog)
+                } else {
+                    navigationStack.navigateTo(dest)
+                }
+            }
+
             androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxSize(),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .onPreviewKeyEvent { event ->
+                            handleNavigationKeyEvent(event, shortcutsMode, navigateToDestination)
+                        },
                 color = MaterialTheme.colorScheme.background,
             ) {
                 AppNavigationDrawer(
                     drawerState = drawerState,
                     currentDestination = currentDestination,
-                    onNavigate = {
-                        if (it is AppDestination.Catalog) {
-                            navigationStack.resetTo(AppDestination.Catalog)
-                        } else {
-                            navigationStack.navigateTo(it)
-                        }
-                    },
+                    onNavigate = navigateToDestination,
+                    navigationShortcutsMode = shortcutsMode,
                     databaseActions =
                         DrawerDatabaseActions(
                             onImportRequested = onImportRequested,

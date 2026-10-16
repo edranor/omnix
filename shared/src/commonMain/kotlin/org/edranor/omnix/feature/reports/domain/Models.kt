@@ -238,6 +238,8 @@ data class PageSizePreset(
  * @property sectionIntroSpacing Optional vertical spacing override below section intro in millimeters.
  * @property sectionSummarySpacing Optional vertical spacing override below section summary in millimeters.
  * @property footnoteBottomOffset Optional inset spacing override for footnote from bottom border in millimeters.
+ * @property searchQuery Optional free-text search filter query for this page.
+ * @property sortQuery Optional sort order query clause for items on this page.
  */
 data class PageModel(
     val id: String,
@@ -273,6 +275,8 @@ data class PageModel(
     val sectionIntroSpacing: Double? = null,
     val sectionSummarySpacing: Double? = null,
     val footnoteBottomOffset: Double? = null,
+    val searchQuery: String? = null,
+    val sortQuery: String? = null,
 ) {
     val titleFont: String?
         get() = titleFontFamily

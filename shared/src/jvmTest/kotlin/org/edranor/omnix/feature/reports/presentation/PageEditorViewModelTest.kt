@@ -1249,6 +1249,97 @@ class PageEditorViewModelTest {
             val elements = pageSetRepository.getElementsForPage("page1")
             assertEquals(1, elements.filter { it.elementType == PageElementType.ITEM }.size)
             assertEquals("stamp_pop_1", elements.first { it.elementType == PageElementType.ITEM }.referenceItemId)
-            assertEquals("Populated 1 stamps from set", viewModel.state.value.message)
+            assertEquals("Populated 1 items onto page", viewModel.state.value.message)
+        }
+
+    @Test
+    fun testPopulatePageItemsWithExplicitItemIds() =
+        runTest(testDispatcher) {
+            referenceItemsRepository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "picked_1",
+                    title = "Picked Item 1",
+                    issueYear = 1940,
+                ),
+            )
+            referenceItemsRepository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "picked_2",
+                    title = "Picked Item 2",
+                    issueYear = 1940,
+                ),
+            )
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            viewModel.processIntent(
+                PageEditorViewModel.Action.PopulatePageItems(
+                    pageId = "page1",
+                    explicitItemIds = listOf("picked_2"),
+                ),
+            )
+            advanceUntilIdle()
+
+            val elements = pageSetRepository.getElementsForPage("page1")
+            assertEquals(1, elements.filter { it.elementType == PageElementType.ITEM }.size)
+            assertEquals("picked_2", elements.first { it.elementType == PageElementType.ITEM }.referenceItemId)
+            assertEquals("Populated 1 items onto page", viewModel.state.value.message)
+        }
+
+    @Test
+    fun testPopulatePageItemsWithFilterAndSearchQuery() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_search_test", "stamps", "Stamps", "[]", "[]", null)
+            referenceItemsRepository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_match_1",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat_search_test"),
+                    title = "George VI Coronation",
+                    issueYear = 1937,
+                ),
+            )
+            referenceItemsRepository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_match_2",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat_search_test"),
+                    title = "George VI Definitives",
+                    issueYear = 1937,
+                ),
+            )
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_search_test",
+                category_id = "cat_search_test",
+                country_id = null,
+                name = "George VI Set",
+                code = null,
+                set_type = "SERIES",
+                description = null,
+                start_year = 1937L,
+                end_year = 1937L,
+                expected_items_count = 2L,
+                is_auto_discovered = 0L,
+                is_imported = 0L,
+                parent_set_id = null,
+            )
+            database.collectiblesQueries.insertCollectibleSetItem("set_search_test", "stamp_match_1", 1L)
+            database.collectiblesQueries.insertCollectibleSetItem("set_search_test", "stamp_match_2", 2L)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            viewModel.processIntent(
+                PageEditorViewModel.Action.PopulatePageItems(
+                    pageId = "page1",
+                    setId = "set_search_test",
+                    searchQuery = "Coronation",
+                ),
+            )
+            advanceUntilIdle()
+
+            val elements = pageSetRepository.getElementsForPage("page1")
+            assertEquals(1, elements.filter { it.elementType == PageElementType.ITEM }.size)
+            assertEquals("stamp_match_1", elements.first { it.elementType == PageElementType.ITEM }.referenceItemId)
+            assertEquals("Populated 1 items onto page", viewModel.state.value.message)
         }
 }

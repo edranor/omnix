@@ -25,6 +25,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -756,5 +757,158 @@ class EditPageAttributesDialogTest {
         assertEquals("Page Beta", savedPage.name)
         assertNotNull(pdfGeneratedPage)
         assertEquals("Page Beta", pdfGeneratedPage.name)
+    }
+
+    @Test
+    fun testEditPageAttributesDialog_searchQueryAndPopulatePageItems() {
+        var populatedPageId: String? = null
+        var populatedSearchQuery: String? = null
+        var savedPage: PageModel? = null
+
+        composeTestRule.setContent {
+            EditPageAttributesDialog(
+                page = samplePage,
+                pageSet = samplePageSet,
+                onSave = { savedPage = it },
+                onDismiss = {},
+                onPopulatePageItems = { pageId, setId, filterId, query, explicitIds, _ ->
+                    populatedPageId = pageId
+                    populatedSearchQuery = query
+                },
+                fetchMatchCount = { 4 },
+                onSearchPickerItems = { _, _ -> emptyList() },
+            )
+        }
+
+        // "Search / Refine Query" field is displayed
+        composeTestRule.onNodeWithText("Search / Refine Query").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Populate Page Items").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pick Items...").performScrollTo().assertIsDisplayed()
+
+        // Enter search query
+        composeTestRule.onNodeWithText("e.g. year:1935 face_value:1d or keyword (narrows set/filter)")
+            .performScrollTo()
+            .performTextReplacement("year:1937")
+        composeTestRule.waitForIdle()
+
+        // Match count indicator badge displays
+        composeTestRule.onNodeWithText("4 matching").performScrollTo().assertIsDisplayed()
+
+        // Click Populate Page Items
+        composeTestRule.onNodeWithText("Populate Page Items").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("page_1", populatedPageId)
+        assertEquals("year:1937", populatedSearchQuery)
+        assertNotNull(savedPage)
+        assertEquals("year:1937", savedPage.searchQuery)
+
+        // Clear search icon
+        composeTestRule.onNodeWithContentDescription("Clear search").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear search").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("year:1937").assertDoesNotExist()
+    }
+
+    @Test
+    fun testEditPageAttributesDialog_pickItemsDialogLauncher() {
+        composeTestRule.setContent {
+            EditPageAttributesDialog(
+                page = samplePage,
+                pageSet = samplePageSet,
+                onSave = {},
+                onDismiss = {},
+                onPopulatePageItems = { _, _, _, _, _, _ -> },
+                onSearchPickerItems = { _, _ -> emptyList() },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Pick Items...").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pick Items...").performClick()
+        composeTestRule.waitForIdle()
+
+        // CatalogPickerDialog is launched
+        composeTestRule.onNodeWithText("Pick Items for Page").assertIsDisplayed()
+        composeTestRule.onAllNodesWithContentDescription("Close").assertCountEquals(2)
+    }
+
+    @Test
+    fun testEditPageAttributesDialog_opensSearchBuilderDialog() {
+        composeTestRule.setContent {
+            EditPageAttributesDialog(
+                page = samplePage,
+                pageSet = samplePageSet,
+                onSave = {},
+                onDismiss = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Search Builder").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Search Builder").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Search Builder").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Apply Search").assertIsDisplayed()
+    }
+
+    @Test
+    fun testEditPageAttributesDialog_sortOrderPresetSelectionAndPopulate() {
+        var populatedSortQuery: String? = null
+        var savedPage: PageModel? = null
+
+        composeTestRule.setContent {
+            EditPageAttributesDialog(
+                page = samplePage,
+                pageSet = samplePageSet,
+                onSave = { savedPage = it },
+                onDismiss = {},
+                onPopulatePageItems = { _, _, _, _, _, sort ->
+                    populatedSortQuery = sort
+                },
+            )
+        }
+
+        // Sort Order field displayed
+        composeTestRule.onNodeWithText("Sort Order").performScrollTo().assertIsDisplayed()
+
+        // Open Presets dropdown
+        composeTestRule.onNodeWithContentDescription("Sort Presets").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        // Select Face Value (Low to High) preset
+        composeTestRule.onNodeWithText("Face Value (Low to High)").performClick()
+        composeTestRule.waitForIdle()
+
+        // Click Populate Page Items
+        composeTestRule.onNodeWithText("Populate Page Items").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("face_value ASC", populatedSortQuery)
+        assertNotNull(savedPage)
+        assertEquals("face_value ASC", savedPage.sortQuery)
+
+        // Clear sort
+        composeTestRule.onNodeWithContentDescription("Clear sort").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("face_value ASC").assertDoesNotExist()
+    }
+
+    @Test
+    fun testEditPageAttributesDialog_opensSortBuilderDialog() {
+        composeTestRule.setContent {
+            EditPageAttributesDialog(
+                page = samplePage,
+                pageSet = samplePageSet,
+                onSave = {},
+                onDismiss = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Sort Builder").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Sort Builder").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Sort Builder").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Apply Sort").assertIsDisplayed()
     }
 }

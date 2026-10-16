@@ -28,6 +28,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
@@ -312,5 +315,251 @@ class PageDetailEditorTest {
         composeTestRule.onNodeWithContentDescription("Hide Photos").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Show Photos").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageDetailEditor_scopedCandidateSets_displaysMatchingSetAndFallbackSets() {
+        val ukCountry =
+            CountryModel(
+                id = "c_uk",
+                name = "United Kingdom of Great Britain & Northern Ireland",
+                displayName = "Great Britain",
+                code = "GB",
+            )
+        val kgviSection =
+            CatalogSectionModel(
+                id = "sec_kgvi",
+                categoryId = "cat_stamps",
+                countryId = "c_uk",
+                name = "King George VI",
+                startYear = 1936,
+                endYear = 1952,
+            )
+        val scopedPageSet =
+            samplePageSet.copy(
+                countryId = "c_uk",
+                sectionId = "sec_kgvi",
+            )
+
+        val kgviDefinitivesSet =
+            CollectibleSetModel(
+                id = "set_kgvi_def",
+                categoryId = "cat_stamps",
+                countryId = "c_uk",
+                countryName = "United Kingdom of Great Britain & Northern Ireland",
+                sectionId = null,
+                name = "King George VI - Definitives",
+                startYear = 1937,
+                endYear = 1951,
+            )
+
+        val franceSet =
+            CollectibleSetModel(
+                id = "set_france",
+                categoryId = "cat_stamps",
+                countryId = "c_fr",
+                countryName = "France",
+                name = "Ceres Issue",
+                startYear = 1849,
+            )
+
+        composeTestRule.setContent {
+            PageDetailEditor(
+                page = samplePage,
+                parentPageSet = scopedPageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                collectibleSets = listOf(kgviDefinitivesSet, franceSet),
+                catalogSections = listOf(kgviSection),
+                countries = listOf(ukCountry),
+                onSave = {},
+                onAddPage = {},
+                onOpenPageDesigner = {},
+                onDelete = {},
+            )
+        }
+
+        // Open Source Set dropdown
+        composeTestRule.onNodeWithText("Source Set").performClick()
+        composeTestRule.waitForIdle()
+
+        // "King George VI - Definitives" is displayed in the matching scoped sets
+        composeTestRule.onNodeWithText("King George VI - Definitives").assertIsDisplayed()
+
+        // "All Other Sets" section is also displayed containing other available sets
+        composeTestRule.onNodeWithText("All Other Sets").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Ceres Issue").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageDetailEditor_searchRefineQueryAndPopulatePageItems() {
+        var populatedPageId: String? = null
+        var populatedSearchQuery: String? = null
+        var savedPage: PageModel? = null
+
+        composeTestRule.setContent {
+            PageDetailEditor(
+                page = samplePage,
+                parentPageSet = samplePageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                onSave = { savedPage = it },
+                onAddPage = {},
+                onOpenPageDesigner = {},
+                onDelete = {},
+                onPopulatePageItems = { pageId, setId, filterId, query, explicitIds, _ ->
+                    populatedPageId = pageId
+                    populatedSearchQuery = query
+                },
+                fetchMatchCount = { 7 },
+                onSearchPickerItems = { _, _ -> emptyList() },
+            )
+        }
+
+        // "Search / Refine Query" field is displayed
+        composeTestRule.onNodeWithText("Search / Refine Query").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Populate Page Items").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pick Items...").assertIsDisplayed()
+
+        // Enter search query
+        composeTestRule.onNodeWithText("e.g. year:1935 face_value:1d or keyword (narrows set/filter)")
+            .performTextReplacement("year:1937")
+        composeTestRule.waitForIdle()
+
+        // Match count indicator badge displays
+        composeTestRule.onNodeWithText("7 matching").assertIsDisplayed()
+
+        // Click Populate Page Items
+        composeTestRule.onNodeWithText("Populate Page Items").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("p_1", populatedPageId)
+        assertEquals("year:1937", populatedSearchQuery)
+        assertNotNull(savedPage)
+        assertEquals("year:1937", savedPage.searchQuery)
+
+        // Clear search icon clears text
+        composeTestRule.onNodeWithContentDescription("Clear search").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear search").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("year:1937").assertDoesNotExist()
+    }
+
+    @Test
+    fun testPageDetailEditor_pickItemsDialogLauncher() {
+        composeTestRule.setContent {
+            PageDetailEditor(
+                page = samplePage,
+                parentPageSet = samplePageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                onSave = {},
+                onAddPage = {},
+                onOpenPageDesigner = {},
+                onDelete = {},
+                onPopulatePageItems = { _, _, _, _, _, _ -> },
+                onSearchPickerItems = { _, _ -> emptyList() },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Pick Items...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pick Items...").performClick()
+        composeTestRule.waitForIdle()
+
+        // CatalogPickerDialog is launched
+        composeTestRule.onNodeWithText("Pick Items for Page").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Close").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageDetailEditor_opensSearchBuilderDialog() {
+        composeTestRule.setContent {
+            PageDetailEditor(
+                page = samplePage,
+                parentPageSet = samplePageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                onSave = {},
+                onAddPage = {},
+                onOpenPageDesigner = {},
+                onDelete = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Search Builder").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Search Builder").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Search Builder").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Apply Search").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageDetailEditor_sortOrderPresetSelectionAndPopulate() {
+        var populatedSortQuery: String? = null
+        var savedPage: PageModel? = null
+
+        composeTestRule.setContent {
+            PageDetailEditor(
+                page = samplePage,
+                parentPageSet = samplePageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                onSave = { savedPage = it },
+                onAddPage = {},
+                onOpenPageDesigner = {},
+                onDelete = {},
+                onPopulatePageItems = { _, _, _, _, _, sort ->
+                    populatedSortQuery = sort
+                },
+            )
+        }
+
+        // Sort Order field displayed
+        composeTestRule.onNodeWithText("Sort Order").assertIsDisplayed()
+
+        // Open Presets dropdown
+        composeTestRule.onNodeWithContentDescription("Sort Presets").performClick()
+        composeTestRule.waitForIdle()
+
+        // Select Face Value (Low to High) preset
+        composeTestRule.onNodeWithText("Face Value (Low to High)").performClick()
+        composeTestRule.waitForIdle()
+
+        // Click Populate Page Items
+        composeTestRule.onNodeWithText("Populate Page Items").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("face_value ASC", populatedSortQuery)
+        assertNotNull(savedPage)
+        assertEquals("face_value ASC", savedPage.sortQuery)
+
+        // Clear sort
+        composeTestRule.onNodeWithContentDescription("Clear sort").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("face_value ASC").assertDoesNotExist()
+    }
+
+    @Test
+    fun testPageDetailEditor_opensSortBuilderDialog() {
+        composeTestRule.setContent {
+            PageDetailEditor(
+                page = samplePage,
+                parentPageSet = samplePageSet,
+                templates = emptyList(),
+                customFonts = emptyList(),
+                onSave = {},
+                onAddPage = {},
+                onOpenPageDesigner = {},
+                onDelete = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Sort Builder").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Sort Builder").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Sort Builder").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Apply Sort").assertIsDisplayed()
     }
 }

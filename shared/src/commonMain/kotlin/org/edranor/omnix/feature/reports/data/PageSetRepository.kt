@@ -207,6 +207,8 @@ open class PageSetRepository(
                 section_intro_spacing = entity.section_intro_spacing,
                 section_summary_spacing = entity.section_summary_spacing,
                 footnote_bottom_offset = entity.footnote_bottom_offset,
+                search_query = entity.search_query,
+                sort_query = entity.sort_query,
             )
         }
     }
@@ -246,6 +248,8 @@ open class PageSetRepository(
                 section_intro_spacing = entity.section_intro_spacing,
                 section_summary_spacing = entity.section_summary_spacing,
                 footnote_bottom_offset = entity.footnote_bottom_offset,
+                search_query = entity.search_query,
+                sort_query = entity.sort_query,
             )
         }
     }

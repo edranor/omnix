@@ -232,6 +232,8 @@ class DatabaseSchemaTest {
             section_intro_spacing = null,
             section_summary_spacing = null,
             footnote_bottom_offset = null,
+            search_query = null,
+            sort_query = null,
         )
 
         database.pageSetsQueries.insertPageElement(

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -181,10 +182,32 @@ class PageSetDetailEditorTest {
 
         // Initially in General & Layout tab
         composeTestRule.onNodeWithText("General & Layout").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Content").assertIsDisplayed()
         composeTestRule.onNodeWithText("Typography & Mounts").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Preview").assertIsDisplayed()
+
         composeTestRule.onNodeWithText("General Settings").assertIsDisplayed()
         composeTestRule.onNodeWithText("Paper & Page Dimensions").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Header Font").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Page Margins").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Running Headers & Footers").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Page Titles & Footnotes").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Typography").assertDoesNotExist()
+
+        // Switch to Content tab
+        composeTestRule.onNodeWithText("Content").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Running Headers & Footers").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page Titles & Footnotes").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Header (Optional)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Header Align").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page Footer (Optional)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Footer Align").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page Title (Optional)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page Subtitle (Optional)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Footnote (Optional)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("General Settings").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Typography").assertDoesNotExist()
 
         // Switch to Typography & Mounts tab
         composeTestRule.onNodeWithText("Typography & Mounts").performClick()
@@ -193,6 +216,8 @@ class PageSetDetailEditorTest {
         composeTestRule.onNodeWithText("Typography").assertIsDisplayed()
         composeTestRule.onNodeWithText("Mounts & Element Spacing").assertIsDisplayed()
         composeTestRule.onNodeWithText("Header Font").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Running Headers & Footers").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Page Titles & Footnotes").assertDoesNotExist()
         composeTestRule.onNodeWithText("General Settings").assertDoesNotExist()
 
         // Switch back to General & Layout tab
@@ -201,7 +226,9 @@ class PageSetDetailEditorTest {
 
         composeTestRule.onNodeWithText("General Settings").assertIsDisplayed()
         composeTestRule.onNodeWithText("Paper & Page Dimensions").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Header Font").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Running Headers & Footers").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Page Titles & Footnotes").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Typography").assertDoesNotExist()
     }
 
     @Test
@@ -254,5 +281,54 @@ class PageSetDetailEditorTest {
         composeTestRule.onNodeWithContentDescription("Close Preview").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Close Preview").assertDoesNotExist()
+    }
+
+    @Test
+    fun testPageSetDetailEditor_previewScalingControls() {
+        composeTestRule.setContent {
+            PageSetDetailEditor(
+                pageSet = existingPageSet,
+                templates = listOf("custom.omnix"),
+                customFonts = emptyList(),
+                isCreating = false,
+                onSave = {},
+            )
+        }
+
+        // Verify all redesigned fields in General & Layout are present
+        composeTestRule.onNodeWithText("General & Layout").assertIsDisplayed()
+        composeTestRule.onNodeWithText("General Settings").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page Set Name").assertIsDisplayed()
+        composeTestRule.onNodeWithText("AlbumEasy Template").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Album Scope Mode").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Paper & Page Dimensions").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page Margins").assertIsDisplayed()
+
+        // Switch to Preview tab
+        composeTestRule.onNodeWithText("Preview").performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify zoom controls on Preview tab
+        assertEquals(1, composeTestRule.onAllNodes(hasContentDescription("Zoom In")).fetchSemanticsNodes().size)
+        composeTestRule.onNodeWithContentDescription("Zoom In").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Zoom Out").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Fit to Preview").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        // Open preview in dialog and verify zoom controls inside dialog
+        composeTestRule.onNodeWithContentDescription("Open Preview in Separate Window").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(2, composeTestRule.onAllNodes(hasContentDescription("Zoom In")).fetchSemanticsNodes().size)
+        composeTestRule.onAllNodes(hasContentDescription("Zoom In"))[1].assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodes(hasContentDescription("Zoom Out"))[1].assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodes(hasContentDescription("Fit to Preview"))[1].assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Close Preview").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1, composeTestRule.onAllNodes(hasContentDescription("Zoom In")).fetchSemanticsNodes().size)
     }
 }

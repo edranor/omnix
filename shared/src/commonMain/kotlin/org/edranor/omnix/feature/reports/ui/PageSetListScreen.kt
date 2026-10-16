@@ -926,6 +926,8 @@ fun PageSetListScreen(
                                 customFonts = customFonts,
                                 collectibleSets = state.collectibleSets,
                                 savedDatasets = state.datasets,
+                                catalogSections = state.catalogSections,
+                                countries = state.countries,
                                 onSave = { updatedPage ->
                                     editorViewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(updatedPage))
                                 },
@@ -946,6 +948,21 @@ fun PageSetListScreen(
                                 onPopulateFromSet = { pageId, setId ->
                                     editorViewModel.processIntent(PageSetEditorViewModel.Intent.PopulatePageFromSet(pageId, setId))
                                 },
+                                onPopulatePageItems = { pageId, setId, filterId, searchQuery, explicitIds, sort ->
+                                    editorViewModel.processIntent(
+                                        PageSetEditorViewModel.Intent.PopulatePageItems(
+                                            pageId = pageId,
+                                            setId = setId,
+                                            filterId = filterId,
+                                            searchQuery = searchQuery,
+                                            explicitItemIds = explicitIds,
+                                            sortQuery = sort,
+                                        ),
+                                    )
+                                },
+                                fetchMatchCount = { query -> editorViewModel.getPickerMatchCount(query) },
+                                fetchSuggestions = { field, query -> editorViewModel.getPickerFieldSuggestions(field, query) },
+                                onSearchPickerItems = { query, sort -> editorViewModel.searchPickerItems(query, sort) },
                                 loadElements = { pageId -> editorViewModel.getElementsForPage(pageId) },
                                 loadTemplateContent = { filename -> editorViewModel.getTemplateContent(filename) },
                                 loadItemDetails = { elems -> editorViewModel.getItemDetails(elems) },

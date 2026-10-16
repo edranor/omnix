@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.ui.navigation.AppDestination
+import org.edranor.omnix.ui.navigation.NavigationShortcutsMode
 import org.edranor.omnix.ui.navigation.NavigationStack
 import org.junit.Rule
 import kotlin.test.Test
@@ -563,5 +564,74 @@ class AppNavigationDrawerTest {
         composeTestRule.onNodeWithText("Search Icon").performClick()
         composeTestRule.waitForIdle()
         assertTrue(drawerState.isClosed)
+    }
+
+    @Test
+    fun testAppNavigationDrawer_showsShortcutBadgesInBothMode() {
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = {},
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+                navigationShortcutsMode = NavigationShortcutsMode.BOTH,
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        composeTestRule.onNodeWithText("Ctrl+1 · F1").assertExists()
+        composeTestRule.onNodeWithText("Ctrl+2 · F2").assertExists()
+        composeTestRule.onNodeWithText("Ctrl+5 · F6").assertExists()
+    }
+
+    @Test
+    fun testAppNavigationDrawer_showsShortcutBadgesInFunctionKeysMode() {
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = {},
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+                navigationShortcutsMode = NavigationShortcutsMode.FUNCTION_KEYS,
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        composeTestRule.onNodeWithText("F1").assertExists()
+        composeTestRule.onNodeWithText("F2").assertExists()
+        composeTestRule.onNodeWithText("F6").assertExists()
+    }
+
+    @Test
+    fun testAppNavigationDrawer_doesNotShowBadgesWhenDisabled() {
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = {},
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+                navigationShortcutsMode = NavigationShortcutsMode.DISABLED,
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        composeTestRule.onNodeWithText("Ctrl+1 · F1").assertDoesNotExist()
+        composeTestRule.onNodeWithText("F1").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Ctrl+1").assertDoesNotExist()
     }
 }

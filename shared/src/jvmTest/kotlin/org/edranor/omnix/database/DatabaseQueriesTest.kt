@@ -1024,6 +1024,8 @@ class DatabaseQueriesTest {
             section_intro_spacing = null,
             section_summary_spacing = null,
             footnote_bottom_offset = null,
+            search_query = null,
+            sort_query = null,
         )
         pageSetsQueries.insertPrintablePage(
             id = "page_2",
@@ -1058,6 +1060,8 @@ class DatabaseQueriesTest {
             section_intro_spacing = null,
             section_summary_spacing = null,
             footnote_bottom_offset = null,
+            search_query = null,
+            sort_query = null,
         )
 
         // 4. Insert elements out of sequence order to test ORDER BY sequence ASC:
@@ -1262,6 +1266,8 @@ class DatabaseQueriesTest {
             section_intro_spacing = null,
             section_summary_spacing = null,
             footnote_bottom_offset = null,
+            search_query = null,
+            sort_query = null,
         )
 
         val allowedValues = listOf("LEFT", "CENTER", "RIGHT", "JUSTIFY", "FS", "ES", "LS", "L", "C", "R", null)

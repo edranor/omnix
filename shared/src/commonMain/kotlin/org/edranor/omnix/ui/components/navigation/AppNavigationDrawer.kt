@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.ui.components.navigation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +73,7 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -92,6 +94,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.navigation.AppDestination
+import org.edranor.omnix.ui.navigation.NavigationShortcutTarget
+import org.edranor.omnix.ui.navigation.NavigationShortcutsMode
+import org.edranor.omnix.ui.navigation.getNavigationShortcutBadge
 import org.edranor.omnix.ui.omnixLogoPainter
 
 /**
@@ -138,6 +143,7 @@ data class DrawerConfigurationActions(
  * @param configurationActions Advanced configuration and schema editor actions.
  * @param onShowAboutDialog Callback to show the About dialog.
  * @param onExitRequested Optional callback to exit the application.
+ * @param navigationShortcutsMode Active navigation shortcut keys mode.
  * @param modifier Modifier to apply to the navigation drawer container.
  * @param topPadding Top inset for the drawer to avoid obscuring the header bar.
  * @param bottomPadding Bottom inset for the drawer to avoid obscuring the status bar.
@@ -152,6 +158,7 @@ fun AppNavigationDrawer(
     configurationActions: DrawerConfigurationActions = DrawerConfigurationActions(),
     onShowAboutDialog: () -> Unit,
     onExitRequested: (() -> Unit)? = null,
+    navigationShortcutsMode: NavigationShortcutsMode = NavigationShortcutsMode.BOTH,
     modifier: Modifier = Modifier,
     topPadding: Dp =
         if (currentDestination is AppDestination.Catalog || currentDestination is AppDestination.Inventory) 64.dp else 0.dp,
@@ -288,6 +295,12 @@ fun AppNavigationDrawer(
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
+                                badge = {
+                                    NavigationShortcutBadge(
+                                        target = NavigationShortcutTarget.CATALOG,
+                                        mode = navigationShortcutsMode,
+                                    )
+                                },
                             )
 
                             NavigationDrawerItem(
@@ -310,6 +323,12 @@ fun AppNavigationDrawer(
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
+                                badge = {
+                                    NavigationShortcutBadge(
+                                        target = NavigationShortcutTarget.INVENTORY,
+                                        mode = navigationShortcutsMode,
+                                    )
+                                },
                             )
 
                             var collectionsMenuExpanded by remember { mutableStateOf(false) }
@@ -373,6 +392,12 @@ fun AppNavigationDrawer(
                                     shape = RoundedCornerShape(6.dp),
                                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
+                                    badge = {
+                                        NavigationShortcutBadge(
+                                            target = NavigationShortcutTarget.SETS,
+                                            mode = navigationShortcutsMode,
+                                        )
+                                    },
                                 )
                                 val isPageSetsSelected =
                                     currentDestination == AppDestination.PageSets ||
@@ -402,6 +427,12 @@ fun AppNavigationDrawer(
                                     shape = RoundedCornerShape(6.dp),
                                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                     colors = itemColors,
+                                    badge = {
+                                        NavigationShortcutBadge(
+                                            target = NavigationShortcutTarget.PAGE_SETS,
+                                            mode = navigationShortcutsMode,
+                                        )
+                                    },
                                 )
                                 NavigationDrawerItem(
                                     icon = {
@@ -454,6 +485,12 @@ fun AppNavigationDrawer(
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
+                                badge = {
+                                    NavigationShortcutBadge(
+                                        target = NavigationShortcutTarget.REPORTS,
+                                        mode = navigationShortcutsMode,
+                                    )
+                                },
                             )
 
                             HorizontalDivider(
@@ -927,5 +964,25 @@ fun AppNavigationDrawer(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun NavigationShortcutBadge(
+    target: NavigationShortcutTarget,
+    mode: NavigationShortcutsMode,
+) {
+    val text = getNavigationShortcutBadge(target, mode) ?: return
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+        )
     }
 }

@@ -60,6 +60,7 @@ data class SettingsViewState(
     val apiServerStatus: org.edranor.omnix.feature.api.ApiServerStatus = org.edranor.omnix.feature.api.ApiServerStatus.STOPPED,
     val apiServerBoundPort: Int = 8765,
     val apiServerLastError: String? = null,
+    val navigationShortcutsMode: org.edranor.omnix.ui.navigation.NavigationShortcutsMode = org.edranor.omnix.ui.navigation.NavigationShortcutsMode.BOTH,
 )
 
 /**
@@ -136,6 +137,9 @@ class SettingsViewModel(
 
         /** Restarts the local API server. */
         data object RestartApiServer : Intent
+
+        /** Updates the navigation keyboard shortcuts mode. */
+        data class UpdateNavigationShortcutsMode(val mode: org.edranor.omnix.ui.navigation.NavigationShortcutsMode) : Intent
 
         data object DismissMigrationCompleteDialog : Intent
 
@@ -270,6 +274,11 @@ class SettingsViewModel(
                 apiServer.start(settingsRepository.apiServerPort.value)
             }
         }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.navigationShortcutsMode.collect { m ->
+                _state.update { it.copy(navigationShortcutsMode = m) }
+            }
+        }
         val initialGeminiKey = settingsRepository.getSetting("gemini_api_key")
         _state.update { it.copy(geminiApiKey = initialGeminiKey) }
     }
@@ -294,6 +303,7 @@ class SettingsViewModel(
             is Intent.UpdateTemplatesLocation -> settingsRepository.updateTemplatesLocation(intent.path)
             is Intent.UpdateEditorDocumentsLocation -> settingsRepository.updateEditorDocumentsLocation(intent.path)
             is Intent.UpdateAlbumEasyOutputLocation -> settingsRepository.updateAlbumEasyOutputLocation(intent.path)
+            is Intent.UpdateNavigationShortcutsMode -> settingsRepository.updateNavigationShortcutsMode(intent.mode)
             is Intent.AddAlbumEasyCustomFont -> {
                 val current = _state.value.albumEasyCustomFonts
                 val updated = current.filterNot { it.alias.equals(intent.font.alias, ignoreCase = true) } + intent.font

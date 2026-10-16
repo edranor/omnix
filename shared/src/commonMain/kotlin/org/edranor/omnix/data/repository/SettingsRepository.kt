@@ -337,6 +337,24 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         upsertSetting(getDbKey("last_selected_theme_id"), id)
         _lastSelectedThemeId.value = id
     }
+
+    private val _navigationShortcutsMode =
+        MutableStateFlow(
+            try {
+                org.edranor.omnix.ui.navigation.NavigationShortcutsMode.valueOf(
+                    getSetting("navigation_shortcuts_mode", org.edranor.omnix.ui.navigation.NavigationShortcutsMode.BOTH.name),
+                )
+            } catch (_: Exception) {
+                org.edranor.omnix.ui.navigation.NavigationShortcutsMode.BOTH
+            },
+        )
+    override val navigationShortcutsMode: StateFlow<org.edranor.omnix.ui.navigation.NavigationShortcutsMode> =
+        _navigationShortcutsMode.asStateFlow()
+
+    override fun updateNavigationShortcutsMode(mode: org.edranor.omnix.ui.navigation.NavigationShortcutsMode) {
+        upsertSetting("navigation_shortcuts_mode", mode.name)
+        _navigationShortcutsMode.value = mode
+    }
 }
 
 fun SettingsRepository(settings: Settings): SettingsRepository = SettingsRepositoryImpl(settings)

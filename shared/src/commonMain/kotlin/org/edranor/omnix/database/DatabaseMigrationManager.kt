@@ -109,6 +109,8 @@ class DatabaseMigrationManager {
                 "ALTER TABLE printable_page ADD COLUMN section_intro_spacing REAL;",
                 "ALTER TABLE printable_page ADD COLUMN section_summary_spacing REAL;",
                 "ALTER TABLE printable_page ADD COLUMN footnote_bottom_offset REAL;",
+                "ALTER TABLE printable_page ADD COLUMN search_query TEXT;",
+                "ALTER TABLE printable_page ADD COLUMN sort_query TEXT;",
                 "UPDATE page_set SET header_font = 'Times' WHERE header_font = 'TB';",
                 "UPDATE page_set SET title_font = 'Times' WHERE title_font = 'TB';",
                 "UPDATE page_set SET page_font = 'Helvetica' WHERE page_font = 'HN';",

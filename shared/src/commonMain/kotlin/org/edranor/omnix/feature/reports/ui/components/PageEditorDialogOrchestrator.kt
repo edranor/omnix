@@ -609,6 +609,8 @@ fun PageEditorDialogOrchestrator(
             customFonts = state.customFonts,
             collectibleSets = state.collectibleSets,
             savedFilters = state.savedDatasets,
+            catalogSections = state.pickerCatalogSections,
+            countries = state.pickerCountries,
             onSave = { updatedPage ->
                 viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(updatedPage))
                 onShowEditPageAttributesDialogChange(false)
@@ -621,6 +623,22 @@ fun PageEditorDialogOrchestrator(
             onPopulateFromSet = { pageId, setId ->
                 viewModel.processIntent(PageEditorViewModel.Action.PopulateFromSet(pageId, setId))
             },
+            onPopulatePageItems = { pageId, setId, filterId, query, explicitIds, sort ->
+                viewModel.processIntent(
+                    PageEditorViewModel.Action.PopulatePageItems(
+                        pageId = pageId,
+                        setId = setId,
+                        filterId = filterId,
+                        searchQuery = query,
+                        explicitItemIds = explicitIds,
+                        sortQuery = sort,
+                    ),
+                )
+            },
+            fetchMatchCount = { query -> viewModel.getPickerMatchCount(query) },
+            fetchSuggestions = { field, query -> viewModel.getPickerFieldSuggestions(field, query) },
+            onSearchPickerItems = { query, sort -> viewModel.searchPickerItems(query, sort) },
+            onLoadImageBlob = { viewModel.loadImageBlob(it) },
             onDismiss = { onShowEditPageAttributesDialogChange(false) },
         )
     }

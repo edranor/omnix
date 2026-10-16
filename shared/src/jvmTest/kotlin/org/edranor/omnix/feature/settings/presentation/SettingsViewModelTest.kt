@@ -227,6 +227,29 @@ class SettingsViewModelTest {
             kotlin.test.assertEquals(9090, fakeServer.startedPort)
         }
 
+    @org.junit.Test
+    fun testUpdateNavigationShortcutsMode() =
+        kotlinx.coroutines.test.runTest {
+            kotlin.test.assertEquals(
+                org.edranor.omnix.ui.navigation.NavigationShortcutsMode.BOTH,
+                viewModel.state.value.navigationShortcutsMode,
+            )
+            viewModel.processIntent(
+                SettingsViewModel.Intent.UpdateNavigationShortcutsMode(
+                    org.edranor.omnix.ui.navigation.NavigationShortcutsMode.FUNCTION_KEYS,
+                ),
+            )
+            advanceUntilIdle()
+            kotlin.test.assertEquals(
+                org.edranor.omnix.ui.navigation.NavigationShortcutsMode.FUNCTION_KEYS,
+                viewModel.state.value.navigationShortcutsMode,
+            )
+            kotlin.test.assertEquals(
+                org.edranor.omnix.ui.navigation.NavigationShortcutsMode.FUNCTION_KEYS,
+                settingsRepository.navigationShortcutsMode.value,
+            )
+        }
+
     private class FakeApiServer : org.edranor.omnix.feature.api.ApiServer {
         private val _status =
             kotlinx.coroutines.flow.MutableStateFlow(org.edranor.omnix.feature.api.ApiServerStatus.STOPPED)

@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.reports.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,9 +36,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -53,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,12 +69,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
+import org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
+import org.edranor.omnix.feature.reports.domain.PageCandidateSetsResolver
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSelectionQueryHelper
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
+import org.edranor.omnix.feature.reports.ui.CatalogPickerDialog
 import org.edranor.omnix.feature.reports.ui.components.FontFamilyDropdown
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopDropdownField
@@ -89,11 +104,28 @@ fun EditPageAttributesDialog(
     customFonts: List<AlbumEasyCustomFont> = emptyList(),
     collectibleSets: List<CollectibleSetModel> = emptyList(),
     savedFilters: List<SavedDatasetModel> = emptyList(),
+    catalogSections: List<CatalogSectionModel> = emptyList(),
+    countries: List<CountryModel> = emptyList(),
     onSave: (PageModel) -> Unit,
     onGeneratePdf: ((PageModel) -> Unit)? = null,
     onPopulateFromSet: ((pageId: String, setId: String) -> Unit)? = null,
+    onPopulatePageItems: (
+        (
+            pageId: String,
+            setId: String?,
+            filterId: String?,
+            searchQuery: String?,
+            explicitItemIds: List<String>?,
+            sortQuery: String?,
+        ) -> Unit
+    )? = null,
+    fetchMatchCount: (suspend (String) -> Long)? = null,
+    fetchSuggestions: (suspend (String, String) -> List<String>)? = null,
+    onSearchPickerItems: (suspend (query: String, sort: String?) -> List<ReferenceItemModel>)? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDismiss: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     val defaultColSpacing = pageSet?.horizontalSpacing ?: 5.0
     val defaultRowSpacing = pageSet?.verticalSpacing ?: 5.0
     val defaultColSpacingLabel = "Default ($defaultColSpacing mm)"
@@ -149,6 +181,36 @@ fun EditPageAttributesDialog(
 
     var selectedSetId by remember { mutableStateOf(page.setId) }
     var selectedFilterId by remember { mutableStateOf(page.filterId) }
+    var searchQuery by remember { mutableStateOf(page.searchQuery ?: "") }
+    var sortQuery by remember { mutableStateOf(page.sortQuery ?: "") }
+    var showSearchBuilder by remember { mutableStateOf(false) }
+    var showSortBuilder by remember { mutableStateOf(false) }
+    var sortPresetsExpanded by remember { mutableStateOf(false) }
+    var matchCount by remember { mutableStateOf<Long?>(null) }
+    var showCatalogPicker by remember { mutableStateOf(false) }
+    var pickerSearchQuery by remember { mutableStateOf("") }
+    var pickerSortQuery by remember { mutableStateOf("") }
+    var pickerItems by remember { mutableStateOf<List<ReferenceItemModel>>(emptyList()) }
+
+    LaunchedEffect(selectedSetId, selectedFilterId, searchQuery, pageSet?.countryId, pageSet?.sectionId) {
+        if (fetchMatchCount != null) {
+            val effectiveQuery =
+                PageSelectionQueryHelper.buildEffectiveQuery(
+                    countryId = pageSet?.countryId,
+                    sectionId = pageSet?.sectionId,
+                    setId = selectedSetId,
+                    filterId = selectedFilterId,
+                    searchQuery = searchQuery.ifBlank { null },
+                    savedDatasets = savedFilters,
+                )
+            if (effectiveQuery.isNotBlank()) {
+                matchCount = fetchMatchCount(effectiveQuery)
+            } else {
+                matchCount = null
+            }
+        }
+    }
+
     var setDropdownExpanded by remember { mutableStateOf(false) }
     var filterDropdownExpanded by remember { mutableStateOf(false) }
     var rowSpacing by remember {
@@ -200,6 +262,8 @@ fun EditPageAttributesDialog(
             setId = selectedSetId,
             filterId = selectedFilterId,
             datasetId = selectedFilterId,
+            searchQuery = searchQuery.takeIf { it.isNotBlank() },
+            sortQuery = sortQuery.takeIf { it.isNotBlank() },
             rowSpacing = rowSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
             colSpacing = colSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
             titleFontFamily = titleFontFamily.takeIf { it.isNotBlank() },
@@ -378,20 +442,14 @@ fun EditPageAttributesDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val candidateSets =
-                            remember(collectibleSets, pageSet?.countryId, pageSet?.sectionId) {
-                                val countryId = pageSet?.countryId
-                                val sectionId = pageSet?.sectionId
-                                val filtered =
-                                    collectibleSets.filter { set ->
-                                        val matchesCountry = countryId.isNullOrBlank() || set.countryId == countryId
-                                        val matchesSection = sectionId.isNullOrBlank() || set.sectionId == sectionId
-                                        matchesCountry && matchesSection
-                                    }
-                                if (filtered.isNotEmpty()) {
-                                    filtered.sortedBy { it.name.lowercase() }
-                                } else {
-                                    collectibleSets.sortedBy { it.name.lowercase() }
-                                }
+                            remember(collectibleSets, pageSet?.countryId, pageSet?.sectionId, catalogSections, countries) {
+                                PageCandidateSetsResolver.resolveCandidateSets(
+                                    collectibleSets = collectibleSets,
+                                    countryId = pageSet?.countryId,
+                                    sectionId = pageSet?.sectionId,
+                                    catalogSections = catalogSections,
+                                    countries = countries,
+                                )
                             }
                         val activeSetName = collectibleSets.find { it.id == selectedSetId }?.name ?: "None"
                         DesktopDropdownField(
@@ -419,6 +477,32 @@ fun EditPageAttributesDialog(
                                         setDropdownExpanded = false
                                     },
                                 )
+                            }
+                            if (collectibleSets.size > candidateSets.size) {
+                                val otherSets =
+                                    collectibleSets.filterNot { cs -> candidateSets.any { it.id == cs.id } }
+                                        .sortedBy { it.name.lowercase() }
+                                if (otherSets.isNotEmpty()) {
+                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                    Text(
+                                        text = "All Other Sets",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                    )
+                                    otherSets.forEach { itemSet ->
+                                        DropdownMenuItem(
+                                            text = { Text(itemSet.name) },
+                                            onClick = {
+                                                selectedSetId = itemSet.id
+                                                if (pageName.isBlank()) {
+                                                    pageName = itemSet.name
+                                                }
+                                                setDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -449,8 +533,109 @@ fun EditPageAttributesDialog(
                         }
                     }
 
-                    if (selectedSetId != null && onPopulateFromSet != null) {
-                        val activeSetName = collectibleSets.find { it.id == selectedSetId }?.name ?: "Set"
+                    DesktopFormField(
+                        label = "Search / Refine Query",
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = "e.g. year:1935 face_value:1d or keyword (narrows set/filter)",
+                        trailingIcon = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                if (searchQuery.isNotBlank()) {
+                                    IconButton(
+                                        onClick = { searchQuery = "" },
+                                        modifier = Modifier.size(24.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Clear search",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { showSearchBuilder = true },
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Tune,
+                                        contentDescription = "Search Builder",
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    DesktopFormField(
+                        label = "Sort Order",
+                        value = sortQuery,
+                        onValueChange = { sortQuery = it },
+                        placeholder = "Default / Set Order (or select preset / open Sort Builder)",
+                        trailingIcon = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                if (sortQuery.isNotBlank()) {
+                                    IconButton(
+                                        onClick = { sortQuery = "" },
+                                        modifier = Modifier.size(24.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Clear sort",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                                Box {
+                                    IconButton(
+                                        onClick = { sortPresetsExpanded = true },
+                                        modifier = Modifier.size(24.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.ArrowDropDown,
+                                            contentDescription = "Sort Presets",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = sortPresetsExpanded,
+                                        onDismissRequest = { sortPresetsExpanded = false },
+                                    ) {
+                                        PageSelectionQueryHelper.DEFAULT_PAGE_SORT_PRESETS.forEach { (label, clause) ->
+                                            DropdownMenuItem(
+                                                text = { Text(label) },
+                                                onClick = {
+                                                    sortQuery = clause
+                                                    sortPresetsExpanded = false
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { showSortBuilder = true },
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Tune,
+                                        contentDescription = "Sort Builder",
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    val hasSourceSelection =
+                        !selectedSetId.isNullOrBlank() || !selectedFilterId.isNullOrBlank() || searchQuery.isNotBlank() || sortQuery.isNotBlank()
+                    if (onPopulatePageItems != null || (selectedSetId != null && onPopulateFromSet != null)) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -460,8 +645,20 @@ fun EditPageAttributesDialog(
                                 onClick = {
                                     val updated = buildUpdatedPage()
                                     onSave(updated)
-                                    onPopulateFromSet(page.id, selectedSetId!!)
+                                    if (onPopulatePageItems != null) {
+                                        onPopulatePageItems(
+                                            page.id,
+                                            selectedSetId,
+                                            selectedFilterId,
+                                            searchQuery.ifBlank { null },
+                                            null,
+                                            sortQuery.ifBlank { null },
+                                        )
+                                    } else if (selectedSetId != null && onPopulateFromSet != null) {
+                                        onPopulateFromSet(page.id, selectedSetId!!)
+                                    }
                                 },
+                                enabled = hasSourceSelection || onPopulateFromSet != null,
                                 shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             ) {
@@ -472,16 +669,57 @@ fun EditPageAttributesDialog(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Populate Stamps from Set",
+                                    text = "Populate Page Items",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                             }
-                            Text(
-                                text = "Flows all items from '$activeSetName' onto this page",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+
+                            if (onSearchPickerItems != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val initialQuery =
+                                            PageSelectionQueryHelper.buildEffectiveQuery(
+                                                countryId = pageSet?.countryId,
+                                                sectionId = pageSet?.sectionId,
+                                                setId = selectedSetId,
+                                                filterId = selectedFilterId,
+                                                searchQuery = searchQuery.ifBlank { null },
+                                                savedDatasets = savedFilters,
+                                            )
+                                        pickerSearchQuery = initialQuery
+                                        pickerSortQuery = sortQuery
+                                        showCatalogPicker = true
+                                        scope.launch {
+                                            pickerItems = onSearchPickerItems(initialQuery, sortQuery.ifBlank { null })
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Pick Items...",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+
+                            if (matchCount != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                ) {
+                                    Text(
+                                        text = "$matchCount matching",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -1110,5 +1348,105 @@ fun EditPageAttributesDialog(
                 }
             }
         }
+    }
+
+    if (showCatalogPicker && onSearchPickerItems != null) {
+        CatalogPickerDialog(
+            title = "Pick Items for Page",
+            savedDatasets = savedFilters,
+            selectedDataset = null,
+            collectibleSets = collectibleSets,
+            countries = countries,
+            catalogSections = catalogSections,
+            items = pickerItems,
+            searchQuery = pickerSearchQuery,
+            sortQuery = pickerSortQuery,
+            onSearchQueryChange = { newQuery ->
+                pickerSearchQuery = newQuery
+                scope.launch {
+                    pickerItems = onSearchPickerItems(newQuery, pickerSortQuery)
+                }
+            },
+            onSortQueryChange = { newSort ->
+                pickerSortQuery = newSort
+                scope.launch {
+                    pickerItems = onSearchPickerItems(pickerSearchQuery, newSort)
+                }
+            },
+            onDatasetSelected = { ds ->
+                val setToken = if (selectedSetId != null) "set_id:\"$selectedSetId\"" else null
+                val baseQuery = ds?.queryString ?: ""
+                val query =
+                    if (setToken != null) {
+                        if (baseQuery.isNotBlank()) "$baseQuery AND $setToken" else setToken
+                    } else {
+                        baseQuery
+                    }
+                pickerSearchQuery = query
+                scope.launch {
+                    pickerItems = onSearchPickerItems(query, pickerSortQuery)
+                }
+            },
+            onAddSelected = { pickedIds ->
+                if (pickedIds.isNotEmpty() && onPopulatePageItems != null) {
+                    val updated = buildUpdatedPage()
+                    onSave(updated)
+                    onPopulatePageItems(
+                        page.id,
+                        selectedSetId,
+                        selectedFilterId,
+                        searchQuery.ifBlank { null },
+                        pickedIds,
+                        sortQuery.ifBlank { null },
+                    )
+                }
+                showCatalogPicker = false
+            },
+            onLoadImageBlob = onLoadImageBlob,
+            onDismiss = { showCatalogPicker = false },
+            fetchSuggestions = fetchSuggestions ?: { _, _ -> emptyList() },
+            fetchMatchCount = fetchMatchCount ?: { 0L },
+        )
+    }
+
+    if (showSearchBuilder) {
+        AdvancedSearchDialog(
+            initialQuery = searchQuery,
+            onDismissRequest = { showSearchBuilder = false },
+            onApplyQuery = { queryStr ->
+                searchQuery = queryStr
+                showSearchBuilder = false
+            },
+            fetchSuggestions = fetchSuggestions,
+            fetchMatchCount = { query ->
+                val effectiveQuery =
+                    PageSelectionQueryHelper.buildEffectiveQuery(
+                        countryId = pageSet?.countryId,
+                        sectionId = pageSet?.sectionId,
+                        setId = selectedSetId,
+                        filterId = selectedFilterId,
+                        searchQuery = query.ifBlank { null },
+                        savedDatasets = savedFilters,
+                    )
+                if (fetchMatchCount != null && effectiveQuery.isNotBlank()) {
+                    fetchMatchCount(effectiveQuery)
+                } else {
+                    0L
+                }
+            },
+            showInventoryFields = false,
+            savedFilters = savedFilters,
+        )
+    }
+
+    if (showSortBuilder) {
+        AdvancedSortDialog(
+            initialSortQuery = sortQuery,
+            onDismissRequest = { showSortBuilder = false },
+            onApplySort = { queryStr ->
+                sortQuery = queryStr
+                showSortBuilder = false
+            },
+        )
     }
 }

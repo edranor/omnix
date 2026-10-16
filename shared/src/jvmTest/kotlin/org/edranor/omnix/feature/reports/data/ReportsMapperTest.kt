@@ -200,6 +200,8 @@ class ReportsMapperTest {
                 section_intro_spacing = 5.0,
                 section_summary_spacing = 5.5,
                 footnote_bottom_offset = 3.0,
+                search_query = "year:1938",
+                sort_query = "face_value ASC",
             )
 
         val domain = pageEntity.toDomainModel()
@@ -271,6 +273,10 @@ class ReportsMapperTest {
         assertEquals(pageEntity.item_font_size, convertedBack.item_font_size)
         assertEquals(pageEntity.page_width, convertedBack.page_width)
         assertEquals(pageEntity.page_height, convertedBack.page_height)
+        assertEquals("year:1938", domain.searchQuery)
+        assertEquals(pageEntity.search_query, convertedBack.search_query)
+        assertEquals("face_value ASC", domain.sortQuery)
+        assertEquals(pageEntity.sort_query, convertedBack.sort_query)
     }
 
     @Test
@@ -310,6 +316,8 @@ class ReportsMapperTest {
                 section_intro_spacing = null,
                 section_summary_spacing = null,
                 footnote_bottom_offset = null,
+                search_query = null,
+                sort_query = null,
             )
 
         val domain = pageEntity.toDomainModel()
@@ -333,6 +341,7 @@ class ReportsMapperTest {
         assertEquals(null, domain.sectionIntroSpacing)
         assertEquals(null, domain.sectionSummarySpacing)
         assertEquals(null, domain.footnoteBottomOffset)
+        assertEquals(null, domain.sortQuery)
     }
 
     @Test

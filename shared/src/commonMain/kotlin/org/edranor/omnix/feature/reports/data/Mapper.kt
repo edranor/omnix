@@ -147,6 +147,8 @@ fun Printable_page.toDomainModel() =
         sectionIntroSpacing = section_intro_spacing,
         sectionSummarySpacing = section_summary_spacing,
         footnoteBottomOffset = footnote_bottom_offset,
+        searchQuery = search_query,
+        sortQuery = sort_query,
     )
 
 /** Maps a domain [PageModel] to a [Printable_page] database entity. */
@@ -185,6 +187,8 @@ fun PageModel.toEntity() =
         section_intro_spacing = sectionIntroSpacing,
         section_summary_spacing = sectionSummarySpacing,
         footnote_bottom_offset = footnoteBottomOffset,
+        search_query = searchQuery,
+        sort_query = sortQuery,
     )
 
 /** Maps a [Page_element] database entity to a domain [PageElementModel]. */

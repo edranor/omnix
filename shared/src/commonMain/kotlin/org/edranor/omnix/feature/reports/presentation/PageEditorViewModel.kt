@@ -63,6 +63,7 @@ import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementOperationsUseCase
 import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSelectionQueryHelper
 import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageTemplateOperationsUseCase
@@ -327,6 +328,16 @@ class PageEditorViewModel(
         /** Populates elements on the page from the specified collectible set with auto-layout. */
         data class PopulateFromSet(val pageId: String, val setId: String) : Action
 
+        /** Populates elements on the page from set, filter, search query, or explicit item IDs. */
+        data class PopulatePageItems(
+            val pageId: String,
+            val setId: String? = null,
+            val filterId: String? = null,
+            val searchQuery: String? = null,
+            val explicitItemIds: List<String>? = null,
+            val sortQuery: String? = null,
+        ) : Action
+
         /** Updates page set settings. */
         data class UpdatePageSet(val pageSet: PageSetModel) : Action
 
@@ -575,7 +586,8 @@ class PageEditorViewModel(
             is Action.SaveInternalTemplate -> handleSaveInternalTemplate()
             is Action.DismissInternalTemplateEditor -> _state.update { it.copy(showTemplateEditorDialog = false) }
             is Action.UpdatePage -> handleUpdatePage(action.page)
-            is Action.PopulateFromSet -> handlePopulateFromSet(action.pageId, action.setId)
+            is Action.PopulateFromSet -> handlePopulatePageItems(Action.PopulatePageItems(action.pageId, setId = action.setId))
+            is Action.PopulatePageItems -> handlePopulatePageItems(action)
             is Action.UpdatePageSet -> handleUpdatePageSet(action.pageSet)
             is Action.ReloadTemplate -> handleReloadTemplate()
             is Action.SetElementsDrawerExpanded -> {
@@ -621,28 +633,105 @@ class PageEditorViewModel(
         }
     }
 
-    private fun handlePopulateFromSet(
-        pageId: String,
-        setId: String,
-    ) {
+    @Suppress("LongMethod")
+    private fun handlePopulatePageItems(action: Action.PopulatePageItems) {
         viewModelScope.launch {
             try {
+                val pageId = action.pageId
                 val ps = _state.value.pageSet
-                val items = collectibleSetRepository?.getSetItems(setId)?.firstOrNull() ?: emptyList()
-                if (items.isEmpty()) {
-                    _state.update { reduce(it, Action.SetMessage("Source set contains no items.")) }
-                    return@launch
-                }
-                val rawElements =
-                    items.mapIndexed { idx, item ->
-                        PageElementModel(
-                            id = "el_" + org.edranor.omnix.core.utils.generateUuidString(),
-                            pageId = pageId,
-                            sequence = idx + 1L,
-                            elementType = PageElementType.ITEM,
-                            referenceItemId = item.referenceItemId,
+                val rawElements = mutableListOf<PageElementModel>()
+
+                if (!action.explicitItemIds.isNullOrEmpty()) {
+                    val repo = referenceItemsRepository
+                    val items = repo.getReferenceItemsByIds(action.explicitItemIds).firstOrNull() ?: emptyList()
+                    val itemsById = items.associateBy { it.id }
+                    action.explicitItemIds.mapNotNull { itemsById[it] }.forEachIndexed { idx, refItem ->
+                        rawElements.add(
+                            PageElementModel(
+                                id = "el_" + org.edranor.omnix.core.utils.generateUuidString(),
+                                pageId = pageId,
+                                sequence = idx + 1L,
+                                elementType = PageElementType.ITEM,
+                                referenceItemId = refItem.id,
+                                referenceTitle = refItem.title,
+                                referenceFaceValue = refItem.faceValue,
+                                referenceYear = refItem.issueYear,
+                                referenceDate = refItem.issueDate,
+                                referenceImagePath = refItem.primaryImage,
+                            ),
                         )
                     }
+                } else {
+                    val effectiveQuery =
+                        PageSelectionQueryHelper.buildEffectiveQuery(
+                            countryId = ps?.countryId,
+                            sectionId = ps?.sectionId,
+                            setId = action.setId,
+                            filterId = action.filterId,
+                            searchQuery = action.searchQuery,
+                            savedDatasets = _state.value.savedDatasets,
+                        )
+
+                    val effectiveSort =
+                        action.sortQuery
+                            ?: _state.value.pages.find { it.id == pageId }?.sortQuery
+                            ?: _state.value.savedDatasets.find { it.id == action.filterId }?.sortQuery
+
+                    val items =
+                        if (effectiveQuery.isNotBlank()) {
+                            catalogPickerOperationsUseCase.searchItems(
+                                query = effectiveQuery,
+                                limit = 500,
+                                sortQuery = effectiveSort,
+                            )
+                        } else {
+                            emptyList()
+                        }
+
+                    val isSetOnlyScope = !action.setId.isNullOrBlank() && action.filterId.isNullOrBlank() && action.searchQuery.isNullOrBlank()
+                    if (items.isNotEmpty()) {
+                        items.forEachIndexed { idx, refItem ->
+                            rawElements.add(
+                                PageElementModel(
+                                    id = "el_" + org.edranor.omnix.core.utils.generateUuidString(),
+                                    pageId = pageId,
+                                    sequence = idx + 1L,
+                                    elementType = PageElementType.ITEM,
+                                    referenceItemId = refItem.id,
+                                    referenceTitle = refItem.title,
+                                    referenceFaceValue = refItem.faceValue,
+                                    referenceYear = refItem.issueYear,
+                                    referenceDate = refItem.issueDate,
+                                    referenceImagePath = refItem.primaryImage,
+                                ),
+                            )
+                        }
+                    } else if (isSetOnlyScope && collectibleSetRepository != null) {
+                        val setItems = collectibleSetRepository.getSetItems(action.setId).firstOrNull() ?: emptyList()
+                        setItems.forEachIndexed { idx, item ->
+                            rawElements.add(
+                                PageElementModel(
+                                    id = "el_" + org.edranor.omnix.core.utils.generateUuidString(),
+                                    pageId = pageId,
+                                    sequence = idx + 1L,
+                                    elementType = PageElementType.ITEM,
+                                    referenceItemId = item.referenceItemId,
+                                    referenceTitle = item.title,
+                                    referenceFaceValue = item.faceValue,
+                                    referenceYear = item.issueYear,
+                                    referenceDate = item.issueDate,
+                                    referenceImagePath = item.primaryImage,
+                                ),
+                            )
+                        }
+                    }
+                }
+
+                if (rawElements.isEmpty()) {
+                    _state.update { reduce(it, Action.SetMessage("No items match the selection.")) }
+                    return@launch
+                }
+
                 val laidOut =
                     if (ps != null) {
                         autoLayoutEngine.applyAutoLayout(ps, rawElements)
@@ -656,10 +745,10 @@ class PageEditorViewModel(
                     val curPage = _state.value.pages.find { it.id == pageId }
                     recomputeRenderedMarkup(ps, curPage, laidOut, _state.value.templateContent)
                 }
-                _state.update { reduce(it, Action.SetMessage("Populated ${items.size} stamps from set")) }
+                _state.update { reduce(it, Action.SetMessage("Populated ${laidOut.size} items onto page")) }
             } catch (e: Exception) {
-                OmnixLogger.e("PageEditorViewModel", "Error populating from set: ${e.message}", e)
-                _state.update { reduce(it, Action.SetMessage("Error populating from set: ${e.message}")) }
+                OmnixLogger.e("PageEditorViewModel", "Error populating page items: ${e.message}", e)
+                _state.update { reduce(it, Action.SetMessage("Error populating page items: ${e.message}")) }
             }
         }
     }
@@ -819,6 +908,14 @@ class PageEditorViewModel(
      * Retrieves the count of items matching the given query string for the active catalog picker category.
      */
     suspend fun getPickerMatchCount(query: String): Long = catalogPickerOperationsUseCase.getMatchCount(query)
+
+    /**
+     * Searches reference items for picker dialogs.
+     */
+    suspend fun searchPickerItems(
+        query: String,
+        sortQuery: String? = null,
+    ): List<ReferenceItemModel> = catalogPickerOperationsUseCase.searchItems(query = query, sortQuery = sortQuery?.ifBlank { null })
 
     private fun handleAddItems(action: Action.AddItems) {
         val pageId = currentPageId ?: return

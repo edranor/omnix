@@ -36,6 +36,7 @@ internal fun DesktopFormField(
     readOnly: Boolean = false,
     singleLine: Boolean = true,
     focusRequester: FocusRequester? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     org.edranor.omnix.ui.components.DesktopFormField(
         label = label,
@@ -47,6 +48,7 @@ internal fun DesktopFormField(
         readOnly = readOnly,
         singleLine = singleLine,
         focusRequester = focusRequester,
+        trailingIcon = trailingIcon,
     )
 }
 

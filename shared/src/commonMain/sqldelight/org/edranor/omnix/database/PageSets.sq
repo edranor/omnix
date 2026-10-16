@@ -56,8 +56,9 @@ INSERT INTO printable_page (
     row_spacing, col_spacing, font_family, font_size, item_font_family, item_font_size, page_width, page_height, title,
     title_font_family, title_font_size, header, subtitle, section_title,
     section_intro, section_summary, footnote, page_footer,
-    title_top_offset, title_spacing, subtitle_spacing, section_title_spacing, section_intro_spacing, section_summary_spacing, footnote_bottom_offset
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    title_top_offset, title_spacing, subtitle_spacing, section_title_spacing, section_intro_spacing, section_summary_spacing, footnote_bottom_offset,
+    search_query, sort_query
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePrintablePage:
 UPDATE printable_page SET
@@ -65,7 +66,8 @@ UPDATE printable_page SET
     row_spacing = ?, col_spacing = ?, font_family = ?, font_size = ?, item_font_family = ?, item_font_size = ?, page_width = ?, page_height = ?, title = ?,
     title_font_family = ?, title_font_size = ?, header = ?, subtitle = ?, section_title = ?,
     section_intro = ?, section_summary = ?, footnote = ?, page_footer = ?,
-    title_top_offset = ?, title_spacing = ?, subtitle_spacing = ?, section_title_spacing = ?, section_intro_spacing = ?, section_summary_spacing = ?, footnote_bottom_offset = ?
+    title_top_offset = ?, title_spacing = ?, subtitle_spacing = ?, section_title_spacing = ?, section_intro_spacing = ?, section_summary_spacing = ?, footnote_bottom_offset = ?,
+    search_query = ?, sort_query = ?
 WHERE id = ?;
 
 deletePrintablePage:

@@ -248,4 +248,10 @@ interface SettingsRepository {
 
     /** Updates the visibility state of the catalog active selection bar. */
     fun updateCatalogSelectionBarVisible(visible: Boolean)
+
+    /** Observable state of the navigation shortcuts mode (e.g. BOTH, STANDARD, FUNCTION_KEYS, DISABLED). */
+    val navigationShortcutsMode: StateFlow<org.edranor.omnix.ui.navigation.NavigationShortcutsMode>
+
+    /** Updates the navigation shortcuts mode. */
+    fun updateNavigationShortcutsMode(mode: org.edranor.omnix.ui.navigation.NavigationShortcutsMode)
 }

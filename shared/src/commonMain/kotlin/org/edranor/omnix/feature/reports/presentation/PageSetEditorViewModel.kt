@@ -34,6 +34,7 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.DirectPdfGenerator
@@ -42,6 +43,7 @@ import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageImageResolver
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSelectionQueryHelper
 import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
 import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
 import org.edranor.omnix.feature.reports.domain.PageSetExporter
@@ -63,6 +65,7 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param collectibleSetRepository Optional repository for loading collectible set items.
  * @param autoLayoutEngine Optional layout engine calculating stamp auto-flow and line breaks.
  * @param referenceItemsRepository Optional repository for looking up reference item metadata and details.
+ * @param categoriesRepository Optional repository for looking up active category metadata.
  * @param pagePdfGenerationUseCase Use case coordinating PDF generation and viewing.
  */
 class PageSetEditorViewModel(
@@ -76,6 +79,7 @@ class PageSetEditorViewModel(
     private val collectibleSetRepository: CollectibleSetRepository? = null,
     private val autoLayoutEngine: PageSetAutoLayoutEngine? = null,
     private val referenceItemsRepository: ReferenceItemsRepository? = null,
+    private val categoriesRepository: CategoriesRepository? = null,
     private val pagePdfGenerationUseCase: GeneratePagePdfUseCase =
         GeneratePagePdfUseCase(
             pageSetRepository = pageSetRepository,
@@ -110,6 +114,16 @@ class PageSetEditorViewModel(
 
         /** Populates elements on the page from the specified collectible set. */
         data class PopulatePageFromSet(val pageId: String, val setId: String) : Intent
+
+        /** Populates elements on the page from a set, filter, search query, or explicit item IDs. */
+        data class PopulatePageItems(
+            val pageId: String,
+            val setId: String? = null,
+            val filterId: String? = null,
+            val searchQuery: String? = null,
+            val explicitItemIds: List<String>? = null,
+            val sortQuery: String? = null,
+        ) : Intent
 
         /** Deletes a page by its identifier. */
         data class DeletePage(val pageId: String) : Intent
@@ -197,7 +211,16 @@ class PageSetEditorViewModel(
             is Intent.UpdateAlbum -> updatePageSet(intent.updatedAlbum)
             is Intent.AddPage -> addPage(intent.pageSetId)
             is Intent.UpdatePage -> updatePage(intent.page)
-            is Intent.PopulatePageFromSet -> populatePageFromSet(intent.pageId, intent.setId)
+            is Intent.PopulatePageFromSet -> populatePageItems(intent.pageId, setId = intent.setId)
+            is Intent.PopulatePageItems ->
+                populatePageItems(
+                    pageId = intent.pageId,
+                    setId = intent.setId,
+                    filterId = intent.filterId,
+                    searchQuery = intent.searchQuery,
+                    explicitItemIds = intent.explicitItemIds,
+                    sortQuery = intent.sortQuery,
+                )
             is Intent.DeletePage -> deletePage(intent.pageId)
             is Intent.GeneratePdf -> generatePdf(openInGui = false)
             is Intent.ExportAlbumEasyTxt -> generatePdf(openInGui = true)
@@ -303,28 +326,113 @@ class PageSetEditorViewModel(
         }
     }
 
-    private suspend fun populatePageFromSetInternal(
+    @Suppress("CyclomaticComplexMethod", "LongMethod")
+    private suspend fun populatePageItemsInternal(
         pageId: String,
-        setId: String,
+        setId: String? = null,
+        filterId: String? = null,
+        searchQuery: String? = null,
+        explicitItemIds: List<String>? = null,
+        sortQuery: String? = null,
     ): Int {
         val ps = _pageSet.value
-        val items = collectibleSetRepository?.getSetItems(setId)?.firstOrNull() ?: emptyList()
-        if (items.isEmpty()) return 0
-        val rawElements =
-            items.mapIndexed { idx, item ->
-                PageElementModel(
-                    id = "el_" + generateUuidString(),
-                    pageId = pageId,
-                    sequence = idx + 1L,
-                    elementType = PageElementType.ITEM,
-                    referenceItemId = item.referenceItemId,
-                    referenceTitle = item.title,
-                    referenceFaceValue = item.faceValue,
-                    referenceYear = item.issueYear,
-                    referenceDate = item.issueDate,
-                    referenceImagePath = item.primaryImage,
-                )
+        val rawElements = mutableListOf<PageElementModel>()
+
+        if (!explicitItemIds.isNullOrEmpty()) {
+            val repo = referenceItemsRepository
+            if (repo != null) {
+                val items = repo.getReferenceItemsByIds(explicitItemIds).firstOrNull() ?: emptyList()
+                val itemsById = items.associateBy { it.id }
+                explicitItemIds.mapNotNull { itemsById[it] }.forEachIndexed { idx, refItem ->
+                    rawElements.add(
+                        PageElementModel(
+                            id = "el_" + generateUuidString(),
+                            pageId = pageId,
+                            sequence = idx + 1L,
+                            elementType = PageElementType.ITEM,
+                            referenceItemId = refItem.id,
+                            referenceTitle = refItem.title,
+                            referenceFaceValue = refItem.faceValue,
+                            referenceYear = refItem.issueYear,
+                            referenceDate = refItem.issueDate,
+                            referenceImagePath = refItem.primaryImage,
+                        ),
+                    )
+                }
             }
+        } else {
+            val effectiveQuery =
+                PageSelectionQueryHelper.buildEffectiveQuery(
+                    countryId = ps?.countryId,
+                    sectionId = ps?.sectionId,
+                    setId = setId,
+                    filterId = filterId,
+                    searchQuery = searchQuery,
+                    savedDatasets = _datasets.value,
+                )
+
+            val effectiveSort =
+                sortQuery
+                    ?: _pages.value.find { it.id == pageId }?.sortQuery
+                    ?: _datasets.value.find { it.id == filterId }?.sortQuery
+
+            val items =
+                if (effectiveQuery.isNotBlank() && referenceItemsRepository != null) {
+                    val catId = categoriesRepository?.getAllCategories()?.firstOrNull()?.firstOrNull()?.id
+                    referenceItemsRepository.searchReferenceItemsPaged(
+                        query = effectiveQuery,
+                        limit = 500L,
+                        offset = 0L,
+                        categoryId = catId,
+                        sortQuery = effectiveSort,
+                    ).firstOrNull() ?: emptyList()
+                } else {
+                    emptyList()
+                }
+
+            if (items.isNotEmpty()) {
+                items.forEachIndexed { idx, refItem ->
+                    rawElements.add(
+                        PageElementModel(
+                            id = "el_" + generateUuidString(),
+                            pageId = pageId,
+                            sequence = idx + 1L,
+                            elementType = PageElementType.ITEM,
+                            referenceItemId = refItem.id,
+                            referenceTitle = refItem.title,
+                            referenceFaceValue = refItem.faceValue,
+                            referenceYear = refItem.issueYear,
+                            referenceDate = refItem.issueDate,
+                            referenceImagePath = refItem.primaryImage,
+                        ),
+                    )
+                }
+            } else {
+                val isSetOnlyScope = !setId.isNullOrBlank() && filterId.isNullOrBlank() && searchQuery.isNullOrBlank()
+                if (isSetOnlyScope && collectibleSetRepository != null) {
+                    val setItems = collectibleSetRepository.getSetItems(setId).firstOrNull() ?: emptyList()
+                    setItems.forEachIndexed { idx, item ->
+                        rawElements.add(
+                            PageElementModel(
+                                id = "el_" + generateUuidString(),
+                                pageId = pageId,
+                                sequence = idx + 1L,
+                                elementType = PageElementType.ITEM,
+                                referenceItemId = item.referenceItemId,
+                                referenceTitle = item.title,
+                                referenceFaceValue = item.faceValue,
+                                referenceYear = item.issueYear,
+                                referenceDate = item.issueDate,
+                                referenceImagePath = item.primaryImage,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (rawElements.isEmpty()) return 0
+
         val laidOut =
             if (autoLayoutEngine != null && ps != null) {
                 autoLayoutEngine.applyAutoLayout(ps, rawElements)
@@ -332,19 +440,23 @@ class PageSetEditorViewModel(
                 rawElements
             }
         pageSetRepository.savePageElements(pageId, laidOut)
-        return items.size
+        return laidOut.size
     }
 
-    private fun populatePageFromSet(
+    private fun populatePageItems(
         pageId: String,
-        setId: String,
+        setId: String? = null,
+        filterId: String? = null,
+        searchQuery: String? = null,
+        explicitItemIds: List<String>? = null,
+        sortQuery: String? = null,
     ) {
         viewModelScope.launch {
-            val count = populatePageFromSetInternal(pageId, setId)
+            val count = populatePageItemsInternal(pageId, setId, filterId, searchQuery, explicitItemIds, sortQuery)
             if (count > 0) {
-                reduce(Action.SetMessage("Populated $count stamps from set"))
+                reduce(Action.SetMessage("Populated $count items onto page"))
             } else {
-                reduce(Action.SetMessage("Source set contains no items."))
+                reduce(Action.SetMessage("No items match the selection."))
             }
         }
     }
@@ -352,13 +464,13 @@ class PageSetEditorViewModel(
     private fun updatePage(page: PageModel) {
         viewModelScope.launch {
             pageSetRepository.updatePage(page)
-            val setId = page.setId
-            if (!setId.isNullOrBlank()) {
+            val hasSelection = !page.setId.isNullOrBlank() || !page.filterId.isNullOrBlank() || !page.searchQuery.isNullOrBlank()
+            if (hasSelection) {
                 val existing = pageSetRepository.getElementsForPage(page.id)
                 if (existing.isEmpty()) {
-                    val count = populatePageFromSetInternal(page.id, setId)
+                    val count = populatePageItemsInternal(page.id, page.setId, page.filterId, page.searchQuery, null, page.sortQuery)
                     if (count > 0) {
-                        reduce(Action.SetMessage("Page attributes updated and populated $count stamps from set"))
+                        reduce(Action.SetMessage("Page attributes updated and populated $count items from selection"))
                     }
                 }
             }
@@ -366,6 +478,45 @@ class PageSetEditorViewModel(
                 reduce(Action.PagesUpdated(pageSetRepository.getPagesForPageSet(pageSetId)))
             }
         }
+    }
+
+    /**
+     * Searches reference items for picker dialogs.
+     */
+    suspend fun searchPickerItems(
+        query: String,
+        sortQuery: String? = null,
+    ): List<ReferenceItemModel> {
+        val repo = referenceItemsRepository ?: return emptyList()
+        val catId = categoriesRepository?.getAllCategories()?.firstOrNull()?.firstOrNull()?.id
+        return repo.searchReferenceItemsPaged(
+            query = query,
+            limit = 200L,
+            offset = 0L,
+            categoryId = catId,
+            sortQuery = sortQuery?.ifBlank { null },
+        ).firstOrNull() ?: emptyList()
+    }
+
+    /**
+     * Calculates match count for a given query in picker dialogs.
+     */
+    suspend fun getPickerMatchCount(query: String): Long {
+        val repo = referenceItemsRepository ?: return 0L
+        val catId = categoriesRepository?.getAllCategories()?.firstOrNull()?.firstOrNull()?.id
+        return repo.searchReferenceItemsCount(query, catId).firstOrNull() ?: 0L
+    }
+
+    /**
+     * Retrieves suggestions for field autocomplete in picker dialogs.
+     */
+    suspend fun getPickerFieldSuggestions(
+        field: String,
+        query: String,
+    ): List<String> {
+        val repo = referenceItemsRepository ?: return emptyList()
+        val catId = categoriesRepository?.getAllCategories()?.firstOrNull()?.firstOrNull()?.id
+        return repo.getFieldSuggestions(field, query, catId)
     }
 
     private fun deletePage(pageId: String) {
@@ -388,8 +539,9 @@ class PageSetEditorViewModel(
             val currentPages = _pages.value
 
             for (p in currentPages) {
-                if (!p.setId.isNullOrBlank() && pageSetRepository.getElementsForPage(p.id).isEmpty()) {
-                    populatePageFromSetInternal(p.id, p.setId)
+                val hasSelection = !p.setId.isNullOrBlank() || !p.filterId.isNullOrBlank() || !p.searchQuery.isNullOrBlank()
+                if (hasSelection && pageSetRepository.getElementsForPage(p.id).isEmpty()) {
+                    populatePageItemsInternal(p.id, p.setId, p.filterId, p.searchQuery, null)
                 }
             }
 
@@ -500,8 +652,9 @@ class PageSetEditorViewModel(
         val currentPageSet = _pageSet.value ?: return
         viewModelScope.launch {
             val page = pageSetRepository.getPagesForPageSet(currentPageSet.id).find { it.id == pageId }
-            if (page != null && !page.setId.isNullOrBlank() && pageSetRepository.getElementsForPage(page.id).isEmpty()) {
-                populatePageFromSetInternal(page.id, page.setId)
+            val hasSelection = page != null && (!page.setId.isNullOrBlank() || !page.filterId.isNullOrBlank() || !page.searchQuery.isNullOrBlank())
+            if (hasSelection && pageSetRepository.getElementsForPage(page.id).isEmpty()) {
+                populatePageItemsInternal(page.id, page.setId, page.filterId, page.searchQuery, null)
             }
             val result = pagePdfGenerationUseCase.generatePagePdf(currentPageSet, pageId, openInGui)
             reduce(Action.SetMessage(result.message))

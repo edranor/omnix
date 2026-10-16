@@ -126,6 +126,8 @@ data class PageExportData(
     val sectionIntroSpacing: Double? = null,
     val sectionSummarySpacing: Double? = null,
     val footnoteBottomOffset: Double? = null,
+    val searchQuery: String? = null,
+    val sortQuery: String? = null,
 )
 
 /**

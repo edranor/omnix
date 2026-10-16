@@ -159,7 +159,7 @@ class PageSetEditorViewModelTest {
             val elements = pageSetRepository.getElementsForPage("page_1")
             assertEquals(2, elements.filter { it.elementType == PageElementType.ITEM }.size)
             assertEquals(listOf("item_1", "item_2"), elements.filter { it.elementType == PageElementType.ITEM }.map { it.referenceItemId })
-            assertTrue(viewModel.message.value?.contains("populated 2 stamps") == true)
+            assertTrue(viewModel.message.value?.contains("populated 2 items from selection") == true)
         }
 
     @Test
@@ -198,11 +198,98 @@ class PageSetEditorViewModelTest {
             val populatedItem = elements.first { it.elementType == PageElementType.ITEM }
             assertEquals("item_exp", populatedItem.referenceItemId)
             assertEquals("Explicit Item", populatedItem.referenceTitle)
-            assertEquals(1950, populatedItem.referenceYear)
-            assertEquals("Populated 1 stamps from set", viewModel.message.value)
+            assertEquals(1950L, populatedItem.referenceYear)
+            assertEquals("Populated 1 items onto page", viewModel.message.value)
 
             val detailsMap = viewModel.getItemDetails(elements)
             assertEquals(1, detailsMap.size)
             assertEquals("Explicit Item", detailsMap["item_exp"]?.title)
+        }
+
+    @Test
+    fun testPopulatePageItemsWithRefinedSearchQuery() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            referenceItemsRepository.insertReferenceItem(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "item_kgvi_1",
+                    title = "KGVI 1d Scarlet",
+                    issueYear = 1937,
+                ),
+            )
+            referenceItemsRepository.insertReferenceItem(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "item_kgvi_2",
+                    title = "KGVI 2d Orange",
+                    issueYear = 1938,
+                ),
+            )
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_kgvi",
+                category_id = "cat1",
+                country_id = null,
+                name = "KGVI Definitives",
+                code = null,
+                set_type = "SERIES",
+                description = null,
+                start_year = 1937L,
+                end_year = 1952L,
+                expected_items_count = 2L,
+                is_auto_discovered = 0L,
+                is_imported = 0L,
+                parent_set_id = null,
+            )
+            database.collectiblesQueries.insertCollectibleSetItem("set_kgvi", "item_kgvi_1", 1L)
+            database.collectiblesQueries.insertCollectibleSetItem("set_kgvi", "item_kgvi_2", 2L)
+
+            viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet("ps_test"))
+            // Refine with searchQuery = "Scarlet" so only 1 item matches, not all in set
+            viewModel.processIntent(
+                PageSetEditorViewModel.Intent.PopulatePageItems(
+                    pageId = "page_1",
+                    setId = "set_kgvi",
+                    searchQuery = "Scarlet",
+                ),
+            )
+
+            val elements = pageSetRepository.getElementsForPage("page_1")
+            assertEquals(1, elements.filter { it.elementType == PageElementType.ITEM }.size)
+            val populatedItem = elements.first { it.elementType == PageElementType.ITEM }
+            assertEquals("item_kgvi_1", populatedItem.referenceItemId)
+            assertEquals("KGVI 1d Scarlet", populatedItem.referenceTitle)
+            assertEquals("Populated 1 items onto page", viewModel.message.value)
+        }
+
+    @Test
+    fun testPopulatePageItemsWithExplicitItemIds() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            referenceItemsRepository.insertReferenceItem(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "picked_1",
+                    title = "Picked Stamp 1",
+                    issueYear = 1935,
+                ),
+            )
+            referenceItemsRepository.insertReferenceItem(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "picked_2",
+                    title = "Picked Stamp 2",
+                    issueYear = 1935,
+                ),
+            )
+
+            viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet("ps_test"))
+            viewModel.processIntent(
+                PageSetEditorViewModel.Intent.PopulatePageItems(
+                    pageId = "page_1",
+                    explicitItemIds = listOf("picked_2"),
+                ),
+            )
+
+            val elements = pageSetRepository.getElementsForPage("page_1")
+            assertEquals(1, elements.filter { it.elementType == PageElementType.ITEM }.size)
+            assertEquals("picked_2", elements.first { it.elementType == PageElementType.ITEM }.referenceItemId)
+            assertEquals("Populated 1 items onto page", viewModel.message.value)
         }
 }

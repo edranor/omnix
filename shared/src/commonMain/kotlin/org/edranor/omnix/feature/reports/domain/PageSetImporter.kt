@@ -258,6 +258,8 @@ class PageSetImporter(
                     sectionIntroSpacing = pageData.sectionIntroSpacing,
                     sectionSummarySpacing = pageData.sectionSummarySpacing,
                     footnoteBottomOffset = pageData.footnoteBottomOffset,
+                    searchQuery = pageData.searchQuery,
+                    sortQuery = pageData.sortQuery,
                 )
             pageSetRepository.insertPage(pageModel)
 
