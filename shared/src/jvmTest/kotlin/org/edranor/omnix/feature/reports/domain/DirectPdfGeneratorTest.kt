@@ -307,7 +307,7 @@ class DirectPdfGeneratorTest {
         }
 
     @Test
-    fun `generates valid PDF using built-in Caladea Carlito Pagella and Bonum fonts`() =
+    fun `generates valid PDF using built-in Caladea Carlito Pagella Bonum and Garamond fonts`() =
         runTest {
             val tempDir = Files.createTempDirectory("omnix_builtin_fonts_test")
             val pdfFile = tempDir.resolve("fonts_output.pdf").toFile()
@@ -362,6 +362,12 @@ class DirectPdfGeneratorTest {
                                             font = AstFontSpec("Bonum", 11.0, FontStyleSpec.BOLD_ITALIC),
                                             align = TextBlockAlign.CENTER,
                                         ),
+                                        AstPageNode.TextBlock(
+                                            text = "Garamond elegant serif text sample",
+                                            isParagraph = false,
+                                            font = AstFontSpec("Garamond", 11.0, FontStyleSpec.NORMAL),
+                                            align = TextBlockAlign.CENTER,
+                                        ),
                                     ),
                             ),
                         ),
@@ -379,6 +385,7 @@ class DirectPdfGeneratorTest {
                 assertTrue(text.contains("Carlito sans-serif text sample"), "PDF must contain Carlito text")
                 assertTrue(text.contains("Pagella Palatino-compatible text sample"), "PDF must contain Pagella text")
                 assertTrue(text.contains("Bonum Bookman-compatible text sample"), "PDF must contain Bonum text")
+                assertTrue(text.contains("Garamond elegant serif text sample"), "PDF must contain Garamond text")
             }
 
             tempDir.toFile().deleteRecursively()

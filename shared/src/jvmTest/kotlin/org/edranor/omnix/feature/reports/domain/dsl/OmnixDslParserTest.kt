@@ -35,6 +35,17 @@ class OmnixDslParserTest {
     private val builder = OmnixAstBuilder()
 
     @Test
+    fun `normalizeMountColor correctly recognizes black white and transparent`() {
+        assertEquals("black", OmnixAstBuilder.normalizeMountColor("Black"))
+        assertEquals("white", OmnixAstBuilder.normalizeMountColor("White"))
+        assertEquals("white", OmnixAstBuilder.normalizeMountColor("white"))
+        assertEquals("transparent", OmnixAstBuilder.normalizeMountColor("Clear"))
+        assertEquals("transparent", OmnixAstBuilder.normalizeMountColor("transparent"))
+        assertEquals("transparent", OmnixAstBuilder.normalizeMountColor("none"))
+        assertEquals("black", OmnixAstBuilder.normalizeMountColor(null))
+    }
+
+    @Test
     fun `parses album defaults and per-page overrides`() {
         val script =
             """

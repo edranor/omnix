@@ -235,4 +235,19 @@ class BundledPluginsManagerTest {
             val result = brokenManager.getAvailablePlugins()
             assertTrue(result.isEmpty(), "Should return empty list on resource error")
         }
+
+    @Test
+    fun testBundledPluginsManager_whenPluginsNotSupported_returnsEmptyAndExtractsZero() =
+        runTest {
+            val unsupportedManager =
+                BundledPluginsManager(
+                    fileSystemManager = testFileSystemManager,
+                    supportsPlugins = false,
+                )
+            val available = unsupportedManager.getAvailablePlugins()
+            assertTrue(available.isEmpty(), "Should return empty list when platform does not support plugins")
+
+            val extractedCount = unsupportedManager.extractPlugins(overwrite = true)
+            assertEquals(0, extractedCount, "Should extract 0 files when platform does not support plugins")
+        }
 }

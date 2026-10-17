@@ -616,6 +616,7 @@ class OmnixAstBuilder {
         fun normalizeMountColor(raw: String?): String =
             when (raw?.trim()?.lowercase()) {
                 "transparent", "clear", "none" -> "transparent"
+                "white" -> "white"
                 else -> "black"
             }
 

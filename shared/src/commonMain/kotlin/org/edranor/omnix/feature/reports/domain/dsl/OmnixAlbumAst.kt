@@ -160,6 +160,7 @@ data class DslFontValue(
                             "carlito", "calibri" -> normalizedFamily = "Carlito"
                             "pagella", "palatino", "palatino linotype", "tex gyre pagella", "texgyre pagella" -> normalizedFamily = "Pagella"
                             "bonum", "bookman", "bookman old style", "tex gyre bonum", "texgyre bonum" -> normalizedFamily = "Bonum"
+                            "garamond", "eb garamond", "ebgaramond", "urw garamond", "urw garamond no. 8", "urw garamond 8", "utf garamond-8" -> normalizedFamily = "Garamond"
                         }
                     }
                 }

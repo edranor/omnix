@@ -837,7 +837,7 @@ object OmnixPageLayoutCalculator {
             lowerFamily.startsWith("times") || lowerFamily in setOf("tn", "tb", "ti", "tbi") ||
                 lowerFamily.contains("serif") || lowerFamily.contains("caladea") || lowerFamily.contains("cambria") ||
                 lowerFamily.contains("pagella") || lowerFamily.contains("palatino") || lowerFamily.contains("bonum") ||
-                lowerFamily.contains("bookman")
+                lowerFamily.contains("bookman") || lowerFamily.contains("garamond")
         val isBold = font.style == FontStyleSpec.BOLD || font.style == FontStyleSpec.BOLD_ITALIC
 
         var totalEm = 0.0

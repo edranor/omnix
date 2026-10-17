@@ -86,6 +86,10 @@ object AlbumEasyBuiltInFonts {
             AlbumEasyFontOption("Bonum Bold", "Bonum Bold"),
             AlbumEasyFontOption("Bonum Italic", "Bonum Italic"),
             AlbumEasyFontOption("Bonum Bold Italic", "Bonum Bold Italic"),
+            AlbumEasyFontOption("Garamond Regular", "Garamond Regular"),
+            AlbumEasyFontOption("Garamond Bold", "Garamond Bold"),
+            AlbumEasyFontOption("Garamond Italic", "Garamond Italic"),
+            AlbumEasyFontOption("Garamond Bold Italic", "Garamond Bold Italic"),
         )
 
     val RESERVED_CODES =
@@ -97,6 +101,8 @@ object AlbumEasyBuiltInFonts {
             "CARLITO",
             "PAGELLA",
             "BONUM",
+            "GARAMOND",
+            "EB GARAMOND",
             "PALATINO",
             "BOOKMAN",
             "CAMBRIA",
@@ -129,6 +135,18 @@ object AlbumEasyBuiltInFonts {
             "BONUM BOLD",
             "BONUM ITALIC",
             "BONUM BOLD ITALIC",
+            "GARAMOND REGULAR",
+            "GARAMOND BOLD",
+            "GARAMOND ITALIC",
+            "GARAMOND BOLD ITALIC",
+            "EB GARAMOND REGULAR",
+            "EB GARAMOND BOLD",
+            "EB GARAMOND ITALIC",
+            "EB GARAMOND BOLD ITALIC",
+            "URW GARAMOND",
+            "URW GARAMOND NO. 8",
+            "URW GARAMOND 8",
+            "UTF GARAMOND-8",
             "HN",
             "HB",
             "HI",
@@ -189,6 +207,10 @@ object AlbumEasyBuiltInFonts {
                 "BOOKMAN BOLD", "TEX GYRE BONUM BOLD", "TEXGYRE BONUM BOLD" -> "Bonum Bold"
                 "BOOKMAN ITALIC", "TEX GYRE BONUM ITALIC", "TEXGYRE BONUM ITALIC" -> "Bonum Italic"
                 "BOOKMAN BOLD ITALIC", "TEX GYRE BONUM BOLD ITALIC", "TEXGYRE BONUM BOLD ITALIC" -> "Bonum Bold Italic"
+                "GARAMOND", "EB GARAMOND", "EBGARAMOND", "URW GARAMOND", "URW GARAMOND NO. 8", "URW GARAMOND 8", "UTF GARAMOND-8" -> "Garamond Regular"
+                "GARAMOND BOLD", "EB GARAMOND BOLD", "URW GARAMOND BOLD" -> "Garamond Bold"
+                "GARAMOND ITALIC", "EB GARAMOND ITALIC", "URW GARAMOND ITALIC" -> "Garamond Italic"
+                "GARAMOND BOLD ITALIC", "EB GARAMOND BOLD ITALIC", "URW GARAMOND BOLD ITALIC" -> "Garamond Bold Italic"
                 else -> null
             }
         if (aliasTarget != null) {

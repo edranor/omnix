@@ -203,4 +203,9 @@ expect class ExternalToolsLauncher() {
         stdin: String,
         workingDir: String? = null,
     ): String?
+
+    /**
+     * Checks whether the host platform supports launching and executing local external plugins.
+     */
+    fun canExecutePlugins(): Boolean
 }

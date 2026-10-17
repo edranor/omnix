@@ -41,7 +41,7 @@ fun MountColorDropdown(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val options = listOf("Black", "Clear")
+    val options = listOf("Black", "White", "Clear")
 
     DesktopDropdownField(
         label = "Mount Color",

@@ -335,12 +335,32 @@ class AlbumEasyAstEmitterTest {
                 font = AstFontSpec("Bonum", 10.0, FontStyleSpec.BOLD_ITALIC),
                 align = TextBlockAlign.CENTER,
             )
+        val garamondNode =
+            AstPageNode.TextBlock(
+                text = "Garamond Subheading",
+                isParagraph = false,
+                font = AstFontSpec("Garamond", 12.0, FontStyleSpec.NORMAL),
+                align = TextBlockAlign.CENTER,
+            )
 
         val ast =
             OmnixAlbumAst(
                 title = "Font Style Test",
                 defaultPageConfig = config,
-                pages = listOf(AstPage(pageIndex = 1, config = config, nodes = listOf(titleNode, italicNode, bonumBoldItalicNode))),
+                pages =
+                    listOf(
+                        AstPage(
+                            pageIndex = 1,
+                            config = config,
+                            nodes =
+                                listOf(
+                                    titleNode,
+                                    italicNode,
+                                    bonumBoldItalicNode,
+                                    garamondNode,
+                                ),
+                        ),
+                    ),
             )
 
         val txt = emitter.emit(ast)
@@ -352,6 +372,9 @@ class AlbumEasyAstEmitterTest {
 
         assertTrue(txt.contains("ALBUM_DEFINE_FONT (Bonum_BI \"TeX Gyre Bonum Bold Italic\")"))
         assertTrue(txt.contains("PAGE_TEXT_CENTRE (Bonum_BI 10.0 \"Bold Italic Note\")"))
+
+        assertTrue(txt.contains("ALBUM_DEFINE_FONT (Garamond \"EB Garamond\")"))
+        assertTrue(txt.contains("PAGE_TEXT_CENTRE (Garamond 12.0 \"Garamond Subheading\")"))
     }
 
     @Test

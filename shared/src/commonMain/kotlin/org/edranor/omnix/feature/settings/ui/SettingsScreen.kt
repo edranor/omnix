@@ -75,6 +75,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.utils.supportsLocalApiServer
+import org.edranor.omnix.core.utils.supportsLocalPlugins
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
 import org.edranor.omnix.feature.catalog.ui.TransformationRulesContent
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
@@ -98,6 +100,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onSelectFile Optional callback to open a native file picker.
  * @param viewModel Injected [SettingsViewModel].
  * @param transformationRulesViewModel Optional [TransformationRulesViewModel] override for testing.
+ * @param supportsApis Whether host platform supports local daemon API server.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,6 +114,7 @@ fun SettingsScreen(
     onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     viewModel: SettingsViewModel = koinViewModel(),
     transformationRulesViewModel: TransformationRulesViewModel? = null,
+    supportsApis: Boolean = supportsLocalApiServer,
 ) {
     val state by viewModel.state.collectAsState()
     val isMigrating = state.isMigrating
@@ -148,84 +152,66 @@ fun SettingsScreen(
     }
 
     val categories =
-        remember(onSelectDirectory) {
-            if (onSelectDirectory != null) {
-                listOf(
+        remember(onSelectDirectory, supportsApis) {
+            buildList {
+                add(
                     SettingsCategory(
                         id = "general",
                         title = "General",
                         subtitle = "Application preferences, display scaling, backup behavior, and custom page fonts",
                         icon = Icons.Outlined.Settings,
-                    ),
-                    SettingsCategory(
-                        id = "locations",
-                        title = "Locations",
-                        subtitle = "File system directories for databases, backups, templates, and plugins",
-                        icon = Icons.Outlined.Folder,
-                    ),
-                    SettingsCategory(
-                        id = "tools",
-                        title = "Tools",
-                        subtitle = "External launchers, context tools, and bundled plugin library",
-                        icon = Icons.Outlined.Build,
-                    ),
-                    SettingsCategory(
-                        id = "triggers",
-                        title = "Report Triggers",
-                        subtitle = "Configure automated report execution on domain lifecycle events",
-                        icon = Icons.Outlined.PlayCircle,
-                    ),
-                    SettingsCategory(
-                        id = "apis",
-                        title = "APIs",
-                        subtitle = "Local API server, Clipper receiver, and external service credentials",
-                        icon = Icons.Outlined.Hub,
-                    ),
-                    SettingsCategory(
-                        id = "importers",
-                        title = "Importers",
-                        subtitle = "Custom JavaScript importer scripts for processing external data files",
-                        icon = Icons.Outlined.FileDownload,
-                    ),
-                    SettingsCategory(
-                        id = "transformation_rules",
-                        title = "Transformation Rules",
-                        subtitle = "Rules for calculating, formatting, or renaming data fields during import",
-                        icon = Icons.Outlined.AutoAwesome,
                     ),
                 )
-            } else {
-                listOf(
-                    SettingsCategory(
-                        id = "general",
-                        title = "General",
-                        subtitle = "Application preferences, display scaling, backup behavior, and custom page fonts",
-                        icon = Icons.Outlined.Settings,
-                    ),
+                if (onSelectDirectory != null) {
+                    add(
+                        SettingsCategory(
+                            id = "locations",
+                            title = "Locations",
+                            subtitle = "File system directories for databases, backups, templates, and plugins",
+                            icon = Icons.Outlined.Folder,
+                        ),
+                    )
+                }
+                add(
                     SettingsCategory(
                         id = "tools",
                         title = "Tools",
-                        subtitle = "External launchers, context tools, and bundled plugin library",
+                        subtitle =
+                            if (supportsLocalPlugins) {
+                                "External launchers, context tools, and bundled plugin library"
+                            } else {
+                                "Web tools, search links, and item context actions"
+                            },
                         icon = Icons.Outlined.Build,
                     ),
+                )
+                add(
                     SettingsCategory(
                         id = "triggers",
                         title = "Report Triggers",
                         subtitle = "Configure automated report execution on domain lifecycle events",
                         icon = Icons.Outlined.PlayCircle,
                     ),
-                    SettingsCategory(
-                        id = "apis",
-                        title = "APIs",
-                        subtitle = "Local API server, Clipper receiver, and external service credentials",
-                        icon = Icons.Outlined.Hub,
-                    ),
+                )
+                if (supportsApis) {
+                    add(
+                        SettingsCategory(
+                            id = "apis",
+                            title = "APIs",
+                            subtitle = "Local API server, Clipper receiver, and external service credentials",
+                            icon = Icons.Outlined.Hub,
+                        ),
+                    )
+                }
+                add(
                     SettingsCategory(
                         id = "importers",
                         title = "Importers",
                         subtitle = "Custom JavaScript importer scripts for processing external data files",
                         icon = Icons.Outlined.FileDownload,
                     ),
+                )
+                add(
                     SettingsCategory(
                         id = "transformation_rules",
                         title = "Transformation Rules",

@@ -27,6 +27,7 @@ import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.LifecycleHookRegistry
 import org.edranor.omnix.core.domain.tools.ToolHook
+import org.edranor.omnix.core.utils.supportsLocalPlugins
 import org.edranor.omnix.feature.reports.data.ReportsRepository
 import org.edranor.omnix.feature.settings.presentation.CustomToolsIntent
 import org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel
@@ -112,7 +113,12 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
         }
 
         Text(
-            text = "Configure external applications or websites that can be launched from item details.",
+            text =
+                if (supportsLocalPlugins) {
+                    "Configure external applications or websites that can be launched from item details."
+                } else {
+                    "Configure web search and URL links that can be launched from item details."
+                },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -237,15 +243,31 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
  * @param tool The custom tool instance being created or edited.
  * @param onDismiss Callback invoked when dismissing or canceling the dialog.
  * @param onSave Callback invoked with the updated tool configuration upon saving.
+ * @param supportsPlugins Whether host platform supports local executable plugins.
  */
 @Composable
 fun CustomToolEditorDialog(
     tool: CustomTool,
     onDismiss: () -> Unit,
     onSave: (CustomTool) -> Unit,
+    supportsPlugins: Boolean = supportsLocalPlugins,
 ) {
+    val isNew = tool.name == "New Tool"
+    val allowedTypes =
+        remember(tool.type, supportsPlugins) {
+            if (supportsPlugins) {
+                CustomToolType.entries
+            } else {
+                listOf(tool.type, CustomToolType.WEB_URL).distinct()
+            }
+        }
+
     var name by remember { mutableStateOf(tool.name) }
-    var type by remember { mutableStateOf(tool.type) }
+    var type by remember {
+        mutableStateOf(
+            if (!supportsPlugins && isNew) CustomToolType.WEB_URL else tool.type,
+        )
+    }
     var hook by remember { mutableStateOf(tool.hook) }
     var path by remember { mutableStateOf(tool.path) }
     var arguments by remember { mutableStateOf(TextFieldValue(tool.arguments)) }
@@ -256,7 +278,6 @@ fun CustomToolEditorDialog(
     var expanded by remember { mutableStateOf(false) }
     var hookExpanded by remember { mutableStateOf(false) }
 
-    val isNew = tool.name == "New Tool"
     val isSaveEnabled = name.isNotBlank() && path.isNotBlank()
 
     Dialog(
@@ -336,7 +357,7 @@ fun CustomToolEditorDialog(
                                 expanded = expanded,
                                 onExpandedChange = { expanded = it },
                             ) {
-                                CustomToolType.entries.forEach { t ->
+                                allowedTypes.forEach { t ->
                                     DropdownMenuItem(
                                         text = { Text(t.name) },
                                         onClick = {

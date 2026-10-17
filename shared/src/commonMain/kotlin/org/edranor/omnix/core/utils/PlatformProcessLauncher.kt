@@ -52,4 +52,9 @@ interface PlatformProcessLauncher {
         stdin: String,
         workingDir: String? = null,
     ): String?
+
+    /**
+     * Indicates whether the host platform can spawn processes and execute local plugins.
+     */
+    val canExecutePlugins: Boolean get() = false
 }

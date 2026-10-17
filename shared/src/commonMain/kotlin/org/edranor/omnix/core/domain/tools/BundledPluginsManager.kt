@@ -26,6 +26,7 @@ import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.Res
 import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.FileSystemManager
+import org.edranor.omnix.core.utils.supportsLocalPlugins
 
 /**
  * Service managing built-in core plugins bundled in Compose resources,
@@ -35,12 +36,14 @@ import org.edranor.omnix.core.utils.FileSystemManager
  * @param json JSON serializer for parsing manifest metadata.
  * @param dispatcher Coroutine dispatcher for background I/O operations.
  * @param manifestResourcePath Resource path to the built-in plugins manifest JSON.
+ * @param supportsPlugins Whether host platform supports local plugin execution.
  */
 class BundledPluginsManager(
     private val fileSystemManager: FileSystemManager,
     private val json: Json = Json { ignoreUnknownKeys = true },
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val manifestResourcePath: String = "files/plugins/manifest.json",
+    private val supportsPlugins: Boolean = supportsLocalPlugins,
 ) {
     @kotlin.concurrent.Volatile
     private var cachedDefinitions: List<BuiltInPluginDefinition>? = null
@@ -53,6 +56,9 @@ class BundledPluginsManager(
      */
     suspend fun getAvailablePlugins(): List<BuiltInPluginDefinition> =
         withContext(dispatcher) {
+            if (!supportsPlugins) {
+                return@withContext emptyList()
+            }
             cachedDefinitions?.let { return@withContext it }
             mutex.withLock {
                 cachedDefinitions?.let { return@withLock it }
@@ -78,6 +84,9 @@ class BundledPluginsManager(
      */
     suspend fun extractPlugins(overwrite: Boolean = false): Int =
         withContext(dispatcher) {
+            if (!supportsPlugins) {
+                return@withContext 0
+            }
             val plugins = getAvailablePlugins()
             val targetDir = fileSystemManager.getDefaultPluginsDir()
             val allFiles = plugins.flatMap { it.files }.distinct()

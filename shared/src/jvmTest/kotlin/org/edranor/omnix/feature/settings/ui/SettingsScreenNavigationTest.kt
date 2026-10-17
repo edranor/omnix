@@ -183,4 +183,36 @@ class SettingsScreenNavigationTest {
         // Sidebar rail starts cleanly with CATEGORIES section header
         composeTestRule.onNodeWithText("CATEGORIES").assertIsDisplayed()
     }
+
+    @Test
+    fun testSettingsScreen_whenSupportsApisFalse_hidesApisCategory() {
+        composeTestRule.setContent {
+            MaterialTheme {
+                SettingsScreen(
+                    onBack = {},
+                    viewModel = settingsViewModel,
+                    supportsApis = false,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onAllNodesWithText("APIs").assertCountEquals(0)
+    }
+
+    @Test
+    fun testSettingsScreen_whenSupportsApisTrue_showsApisCategory() {
+        composeTestRule.setContent {
+            MaterialTheme {
+                SettingsScreen(
+                    onBack = {},
+                    viewModel = settingsViewModel,
+                    supportsApis = true,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("APIs").assertIsDisplayed()
+    }
 }

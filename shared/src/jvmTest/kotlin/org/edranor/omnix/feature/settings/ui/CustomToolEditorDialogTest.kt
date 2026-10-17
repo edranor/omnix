@@ -124,4 +124,23 @@ class CustomToolEditorDialogTest {
         composeTestRule.onNodeWithText("Cancel").performClick()
         assertTrue(dismissed)
     }
+
+    @Test
+    fun testCustomToolEditorDialog_whenPluginsNotSupported_onlyAllowsWebUrl() {
+        val tool = CustomTool.createNew()
+
+        composeTestRule.setContent {
+            CustomToolEditorDialog(
+                tool = tool,
+                onDismiss = {},
+                onSave = {},
+                supportsPlugins = false,
+            )
+        }
+
+        // Under supportsPlugins = false, new tool should default to WEB_URL
+        composeTestRule.onNodeWithText("WEB_URL").assertIsDisplayed()
+        // And path label should be "Base URL" (the label for WEB_URL)
+        composeTestRule.onNodeWithText("Base URL").assertIsDisplayed()
+    }
 }

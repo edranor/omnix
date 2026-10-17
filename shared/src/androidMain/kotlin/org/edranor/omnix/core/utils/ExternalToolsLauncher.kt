@@ -177,7 +177,7 @@ actual class ExternalToolsLauncher {
         return false
     }
 
-    /** Executes an external plugin script communicating via stdin/stdout. */
+    /** Executes an external plugin script communicating via stdin/stdout (not supported on Android). */
     actual fun executePlugin(
         executable: String,
         args: List<String>,
@@ -186,4 +186,7 @@ actual class ExternalToolsLauncher {
     ): String? {
         return null
     }
+
+    /** Checks whether the host platform supports launching and executing local external plugins. */
+    actual fun canExecutePlugins(): Boolean = false
 }

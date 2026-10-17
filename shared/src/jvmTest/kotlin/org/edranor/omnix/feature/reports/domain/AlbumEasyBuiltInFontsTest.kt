@@ -36,9 +36,9 @@ import kotlin.test.assertTrue
 
 class AlbumEasyBuiltInFontsTest {
     @Test
-    fun testBuiltInFonts_containsTwentyEightStyleVariants() {
+    fun testBuiltInFonts_containsThirtyTwoStyleVariants() {
         val fonts = AlbumEasyBuiltInFonts.BUILT_IN_FONTS
-        assertEquals(28, fonts.size)
+        assertEquals(32, fonts.size)
 
         val expectedCodes =
             listOf(
@@ -70,6 +70,10 @@ class AlbumEasyBuiltInFontsTest {
                 "Bonum Bold",
                 "Bonum Italic",
                 "Bonum Bold Italic",
+                "Garamond Regular",
+                "Garamond Bold",
+                "Garamond Italic",
+                "Garamond Bold Italic",
             )
         assertEquals(expectedCodes, fonts.map { it.code })
         assertEquals(expectedCodes, fonts.map { it.displayName })
@@ -95,6 +99,9 @@ class AlbumEasyBuiltInFontsTest {
         assertTrue(AlbumEasyBuiltInFonts.isReservedCodeOrFamily("bookman"))
         assertTrue(AlbumEasyBuiltInFonts.isReservedCodeOrFamily("Cambria"))
         assertTrue(AlbumEasyBuiltInFonts.isReservedCodeOrFamily("calibri"))
+        assertTrue(AlbumEasyBuiltInFonts.isReservedCodeOrFamily("Garamond Regular"))
+        assertTrue(AlbumEasyBuiltInFonts.isReservedCodeOrFamily("EB GARAMOND"))
+        assertTrue(AlbumEasyBuiltInFonts.isReservedCodeOrFamily("utf garamond-8"))
 
         assertFalse(AlbumEasyBuiltInFonts.isReservedCodeOrFamily("Roboto"))
         assertFalse(AlbumEasyBuiltInFonts.isReservedCodeOrFamily("MyCustomFont"))
@@ -110,10 +117,15 @@ class AlbumEasyBuiltInFontsTest {
         assertEquals("Carlito Bold", AlbumEasyBuiltInFonts.findFontOption("Carlito Bold")?.displayName)
         assertEquals("Pagella Italic", AlbumEasyBuiltInFonts.findFontOption("Pagella Italic")?.displayName)
         assertEquals("Bonum Bold Italic", AlbumEasyBuiltInFonts.findFontOption("Bonum Bold Italic")?.displayName)
+        assertEquals("Garamond Regular", AlbumEasyBuiltInFonts.findFontOption("Garamond Regular")?.displayName)
+        assertEquals("Garamond Bold", AlbumEasyBuiltInFonts.findFontOption("Garamond Bold")?.displayName)
+        assertEquals("Garamond Italic", AlbumEasyBuiltInFonts.findFontOption("Garamond Italic")?.displayName)
+        assertEquals("Garamond Bold Italic", AlbumEasyBuiltInFonts.findFontOption("Garamond Bold Italic")?.displayName)
 
         // Case-insensitive
         assertEquals("Times Bold", AlbumEasyBuiltInFonts.findFontOption("times bold")?.displayName)
         assertEquals("Pagella Regular", AlbumEasyBuiltInFonts.findFontOption("pagella regular")?.displayName)
+        assertEquals("Garamond Regular", AlbumEasyBuiltInFonts.findFontOption("garamond regular")?.displayName)
 
         // Legacy codes
         assertEquals("Times Bold", AlbumEasyBuiltInFonts.findFontOption("TB")?.displayName)
@@ -138,6 +150,11 @@ class AlbumEasyBuiltInFontsTest {
         assertEquals("Pagella Bold", AlbumEasyBuiltInFonts.findFontOption("Palatino Bold")?.displayName)
         assertEquals("Bonum Regular", AlbumEasyBuiltInFonts.findFontOption("Bookman")?.displayName)
         assertEquals("Bonum Bold Italic", AlbumEasyBuiltInFonts.findFontOption("Bookman Bold Italic")?.displayName)
+        assertEquals("Garamond Regular", AlbumEasyBuiltInFonts.findFontOption("EB Garamond")?.displayName)
+        assertEquals("Garamond Regular", AlbumEasyBuiltInFonts.findFontOption("utf garamond-8")?.displayName)
+        assertEquals("Garamond Bold", AlbumEasyBuiltInFonts.findFontOption("EB Garamond Bold")?.displayName)
+        assertEquals("Garamond Italic", AlbumEasyBuiltInFonts.findFontOption("EB Garamond Italic")?.displayName)
+        assertEquals("Garamond Bold Italic", AlbumEasyBuiltInFonts.findFontOption("EB Garamond Bold Italic")?.displayName)
 
         // Base family names default to Regular variant
         assertEquals("Times Regular", AlbumEasyBuiltInFonts.findFontOption("Times")?.displayName)
@@ -147,6 +164,7 @@ class AlbumEasyBuiltInFontsTest {
         assertEquals("Carlito Regular", AlbumEasyBuiltInFonts.findFontOption("Carlito")?.displayName)
         assertEquals("Pagella Regular", AlbumEasyBuiltInFonts.findFontOption("Pagella")?.displayName)
         assertEquals("Bonum Regular", AlbumEasyBuiltInFonts.findFontOption("Bonum")?.displayName)
+        assertEquals("Garamond Regular", AlbumEasyBuiltInFonts.findFontOption("Garamond")?.displayName)
 
         // Blank / null
         assertNull(AlbumEasyBuiltInFonts.findFontOption(null))
@@ -211,6 +229,14 @@ class AlbumEasyBuiltInFontsTest {
         val bon = DslFontValue.fromFamilyAndSize("Bonum Bold Italic")
         assertEquals("Bonum", bon.family)
         assertEquals(FontStyleSpec.BOLD_ITALIC, bon.style)
+
+        val gar = DslFontValue.fromFamilyAndSize("Garamond Regular")
+        assertEquals("Garamond", gar.family)
+        assertEquals(FontStyleSpec.NORMAL, gar.style)
+
+        val garB = DslFontValue.fromFamilyAndSize("EB Garamond Bold")
+        assertEquals("Garamond", garB.family)
+        assertEquals(FontStyleSpec.BOLD, garB.style)
     }
 
     @Test
@@ -259,5 +285,7 @@ class AlbumEasyBuiltInFontsTest {
         assertEquals(FontFamily.Serif, resolvePreviewFontFamily("Bonum Bold Italic"))
         assertEquals(FontFamily.Serif, resolvePreviewFontFamily("Palatino"))
         assertEquals(FontFamily.Serif, resolvePreviewFontFamily("Bookman"))
+        assertEquals(FontFamily.Serif, resolvePreviewFontFamily("Garamond Regular"))
+        assertEquals(FontFamily.Serif, resolvePreviewFontFamily("EB Garamond"))
     }
 }

@@ -104,6 +104,10 @@ import omnix.shared.generated.resources.carlito_bold
 import omnix.shared.generated.resources.carlito_bold_italic
 import omnix.shared.generated.resources.carlito_italic
 import omnix.shared.generated.resources.carlito_regular
+import omnix.shared.generated.resources.ebgaramond_bold
+import omnix.shared.generated.resources.ebgaramond_bold_italic
+import omnix.shared.generated.resources.ebgaramond_italic
+import omnix.shared.generated.resources.ebgaramond_regular
 import omnix.shared.generated.resources.liberation_mono_bold
 import omnix.shared.generated.resources.liberation_mono_bold_italic
 import omnix.shared.generated.resources.liberation_mono_italic
@@ -480,6 +484,7 @@ private data class BundledPreviewFontFamilies(
     val carlito: FontFamily,
     val pagella: FontFamily,
     val bonum: FontFamily,
+    val garamond: FontFamily,
 ) {
     fun resolve(
         familyCode: String?,
@@ -491,10 +496,11 @@ private data class BundledPreviewFontFamilies(
         return when {
             matchTarget.contains("PAGELLA") || matchTarget.contains("PALATINO") -> pagella
             matchTarget.contains("BONUM") || matchTarget.contains("BOOKMAN") -> bonum
+            matchTarget.contains("GARAMOND") -> garamond
             matchTarget.contains("CALADEA") || matchTarget.contains("CAMBRIA") -> caladea
             matchTarget.contains("CARLITO") || matchTarget.contains("CALIBRI") -> carlito
             matchTarget.startsWith("T") || matchTarget.contains("TIMES") || matchTarget.contains("SERIF") ||
-                matchTarget.contains("ROMAN") || matchTarget.contains("GARAMOND") || matchTarget.contains("GEORGIA") -> serif
+                matchTarget.contains("ROMAN") || matchTarget.contains("GEORGIA") -> serif
             matchTarget.startsWith("C") || matchTarget.contains("COURIER") || matchTarget.contains("MONO") ||
                 matchTarget.contains("CONSOLAS") -> monospace
             else -> sansSerif
@@ -553,7 +559,14 @@ private fun rememberBundledPreviewFontFamilies(): BundledPreviewFontFamilies {
             Font(Res.font.texgyre_bonum_italic, FontWeight.Normal, FontStyle.Italic),
             Font(Res.font.texgyre_bonum_bold_italic, FontWeight.Bold, FontStyle.Italic),
         )
-    return remember(serif, sansSerif, monospace, caladea, carlito, pagella, bonum) {
+    val garamond =
+        FontFamily(
+            Font(Res.font.ebgaramond_regular, FontWeight.Normal, FontStyle.Normal),
+            Font(Res.font.ebgaramond_bold, FontWeight.Bold, FontStyle.Normal),
+            Font(Res.font.ebgaramond_italic, FontWeight.Normal, FontStyle.Italic),
+            Font(Res.font.ebgaramond_bold_italic, FontWeight.Bold, FontStyle.Italic),
+        )
+    return remember(serif, sansSerif, monospace, caladea, carlito, pagella, bonum, garamond) {
         BundledPreviewFontFamilies(
             serif = serif,
             sansSerif = sansSerif,
@@ -562,6 +575,7 @@ private fun rememberBundledPreviewFontFamilies(): BundledPreviewFontFamilies {
             carlito = carlito,
             pagella = pagella,
             bonum = bonum,
+            garamond = garamond,
         )
     }
 }
@@ -2089,9 +2103,18 @@ fun PageVisualPreview(
                                     val imgPath = element.imagePath ?: ""
                                     val hasBorder = element.showBorder
                                     val mountColor = pageSet.mountColor ?: "Black"
-                                    val isBlackMount = mountColor.equals("Black", ignoreCase = true)
-                                    val imgBgColor = if (isBlackMount) Color.Black else Color(0xFFF2F2F2)
-                                    val imgBorderColor = if (isBlackMount) Color.Black else Color.DarkGray
+                                    val hasImage = imgPath.isNotBlank()
+                                    val imgBgColor =
+                                        if (hasImage && hasBorder) {
+                                            when {
+                                                mountColor.equals("Black", ignoreCase = true) -> Color.Black
+                                                mountColor.equals("White", ignoreCase = true) -> Color.White
+                                                else -> Color.Transparent
+                                            }
+                                        } else {
+                                            Color.Transparent
+                                        }
+                                    val imgBorderColor = Color.Black
 
                                     @Composable
                                     fun InlineImageBox() {
@@ -2250,7 +2273,6 @@ fun PageVisualPreview(
                                 val textBelowHeightMm = rowFontSizeMm + captionGapMm
 
                                 val mountColor = pageSet.mountColor ?: "Black"
-                                val isBlackMount = mountColor.equals("Black", ignoreCase = true)
 
                                 var rowMaxHeight = 0.0
                                 val itemDimensions =
@@ -2454,18 +2476,27 @@ fun PageVisualPreview(
                                             }
 
                                         val isElementOverflowing = element.id in overflowInfo.overflowingElementIds
+                                        val canRenderImage =
+                                            showStampPhotos &&
+                                                !effectiveImagePath.isNullOrBlank() &&
+                                                (onLoadImageBlob != null || !effectiveImagePath.startsWith("db://image/"))
                                         val mountBgColor =
                                             when {
                                                 isMissing -> Color.Transparent
-                                                isBlackMount -> Color.Black
-                                                else -> Color(0xFFF2F2F2)
+                                                canRenderImage -> {
+                                                    when {
+                                                        mountColor.equals("Black", ignoreCase = true) -> Color.Black
+                                                        mountColor.equals("White", ignoreCase = true) -> Color.White
+                                                        else -> Color.Transparent
+                                                    }
+                                                }
+                                                else -> Color.Transparent
                                             }
                                         val mountBorderColor =
                                             when {
                                                 isElementOverflowing -> Color.Red
                                                 isMissing -> Color.Gray
-                                                isBlackMount -> Color.Black
-                                                else -> Color.DarkGray
+                                                else -> Color.Black
                                             }
 
                                         val isBeingDragged = draggingElementId == element.id
@@ -2708,7 +2739,7 @@ fun PageVisualPreview(
                                             val textColor =
                                                 when {
                                                     isMissing -> Color.Gray
-                                                    isBlackMount -> Color.White
+                                                    canRenderImage && mountColor.equals("Black", ignoreCase = true) -> Color.White
                                                     else -> Color.DarkGray
                                                 }
 
@@ -2729,10 +2760,6 @@ fun PageVisualPreview(
                                                 )
                                             }
 
-                                            val canRenderImage =
-                                                showStampPhotos &&
-                                                    !effectiveImagePath.isNullOrBlank() &&
-                                                    (onLoadImageBlob != null || !effectiveImagePath.startsWith("db://image/"))
                                             val displayItem =
                                                 item ?: ReferenceItemModel(
                                                     id = refId ?: element.id,
@@ -2867,8 +2894,19 @@ fun PageVisualPreview(
                                     } else if (element.elementType == PageElementType.IMAGE) {
                                         val imgPath = element.imagePath ?: ""
                                         val hasBorder = element.showBorder
-                                        val imgBgColor = if (isBlackMount) Color.Black else Color(0xFFF2F2F2)
-                                        val imgBorderColor = if (isBlackMount) Color.Black else Color.DarkGray
+                                        val hasImage = imgPath.isNotBlank()
+                                        val imgBgColor =
+                                            if (hasImage && hasBorder) {
+                                                when {
+                                                    mountColor.equals("Black", ignoreCase = true) -> Color.Black
+                                                    mountColor.equals("White", ignoreCase = true) -> Color.White
+                                                    else -> Color.Transparent
+                                                }
+                                            } else {
+                                                Color.Transparent
+                                            }
+                                        val isElementOverflowing = element.id in overflowInfo.overflowingElementIds
+                                        val imgBorderColor = if (isElementOverflowing) Color.Red else Color.Black
                                         val borderModifier =
                                             if (hasBorder) {
                                                 Modifier.background(imgBgColor).border(0.5.dp, imgBorderColor)

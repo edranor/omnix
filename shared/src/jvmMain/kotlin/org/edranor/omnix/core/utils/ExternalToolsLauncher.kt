@@ -396,6 +396,9 @@ actual class ExternalToolsLauncher {
             null
         }
     }
+
+    /** Checks whether the host platform supports launching and executing local external plugins. */
+    actual fun canExecutePlugins(): Boolean = true
 }
 
 /**

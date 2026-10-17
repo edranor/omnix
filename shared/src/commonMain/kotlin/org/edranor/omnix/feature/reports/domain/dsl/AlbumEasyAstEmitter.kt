@@ -668,6 +668,7 @@ class AlbumEasyAstEmitter {
                     "palatino", "palatino linotype" -> "Palatino Linotype"
                     "bonum", "tex gyre bonum", "texgyre bonum" -> "TeX Gyre Bonum"
                     "bookman", "bookman old style" -> "Bookman Old Style"
+                    "garamond", "eb garamond", "ebgaramond" -> "EB Garamond"
                     else -> cleanedFamily
                 }
             return when (font.style) {

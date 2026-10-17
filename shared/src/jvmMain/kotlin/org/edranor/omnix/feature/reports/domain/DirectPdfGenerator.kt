@@ -740,7 +740,7 @@ actual class DirectPdfGenerator actual constructor(
                 lower.startsWith("times") || lower in setOf("tn", "tb", "ti", "tbi") ||
                     lower.contains("serif") || lower.contains("caladea") || lower.contains("cambria") ||
                     lower.contains("pagella") || lower.contains("palatino") || lower.contains("bonum") ||
-                    lower.contains("bookman") ->
+                    lower.contains("bookman") || lower.contains("garamond") ->
                     when (fontSpec.style) {
                         FontStyleSpec.BOLD -> Standard14Fonts.FontName.TIMES_BOLD
                         FontStyleSpec.ITALIC -> Standard14Fonts.FontName.TIMES_ITALIC
@@ -803,6 +803,14 @@ actual class DirectPdfGenerator actual constructor(
                     FontStyleSpec.ITALIC -> "$baseDir/texgyre_bonum_italic.otf"
                     FontStyleSpec.BOLD_ITALIC -> "$baseDir/texgyre_bonum_bold_italic.otf"
                     FontStyleSpec.NORMAL -> "$baseDir/texgyre_bonum_regular.otf"
+                }
+            }
+            family.contains("garamond") -> {
+                when (style) {
+                    FontStyleSpec.BOLD -> "$baseDir/ebgaramond_bold.ttf"
+                    FontStyleSpec.ITALIC -> "$baseDir/ebgaramond_italic.ttf"
+                    FontStyleSpec.BOLD_ITALIC -> "$baseDir/ebgaramond_bold_italic.ttf"
+                    FontStyleSpec.NORMAL -> "$baseDir/ebgaramond_regular.ttf"
                 }
             }
             else -> null

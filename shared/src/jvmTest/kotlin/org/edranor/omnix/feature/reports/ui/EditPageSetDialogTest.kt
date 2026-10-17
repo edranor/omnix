@@ -331,6 +331,36 @@ class EditPageSetDialogTest {
     }
 
     @Test
+    fun testEditPageSetDialog_updatesMountColorToWhite() {
+        var savedPageSet: PageSetModel? = null
+
+        composeTestRule.setContent {
+            EditPageSetDialog(
+                pageSet = samplePageSet.copy(mountColor = "Black"),
+                templates = listOf("initial.jinja"),
+                onSave = { savedPageSet = it },
+                onDismiss = {},
+            )
+        }
+
+        // Expand accordion
+        composeTestRule.onNodeWithText("Advanced Settings").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        // Select "White" from Mount Color dropdown
+        composeTestRule.onNodeWithText("Black").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("White").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedPageSet)
+        assertEquals("White", savedPageSet.mountColor)
+    }
+
+    @Test
     fun testEditPageSetDialog_selectingPresetUpdatesDimensionsAndMargins() {
         var savedPageSet: PageSetModel? = null
 

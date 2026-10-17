@@ -42,4 +42,6 @@ class DefaultPlatformProcessLauncher(
         stdin: String,
         workingDir: String?,
     ): String? = launcher.executePlugin(executable, args, stdin, workingDir)
+
+    override val canExecutePlugins: Boolean get() = launcher.canExecutePlugins()
 }

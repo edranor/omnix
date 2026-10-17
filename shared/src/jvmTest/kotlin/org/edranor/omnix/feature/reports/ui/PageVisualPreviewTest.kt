@@ -720,6 +720,74 @@ class PageVisualPreviewTest {
     }
 
     @Test
+    fun testPageVisualPreview_displaysStampDetailsWithWhiteMountWhenNoImage() {
+        val stampItem =
+            ReferenceItemModel(
+                id = "ref_item_1",
+                title = "King George VI 1d",
+                catalogCode = "SG 462",
+                issueYear = 1937L,
+            )
+
+        val itemElement =
+            PageElementModel(
+                id = "elem_item_white",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_item_1",
+                width = 30.0,
+                height = 35.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet.copy(mountColor = "White"),
+                page = samplePage,
+                elements = listOf(itemElement),
+                itemDetails = mapOf("ref_item_1" to stampItem),
+            )
+        }
+
+        composeTestRule.onNodeWithText("SG 462").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1937").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_displaysStampDetailsWithClearMountWhenNoImage() {
+        val stampItem =
+            ReferenceItemModel(
+                id = "ref_item_1",
+                title = "King George VI 1d",
+                catalogCode = "SG 462",
+                issueYear = 1937L,
+            )
+
+        val itemElement =
+            PageElementModel(
+                id = "elem_item_clear",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_item_1",
+                width = 30.0,
+                height = 35.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet.copy(mountColor = "Clear"),
+                page = samplePage,
+                elements = listOf(itemElement),
+                itemDetails = mapOf("ref_item_1" to stampItem),
+            )
+        }
+
+        composeTestRule.onNodeWithText("SG 462").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1937").assertIsDisplayed()
+    }
+
+    @Test
     fun testPageVisualPreview_displaysImageCaptionBelow() {
         val imageElement =
             PageElementModel(
