@@ -42,7 +42,7 @@ actual object PlatformDatabaseRestorer {
      * @param snapshotBytes Raw binary bytes of the SQLite database.
      * @return True if successfully written and applied, false otherwise.
      */
-    @OptIn(ExperimentalForeignApi::class)
+    @OptIn(ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
     actual fun applyDatabaseSnapshot(snapshotBytes: ByteArray): Boolean {
         if (!isValidSqliteDatabase(snapshotBytes)) {
             OmnixLogger.e("PlatformDatabaseRestorer", "Snapshot payload failed SQLite header integrity check")
@@ -53,6 +53,11 @@ actual object PlatformDatabaseRestorer {
             closeDatabase()
             val dbPath = targetPathOverride ?: getDatabasePath()
             val fileManager = NSFileManager.defaultManager
+
+            val parentDir = dbPath.substringBeforeLast('/')
+            if (!fileManager.fileExistsAtPath(parentDir)) {
+                fileManager.createDirectoryAtPath(parentDir, withIntermediateDirectories = true, attributes = null, error = null)
+            }
 
             val walPath = "$dbPath-wal"
             if (fileManager.fileExistsAtPath(walPath)) {

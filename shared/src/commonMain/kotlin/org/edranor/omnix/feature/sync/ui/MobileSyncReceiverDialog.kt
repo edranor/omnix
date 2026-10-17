@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,8 +33,10 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -193,6 +196,70 @@ fun MobileSyncReceiverDialog(
                                         color = MaterialTheme.colorScheme.onErrorContainer,
                                     )
                                 }
+                            }
+                        }
+
+                        if (PlatformQrScanner.isSupported) {
+                            Button(
+                                onClick = {
+                                    PlatformQrScanner.startScan(
+                                        onScanned = { rawCode ->
+                                            val parsed = SyncConnectionConfig.parse(rawCode)
+                                            if (parsed != null) {
+                                                val cleanHostPort = "${parsed.host}:${parsed.port}"
+                                                addressInput = cleanHostPort
+                                                if (!parsed.token.isNullOrBlank()) {
+                                                    tokenInput = parsed.token
+                                                }
+                                                settingsRepository?.updateSyncDesktopAddress(cleanHostPort)
+
+                                                statusMessage = null
+                                                scope.launch {
+                                                    val result = syncClient.getSyncInfo(parsed)
+                                                    if (result.isSuccess) {
+                                                        serverInfo = result.getOrNull()
+                                                        currentStep = SyncStep.READY_TO_DOWNLOAD
+                                                    } else {
+                                                        statusMessage =
+                                                            result.exceptionOrNull()?.message ?: "Failed to connect to desktop server."
+                                                        currentStep = SyncStep.ERROR
+                                                    }
+                                                }
+                                            } else {
+                                                addressInput = rawCode.trim()
+                                            }
+                                        },
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.PhotoCamera,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Scan Desktop QR Code")
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                HorizontalDivider(
+                                    modifier = Modifier.weight(1f),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                )
+                                Text(
+                                    text = "OR ENTER MANUALLY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                HorizontalDivider(
+                                    modifier = Modifier.weight(1f),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                )
                             }
                         }
 

@@ -8,5 +8,7 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Omnix needs camera access to scan QR codes for Wi-Fi synchronization with your desktop.</string>
 </dict>
 </plist>
