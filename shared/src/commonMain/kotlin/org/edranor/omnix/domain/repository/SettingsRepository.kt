@@ -254,4 +254,10 @@ interface SettingsRepository {
 
     /** Updates the navigation shortcuts mode. */
     fun updateNavigationShortcutsMode(mode: org.edranor.omnix.ui.navigation.NavigationShortcutsMode)
+
+    /** Observable state of the stored desktop server address for mobile Wi-Fi synchronization. */
+    val syncDesktopAddress: StateFlow<String>
+
+    /** Updates the stored desktop server address for mobile Wi-Fi synchronization. */
+    fun updateSyncDesktopAddress(address: String)
 }

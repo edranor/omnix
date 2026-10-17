@@ -80,4 +80,28 @@ class SyncConnectionConfigTest {
         val uri = config.toUriString()
         assertEquals("omnix://sync/192.168.1.10:8765?token=secret123&db=collection.db", uri)
     }
+
+    @Test
+    fun testStoredDesktopAddressExtractionFromVariousFormats() {
+        // Pairing QR URL format
+        val qrUri = "omnix://sync/192.168.1.42:8765?token=TEMP_TOKEN_XYZ"
+        val configFromQr = SyncConnectionConfig.parse(qrUri)
+        assertNotNull(configFromQr)
+        val storedFromQr = "${configFromQr.host}:${configFromQr.port}"
+        assertEquals("192.168.1.42:8765", storedFromQr)
+
+        // Web URL format
+        val webUrl = "http://192.168.1.88:9999/api/sync"
+        val configFromWeb = SyncConnectionConfig.parse(webUrl)
+        assertNotNull(configFromWeb)
+        val storedFromWeb = "${configFromWeb.host}:${configFromWeb.port}"
+        assertEquals("192.168.1.88:9999", storedFromWeb)
+
+        // Raw host:port format
+        val rawInput = " 192.168.1.105:8765 "
+        val configFromRaw = SyncConnectionConfig.parse(rawInput)
+        assertNotNull(configFromRaw)
+        val storedFromRaw = rawInput.trim()
+        assertEquals("192.168.1.105:8765", storedFromRaw)
+    }
 }

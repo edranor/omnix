@@ -61,6 +61,7 @@ data class SettingsViewState(
     val apiServerBoundPort: Int = 8765,
     val apiServerLastError: String? = null,
     val navigationShortcutsMode: org.edranor.omnix.ui.navigation.NavigationShortcutsMode = org.edranor.omnix.ui.navigation.NavigationShortcutsMode.BOTH,
+    val syncDesktopAddress: String = "",
 )
 
 /**
@@ -125,6 +126,9 @@ class SettingsViewModel(
         data class UpdateShowTagsAsTab(val show: Boolean) : Intent
 
         data class UpdateShowCatalogsAsTab(val show: Boolean) : Intent
+
+        /** Updates the stored desktop server address for mobile Wi-Fi synchronization. */
+        data class UpdateSyncDesktopAddress(val address: String) : Intent
 
         /** Updates the Google Gemini AI API key. */
         data class UpdateGeminiApiKey(val key: String) : Intent
@@ -279,6 +283,11 @@ class SettingsViewModel(
                 _state.update { it.copy(navigationShortcutsMode = m) }
             }
         }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.syncDesktopAddress.collect { addr ->
+                _state.update { it.copy(syncDesktopAddress = addr) }
+            }
+        }
         val initialGeminiKey = settingsRepository.getSetting("gemini_api_key")
         _state.update { it.copy(geminiApiKey = initialGeminiKey) }
     }
@@ -321,6 +330,7 @@ class SettingsViewModel(
             }
             is Intent.UpdateShowTagsAsTab -> settingsRepository.updateShowTagsAsTab(intent.show)
             is Intent.UpdateShowCatalogsAsTab -> settingsRepository.updateShowCatalogsAsTab(intent.show)
+            is Intent.UpdateSyncDesktopAddress -> settingsRepository.updateSyncDesktopAddress(intent.address)
             is Intent.UpdateGeminiApiKey -> {
                 settingsRepository.upsertSetting("gemini_api_key", intent.key)
                 _state.update { it.copy(geminiApiKey = intent.key) }

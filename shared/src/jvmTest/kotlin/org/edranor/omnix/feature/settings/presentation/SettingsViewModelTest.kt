@@ -131,6 +131,16 @@ class SettingsViewModelTest {
         }
 
     @org.junit.Test
+    fun testUpdateSyncDesktopAddress() =
+        kotlinx.coroutines.test.runTest {
+            kotlin.test.assertEquals("", viewModel.state.value.syncDesktopAddress)
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateSyncDesktopAddress("192.168.1.150:8765"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("192.168.1.150:8765", viewModel.state.value.syncDesktopAddress)
+            kotlin.test.assertEquals("192.168.1.150:8765", settingsRepository.syncDesktopAddress.value)
+        }
+
+    @org.junit.Test
     fun testReapplyFormattingRules() =
         kotlinx.coroutines.test.runTest {
             kotlin.test.assertFalse(viewModel.state.value.isMigrating)

@@ -355,6 +355,15 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         upsertSetting("navigation_shortcuts_mode", mode.name)
         _navigationShortcutsMode.value = mode
     }
+
+    private val _syncDesktopAddress = MutableStateFlow(getSetting("sync_desktop_address", ""))
+    override val syncDesktopAddress: StateFlow<String> = _syncDesktopAddress.asStateFlow()
+
+    override fun updateSyncDesktopAddress(address: String) {
+        val clean = address.trim()
+        upsertSetting("sync_desktop_address", clean)
+        _syncDesktopAddress.value = clean
+    }
 }
 
 fun SettingsRepository(settings: Settings): SettingsRepository = SettingsRepositoryImpl(settings)

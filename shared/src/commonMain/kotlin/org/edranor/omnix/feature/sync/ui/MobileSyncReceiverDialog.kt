@@ -58,11 +58,13 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.sync.data.MobileSyncClient
 import org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer
 import org.edranor.omnix.feature.sync.domain.SyncConnectionConfig
 import org.edranor.omnix.feature.sync.domain.SyncInfoResponse
 import org.edranor.omnix.theme.Dimens
+import org.koin.compose.getKoin
 
 private enum class SyncStep {
     CONFIG,
@@ -79,15 +81,18 @@ private enum class SyncStep {
  *
  * @param onDismiss Callback invoked to close the dialog.
  * @param syncClient Injected or default [MobileSyncClient] instance.
+ * @param settingsRepository Multiplatform settings repository used to store desktop address.
  */
 @Composable
 fun MobileSyncReceiverDialog(
     onDismiss: () -> Unit,
     syncClient: MobileSyncClient = remember { MobileSyncClient() },
+    settingsRepository: SettingsRepository? = getKoin().getOrNull(),
 ) {
     val scope = rememberCoroutineScope()
 
-    var addressInput by remember { mutableStateOf("") }
+    val storedAddress = remember { settingsRepository?.syncDesktopAddress?.value ?: "" }
+    var addressInput by remember { mutableStateOf(storedAddress) }
     var tokenInput by remember { mutableStateOf("") }
     var currentStep by remember { mutableStateOf(SyncStep.CONFIG) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -203,6 +208,26 @@ fun MobileSyncReceiverDialog(
                             label = { Text("Desktop IP / Link (e.g. 192.168.1.100:8765)") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
+                            trailingIcon = {
+                                if (addressInput.isNotEmpty()) {
+                                    IconButton(onClick = { addressInput = "" }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Clear address",
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            supportingText = {
+                                if (storedAddress.isNotBlank() && addressInput == storedAddress) {
+                                    Text(
+                                        text = "Using saved desktop address",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            },
                         )
 
                         OutlinedTextField(
@@ -225,6 +250,18 @@ fun MobileSyncReceiverDialog(
                                         currentStep = SyncStep.ERROR
                                         return@Button
                                     }
+
+                                    // Persist the desktop address for future sync sessions on mobile/iPad
+                                    val cleanAddressToStore =
+                                        if (addressInput.startsWith("omnix://sync/") ||
+                                            addressInput.startsWith("http://") ||
+                                            addressInput.startsWith("https://")
+                                        ) {
+                                            "${config.host}:${config.port}"
+                                        } else {
+                                            addressInput.trim()
+                                        }
+                                    settingsRepository?.updateSyncDesktopAddress(cleanAddressToStore)
 
                                     statusMessage = null
                                     scope.launch {

@@ -382,6 +382,9 @@ fun SettingsScreen(
                                 onUpdateNavigationShortcutsMode = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateNavigationShortcutsMode(it))
                                 },
+                                onUpdateSyncDesktopAddress = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateSyncDesktopAddress(it))
+                                },
                                 onAddFont = {
                                     viewModel.processIntent(SettingsViewModel.Intent.AddAlbumEasyCustomFont(it))
                                 },
