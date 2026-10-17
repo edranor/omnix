@@ -226,6 +226,9 @@ actual class DirectPdfGenerator actual constructor(
             }
         }
 
+        // Heading above item
+        renderItemHeading(item)
+
         // Embedded image
         if (!item.path.isNullOrBlank()) {
             drawImage(
@@ -241,6 +244,117 @@ actual class DirectPdfGenerator actual constructor(
 
         // Inside lines
         renderInsideLines(item)
+
+        // Footers below item
+        renderItemFooters(item, outerX, outerW)
+    }
+
+    private fun renderItemHeading(item: PositionedItemBox) {
+        val h = item.heading ?: return
+        if (h.text.isEmpty()) return
+        val font = resolveUiFont(h.font)
+        val textColor = toUiColor(h.color, UIColor.blackColor)
+        val style = NSMutableParagraphStyle()
+        style.setLineBreakMode(NSLineBreakByClipping)
+        val alignment =
+            when (h.align) {
+                TextBlockAlign.LEFT, TextBlockAlign.INNER -> NSTextAlignmentLeft
+                TextBlockAlign.RIGHT, TextBlockAlign.OUTER -> NSTextAlignmentRight
+                else -> NSTextAlignmentCenter
+            }
+        style.setAlignment(alignment)
+        val attrs =
+            mapOf<Any?, Any>(
+                NSFontAttributeName to font,
+                NSForegroundColorAttributeName to textColor,
+                NSParagraphStyleAttributeName to style,
+            )
+        val lineBoxHeightPt = font.lineHeight.coerceAtLeast(font.pointSize * 1.35) + 6.0
+        val str = NSString.create(string = h.text)
+        str.drawInRect(CGRectMake(mmToPt(h.xMm), mmToPt(h.yMm), mmToPt(h.widthMm), lineBoxHeightPt), withAttributes = attrs)
+    }
+
+    private fun renderItemFooters(
+        item: PositionedItemBox,
+        outerX: Double,
+        outerW: Double,
+    ) {
+        val hasFooter = item.footerLeftText.isNotEmpty() || item.footerCenterText.isNotEmpty() || item.footerRightText.isNotEmpty()
+        if (!hasFooter) return
+        val font = resolveUiFont(item.footerFont)
+        val textColor = toUiColor(item.footerColor, UIColor.blackColor)
+        val lineHMm = OmnixPageLayoutCalculator.fontLineHeightMm(item.footerFont)
+        val lineBoxHeightPt = maxOf(mmToPt(lineHMm), font.lineHeight.coerceAtLeast(font.pointSize * 1.35)) + 6.0
+
+        drawSingleFooter(
+            text = item.footerLeftText,
+            align = TextBlockAlign.LEFT,
+            footerYMm = item.footerYMm,
+            lineHMm = lineHMm,
+            outerX = outerX,
+            outerW = outerW,
+            lineBoxHeightPt = lineBoxHeightPt,
+            font = font,
+            textColor = textColor,
+        )
+        drawSingleFooter(
+            text = item.footerCenterText,
+            align = item.footerAlign,
+            footerYMm = item.footerYMm,
+            lineHMm = lineHMm,
+            outerX = outerX,
+            outerW = outerW,
+            lineBoxHeightPt = lineBoxHeightPt,
+            font = font,
+            textColor = textColor,
+        )
+        drawSingleFooter(
+            text = item.footerRightText,
+            align = TextBlockAlign.RIGHT,
+            footerYMm = item.footerYMm,
+            lineHMm = lineHMm,
+            outerX = outerX,
+            outerW = outerW,
+            lineBoxHeightPt = lineBoxHeightPt,
+            font = font,
+            textColor = textColor,
+        )
+    }
+
+    private fun drawSingleFooter(
+        text: String,
+        align: TextBlockAlign,
+        footerYMm: Double,
+        lineHMm: Double,
+        outerX: Double,
+        outerW: Double,
+        lineBoxHeightPt: Double,
+        font: UIFont,
+        textColor: UIColor,
+    ) {
+        if (text.isEmpty()) return
+        val style = NSMutableParagraphStyle()
+        style.setLineBreakMode(NSLineBreakByClipping)
+        val alignment =
+            when (align) {
+                TextBlockAlign.LEFT, TextBlockAlign.INNER -> NSTextAlignmentLeft
+                TextBlockAlign.RIGHT, TextBlockAlign.OUTER -> NSTextAlignmentRight
+                else -> NSTextAlignmentCenter
+            }
+        style.setAlignment(alignment)
+        val attrs =
+            mapOf<Any?, Any>(
+                NSFontAttributeName to font,
+                NSForegroundColorAttributeName to textColor,
+                NSParagraphStyleAttributeName to style,
+            )
+        text.split("\n").forEachIndexed { idx, line ->
+            if (line.isNotEmpty()) {
+                val y = mmToPt(footerYMm + idx * lineHMm)
+                val str = NSString.create(string = line)
+                str.drawInRect(CGRectMake(outerX, y, outerW, lineBoxHeightPt), withAttributes = attrs)
+            }
+        }
     }
 
     private fun renderInsideLines(item: PositionedItemBox) {
@@ -248,6 +362,7 @@ actual class DirectPdfGenerator actual constructor(
         val font = resolveUiFont(item.insideFont)
         val textColor = toUiColor(item.insideColor, UIColor.blackColor)
         val style = NSMutableParagraphStyle()
+        style.setLineBreakMode(NSLineBreakByClipping)
         val alignment =
             when (item.insideAlign) {
                 TextBlockAlign.LEFT -> NSTextAlignmentLeft
@@ -269,12 +384,15 @@ actual class DirectPdfGenerator actual constructor(
         val innerXPt = mmToPt(item.innerXMm)
         val innerWidthPt = mmToPt(item.innerWidthMm)
 
+        val fontLineHeightPt = font.lineHeight.coerceAtLeast(font.pointSize * 1.35)
+        val lineSpacingPt = mmToPt(lineHMm)
+        val lineBoxHeightPt = maxOf(lineSpacingPt, fontLineHeightPt) + 6.0
+
         item.insideLines.forEachIndexed { idx, line ->
             if (line.isNotBlank()) {
                 val y = mmToPt(startYMm + idx * lineHMm)
-                val h = mmToPt(lineHMm)
                 val str = NSString.create(string = line)
-                str.drawInRect(CGRectMake(innerXPt, y, innerWidthPt, h), withAttributes = attrs)
+                str.drawInRect(CGRectMake(innerXPt, y, innerWidthPt, lineBoxHeightPt), withAttributes = attrs)
             }
         }
     }
@@ -303,6 +421,7 @@ actual class DirectPdfGenerator actual constructor(
         val font = resolveUiFont(box.font)
         val textColor = toUiColor(box.textColor, UIColor.blackColor)
         val style = NSMutableParagraphStyle()
+        style.setLineBreakMode(NSLineBreakByClipping)
         val alignment =
             when (box.align) {
                 TextBlockAlign.LEFT, TextBlockAlign.INNER -> NSTextAlignmentLeft
@@ -322,12 +441,15 @@ actual class DirectPdfGenerator actual constructor(
         val textLeftPt = mmToPt(box.textXMm)
         val textWidthPt = mmToPt(box.textWidthMm)
 
+        val fontLineHeightPt = font.lineHeight.coerceAtLeast(font.pointSize * 1.35)
+        val lineSpacingPt = mmToPt(box.lineHeightMm)
+        val lineBoxHeightPt = maxOf(lineSpacingPt, fontLineHeightPt) + 6.0
+
         box.lines.forEachIndexed { idx, line ->
             if (line.isNotEmpty()) {
                 val y = mmToPt(box.textYMm + idx * box.lineHeightMm)
-                val h = mmToPt(box.lineHeightMm.coerceAtLeast(box.font.sizePt * OmnixPageLayoutCalculator.PT_TO_MM))
                 val str = NSString.create(string = line)
-                str.drawInRect(CGRectMake(textLeftPt, y, textWidthPt, h), withAttributes = attrs)
+                str.drawInRect(CGRectMake(textLeftPt, y, textWidthPt, lineBoxHeightPt), withAttributes = attrs)
             }
         }
     }
