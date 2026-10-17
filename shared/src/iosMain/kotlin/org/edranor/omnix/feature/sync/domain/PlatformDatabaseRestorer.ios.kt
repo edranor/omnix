@@ -32,6 +32,11 @@ import platform.Foundation.create
  */
 actual object PlatformDatabaseRestorer {
     /**
+     * Optional path override for testing or staging environments to prevent overwriting user data.
+     */
+    actual var targetPathOverride: String? = null
+
+    /**
      * Replaces the local database with the downloaded snapshot payload.
      *
      * @param snapshotBytes Raw binary bytes of the SQLite database.
@@ -39,9 +44,14 @@ actual object PlatformDatabaseRestorer {
      */
     @OptIn(ExperimentalForeignApi::class)
     actual fun applyDatabaseSnapshot(snapshotBytes: ByteArray): Boolean {
+        if (!isValidSqliteDatabase(snapshotBytes)) {
+            OmnixLogger.e("PlatformDatabaseRestorer", "Snapshot payload failed SQLite header integrity check")
+            return false
+        }
+
         return try {
             closeDatabase()
-            val dbPath = getDatabasePath()
+            val dbPath = targetPathOverride ?: getDatabasePath()
             val fileManager = NSFileManager.defaultManager
 
             val walPath = "$dbPath-wal"

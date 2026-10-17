@@ -38,10 +38,24 @@ class MobileSyncIntegrationTest {
     private lateinit var server: JvmEmbeddedApiServer
     private lateinit var syncClient: MobileSyncClient
     private var serverPort: Int = 0
-    private val sampleData = "SQLite format 3\u0000test-database-content-integration".toByteArray(Charsets.UTF_8)
+    private lateinit var sampleData: ByteArray
+    private lateinit var tempRestoredFile: File
 
     @Before
     fun setup() {
+        val tempDb = File.createTempFile("test_source_db_", ".db")
+        val tempDriver =
+            app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(
+                "jdbc:sqlite:${tempDb.absolutePath}",
+            )
+        org.edranor.omnix.database.OmnixDatabase.Schema.create(tempDriver)
+        tempDriver.close()
+        sampleData = tempDb.readBytes()
+        tempDb.delete()
+
+        tempRestoredFile = File.createTempFile("test_target_restored_", ".db")
+        PlatformDatabaseRestorer.targetPathOverride = tempRestoredFile.absolutePath
+
         val fakeSyncProvider =
             object : DatabaseSyncProvider {
                 override fun getActiveDatabaseName(): String = "test_sync.db"
@@ -76,6 +90,8 @@ class MobileSyncIntegrationTest {
 
     @After
     fun teardown() {
+        PlatformDatabaseRestorer.targetPathOverride = null
+        tempRestoredFile.delete()
         server.stop()
         syncClient.close()
     }
@@ -115,5 +131,13 @@ class MobileSyncIntegrationTest {
             // 3. Apply via PlatformDatabaseRestorer
             val applied = PlatformDatabaseRestorer.applyDatabaseSnapshot(snapshot.data)
             assertTrue(applied, "PlatformDatabaseRestorer should report success")
+            assertEquals(sampleData.size.toLong(), tempRestoredFile.length())
         }
+
+    @Test
+    fun testApplyDatabaseSnapshotRejectsInvalidSqliteFile() {
+        val invalidBytes = "This is not a valid SQLite database file".encodeToByteArray()
+        val result = PlatformDatabaseRestorer.applyDatabaseSnapshot(invalidBytes)
+        kotlin.test.assertFalse(result, "PlatformDatabaseRestorer must reject non-SQLite binary payload")
+    }
 }

@@ -18,9 +18,33 @@
 package org.edranor.omnix.feature.sync.domain
 
 /**
+ * Expected SQLite 3 file header magic bytes (16 bytes including null terminator).
+ */
+val SQLITE_HEADER_MAGIC = "SQLite format 3\u0000".encodeToByteArray()
+
+/**
+ * Validates whether the given raw bytes represent a plausible SQLite 3 database file.
+ *
+ * @param bytes The raw bytes to inspect.
+ * @return True if length is at least 512 bytes and starts with the SQLite 3 magic header.
+ */
+fun isValidSqliteDatabase(bytes: ByteArray): Boolean {
+    if (bytes.size < 512) return false
+    for (i in SQLITE_HEADER_MAGIC.indices) {
+        if (bytes[i] != SQLITE_HEADER_MAGIC[i]) return false
+    }
+    return true
+}
+
+/**
  * Platform service responsible for replacing the active SQLite database with a downloaded snapshot.
  */
 expect object PlatformDatabaseRestorer {
+    /**
+     * Optional path override for testing or staging environments to prevent overwriting user data.
+     */
+    var targetPathOverride: String?
+
     /**
      * Replaces the local active database file with the provided snapshot bytes.
      * Closes open SQLite handles, cleans up WAL and SHM journal files, and writes the new database.

@@ -25,20 +25,37 @@ import java.io.File
  */
 actual object PlatformDatabaseRestorer {
     /**
+     * Optional path override for testing or staging environments to prevent overwriting user data.
+     */
+    actual var targetPathOverride: String? = null
+
+    /**
      * Replaces the local database with the downloaded snapshot payload.
      *
      * @param snapshotBytes Raw binary bytes of the SQLite database.
      * @return True if successfully written and applied, false otherwise.
      */
     actual fun applyDatabaseSnapshot(snapshotBytes: ByteArray): Boolean {
+        if (!isValidSqliteDatabase(snapshotBytes)) {
+            OmnixLogger.e("PlatformDatabaseRestorer", "Snapshot payload failed SQLite header integrity check")
+            return false
+        }
+
         return try {
-            val userHome = System.getProperty("user.home")
-            val dbDir = File(userHome, "Documents/Omnix/Data/Databases")
-            if (!dbDir.exists()) dbDir.mkdirs()
-            val dbFile = File(dbDir, "omnix.db")
-            File(dbDir, "omnix.db-wal").delete()
-            File(dbDir, "omnix.db-shm").delete()
+            val dbFile =
+                targetPathOverride?.let { File(it) } ?: run {
+                    val userHome = System.getProperty("user.home")
+                    val dbDir = File(userHome, "Documents/Omnix/Data/Databases")
+                    if (!dbDir.exists()) dbDir.mkdirs()
+                    File(dbDir, "omnix.db")
+                }
+            val parentDir = dbFile.parentFile
+            if (parentDir != null && !parentDir.exists()) parentDir.mkdirs()
+
+            File(parentDir, "${dbFile.name}-wal").delete()
+            File(parentDir, "${dbFile.name}-shm").delete()
             dbFile.writeBytes(snapshotBytes)
+            OmnixLogger.i("PlatformDatabaseRestorer", "Database snapshot applied successfully at ${dbFile.absolutePath}")
             true
         } catch (e: Exception) {
             OmnixLogger.e("PlatformDatabaseRestorer", "Failed to apply database snapshot on JVM: ${e.message}", e)

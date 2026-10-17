@@ -22,12 +22,20 @@ package org.edranor.omnix.feature.sync.domain
  */
 actual object PlatformDatabaseRestorer {
     /**
+     * Optional path override for testing or staging environments to prevent overwriting user data.
+     */
+    actual var targetPathOverride: String? = null
+
+    /**
      * Replaces the local database with the downloaded snapshot payload.
      *
      * @param snapshotBytes Raw binary bytes of the SQLite database.
      * @return True if successfully written and applied, false otherwise.
      */
     actual fun applyDatabaseSnapshot(snapshotBytes: ByteArray): Boolean {
+        if (!isValidSqliteDatabase(snapshotBytes)) {
+            return false
+        }
         return true
     }
 }

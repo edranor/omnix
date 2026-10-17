@@ -239,6 +239,13 @@ actual class ExternalToolsLauncher {
     }
 
     private fun resolveAppSubDir(subPath: String): String {
+        if (isTestingEnvironment()) {
+            val testDir = File(getTempDir(), "omnix_test_home/$subPath")
+            if (!testDir.exists()) {
+                testDir.mkdirs()
+            }
+            return testDir.absolutePath
+        }
         val userHome = System.getProperty("user.home") ?: "."
         val dir = File(userHome, subPath)
         if (!dir.exists()) {
