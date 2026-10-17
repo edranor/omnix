@@ -141,6 +141,22 @@ class SettingsViewModelTest {
         }
 
     @org.junit.Test
+    fun testUpdateAndGenerateSyncMobileKey() =
+        kotlinx.coroutines.test.runTest {
+            kotlin.test.assertEquals("", viewModel.state.value.syncMobileKey)
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateSyncMobileKey("MY-TEST-KEY"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("MY-TEST-KEY", viewModel.state.value.syncMobileKey)
+            kotlin.test.assertEquals("MY-TEST-KEY", settingsRepository.syncMobileKey.value)
+
+            viewModel.processIntent(SettingsViewModel.Intent.GenerateSyncMobileKey)
+            advanceUntilIdle()
+            val generated = viewModel.state.value.syncMobileKey
+            kotlin.test.assertEquals(8, generated.length)
+            kotlin.test.assertEquals(generated, settingsRepository.syncMobileKey.value)
+        }
+
+    @org.junit.Test
     fun testReapplyFormattingRules() =
         kotlinx.coroutines.test.runTest {
             kotlin.test.assertFalse(viewModel.state.value.isMigrating)

@@ -68,83 +68,120 @@ class GeneratePagePdfUseCase(
         pageId: String,
         openInGui: Boolean = false,
     ): GeneratePdfResult {
+        return try {
+            val page =
+                pageSetRepository.getPagesForPageSet(pageSetData.id).find { it.id == pageId }
+                    ?: return GeneratePdfResult(false, "Error: Could not load page.")
+
+            val templateContent = loadEffectiveTemplateContent(pageSetData, page)
+            val tempDir = resolveOutputDirectory()
+
+            val elems = pageSetRepository.getElementsForPage(pageId)
+            val resolvedElems =
+                PageImageResolver.resolveImageElements(
+                    elements = elems,
+                    targetDir = tempDir,
+                    imageRepository = imageRepository,
+                    externalToolsLauncher = externalToolsLauncher,
+                )
+
+            val timestamp = io.ktor.util.date.getTimeMillis()
+            val baseFileName = "${pageSetData.name.replace(" ", "_")}_Page_${page.sequence}_$timestamp"
+
+            if (openInGui) {
+                exportAlbumEasyTxtInternal(pageSetData, page, resolvedElems, templateContent, tempDir, baseFileName)
+            } else {
+                renderPdfInternal(pageSetData, page, resolvedElems, templateContent, tempDir, baseFileName)
+            }
+        } catch (e: Exception) {
+            GeneratePdfResult(false, "Error generating page PDF: ${e.message ?: "Unknown error"}")
+        }
+    }
+
+    private suspend fun loadEffectiveTemplateContent(
+        pageSetData: PageSetModel,
+        page: PageModel,
+    ): String {
         var templatesLoc = settingsRepository.templatesLocation.first()
         if (templatesLoc.isBlank()) {
             templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
         }
-        val editorLoc = settingsRepository.editorDocumentsLocation.first()
-
-        val page =
-            pageSetRepository.getPagesForPageSet(pageSetData.id).find { it.id == pageId }
-                ?: return GeneratePdfResult(false, "Error: Could not load page.")
-        val elems = pageSetRepository.getElementsForPage(pageId)
-
         val templateFile =
             page.templateFilename?.takeIf { it.isNotBlank() }
                 ?: pageSetData.templateFilename?.takeIf { it.isNotBlank() }
                 ?: BuiltInTemplates.DEFAULT_TEMPLATE_NAME
-        val templateContent =
-            externalToolsLauncher.readTextFile(templatesLoc, templateFile)
-                ?: if (templateFile == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
-                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
-                } else {
-                    externalToolsLauncher.readTextFile(templatesLoc, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-                        ?: BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
-                }
 
-        val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
-        val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getGeneratedReportsDir() } }
+        val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
+        if (content != null) return content
 
-        val resolvedElems =
-            PageImageResolver.resolveImageElements(
-                elements = elems,
-                targetDir = tempDir,
-                imageRepository = imageRepository,
-                externalToolsLauncher = externalToolsLauncher,
-            )
-
-        val timestamp = io.ktor.util.date.getTimeMillis()
-        val baseFileName = "${pageSetData.name.replace(" ", "_")}_Page_${page.sequence}_$timestamp"
-
-        return if (openInGui) {
-            val txtContent =
-                albumEasyGenerator.generateContent(
-                    pageSetData,
-                    listOf(Pair(page, resolvedElems)),
-                    templateContent,
-                )
-            val txtFile = "$baseFileName.txt"
-            externalToolsLauncher.writeTextFile(tempDir, txtFile, txtContent)
-            val fullTxtPath =
-                if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
-                    "$tempDir$txtFile"
-                } else {
-                    "$tempDir/$txtFile"
-                }
-            val editorPath = settingsRepository.textEditorPath.first()
-            externalToolsLauncher.launchTextEditor(editorPath, fullTxtPath)
-            GeneratePdfResult(true, "AlbumEasy (.txt) exported to: $fullTxtPath", fullTxtPath)
+        return if (templateFile == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+            BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
         } else {
-            val ast =
-                albumEasyGenerator.buildAst(
-                    pageSetData,
-                    listOf(Pair(page, resolvedElems)),
-                    templateContent,
-                )
-            val pdfFile = "$baseFileName.pdf"
-            val fullPdfPath =
-                if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
-                    "$tempDir$pdfFile"
-                } else {
-                    "$tempDir/$pdfFile"
-                }
-            val result = directPdfGenerator.generatePdf(ast, fullPdfPath, tempDir)
-            if (result.success) {
-                externalToolsLauncher.launchTextEditor("", fullPdfPath)
-                GeneratePdfResult(true, "Page PDF generated successfully.", fullPdfPath)
+            externalToolsLauncher.readTextFile(templatesLoc, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+                ?: BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+        }
+    }
+
+    private suspend fun resolveOutputDirectory(): String {
+        val editorLoc = settingsRepository.editorDocumentsLocation.first()
+        val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
+        return albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getGeneratedReportsDir() } }
+    }
+
+    private suspend fun exportAlbumEasyTxtInternal(
+        pageSetData: PageSetModel,
+        page: PageModel,
+        resolvedElems: List<PageElementModel>,
+        templateContent: String,
+        tempDir: String,
+        baseFileName: String,
+    ): GeneratePdfResult {
+        val txtContent =
+            albumEasyGenerator.generateContent(
+                pageSetData,
+                listOf(Pair(page, resolvedElems)),
+                templateContent,
+            )
+        val txtFile = "$baseFileName.txt"
+        externalToolsLauncher.writeTextFile(tempDir, txtFile, txtContent)
+        val fullTxtPath =
+            if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
+                "$tempDir$txtFile"
             } else {
-                GeneratePdfResult(false, "Error generating PDF: ${result.message}")
+                "$tempDir/$txtFile"
             }
+        val editorPath = settingsRepository.textEditorPath.first()
+        externalToolsLauncher.launchTextEditor(editorPath, fullTxtPath)
+        return GeneratePdfResult(true, "AlbumEasy (.txt) exported to: $fullTxtPath", fullTxtPath)
+    }
+
+    private suspend fun renderPdfInternal(
+        pageSetData: PageSetModel,
+        page: PageModel,
+        resolvedElems: List<PageElementModel>,
+        templateContent: String,
+        tempDir: String,
+        baseFileName: String,
+    ): GeneratePdfResult {
+        val ast =
+            albumEasyGenerator.buildAst(
+                pageSetData,
+                listOf(Pair(page, resolvedElems)),
+                templateContent,
+            )
+        val pdfFile = "$baseFileName.pdf"
+        val fullPdfPath =
+            if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
+                "$tempDir$pdfFile"
+            } else {
+                "$tempDir/$pdfFile"
+            }
+        val result = directPdfGenerator.generatePdf(ast, fullPdfPath, tempDir)
+        return if (result.success) {
+            externalToolsLauncher.launchTextEditor("", fullPdfPath)
+            GeneratePdfResult(true, "Page PDF generated successfully.", fullPdfPath)
+        } else {
+            GeneratePdfResult(false, "Error generating PDF: ${result.message}")
         }
     }
 

@@ -1168,8 +1168,12 @@ class PageEditorViewModel(
         val pageSetData = _state.value.pageSet ?: return
         val pageId = currentPageId ?: return
         viewModelScope.launch {
-            val result = pagePdfGenerationUseCase.generatePagePdf(pageSetData, pageId, openInGui)
-            _state.update { reduce(it, Action.SetMessage(result.message)) }
+            try {
+                val result = pagePdfGenerationUseCase.generatePagePdf(pageSetData, pageId, openInGui)
+                _state.update { reduce(it, Action.SetMessage(result.message)) }
+            } catch (e: Exception) {
+                _state.update { reduce(it, Action.SetMessage("Error generating page PDF: ${e.message}")) }
+            }
         }
     }
 

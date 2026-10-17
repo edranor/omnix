@@ -80,6 +80,8 @@ fun SettingsGeneralTab(
     onUpdateBackupOnExit: (Boolean) -> Unit,
     onUpdateNavigationShortcutsMode: (org.edranor.omnix.ui.navigation.NavigationShortcutsMode) -> Unit = {},
     onUpdateSyncDesktopAddress: (String) -> Unit = {},
+    onUpdateSyncMobileKey: (String) -> Unit = {},
+    onGenerateSyncMobileKey: () -> Unit = {},
     onAddFont: (AlbumEasyCustomFont) -> Unit = {},
     onUpdateFont: (oldAlias: String, font: AlbumEasyCustomFont) -> Unit = { _, _ -> },
     onDeleteFont: (alias: String) -> Unit = {},
@@ -287,17 +289,28 @@ fun SettingsGeneralTab(
                     }
                 }
 
-                if (!supportsLocalApiServer) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                        thickness = 1.dp,
-                    )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
+                )
 
+                if (!supportsLocalApiServer) {
                     GeneralSyncAddressSettingRow(
                         address = state.syncDesktopAddress,
                         onUpdateAddress = onUpdateSyncDesktopAddress,
                     )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                        thickness = 1.dp,
+                    )
                 }
+
+                GeneralSyncKeySettingRow(
+                    key = state.syncMobileKey,
+                    isServer = supportsLocalApiServer,
+                    onUpdateKey = onUpdateSyncMobileKey,
+                    onGenerateKey = onGenerateSyncMobileKey,
+                )
             }
         }
 
@@ -560,6 +573,214 @@ private fun EditSyncAddressDialog(
                     Button(
                         onClick = {
                             onConfirm(addressInput.trim())
+                        },
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text("Save", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GeneralSyncKeySettingRow(
+    key: String,
+    isServer: Boolean,
+    onUpdateKey: (String) -> Unit,
+    onGenerateKey: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isEditing by remember { mutableStateOf(false) }
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = if (isServer) "Permanent Mobile Sync Key" else "Sync Security Key",
+                style = MaterialTheme.typography.titleSmall,
+            )
+            val displayValue =
+                when {
+                    key.isNotBlank() -> key
+                    isServer -> "None (Temporary 10m tokens generated per session)"
+                    else -> "None (Enter manually or scan desktop QR code)"
+                }
+            Text(
+                text = displayValue,
+                style = MaterialTheme.typography.bodySmall,
+                color =
+                    if (key.isNotEmpty()) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isServer) {
+                OutlinedButton(
+                    onClick = onGenerateKey,
+                    modifier = Modifier.height(32.dp),
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(
+                        text = if (key.isBlank()) "Generate Key" else "Regenerate",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+
+            TooltipIconButton(
+                text = "Edit Sync Key",
+                onClick = { isEditing = true },
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = "Edit Sync Key",
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+
+            if (key.isNotEmpty()) {
+                TooltipIconButton(
+                    text = "Clear Key",
+                    onClick = { onUpdateKey("") },
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Clear Sync Key",
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (isEditing) {
+        EditSyncKeyDialog(
+            initialKey = key,
+            onConfirm = {
+                onUpdateKey(it)
+                isEditing = false
+            },
+            onDismiss = { isEditing = false },
+        )
+    }
+}
+
+@Composable
+private fun EditSyncKeyDialog(
+    initialKey: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var keyInput by remember(initialKey) { mutableStateOf(initialKey) }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
+            modifier =
+                Modifier
+                    .widthIn(min = 400.dp, max = 500.dp)
+                    .fillMaxWidth(0.5f)
+                    .padding(16.dp),
+        ) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Edit Mobile Sync Key",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    TooltipIconButton(
+                        text = "Close",
+                        onClick = onDismiss,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                Text(
+                    text = "A shared security key allows seamless sync connections between this device and desktop without re-entering tokens.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                DesktopFormField(
+                    label = "Sync Key",
+                    value = keyInput,
+                    onValueChange = { keyInput = it },
+                    placeholder = "e.g. MY-SECRET-KEY",
+                    helperText = "Matches the permanent key configured on desktop or mobile",
+                    focusRequester = focusRequester,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text("Cancel", style = MaterialTheme.typography.labelMedium)
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Button(
+                        onClick = {
+                            onConfirm(keyInput.trim())
                         },
                         modifier = Modifier.height(36.dp),
                         shape = RoundedCornerShape(8.dp),

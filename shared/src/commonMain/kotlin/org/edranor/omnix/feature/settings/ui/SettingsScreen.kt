@@ -385,6 +385,12 @@ fun SettingsScreen(
                                 onUpdateSyncDesktopAddress = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateSyncDesktopAddress(it))
                                 },
+                                onUpdateSyncMobileKey = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateSyncMobileKey(it))
+                                },
+                                onGenerateSyncMobileKey = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.GenerateSyncMobileKey)
+                                },
                                 onAddFont = {
                                     viewModel.processIntent(SettingsViewModel.Intent.AddAlbumEasyCustomFont(it))
                                 },

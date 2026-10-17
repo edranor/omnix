@@ -20,24 +20,7 @@ package org.edranor.omnix.feature.sync.ui
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import org.edranor.omnix.core.logging.OmnixLogger
-import platform.AVFoundation.AVAuthorizationStatusAuthorized
-import platform.AVFoundation.AVAuthorizationStatusDenied
-import platform.AVFoundation.AVAuthorizationStatusNotDetermined
-import platform.AVFoundation.AVAuthorizationStatusRestricted
-import platform.AVFoundation.AVCaptureConnection
-import platform.AVFoundation.AVCaptureDevice
-import platform.AVFoundation.AVCaptureDeviceInput
-import platform.AVFoundation.AVCaptureMetadataOutput
-import platform.AVFoundation.AVCaptureMetadataOutputObjectsDelegateProtocol
-import platform.AVFoundation.AVCaptureOutput
-import platform.AVFoundation.AVCaptureSession
-import platform.AVFoundation.AVCaptureVideoPreviewLayer
-import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
-import platform.AVFoundation.AVMediaTypeVideo
-import platform.AVFoundation.AVMetadataMachineReadableCodeObject
-import platform.AVFoundation.AVMetadataObjectTypeQRCode
-import platform.AVFoundation.authorizationStatusForMediaType
-import platform.AVFoundation.requestAccessForMediaType
+import platform.AVFoundation.*
 import platform.Foundation.NSURL
 import platform.UIKit.UIAction
 import platform.UIKit.UIAlertAction
@@ -53,14 +36,20 @@ import platform.UIKit.UIColor
 import platform.UIKit.UIControlEventTouchUpInside
 import platform.UIKit.UIControlStateNormal
 import platform.UIKit.UIFont
+import platform.UIKit.UIInterfaceOrientationLandscapeLeft
+import platform.UIKit.UIInterfaceOrientationLandscapeRight
+import platform.UIKit.UIInterfaceOrientationPortrait
+import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
 import platform.UIKit.UILabel
 import platform.UIKit.UIModalPresentationFullScreen
 import platform.UIKit.UITextAlignmentCenter
 import platform.UIKit.UIView
 import platform.UIKit.UIViewController
 import platform.UIKit.UIWindow
+import platform.darwin.DISPATCH_QUEUE_PRIORITY_DEFAULT
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_global_queue
 import platform.darwin.dispatch_get_main_queue
 
 /**
@@ -172,6 +161,7 @@ private class QrScannerViewController(
 ) : UIViewController(nibName = null, bundle = null) {
     private var captureSession: AVCaptureSession? = null
     private var previewLayer: AVCaptureVideoPreviewLayer? = null
+    private var metadataDelegate: AVCaptureMetadataOutputObjectsDelegateProtocol? = null
     private var isDisposed = false
 
     override fun viewDidLoad() {
@@ -185,21 +175,43 @@ private class QrScannerViewController(
     override fun viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         previewLayer?.frame = view.layer.bounds
+        updateVideoOrientation()
     }
 
     override fun viewWillAppear(animated: Boolean) {
         super.viewWillAppear(animated)
-        if (captureSession?.running == false) {
-            dispatch_async(dispatch_get_main_queue()) {
-                captureSession?.startRunning()
+        val session = captureSession ?: return
+        if (!session.running) {
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {
+                session.startRunning()
             }
         }
     }
 
     override fun viewWillDisappear(animated: Boolean) {
         super.viewWillDisappear(animated)
-        if (captureSession?.running == true) {
-            captureSession?.stopRunning()
+        val session = captureSession ?: return
+        if (session.running) {
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {
+                session.stopRunning()
+            }
+        }
+    }
+
+    private fun updateVideoOrientation() {
+        val connection = previewLayer?.connection ?: return
+        if (!connection.supportsVideoOrientation) return
+        val orientation = view.window?.windowScene?.interfaceOrientation ?: return
+        when (orientation) {
+            UIInterfaceOrientationPortrait ->
+                connection.videoOrientation = AVCaptureVideoOrientationPortrait
+            UIInterfaceOrientationPortraitUpsideDown ->
+                connection.videoOrientation = AVCaptureVideoOrientationPortraitUpsideDown
+            UIInterfaceOrientationLandscapeLeft ->
+                connection.videoOrientation = AVCaptureVideoOrientationLandscapeLeft
+            UIInterfaceOrientationLandscapeRight ->
+                connection.videoOrientation = AVCaptureVideoOrientationLandscapeRight
+            else -> {}
         }
     }
 
@@ -208,38 +220,71 @@ private class QrScannerViewController(
         val session = AVCaptureSession()
         captureSession = session
 
+        if (session.canSetSessionPreset(AVCaptureSessionPresetHigh)) {
+            session.sessionPreset = AVCaptureSessionPresetHigh
+        }
+
+        configureDeviceFocus(device)
+
         val input = AVCaptureDeviceInput.deviceInputWithDevice(device, null) ?: return
         if (session.canAddInput(input)) {
             session.addInput(input)
         }
 
-        val metadataOutput = AVCaptureMetadataOutput()
-        if (session.canAddOutput(metadataOutput)) {
-            session.addOutput(metadataOutput)
+        setupMetadataOutput(session)
+        setupPreviewLayer(session)
+    }
 
-            val delegate =
-                object : NSObject(), AVCaptureMetadataOutputObjectsDelegateProtocol {
-                    override fun captureOutput(
-                        output: AVCaptureOutput,
-                        didOutputMetadataObjects: List<*>,
-                        fromConnection: AVCaptureConnection,
-                    ) {
-                        if (isDisposed) return
-                        val codeObject = didOutputMetadataObjects.firstOrNull() as? AVMetadataMachineReadableCodeObject ?: return
-                        val stringVal = codeObject.stringValue ?: return
-                        if (stringVal.isNotBlank()) {
-                            isDisposed = true
-                            tearDown()
-                            dismissViewControllerAnimated(true) {
-                                onScanned(stringVal)
-                            }
+    private fun configureDeviceFocus(device: AVCaptureDevice) {
+        if (!device.isFocusModeSupported(AVCaptureFocusModeContinuousAutoFocus)) return
+        if (device.lockForConfiguration(null)) {
+            device.focusMode = AVCaptureFocusModeContinuousAutoFocus
+            device.unlockForConfiguration()
+        }
+    }
+
+    private fun setupMetadataOutput(session: AVCaptureSession) {
+        val metadataOutput = AVCaptureMetadataOutput()
+        if (!session.canAddOutput(metadataOutput)) return
+        session.addOutput(metadataOutput)
+
+        val delegate =
+            object : NSObject(), AVCaptureMetadataOutputObjectsDelegateProtocol {
+                override fun captureOutput(
+                    output: AVCaptureOutput,
+                    didOutputMetadataObjects: List<*>,
+                    fromConnection: AVCaptureConnection,
+                ) {
+                    handleMetadataObjects(didOutputMetadataObjects)
+                }
+            }
+        this.metadataDelegate = delegate
+        metadataOutput.setMetadataObjectsDelegate(delegate, dispatch_get_main_queue())
+        metadataOutput.metadataObjectTypes = listOf(AVMetadataObjectTypeQRCode)
+    }
+
+    private fun handleMetadataObjects(objects: List<*>) {
+        if (isDisposed) return
+        for (obj in objects) {
+            val codeObject = obj as? AVMetadataMachineReadableCodeObject ?: continue
+            if (codeObject.type == AVMetadataObjectTypeQRCode) {
+                val stringVal = codeObject.stringValue
+                if (!stringVal.isNullOrBlank()) {
+                    isDisposed = true
+                    OmnixLogger.i("PlatformQrScanner", "QR Code detected by camera")
+                    dispatch_async(dispatch_get_main_queue()) {
+                        tearDown()
+                        dismissViewControllerAnimated(true) {
+                            onScanned(stringVal)
                         }
                     }
+                    return
                 }
-            metadataOutput.setMetadataObjectsDelegate(delegate, dispatch_get_main_queue())
-            metadataOutput.metadataObjectTypes = listOf(AVMetadataObjectTypeQRCode)
+            }
         }
+    }
 
+    private fun setupPreviewLayer(session: AVCaptureSession) {
         val preview = AVCaptureVideoPreviewLayer(session = session)
         preview.videoGravity = AVLayerVideoGravityResizeAspectFill
         preview.frame = view.layer.bounds
@@ -311,10 +356,14 @@ private class QrScannerViewController(
     }
 
     private fun tearDown() {
-        if (captureSession?.running == true) {
-            captureSession?.stopRunning()
-        }
+        val session = captureSession
         captureSession = null
+        metadataDelegate = null
+        if (session?.running == true) {
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {
+                session.stopRunning()
+            }
+        }
         previewLayer?.removeFromSuperlayer()
         previewLayer = null
     }

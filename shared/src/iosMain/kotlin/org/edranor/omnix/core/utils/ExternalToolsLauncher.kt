@@ -206,6 +206,7 @@ actual class ExternalToolsLauncher {
                 if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
                     activityVc.popoverPresentationController?.sourceView = topVc.view
                     activityVc.popoverPresentationController?.sourceRect = topVc.view.bounds
+                    activityVc.popoverPresentationController?.permittedArrowDirections = 0u
                 }
                 topVc.presentViewController(activityVc, animated = true, completion = null)
             }

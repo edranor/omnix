@@ -937,4 +937,57 @@ class JvmEmbeddedApiServerTest {
             testServer.stop()
         }
     }
+
+    @Test
+    fun testSyncPersistentKeyAuthentication() {
+        val fakeSyncProvider =
+            object : DatabaseSyncProvider {
+                override fun getActiveDatabaseName(): String = "persistent.db"
+
+                override fun getDatabaseSizeBytes(databaseName: String?): Long = 100L
+
+                override fun createSnapshot(databaseName: String?): java.io.File {
+                    val f = java.io.File.createTempFile("test_snapshot_", ".db")
+                    f.writeBytes("SQLite format 3\u0000dummy".toByteArray())
+                    return f
+                }
+            }
+
+        val inMemorySettings = com.russhwolf.settings.MapSettings()
+        val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(inMemorySettings)
+        settingsRepo.updateSyncMobileKey("SAVED-KEY-123")
+
+        val testServer =
+            JvmEmbeddedApiServer(
+                activeItemTracker = activeItemTracker,
+                imageRepository = imageRepository,
+                databaseSyncProvider = fakeSyncProvider,
+                settingsRepository = settingsRepo,
+            )
+        assertTrue(testServer.start(0))
+        val testPort = testServer.boundPort.value
+
+        try {
+            // Persistent key should authenticate successfully without generating a dynamic token
+            val reqValid =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$testPort/api/sync/info?token=SAVED-KEY-123"))
+                    .GET()
+                    .build()
+            val respValid = client.send(reqValid, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, respValid.statusCode())
+            assertTrue(respValid.body().contains("\"activeDatabase\":\"persistent.db\""))
+
+            // Wrong key should fail with 401
+            val reqWrong =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$testPort/api/sync/info?token=WRONG-KEY"))
+                    .GET()
+                    .build()
+            val respWrong = client.send(reqWrong, HttpResponse.BodyHandlers.ofString())
+            assertEquals(401, respWrong.statusCode())
+        } finally {
+            testServer.stop()
+        }
+    }
 }

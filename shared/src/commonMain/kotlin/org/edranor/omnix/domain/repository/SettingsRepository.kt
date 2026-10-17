@@ -260,4 +260,10 @@ interface SettingsRepository {
 
     /** Updates the stored desktop server address for mobile Wi-Fi synchronization. */
     fun updateSyncDesktopAddress(address: String)
+
+    /** Observable state of the stored persistent security key / token for mobile Wi-Fi synchronization. */
+    val syncMobileKey: StateFlow<String>
+
+    /** Updates the stored persistent security key / token for mobile Wi-Fi synchronization. */
+    fun updateSyncMobileKey(key: String)
 }

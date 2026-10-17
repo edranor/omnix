@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,6 +33,7 @@ import com.russhwolf.settings.NSUserDefaultsSettings
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.di.appModule
@@ -41,36 +44,66 @@ import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIViewController
 import platform.posix.memcpy
 
-// The SQLite driver and database are process-level singletons.
-// They must NOT be created inside the composable content lambda, as that lambda can be
-// re-invoked on recomposition, hot-reload, or ViewController recreation.
-private val iosDriver by lazy {
+private var iosDriverInstance: NativeSqliteDriver? = null
+private var iosDatabaseInstance: OmnixDatabase? = null
+private var koinAppInstance: org.koin.core.KoinApplication? = null
+private val databaseReloadTrigger = MutableStateFlow(0)
+
+private fun getOrCreateIosDatabase(): Pair<NativeSqliteDriver, OmnixDatabase> {
+    val existingDriver = iosDriverInstance
+    val existingDb = iosDatabaseInstance
+    if (existingDriver != null && existingDb != null) {
+        return existingDriver to existingDb
+    }
     val d = NativeSqliteDriver(OmnixDatabase.Schema, "omnix.db")
     org.edranor.omnix.database.DatabaseMigrationManager().migrateIfNeeded(d)
-    d
+    val db = OmnixDatabase(d)
+    iosDriverInstance = d
+    iosDatabaseInstance = db
+    return d to db
 }
-private val iosDatabase by lazy { OmnixDatabase(iosDriver) }
 
-// Koin is also initialized once, outside the composable.
-// Placing KoinApplication *inside* a composable means it starts via `remember`, which is
-// scoped to a single composition. If the composition is torn down and re-created (e.g., the
-// ViewController is recreated, the app returns from background, or Xcode re-sets content),
-// Koin starts a second time and throws KoinApplicationAlreadyStartedException — an unhandled
-// Kotlin exception that crosses the Kotlin/Native → ObjC boundary and triggers
-// terminateWithUnhandledException / abort().
-private val koinApp by lazy {
+private val iosDatabase: OmnixDatabase
+    get() = getOrCreateIosDatabase().second
+
+private fun getOrCreateKoinApp(): org.koin.core.KoinApplication {
+    val existing = koinAppInstance
+    if (existing != null) return existing
+
+    val (driver, db) = getOrCreateIosDatabase()
     val iosPlatformModule =
         module {
-            single<app.cash.sqldelight.db.SqlDriver> { iosDriver }
-            single { iosDatabase }
+            single<app.cash.sqldelight.db.SqlDriver> { driver }
+            single { db }
             single<com.russhwolf.settings.Settings> {
                 NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults)
             }
             single<org.edranor.omnix.core.utils.TemplateEngine> { org.edranor.omnix.core.utils.FallbackTemplateEngine() }
         }
-    koinApplication {
-        modules(appModule, repositoryModule, iosPlatformModule)
+    val app =
+        koinApplication {
+            modules(appModule, repositoryModule, iosPlatformModule)
+        }
+    koinAppInstance = app
+    return app
+}
+
+private val koinApp: org.koin.core.KoinApplication
+    get() = getOrCreateKoinApp()
+
+/**
+ * Reloads the iOS database connection and resets the Koin DI container, allowing newly restored
+ * databases to be immediately loaded into memory without restarting the application.
+ */
+fun reloadIosDatabase() {
+    closeDatabase()
+    try {
+        koinAppInstance?.koin?.close()
+    } catch (e: Exception) {
+        org.edranor.omnix.core.logging.OmnixLogger.e("MainViewController", "Error closing Koin during reload: ${e.message}", e)
     }
+    koinAppInstance = null
+    databaseReloadTrigger.value++
 }
 
 @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
@@ -102,10 +135,9 @@ fun MainViewController(
     var startupError: String? = null
     try {
         println("[Omnix] Preflight Step 1: Initializing driver and DB...")
-        val d = iosDriver
-        val db = iosDatabase
+        val (d, db) = getOrCreateIosDatabase()
         println("[Omnix] Preflight Step 2: Initializing Koin Application...")
-        val koin = koinApp.koin
+        val koin = getOrCreateKoinApp().koin
         println("[Omnix] Preflight Step 3: Checking core dependencies...")
         koin.get<org.edranor.omnix.core.domain.tools.PluginHookCoordinator>()
         koin.get<org.edranor.omnix.feature.reports.domain.ReportsAutomationCoordinator>()
@@ -153,34 +185,44 @@ fun MainViewController(
     }
 
     return ComposeUIViewController {
-        val viewModelStore = androidx.compose.runtime.remember { androidx.lifecycle.ViewModelStore() }
+        val reloadTrigger by databaseReloadTrigger.collectAsState()
+        val currentKoin =
+            androidx.compose.runtime.remember(reloadTrigger) {
+                getOrCreateKoinApp().koin
+            }
+        val viewModelStore = androidx.compose.runtime.remember(reloadTrigger) { androidx.lifecycle.ViewModelStore() }
         val viewModelStoreOwner =
-            androidx.compose.runtime.remember {
+            androidx.compose.runtime.remember(reloadTrigger) {
                 object : androidx.lifecycle.ViewModelStoreOwner {
                     override val viewModelStore = viewModelStore
                 }
             }
-        androidx.compose.runtime.DisposableEffect(Unit) {
+        androidx.compose.runtime.DisposableEffect(reloadTrigger) {
             onDispose { viewModelStore.clear() }
         }
 
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides viewModelStoreOwner,
         ) {
-            App(
-                koin = koinApp.koin,
-                onImportRequested = {
-                    println("[Omnix] onImportRequested triggered from UI")
-                    onImportRequested()
-                },
-                onBulkImageImportRequested = {
-                    println("[Omnix] onBulkImageImportRequested triggered from UI")
-                    onBulkImageImportRequested()
-                },
-                onExportRequested = onExportRequested,
-                onBackupRequested = onBackupRequested,
-                onRestoreRequested = onRestoreRequested,
-            )
+            androidx.compose.runtime.key(reloadTrigger) {
+                App(
+                    koin = currentKoin,
+                    onImportRequested = {
+                        println("[Omnix] onImportRequested triggered from UI")
+                        onImportRequested()
+                    },
+                    onBulkImageImportRequested = {
+                        println("[Omnix] onBulkImageImportRequested triggered from UI")
+                        onBulkImageImportRequested()
+                    },
+                    onExportRequested = onExportRequested,
+                    onBackupRequested = onBackupRequested,
+                    onRestoreRequested = onRestoreRequested,
+                    onDatabaseReloaded = {
+                        reloadIosDatabase()
+                    },
+                )
+            }
         }
     }
 }
@@ -200,7 +242,8 @@ fun getDatabasePath(): String {
 
 fun checkpointDatabase() {
     try {
-        iosDriver.executeQuery(
+        val (driver, _) = getOrCreateIosDatabase()
+        driver.executeQuery(
             identifier = null,
             sql = "PRAGMA wal_checkpoint(TRUNCATE);",
             mapper = { cursor ->
@@ -217,10 +260,12 @@ fun checkpointDatabase() {
 
 fun closeDatabase() {
     try {
-        iosDriver.close()
+        iosDriverInstance?.close()
     } catch (e: Exception) {
         org.edranor.omnix.core.logging.OmnixLogger.e("MainViewController", "Error closing database: ${e.message}", e)
     }
+    iosDriverInstance = null
+    iosDatabaseInstance = null
 }
 
 private val iosScope =

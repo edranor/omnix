@@ -22,6 +22,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,6 +40,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.core.utils.QrCodeGenerator
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.api.ApiServer
 import org.edranor.omnix.feature.api.ApiServerStatus
 import org.edranor.omnix.feature.sync.domain.SyncConnectionConfig
@@ -72,11 +75,13 @@ import org.koin.compose.getKoin
  *
  * @param onDismiss Callback invoked when closing the dialog.
  * @param apiServer Injected local API server instance.
+ * @param settingsRepository Optional settings repository to persist permanent mobile sync keys.
  */
 @Composable
 fun MobileSyncDialog(
     onDismiss: () -> Unit,
     apiServer: ApiServer? = getKoin().getOrNull(),
+    settingsRepository: SettingsRepository? = getKoin().getOrNull(),
 ) {
     val clipboardManager = LocalClipboardManager.current
     var copiedToClipboard by remember { mutableStateOf(false) }
@@ -176,8 +181,17 @@ fun MobileSyncDialog(
                         Text("Start API Server")
                     }
                 } else {
-                    // Running: Generate pairing token and URI
-                    val pairingToken = remember { apiServer?.generateSyncToken(600) ?: "" }
+                    // Running: Generate or use permanent pairing token and URI
+                    val savedKey by (settingsRepository?.syncMobileKey?.collectAsState() ?: remember { mutableStateOf("") })
+                    var tempToken by remember { mutableStateOf<String?>(null) }
+                    val pairingToken =
+                        remember(savedKey, tempToken) {
+                            if (savedKey.isNotBlank()) {
+                                savedKey
+                            } else {
+                                tempToken ?: (apiServer?.generateSyncToken(600) ?: "").also { tempToken = it }
+                            }
+                        }
                     val pairingConfig =
                         remember(lanIp, boundPort, pairingToken) {
                             SyncConnectionConfig(
@@ -235,6 +249,74 @@ fun MobileSyncDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+
+                    // Sync Key Card (Permanent or Temporary)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (savedKey.isNotBlank()) "Permanent Sync Key" else "Temporary Token (10m)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color =
+                                        if (savedKey.isNotBlank()) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                )
+                                Text(
+                                    text = pairingToken,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (savedKey.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+                                            val newKey = (1..8).map { chars.random() }.joinToString("")
+                                            settingsRepository?.updateSyncMobileKey(newKey)
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    ) {
+                                        Text("Regenerate", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            settingsRepository?.updateSyncMobileKey("")
+                                            tempToken = apiServer?.generateSyncToken(600) ?: ""
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    ) {
+                                        Text("Clear", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = {
+                                            val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+                                            val newKey = (1..8).map { chars.random() }.joinToString("")
+                                            settingsRepository?.updateSyncMobileKey(newKey)
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    ) {
+                                        Text("Save Permanent Key", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Direct Link Card with Copy Button

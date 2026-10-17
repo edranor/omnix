@@ -85,18 +85,21 @@ private enum class SyncStep {
  * @param onDismiss Callback invoked to close the dialog.
  * @param syncClient Injected or default [MobileSyncClient] instance.
  * @param settingsRepository Multiplatform settings repository used to store desktop address.
+ * @param onDatabaseReloaded Callback invoked after restoring and reloading the database.
  */
 @Composable
 fun MobileSyncReceiverDialog(
     onDismiss: () -> Unit,
     syncClient: MobileSyncClient = remember { MobileSyncClient() },
     settingsRepository: SettingsRepository? = getKoin().getOrNull(),
+    onDatabaseReloaded: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
 
     val storedAddress = remember { settingsRepository?.syncDesktopAddress?.value ?: "" }
+    val storedKey = remember { settingsRepository?.syncMobileKey?.value ?: "" }
     var addressInput by remember { mutableStateOf(storedAddress) }
-    var tokenInput by remember { mutableStateOf("") }
+    var tokenInput by remember { mutableStateOf(storedKey) }
     var currentStep by remember { mutableStateOf(SyncStep.CONFIG) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var serverInfo by remember { mutableStateOf<SyncInfoResponse?>(null) }
@@ -210,6 +213,7 @@ fun MobileSyncReceiverDialog(
                                                 addressInput = cleanHostPort
                                                 if (!parsed.token.isNullOrBlank()) {
                                                     tokenInput = parsed.token
+                                                    settingsRepository?.updateSyncMobileKey(parsed.token)
                                                 }
                                                 settingsRepository?.updateSyncDesktopAddress(cleanHostPort)
 
@@ -300,9 +304,38 @@ fun MobileSyncReceiverDialog(
                         OutlinedTextField(
                             value = tokenInput,
                             onValueChange = { tokenInput = it },
-                            label = { Text("Pairing Token (optional if in link)") },
+                            label = { Text("Pairing Token / Security Key (optional if in link)") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
+                            trailingIcon = {
+                                if (tokenInput.isNotEmpty()) {
+                                    IconButton(onClick = {
+                                        tokenInput = ""
+                                        settingsRepository?.updateSyncMobileKey("")
+                                    }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Clear token",
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            supportingText = {
+                                if (storedKey.isNotBlank() && tokenInput == storedKey) {
+                                    Text(
+                                        text = "Using saved security key",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                } else if (tokenInput.isNotBlank()) {
+                                    Text(
+                                        text = "Key will be saved on this device",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            },
                         )
 
                         Row(
@@ -329,6 +362,9 @@ fun MobileSyncReceiverDialog(
                                             addressInput.trim()
                                         }
                                     settingsRepository?.updateSyncDesktopAddress(cleanAddressToStore)
+                                    if (tokenInput.isNotBlank()) {
+                                        settingsRepository?.updateSyncMobileKey(tokenInput.trim())
+                                    }
 
                                     statusMessage = null
                                     scope.launch {
@@ -523,7 +559,7 @@ fun MobileSyncReceiverDialog(
                                     Text(
                                         text = "Successfully updated database (${formatOneDecimal(
                                             sizeMb,
-                                        )} MB). Please restart Omnix to open your collection.",
+                                        )} MB). Tap Open Collection to load your collection.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     )
@@ -532,10 +568,13 @@ fun MobileSyncReceiverDialog(
                         }
 
                         Button(
-                            onClick = onDismiss,
+                            onClick = {
+                                onDatabaseReloaded()
+                                onDismiss()
+                            },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("Done")
+                            Text("Open Collection")
                         }
                     }
                 }

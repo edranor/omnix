@@ -62,6 +62,7 @@ data class SettingsViewState(
     val apiServerLastError: String? = null,
     val navigationShortcutsMode: org.edranor.omnix.ui.navigation.NavigationShortcutsMode = org.edranor.omnix.ui.navigation.NavigationShortcutsMode.BOTH,
     val syncDesktopAddress: String = "",
+    val syncMobileKey: String = "",
 )
 
 /**
@@ -129,6 +130,12 @@ class SettingsViewModel(
 
         /** Updates the stored desktop server address for mobile Wi-Fi synchronization. */
         data class UpdateSyncDesktopAddress(val address: String) : Intent
+
+        /** Updates the stored persistent security key / token for mobile Wi-Fi synchronization. */
+        data class UpdateSyncMobileKey(val key: String) : Intent
+
+        /** Generates and persists a new random persistent security key. */
+        data object GenerateSyncMobileKey : Intent
 
         /** Updates the Google Gemini AI API key. */
         data class UpdateGeminiApiKey(val key: String) : Intent
@@ -288,6 +295,11 @@ class SettingsViewModel(
                 _state.update { it.copy(syncDesktopAddress = addr) }
             }
         }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.syncMobileKey.collect { key ->
+                _state.update { it.copy(syncMobileKey = key) }
+            }
+        }
         val initialGeminiKey = settingsRepository.getSetting("gemini_api_key")
         _state.update { it.copy(geminiApiKey = initialGeminiKey) }
     }
@@ -331,6 +343,12 @@ class SettingsViewModel(
             is Intent.UpdateShowTagsAsTab -> settingsRepository.updateShowTagsAsTab(intent.show)
             is Intent.UpdateShowCatalogsAsTab -> settingsRepository.updateShowCatalogsAsTab(intent.show)
             is Intent.UpdateSyncDesktopAddress -> settingsRepository.updateSyncDesktopAddress(intent.address)
+            is Intent.UpdateSyncMobileKey -> settingsRepository.updateSyncMobileKey(intent.key)
+            is Intent.GenerateSyncMobileKey -> {
+                val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+                val randomKey = (1..8).map { chars.random() }.joinToString("")
+                settingsRepository.updateSyncMobileKey(randomKey)
+            }
             is Intent.UpdateGeminiApiKey -> {
                 settingsRepository.upsertSetting("gemini_api_key", intent.key)
                 _state.update { it.copy(geminiApiKey = intent.key) }

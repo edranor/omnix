@@ -178,7 +178,11 @@ class JvmEmbeddedApiServer(
      * @return `true` if valid and unexpired; `false` otherwise.
      */
     fun validateSyncToken(token: String?): Boolean {
-        if (token == null) return false
+        if (token.isNullOrBlank()) return false
+        val savedKey = settingsRepository?.syncMobileKey?.value
+        if (!savedKey.isNullOrBlank() && token == savedKey) {
+            return true
+        }
         val expiry = syncTokens[token] ?: return false
         if (System.currentTimeMillis() > expiry) {
             syncTokens.remove(token)
@@ -186,6 +190,8 @@ class JvmEmbeddedApiServer(
         }
         return true
     }
+
+    private fun isSyncAuthRequired(): Boolean = !settingsRepository?.syncMobileKey?.value.isNullOrBlank() || syncTokens.isNotEmpty()
 
     override fun start(port: Int): Boolean {
         synchronized(lock) {
@@ -868,7 +874,7 @@ class JvmEmbeddedApiServer(
 
         val queryParams = parseQueryParams(exchange.requestURI)
         val token = queryParams["token"]
-        if (syncTokens.isNotEmpty() && !validateSyncToken(token)) {
+        if (isSyncAuthRequired() && !validateSyncToken(token)) {
             sendErrorResponse(exchange, 401, "Unauthorized: Invalid or expired pairing token")
             return
         }
@@ -894,7 +900,7 @@ class JvmEmbeddedApiServer(
 
         val queryParams = parseQueryParams(exchange.requestURI)
         val token = queryParams["token"]
-        if (syncTokens.isNotEmpty() && !validateSyncToken(token)) {
+        if (isSyncAuthRequired() && !validateSyncToken(token)) {
             sendErrorResponse(exchange, 401, "Unauthorized: Invalid or expired pairing token")
             return
         }

@@ -364,6 +364,15 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         upsertSetting("sync_desktop_address", clean)
         _syncDesktopAddress.value = clean
     }
+
+    private val _syncMobileKey = MutableStateFlow(getSetting("sync_mobile_key", ""))
+    override val syncMobileKey: StateFlow<String> = _syncMobileKey.asStateFlow()
+
+    override fun updateSyncMobileKey(key: String) {
+        val clean = key.trim()
+        upsertSetting("sync_mobile_key", clean)
+        _syncMobileKey.value = clean
+    }
 }
 
 fun SettingsRepository(settings: Settings): SettingsRepository = SettingsRepositoryImpl(settings)

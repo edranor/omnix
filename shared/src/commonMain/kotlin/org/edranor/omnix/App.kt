@@ -73,6 +73,7 @@ import org.koin.dsl.module
  * @param onSelectDirectory Callback invoked to select a directory for settings or exports.
  * @param onSelectFile Callback invoked to select a file for settings or imports.
  * @param koin Pre-built Koin instance to use instead of starting a new one inside the composable. Required on iOS to prevent Koin initialization exceptions.
+ * @param onDatabaseReloaded Callback invoked when the active database has been reloaded.
  */
 @Suppress("FunctionName", "DEPRECATION")
 @Composable
@@ -89,6 +90,7 @@ fun App(
     onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     koin: Koin? = null,
+    onDatabaseReloaded: () -> Unit = {},
 ) {
     val isDark = isSystemInDarkTheme()
     val colors =
@@ -169,6 +171,7 @@ fun App(
                 } else {
                     org.edranor.omnix.feature.sync.ui.MobileSyncReceiverDialog(
                         onDismiss = { showMobileSyncDialog = false },
+                        onDatabaseReloaded = onDatabaseReloaded,
                     )
                 }
             }

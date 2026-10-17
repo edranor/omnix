@@ -762,126 +762,130 @@ class PageSetEditorViewModel(
     @Suppress("LongMethod")
     private fun generatePdf(openInGui: Boolean = false) {
         viewModelScope.launch {
-            val currentPageSet = _pageSet.value ?: return@launch
-            val currentPages = _pages.value
+            try {
+                val currentPageSet = _pageSet.value ?: return@launch
+                val currentPages = _pages.value
 
-            for (p in currentPages) {
-                val hasSelection = !p.setId.isNullOrBlank() || !p.filterId.isNullOrBlank() || !p.searchQuery.isNullOrBlank()
-                if (hasSelection && pageSetRepository.getElementsForPage(p.id).isEmpty()) {
-                    populatePageItemsInternal(p.id, p.setId, p.filterId, p.searchQuery, null)
-                }
-            }
-
-            var templatesLoc = settingsRepository.templatesLocation.first()
-            if (templatesLoc.isBlank()) {
-                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
-            }
-            val editorLoc = settingsRepository.editorDocumentsLocation.first()
-
-            val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
-            val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getGeneratedReportsDir() } }
-
-            val pagesWithElements =
-                currentPages.map { page ->
-                    val elements = pageSetRepository.getElementsForPage(page.id)
-                    val resolvedElems =
-                        PageImageResolver.resolveImageElements(
-                            elements = elements,
-                            targetDir = tempDir,
-                            imageRepository = imageRepository,
-                            externalToolsLauncher = externalToolsLauncher,
-                        )
-                    Pair(page, resolvedElems)
+                for (p in currentPages) {
+                    val hasSelection = !p.setId.isNullOrBlank() || !p.filterId.isNullOrBlank() || !p.searchQuery.isNullOrBlank()
+                    if (hasSelection && pageSetRepository.getElementsForPage(p.id).isEmpty()) {
+                        populatePageItemsInternal(p.id, p.setId, p.filterId, p.searchQuery, null)
+                    }
                 }
 
-            val hasCustomPageTemplates =
-                pagesWithElements.any { (page, _) ->
-                    !page.templateFilename.isNullOrBlank() && page.templateFilename != currentPageSet.templateFilename
+                var templatesLoc = settingsRepository.templatesLocation.first()
+                if (templatesLoc.isBlank()) {
+                    templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
                 }
+                val editorLoc = settingsRepository.editorDocumentsLocation.first()
 
-            val ast: OmnixAlbumAst =
-                if (!hasCustomPageTemplates) {
-                    val templateFile =
-                        if (currentPageSet.templateFilename.isNullOrBlank()) {
-                            BuiltInTemplates.DEFAULT_TEMPLATE_NAME
-                        } else {
-                            currentPageSet.templateFilename
-                        }
-                    val templateContent =
-                        if (templateFile.isNotBlank()) {
-                            val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
-                            if (content == null) {
-                                if (templateFile == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
-                                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
-                                } else {
-                                    reduce(
-                                        Action.SetMessage(
-                                            "Warning: Could not read template file '$templateFile' from Templates Directory.",
-                                        ),
-                                    )
-                                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
-                                }
+                val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
+                val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getGeneratedReportsDir() } }
+
+                val pagesWithElements =
+                    currentPages.map { page ->
+                        val elements = pageSetRepository.getElementsForPage(page.id)
+                        val resolvedElems =
+                            PageImageResolver.resolveImageElements(
+                                elements = elements,
+                                targetDir = tempDir,
+                                imageRepository = imageRepository,
+                                externalToolsLauncher = externalToolsLauncher,
+                            )
+                        Pair(page, resolvedElems)
+                    }
+
+                val hasCustomPageTemplates =
+                    pagesWithElements.any { (page, _) ->
+                        !page.templateFilename.isNullOrBlank() && page.templateFilename != currentPageSet.templateFilename
+                    }
+
+                val ast: OmnixAlbumAst =
+                    if (!hasCustomPageTemplates) {
+                        val templateFile =
+                            if (currentPageSet.templateFilename.isNullOrBlank()) {
+                                BuiltInTemplates.DEFAULT_TEMPLATE_NAME
                             } else {
-                                content
+                                currentPageSet.templateFilename
                             }
-                        } else {
-                            BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
-                        }
-                    albumEasyGenerator.buildAst(currentPageSet, pagesWithElements, templateContent)
-                } else {
-                    val perPageAsts =
-                        pagesWithElements.map { pageWithElements ->
-                            val (page, _) = pageWithElements
-                            val pageTplFile =
-                                page.templateFilename?.takeIf { it.isNotBlank() }
-                                    ?: currentPageSet.templateFilename?.takeIf { it.isNotBlank() }
-                                    ?: BuiltInTemplates.DEFAULT_TEMPLATE_NAME
-                            val pageTplContent =
-                                externalToolsLauncher.readTextFile(templatesLoc, pageTplFile)
-                                    ?: if (pageTplFile == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                        val templateContent =
+                            if (templateFile.isNotBlank()) {
+                                val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
+                                if (content == null) {
+                                    if (templateFile == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
                                         BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
                                     } else {
-                                        ""
+                                        reduce(
+                                            Action.SetMessage(
+                                                "Warning: Could not read template file '$templateFile' from Templates Directory.",
+                                            ),
+                                        )
+                                        BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
                                     }
-                            albumEasyGenerator.buildAst(currentPageSet, listOf(pageWithElements), pageTplContent)
+                                } else {
+                                    content
+                                }
+                            } else {
+                                BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+                            }
+                        albumEasyGenerator.buildAst(currentPageSet, pagesWithElements, templateContent)
+                    } else {
+                        val perPageAsts =
+                            pagesWithElements.map { pageWithElements ->
+                                val (page, _) = pageWithElements
+                                val pageTplFile =
+                                    page.templateFilename?.takeIf { it.isNotBlank() }
+                                        ?: currentPageSet.templateFilename?.takeIf { it.isNotBlank() }
+                                        ?: BuiltInTemplates.DEFAULT_TEMPLATE_NAME
+                                val pageTplContent =
+                                    externalToolsLauncher.readTextFile(templatesLoc, pageTplFile)
+                                        ?: if (pageTplFile == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                                            BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+                                        } else {
+                                            ""
+                                        }
+                                albumEasyGenerator.buildAst(currentPageSet, listOf(pageWithElements), pageTplContent)
+                            }
+                        val firstAst = perPageAsts.firstOrNull() ?: albumEasyGenerator.buildAst(currentPageSet, emptyList(), "")
+                        firstAst.copy(
+                            pages = perPageAsts.flatMap { it.pages },
+                            customFonts = perPageAsts.flatMap { it.customFonts }.distinctBy { it.alias },
+                        )
+                    }
+
+                val baseFileName = "${currentPageSet.name.replace(" ", "_")}_PageSet"
+
+                if (openInGui) {
+                    val txtContent = AlbumEasyAstEmitter.emit(ast)
+                    val txtFile = "$baseFileName.txt"
+                    externalToolsLauncher.writeTextFile(tempDir, txtFile, txtContent)
+                    val fullTxtPath =
+                        if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
+                            "$tempDir$txtFile"
+                        } else {
+                            "$tempDir/$txtFile"
                         }
-                    val firstAst = perPageAsts.firstOrNull() ?: albumEasyGenerator.buildAst(currentPageSet, emptyList(), "")
-                    firstAst.copy(
-                        pages = perPageAsts.flatMap { it.pages },
-                        customFonts = perPageAsts.flatMap { it.customFonts }.distinctBy { it.alias },
-                    )
-                }
-
-            val baseFileName = "${currentPageSet.name.replace(" ", "_")}_PageSet"
-
-            if (openInGui) {
-                val txtContent = AlbumEasyAstEmitter.emit(ast)
-                val txtFile = "$baseFileName.txt"
-                externalToolsLauncher.writeTextFile(tempDir, txtFile, txtContent)
-                val fullTxtPath =
-                    if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
-                        "$tempDir$txtFile"
-                    } else {
-                        "$tempDir/$txtFile"
-                    }
-                val editorPath = settingsRepository.textEditorPath.first()
-                externalToolsLauncher.launchTextEditor(editorPath, fullTxtPath)
-                reduce(Action.SetMessage("AlbumEasy (.txt) exported to: $fullTxtPath"))
-            } else {
-                val pdfFile = "$baseFileName.pdf"
-                val fullPdfPath =
-                    if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
-                        "$tempDir$pdfFile"
-                    } else {
-                        "$tempDir/$pdfFile"
-                    }
-                val result = directPdfGenerator.generatePdf(ast, fullPdfPath, tempDir)
-                if (result.success) {
-                    reduce(Action.SetMessage("Page Set PDF generated: $pdfFile"))
-                    externalToolsLauncher.launchTextEditor("", fullPdfPath)
+                    val editorPath = settingsRepository.textEditorPath.first()
+                    externalToolsLauncher.launchTextEditor(editorPath, fullTxtPath)
+                    reduce(Action.SetMessage("AlbumEasy (.txt) exported to: $fullTxtPath"))
                 } else {
-                    reduce(Action.SetMessage("Error: ${result.message}"))
+                    val pdfFile = "$baseFileName.pdf"
+                    val fullPdfPath =
+                        if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
+                            "$tempDir$pdfFile"
+                        } else {
+                            "$tempDir/$pdfFile"
+                        }
+                    val result = directPdfGenerator.generatePdf(ast, fullPdfPath, tempDir)
+                    if (result.success) {
+                        reduce(Action.SetMessage("Page Set PDF generated: $pdfFile"))
+                        externalToolsLauncher.launchTextEditor("", fullPdfPath)
+                    } else {
+                        reduce(Action.SetMessage("Error: ${result.message}"))
+                    }
                 }
+            } catch (e: Exception) {
+                reduce(Action.SetMessage("Error generating PDF: ${e.message}"))
             }
         }
     }
@@ -892,13 +896,17 @@ class PageSetEditorViewModel(
     ) {
         val currentPageSet = _pageSet.value ?: return
         viewModelScope.launch {
-            val page = pageSetRepository.getPagesForPageSet(currentPageSet.id).find { it.id == pageId }
-            val hasSelection = page != null && (!page.setId.isNullOrBlank() || !page.filterId.isNullOrBlank() || !page.searchQuery.isNullOrBlank())
-            if (hasSelection && pageSetRepository.getElementsForPage(page.id).isEmpty()) {
-                populatePageItemsInternal(page.id, page.setId, page.filterId, page.searchQuery, null)
+            try {
+                val page = pageSetRepository.getPagesForPageSet(currentPageSet.id).find { it.id == pageId }
+                val hasSelection = page != null && (!page.setId.isNullOrBlank() || !page.filterId.isNullOrBlank() || !page.searchQuery.isNullOrBlank())
+                if (hasSelection && pageSetRepository.getElementsForPage(page.id).isEmpty()) {
+                    populatePageItemsInternal(page.id, page.setId, page.filterId, page.searchQuery, null)
+                }
+                val result = pagePdfGenerationUseCase.generatePagePdf(currentPageSet, pageId, openInGui)
+                reduce(Action.SetMessage(result.message))
+            } catch (e: Exception) {
+                reduce(Action.SetMessage("Error generating page PDF: ${e.message}"))
             }
-            val result = pagePdfGenerationUseCase.generatePagePdf(currentPageSet, pageId, openInGui)
-            reduce(Action.SetMessage(result.message))
         }
     }
 

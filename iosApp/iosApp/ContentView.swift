@@ -243,11 +243,11 @@ class DocumentPickerCoordinator: NSObject, UIDocumentPickerDelegate {
                 try? FileManager.default.setAttributes(attributes, ofItemAtPath: dbURL.path)
                 
                 print("[Omnix] Database restored successfully.")
-                
                 DispatchQueue.main.async {
+                    MainViewControllerKt.reloadIosDatabase()
                     let alert = UIAlertController(
                         title: "Restore Complete",
-                        message: "Database restored successfully. Please completely close and restart the app to see the changes.",
+                        message: "Database restored and loaded successfully.",
                         preferredStyle: .alert
                     )
                     alert.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
