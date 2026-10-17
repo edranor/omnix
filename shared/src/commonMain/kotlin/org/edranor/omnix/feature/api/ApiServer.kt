@@ -77,4 +77,12 @@ interface ApiServer {
         stop()
         return start(port)
     }
+
+    /**
+     * Generates a short-lived sync pairing token, or null if sync is unsupported.
+     *
+     * @param validitySeconds The number of seconds the token remains valid.
+     * @return Generated pairing token string, or null if sync pairing is unavailable.
+     */
+    fun generateSyncToken(validitySeconds: Long = 600): String? = null
 }

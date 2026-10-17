@@ -74,6 +74,7 @@ kotlin {
                 implementation("io.pebbletemplates:pebble:3.2.2")
                 implementation("com.google.zxing:core:3.5.3")
                 implementation(libs.pdfbox)
+                implementation(libs.ktor.client.okhttp)
             }
         }
         val jvmTest by getting {
@@ -87,6 +88,7 @@ kotlin {
             dependsOn(commonMain.get())
             dependencies {
                 implementation(libs.sqldelight.native)
+                implementation(libs.ktor.client.darwin)
             }
         }
         val iosArm64Main by getting { dependsOn(iosMain) }

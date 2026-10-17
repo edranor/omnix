@@ -1,0 +1,446 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.sync.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.edranor.omnix.feature.sync.data.MobileSyncClient
+import org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer
+import org.edranor.omnix.feature.sync.domain.SyncConnectionConfig
+import org.edranor.omnix.feature.sync.domain.SyncInfoResponse
+import org.edranor.omnix.theme.Dimens
+
+private enum class SyncStep {
+    CONFIG,
+    READY_TO_DOWNLOAD,
+    DOWNLOADING,
+    APPLYING,
+    COMPLETE,
+    ERROR,
+}
+
+/**
+ * Modal dialog on mobile (iPad/tablet/phone) allowing the user to pair with Omnix desktop,
+ * preview server database details, and stream the active database snapshot over local Wi-Fi.
+ *
+ * @param onDismiss Callback invoked to close the dialog.
+ * @param syncClient Injected or default [MobileSyncClient] instance.
+ */
+@Composable
+fun MobileSyncReceiverDialog(
+    onDismiss: () -> Unit,
+    syncClient: MobileSyncClient = remember { MobileSyncClient() },
+) {
+    val scope = rememberCoroutineScope()
+
+    var addressInput by remember { mutableStateOf("") }
+    var tokenInput by remember { mutableStateOf("") }
+    var currentStep by remember { mutableStateOf(SyncStep.CONFIG) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    var serverInfo by remember { mutableStateOf<SyncInfoResponse?>(null) }
+
+    var bytesDownloaded by remember { mutableLongStateOf(0L) }
+    var totalBytesToDownload by remember { mutableLongStateOf(0L) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+
+    fun parseConfig(): SyncConnectionConfig? {
+        val parsed = SyncConnectionConfig.parse(addressInput) ?: return null
+        return if (parsed.token.isNullOrBlank() && tokenInput.isNotBlank()) {
+            parsed.copy(token = tokenInput.trim())
+        } else {
+            parsed
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.width(480.dp).padding(Dimens.paddingLarge),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 8.dp,
+            shadowElevation = 16.dp,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CloudDownload,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        Column {
+                            Text(
+                                text = "Sync with Desktop",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "Pull collection snapshot directly over Wi-Fi",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    IconButton(onClick = onDismiss) {
+                        Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
+                    }
+                }
+
+                when (currentStep) {
+                    SyncStep.CONFIG, SyncStep.ERROR -> {
+                        if (statusMessage != null && currentStep == SyncStep.ERROR) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.errorContainer,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ErrorOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    )
+                                    Text(
+                                        text = statusMessage ?: "",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                    )
+                                }
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = addressInput,
+                            onValueChange = {
+                                addressInput = it
+                                val parsed = SyncConnectionConfig.parse(it)
+                                if (parsed?.token != null && tokenInput.isBlank()) {
+                                    tokenInput = parsed.token
+                                }
+                            },
+                            label = { Text("Desktop IP / Link (e.g. 192.168.1.100:8765)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+
+                        OutlinedTextField(
+                            value = tokenInput,
+                            onValueChange = { tokenInput = it },
+                            label = { Text("Pairing Token (optional if in link)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            Button(
+                                onClick = {
+                                    val config = parseConfig()
+                                    if (config == null) {
+                                        statusMessage = "Please enter a valid IP address or pairing link."
+                                        currentStep = SyncStep.ERROR
+                                        return@Button
+                                    }
+
+                                    statusMessage = null
+                                    scope.launch {
+                                        val result = syncClient.getSyncInfo(config)
+                                        if (result.isSuccess) {
+                                            serverInfo = result.getOrNull()
+                                            currentStep = SyncStep.READY_TO_DOWNLOAD
+                                        } else {
+                                            statusMessage = result.exceptionOrNull()?.message ?: "Failed to connect to desktop server."
+                                            currentStep = SyncStep.ERROR
+                                        }
+                                    }
+                                },
+                            ) {
+                                Text("Connect to Desktop")
+                            }
+                        }
+                    }
+
+                    SyncStep.READY_TO_DOWNLOAD -> {
+                        val info = serverInfo
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Computer,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = "Desktop Server Connected",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                Text(
+                                    text = "Active Database: ${info?.activeDatabase ?: "omnix.db"}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                val sizeMb = (info?.databaseSizeBytes ?: 0L) / (1024.0 * 1024.0)
+                                Text(
+                                    text = "Database Size: ${formatOneDecimal(sizeMb)} MB (including all images)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = "Version: ${info?.appVersion ?: ""}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                onClick = { currentStep = SyncStep.CONFIG },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Back")
+                            }
+
+                            Button(
+                                onClick = {
+                                    val config = parseConfig() ?: return@Button
+                                    currentStep = SyncStep.DOWNLOADING
+                                    bytesDownloaded = 0L
+                                    totalBytesToDownload = serverInfo?.databaseSizeBytes ?: 0L
+                                    downloadProgress = 0f
+
+                                    scope.launch {
+                                        val downloadResult =
+                                            syncClient.downloadSnapshot(config) { downloaded, total ->
+                                                bytesDownloaded = downloaded
+                                                totalBytesToDownload = if (total > 0L) total else totalBytesToDownload
+                                                downloadProgress =
+                                                    if (totalBytesToDownload > 0L) {
+                                                        (downloaded.toFloat() / totalBytesToDownload.toFloat()).coerceIn(0f, 1f)
+                                                    } else {
+                                                        0f
+                                                    }
+                                            }
+
+                                        if (downloadResult.isSuccess) {
+                                            currentStep = SyncStep.APPLYING
+                                            val snapshot = downloadResult.getOrThrow()
+                                            val applied =
+                                                withContext(Dispatchers.Default) {
+                                                    PlatformDatabaseRestorer.applyDatabaseSnapshot(snapshot.data)
+                                                }
+                                            if (applied) {
+                                                currentStep = SyncStep.COMPLETE
+                                            } else {
+                                                statusMessage = "Downloaded snapshot, but failed to write database to storage."
+                                                currentStep = SyncStep.ERROR
+                                            }
+                                        } else {
+                                            statusMessage = downloadResult.exceptionOrNull()?.message ?: "Download failed."
+                                            currentStep = SyncStep.ERROR
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(2f),
+                            ) {
+                                Text("Download Collection")
+                            }
+                        }
+                    }
+
+                    SyncStep.DOWNLOADING -> {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = "Streaming collection from desktop...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+
+                            if (totalBytesToDownload > 0L) {
+                                LinearProgressIndicator(
+                                    progress = { downloadProgress },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                val currentMb = bytesDownloaded / (1024.0 * 1024.0)
+                                val totalMb = totalBytesToDownload / (1024.0 * 1024.0)
+                                val pct = (downloadProgress * 100).toInt()
+                                Text(
+                                    text = "${formatOneDecimal(currentMb)} MB / ${formatOneDecimal(totalMb)} MB ($pct%)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                CircularProgressIndicator()
+                                val currentMb = bytesDownloaded / (1024.0 * 1024.0)
+                                Text(
+                                    text = "${formatOneDecimal(currentMb)} MB downloaded",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    SyncStep.APPLYING -> {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CircularProgressIndicator()
+                            Text(
+                                text = "Verifying database integrity & replacing active file...",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+
+                    SyncStep.COMPLETE -> {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                Column {
+                                    Text(
+                                        text = "Sync Complete!",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                    val sizeMb = bytesDownloaded / (1024.0 * 1024.0)
+                                    Text(
+                                        text = "Successfully updated database (${formatOneDecimal(
+                                            sizeMb,
+                                        )} MB). Please restart Omnix to open your collection.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                            }
+                        }
+
+                        Button(
+                            onClick = onDismiss,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Done")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatOneDecimal(value: Double): String {
+    val rounded = kotlin.math.round(value * 10.0) / 10.0
+    return rounded.toString()
+}

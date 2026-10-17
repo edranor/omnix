@@ -795,4 +795,146 @@ class JvmEmbeddedApiServerTest {
             assertNotNull(customImg)
             assertEquals("Plate 1b Specimen", customImg.caption)
         }
+
+    @Test
+    fun testSyncInfoReturnsServerMetadata() {
+        val fakeSyncProvider =
+            object : DatabaseSyncProvider {
+                override fun getActiveDatabaseName(): String = "test_collection.db"
+
+                override fun getDatabaseSizeBytes(databaseName: String?): Long = 1048576L
+
+                override fun createSnapshot(databaseName: String?): java.io.File? = null
+            }
+
+        val testServer =
+            JvmEmbeddedApiServer(
+                activeItemTracker = activeItemTracker,
+                imageRepository = imageRepository,
+                databaseSyncProvider = fakeSyncProvider,
+            )
+        assertTrue(testServer.start(0))
+        val testPort = testServer.boundPort.value
+
+        try {
+            val req =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$testPort/api/sync/info"))
+                    .GET()
+                    .build()
+            val resp = client.send(req, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, resp.statusCode())
+            assertTrue(resp.body().contains("\"status\":\"READY\""))
+            assertTrue(resp.body().contains("\"activeDatabase\":\"test_collection.db\""))
+            assertTrue(resp.body().contains("\"databaseSizeBytes\":1048576"))
+        } finally {
+            testServer.stop()
+        }
+    }
+
+    @Test
+    fun testSyncInfoValidatesPairingTokenWhenActive() {
+        val fakeSyncProvider =
+            object : DatabaseSyncProvider {
+                override fun getActiveDatabaseName(): String = "stamps.db"
+
+                override fun getDatabaseSizeBytes(databaseName: String?): Long = 2048L
+
+                override fun createSnapshot(databaseName: String?): java.io.File? = null
+            }
+
+        val testServer =
+            JvmEmbeddedApiServer(
+                activeItemTracker = activeItemTracker,
+                imageRepository = imageRepository,
+                databaseSyncProvider = fakeSyncProvider,
+            )
+        assertTrue(testServer.start(0))
+        val testPort = testServer.boundPort.value
+
+        try {
+            val token = testServer.generateSyncToken(300)
+
+            // 1. Missing token when tokens exist should fail with 401
+            val reqMissing =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$testPort/api/sync/info"))
+                    .GET()
+                    .build()
+            val respMissing = client.send(reqMissing, HttpResponse.BodyHandlers.ofString())
+            assertEquals(401, respMissing.statusCode())
+
+            // 2. Invalid token should fail with 401
+            val reqInvalid =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$testPort/api/sync/info?token=bogus_token"))
+                    .GET()
+                    .build()
+            val respInvalid = client.send(reqInvalid, HttpResponse.BodyHandlers.ofString())
+            assertEquals(401, respInvalid.statusCode())
+
+            // 3. Valid token should succeed
+            val reqValid =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$testPort/api/sync/info?token=$token"))
+                    .GET()
+                    .build()
+            val respValid = client.send(reqValid, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, respValid.statusCode())
+            assertTrue(respValid.body().contains("\"activeDatabase\":\"stamps.db\""))
+        } finally {
+            testServer.stop()
+        }
+    }
+
+    @Test
+    fun testSyncDownloadStreamsSnapshotAndSha256Header() {
+        val payloadBytes = "SQLite format 3\u0000binary-test-database-content".toByteArray(Charsets.UTF_8)
+        val fakeSyncProvider =
+            object : DatabaseSyncProvider {
+                override fun getActiveDatabaseName(): String = "snapshot.db"
+
+                override fun getDatabaseSizeBytes(databaseName: String?): Long = payloadBytes.size.toLong()
+
+                override fun createSnapshot(databaseName: String?): java.io.File {
+                    val f = java.io.File.createTempFile("test_snapshot_", ".db")
+                    f.writeBytes(payloadBytes)
+                    return f
+                }
+            }
+
+        val testServer =
+            JvmEmbeddedApiServer(
+                activeItemTracker = activeItemTracker,
+                imageRepository = imageRepository,
+                databaseSyncProvider = fakeSyncProvider,
+            )
+        assertTrue(testServer.start(0))
+        val testPort = testServer.boundPort.value
+
+        try {
+            val token = testServer.generateSyncToken(300)
+
+            val req =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$testPort/api/sync/download?token=$token"))
+                    .GET()
+                    .build()
+            val resp = client.send(req, HttpResponse.BodyHandlers.ofByteArray())
+            assertEquals(200, resp.statusCode())
+            assertEquals("application/x-sqlite3", resp.headers().firstValue("Content-Type").orElse(""))
+
+            val shaHeader = resp.headers().firstValue("X-Omnix-Database-Hash").orElse("")
+            assertTrue(shaHeader.isNotEmpty(), "X-Omnix-Database-Hash header must be present")
+
+            val downloadedBytes = resp.body()
+            assertEquals(payloadBytes.size, downloadedBytes.size)
+
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val computedHash = digest.digest(downloadedBytes).joinToString("") { "%02x".format(it) }
+            assertEquals(computedHash, shaHeader)
+        } finally {
+            testServer.stop()
+        }
+    }
 }

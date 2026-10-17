@@ -1,0 +1,68 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.sync.domain
+
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import org.edranor.omnix.closeDatabase
+import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.getDatabasePath
+import platform.Foundation.NSData
+import platform.Foundation.NSFileManager
+import platform.Foundation.create
+
+/**
+ * iOS implementation of [PlatformDatabaseRestorer] closing the driver and replacing the active database in Application Support.
+ */
+actual object PlatformDatabaseRestorer {
+    /**
+     * Replaces the local database with the downloaded snapshot payload.
+     *
+     * @param snapshotBytes Raw binary bytes of the SQLite database.
+     * @return True if successfully written and applied, false otherwise.
+     */
+    @OptIn(ExperimentalForeignApi::class)
+    actual fun applyDatabaseSnapshot(snapshotBytes: ByteArray): Boolean {
+        return try {
+            closeDatabase()
+            val dbPath = getDatabasePath()
+            val fileManager = NSFileManager.defaultManager
+
+            val walPath = "$dbPath-wal"
+            if (fileManager.fileExistsAtPath(walPath)) {
+                fileManager.removeItemAtPath(walPath, null)
+            }
+            val shmPath = "$dbPath-shm"
+            if (fileManager.fileExistsAtPath(shmPath)) {
+                fileManager.removeItemAtPath(shmPath, null)
+            }
+
+            val nsData =
+                snapshotBytes.usePinned { pinned ->
+                    NSData.create(bytes = pinned.addressOf(0), length = snapshotBytes.size.toULong())
+                }
+            val written = fileManager.createFileAtPath(path = dbPath, contents = nsData, attributes = null)
+            OmnixLogger.i("PlatformDatabaseRestorer", "Database snapshot applied successfully at $dbPath (bytes: ${snapshotBytes.size})")
+            written
+        } catch (e: Exception) {
+            OmnixLogger.e("PlatformDatabaseRestorer", "Failed to apply database snapshot on iOS: ${e.message}", e)
+            false
+        }
+    }
+}

@@ -60,6 +60,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.ViewModule
@@ -92,6 +93,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.utils.supportsLocalApiServer
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.navigation.AppDestination
 import org.edranor.omnix.ui.navigation.NavigationShortcutTarget
@@ -109,6 +111,7 @@ import org.edranor.omnix.ui.omnixLogoPainter
  * @property onRestoreRequested Callback invoked when the user selects Restore Database.
  * @property onSwitchDatabaseRequested Optional callback to switch to a different database.
  * @property onDeleteDatabaseRequested Optional callback to delete a database.
+ * @property onSyncRequested Optional callback to initiate network synchronization between devices.
  */
 data class DrawerDatabaseActions(
     val onImportRequested: () -> Boolean,
@@ -118,6 +121,7 @@ data class DrawerDatabaseActions(
     val onRestoreRequested: () -> Unit = {},
     val onSwitchDatabaseRequested: (() -> Unit)? = null,
     val onDeleteDatabaseRequested: (() -> Unit)? = null,
+    val onSyncRequested: (() -> Unit)? = null,
 )
 
 /**
@@ -654,6 +658,41 @@ fun AppNavigationDrawer(
                                         label = { Text("Delete Database...", style = MaterialTheme.typography.labelLarge) },
                                         selected = false,
                                         onClick = { closeDrawerAnd { databaseActions.onDeleteDatabaseRequested() } },
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
+                                        colors = itemColors,
+                                    )
+                                }
+
+                                if (databaseActions.onSyncRequested != null) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                                        color = hairlineColor,
+                                    )
+                                    Text(
+                                        text = "SYNCHRONIZATION",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                        letterSpacing = 0.5.sp,
+                                        modifier = Modifier.padding(start = 14.dp, top = 4.dp, bottom = 2.dp),
+                                    )
+                                    NavigationDrawerItem(
+                                        icon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Sync,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = if (supportsLocalApiServer) "Sync to Mobile..." else "Sync with Desktop...",
+                                                style = MaterialTheme.typography.labelLarge,
+                                            )
+                                        },
+                                        selected = false,
+                                        onClick = { closeDrawerAnd { databaseActions.onSyncRequested() } },
                                         shape = RoundedCornerShape(6.dp),
                                         modifier = Modifier.fillMaxWidth().padding(start = 14.dp).height(34.dp),
                                         colors = itemColors,

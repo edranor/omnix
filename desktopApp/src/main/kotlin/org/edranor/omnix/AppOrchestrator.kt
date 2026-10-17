@@ -26,7 +26,7 @@ class AppOrchestrator(
     private val prefs: Preferences,
     private val defaultDatabaseName: String = "omnix.db",
     private val userHomeDir: String = System.getProperty("user.home"),
-) {
+) : org.edranor.omnix.feature.api.DatabaseSyncProvider {
     private var currentDriver: app.cash.sqldelight.db.SqlDriver? = null
 
     /**
@@ -542,9 +542,59 @@ class AppOrchestrator(
     }
 
     /**
+     * Returns the name of the currently active database file.
+     *
+     * @return The active database filename (e.g. "omnix.db").
+     */
+    override fun getActiveDatabaseName(): String {
+        return prefs.get("active_database_name", defaultDatabaseName)
+    }
+
+    override fun getDatabaseSizeBytes(databaseName: String?): Long {
+        val name = databaseName ?: getActiveDatabaseName()
+        val file = File(getDatabaseWorkspaceDir(), name)
+        return if (file.exists()) file.length() else 0L
+    }
+
+    override fun createSnapshot(databaseName: String?): File? {
+        val targetName = databaseName ?: getActiveDatabaseName()
+        val activeName = getActiveDatabaseName()
+
+        return if (targetName == activeName && currentDriver != null) {
+            try {
+                val tempFile = File.createTempFile("omnix_sync_${targetName.removeSuffix(".db")}_", ".db")
+                tempFile.delete()
+                val sanitizedPath = tempFile.absolutePath.replace("'", "''")
+                currentDriver?.execute(null, "VACUUM INTO '$sanitizedPath';", 0)
+                if (tempFile.exists() && tempFile.length() > 0) {
+                    tempFile
+                } else {
+                    null
+                }
+            } catch (e: Exception) {
+                org.edranor.omnix.core.logging.OmnixLogger.e(
+                    "AppOrchestrator",
+                    "Failed to create VACUUM INTO snapshot: ${e.message}",
+                    e,
+                )
+                null
+            }
+        } else {
+            val sourceFile = File(getDatabaseWorkspaceDir(), targetName)
+            if (sourceFile.exists()) {
+                val tempFile = File.createTempFile("omnix_sync_${targetName.removeSuffix(".db")}_", ".db")
+                sourceFile.copyTo(tempFile, overwrite = true)
+                tempFile
+            } else {
+                null
+            }
+        }
+    }
+
+    /**
      * Creates a Koin DI module providing desktop platform-specific dependencies.
      *
-     * @param database The initialized [OmnixDatabase] instance.
+     * @param database The initialized [org.edranor.omnix.database.OmnixDatabase] instance.
      * @return A Koin [org.koin.core.module.Module] instance.
      */
     fun createPlatformModule(database: org.edranor.omnix.database.OmnixDatabase) =
@@ -582,6 +632,7 @@ class AppOrchestrator(
                         appEventBus = get(),
                         visualSearchUseCase = getOrNull(),
                         referenceItemsRepository = getOrNull(),
+                        databaseSyncProvider = this@AppOrchestrator,
                     )
                 currentApiServer = server
                 val settings: org.edranor.omnix.domain.repository.SettingsRepository = get()

@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.utils.supportsLocalApiServer
 import org.edranor.omnix.di.appModule
 import org.edranor.omnix.di.repositoryModule
 import org.edranor.omnix.feature.catalog.ui.CatalogScreen
@@ -158,6 +159,19 @@ fun App(
             val navigationStack = rememberNavigationStack(AppDestination.Catalog)
             val currentDestination = navigationStack.currentDestination
             var showExportDialog by remember { mutableStateOf(false) }
+            var showMobileSyncDialog by remember { mutableStateOf(false) }
+
+            if (showMobileSyncDialog) {
+                if (supportsLocalApiServer) {
+                    org.edranor.omnix.feature.sync.ui.MobileSyncDialog(
+                        onDismiss = { showMobileSyncDialog = false },
+                    )
+                } else {
+                    org.edranor.omnix.feature.sync.ui.MobileSyncReceiverDialog(
+                        onDismiss = { showMobileSyncDialog = false },
+                    )
+                }
+            }
             var showAboutDialog by remember { mutableStateOf(false) }
 
             if (showExportDialog) {
@@ -210,6 +224,7 @@ fun App(
                             onRestoreRequested = onRestoreRequested,
                             onSwitchDatabaseRequested = onSwitchDatabaseRequested,
                             onDeleteDatabaseRequested = onDeleteDatabaseRequested,
+                            onSyncRequested = { showMobileSyncDialog = true },
                         ),
                     configurationActions =
                         DrawerConfigurationActions(

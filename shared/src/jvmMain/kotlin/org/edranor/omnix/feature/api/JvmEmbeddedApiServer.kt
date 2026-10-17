@@ -33,12 +33,16 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.ui.ImageExportUtils
+import org.edranor.omnix.feature.sync.domain.SyncInfoResponse
+import java.io.File
 import java.io.OutputStream
 import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.URI
+import java.security.MessageDigest
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 @Serializable
@@ -122,6 +126,7 @@ internal data class ResolvedItemMatch(
  * @param appEventBus Optional event bus to notify UI when stamps are identified.
  * @param visualSearchUseCase Optional native visual similarity search use case.
  * @param referenceItemsRepository Optional catalog repository for resolving items by filename and source reference.
+ * @param databaseSyncProvider Optional provider for database metadata and atomic snapshots.
  */
 class JvmEmbeddedApiServer(
     private val activeItemTracker: ActiveItemTracker,
@@ -132,8 +137,11 @@ class JvmEmbeddedApiServer(
     private val appEventBus: AppEventBus? = null,
     private val visualSearchUseCase: org.edranor.omnix.feature.catalog.domain.usecase.NativeVisualSearchUseCase? = null,
     private val referenceItemsRepository: ReferenceItemsRepository? = null,
+    private val databaseSyncProvider: DatabaseSyncProvider? = null,
 ) : ApiServer {
     private val json = AppJson
+
+    private val syncTokens = ConcurrentHashMap<String, Long>()
 
     private val _status = MutableStateFlow(ApiServerStatus.STOPPED)
     override val status: StateFlow<ApiServerStatus> = _status.asStateFlow()
@@ -149,6 +157,35 @@ class JvmEmbeddedApiServer(
 
     private var server: HttpServer? = null
     private val lock = Any()
+
+    /**
+     * Generates a short-lived sync pairing token for mobile Wi-Fi synchronization.
+     *
+     * @param validitySeconds The number of seconds the token remains valid.
+     * @return Generated pairing token UUID string.
+     */
+    override fun generateSyncToken(validitySeconds: Long): String {
+        val token = java.util.UUID.randomUUID().toString()
+        val expiry = System.currentTimeMillis() + (validitySeconds * 1000)
+        syncTokens[token] = expiry
+        return token
+    }
+
+    /**
+     * Validates whether a provided sync pairing token is currently active and unexpired.
+     *
+     * @param token The token string to validate.
+     * @return `true` if valid and unexpired; `false` otherwise.
+     */
+    fun validateSyncToken(token: String?): Boolean {
+        if (token == null) return false
+        val expiry = syncTokens[token] ?: return false
+        if (System.currentTimeMillis() > expiry) {
+            syncTokens.remove(token)
+            return false
+        }
+        return true
+    }
 
     override fun start(port: Int): Boolean {
         synchronized(lock) {
@@ -180,6 +217,14 @@ class JvmEmbeddedApiServer(
 
                 newServer.createContext("/api/visual-search") { exchange ->
                     handleCorsAndRoute(exchange) { handleVisualSearch(exchange) }
+                }
+
+                newServer.createContext("/api/sync/info") { exchange ->
+                    handleCorsAndRoute(exchange) { handleSyncInfo(exchange) }
+                }
+
+                newServer.createContext("/api/sync/download") { exchange ->
+                    handleCorsAndRoute(exchange) { handleSyncDownload(exchange) }
                 }
 
                 val executor =
@@ -800,6 +845,123 @@ class JvmEmbeddedApiServer(
         }
 
         return null
+    }
+
+    private fun parseQueryParams(uri: URI): Map<String, String> {
+        return (uri.query ?: "")
+            .split("&")
+            .mapNotNull {
+                val parts = it.split("=", limit = 2)
+                if (parts.isNotEmpty() && parts[0].isNotEmpty()) {
+                    parts[0] to (parts.getOrNull(1) ?: "")
+                } else {
+                    null
+                }
+            }.toMap()
+    }
+
+    private fun handleSyncInfo(exchange: HttpExchange) {
+        if (!exchange.requestMethod.equals("GET", ignoreCase = true)) {
+            sendErrorResponse(exchange, 405, "Method Not Allowed")
+            return
+        }
+
+        val queryParams = parseQueryParams(exchange.requestURI)
+        val token = queryParams["token"]
+        if (syncTokens.isNotEmpty() && !validateSyncToken(token)) {
+            sendErrorResponse(exchange, 401, "Unauthorized: Invalid or expired pairing token")
+            return
+        }
+
+        val activeDb = databaseSyncProvider?.getActiveDatabaseName() ?: "omnix.db"
+        val sizeBytes = databaseSyncProvider?.getDatabaseSizeBytes(activeDb) ?: 0L
+        val response =
+            SyncInfoResponse(
+                status = "READY",
+                activeDatabase = activeDb,
+                appVersion = AppInfo.APP_VERSION,
+                databaseSizeBytes = sizeBytes,
+                serverTime = java.time.Instant.now().toString(),
+            )
+        sendJsonResponse(exchange, 200, json.encodeToString(SyncInfoResponse.serializer(), response))
+    }
+
+    private fun handleSyncDownload(exchange: HttpExchange) {
+        if (!exchange.requestMethod.equals("GET", ignoreCase = true)) {
+            sendErrorResponse(exchange, 405, "Method Not Allowed")
+            return
+        }
+
+        val queryParams = parseQueryParams(exchange.requestURI)
+        val token = queryParams["token"]
+        if (syncTokens.isNotEmpty() && !validateSyncToken(token)) {
+            sendErrorResponse(exchange, 401, "Unauthorized: Invalid or expired pairing token")
+            return
+        }
+
+        val provider = databaseSyncProvider
+        if (provider == null) {
+            sendErrorResponse(exchange, 503, "Database sync provider not configured on server")
+            return
+        }
+
+        val dbName = queryParams["db"]?.takeIf { it.isNotBlank() }
+        val snapshotFile = provider.createSnapshot(dbName)
+        if (snapshotFile == null || !snapshotFile.exists()) {
+            sendErrorResponse(exchange, 500, "Failed to create database snapshot")
+            return
+        }
+
+        try {
+            val hashHex = computeFileSha256(snapshotFile)
+
+            val headers = exchange.responseHeaders
+            headers.set("Content-Type", "application/x-sqlite3")
+            headers.set("Content-Disposition", "attachment; filename=\"${snapshotFile.name}\"")
+            headers.set("X-Omnix-Database-Hash", hashHex)
+            headers.set("X-Omnix-App-Version", AppInfo.APP_VERSION)
+            exchange.sendResponseHeaders(200, snapshotFile.length())
+
+            streamFileToResponse(snapshotFile, exchange)
+            OmnixLogger.i(
+                "JvmEmbeddedApiServer",
+                "Database snapshot (${snapshotFile.length()} bytes) streamed successfully to ${exchange.remoteAddress}",
+            )
+        } finally {
+            try {
+                snapshotFile.delete()
+            } catch (e: Exception) {
+                OmnixLogger.w("JvmEmbeddedApiServer", "Failed to delete temp snapshot file: ${e.message}")
+            }
+        }
+    }
+
+    private fun computeFileSha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(65536)
+            var len: Int
+            while (input.read(buf).also { len = it } != -1) {
+                digest.update(buf, 0, len)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun streamFileToResponse(
+        file: File,
+        exchange: HttpExchange,
+    ) {
+        file.inputStream().use { input ->
+            exchange.responseBody.use { output ->
+                val buf = ByteArray(65536)
+                var len: Int
+                while (input.read(buf).also { len = it } != -1) {
+                    output.write(buf, 0, len)
+                }
+                output.flush()
+            }
+        }
     }
 
     private fun sendErrorResponse(
