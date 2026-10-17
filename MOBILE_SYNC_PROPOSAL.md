@@ -1,21 +1,21 @@
 # Omnix Mobile Sync Proposal & Architecture Blueprint
 
-**Document Version:** 2.2  
+**Document Version:** 2.3  
 **Initial Draft:** September 7, 2026  
-**Last Updated:** October 17, 2026 (Updated to encompass both iPad Tablet Extension and Mobile Pocket Companion in the sync architecture)  
+**Last Updated:** October 17, 2026 (Updated to formalize the Dual iPad Strategy: Standalone Companion App + In-App Companion Mode)  
 **Status:** Approved Architecture & Implementation Plan  
 
 ---
 
 ## 1. Executive Summary
 
-This proposal defines the synchronization architecture connecting the **Omnix Desktop Application** with its mobile ecosystem: both the **Omnix iPad Application** (Tablet Extension) and the **Omnix Mobile Pocket Companion** (`androidApp` / `iosApp`).
+This proposal defines the synchronization architecture connecting the **Omnix Desktop Application** with its mobile ecosystem: both the **Full Omnix on iPad** (Tablet Workstation) and the **Omnix Companion** (available as a standalone app on iPhone, iPad, and Android).
 
 The primary mission is to empower collectors with high-performance, **offline-first** portability across devices:
-1. **Omnix on iPad (Tablet Extension):** A spacious, touch-native catalog and collection workspace for home study, club meetings, and portable cataloging. Supports multi-column browsing, detailed item inspection, and in-process QuickJS data imports with custom JavaScript data cleansing (`cleanItem`).
-2. **Omnix Mobile Companion (Pocket Edition):** A streamlined, thumb-friendly app for 6-inch phone screens designed for fast lookups at stamp bourses, auctions, and conventions where connectivity is nonexistent. Focuses on instant *"Do I own this?"* checks, want lists, condition verification, and quick field acquisition logging with camera specimen capture.
+1. **Full Omnix on iPad (Tablet Workstation):** A spacious, touch-native catalog and collection workspace for home study, club meetings, and portable cataloging. Retains multi-column browsing, detailed item inspection, and in-process QuickJS data imports with custom JavaScript data cleansing (`cleanItem`). In addition, it includes a one-tap **"Companion Mode" toggle** in its top bar to instantly switch into a distraction-free bourse lookup interface using the existing local database.
+2. **Omnix Companion (Standalone App for iPad, iPhone & Android):** A dedicated, lightweight companion app. Ideal for collectors who keep their master database on a desktop PC and want a fast, focused companion on their mobile device (phone or iPad) without the heavier catalog-authoring footprint. Focuses on instant *"Do I own this?"* checks, want lists, condition verification, and quick field acquisition logging with camera specimen capture.
 
-Both mobile targets leverage the exact same underlying synchronization architecture:
+Both targets leverage the exact same underlying synchronization architecture:
 * An embedded local HTTP API server (`JvmEmbeddedApiServer`) running natively on the desktop.
 * Atomic, non-blocking database snapshotting via SQLite's `VACUUM INTO`.
 * In-app QR code pairing infrastructure (`QrCodeGenerator` via ZXing) for zero-configuration Wi-Fi sync.
@@ -24,7 +24,7 @@ Both mobile targets leverage the exact same underlying synchronization architect
 
 ---
 
-## 2. Three-Tier Ecosystem & Platform Scopes
+## 2. Three-Tier Ecosystem & Dual iPad Strategy
 
 Omnix adopts an intentional, three-tier device model tailored to screen geometry, user context, and platform capabilities:
 
@@ -37,50 +37,68 @@ flowchart TD
         D_SRV["JvmEmbeddedApiServer (Port 8765)"]
     end
 
-    subgraph Tier2["Tier 2: iPad / Tablet Extension"]
+    subgraph Tier2["Tier 2: Full Omnix on iPad (Tablet Workstation)"]
         IP_UI["Spacious Multi-Column Tablet UI"]
         IP_Cat["Full Catalog & Inventory Management"]
         IP_QJS["QuickJS CSV Import + cleanItem Cleansing"]
+        IP_Mode["In-App 'Companion Mode' Toggle"]
         IP_Sync["Wi-Fi Sync (Full Snapshot & Deltas)"]
     end
 
-    subgraph Tier3["Tier 3: Mobile Pocket Companion (Phone)"]
-        M_UI["4-Tab Thumb-Friendly Bottom Navigation"]
-        M_Look["Rapid Bourse Lookups & Want Lists"]
-        M_Cam["Camera Specimen Capture & Visual Search"]
-        M_Sync["Wi-Fi Sync (Scan & Go)"]
+    subgraph Tier3["Tier 3: Omnix Companion (Standalone App: iPad, iPhone, Android)"]
+        C_UI["4-Tab Bourse Shell (Catalog, Want List, Camera, Sync)"]
+        C_Look["Rapid Bourse Lookups & Want Lists"]
+        C_Cam["Camera Specimen Capture & Visual Search"]
+        C_Sync["Wi-Fi Sync (Scan & Go)"]
     end
 
     D_SRV <==>|Local Wi-Fi Sync| IP_Sync
-    D_SRV <==>|Local Wi-Fi Sync| M_Sync
-    IP_Sync <-.->|Peer / Cloud Sync| M_Sync
+    D_SRV <==>|Local Wi-Fi Sync| C_Sync
+    IP_Sync <-.->|Peer / Hotspot Sync| C_Sync
 ```
+
+### The Dual iPad Strategy: Flexibility for All Users
+
+On iPad, collectors have two seamless options depending on their personal workflow:
+
+1. **Option A: Full Omnix with Built-in "Companion Mode" (All-in-One)**
+   * The user installs **Omnix** on their iPad.
+   * At home or in club meetings, they use the full tablet workspace: multi-column catalog tree, inventory grids, schema editors, and QuickJS imports.
+   * When walking around a bourse or auction, tapping the **"Companion Mode" (Phone icon)** in the top bar switches the interface into the distraction-free 4-tab companion view.
+   * **Key Advantage:** Operates on the exact same local SQLite database—zero syncing required between two apps on the same physical iPad!
+
+2. **Option B: Standalone "Omnix Companion" App on iPad**
+   * The user installs the standalone **Omnix Companion** on their iPad.
+   * Designed for users whose desktop PC is their sole collection master. They want their iPad to serve strictly as a lightweight, fast lookup device at shows without the heavier authoring UI.
+   * Syncs with Desktop via QR code pairing over Wi-Fi just like the phone companion.
 
 ### Feature Scope Comparison
 
-| Capability | Desktop (Master Workstation) | iPad (Tablet Extension) | Phone (Pocket Companion) |
+| Capability | Desktop (Master Workstation) | Full Omnix on iPad (Tablet) | Omnix Companion (iPad / Phone) |
 | :--- | :---: | :---: | :---: |
-| **Primary Form Factor** | Multi-monitor / Mouse & Keyboard | 10–13" Touch Tablet (iPadOS) | 6" Handheld Phone (iOS / Android) |
-| **Catalog Browsing & Search** | Full multi-column view & filters | Spacious touch list & gallery view | Compact vertical list with rapid filter chips |
+| **Primary Form Factor** | Multi-monitor / Mouse & Keyboard | 10–13" Touch Tablet (iPadOS) | 10–13" Tablet or 6" Phone |
+| **Catalog Browsing & Search** | Full multi-column view & filters | Spacious touch list & gallery view | Compact list with rapid filter chips |
 | **High-Res Reference Images** | Full-screen gallery & side-by-side | Full-screen pinch-to-zoom viewer | Full-screen pinch-to-zoom viewer |
 | **Inventory & Want Lists** | Advanced tabular tracking & valuations | Comprehensive copy & grading management | Instant *"Do I own this?"* lookup & want list checks |
 | **Field Acquisition Logging** | Full dialog forms & bulk imports | Complete item & specimen creation forms | Quick log: price, condition, dealer, & camera photo |
-| **Specimen Camera Capture** | Web bridge receiver & webcam input | Native iPad camera capture | Native phone camera capture |
+| **Specimen Camera Capture** | Web bridge receiver & webcam input | Native iPad camera capture | Native device camera capture |
 | **Data Import & Cleansing** | QuickJS CSV + JS `cleanItem` + Python | QuickJS CSV + JS `cleanItem` (in-process) | **Out of Scope** (Synced from Desktop/iPad) |
 | **Album Page Visual Editor** | Interactive visual editor & grid aligner | **Out of Scope** | **Out of Scope** |
 | **Direct PDF Generation** | Native PDF generator & metric fonts | **Out of Scope** | **Out of Scope** |
 | **AlbumEasy & Page DSL** | Compiler, previewer, & template editor | **Out of Scope** | **Out of Scope** |
+| **Companion Mode Toggle** | N/A | **Yes** (1-tap switch in top bar) | Always in Companion Mode |
 | **Database Workspace Admin** | Multi-DB directory management & backups | Workspace switch & sync receiver | Automatic sync receiver & local replica |
 
 ### Mobile Shells: Tablet vs. Phone
 
-1. **iPad / Tablet Extension Shell:**
+1. **Full iPad Shell (with Companion Toggle):**
    * Leverages generous screen real estate with adaptive split-pane layouts (Category/Country tree on the left, responsive item card grid or table on the right).
    * Detailed inspector panels for full reference metadata, dynamic attributes, and copy-specific specimen notes.
    * Includes the **Settings > Importers** panel and **Import Data...** flow for running in-process QuickJS imports with `cleanItem(item)` data cleansing directly on iPad.
+   * Top bar toggle smoothly transitions into the 4-tab Companion Shell and back.
 
-2. **Mobile Pocket Companion Shell (Phone):**
-   * Optimized for one-handed thumb navigation via a 4-tab bottom navigation bar:
+2. **Omnix Companion Shell (Phone & Tablet):**
+   * Optimized for fast, single-handed or tablet bourse navigation via a 4-tab bottom navigation bar:
      * 🔍 **Catalog Tab:** Rapid search by Country $\rightarrow$ Section $\rightarrow$ Year $\rightarrow$ Code (SG, Scott, Michel) with zoomable reference photos.
      * 📋 **Inventory & Want List Tab:** Instant bourse check: *"Do I already have this stamp, in what condition, and what did I pay?"* with one-tap purchase logging.
      * 📷 **Camera / Visual Search Tab:** Match unidentified stamps using on-device visual similarity; snap specimen photos directly into local storage.
