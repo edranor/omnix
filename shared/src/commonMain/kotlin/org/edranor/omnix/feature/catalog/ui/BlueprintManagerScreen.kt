@@ -128,6 +128,7 @@ fun BlueprintManagerScreen(
         }
 
     Scaffold(
+        contentWindowInsets = org.edranor.omnix.theme.scaffoldFlushBottomInsets,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(

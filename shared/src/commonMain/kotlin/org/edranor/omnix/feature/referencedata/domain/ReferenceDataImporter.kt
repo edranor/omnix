@@ -113,6 +113,16 @@ class ReferenceDataImporter(
      * @param overrides The reference data overrides model to import.
      */
     suspend fun importReferenceData(overrides: ReferenceDataOverrides) {
+        // Seed publishers
+        overrides.publishers.forEach { pub ->
+            publishersRepository?.getOrCreatePublisher(pub.code, pub.name, pub.isPricingCatalog)
+        }
+
+        // Seed categories
+        overrides.categories.forEach { cat ->
+            categoriesRepository?.ensureCategoryExists(cat.code ?: cat.name.lowercase(), cat.name, cat.defaultCatalog)
+        }
+
         // Seed locations
         val validLocations =
             (
@@ -126,16 +136,6 @@ class ReferenceDataImporter(
                 .distinctBy { (it.categoryId ?: "") + ":" + it.name.trim() }
         if (inventoryRepository != null) {
             inventoryRepository.seedLocations(validLocations)
-        }
-
-        // Seed publishers
-        overrides.publishers.forEach { pub ->
-            publishersRepository?.getOrCreatePublisher(pub.code, pub.name, pub.isPricingCatalog)
-        }
-
-        // Seed categories
-        overrides.categories.forEach { cat ->
-            categoriesRepository?.ensureCategoryExists(cat.code ?: cat.name.lowercase(), cat.name, cat.defaultCatalog)
         }
 
         // Seed countries & denominations

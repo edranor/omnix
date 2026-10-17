@@ -488,14 +488,31 @@ fun App(
         }
     }
 
-    if (koin != null) {
-        KoinContext(koin, content = koinContent)
-    } else {
-        KoinApplication(
-            application = {
-                modules(appModule, repositoryModule, platformModule)
-            },
-            content = koinContent,
-        )
+    val currentViewModelStoreOwner = androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current
+    val fallbackViewModelStore = remember { androidx.lifecycle.ViewModelStore() }
+    val fallbackViewModelStoreOwner =
+        remember {
+            object : androidx.lifecycle.ViewModelStoreOwner {
+                override val viewModelStore = fallbackViewModelStore
+            }
+        }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { fallbackViewModelStore.clear() }
+    }
+    val effectiveViewModelStoreOwner = currentViewModelStoreOwner ?: fallbackViewModelStoreOwner
+
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides effectiveViewModelStoreOwner,
+    ) {
+        if (koin != null) {
+            KoinContext(koin, content = koinContent)
+        } else {
+            KoinApplication(
+                application = {
+                    modules(appModule, repositoryModule, platformModule)
+                },
+                content = koinContent,
+            )
+        }
     }
 }

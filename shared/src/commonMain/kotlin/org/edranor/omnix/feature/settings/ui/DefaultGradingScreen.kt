@@ -136,6 +136,7 @@ fun DefaultGradingScreen(
         }
 
     Scaffold(
+        contentWindowInsets = org.edranor.omnix.theme.scaffoldFlushBottomInsets,
         topBar = {
             TopAppBar(
                 navigationIcon = {

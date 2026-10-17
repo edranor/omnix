@@ -18,19 +18,50 @@
 package org.edranor.omnix.core.utils
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import platform.Foundation.NSData
+import platform.Foundation.NSDocumentDirectory
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSString
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURL
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.NSUserDomainMask
+import platform.Foundation.create
+import platform.Foundation.stringWithContentsOfFile
+import platform.Foundation.writeToFile
+import platform.UIKit.UIActivityViewController
+import platform.UIKit.UIApplication
+import platform.UIKit.UIDevice
+import platform.UIKit.UIUserInterfaceIdiomPad
+import platform.UIKit.UIViewController
+import platform.UIKit.UIWindow
+import platform.UIKit.popoverPresentationController
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
 actual class ExternalToolsLauncher {
-    actual fun listJsonFiles(directoryPath: String): List<String> = emptyList()
+    actual fun listJsonFiles(directoryPath: String): List<String> {
+        val items = NSFileManager.defaultManager.contentsOfDirectoryAtPath(directoryPath, error = null) ?: return emptyList()
+        return items.mapNotNull { it as? String }.filter { it.endsWith(".json", ignoreCase = true) }
+    }
 
-    actual fun listTemplates(directoryPath: String): List<String> = emptyList()
+    actual fun listTemplates(directoryPath: String): List<String> {
+        val items = NSFileManager.defaultManager.contentsOfDirectoryAtPath(directoryPath, error = null) ?: return emptyList()
+        return items.mapNotNull { it as? String }.filter { it.endsWith(".jinja", ignoreCase = true) || it.endsWith(".j2", ignoreCase = true) }
+    }
 
     /** Creates a template file in the specified directory. */
     actual fun createTemplate(
         directoryPath: String,
         filename: String,
         content: String?,
-    ): Boolean = false
+    ): Boolean {
+        return writeTextFile(directoryPath, filename, content ?: "")
+    }
 
     /** Resets the default template in the specified directory to the factory default. */
     actual fun resetDefaultTemplate(directoryPath: String): Boolean = false
@@ -46,18 +77,42 @@ actual class ExternalToolsLauncher {
     actual fun deleteFile(
         directoryPath: String,
         filename: String,
-    ): Boolean = false
+    ): Boolean {
+        val fileManager = NSFileManager.defaultManager
+        val fullPath = "$directoryPath/$filename"
+        return if (fileManager.fileExistsAtPath(fullPath)) {
+            fileManager.removeItemAtPath(fullPath, error = null)
+        } else {
+            false
+        }
+    }
 
     actual fun readTextFile(
         directoryPath: String,
         filename: String,
-    ): String? = null
+    ): String? {
+        val fullPath = "$directoryPath/$filename"
+        val fileManager = NSFileManager.defaultManager
+        if (!fileManager.fileExistsAtPath(fullPath)) return null
+        return NSString.stringWithContentsOfFile(
+            path = fullPath,
+            encoding = NSUTF8StringEncoding,
+            error = null,
+        )
+    }
 
     actual fun writeTextFile(
         directoryPath: String,
         filename: String,
         content: String,
-    ): Boolean = false
+    ): Boolean {
+        val fileManager = NSFileManager.defaultManager
+        if (!fileManager.fileExistsAtPath(directoryPath)) {
+            fileManager.createDirectoryAtPath(directoryPath, withIntermediateDirectories = true, attributes = null, error = null)
+        }
+        val fullPath = "$directoryPath/$filename"
+        return NSString.create(string = content).writeToFile(fullPath, atomically = true)
+    }
 
     /**
      * Checks if a file exists in the specified directory on iOS.
@@ -69,7 +124,7 @@ actual class ExternalToolsLauncher {
     actual fun fileExists(
         directoryPath: String,
         filename: String,
-    ): Boolean = platform.Foundation.NSFileManager.defaultManager.fileExistsAtPath("$directoryPath/$filename")
+    ): Boolean = NSFileManager.defaultManager.fileExistsAtPath("$directoryPath/$filename")
 
     /**
      * Writes binary content to a file on iOS.
@@ -83,7 +138,20 @@ actual class ExternalToolsLauncher {
         directoryPath: String,
         filename: String,
         content: ByteArray,
-    ): Boolean = false
+    ): Boolean {
+        val fileManager = NSFileManager.defaultManager
+        if (!fileManager.fileExistsAtPath(directoryPath)) {
+            fileManager.createDirectoryAtPath(directoryPath, withIntermediateDirectories = true, attributes = null, error = null)
+        }
+        val fullPath = "$directoryPath/$filename"
+        if (content.isEmpty()) {
+            return fileManager.createFileAtPath(fullPath, contents = NSData(), attributes = null)
+        }
+        return content.usePinned { pinned ->
+            val nsData = NSData.create(bytes = pinned.addressOf(0), length = content.size.toULong())
+            nsData.writeToFile(fullPath, atomically = true)
+        }
+    }
 
     /**
      * Copies a file to a target directory on iOS.
@@ -97,12 +165,53 @@ actual class ExternalToolsLauncher {
         sourcePath: String,
         targetDirectory: String,
         targetFilename: String,
-    ): Boolean = false
+    ): Boolean {
+        val fileManager = NSFileManager.defaultManager
+        if (!fileManager.fileExistsAtPath(sourcePath)) return false
+        if (!fileManager.fileExistsAtPath(targetDirectory)) {
+            fileManager.createDirectoryAtPath(targetDirectory, withIntermediateDirectories = true, attributes = null, error = null)
+        }
+        val destPath = "$targetDirectory/$targetFilename"
+        if (fileManager.fileExistsAtPath(destPath)) {
+            fileManager.removeItemAtPath(destPath, error = null)
+        }
+        return fileManager.copyItemAtPath(sourcePath, toPath = destPath, error = null)
+    }
 
     actual fun launchTextEditor(
         editorPath: String,
         filePath: String,
-    ): Boolean = false
+    ): Boolean {
+        val fileManager = NSFileManager.defaultManager
+        if (!fileManager.fileExistsAtPath(filePath)) {
+            return false
+        }
+        dispatch_async(dispatch_get_main_queue()) {
+            val keyWindow =
+                UIApplication.sharedApplication.windows
+                    .mapNotNull { it as? UIWindow }
+                    .firstOrNull { it.isKeyWindow() }
+                    ?: UIApplication.sharedApplication.keyWindow
+            var topVc: UIViewController? = keyWindow?.rootViewController
+            while (topVc?.presentedViewController != null) {
+                topVc = topVc.presentedViewController
+            }
+            if (topVc != null) {
+                val url = NSURL.fileURLWithPath(filePath)
+                val activityVc =
+                    UIActivityViewController(
+                        activityItems = listOf(url),
+                        applicationActivities = null,
+                    )
+                if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+                    activityVc.popoverPresentationController?.sourceView = topVc.view
+                    activityVc.popoverPresentationController?.sourceRect = topVc.view.bounds
+                }
+                topVc.presentViewController(activityVc, animated = true, completion = null)
+            }
+        }
+        return true
+    }
 
     actual fun getLayoutsDir(): String {
         return ""
@@ -137,9 +246,26 @@ actual class ExternalToolsLauncher {
             )
         val documentDirectory =
             paths.firstOrNull()?.toString() ?: platform.Foundation.NSTemporaryDirectory()
-        val dir = "$documentDirectory/Omnix/Data/Generated"
+        val dir = "$documentDirectory/Data/Generated"
 
         val fileManager = platform.Foundation.NSFileManager.defaultManager
+        val oldDir = "$documentDirectory/Omnix/Data/Generated"
+        if (fileManager.fileExistsAtPath(oldDir)) {
+            if (!fileManager.fileExistsAtPath(dir)) {
+                fileManager.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
+            }
+            val oldFiles = fileManager.contentsOfDirectoryAtPath(oldDir, error = null) ?: emptyList<Any?>()
+            for (item in oldFiles) {
+                val name = item as? String ?: continue
+                val src = "$oldDir/$name"
+                val dest = "$dir/$name"
+                if (!fileManager.fileExistsAtPath(dest)) {
+                    fileManager.moveItemAtPath(src, toPath = dest, error = null)
+                }
+            }
+            fileManager.removeItemAtPath("$documentDirectory/Omnix", error = null)
+        }
+
         if (!fileManager.fileExistsAtPath(dir)) {
             fileManager.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
         }
@@ -153,8 +279,8 @@ actual class ExternalToolsLauncher {
                 platform.Foundation.NSDocumentDirectory,
                 platform.Foundation.NSUserDomainMask,
                 true,
-            ).firstOrNull() as? String ?: "."
-        val dir = "$documentDirectory/Omnix/Config/Templates"
+            ).firstOrNull() as? String ?: platform.Foundation.NSTemporaryDirectory()
+        val dir = "$documentDirectory/Config/Templates"
 
         val fileManager = platform.Foundation.NSFileManager.defaultManager
         if (!fileManager.fileExistsAtPath(dir)) {
@@ -170,8 +296,8 @@ actual class ExternalToolsLauncher {
                 platform.Foundation.NSDocumentDirectory,
                 platform.Foundation.NSUserDomainMask,
                 true,
-            ).firstOrNull() as? String ?: "."
-        val dir = "$documentDirectory/Omnix/Config/Plugins"
+            ).firstOrNull() as? String ?: platform.Foundation.NSTemporaryDirectory()
+        val dir = "$documentDirectory/Config/Plugins"
 
         val fileManager = platform.Foundation.NSFileManager.defaultManager
         if (!fileManager.fileExistsAtPath(dir)) {

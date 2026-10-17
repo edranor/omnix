@@ -141,6 +141,7 @@ fun ReferenceDataScreen(
         }
 
     Scaffold(
+        contentWindowInsets = org.edranor.omnix.theme.scaffoldFlushBottomInsets,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.reference_data)) },

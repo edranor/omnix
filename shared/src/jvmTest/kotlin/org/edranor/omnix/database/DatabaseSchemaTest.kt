@@ -451,4 +451,29 @@ class DatabaseSchemaTest {
             ).value
         assertEquals(OmnixDatabase.Schema.version, updatedVer)
     }
+
+    @Test
+    fun testMigrateIfNeededHandlesPragmasWithoutException() {
+        val manager = DatabaseMigrationManager()
+        // Should execute foreign_keys, busy_timeout, journal_mode, etc. without error
+        manager.migrateIfNeeded(driver)
+
+        val foreignKeys =
+            driver.executeQuery(
+                null,
+                "PRAGMA foreign_keys;",
+                { cursor -> app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L) },
+                0,
+            ).value
+        assertEquals(1L, foreignKeys)
+
+        val busyTimeout =
+            driver.executeQuery(
+                null,
+                "PRAGMA busy_timeout;",
+                { cursor -> app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L) },
+                0,
+            ).value
+        assertEquals(5000L, busyTimeout)
+    }
 }

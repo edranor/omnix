@@ -137,11 +137,23 @@ class OmnixJsonImporter(
             return id
         }
 
-        if (exportData.items.isEmpty()) {
-            getFallbackCategoryId()
-        }
+        val primaryExportCategory = exportData.items.firstNotNullOfOrNull { it.exportCategory }
+        val targetCatId =
+            if (primaryExportCategory != null) {
+                val catModel = primaryExportCategory.category
+                primaryExportCategory.defaultCatalog?.let { pub ->
+                    publishersRepository.upsertPublisher(pub)
+                }
+                categoriesRepository.upsertCategory(catModel)
+                val existing =
+                    catModel.code?.let { categoriesRepository.getCategoryByCodeOrName(it) }
+                        ?: categoriesRepository.getCategoryByCodeOrName(catModel.name)
+                existing?.id ?: catModel.id
+            } else {
+                getFallbackCategoryId()
+            }
 
-        seedLocationsForExportData(exportData)
+        seedLocationsForExportData(exportData, targetCatId)
 
         val overridesManager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager(settingsRepository)
         val transformationRules =
@@ -478,7 +490,10 @@ class OmnixJsonImporter(
         return ImportResult(finalImportedCount, errors, exportData.systemSettings)
     }
 
-    private suspend fun seedLocationsForExportData(exportData: OmnixExportData) {
+    private suspend fun seedLocationsForExportData(
+        exportData: OmnixExportData,
+        targetCategoryId: String,
+    ) {
         val categoryKey = exportData.categoryName.lowercase().replace(" ", "_")
         val overridesManager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager(settingsRepository)
         val categoryOverrides = overridesManager.getOverrides("${categoryKey}_reference_data.json")
@@ -508,17 +523,17 @@ class OmnixJsonImporter(
                 seeds
                     .filter { it.name.isNotBlank() }
                     .distinctBy { it.name.trim() }
-                    .map { it.copy(categoryId = it.categoryId ?: categoryKey) }
+                    .map { it.copy(categoryId = targetCategoryId) }
             } else {
                 val specificSeeds = categoryLocations.filter { it.name.isNotBlank() }
                 if (specificSeeds.isNotEmpty()) {
-                    specificSeeds.distinctBy { it.name.trim() }.map { it.copy(categoryId = it.categoryId ?: categoryKey) }
+                    specificSeeds.distinctBy { it.name.trim() }.map { it.copy(categoryId = targetCategoryId) }
                 } else {
                     val defaultOverrides = overridesManager.getOverrides("reference_data.json")
-                    defaultOverrides.locations.map { it.copy(categoryId = it.categoryId ?: categoryKey) }
+                    defaultOverrides.locations.map { it.copy(categoryId = targetCategoryId) }
                 }
             }
-        inventoryRepository?.seedLocations(locationsToSeed, categoryId = categoryKey)
+        inventoryRepository?.seedLocations(locationsToSeed, categoryId = targetCategoryId)
     }
 
     private fun resolveExistingReferenceItemId(

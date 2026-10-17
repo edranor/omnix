@@ -36,12 +36,8 @@ class DatabaseMigrationManager {
      */
     fun migrateIfNeeded(driver: SqlDriver) {
         driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-        driver.execute(null, "PRAGMA busy_timeout = 5000;", 0)
-        try {
-            driver.execute(null, "PRAGMA journal_mode = WAL;", 0)
-        } catch (_: Exception) {
-            // Ignore in environments where WAL is not supported (e.g. in-memory or read-only)
-        }
+        executePragma(driver, "PRAGMA busy_timeout = 5000;")
+        executePragma(driver, "PRAGMA journal_mode = WAL;")
         val currentVer = getCurrentVersion(driver)
         val schemaVer = OmnixDatabase.Schema.version
 
@@ -132,6 +128,26 @@ class DatabaseMigrationManager {
             } catch (_: Exception) {
                 // Column already exists or update handled
             }
+        }
+    }
+
+    private fun executePragma(
+        driver: SqlDriver,
+        sql: String,
+    ) {
+        try {
+            driver.executeQuery(
+                identifier = null,
+                sql = sql,
+                mapper = { cursor ->
+                    cursor.next()
+                    QueryResult.Unit
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+        } catch (_: Exception) {
+            // Ignore if pragma is unsupported or execution fails in specific environments
         }
     }
 

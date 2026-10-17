@@ -157,7 +157,8 @@ function sanitizeValue(inputVal) {
     return cleaned;
 }
 
-function parseCSVLine(line) {
+function parseCSVLine(line, delimiter) {
+    if (!delimiter) delimiter = ',';
     const result = [];
     let current = '';
     let inQuotes = false;
@@ -183,7 +184,7 @@ function parseCSVLine(line) {
                 } else {
                     current += '"';
                 }
-            } else if (char === ',') {
+            } else if (char === delimiter) {
                 result.push(current);
                 current = '';
                 fieldStart = true;
@@ -230,19 +231,25 @@ function processColnectCsvContents(inputContentsStr) {
         const filePath = fileObj.filename;
         let rawContent = fileObj.content;
 
-        let cleanContent = rawContent.replace(/^\uFEFF/, '');
-        const headerStart = cleanContent.indexOf('Name,Country,Series');
-        if (headerStart === -1) {
+        let cleanContent = rawContent.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        const headerRegex = /(?:^|\n)\s*(["']?Name["']?\s*([,;\t])\s*["']?Country["']?\s*\2\s*["']?Series["']?[^\n]*)/i;
+        const headerMatch = cleanContent.match(headerRegex);
+        if (!headerMatch) {
             continue;
         }
+        const delimiter = headerMatch[2] || ',';
+        const matchedLineStart = headerMatch.index + (headerMatch[0].startsWith('\n') ? 1 : 0);
+        const headerStart = matchedLineStart;
 
-        const footerStart = cleanContent.indexOf('"END of Colnect list');
-        let validCsv = footerStart !== -1 
-            ? cleanContent.substring(headerStart, footerStart).trim() 
+        const footerRegex = /["']?END of Colnect list/i;
+        const footerMatch = cleanContent.substring(headerStart).match(footerRegex);
+        let validCsv = footerMatch 
+            ? cleanContent.substring(headerStart, headerStart + footerMatch.index).trim() 
             : cleanContent.substring(headerStart).trim();
 
         const firstLine = cleanContent.split('\n')[0].trim();
-        const firstCell = firstLine.split(',')[0].replace(/"/g, '').trim();
+        const parsedFirstCells = parseCSVLine(firstLine, delimiter);
+        const firstCell = parsedFirstCells[0] ? parsedFirstCells[0].replace(/"/g, '').trim() : '';
         const onMatch = firstCell.match(/^(.+?)\s+on\s+(.+?)${'$'}/i);
         
         let categoryId, categoryName;
@@ -287,9 +294,9 @@ function processColnectCsvContents(inputContentsStr) {
         const lines = validCsv.split('\n').map(l => l.trim()).filter(l => l.length > 0);
         if (lines.length === 0) continue;
 
-        const headers = parseCSVLine(lines[0]);
+        const headers = parseCSVLine(lines[0], delimiter);
         for (let i = 1; i < lines.length; i++) {
-            const values = parseCSVLine(lines[i]);
+            const values = parseCSVLine(lines[i], delimiter);
             const row = {};
             for (let j = 0; j < headers.length; j++) {
                 row[headers[j]] = values[j] || "";

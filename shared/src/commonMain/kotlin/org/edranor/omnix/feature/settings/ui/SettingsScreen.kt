@@ -238,6 +238,7 @@ fun SettingsScreen(
     var selectedCategoryIndex by remember { mutableStateOf(0) }
 
     Scaffold(
+        contentWindowInsets = org.edranor.omnix.theme.scaffoldFlushBottomInsets,
         topBar = {
             TopAppBar(
                 navigationIcon = {

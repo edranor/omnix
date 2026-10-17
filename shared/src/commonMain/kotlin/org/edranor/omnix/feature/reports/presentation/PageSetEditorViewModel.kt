@@ -877,7 +877,7 @@ class PageSetEditorViewModel(
                     }
                 val result = directPdfGenerator.generatePdf(ast, fullPdfPath, tempDir)
                 if (result.success) {
-                    reduce(Action.SetMessage("Page Set successfully generated at: $tempDir"))
+                    reduce(Action.SetMessage("Page Set PDF generated: $pdfFile"))
                     externalToolsLauncher.launchTextEditor("", fullPdfPath)
                 } else {
                     reduce(Action.SetMessage("Error: ${result.message}"))

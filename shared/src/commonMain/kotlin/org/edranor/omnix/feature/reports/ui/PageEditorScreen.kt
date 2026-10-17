@@ -367,6 +367,7 @@ fun PageEditorScreen(
     }
 
     Scaffold(
+        contentWindowInsets = org.edranor.omnix.theme.scaffoldFlushBottomInsets,
         topBar = {
             PageEditorTopAppBar(
                 pages = pages,

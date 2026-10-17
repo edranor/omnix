@@ -611,9 +611,15 @@ class InventoryRepositoryImpl(
         categoryId: String?,
     ): LocationModel? {
         val trimmedName = name.trim()
+        val resolvedCatId =
+            categoryId?.let { raw ->
+                queries.getCategorySummaryById(raw).executeAsOneOrNull()?.id
+                    ?: queries.getCategoryByCodeOrName(raw).executeAsOneOrNull()?.id
+                    ?: raw
+            }
         val existing =
-            if (categoryId != null) {
-                queries.getLocationByNameAndCategory(trimmedName, categoryId).executeAsOneOrNull()
+            if (resolvedCatId != null) {
+                queries.getLocationByNameAndCategory(trimmedName, resolvedCatId).executeAsOneOrNull()
             } else {
                 queries.getLocationByName(trimmedName).executeAsOneOrNull()
             }
@@ -630,18 +636,24 @@ class InventoryRepositoryImpl(
                 .distinctBy { (it.categoryId ?: categoryId ?: "") + ":" + it.name.trim() }
                 .forEach { seed ->
                     val trimmedName = seed.name.trim()
-                    val targetCategoryId = seed.categoryId ?: categoryId
+                    val rawTargetCat = seed.categoryId ?: categoryId
+                    val resolvedCatId =
+                        rawTargetCat?.let { raw ->
+                            queries.getCategorySummaryById(raw).executeAsOneOrNull()?.id
+                                ?: queries.getCategoryByCodeOrName(raw).executeAsOneOrNull()?.id
+                                ?: raw
+                        }
                     val existing =
-                        if (targetCategoryId != null) {
-                            queries.getLocationByNameAndCategory(trimmedName, targetCategoryId).executeAsOneOrNull()
+                        if (resolvedCatId != null) {
+                            queries.getLocationByNameAndCategory(trimmedName, resolvedCatId).executeAsOneOrNull()
                         } else {
                             queries.getLocationByName(trimmedName).executeAsOneOrNull()
                         }
                     if (existing == null) {
-                        val finalId = seed.id ?: "loc_${trimmedName.hashCode().toUInt()}_${targetCategoryId ?: "global"}"
+                        val finalId = seed.id ?: "loc_${trimmedName.hashCode().toUInt()}_${resolvedCatId ?: "global"}"
                         queries.insertOrIgnoreLocation(
                             id = finalId,
-                            category_id = targetCategoryId,
+                            category_id = resolvedCatId,
                             parent_location_id = seed.parentLocationId,
                             type = seed.type.trim().ifBlank { "Box" },
                             name = trimmedName,

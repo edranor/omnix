@@ -153,6 +153,7 @@ fun ReportsScreen(
     }
 
     Scaffold(
+        contentWindowInsets = org.edranor.omnix.theme.scaffoldFlushBottomInsets,
         topBar = {
             TopAppBar(
                 title = { Text("Reports") },

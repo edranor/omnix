@@ -224,6 +224,7 @@ fun TemplateManagementScreen(
     }
 
     Scaffold(
+        contentWindowInsets = org.edranor.omnix.theme.scaffoldFlushBottomInsets,
         topBar = {
             TopAppBar(
                 title = { Text("Page Templates") },

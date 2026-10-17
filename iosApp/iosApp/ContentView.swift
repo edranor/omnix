@@ -21,241 +21,403 @@ import Shared
 import UniformTypeIdentifiers
 import Foundation
 
-struct ExportDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.commaSeparatedText, .plainText, .json] }
-
-    var text: String
-
-    init(initialText: String = "") {
-        text = initialText
+class DocumentPickerCoordinator: NSObject, UIDocumentPickerDelegate {
+    weak var viewController: UIViewController?
+    
+    private enum PickerMode {
+        case importCsv
+        case bulkImportFolder
+        case bulkImportFiles
+        case restoreDb
+        case exportFile(URL)
     }
-
-    init(configuration: ReadConfiguration) throws {
-        if let data = configuration.file.regularFileContents,
-           let string = String(data: data, encoding: .utf8) {
-            text = string
-        } else {
-            throw CocoaError(.fileReadCorruptFile)
+    
+    private var currentMode: PickerMode?
+    
+    func presentImportPicker() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self = self, let vc = self.viewController else { return }
+            self.currentMode = .importCsv
+            let picker = UIDocumentPickerViewController(
+                forOpeningContentTypes: [.commaSeparatedText, .plainText],
+                asCopy: true
+            )
+            picker.allowsMultipleSelection = true
+            picker.delegate = self
+            picker.modalPresentationStyle = .formSheet
+            vc.present(picker, animated: true)
+        }
+    }
+    
+    func presentBulkImagePicker() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self = self, let vc = self.viewController else { return }
+            let alert = UIAlertController(
+                title: "Bulk Import Images",
+                message: "How would you like to select your images?",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "Select Entire Folder", style: .default) { [weak self] _ in
+                self?.presentBulkFolderPicker()
+            })
+            alert.addAction(UIAlertAction(title: "Select Image Files", style: .default) { [weak self] _ in
+                self?.presentBulkFilesPicker()
+            })
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel, handler: nil))
+            vc.present(alert, animated: true)
         }
     }
 
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        let data = text.data(using: .utf8)!
-        return .init(regularFileWithContents: data)
-    }
-}
-
-struct DatabaseDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.database, .data] }
-    var fileURL: URL
-
-    init(url: URL) {
-        self.fileURL = url
-    }
-
-    init(configuration: ReadConfiguration) throws {
-        throw CocoaError(.fileReadUnsupportedScheme)
+    func presentBulkFolderPicker() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self = self, let vc = self.viewController else { return }
+            self.currentMode = .bulkImportFolder
+            let picker = UIDocumentPickerViewController(
+                forOpeningContentTypes: [.folder],
+                asCopy: false
+            )
+            picker.allowsMultipleSelection = false
+            picker.delegate = self
+            picker.modalPresentationStyle = .formSheet
+            vc.present(picker, animated: true)
+        }
     }
 
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        let data = try Data(contentsOf: fileURL)
-        return .init(regularFileWithContents: data)
+    func presentBulkFilesPicker() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self = self, let vc = self.viewController else { return }
+            self.currentMode = .bulkImportFiles
+            let picker = UIDocumentPickerViewController(
+                forOpeningContentTypes: [.image],
+                asCopy: false
+            )
+            picker.allowsMultipleSelection = true
+            picker.delegate = self
+            picker.modalPresentationStyle = .formSheet
+            vc.present(picker, animated: true)
+        }
+    }
+    
+    func presentRestorePicker() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self = self, let vc = self.viewController else { return }
+            self.currentMode = .restoreDb
+            let picker = UIDocumentPickerViewController(
+                forOpeningContentTypes: [.database, .data],
+                asCopy: true
+            )
+            picker.allowsMultipleSelection = false
+            picker.delegate = self
+            picker.modalPresentationStyle = .formSheet
+            vc.present(picker, animated: true)
+        }
+    }
+    
+    func presentExportPicker(content: String, fileName: String) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self = self, let vc = self.viewController else { return }
+            let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+            do {
+                try content.write(to: tempURL, atomically: true, encoding: .utf8)
+                self.currentMode = .exportFile(tempURL)
+                let picker = UIDocumentPickerViewController(forExporting: [tempURL], asCopy: true)
+                picker.delegate = self
+                picker.modalPresentationStyle = .formSheet
+                vc.present(picker, animated: true)
+            } catch {
+                print("[Omnix] Failed to write export file: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    func presentBackupPicker() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self = self, let vc = self.viewController else { return }
+            MainViewControllerKt.checkpointDatabase()
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyyMMdd.HHmmssSSS"
+            let timestamp = formatter.string(from: Date())
+            let backupFileName = "omnix_backup_\(timestamp).db"
+            let sourceURL = URL(fileURLWithPath: MainViewControllerKt.getDatabasePath())
+            let tempBackupURL = FileManager.default.temporaryDirectory.appendingPathComponent(backupFileName)
+            
+            do {
+                if FileManager.default.fileExists(atPath: tempBackupURL.path) {
+                    try FileManager.default.removeItem(at: tempBackupURL)
+                }
+                try FileManager.default.copyItem(at: sourceURL, to: tempBackupURL)
+                self.currentMode = .exportFile(tempBackupURL)
+                let picker = UIDocumentPickerViewController(forExporting: [tempBackupURL], asCopy: true)
+                picker.delegate = self
+                picker.modalPresentationStyle = .formSheet
+                vc.present(picker, animated: true)
+            } catch {
+                print("[Omnix] Failed to prepare database backup: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        guard let mode = currentMode else { return }
+        switch mode {
+        case .importCsv:
+            for url in urls {
+                let fileName = url.lastPathComponent
+                var fileContent: String?
+                if let str = try? String(contentsOf: url, encoding: .utf8) {
+                    fileContent = str
+                } else if let data = try? Data(contentsOf: url),
+                          let latin1 = String(data: data, encoding: .isoLatin1) {
+                    fileContent = latin1
+                }
+
+                guard let content = fileContent else {
+                    let alert = UIAlertController(title: "Import Error", message: "Failed to read \(fileName). Unable to determine file text encoding.", preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
+                    self.viewController?.present(alert, animated: true)
+                    continue
+                }
+
+                print("[Omnix] Successfully read \(fileName) (length: \(content.count))")
+                MainViewControllerKt.processImportedCsv(fileName: fileName, content: content, customScriptId: nil) { [weak self] count, errors in
+                    let itemsCount = Int(count)
+                    let title = itemsCount > 0 ? "Import Succeeded" : "Import Result"
+                    let msg: String
+                    if itemsCount > 0 {
+                        msg = "Successfully imported \(itemsCount) items from \(fileName)."
+                    } else if !errors.isEmpty {
+                        msg = "Failed to import items from \(fileName):\n\n" + errors.joined(separator: "\n")
+                    } else {
+                        msg = "No items found in \(fileName). Please ensure the file is a valid Colnect or Omnix export."
+                    }
+                    let alert = UIAlertController(title: title, message: msg, preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
+                    self?.viewController?.present(alert, animated: true)
+                }
+            }
+        case .bulkImportFolder:
+            guard let folderUrl = urls.first else {
+                currentMode = nil
+                return
+            }
+            let (paths, tempDir) = self.collectImagePathsFromFolder(folderUrl)
+            self.handleDiscoveredImages(paths: paths, tempDir: tempDir)
+        case .bulkImportFiles:
+            let (paths, tempDir) = self.collectImagePathsFromUrls(urls)
+            self.handleDiscoveredImages(paths: paths, tempDir: tempDir)
+        case .restoreDb:
+            if let url = urls.first {
+                handleDatabaseRestore(url: url)
+            }
+        case .exportFile(let tempURL):
+            print("[Omnix] File export completed successfully.")
+            try? FileManager.default.removeItem(at: tempURL)
+        }
+        currentMode = nil
+    }
+    
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        if case .exportFile(let tempURL) = currentMode {
+            try? FileManager.default.removeItem(at: tempURL)
+        }
+        currentMode = nil
+    }
+    
+    private func handleDatabaseRestore(url: URL) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let data = try Data(contentsOf: url)
+                
+                MainViewControllerKt.closeDatabase()
+                
+                let dbURL = URL(fileURLWithPath: MainViewControllerKt.getDatabasePath())
+                let walURL = URL(fileURLWithPath: dbURL.path + "-wal")
+                let shmURL = URL(fileURLWithPath: dbURL.path + "-shm")
+                
+                if FileManager.default.fileExists(atPath: dbURL.path) { try? FileManager.default.removeItem(at: dbURL) }
+                if FileManager.default.fileExists(atPath: walURL.path) { try? FileManager.default.removeItem(at: walURL) }
+                if FileManager.default.fileExists(atPath: shmURL.path) { try? FileManager.default.removeItem(at: shmURL) }
+                
+                try data.write(to: dbURL, options: .atomic)
+                let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o644]
+                try? FileManager.default.setAttributes(attributes, ofItemAtPath: dbURL.path)
+                
+                print("[Omnix] Database restored successfully.")
+                
+                DispatchQueue.main.async {
+                    let alert = UIAlertController(
+                        title: "Restore Complete",
+                        message: "Database restored successfully. Please completely close and restart the app to see the changes.",
+                        preferredStyle: .alert
+                    )
+                    alert.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
+                    self?.viewController?.present(alert, animated: true)
+                }
+            } catch {
+                print("[Omnix] Error restoring database: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func collectImagePathsFromFolder(_ folderUrl: URL) -> ([String], URL?) {
+        let scoped = folderUrl.startAccessingSecurityScopedResource()
+        defer {
+            if scoped { folderUrl.stopAccessingSecurityScopedResource() }
+        }
+
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("bulk_import_\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        var imagePaths: [String] = []
+        let validExtensions = Set(["jpg", "jpeg", "png", "webp"])
+        let fileManager = FileManager.default
+
+        if let enumerator = fileManager.enumerator(at: folderUrl, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) {
+            for case let fileURL as URL in enumerator {
+                if validExtensions.contains(fileURL.pathExtension.lowercased()) {
+                    let destURL = tempDir.appendingPathComponent(fileURL.lastPathComponent)
+                    if (try? fileManager.copyItem(at: fileURL, to: destURL)) != nil {
+                        imagePaths.append(destURL.path)
+                    }
+                }
+            }
+        }
+        return (imagePaths, tempDir)
+    }
+
+    private func collectImagePathsFromUrls(_ urls: [URL]) -> ([String], URL?) {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("bulk_import_\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        var imagePaths: [String] = []
+        let validExtensions = Set(["jpg", "jpeg", "png", "webp"])
+        let fileManager = FileManager.default
+
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            if validExtensions.contains(url.pathExtension.lowercased()) {
+                let destURL = tempDir.appendingPathComponent(url.lastPathComponent)
+                if (try? fileManager.copyItem(at: url, to: destURL)) != nil {
+                    imagePaths.append(destURL.path)
+                }
+            }
+            if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+        return (imagePaths, tempDir)
+    }
+
+    private func handleDiscoveredImages(paths: [String], tempDir: URL?) {
+        guard !paths.isEmpty else {
+            if let td = tempDir { try? FileManager.default.removeItem(at: td) }
+            let alert = UIAlertController(
+                title: "No Images Found",
+                message: "No supported image files (.jpg, .jpeg, .png, .webp) were found in the selected location.",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
+            self.viewController?.present(alert, animated: true)
+            return
+        }
+
+        let alert = UIAlertController(
+            title: "Bulk Import Images",
+            message: "Found \(paths.count) image\(paths.count == 1 ? "" : "s") to import. How would you like to handle existing images?",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "Skip Duplicates", style: .default) { [weak self] _ in
+            self?.startBulkImport(paths: paths, tempDir: tempDir, replaceExisting: false)
+        })
+        alert.addAction(UIAlertAction(title: "Overwrite Existing", style: .destructive) { [weak self] _ in
+            self?.startBulkImport(paths: paths, tempDir: tempDir, replaceExisting: true)
+        })
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in
+            if let td = tempDir { try? FileManager.default.removeItem(at: td) }
+        })
+        self.viewController?.present(alert, animated: true)
+    }
+
+    private func startBulkImport(paths: [String], tempDir: URL?, replaceExisting: Bool) {
+        guard let vc = self.viewController else { return }
+
+        let progressAlert = UIAlertController(
+            title: "Importing Images",
+            message: "Processing 1 of \(paths.count)...",
+            preferredStyle: .alert
+        )
+        vc.present(progressAlert, animated: true)
+
+        MainViewControllerKt.processBulkImageFiles(
+            filePaths: paths,
+            replaceExisting: replaceExisting,
+            onProgress: { current, total, fileName in
+                progressAlert.message = "Processing \(current) of \(total)...\n\(fileName)"
+            },
+            onComplete: { imported, updated, skipped, unmatched, failed in
+                if let td = tempDir { try? FileManager.default.removeItem(at: td) }
+
+                progressAlert.dismiss(animated: true) {
+                    let imp = Int(truncating: imported)
+                    let upd = Int(truncating: updated)
+                    let skp = Int(truncating: skipped)
+                    let unm = Int(truncating: unmatched)
+                    let fl = Int(truncating: failed)
+
+                    var details = [String]()
+                    if imp > 0 { details.append("• \(imp) new image\(imp == 1 ? "" : "s") imported") }
+                    if upd > 0 { details.append("• \(upd) image\(upd == 1 ? "" : "s") updated") }
+                    if skp > 0 { details.append("• \(skp) duplicate\(skp == 1 ? "" : "s") skipped") }
+                    if unm > 0 { details.append("• \(unm) unmatched (item not found in catalog)") }
+                    if fl > 0 { details.append("• \(fl) failed to process") }
+
+                    let summary = details.isEmpty ? "No images were processed." : details.joined(separator: "\n")
+                    let title = (imp > 0 || upd > 0) ? "Bulk Import Succeeded" : "Bulk Import Result"
+
+                    let resultAlert = UIAlertController(title: title, message: summary, preferredStyle: .alert)
+                    resultAlert.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
+                    vc.present(resultAlert, animated: true)
+                }
+            }
+        )
     }
 }
 
 struct ComposeView: UIViewControllerRepresentable {
-    var onImportRequested: () -> Void
-    var onExportRequested: (String, String) -> Void
-    var onBackupRequested: () -> Void
-    var onRestoreRequested: () -> Void
-
-    func makeUIViewController(context: Self.Context) -> UIViewController {
-        MainViewControllerKt.MainViewController(
-            onImportRequested: {
-                self.onImportRequested()
-                return KotlinBoolean(value: true)
-            },
-            onExportRequested: { content, fileName in
-                self.onExportRequested(content, fileName)
-            },
-            onBackupRequested: {
-                self.onBackupRequested()
-            },
-            onRestoreRequested: {
-                self.onRestoreRequested()
-            }
-        )
+    func makeCoordinator() -> DocumentPickerCoordinator {
+        DocumentPickerCoordinator()
     }
 
-    func updateUIViewController(_ uiViewController: UIViewController, context: Self.Context) {}
+    func makeUIViewController(context: Context) -> UIViewController {
+        let coordinator = context.coordinator
+        let vc = MainViewControllerKt.MainViewController(
+            onImportRequested: {
+                coordinator.presentImportPicker()
+                return KotlinBoolean(value: true)
+            },
+            onBulkImageImportRequested: {
+                coordinator.presentBulkImagePicker()
+            },
+            onExportRequested: { content, fileName in
+                coordinator.presentExportPicker(content: content, fileName: fileName)
+            },
+            onBackupRequested: {
+                coordinator.presentBackupPicker()
+            },
+            onRestoreRequested: {
+                coordinator.presentRestorePicker()
+            }
+        )
+        coordinator.viewController = vc
+        return vc
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {
+        context.coordinator.viewController = uiViewController
+    }
 }
 
 struct ContentView: View {
-    @State private var showFileImporter = false
-    @State private var showFileExporter = false
-    @State private var exportDocument = ExportDocument(initialText: "")
-    @State private var exportFileName = "export.csv"
-    
-    @State private var showBackupExporter = false
-    @State private var backupFileName = "omnix_backup.db"
-    @State private var showRestoreImporter = false
-
     var body: some View {
-        ComposeView(
-            onImportRequested: {
-                showFileImporter = true
-            },
-            onExportRequested: { content, fileName in
-                exportDocument = ExportDocument(initialText: content)
-                exportFileName = fileName
-                // Workaround for SwiftUI bug: delay presenting the sheet so the State update settles
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                    showFileExporter = true
-                }
-            },
-            onBackupRequested: {
-                MainViewControllerKt.checkpointDatabase()
-                let formatter = DateFormatter()
-                formatter.dateFormat = "yyyyMMdd.HHmmssSSS"
-                let timestamp = formatter.string(from: Date())
-                backupFileName = "omnix_backup_\(timestamp).db"
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                    showBackupExporter = true
-                }
-            },
-            onRestoreRequested: {
-                showRestoreImporter = true
-            }
-        )
-        .ignoresSafeArea()
-        .fileImporter(
-            isPresented: $showFileImporter,
-            allowedContentTypes: [UTType.commaSeparatedText, UTType.plainText],
-            allowsMultipleSelection: true
-        ) { result in
-            switch result {
-            case .success(let urls):
-                for url in urls {
-                    guard url.startAccessingSecurityScopedResource() else { continue }
-                    defer { url.stopAccessingSecurityScopedResource() }
-                    
-                    do {
-                        let content = try String(contentsOf: url)
-                        let fileName = url.lastPathComponent
-                        print("Successfully read \(fileName) (length: \(content.count))")
-                        MainViewControllerKt.processImportedCsv(fileName: fileName, content: content)
-                    } catch {
-                        print("Error reading file: \(error.localizedDescription)")
-                    }
-                }
-            case .failure(let error):
-                print("File import failed: \(error.localizedDescription)")
-            }
-        }
-        .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
-        .fileExporter(
-            isPresented: $showFileExporter,
-            document: exportDocument,
-            contentType: .commaSeparatedText,
-            defaultFilename: exportFileName
-        ) { result in
-            switch result {
-            case .success(let url):
-                print("Exported successfully to \(url)")
-            case .failure(let error):
-                print("Export failed: \(error.localizedDescription)")
-            }
-        }
-        .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
-        .fileExporter(
-            isPresented: $showBackupExporter,
-            document: DatabaseDocument(url: URL(fileURLWithPath: MainViewControllerKt.getDatabasePath())),
-            contentType: .database,
-            defaultFilename: backupFileName
-        ) { result in
-            switch result {
-            case .success(let url):
-                print("Backed up successfully to \(url)")
-            case .failure(let error):
-                print("Backup failed: \(error.localizedDescription)")
-            }
-        }
-        .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
-        .fileImporter(
-            isPresented: $showRestoreImporter,
-            allowedContentTypes: [.database, .data],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                if let url = urls.first {
-                    let secured = url.startAccessingSecurityScopedResource()
-                    
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        defer {
-                            if secured {
-                                url.stopAccessingSecurityScopedResource()
-                            }
-                        }
-                        
-                        var coordinatorError: NSError?
-                        NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinatorError) { readURL in
-                            do {
-                                // 1. Read the data FIRST using the coordinated URL
-                                let data = try Data(contentsOf: readURL)
-                                
-                                // 2. Tell SQLite to close its connection
-                                MainViewControllerKt.closeDatabase()
-                                
-                                let dbURL = URL(fileURLWithPath: MainViewControllerKt.getDatabasePath())
-                                let walURL = URL(fileURLWithPath: dbURL.path + "-wal")
-                                let shmURL = URL(fileURLWithPath: dbURL.path + "-shm")
-                                
-                                // 3. Remove existing database and WAL files safely
-                                if FileManager.default.fileExists(atPath: dbURL.path) { try? FileManager.default.removeItem(at: dbURL) }
-                                if FileManager.default.fileExists(atPath: walURL.path) { try? FileManager.default.removeItem(at: walURL) }
-                                if FileManager.default.fileExists(atPath: shmURL.path) { try? FileManager.default.removeItem(at: shmURL) }
-                                
-                                // 4. Write the new database file
-                                try data.write(to: dbURL, options: .atomic)
-                                
-                                // 5. Ensure the copied file has read-write permissions (0o644)
-                                let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o644]
-                                try? FileManager.default.setAttributes(attributes, ofItemAtPath: dbURL.path)
-                                
-                                print("Restored successfully. Please restart the app.")
-                                
-                                // Let the user know they must restart the app
-                                DispatchQueue.main.async {
-                                    let alert = UIAlertController(title: "Restore Complete", message: "Database restored successfully. Please completely close and restart the app to see the changes.", preferredStyle: .alert)
-                                    alert.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
-                                    if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-                                       let rootViewController = windowScene.windows.first(where: { $0.isKeyWindow })?.rootViewController {
-                                        rootViewController.present(alert, animated: true, completion: nil)
-                                    }
-                                }
-                            } catch {
-                                print("Error restoring database: \(error.localizedDescription)")
-                            }
-                        }
-                        
-                        if let error = coordinatorError {
-                            print("Restore failed due to coordinator error: \(error.localizedDescription)")
-                        }
-                    }
-                }
-            case .failure(let error):
-                print("Restore failed: \(error.localizedDescription)")
-            }
-        }
-        .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
-        .onAppear {
-            if let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-                let dummyFileURL = documentsURL.appendingPathComponent("WelcomeToOmnix.txt")
-                if !FileManager.default.fileExists(atPath: dummyFileURL.path) {
-                    try? "This folder is used to store your database backups and exported CSV files from Omnix.".write(to: dummyFileURL, atomically: true, encoding: .utf8)
-                }
-            }
-        }
+        ComposeView()
+            .ignoresSafeArea()
     }
 }

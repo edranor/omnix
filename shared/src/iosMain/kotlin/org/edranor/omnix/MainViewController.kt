@@ -17,9 +17,20 @@
 
 package org.edranor.omnix
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import com.russhwolf.settings.NSUserDefaultsSettings
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.launch
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.di.appModule
@@ -27,6 +38,8 @@ import org.edranor.omnix.di.repositoryModule
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import platform.Foundation.NSUserDefaults
+import platform.UIKit.UIViewController
+import platform.posix.memcpy
 
 // The SQLite driver and database are process-level singletons.
 // They must NOT be created inside the composable content lambda, as that lambda can be
@@ -60,20 +73,116 @@ private val koinApp by lazy {
     }
 }
 
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+private val exceptionHookInstalled by lazy {
+    setUnhandledExceptionHook { throwable ->
+        org.edranor.omnix.core.logging.OmnixLogger.e(
+            "iOSCrash",
+            "FATAL UNHANDLED EXCEPTION: ${throwable.message}\n${throwable.stackTraceToString()}",
+            throwable,
+        )
+        println("FATAL UNHANDLED EXCEPTION: ${throwable.message}\n${throwable.stackTraceToString()}")
+    }
+    true
+}
+
+/**
+ * Main UIViewController entry point for iOS hosting the Compose Multiplatform UI.
+ */
 @Suppress("FunctionName", "FunctionNaming")
 fun MainViewController(
     onImportRequested: () -> Boolean = { false },
+    onBulkImageImportRequested: () -> Unit = {},
     onExportRequested: (String, String) -> Unit = { _, _ -> },
     onBackupRequested: () -> Unit = {},
     onRestoreRequested: () -> Unit = {},
-) = ComposeUIViewController {
-    App(
-        koin = koinApp.koin,
-        onImportRequested = onImportRequested,
-        onExportRequested = onExportRequested,
-        onBackupRequested = onBackupRequested,
-        onRestoreRequested = onRestoreRequested,
-    )
+): UIViewController {
+    exceptionHookInstalled
+
+    var startupError: String? = null
+    try {
+        println("[Omnix] Preflight Step 1: Initializing driver and DB...")
+        val d = iosDriver
+        val db = iosDatabase
+        println("[Omnix] Preflight Step 2: Initializing Koin Application...")
+        val koin = koinApp.koin
+        println("[Omnix] Preflight Step 3: Checking core dependencies...")
+        koin.get<org.edranor.omnix.core.domain.tools.PluginHookCoordinator>()
+        koin.get<org.edranor.omnix.feature.reports.domain.ReportsAutomationCoordinator>()
+        koin.get<org.edranor.omnix.core.domain.tools.BundledPluginsManager>()
+        koin.get<org.edranor.omnix.feature.catalog.domain.CoreSchemaManager>()
+        koin.get<org.edranor.omnix.feature.settings.presentation.SettingsViewModel>()
+        koin.get<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
+        println("[Omnix] Preflight success! All core services resolved.")
+    } catch (t: Throwable) {
+        val msg = "STARTUP FAILURE in ${t::class.simpleName}: ${t.message}\n${t.stackTraceToString()}"
+        platform.Foundation.NSLog("%s", "OMNIX_CRASH: $msg")
+        println("OMNIX_CRASH: $msg")
+        startupError = msg
+    }
+
+    if (startupError != null) {
+        val err = startupError
+        return ComposeUIViewController {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = androidx.compose.material3.MaterialTheme.colorScheme.errorContainer,
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.foundation.lazy.LazyColumn {
+                        item {
+                            androidx.compose.material3.Text(
+                                text = "Startup Error",
+                                style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            androidx.compose.material3.Text(
+                                text = err,
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return ComposeUIViewController {
+        val viewModelStore = androidx.compose.runtime.remember { androidx.lifecycle.ViewModelStore() }
+        val viewModelStoreOwner =
+            androidx.compose.runtime.remember {
+                object : androidx.lifecycle.ViewModelStoreOwner {
+                    override val viewModelStore = viewModelStore
+                }
+            }
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            onDispose { viewModelStore.clear() }
+        }
+
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides viewModelStoreOwner,
+        ) {
+            App(
+                koin = koinApp.koin,
+                onImportRequested = {
+                    println("[Omnix] onImportRequested triggered from UI")
+                    onImportRequested()
+                },
+                onBulkImageImportRequested = {
+                    println("[Omnix] onBulkImageImportRequested triggered from UI")
+                    onBulkImageImportRequested()
+                },
+                onExportRequested = onExportRequested,
+                onBackupRequested = onBackupRequested,
+                onRestoreRequested = onRestoreRequested,
+            )
+        }
+    }
 }
 
 fun getDatabasePath(): String {
@@ -91,7 +200,16 @@ fun getDatabasePath(): String {
 
 fun checkpointDatabase() {
     try {
-        iosDriver.execute(null, "PRAGMA wal_checkpoint(TRUNCATE);", 0)
+        iosDriver.executeQuery(
+            identifier = null,
+            sql = "PRAGMA wal_checkpoint(TRUNCATE);",
+            mapper = { cursor ->
+                cursor.next()
+                app.cash.sqldelight.db.QueryResult.Unit
+            },
+            parameters = 0,
+            binders = null,
+        )
     } catch (e: Exception) {
         org.edranor.omnix.core.logging.OmnixLogger.e("MainViewController", "Error during WAL checkpoint: ${e.message}", e)
     }
@@ -111,14 +229,33 @@ private val iosScope =
     )
 
 /**
- * Processes an imported CSV file on iOS using background coroutines.
+ * Processes an imported CSV or JSON file on iOS using background coroutines.
+ */
+fun processImportedCsv(
+    fileName: String,
+    content: String,
+) = processImportedCsv(fileName, content, null, null)
+
+/**
+ * Processes an imported CSV or JSON file on iOS using background coroutines with an optional custom script.
+ */
+fun processImportedCsv(
+    fileName: String,
+    content: String,
+    customScriptId: Long?,
+) = processImportedCsv(fileName, content, customScriptId, null)
+
+/**
+ * Processes an imported CSV or JSON file on iOS using background coroutines with an optional custom script and result callback.
  */
 fun processImportedCsv(
     fileName: String,
     content: String,
     customScriptId: Long? = null,
+    onResult: ((Int, List<String>) -> Unit)? = null,
 ) {
     val koin = koinApp.koin
+    val db = iosDatabase
     val jsonImporter =
         org.edranor.omnix.importer.OmnixJsonImporter(
             categoriesRepository = koin.get(),
@@ -132,25 +269,137 @@ fun processImportedCsv(
             settingsRepository = koin.getOrNull(),
             currenciesRepository = koin.getOrNull(),
             savedDatasetsRepository = koin.getOrNull(),
+            collectibleSetRepository = koin.getOrNull(),
+            catalogSectionRepository = koin.getOrNull(),
         )
     val customScriptRepo = koin.get<org.edranor.omnix.importer.CustomScriptRepository>()
     val script = customScriptId?.let { customScriptRepo.getScriptById(it) }
 
     iosScope.launch {
-        val result: org.edranor.omnix.importer.ImportResult
-        if (script != null) {
-            val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.scriptContent)
-            result = jsImporter.importCsv(content, fileName)
-        } else {
-            val jsImporter = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
-            result = jsImporter.importCsv(content, fileName)
+        var result: org.edranor.omnix.importer.ImportResult
+        try {
+            if (script != null) {
+                val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.scriptContent)
+                result = jsImporter.importCsv(content, fileName)
+            } else if (fileName.endsWith(".json", ignoreCase = true)) {
+                result = jsonImporter.importJson(content)
+            } else if (org.edranor.omnix.importer.OmnixCsvImporter.isOmnixFormat(content)) {
+                val csvImporter =
+                    org.edranor.omnix.importer.OmnixCsvImporter(
+                        categoriesRepository = koin.get(),
+                        countriesRepository = koin.get(),
+                        publishersRepository = koin.get(),
+                        referenceItemsRepository = koin.get(),
+                        dataSourcesRepository = koin.get(),
+                        variantsRepository = koin.getOrNull(),
+                    )
+                result = csvImporter.importCsv(content)
+            } else {
+                val jsImporter = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
+                result = jsImporter.importCsv(content, fileName)
+            }
+        } catch (t: Throwable) {
+            platform.Foundation.NSLog("%s", "OMNIX_IMPORT_EXCEPTION: ${t.stackTraceToString()}")
+            result = org.edranor.omnix.importer.ImportResult(0, listOf(t.message ?: "Unknown import exception"))
         }
-        org.edranor.omnix.core.logging.OmnixLogger.i(
-            "MainViewController",
-            "Imported ${result.importedCount} items from $fileName. Errors: ${result.errors.size}",
+
+        try {
+            val variantsRepo = org.edranor.omnix.feature.catalog.data.VariantsRepository(db)
+            variantsRepo.normalizeMinorVariantRoots()
+        } catch (e: Exception) {
+            org.edranor.omnix.core.logging.OmnixLogger.w("MainViewController", "Variant normalization error: ${e.message}")
+        }
+
+        if (result.importedCount > 0) {
+            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance.notifyReferenceItemUpdated()
+        }
+
+        platform.Foundation.NSLog(
+            "%s",
+            "OMNIX_IMPORT: Imported ${result.importedCount} items from $fileName, errors: ${result.errors.size}",
         )
+        println("[Omnix] Imported ${result.importedCount} items from $fileName. Errors: ${result.errors.size}")
         if (result.errors.isNotEmpty()) {
-            org.edranor.omnix.core.logging.OmnixLogger.w("MainViewController", "First error: ${result.errors.first()}")
+            println("[Omnix] First import error: ${result.errors.first()}")
+        }
+
+        val count = result.importedCount
+        val errors = result.errors
+        platform.darwin.dispatch_async(platform.darwin.dispatch_get_main_queue()) {
+            onResult?.invoke(count, errors)
+        }
+    }
+}
+
+/**
+ * Processes bulk imported image files in the background on iOS.
+ */
+@OptIn(ExperimentalForeignApi::class)
+fun processBulkImageFiles(
+    filePaths: List<String>,
+    replaceExisting: Boolean = false,
+    onProgress: ((Int, Int, String) -> Unit)? = null,
+    onComplete: ((Int, Int, Int, Int, Int) -> Unit)? = null,
+) {
+    val koin = koinApp.koin
+    val useCase = koin.get<org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase>()
+    val conflict =
+        if (replaceExisting) {
+            org.edranor.omnix.feature.catalog.domain.ImportConflictResolution.REPLACE
+        } else {
+            org.edranor.omnix.feature.catalog.domain.ImportConflictResolution.IGNORE
+        }
+
+    iosScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+        var imported = 0
+        var updated = 0
+        var skipped = 0
+        var unmatched = 0
+        var failed = 0
+        val total = filePaths.size
+
+        for ((index, path) in filePaths.withIndex()) {
+            val fileName = path.substringAfterLast('/')
+            platform.darwin.dispatch_async(platform.darwin.dispatch_get_main_queue()) {
+                onProgress?.invoke(index + 1, total, fileName)
+            }
+
+            try {
+                val data = platform.Foundation.NSFileManager.defaultManager.contentsAtPath(path)
+                if (data == null) {
+                    failed++
+                    continue
+                }
+                val length = data.length.toInt()
+                if (length == 0) {
+                    failed++
+                    continue
+                }
+                val bytes = ByteArray(length)
+                bytes.usePinned { pinned ->
+                    memcpy(pinned.addressOf(0), data.bytes, data.length)
+                }
+
+                val result = useCase.processImageWithResult(fileName, bytes, conflict)
+                when (result.outcome) {
+                    org.edranor.omnix.feature.catalog.domain.ImageImportOutcome.IMPORTED -> imported++
+                    org.edranor.omnix.feature.catalog.domain.ImageImportOutcome.UPDATED -> updated++
+                    org.edranor.omnix.feature.catalog.domain.ImageImportOutcome.SKIPPED_DUPLICATE -> skipped++
+                    org.edranor.omnix.feature.catalog.domain.ImageImportOutcome.UNMATCHED_REF -> unmatched++
+                    org.edranor.omnix.feature.catalog.domain.ImageImportOutcome.FAILED -> failed++
+                }
+            } catch (e: Exception) {
+                org.edranor.omnix.core.logging.OmnixLogger.e("MainViewController", "Error importing image $fileName: ${e.message}", e)
+                failed++
+            }
+        }
+
+        if (imported > 0 || updated > 0) {
+            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance.notifyReferenceItemUpdated()
+        }
+
+        platform.darwin.dispatch_async(platform.darwin.dispatch_get_main_queue()) {
+            onComplete?.invoke(imported, updated, skipped, unmatched, failed)
         }
     }
 }

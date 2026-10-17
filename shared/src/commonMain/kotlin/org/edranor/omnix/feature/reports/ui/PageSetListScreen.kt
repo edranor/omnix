@@ -380,6 +380,7 @@ fun PageSetListScreen(
         }
 
     Scaffold(
+        contentWindowInsets = org.edranor.omnix.theme.scaffoldFlushBottomInsets,
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 OmnixSnackbar(snackbarData = data)

@@ -513,7 +513,7 @@ fun CoreSchemaEditorDialog(
                             LazyColumn(modifier = Modifier.fillMaxSize()) {
                                 itemsIndexed(
                                     items = filteredSchema,
-                                    key = { _, item -> item.name },
+                                    key = { index, item -> "${item.name}_$index" },
                                 ) { _, field ->
                                     val originalIndex = editedSchema.indexOfFirst { it.name == field.name }
                                     val alias = field.import_aliases?.firstOrNull() ?: field.name

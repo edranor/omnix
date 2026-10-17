@@ -153,6 +153,7 @@ fun SetsScreen(
     var searchQuery by remember { mutableStateOf("") }
 
     Scaffold(
+        contentWindowInsets = org.edranor.omnix.theme.scaffoldFlushBottomInsets,
         topBar = {
             TopAppBar(
                 title = {
