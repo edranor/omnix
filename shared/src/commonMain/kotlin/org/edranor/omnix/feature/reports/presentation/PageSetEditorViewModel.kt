@@ -273,10 +273,16 @@ class PageSetEditorViewModel(
                     templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
                 }
                 if (templatesLoc.isNotBlank()) {
-                    externalToolsLauncher.ensureDefaultTemplateExists(templatesLoc)
-                    reduce(Action.TemplatesLoaded(externalToolsLauncher.listTemplates(templatesLoc)))
+                    val diskFiles = externalToolsLauncher.listTemplates(templatesLoc)
+                    val allTemplates =
+                        if (diskFiles.contains(BuiltInTemplates.DEFAULT_TEMPLATE_NAME)) {
+                            diskFiles
+                        } else {
+                            listOf(BuiltInTemplates.DEFAULT_TEMPLATE_NAME) + diskFiles
+                        }
+                    reduce(Action.TemplatesLoaded(allTemplates))
                 } else {
-                    reduce(Action.TemplatesLoaded(emptyList()))
+                    reduce(Action.TemplatesLoaded(listOf(BuiltInTemplates.DEFAULT_TEMPLATE_NAME)))
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -455,6 +461,7 @@ class PageSetEditorViewModel(
                     existingPages = existingPages,
                     rawElements = rawElements,
                     layoutHint = effectiveHint,
+                    groupBySize = startPage.groupBySize,
                 )
             for (plan in plans) {
                 if (plan.isNewPage) {
@@ -472,7 +479,12 @@ class PageSetEditorViewModel(
         } else {
             val laidOut =
                 if (autoLayoutEngine != null && ps != null) {
-                    autoLayoutEngine.applyAutoLayout(ps, rawElements, layoutHint = effectiveHint)
+                    autoLayoutEngine.applyAutoLayout(
+                        ps,
+                        rawElements,
+                        layoutHint = effectiveHint,
+                        groupBySize = startPage?.groupBySize ?: false,
+                    )
                 } else {
                     rawElements
                 }
@@ -519,11 +531,13 @@ class PageSetEditorViewModel(
      *
      * @param pageId The ID of the page to re-layout.
      * @param layoutHint Optional layout hint override. If null, falls back to page's layoutHint or pageSet's default.
+     * @param groupBySize Optional override to start a new row whenever stamp size changes.
      * @return The updated list of laid out [PageElementModel].
      */
     suspend fun applyAutoLayout(
         pageId: String,
         layoutHint: String? = null,
+        groupBySize: Boolean? = null,
     ): List<PageElementModel> {
         val ps = _pageSet.value ?: return emptyList()
         val currentElements = pageSetRepository.getElementsForPage(pageId)
@@ -534,6 +548,7 @@ class PageSetEditorViewModel(
             layoutHint
                 ?: curPage.layoutHint
                 ?: ps.defaultLayoutHint
+        val effectiveGroupBySize = groupBySize ?: curPage.groupBySize
         val laidOut =
             if (autoLayoutEngine != null) {
                 val plans =
@@ -543,6 +558,7 @@ class PageSetEditorViewModel(
                         existingPages = allPages,
                         rawElements = currentElements,
                         layoutHint = effectiveHint,
+                        groupBySize = effectiveGroupBySize,
                     )
                 for (plan in plans) {
                     if (plan.isNewPage) {
@@ -710,13 +726,25 @@ class PageSetEditorViewModel(
                 }
 
             val keptElements = rowsToKeep.flatten()
-            val laidOutCurrent = engine.applyAutoLayout(ps, keptElements, layoutHint = curPage.layoutHint ?: ps.defaultLayoutHint)
+            val laidOutCurrent =
+                engine.applyAutoLayout(
+                    ps,
+                    keptElements,
+                    layoutHint = curPage.layoutHint ?: ps.defaultLayoutHint,
+                    groupBySize = curPage.groupBySize,
+                )
             pageSetRepository.savePageElements(curPage.id, laidOutCurrent)
 
             val elementsToMove = rowsToMove.flatten().map { it.copy(pageId = targetPage.id) }
             val existingTargetElements = pageSetRepository.getElementsForPage(targetPage.id)
             val targetCombined = existingTargetElements + elementsToMove
-            val laidOutTarget = engine.applyAutoLayout(ps, targetCombined, layoutHint = targetPage.layoutHint ?: ps.defaultLayoutHint)
+            val laidOutTarget =
+                engine.applyAutoLayout(
+                    ps,
+                    targetCombined,
+                    layoutHint = targetPage.layoutHint ?: ps.defaultLayoutHint,
+                    groupBySize = targetPage.groupBySize,
+                )
             pageSetRepository.savePageElements(targetPage.id, laidOutTarget)
 
             val updatedPages = pageSetRepository.getPagesForPageSet(ps.id)
@@ -783,13 +811,21 @@ class PageSetEditorViewModel(
                         if (templateFile.isNotBlank()) {
                             val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
                             if (content == null) {
-                                reduce(Action.SetMessage("Warning: Could not read template file '$templateFile' from Templates Directory."))
-                                ""
+                                if (templateFile == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+                                } else {
+                                    reduce(
+                                        Action.SetMessage(
+                                            "Warning: Could not read template file '$templateFile' from Templates Directory.",
+                                        ),
+                                    )
+                                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+                                }
                             } else {
                                 content
                             }
                         } else {
-                            ""
+                            BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
                         }
                     albumEasyGenerator.buildAst(currentPageSet, pagesWithElements, templateContent)
                 } else {
@@ -800,7 +836,13 @@ class PageSetEditorViewModel(
                                 page.templateFilename?.takeIf { it.isNotBlank() }
                                     ?: currentPageSet.templateFilename?.takeIf { it.isNotBlank() }
                                     ?: BuiltInTemplates.DEFAULT_TEMPLATE_NAME
-                            val pageTplContent = externalToolsLauncher.readTextFile(templatesLoc, pageTplFile) ?: ""
+                            val pageTplContent =
+                                externalToolsLauncher.readTextFile(templatesLoc, pageTplFile)
+                                    ?: if (pageTplFile == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                                        BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+                                    } else {
+                                        ""
+                                    }
                             albumEasyGenerator.buildAst(currentPageSet, listOf(pageWithElements), pageTplContent)
                         }
                     val firstAst = perPageAsts.firstOrNull() ?: albumEasyGenerator.buildAst(currentPageSet, emptyList(), "")

@@ -991,6 +991,7 @@ class DatabaseQueriesTest {
             section_summary_spacing = 6.0,
             footnote_bottom_offset = 4.0,
             default_layout_hint = null,
+            default_group_by_size = 0L,
         )
         pageSetsQueries.insertPrintablePage(
             id = "page_1",
@@ -1030,6 +1031,7 @@ class DatabaseQueriesTest {
             layout_hint = null,
             show_catalog_code = 1L,
             show_issue_year = 1L,
+            group_by_size = 0L,
         )
         pageSetsQueries.insertPrintablePage(
             id = "page_2",
@@ -1069,6 +1071,7 @@ class DatabaseQueriesTest {
             layout_hint = null,
             show_catalog_code = 1L,
             show_issue_year = 1L,
+            group_by_size = 0L,
         )
 
         // 4. Insert elements out of sequence order to test ORDER BY sequence ASC:
@@ -1240,6 +1243,7 @@ class DatabaseQueriesTest {
             section_summary_spacing = 6.0,
             footnote_bottom_offset = 4.0,
             default_layout_hint = null,
+            default_group_by_size = 0L,
         )
         pageSetsQueries.insertPrintablePage(
             id = "test_page",
@@ -1279,6 +1283,7 @@ class DatabaseQueriesTest {
             layout_hint = null,
             show_catalog_code = 1L,
             show_issue_year = 1L,
+            group_by_size = 0L,
         )
 
         val allowedValues = listOf("LEFT", "CENTER", "RIGHT", "JUSTIFY", "FS", "ES", "LS", "L", "C", "R", null)

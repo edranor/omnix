@@ -25,8 +25,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
+import org.edranor.omnix.feature.reports.domain.DirectPdfGenerator
+import org.edranor.omnix.feature.reports.domain.PageElementAlignment
+import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
+import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSetModel
 
 /**
  * UI state for template management screen.
@@ -49,9 +58,8 @@ data class TemplateManagementViewState(
  */
 class TemplateManagementViewModel(
     private val settingsRepository: SettingsRepository,
-    private val albumEasyGenerator: org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator,
-    private val directPdfGenerator: org.edranor.omnix.feature.reports.domain.DirectPdfGenerator =
-        org.edranor.omnix.feature.reports.domain.DirectPdfGenerator(),
+    private val albumEasyGenerator: AlbumEasyGenerator,
+    private val directPdfGenerator: DirectPdfGenerator = DirectPdfGenerator(),
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(TemplateManagementViewState())
@@ -75,7 +83,7 @@ class TemplateManagementViewModel(
         data class GenerateSamplePdf(val templateName: String) : Action
 
         /** Reloads the list of template files from disk. */
-        object LoadTemplates : Action
+        data object LoadTemplates : Action
 
         /** Creates a new template file on disk. */
         data class CreateTemplate(
@@ -83,8 +91,8 @@ class TemplateManagementViewModel(
             val useDefaultStartingPoint: Boolean = true,
         ) : Action
 
-        /** Resets default.omnix to the built-in factory default. */
-        object ResetDefaultTemplate : Action
+        /** Copies the specified template file to a new copy on disk and opens it in the editor. */
+        data class CopyTemplate(val templateName: String) : Action
 
         /** Opens the template file in the user's external text editor. */
         data class OpenTemplate(val filename: String) : Action
@@ -93,7 +101,7 @@ class TemplateManagementViewModel(
         data class DeleteTemplate(val filename: String) : Action
 
         /** Clears the current error message. */
-        object ClearError : Action
+        data object ClearError : Action
     }
 
     init {
@@ -110,7 +118,7 @@ class TemplateManagementViewModel(
             is Action.GenerateSamplePdf -> handleGenerateSamplePdf(action)
             is Action.LoadTemplates -> handleLoadTemplates(action)
             is Action.CreateTemplate -> handleCreateTemplate(action)
-            is Action.ResetDefaultTemplate -> handleResetDefaultTemplate()
+            is Action.CopyTemplate -> handleCopyTemplate(action)
             is Action.OpenTemplate -> handleOpenTemplate(action)
             is Action.DeleteTemplate -> handleDeleteTemplate(action)
             is Action.ClearError -> handleClearError(action)
@@ -127,62 +135,25 @@ class TemplateManagementViewModel(
                 if (dir.isBlank()) {
                     dir = externalToolsLauncher.getDefaultTemplatesDir()
                 }
-                val content = externalToolsLauncher.readTextFile(dir, action.templateName)
+                val content =
+                    externalToolsLauncher.readTextFile(dir, action.templateName)
+                        ?: if (action.templateName == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                            BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+                        } else {
+                            null
+                        }
                 if (content == null) {
                     _state.update { reduce(it, Action.SetErrorMessage("Failed to read template: ${action.templateName}")) }
                     return@launch
                 }
 
-                // Create dummy data
-                val dummyPageSet =
-                    org.edranor.omnix.feature.reports.domain.PageSetModel(
-                        id = "dummy",
-                        name = "Sample Preview",
-                        templateFilename = action.templateName,
-                        pageWidth = 215.9,
-                        pageHeight = 279.4,
-                        leftMargin = 20.0,
-                        rightMargin = 20.0,
-                        topMargin = 20.0,
-                        bottomMargin = 20.0,
-                        mountBorderSize = 2.0,
-                        horizontalSpacing = 5.0,
-                        verticalSpacing = 5.0,
-                        defaultHeader = "Sample Header",
-                        defaultSubHeader = "Sample Sub-Header",
-                        defaultFooter = "Sample Footer",
-                    )
-                val dummyPage =
-                    org.edranor.omnix.feature.reports.domain.PageModel(
-                        id = "dummy_page",
-                        pageSetId = "dummy",
-                        sequence = 1,
-                        name = "Page 1",
-                        datasetId = null,
-                        templateFilename = null,
-                    )
-
-                val dummyElements =
-                    listOf(
-                        org.edranor.omnix.feature.reports.domain.PageElementModel(
-                            id = "1",
-                            pageId = "dummy_page",
-                            sequence = 1,
-                            elementType = org.edranor.omnix.feature.reports.domain.PageElementType.TEXT,
-                            referenceItemId = null,
-                            width = null,
-                            textContent = "This is a sample text block",
-                            textAlignment = org.edranor.omnix.feature.reports.domain.PageElementAlignment.CENTER,
-                            hPosition = null,
-                            vPosition = null,
-                        ),
-                    )
-
+                val previewData = createSamplePreviewData(action.templateName)
                 val ast =
                     albumEasyGenerator.buildAst(
-                        dummyPageSet,
-                        listOf(Pair(dummyPage, dummyElements)),
-                        content,
+                        pageSet = previewData.pageSet,
+                        pages = listOf(Pair(previewData.page, previewData.elements)),
+                        templateContent = content,
+                        sampleReferenceItems = previewData.referenceItems,
                     )
 
                 val tempDir = externalToolsLauncher.getTempDir()
@@ -211,11 +182,14 @@ class TemplateManagementViewModel(
                     path = externalToolsLauncher.getDefaultTemplatesDir()
                 }
                 if (path.isNotBlank()) {
-                    externalToolsLauncher.ensureDefaultTemplateExists(path)
                     val files = externalToolsLauncher.listTemplates(path)
-                    _state.update { reduce(it, Action.SetTemplates(files)) }
+                    val allTemplates =
+                        listOf(BuiltInTemplates.DEFAULT_TEMPLATE_NAME) +
+                            files.filter { it != BuiltInTemplates.DEFAULT_TEMPLATE_NAME }
+                    _state.update { reduce(it, Action.SetTemplates(allTemplates)) }
                 } else {
-                    _state.update { reduce(it, Action.SetTemplates(emptyList())) }
+                    val defaultTemplates = listOf(BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+                    _state.update { reduce(it, Action.SetTemplates(defaultTemplates)) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -260,28 +234,58 @@ class TemplateManagementViewModel(
         }
     }
 
-    private fun handleResetDefaultTemplate() {
+    private fun handleCopyTemplate(action: Action.CopyTemplate) {
         viewModelScope.launch {
             try {
-                var path = settingsRepository.templatesLocation.first()
-                if (path.isBlank()) {
-                    path = externalToolsLauncher.getDefaultTemplatesDir()
+                var dir = settingsRepository.templatesLocation.first()
+                if (dir.isBlank()) {
+                    dir = externalToolsLauncher.getDefaultTemplatesDir()
                 }
-                if (path.isBlank()) {
+                if (dir.isBlank()) {
                     _state.update { reduce(it, Action.SetErrorMessage("Please set a Templates Location in Settings first.")) }
                     return@launch
                 }
 
-                val success = externalToolsLauncher.resetDefaultTemplate(path)
+                val content =
+                    if (action.templateName == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                        externalToolsLauncher.readTextFile(dir, action.templateName)
+                            ?: BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+                    } else {
+                        externalToolsLauncher.readTextFile(dir, action.templateName)
+                    }
+
+                if (content == null) {
+                    _state.update { reduce(it, Action.SetErrorMessage("Failed to read template: ${action.templateName}")) }
+                    return@launch
+                }
+
+                val extension = if (action.templateName.endsWith(".jinja")) ".jinja" else ".omnix"
+                val baseName =
+                    action.templateName
+                        .removeSuffix(".omnix")
+                        .removeSuffix(".jinja")
+                        .replace(Regex("-copy-\\d+$"), "")
+                var index = 1
+                var targetFilename: String
+                while (true) {
+                    targetFilename = "$baseName-copy-$index$extension"
+                    if (!externalToolsLauncher.fileExists(dir, targetFilename)) {
+                        break
+                    }
+                    index++
+                }
+
+                val success = externalToolsLauncher.writeTextFile(dir, targetFilename, content)
                 if (success) {
-                    processIntent(Action.LoadTemplates)
+                    handleLoadTemplates(Action.LoadTemplates)
+                    processIntent(Action.OpenTemplate(targetFilename))
                 } else {
-                    _state.update { reduce(it, Action.SetErrorMessage("Failed to reset default template.")) }
+                    _state.update { reduce(it, Action.SetErrorMessage("Failed to create copy: $targetFilename")) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { reduce(it, Action.SetErrorMessage("Error resetting default template: ${e.message}")) }
+                _state.update { reduce(it, Action.SetErrorMessage("Error copying template: ${e.message}")) }
             }
         }
     }
@@ -292,6 +296,10 @@ class TemplateManagementViewModel(
                 var dir = settingsRepository.templatesLocation.first()
                 if (dir.isBlank()) {
                     dir = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                if (action.filename == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                    processIntent(Action.CopyTemplate(action.filename))
+                    return@launch
                 }
                 val editor = settingsRepository.textEditorPath.first()
 
@@ -324,6 +332,9 @@ class TemplateManagementViewModel(
     private fun handleDeleteTemplate(action: Action.DeleteTemplate) {
         viewModelScope.launch {
             try {
+                if (action.filename == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                    return@launch
+                }
                 var path = settingsRepository.templatesLocation.first()
                 if (path.isBlank()) {
                     path = externalToolsLauncher.getDefaultTemplatesDir()
@@ -356,4 +367,190 @@ class TemplateManagementViewModel(
             else -> state
         }
     }
+
+    private data class SamplePreviewData(
+        val pageSet: PageSetModel,
+        val page: PageModel,
+        val elements: List<PageElementModel>,
+        val referenceItems: Map<String, ReferenceItemModel>,
+    )
+
+    private fun createSamplePreviewData(templateName: String): SamplePreviewData {
+        return SamplePreviewData(
+            pageSet = createSamplePageSet(templateName),
+            page = createSamplePage(),
+            elements = createSampleElements(),
+            referenceItems = createSampleReferenceItems(),
+        )
+    }
+
+    private fun createSamplePageSet(templateName: String): PageSetModel =
+        PageSetModel(
+            id = "sample_preview",
+            name = "Sample Preview",
+            templateFilename = templateName,
+            pageWidth = 215.9,
+            pageHeight = 279.4,
+            leftMargin = 20.0,
+            rightMargin = 20.0,
+            topMargin = 20.0,
+            bottomMargin = 20.0,
+            mountBorderSize = 2.0,
+            horizontalSpacing = 16.0,
+            verticalSpacing = 14.0,
+            header = "GREAT BRITAIN",
+            headerFont = "Times",
+            headerFontSize = 10.0,
+            headerAlign = "center",
+            title = "Queen Victoria Line-Engraved Issues",
+            titleFont = "Times",
+            titleFontSize = 20.0,
+            titleTopOffset = 6.0,
+            titleSpacing = 3.0,
+            subtitle = "Penny Black & Two Pence Blue (1840–1841)",
+            subtitleFont = "Times",
+            subtitleFontSize = 14.0,
+            subtitleSpacing = 3.0,
+            sectionTitleFont = "Times",
+            sectionTitleFontSize = 12.0,
+            pageFont = "Helvetica",
+            pageFontSize = 10.0,
+            itemFont = "Helvetica",
+            itemFontSize = 8.0,
+            footnote = "Omnix Template Preview",
+            footnoteBottomOffset = 4.0,
+            pageFooter = "Page 1",
+            pageFooterAlign = "center",
+        )
+
+    private fun createSamplePage(): PageModel =
+        PageModel(
+            id = "sample_page_1",
+            pageSetId = "sample_preview",
+            sequence = 1L,
+            name = "1840 First Issues",
+            datasetId = null,
+            templateFilename = null,
+            sectionIntro =
+                "The Penny Black, issued in May 1840, was the world's first adhesive postage stamp " +
+                    "used in a public postal system. Designed by William Wyon, the stamp featured the profile " +
+                    "of Queen Victoria.",
+            sectionIntroSpacing = 8.0,
+            sectionSummary =
+                "Both stamps were printed without perforations and were cut from sheets using scissors, " +
+                    "resulting in variable margin widths.",
+            sectionSummarySpacing = 8.0,
+            showCatalogCode = true,
+            showIssueYear = true,
+        )
+
+    private fun createSampleReferenceItems(): Map<String, ReferenceItemModel> =
+        mapOf(
+            "sample_sg1" to
+                ReferenceItemModel(
+                    id = "sample_sg1",
+                    title = "1d Black (Plate 1a)",
+                    catalogCode = "SG 1",
+                    faceValue = "1d",
+                    issueYear = 1840L,
+                    issueDate = "1840-05-06",
+                    details = mapOf("Colors" to "Black", "Size" to "24 x 29 mm"),
+                ),
+            "sample_sg5" to
+                ReferenceItemModel(
+                    id = "sample_sg5",
+                    title = "2d Deep Blue (No Lines)",
+                    catalogCode = "SG 5",
+                    faceValue = "2d",
+                    issueYear = 1840L,
+                    issueDate = "1840-05-08",
+                    details = mapOf("Colors" to "Deep Blue", "Size" to "24 x 29 mm"),
+                ),
+            "sample_sg8" to
+                ReferenceItemModel(
+                    id = "sample_sg8",
+                    title = "1d Red-Brown (Plate 11)",
+                    catalogCode = "SG 8",
+                    faceValue = "1d",
+                    issueYear = 1841L,
+                    issueDate = "1841-02-10",
+                    details = mapOf("Colors" to "Red-Brown", "Size" to "24 x 29 mm"),
+                ),
+            "sample_sg14" to
+                ReferenceItemModel(
+                    id = "sample_sg14",
+                    title = "2d Blue (White Lines Added)",
+                    catalogCode = "SG 14",
+                    faceValue = "2d",
+                    issueYear = 1841L,
+                    issueDate = "1841-03-15",
+                    details = mapOf("Colors" to "Blue", "Size" to "24 x 29 mm"),
+                ),
+        )
+
+    private fun createSampleElements(): List<PageElementModel> =
+        listOf(
+            PageElementModel(
+                id = "row1",
+                pageId = "sample_page_1",
+                sequence = 1L,
+                elementType = PageElementType.LINE_BREAK,
+                textAlignment = PageElementAlignment.FIXED_SPACING,
+            ),
+            PageElementModel(
+                id = "el_sg1",
+                pageId = "sample_page_1",
+                sequence = 2L,
+                elementType = PageElementType.ITEM,
+                referenceItemId = "sample_sg1",
+                width = 24.0,
+                height = 29.0,
+                referenceTitle = "1d Black (Plate 1a)",
+                referenceFaceValue = "1d",
+                referenceYear = 1840L,
+            ),
+            PageElementModel(
+                id = "el_sg5",
+                pageId = "sample_page_1",
+                sequence = 3L,
+                elementType = PageElementType.ITEM,
+                referenceItemId = "sample_sg5",
+                width = 24.0,
+                height = 29.0,
+                referenceTitle = "2d Deep Blue (No Lines)",
+                referenceFaceValue = "2d",
+                referenceYear = 1840L,
+            ),
+            PageElementModel(
+                id = "row2",
+                pageId = "sample_page_1",
+                sequence = 4L,
+                elementType = PageElementType.LINE_BREAK,
+                textAlignment = PageElementAlignment.FIXED_SPACING,
+            ),
+            PageElementModel(
+                id = "el_sg8",
+                pageId = "sample_page_1",
+                sequence = 5L,
+                elementType = PageElementType.ITEM,
+                referenceItemId = "sample_sg8",
+                width = 24.0,
+                height = 29.0,
+                referenceTitle = "1d Red-Brown (Plate 11)",
+                referenceFaceValue = "1d",
+                referenceYear = 1841L,
+            ),
+            PageElementModel(
+                id = "el_sg14",
+                pageId = "sample_page_1",
+                sequence = 6L,
+                elementType = PageElementType.ITEM,
+                referenceItemId = "sample_sg14",
+                width = 24.0,
+                height = 29.0,
+                referenceTitle = "2d Blue (White Lines Added)",
+                referenceFaceValue = "2d",
+                referenceYear = 1841L,
+            ),
+        )
 }

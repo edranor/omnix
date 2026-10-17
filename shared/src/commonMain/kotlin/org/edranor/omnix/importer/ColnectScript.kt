@@ -8,6 +8,12 @@ object ColnectScript {
      * JavaScript source code string implementing `processColnectCsvContents`.
      */
     val SCRIPT = """
+if (typeof cleanItem === 'undefined') {
+    var cleanItem = function(item) {
+        return item;
+    };
+}
+
 function extractColnectId(urlOrId) {
     if (!urlOrId || String(urlOrId) === "0") return null;
     const parts = String(urlOrId).split('/');
@@ -413,7 +419,10 @@ function processColnectCsvContents(inputContentsStr) {
                     "code": "colnect"
                 }
             };
-            items.push(exportItem);
+            var processedItem = (typeof cleanItem === 'function') ? cleanItem(exportItem) : exportItem;
+            if (processedItem) {
+                items.push(processedItem);
+            }
         }
     }
 

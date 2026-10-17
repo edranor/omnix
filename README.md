@@ -72,9 +72,13 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 
 ### Digital Album Page Design & Generation
 
-| Digital Albums & Page Sets | Thematic & Geographic Album Scoping |
+| Album Page Editor & Layout | Live WYSIWYG Page Preview |
 | :---: | :---: |
-| [![Page Sets Overview](screenshots/reports_overview.png)](screenshots/reports_overview.png) | [![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png) |
+| [![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png) | [![Live Page Preview](screenshots/album_page_live_preview.png)](screenshots/album_page_live_preview.png) |
+
+| Thematic & Geographic Album Scoping | Interactive Item Picker Dialog |
+| :---: | :---: |
+| [![Page Set Thematic Scoping](screenshots/pageset_thematic_scoping.png)](screenshots/pageset_thematic_scoping.png) | [![Pick Items for Page Dialog](screenshots/pick_items_for_page_dialog.png)](screenshots/pick_items_for_page_dialog.png) |
 
 ## Documentation
 

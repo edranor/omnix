@@ -57,7 +57,12 @@ fun CustomScriptsSettingsPanel(
             )
             FilledTonalButton(
                 onClick = {
-                    editingScript = CustomScriptModel(0, "", "")
+                    editingScript =
+                        CustomScriptModel(
+                            0,
+                            "",
+                            "/**\n * Cleansing hook called for each item during CSV import.\n * Return modified item, or return null to drop the item.\n */\nfunction cleanItem(item) {\n    return item;\n}\n",
+                        )
                     isEditing = true
                 },
             ) {

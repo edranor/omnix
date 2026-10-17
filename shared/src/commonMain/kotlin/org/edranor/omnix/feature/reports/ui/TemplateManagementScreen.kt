@@ -32,9 +32,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
@@ -48,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -71,6 +74,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.feature.reports.presentation.TemplateManagementViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
@@ -92,7 +96,6 @@ fun TemplateManagementScreen(
     var useDefaultStartingPoint by remember { mutableStateOf(true) }
 
     var templateToDelete by remember { mutableStateOf<String?>(null) }
-    var showResetDefaultConfirm by remember { mutableStateOf(false) }
 
     errorMessage?.let { errorText ->
         AlertDialog(
@@ -164,7 +167,7 @@ fun TemplateManagementScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Text(
-                                text = "Copies your active default.omnix as the base layout",
+                                text = "Copies the built-in default template as the base layout",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -197,37 +200,13 @@ fun TemplateManagementScreen(
         )
     }
 
-    if (showResetDefaultConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetDefaultConfirm = false },
-            title = { Text("Reset Default Template") },
-            text = {
-                Text(
-                    "Are you sure you want to reset 'default.omnix' to the built-in factory default? " +
-                        "Any custom edits made to this file will be overwritten.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.processIntent(TemplateManagementViewModel.Action.ResetDefaultTemplate)
-                    showResetDefaultConfirm = false
-                }) {
-                    Text("Reset", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetDefaultConfirm = false }) {
-                    Text("Cancel")
-                }
-            },
-        )
-    }
-
     templateToDelete?.let { targetTemplate ->
         AlertDialog(
             onDismissRequest = { templateToDelete = null },
             title = { Text("Confirm Deletion") },
-            text = { Text("Are you sure you want to delete '$targetTemplate'?") },
+            text = {
+                Text("Are you sure you want to delete '$targetTemplate'?")
+            },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.processIntent(TemplateManagementViewModel.Action.DeleteTemplate(targetTemplate))
@@ -247,7 +226,7 @@ fun TemplateManagementScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Manage Templates") },
+                title = { Text("Page Templates") },
                 navigationIcon = {
                     TooltipIconButton(
                         text = "Back",
@@ -333,12 +312,17 @@ fun TemplateManagementScreen(
                             .pageUpDownScroll(listState),
                     verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                 ) {
-                    items(templates) { filename ->
+                    items(templates, key = { it }) { filename ->
+                        val isDefault = filename == BuiltInTemplates.DEFAULT_TEMPLATE_NAME
                         Card(
                             modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.processIntent(TemplateManagementViewModel.Action.OpenTemplate(filename)) },
+                                if (!isDefault) {
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { viewModel.processIntent(TemplateManagementViewModel.Action.OpenTemplate(filename)) }
+                                } else {
+                                    Modifier.fillMaxWidth()
+                                },
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         ) {
@@ -355,12 +339,30 @@ fun TemplateManagementScreen(
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                                 Spacer(modifier = Modifier.width(Dimens.spacingMedium))
-                                Text(
-                                    text = filename,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.weight(1f),
-                                )
+                                ) {
+                                    Text(
+                                        text = filename,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    if (isDefault) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            modifier = Modifier.padding(start = Dimens.spacingSmall),
+                                        ) {
+                                            Text(
+                                                text = "Built-in Default",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                }
                                 TooltipIconButton(
                                     text = "Preview Template",
                                     onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.GenerateSamplePdf(filename)) },
@@ -371,36 +373,38 @@ fun TemplateManagementScreen(
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
-                                TooltipIconButton(
-                                    text = "Edit Template",
-                                    onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.OpenTemplate(filename)) },
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Edit,
-                                        contentDescription = "Edit Template",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                                if (filename == org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                                if (!isDefault) {
                                     TooltipIconButton(
-                                        text = "Reset to Factory Default",
-                                        onClick = { showResetDefaultConfirm = true },
+                                        text = "Edit Template",
+                                        onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.OpenTemplate(filename)) },
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.Refresh,
-                                            contentDescription = "Reset to Factory Default",
-                                            tint = MaterialTheme.colorScheme.secondary,
+                                            imageVector = Icons.Outlined.Edit,
+                                            contentDescription = "Edit Template",
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
                                 }
                                 TooltipIconButton(
-                                    text = "Delete Template",
-                                    onClick = { templateToDelete = filename },
+                                    text = "Copy Template",
+                                    onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.CopyTemplate(filename)) },
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Delete,
-                                        contentDescription = "Delete Template",
+                                        imageVector = Icons.Outlined.ContentCopy,
+                                        contentDescription = "Copy Template",
+                                        tint = MaterialTheme.colorScheme.primary,
                                     )
+                                }
+                                if (!isDefault) {
+                                    TooltipIconButton(
+                                        text = "Delete Template",
+                                        onClick = { templateToDelete = filename },
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Delete,
+                                            contentDescription = "Delete Template",
+                                        )
+                                    }
                                 }
                             }
                         }

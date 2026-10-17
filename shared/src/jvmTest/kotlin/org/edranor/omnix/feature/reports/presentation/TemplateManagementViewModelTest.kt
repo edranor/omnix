@@ -37,6 +37,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -78,23 +79,120 @@ class TemplateManagementViewModelTest {
     }
 
     @Test
-    fun testLoadTemplates_ensuresDefaultTemplateExists() =
+    fun testLoadTemplates_internalByDefault() =
         runTest {
             viewModel.processIntent(TemplateManagementViewModel.Action.LoadTemplates)
             advanceUntilIdle()
 
             val defaultFile = File(templatesDir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-            assertTrue(defaultFile.exists(), "default.omnix should be created automatically")
-            assertEquals(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE, defaultFile.readText())
+            assertFalse(defaultFile.exists(), "default.omnix should remain internal and not be written to disk on load")
+            assertTrue(viewModel.state.value.templates.contains(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))
+        }
+
+    @Test
+    fun testCopyDefaultTemplate_createsSequentialCopiesAndOpensInEditor() =
+        runTest {
+            val defaultFile = File(templatesDir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+            assertFalse(defaultFile.exists())
+
+            // First copy
+            viewModel.processIntent(TemplateManagementViewModel.Action.CopyTemplate(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))
+            advanceUntilIdle()
+
+            val copy1 = File(templatesDir, "default-copy-1.omnix")
+            assertTrue(copy1.exists(), "default-copy-1.omnix should be created on disk")
+            assertEquals(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE, copy1.readText())
+            assertFalse(defaultFile.exists(), "default.omnix should still not exist on disk")
+            assertTrue(viewModel.state.value.templates.contains("default-copy-1.omnix"))
+
+            // Second copy
+            viewModel.processIntent(TemplateManagementViewModel.Action.CopyTemplate(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))
+            advanceUntilIdle()
+
+            val copy2 = File(templatesDir, "default-copy-2.omnix")
+            assertTrue(copy2.exists(), "default-copy-2.omnix should be created on disk")
+            assertTrue(viewModel.state.value.templates.contains("default-copy-2.omnix"))
+        }
+
+    @Test
+    fun testOpenTemplate_onDefaultTemplate_redirectsToCopyTemplate() =
+        runTest {
+            val defaultFile = File(templatesDir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+            assertFalse(defaultFile.exists())
+
+            viewModel.processIntent(TemplateManagementViewModel.Action.OpenTemplate(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))
+            advanceUntilIdle()
+
+            val copy1 = File(templatesDir, "default-copy-1.omnix")
+            assertTrue(copy1.exists(), "Opening default.omnix should create a copy instead of modifying default directly")
+            assertFalse(defaultFile.exists(), "default.omnix must not be written to disk")
+            assertTrue(viewModel.state.value.templates.contains("default-copy-1.omnix"))
+        }
+
+    @Test
+    fun testCopyCustomTemplate_createsSequentialCopy() =
+        runTest {
+            val customFile = File(templatesDir, "custom.omnix")
+            customFile.writeText("CUSTOM_TEMPLATE_CONTENT")
+
+            viewModel.processIntent(TemplateManagementViewModel.Action.CopyTemplate("custom.omnix"))
+            advanceUntilIdle()
+
+            val copy1 = File(templatesDir, "custom-copy-1.omnix")
+            assertTrue(copy1.exists())
+            assertEquals("CUSTOM_TEMPLATE_CONTENT", copy1.readText())
+            assertTrue(viewModel.state.value.templates.contains("custom-copy-1.omnix"))
+        }
+
+    @Test
+    fun testCopyTemplate_copyingExistingCopy_incrementsSequenceNumber() =
+        runTest {
+            // First copy
+            viewModel.processIntent(TemplateManagementViewModel.Action.CopyTemplate(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))
+            advanceUntilIdle()
+            val copy1 = File(templatesDir, "default-copy-1.omnix")
+            assertTrue(copy1.exists())
+
+            // Copying default-copy-1.omnix should create default-copy-2.omnix, not default-copy-1-copy-1.omnix
+            viewModel.processIntent(TemplateManagementViewModel.Action.CopyTemplate("default-copy-1.omnix"))
+            advanceUntilIdle()
+
+            val copy2 = File(templatesDir, "default-copy-2.omnix")
+            assertTrue(copy2.exists(), "Copying default-copy-1.omnix should produce default-copy-2.omnix")
+            val badCopy = File(templatesDir, "default-copy-1-copy-1.omnix")
+            assertFalse(badCopy.exists(), "Should not create chained copy-of-copy filename")
+            assertTrue(viewModel.state.value.templates.contains("default-copy-2.omnix"))
+        }
+
+    @Test
+    fun testDeleteTemplate_customTemplate_deletesFromDiskAndState() =
+        runTest {
+            val customFile = File(templatesDir, "custom.omnix")
+            customFile.writeText("CUSTOM_CONTENT")
+
+            viewModel.processIntent(TemplateManagementViewModel.Action.LoadTemplates)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.templates.contains("custom.omnix"))
+
+            viewModel.processIntent(TemplateManagementViewModel.Action.DeleteTemplate("custom.omnix"))
+            advanceUntilIdle()
+
+            assertFalse(customFile.exists(), "custom.omnix should be deleted from disk")
+            assertFalse(viewModel.state.value.templates.contains("custom.omnix"))
+        }
+
+    @Test
+    fun testDeleteTemplate_defaultTemplate_isIgnored() =
+        runTest {
+            viewModel.processIntent(TemplateManagementViewModel.Action.DeleteTemplate(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))
+            advanceUntilIdle()
+
             assertTrue(viewModel.state.value.templates.contains(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))
         }
 
     @Test
     fun testCreateTemplate_withDefaultStartingPoint() =
         runTest {
-            val defaultFile = File(templatesDir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-            defaultFile.writeText("CUSTOM_DEFAULT_CONTENT")
-
             viewModel.processIntent(
                 TemplateManagementViewModel.Action.CreateTemplate(
                     filename = "custom_album",
@@ -105,7 +203,7 @@ class TemplateManagementViewModelTest {
 
             val createdFile = File(templatesDir, "custom_album.omnix")
             assertTrue(createdFile.exists())
-            assertEquals("CUSTOM_DEFAULT_CONTENT", createdFile.readText())
+            assertEquals(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE, createdFile.readText())
             assertTrue(viewModel.state.value.templates.contains("custom_album.omnix"))
         }
 
@@ -127,14 +225,44 @@ class TemplateManagementViewModelTest {
         }
 
     @Test
-    fun testResetDefaultTemplate_restoresFactoryDefault() =
+    fun testGenerateSamplePdf_internalDefaultTemplate_generatesPdfSuccessfully() =
         runTest {
-            val defaultFile = File(templatesDir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-            defaultFile.writeText("MODIFIED_AND_CORRUPTED_TEMPLATE")
+            val tmp = System.getProperty("java.io.tmpdir")
+            println("TMPDIR_IS: $tmp")
+            val targetPdf = File(tmp, "sample_template_preview.pdf")
+            if (targetPdf.exists()) targetPdf.delete()
 
-            viewModel.processIntent(TemplateManagementViewModel.Action.ResetDefaultTemplate)
+            viewModel.processIntent(TemplateManagementViewModel.Action.GenerateSamplePdf(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))
             advanceUntilIdle()
 
-            assertEquals(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE, defaultFile.readText())
+            for (i in 1..50) {
+                if (targetPdf.exists()) break
+                Thread.sleep(50)
+            }
+
+            println("PDF_EXISTS: ${targetPdf.exists()}, size: ${if (targetPdf.exists()) targetPdf.length() else 0}")
+            assertEquals(null, viewModel.state.value.errorMessage)
+            assertTrue(targetPdf.exists())
+        }
+
+    @Test
+    fun testGenerateSamplePdf_customDiskTemplate_generatesPdfSuccessfully() =
+        runTest {
+            val customTemplate = File(templatesDir, "custom.omnix")
+            customTemplate.writeText(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE)
+
+            viewModel.processIntent(TemplateManagementViewModel.Action.GenerateSamplePdf("custom.omnix"))
+            advanceUntilIdle()
+
+            assertEquals(null, viewModel.state.value.errorMessage)
+        }
+
+    @Test
+    fun testGenerateSamplePdf_missingTemplate_setsErrorMessage() =
+        runTest {
+            viewModel.processIntent(TemplateManagementViewModel.Action.GenerateSamplePdf("nonexistent.omnix"))
+            advanceUntilIdle()
+
+            assertTrue(viewModel.state.value.errorMessage?.contains("Failed to read template") == true)
         }
 }

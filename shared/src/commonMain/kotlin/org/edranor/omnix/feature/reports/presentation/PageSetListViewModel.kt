@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.domain.repository.SettingsRepository
@@ -303,11 +304,16 @@ class PageSetListViewModel(
                     path = externalToolsLauncher.getDefaultTemplatesDir()
                 }
                 if (path.isNotBlank()) {
-                    externalToolsLauncher.ensureDefaultTemplateExists(path)
                     val files = externalToolsLauncher.listTemplates(path)
-                    _state.update { reduce(it, Action.SetTemplates(files)) }
+                    val allTemplates =
+                        if (files.contains(BuiltInTemplates.DEFAULT_TEMPLATE_NAME)) {
+                            files
+                        } else {
+                            listOf(BuiltInTemplates.DEFAULT_TEMPLATE_NAME) + files
+                        }
+                    _state.update { reduce(it, Action.SetTemplates(allTemplates)) }
                 } else {
-                    _state.update { reduce(it, Action.SetTemplates(emptyList())) }
+                    _state.update { reduce(it, Action.SetTemplates(listOf(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

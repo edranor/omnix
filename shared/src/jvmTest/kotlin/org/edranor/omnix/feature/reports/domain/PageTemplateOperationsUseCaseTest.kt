@@ -30,6 +30,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PageTemplateOperationsUseCaseTest {
@@ -75,6 +76,14 @@ class PageTemplateOperationsUseCaseTest {
     }
 
     @Test
+    fun testListTemplates_includesDefaultTemplateWhenDiskIsEmpty() =
+        runTest {
+            settingsRepository.updateTemplatesLocation(tempDir.absolutePath)
+            val list = useCase.listTemplates()
+            assertTrue(list.contains(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))
+        }
+
+    @Test
     fun testTemplateOperations_loadAndSave() =
         runTest {
             settingsRepository.updateTemplatesLocation(tempDir.absolutePath)
@@ -82,26 +91,55 @@ class PageTemplateOperationsUseCaseTest {
             val pageSet = PageSetModel(id = "ps1", name = "Test PS")
             val page = PageModel(id = "p1", pageSetId = "ps1", sequence = 1, name = "Page 1")
 
+            val defaultFile = File(tempDir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+            assertFalse(defaultFile.exists(), "default.omnix should not be created on disk when loading initial content")
+
             val initialContent = useCase.loadTemplateContent(page, pageSet)
             assertTrue(initialContent.contains("album title=page_set.name"))
+            assertFalse(defaultFile.exists(), "default.omnix should still not exist on disk after reading internal template")
 
             val updatedContent = "CUSTOM_TEMPLATE_RENDER"
             val saved = useCase.saveTemplateContent(page, pageSet, updatedContent)
             assertTrue(saved)
+            assertFalse(defaultFile.exists(), "default.omnix must NEVER be created on disk")
+            val copyFile = File(tempDir, "default-copy-1.omnix")
+            assertTrue(copyFile.exists(), "default-copy-1.omnix should be created on disk after saving default template")
+            assertEquals(updatedContent, copyFile.readText())
 
-            val reloaded = useCase.loadTemplateContent(page, pageSet)
-            assertEquals(updatedContent, reloaded)
+            // Saving a custom template writes directly to that custom template file
+            val customPage = page.copy(templateFilename = "custom.omnix")
+            val customSaved = useCase.saveTemplateContent(customPage, pageSet, "CUSTOM_CONTENT")
+            assertTrue(customSaved)
+            val customFile = File(tempDir, "custom.omnix")
+            assertTrue(customFile.exists())
+            assertEquals("CUSTOM_CONTENT", useCase.loadTemplateContent(customPage, pageSet))
         }
 
     @Test
-    fun testLaunchExternalEditor_returnsPathAndLaunches() =
+    fun testLaunchExternalEditor_createsOnDemandAndLaunches() =
         runTest {
             settingsRepository.updateTemplatesLocation(tempDir.absolutePath)
             val pageSet = PageSetModel(id = "ps1", name = "Test PS")
             val page = PageModel(id = "p1", pageSetId = "ps1", sequence = 1, name = "Page 1")
 
+            val defaultFile = File(tempDir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+            assertFalse(defaultFile.exists(), "default.omnix should not exist initially")
+
             val (launched, fullPath) = useCase.launchExternalEditor(page, pageSet)
             assertTrue(launched)
-            assertTrue(fullPath.endsWith(BuiltInTemplates.DEFAULT_TEMPLATE_NAME))
+            assertTrue(fullPath.endsWith("default-copy-1.omnix"))
+            assertFalse(defaultFile.exists(), "default.omnix must never be written to disk on launch")
+            val copy1 = File(tempDir, "default-copy-1.omnix")
+            assertTrue(copy1.exists(), "default-copy-1.omnix should be written to disk on demand before editor launch")
         }
+
+    @Test
+    fun testGetNextCopyFilename_incrementsAndStripsExistingCopySuffixes() {
+        val dir = tempDir.absolutePath
+        assertEquals("default-copy-1.omnix", useCase.getNextCopyFilename(dir, "default.omnix"))
+
+        File(tempDir, "default-copy-1.omnix").writeText("content")
+        assertEquals("default-copy-2.omnix", useCase.getNextCopyFilename(dir, "default.omnix"))
+        assertEquals("default-copy-2.omnix", useCase.getNextCopyFilename(dir, "default-copy-1.omnix"))
+    }
 }

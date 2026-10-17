@@ -243,4 +243,75 @@ class CustomQuickJsImporterTest {
             assertEquals(1, result.errors.size)
             assertTrue(result.errors[0].contains("Parsing failed internally"))
         }
+
+    @Test
+    fun testCustomImporterWithCleanItemHook_modifiesItemFields() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+
+            val customJs =
+                """
+                function cleanItem(item) {
+                    if (item.item && item.item.title === "King George VI") {
+                        item.item.title = "King George VI (Cleaned)";
+                        item.item.faceValue = "5s Pre-Decimal";
+                    }
+                    return item;
+                }
+                """.trimIndent()
+
+            val customImporter = CustomQuickJsImporter(jsonImporter, customJs)
+
+            val csvFile =
+                File("src/jvmTest/resources/test_colnect.csv").takeIf { it.exists() }
+                    ?: File("shared/src/jvmTest/resources/test_colnect.csv")
+            assertTrue(csvFile.exists(), "test_colnect.csv must exist")
+
+            val result = customImporter.importCsv(csvFile.readText(), csvFile.name)
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val itemsRepo = ReferenceItemsRepository(database, driver)
+            val items = itemsRepo.getAllReferenceItems().first()
+            assertEquals(1, items.size)
+            assertEquals("King George VI (Cleaned)", items[0].title)
+            assertEquals("5s Pre-Decimal", items[0].faceValue)
+        }
+
+    @Test
+    fun testCustomImporterWithCleanItemHook_filtersOutItemWhenReturningNull() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+
+            val customJs =
+                """
+                function cleanItem(item) {
+                    if (item.item && item.item.title === "King George VI") {
+                        return null;
+                    }
+                    return item;
+                }
+                """.trimIndent()
+
+            val customImporter = CustomQuickJsImporter(jsonImporter, customJs)
+
+            val csvFile =
+                File("src/jvmTest/resources/test_colnect.csv").takeIf { it.exists() }
+                    ?: File("shared/src/jvmTest/resources/test_colnect.csv")
+            assertTrue(csvFile.exists(), "test_colnect.csv must exist")
+
+            val result = customImporter.importCsv(csvFile.readText(), csvFile.name)
+            assertEquals(0, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val itemsRepo = ReferenceItemsRepository(database, driver)
+            val items = itemsRepo.getAllReferenceItems().first()
+            assertEquals(0, items.size)
+        }
 }

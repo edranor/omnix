@@ -478,15 +478,61 @@ Omnix provides an intelligent, multi-engine import pipeline:
   > [!TIP]
   > **Pre-import Setup for Colnect**:
   > - **Reference Data Blueprint**: You can copy `shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json` to your local `Omnix/Config/ReferenceData` folder (`~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`) to inspect or customize defaults. This ensures that default catalogs, country display names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
-  > - **Pre-decimal GB Stamps Plugin**: For British stamps, copy `<project_root>/plugins/pre_decimal_converter.py` into your `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`). The main point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`, ensuring proper currency symbol display in page editors and album exports, as well as calculating exact numeric pence for proper face value sorting.
-- **Custom JavaScript Importers (QuickJS)**: Omnix allows collectors to import data from *any* external source, spreadsheet format, or auction export by writing lightweight JavaScript parsing scripts. When you click **Import Data...**, a dropdown lets you select from your registered **Custom Importer Scripts** (configured in **Settings > Importers**). QuickJS executes the script safely in a background coroutine, parsing each CSV row and transforming it into Omnix's canonical JSON schema.
+  > - **Pre-decimal GB Stamps Cleansing**: For British stamps, face values like `2'6s` or pre-decimal `6p` can be cleansed at import time using the cross-platform `cleanItem(item)` JavaScript hook (see below). On Desktop, the standalone Python plugin `pre_decimal_converter.py` is also available under `Omnix/Config/Plugins`.
+- **Custom JavaScript Importers (QuickJS)**: Omnix allows collectors to import data from *any* external source, spreadsheet format, or auction export by writing lightweight JavaScript scripts. When you click **Import Data...**, a dropdown lets you select from your registered **Custom Importer Scripts** (configured in **Settings > Importers**). QuickJS executes the script safely in a background coroutine, parsing each CSV row and transforming it into Omnix's canonical JSON schema.
 
-### Embedded QuickJS & Custom Importer Plugins
+### Embedded QuickJS & Custom Importer Scripts
 Under the hood, Omnix embeds the ultra-fast QuickJS JavaScript runtime directly within the application:
-1. **Zero External Runtime**: You do not need Node.js, Python, or external interpreters installed to run custom importer scripts.
-2. **Standard Entry Points**: An importer script defines a global JavaScript function `processCsvContents(csvString)` (or `processColnectCsvContents(csvString)`).
-3. **Structured Return Schema**: The function parses the input CSV string and returns a JSON string containing an array of normalized item objects with categories, countries, publisher catalog codes, and dynamic custom attributes.
-4. **Interactive Editor**: You can create, edit, paste, or load script files from disk inside **Settings > Importers**, test them against your collection exports, and reuse them across imports.
+1. **Zero External Runtime**: You do not need Node.js, Python, or external interpreters installed. It executes identically in-process on Desktop (JVM), iPad (iOS), and Android.
+2. **Two Operating Modes**:
+   - **Mode A: Lightweight Item Cleansing Hook (`cleanItem`)**: If your script only defines `function cleanItem(item)`, Omnix uses the complete built-in Colnect parser, calling your function for each mapped item right before it is staged into the database. You only need 5 to 10 lines of JavaScript!
+   - **Mode B: Full Custom Importer (`processCsvContents`)**: If you need to import spreadsheets with completely custom column layouts (auction manifests, club lists), your script defines `processCsvContents(csvString)` to parse raw CSV text and return a JSON payload matching Omnix's schema.
+3. **Interactive Editor**: You can create, edit, paste, or load script files from disk inside **Settings > Importers**, test them against your collection exports, and reuse them across imports.
+
+#### Using the `cleanItem(item)` Cleansing Hook
+
+The `cleanItem` hook gives collectors complete control over item data normalization and filtering during CSV import without needing to touch CSV parsing or regular expressions.
+
+```javascript
+/**
+ * Hook invoked on every item parsed by the Colnect importer.
+ * @param {Object} item - The mapped catalog item object.
+ * @returns {Object|null} - Return the modified item, or null to discard the item.
+ */
+function cleanItem(item) {
+    // 1. Clean irregular face value notation (e.g. 2'6s -> 2/6d)
+    if (item.faceValue && item.faceValue.endsWith('s')) {
+        item.faceValue = item.faceValue.replace("'", "/") + 'd';
+    }
+
+    // 2. Adjust or normalize descriptions
+    if (item.description && item.description.includes('Specimen copy')) {
+        item.subtitle = 'Specimen';
+    }
+
+    // 3. Drop unwanted items from import by returning null or false
+    if (item.category === 'Milk Bottle Tops' && item.issueYear < 1950) {
+        return null; // Omitted from final database import
+    }
+
+    // 4. Return the item to save it
+    return item;
+}
+```
+
+##### Item Object Structure Available to `cleanItem`:
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `item.title` | `String` | Main item title |
+| `item.faceValue` | `String` | Denomination string (e.g. `2/6d`, `10s`, `£1`) |
+| `item.issueYear` | `Number` | Year of issuance (e.g. `1938`) |
+| `item.description` | `String` | General description and notes |
+| `item.color` | `String` | Color / shade metadata |
+| `item.perforation` | `String` | Perforation gauge (for stamps) |
+| `item.country` | `String` | Associated country or issuing territory |
+| `item.category` | `String` | Target category name (e.g. `Stamps`, `Coins`) |
+| `item.catalogCodes` | `Array` | Catalog reference numbers (e.g. `[{ publisher: 'SG', code: '462' }]`) |
+| `item.itemDetails` | `Object` | Dynamic category-specific schema attributes |
 
 ### Bulk Image Import
 Omnix features a powerful, multi-threaded Bulk Image Importer to help you quickly associate local image files with your catalog items. 
@@ -732,8 +778,15 @@ The Page Editor Top App Bar provides immediate control over template markup and 
 - **Open in AlbumEasy (AutoStories/Book icon):** Instantly emit an AlbumEasy-compatible `.txt` script for the active page, copy the file path to your clipboard, and optionally launch the AlbumEasy GUI.
 - **Generate PDF (PictureAsPdf icon):** Compile the current page directly to a vector PDF in-process using Omnix's native Direct PDF engine (OpenPDF) and launch it in your default PDF viewer.
 
-[![Album Page Editor](../screenshots/album_page_editor.png)](../screenshots/album_page_editor.png)
-*Figure: Visual Page Editor with reorderable elements on the left and live WYSIWYG page preview on the right.*
+| Page Editor: General & Layout | Page Editor: Typography & Spacing |
+| :---: | :---: |
+| [![Album Page Editor](../screenshots/album_page_editor.png)](../screenshots/album_page_editor.png) | [![Page Typography & Spacing](../screenshots/album_page_typography_spacing.png)](../screenshots/album_page_typography_spacing.png) |
+
+| Live WYSIWYG Page Preview | Live Preview Detail Zoom |
+| :---: | :---: |
+| [![Live Page Preview](../screenshots/album_page_live_preview.png)](../screenshots/album_page_live_preview.png) | [![Live Preview Zoom Detail](../screenshots/album_page_preview_zoom.png)](../screenshots/album_page_preview_zoom.png) |
+
+*Figure: Visual Page Editor sub-tabs showing layout configuration, typography overrides, and live WYSIWYG preview with specimen rendering.*
 
 ### Page Layout Philosophy & Element-Driven Layout
 
@@ -757,15 +810,20 @@ When designing pages in the Page Editor, clicking **Add Items** opens the **Cata
 - **Advanced Query Builder:** Clicking the filter slider button opens the Query Builder with field autocomplete suggestions, operator selection (`=`, `!=`, `CONTAINS`, `>`, `<`), live item match counts, and dynamic custom field support.
 - **Multi-Selection Grid:** Quickly select individual items or batch add stamps to the current page. Selected items maintain their original catalog metadata and dimensions.
 
-[![Page Sets Overview](../screenshots/reports_overview.png)](../screenshots/reports_overview.png)
-*Figure: Page Sets overview with hierarchical tree sidebar, album scoping, and page management.*
+[![Catalog Item Picker Dialog](../screenshots/pick_items_for_page_dialog.png)](../screenshots/pick_items_for_page_dialog.png)
+*Figure: Interactive Item Picker Dialog with dataset filtering, dynamic query search, and thumbnail grid selection.*
 
 ### Template Management & Omnix Page DSL
-Omnix automatically maintains a default template file (`default.omnix`) in your Templates directory (`~/Documents/Omnix/Config/Templates/default.omnix`). 
+
+Omnix maintains its canonical default album template (`default.omnix`) purely internally in memory. This keeps your local folders clean and uncluttered.
 
 You can manage templates by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Page Sets** screen:
-- **Built-in `default.omnix` Customization**: The default template is stored as a regular file on disk so you can edit and personalize it. If you ever need to revert your changes, clicking **Reset to Factory Default** restores Omnix's built-in factory template.
-- **Creating New Templates**: When creating a new template via the **+** button, you can enable the **"Use default template as starting point"** checkbox to pre-populate your new template with the current contents of `default.omnix`.
+
+- **Built-in Default Template**: `default.omnix` is always available in template dropdowns, AST evaluations, and PDF exports without requiring any file on disk. The built-in default supports two actions:
+  - **Preview**: Generates a sample PDF demonstrating the template's layout.
+  - **Copy**: Creates a new file named `default-copy-nnn.omnix` (e.g. `default-copy-1.omnix`) in your configured Templates directory and opens it in your configured external text editor.
+- **Custom Templates**: Any `.omnix` files in your Templates directory provide four actions: **Preview**, **Edit** (opens in external editor), **Copy** (creates a sequential copy), and **Delete** (prompts for confirmation and deletes from disk).
+- **Creating New Templates**: When creating a new template via the **+** button, you can enable the **"Use default template as starting point"** checkbox to pre-populate your new template with the built-in default layout.
 
 Here is the canonical default template structure demonstrating the Omnix Page DSL:
 
@@ -841,12 +899,17 @@ for p in page_set.pages
 end
 ```
 
-[![Thematic & Geographic Album Scoping](../screenshots/pageset_thematic_scoping.png)](../screenshots/pageset_thematic_scoping.png)
-*Figure: Thematic and geographic scoping options configured directly within Page Set properties.*
+| Geographic Album Scoping | Thematic Album Scoping |
+| :---: | :---: |
+| [![Geographic Album Scoping](../screenshots/pageset_geographic_scoping.png)](../screenshots/pageset_geographic_scoping.png) | [![Thematic Album Scoping](../screenshots/pageset_thematic_scoping.png)](../screenshots/pageset_thematic_scoping.png) |
+
+*Figure: Geographic and thematic scoping options configured directly within Page Set properties.*
 
 ### Managing Templates
 1. **Templates Directory**: Configure where your `.omnix` templates are stored under **Settings > Location Settings > Templates Directory**.
-2. **Text Editor**: Omnix will launch your preferred text editor (configured in **Settings > External Tools**) when you click on a template to edit it.
+2. **Internal Built-in Default**: The standard template (`default.omnix`) runs entirely from memory without requiring any files in your Templates directory.
+3. **Copy to Customize**: To create a personalized version of `default.omnix`, click **Copy Template** in the Template Manager; Omnix writes `default-copy-nnn.omnix` to your Templates directory and opens your preferred external text editor (configured under **Settings > External Tools**).
+4. **Live Reloading**: While editing in an external editor, use the **Reload Template** button in the Page Editor toolbar to instantly re-evaluate your changes and update the visual preview.
 
 ---
 

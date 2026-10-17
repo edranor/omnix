@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.reports.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.ThemeModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
@@ -143,6 +146,7 @@ fun EditPageSetDialog(
     var mountBorder by remember { mutableStateOf(pageSet.mountBorderSize.toString()) }
     var mountColor by remember { mutableStateOf(pageSet.mountColor ?: "Black") }
     var defaultLayoutHint by remember { mutableStateOf(pageSet.defaultLayoutHint ?: "") }
+    var defaultGroupBySize by remember { mutableStateOf(pageSet.defaultGroupBySize) }
     val isPresetMatch =
         remember(defaultLayoutHint) {
             PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.any {
@@ -237,6 +241,7 @@ fun EditPageSetDialog(
             mountBorderSize = mBorder,
             mountColor = if (pageSet.mountColor == null && mountColor == "Black") null else mountColor,
             defaultLayoutHint = defaultLayoutHint.trim().ifBlank { null },
+            defaultGroupBySize = defaultGroupBySize,
         )
     }
 
@@ -865,27 +870,23 @@ fun EditPageSetDialog(
                             )
                         }
 
+                        val defaultTemplateLabel = "Default (${BuiltInTemplates.DEFAULT_TEMPLATE_NAME})"
                         DesktopDropdownField(
                             label = "Template (Optional)",
-                            value = templateFilename ?: "None",
+                            value = templateFilename?.takeIf { it.isNotBlank() } ?: defaultTemplateLabel,
                             expanded = templateDropdownExpanded,
                             onExpandedChange = { templateDropdownExpanded = it },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             DropdownMenuItem(
-                                text = { Text("None") },
+                                text = { Text(defaultTemplateLabel) },
                                 onClick = {
                                     templateFilename = null
                                     templateDropdownExpanded = false
                                 },
                             )
-                            val availableTemplates =
-                                if (templates.isEmpty()) {
-                                    listOf(org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-                                } else {
-                                    templates
-                                }
-                            availableTemplates.forEach { template ->
+                            val customTemplates = templates.filter { it != BuiltInTemplates.DEFAULT_TEMPLATE_NAME }
+                            customTemplates.forEach { template ->
                                 DropdownMenuItem(
                                     text = { Text(template) },
                                     onClick = {
@@ -1018,6 +1019,33 @@ fun EditPageSetDialog(
                                 },
                                 modifier = Modifier.fillMaxWidth().padding(top = Dimens.spacingSmall),
                             )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = Dimens.spacingSmall)
+                                    .clickable { defaultGroupBySize = !defaultGroupBySize },
+                        ) {
+                            Checkbox(
+                                checked = defaultGroupBySize,
+                                onCheckedChange = { defaultGroupBySize = it },
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Column {
+                                Text(
+                                    text = "Group row items by size (default for new pages)",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    text = "Starts a new row whenever stamp dimensions change",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {

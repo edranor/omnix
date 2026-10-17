@@ -48,6 +48,7 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
    - [Page Sets (Digital Albums)](#page-sets-digital-albums)
    - [Geographic & Thematic Album Scoping](#geographic--thematic-album-scoping)
    - [Adding Items to Pages](#adding-items-to-pages)
+   - [Page Templates & Built-In Default](#page-templates--built-in-default)
    - [Compiling Printable PDFs](#compiling-printable-pdfs)
 9. [Running Reports & Want Lists](#9-running-reports--want-lists)
    - [Inventory Manifests & Insurance Audits](#inventory-manifests--insurance-audits)
@@ -217,6 +218,38 @@ Omnix provides several pathways to bring collection data into your catalog:
 3. **Custom Spreadsheets (Excel / Google Sheets / Auction Catalogs)**:
    - Because spreadsheets from Excel or external clubs use widely different column layouts and field names, Omnix uses lightweight **Custom JavaScript Importers** powered by an embedded QuickJS engine.
    - If your spreadsheet does not match the Colnect or Omnix export format, you can register a parsing script under **Settings > Importers** (or select one from the **Custom JS Importer** dropdown in the import dialog) to map your spreadsheet's unique columns into Omnix catalog fields.
+
+### Data Cleansing & Filtering at Import (`cleanItem`)
+
+External catalogs (such as Colnect) frequently contain inconsistent metadata, irregular face value notations, or unwanted records. Rather than manually editing items after import or needing external Python scripts, Omnix lets you hook directly into the import process with a simple JavaScript function: `cleanItem(item)`.
+
+Because Omnix includes an embedded **QuickJS engine**, `cleanItem` runs **directly in-process across all platforms—including iPad, Mac, Linux, and Windows—with zero external software or Python installations required**.
+
+#### How to Add a Cleansing Script:
+1. Navigate to **Settings > Importers** and click **Add Script** (or edit an existing one).
+2. Write (or load from a `.js` file) a simple `cleanItem` function:
+   ```javascript
+   /**
+    * Cleansing hook called for each item during CSV import.
+    * Modify the item fields directly, or return null to filter/drop the item.
+    */
+   function cleanItem(item) {
+       // 1. Fix irregular British pre-decimal face values (e.g. 2'6s -> 2/6d)
+       if (item.faceValue && item.faceValue.endsWith('s')) {
+           item.faceValue = item.faceValue.replace("'", "/") + 'd';
+       }
+
+       // 2. Drop unwanted items (e.g. filter out specimens you do not collect)
+       if (item.condition === 'Damaged' || item.title.includes('Specimen')) {
+           return null; // returning null or false skips this item completely
+       }
+
+       // 3. Return the cleansed item
+       return item;
+   }
+   ```
+3. Give your script a friendly name (e.g., *British Pre-Decimal Cleanser* or *Milk Bottle Top Normalizer*) and click **Save**.
+4. When importing your CSV via **Database > Import Data...**, select your script from the **Custom Script** dropdown. Omnix uses the full built-in Colnect parser automatically, running your `cleanItem` hook on every parsed item before writing it to the database!
 
 ### Adding Photos & Images
 High-resolution photos can be attached to any item:
@@ -427,6 +460,12 @@ When creating or editing a page set, you can tailor its scoping mode:
 2. Use the **Item Picker** to search your catalog and select the items to display on this page.
 3. Choose a layout arrangement (single stamp, rows of two or three, blocks, or souvenir sheets).
 4. Omnix automatically calculates stamp box borders based on the actual physical dimensions of each item, complete with descriptive captions, catalog numbers, and issue dates.
+
+### Page Templates & Built-In Default
+Album page sets use layout templates written in the Omnix Page DSL (`.omnix`) to define typography, margins, and stamp arrangements:
+- **Internal Default Template**: The standard default template (`default.omnix`) is built directly into Omnix and runs internally from memory, keeping your computer's folders clean without auto-generating unnecessary template files.
+- **Preview & Copy Actions**: In the **Template Manager** (Document icon) in the Page Sets view, `default.omnix` provides two actions: **Preview** (renders a sample page preview) and **Copy** (creates a new customizable copy, e.g. `default-copy-1.omnix`, in your Templates folder and opens it in your configured external text editor).
+- **Managing Custom Templates**: All user templates in your Templates folder support four actions: **Preview**, **Edit**, **Copy**, and **Delete**.
 
 ### Compiling Printable PDFs
 1. In the Page Set view or Page Editor toolbar, click **Generate PDF** (PictureAsPdf icon).

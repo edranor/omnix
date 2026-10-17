@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.reports.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,10 +38,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Save
@@ -51,6 +54,8 @@ import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -134,6 +139,7 @@ internal fun PageSetDetailEditor(
     var countryDropdownExpanded by remember { mutableStateOf(false) }
     var sectionDropdownExpanded by remember { mutableStateOf(false) }
     var themeDropdownExpanded by remember { mutableStateOf(false) }
+    var exportMenuExpanded by remember { mutableStateOf(false) }
     var title by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.title ?: "") }
     var titleFont by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.titleFont ?: "Times") }
     var titleFontSize by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.titleFontSize ?: 20.0).toString()) }
@@ -176,6 +182,7 @@ internal fun PageSetDetailEditor(
     var mountBorder by remember(pageSet.id, isCreating) { mutableStateOf((pageSet.mountBorderSize ?: 0.5).toString()) }
     var mountColor by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.mountColor ?: "Black") }
     var defaultLayoutHint by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.defaultLayoutHint ?: "") }
+    var defaultGroupBySize by remember(pageSet.id, isCreating) { mutableStateOf(pageSet.defaultGroupBySize) }
     val isPresetMatch =
         remember(defaultLayoutHint) {
             PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.any {
@@ -346,6 +353,7 @@ internal fun PageSetDetailEditor(
             mountBorderSize = if (pageSet.mountBorderSize == null && mountBorder == "0.5") null else mountBorder.toDoubleOrNull() ?: pageSet.mountBorderSize,
             mountColor = if (pageSet.mountColor == null && mountColor == "Black") null else mountColor,
             defaultLayoutHint = defaultLayoutHint.trim().ifBlank { null },
+            defaultGroupBySize = defaultGroupBySize,
             templateFilename = templateFilename?.takeIf { it.isNotBlank() },
         )
     }
@@ -418,41 +426,60 @@ internal fun PageSetDetailEditor(
                         }
                     }
 
-                    if (onExportAlbumEasyTxt != null) {
+                    TooltipIconButton(
+                        text = "Add Page",
+                        onClick = onAddPage,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = "Add Page",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+
+                    Box {
                         TooltipIconButton(
-                            text = "Export AlbumEasy (.txt)",
-                            onClick = onExportAlbumEasyTxt,
+                            text = "Export",
+                            onClick = { exportMenuExpanded = true },
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Download,
-                                contentDescription = "Export AlbumEasy (.txt)",
+                                contentDescription = "Export",
                                 modifier = Modifier.size(20.dp),
                             )
                         }
-                    }
 
-                    if (onAddPage != null) {
-                        TooltipIconButton(
-                            text = "Add Page",
-                            onClick = onAddPage,
+                        DropdownMenu(
+                            expanded = exportMenuExpanded,
+                            onDismissRequest = { exportMenuExpanded = false },
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Add,
-                                contentDescription = "Add Page",
-                                modifier = Modifier.size(20.dp),
+                            DropdownMenuItem(
+                                text = { Text("Export Page Set (JSON / Bundle)") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Inventory2,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
+                                onClick = {
+                                    exportMenuExpanded = false
+                                    onExport()
+                                },
                             )
-                        }
-                    }
-
-                    if (onExport != null) {
-                        TooltipIconButton(
-                            text = "Export Summary",
-                            onClick = onExport,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Download,
-                                contentDescription = "Export Summary",
-                                modifier = Modifier.size(20.dp),
+                            DropdownMenuItem(
+                                text = { Text("Export AlbumEasy (.txt)") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.AutoStories,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
+                                onClick = {
+                                    exportMenuExpanded = false
+                                    onExportAlbumEasyTxt()
+                                },
                             )
                         }
                     }
@@ -915,6 +942,42 @@ internal fun PageSetDetailEditor(
                                             },
                                             modifier = Modifier.fillMaxWidth().padding(top = Dimens.spacingSmall),
                                         )
+                                    }
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = Dimens.spacingSmall)
+                                                .clickable {
+                                                    val nextVal = !defaultGroupBySize
+                                                    defaultGroupBySize = nextVal
+                                                    val updated = buildUpdatedModel().copy(defaultGroupBySize = nextVal)
+                                                    onSave(updated)
+                                                },
+                                    ) {
+                                        Checkbox(
+                                            checked = defaultGroupBySize,
+                                            onCheckedChange = { isChecked ->
+                                                defaultGroupBySize = isChecked
+                                                val updated = buildUpdatedModel().copy(defaultGroupBySize = isChecked)
+                                                onSave(updated)
+                                            },
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Column {
+                                            Text(
+                                                text = "Group row items by size (default for new pages)",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                            Text(
+                                                text = "Starts a new row whenever stamp dimensions change",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
                             }

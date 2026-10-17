@@ -706,7 +706,7 @@ class PageDetailEditorTest {
                 onOpenPageDesigner = {},
                 onDelete = {},
                 loadElements = { itemElements },
-                onApplyAutoLayout = { _, hint ->
+                onApplyAutoLayout = { _, hint, _ ->
                     autoLayoutAppliedHint = hint
                     listOf(
                         itemElements[0],

@@ -188,6 +188,7 @@ fun EditPageAttributesDialog(
     var searchQuery by remember { mutableStateOf(page.searchQuery ?: "") }
     var sortQuery by remember { mutableStateOf(page.sortQuery ?: "") }
     var layoutHint by remember { mutableStateOf(page.layoutHint ?: "") }
+    var groupBySize by remember { mutableStateOf(page.groupBySize) }
     val isPresetMatch =
         remember(layoutHint) {
             PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.any {
@@ -307,6 +308,7 @@ fun EditPageAttributesDialog(
             footnoteBottomOffset = footnoteBottomOffset.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
             showCatalogCode = showCatalogCode,
             showIssueYear = showIssueYear,
+            groupBySize = groupBySize,
         )
 
     val hasChanges = buildUpdatedPage() != page
@@ -757,6 +759,33 @@ fun EditPageAttributesDialog(
                             },
                             modifier = Modifier.fillMaxWidth().padding(top = Dimens.spacingSmall),
                         )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = Dimens.spacingSmall)
+                                .clickable { groupBySize = !groupBySize },
+                    ) {
+                        Checkbox(
+                            checked = groupBySize,
+                            onCheckedChange = { groupBySize = it },
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column {
+                            Text(
+                                text = "Group row items by size",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = "Starts a new row whenever stamp dimensions change",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
 
                     val hasSourceSelection =
@@ -1428,11 +1457,7 @@ fun EditPageAttributesDialog(
                                 },
                             )
                             val availableTemplates =
-                                if (templates.isEmpty()) {
-                                    listOf(org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-                                } else {
-                                    templates
-                                }
+                                templates.filter { it != pageSetDefaultTemplate }
                             availableTemplates.forEach { template ->
                                 DropdownMenuItem(
                                     text = { Text(template) },

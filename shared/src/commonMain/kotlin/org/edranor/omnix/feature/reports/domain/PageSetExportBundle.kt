@@ -90,6 +90,7 @@ data class PageSetExportData(
     val sectionSummarySpacing: Double = 6.0,
     val footnoteBottomOffset: Double = 4.0,
     val defaultLayoutHint: String? = null,
+    val defaultGroupBySize: Boolean = false,
 )
 
 /**
@@ -130,6 +131,7 @@ data class PageExportData(
     val searchQuery: String? = null,
     val sortQuery: String? = null,
     val layoutHint: String? = null,
+    val groupBySize: Boolean = false,
     val showCatalogCode: Boolean = true,
     val showIssueYear: Boolean = true,
 )

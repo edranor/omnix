@@ -78,10 +78,12 @@ class ReportsMapperTest {
                 section_summary_spacing = 4.5,
                 footnote_bottom_offset = 2.5,
                 default_layout_hint = "3, 4, 3",
+                default_group_by_size = 1L,
             )
 
         val domainModel = pageSetEntity.toDomainModel()
         assertEquals("ps_1", domainModel.id)
+        assertEquals(true, domainModel.defaultGroupBySize)
         assertEquals("British Empire Classics", domainModel.name)
         assertEquals("country_gb", domainModel.countryId)
         assertEquals("sec_stamps", domainModel.sectionId)
@@ -164,6 +166,7 @@ class ReportsMapperTest {
         assertEquals(pageSetEntity.default_sub_header, entityBack.default_sub_header)
         assertEquals(pageSetEntity.default_footer, entityBack.default_footer)
         assertEquals(pageSetEntity.default_layout_hint, entityBack.default_layout_hint)
+        assertEquals(pageSetEntity.default_group_by_size, entityBack.default_group_by_size)
     }
 
     @Test
@@ -208,10 +211,12 @@ class ReportsMapperTest {
                 layout_hint = "2, 3, 2",
                 show_catalog_code = 1L,
                 show_issue_year = 0L,
+                group_by_size = 1L,
             )
 
         val domain = pageEntity.toDomainModel()
         assertEquals("page_1", domain.id)
+        assertEquals(true, domain.groupBySize)
         assertEquals("ps_1", domain.pageSetId)
         assertEquals(1L, domain.sequence)
         assertEquals("Page 1 Title", domain.name)
@@ -289,6 +294,7 @@ class ReportsMapperTest {
         assertEquals(false, domain.showIssueYear)
         assertEquals(pageEntity.show_catalog_code, convertedBack.show_catalog_code)
         assertEquals(pageEntity.show_issue_year, convertedBack.show_issue_year)
+        assertEquals(pageEntity.group_by_size, convertedBack.group_by_size)
     }
 
     @Test
@@ -333,6 +339,7 @@ class ReportsMapperTest {
                 layout_hint = null,
                 show_catalog_code = null,
                 show_issue_year = null,
+                group_by_size = null,
             )
 
         val domain = pageEntity.toDomainModel()

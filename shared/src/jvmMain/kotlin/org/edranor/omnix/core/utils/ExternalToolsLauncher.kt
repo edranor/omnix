@@ -80,25 +80,24 @@ actual class ExternalToolsLauncher {
         }
     }
 
-    /** Ensures that default.jinja exists in the specified directory. */
+    /** Ensures that the templates directory exists and cleans up obsolete uncustomized factory templates. */
     actual fun ensureDefaultTemplateExists(directoryPath: String): Boolean {
         val dir = File(directoryPath)
         if (!dir.exists()) {
             dir.mkdirs()
         }
         val file = File(dir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-        if (!file.exists()) {
-            return resetDefaultTemplate(directoryPath)
-        }
-        try {
-            val content = file.readText()
-            val isFactoryTemplate = content.contains("album title=page_set.name") && content.contains("for el in p.elements")
-            val isOutdatedFactoryTemplate = isFactoryTemplate && (!content.contains("show_issue_year") || !content.contains("section_intro_spacing") || !content.contains("footer_center"))
-            if (isOutdatedFactoryTemplate && !content.contains("# USER_CUSTOMIZED")) {
-                file.writeText(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE)
+        if (file.exists()) {
+            try {
+                val content = file.readText()
+                val isFactoryTemplate = content.contains("album title=page_set.name") && content.contains("for el in p.elements")
+                val isOutdatedFactoryTemplate = isFactoryTemplate && (!content.contains("show_issue_year") || !content.contains("section_intro_spacing") || !content.contains("footer_center"))
+                if (isOutdatedFactoryTemplate && !content.contains("# USER_CUSTOMIZED")) {
+                    file.delete()
+                }
+            } catch (_: Exception) {
+                // Non-fatal if read or cleanup fails
             }
-        } catch (_: Exception) {
-            // Non-fatal if read or update fails
         }
         return true
     }

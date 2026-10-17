@@ -104,6 +104,7 @@ open class PageSetRepository(
                 section_summary_spacing = entity.section_summary_spacing,
                 footnote_bottom_offset = entity.footnote_bottom_offset,
                 default_layout_hint = entity.default_layout_hint,
+                default_group_by_size = entity.default_group_by_size,
             )
         }
     }
@@ -158,6 +159,7 @@ open class PageSetRepository(
                 section_summary_spacing = entity.section_summary_spacing,
                 footnote_bottom_offset = entity.footnote_bottom_offset,
                 default_layout_hint = entity.default_layout_hint,
+                default_group_by_size = entity.default_group_by_size,
             )
         }
     }
@@ -212,6 +214,7 @@ open class PageSetRepository(
                 search_query = entity.search_query,
                 sort_query = entity.sort_query,
                 layout_hint = entity.layout_hint,
+                group_by_size = entity.group_by_size,
                 show_catalog_code = entity.show_catalog_code,
                 show_issue_year = entity.show_issue_year,
             )
@@ -256,6 +259,7 @@ open class PageSetRepository(
                 search_query = entity.search_query,
                 sort_query = entity.sort_query,
                 layout_hint = entity.layout_hint,
+                group_by_size = entity.group_by_size,
                 show_catalog_code = entity.show_catalog_code,
                 show_issue_year = entity.show_issue_year,
             )

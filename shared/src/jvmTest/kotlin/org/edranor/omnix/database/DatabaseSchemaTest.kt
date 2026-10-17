@@ -198,6 +198,7 @@ class DatabaseSchemaTest {
             section_summary_spacing = 6.0,
             footnote_bottom_offset = 4.0,
             default_layout_hint = null,
+            default_group_by_size = 0L,
         )
 
         database.pageSetsQueries.insertPrintablePage(
@@ -238,6 +239,7 @@ class DatabaseSchemaTest {
             layout_hint = null,
             show_catalog_code = 1L,
             show_issue_year = 1L,
+            group_by_size = 0L,
         )
 
         database.pageSetsQueries.insertPageElement(

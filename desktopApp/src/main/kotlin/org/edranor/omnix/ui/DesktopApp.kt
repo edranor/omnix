@@ -114,11 +114,13 @@ fun FrameWindowScope.DesktopApp(
                 }
             }
         window.addPropertyChangeListener("graphicsConfiguration", propChangeListener)
+        val detachCursorListener = attachLinuxCursorResetListener(window)
 
         onDispose {
             window.removeComponentListener(componentListener)
             window.removePropertyChangeListener("graphicsConfiguration", propChangeListener)
             moveDebounceJob?.cancel()
+            detachCursorListener()
         }
     }
     var restoreComplete by remember { mutableStateOf(false) }
@@ -425,5 +427,100 @@ fun FrameWindowScope.DesktopApp(
                 }
             }
         }
+    }
+}
+
+/**
+ * Threshold in pixels from the window boundary where Linux window managers (e.g., GNOME Mutter)
+ * display directional resize cursors for window edges.
+ */
+private const val LINUX_RESIZE_BORDER_THRESHOLD_PX = 12
+
+/**
+ * Attaches an AWT event listener on Linux/Unix systems that detects when the mouse cursor transitions
+ * from the window resize border back into the client area.
+ *
+ * In Compose Multiplatform Desktop on Linux (particularly over remote desktop sessions like Remmina / RDP / VNC),
+ * GNOME Mutter sets native directional resize cursors on window edges. When the pointer moves back into the
+ * client area, Compose Desktop suppresses native cursor updates if its internal hover icon state is already
+ * [androidx.compose.ui.input.pointer.PointerIcon.Default]. This leaves the remote client stuck displaying
+ * the resize cursor indefinitely.
+ *
+ * This listener monitors mouse movement and forces a native cursor update whenever the cursor transitions
+ * inward from the window edge.
+ *
+ * @param window The top-level [java.awt.Window] to monitor.
+ * @return A lambda to remove the listener upon window disposal.
+ */
+private fun attachLinuxCursorResetListener(window: java.awt.Window): () -> Unit {
+    val isLinuxOrUnix =
+        System.getProperty("os.name")?.lowercase()?.let {
+            !it.contains("win") && !it.contains("mac")
+        } ?: true
+    if (!isLinuxOrUnix) return {}
+
+    var wasNearEdgeOrOutside = true
+
+    val cursorListener =
+        java.awt.event.AWTEventListener { event ->
+            if (event !is java.awt.event.MouseEvent) return@AWTEventListener
+            val comp = event.component ?: return@AWTEventListener
+            if (comp != window && !javax.swing.SwingUtilities.isDescendingFrom(comp, window)) return@AWTEventListener
+
+            val frame = window as? java.awt.Frame
+            val isMaximized =
+                frame != null &&
+                    (frame.extendedState and java.awt.Frame.MAXIMIZED_BOTH) == java.awt.Frame.MAXIMIZED_BOTH
+            if (isMaximized) return@AWTEventListener
+
+            if (window.width <= LINUX_RESIZE_BORDER_THRESHOLD_PX * 2 ||
+                window.height <= LINUX_RESIZE_BORDER_THRESHOLD_PX * 2
+            ) {
+                return@AWTEventListener
+            }
+
+            val pt = javax.swing.SwingUtilities.convertPoint(comp, event.point, window)
+            val isNearEdgeOrOutside =
+                pt.x < LINUX_RESIZE_BORDER_THRESHOLD_PX ||
+                    pt.y < LINUX_RESIZE_BORDER_THRESHOLD_PX ||
+                    pt.x >= (window.width - LINUX_RESIZE_BORDER_THRESHOLD_PX) ||
+                    pt.y >= (window.height - LINUX_RESIZE_BORDER_THRESHOLD_PX)
+
+            when (event.id) {
+                java.awt.event.MouseEvent.MOUSE_EXITED -> {
+                    wasNearEdgeOrOutside = true
+                }
+                java.awt.event.MouseEvent.MOUSE_ENTERED,
+                java.awt.event.MouseEvent.MOUSE_MOVED,
+                java.awt.event.MouseEvent.MOUSE_DRAGGED,
+                java.awt.event.MouseEvent.MOUSE_RELEASED,
+                -> {
+                    if (isNearEdgeOrOutside) {
+                        wasNearEdgeOrOutside = true
+                    } else if (wasNearEdgeOrOutside) {
+                        wasNearEdgeOrOutside = false
+                        val defaultCursor = java.awt.Cursor.getDefaultCursor()
+                        window.cursor = defaultCursor
+                        val contentPane = (window as? javax.swing.RootPaneContainer)?.contentPane
+                        if (contentPane?.cursor == null || contentPane.cursor.type == java.awt.Cursor.DEFAULT_CURSOR) {
+                            contentPane?.cursor = defaultCursor
+                        }
+                        if (comp != window) {
+                            val compCursor = comp.cursor
+                            if (compCursor == null || compCursor.type == java.awt.Cursor.DEFAULT_CURSOR) {
+                                comp.cursor = defaultCursor
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+    val mask = java.awt.AWTEvent.MOUSE_EVENT_MASK or java.awt.AWTEvent.MOUSE_MOTION_EVENT_MASK
+    val toolkit = java.awt.Toolkit.getDefaultToolkit()
+    toolkit.addAWTEventListener(cursorListener, mask)
+
+    return {
+        toolkit.removeAWTEventListener(cursorListener)
     }
 }

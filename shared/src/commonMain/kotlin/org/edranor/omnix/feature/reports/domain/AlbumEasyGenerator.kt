@@ -58,8 +58,14 @@ class AlbumEasyGenerator(
         templateContent: String = BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
         customFonts: List<AlbumEasyCustomFont>? = null,
         resolvedImagePaths: Map<String, String> = emptyMap(),
+        sampleReferenceItems: Map<String, ReferenceItemModel> = emptyMap(),
     ): OmnixAlbumAst {
-        val allIds = pages.flatMap { it.second }.mapNotNull { it.referenceItemId }.distinct()
+        val allIds =
+            pages
+                .flatMap { it.second }
+                .mapNotNull { it.referenceItemId }
+                .filter { it !in sampleReferenceItems.keys }
+                .distinct()
         val refItemsById =
             if (allIds.isNotEmpty()) {
                 val map = mutableMapOf<String, ReferenceItemModel>()
@@ -68,9 +74,10 @@ class AlbumEasyGenerator(
                         map[item.id] = item
                     }
                 }
+                map.putAll(sampleReferenceItems)
                 map
             } else {
-                emptyMap()
+                sampleReferenceItems
             }
 
         val effectiveCustomFonts = customFonts ?: settingsRepository?.albumEasyCustomFonts?.value ?: emptyList()
@@ -94,8 +101,16 @@ class AlbumEasyGenerator(
         pages: List<Pair<PageModel, List<PageElementModel>>>,
         templateContent: String = BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
         customFonts: List<AlbumEasyCustomFont>? = null,
+        sampleReferenceItems: Map<String, ReferenceItemModel> = emptyMap(),
     ): String {
-        val ast = buildAst(pageSet, pages, templateContent, customFonts)
+        val ast =
+            buildAst(
+                pageSet = pageSet,
+                pages = pages,
+                templateContent = templateContent,
+                customFonts = customFonts,
+                sampleReferenceItems = sampleReferenceItems,
+            )
         return astEmitter.emit(ast)
     }
 }

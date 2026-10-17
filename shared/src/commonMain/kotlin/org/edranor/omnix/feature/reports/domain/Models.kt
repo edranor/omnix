@@ -51,6 +51,7 @@ import kotlinx.serialization.Serializable
  * @property sectionSummarySpacing Vertical spacing below section summary in millimeters.
  * @property footnoteBottomOffset Inset spacing for footnote from bottom border in millimeters.
  * @property defaultLayoutHint Optional default layout hint (e.g. "3, 4, 3", "max:3", "balanced", "pyramid") for pages.
+ * @property defaultGroupBySize Default setting for whether new pages break rows when stamp size changes.
  */
 data class PageSetModel(
     val id: String,
@@ -99,6 +100,7 @@ data class PageSetModel(
     val sectionSummarySpacing: Double = 6.0,
     val footnoteBottomOffset: Double = 4.0,
     val defaultLayoutHint: String? = null,
+    val defaultGroupBySize: Boolean = false,
 ) {
     /**
      * Effective scope mode based on whether a thematic scope is assigned.
@@ -243,6 +245,7 @@ data class PageSizePreset(
  * @property searchQuery Optional free-text search filter query for this page.
  * @property sortQuery Optional sort order query clause for items on this page.
  * @property layoutHint Optional layout hint (e.g. "3, 4, 3", "max:3", "balanced", "pyramid") for items on this page.
+ * @property groupBySize Whether to break rows whenever stamp dimensions change on this page.
  * @property showCatalogCode Whether to display catalog references below stamp items on this page (defaults to true).
  * @property showIssueYear Whether to display issue years below stamp items on this page (defaults to true).
  */
@@ -283,6 +286,7 @@ data class PageModel(
     val searchQuery: String? = null,
     val sortQuery: String? = null,
     val layoutHint: String? = null,
+    val groupBySize: Boolean = false,
     val showCatalogCode: Boolean = true,
     val showIssueYear: Boolean = true,
 ) {

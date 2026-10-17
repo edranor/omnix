@@ -146,7 +146,7 @@ internal fun PageDetailEditor(
     loadTemplateContent: (suspend (String?) -> String?)? = null,
     loadItemDetails: (suspend (List<PageElementModel>) -> Map<String, ReferenceItemModel>)? = null,
     loadItemOwnership: (suspend (List<PageElementModel>) -> Map<String, ItemOwnershipInfo>)? = null,
-    onApplyAutoLayout: (suspend (pageId: String, layoutHint: String?) -> List<PageElementModel>)? = null,
+    onApplyAutoLayout: (suspend (pageId: String, layoutHint: String?, groupBySize: Boolean?) -> List<PageElementModel>)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -173,6 +173,7 @@ internal fun PageDetailEditor(
     var showSearchBuilder by remember(page.id) { mutableStateOf(false) }
     var pageSortQuery by remember(page.id) { mutableStateOf(page.sortQuery ?: "") }
     var pageLayoutHint by remember(page.id) { mutableStateOf(page.layoutHint ?: "") }
+    var pageGroupBySize by remember(page.id) { mutableStateOf(page.groupBySize) }
     val isPresetMatch =
         remember(pageLayoutHint) {
             PageLayoutHintResolver.DEFAULT_PAGE_LAYOUT_PRESETS.any {
@@ -358,6 +359,7 @@ internal fun PageDetailEditor(
             footnoteBottomOffset = footnoteBottomOffset.toDoubleOrNull(),
             showCatalogCode = showCatalogCode,
             showIssueYear = showIssueYear,
+            groupBySize = pageGroupBySize,
         )
     }
 
@@ -370,7 +372,7 @@ internal fun PageDetailEditor(
                 val updated = buildUpdatedPage().copy(layoutHint = currentTrimmed)
                 onSave(updated)
                 if (onApplyAutoLayout != null) {
-                    val newElems = onApplyAutoLayout(page.id, currentTrimmed)
+                    val newElems = onApplyAutoLayout(page.id, currentTrimmed, pageGroupBySize)
                     if (newElems.isNotEmpty()) {
                         pageElements = newElems
                     }
@@ -966,7 +968,7 @@ internal fun PageDetailEditor(
                                                                 onSave(updated)
                                                                 if (onApplyAutoLayout != null) {
                                                                     scope.launch {
-                                                                        val newElems = onApplyAutoLayout(page.id, null)
+                                                                        val newElems = onApplyAutoLayout(page.id, null, pageGroupBySize)
                                                                         if (newElems.isNotEmpty()) {
                                                                             pageElements = newElems
                                                                         }
@@ -1020,7 +1022,7 @@ internal fun PageDetailEditor(
                                                         onSave(updated)
                                                         if (onApplyAutoLayout != null) {
                                                             scope.launch {
-                                                                val newElems = onApplyAutoLayout(page.id, currentTrimmed)
+                                                                val newElems = onApplyAutoLayout(page.id, currentTrimmed, pageGroupBySize)
                                                                 if (newElems.isNotEmpty()) {
                                                                     pageElements = newElems
                                                                 }
@@ -1062,6 +1064,60 @@ internal fun PageDetailEditor(
                                             },
                                             modifier = Modifier.fillMaxWidth().padding(top = Dimens.spacingSmall),
                                         )
+                                    }
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = Dimens.spacingSmall)
+                                                .clickable {
+                                                    val nextVal = !pageGroupBySize
+                                                    pageGroupBySize = nextVal
+                                                    val updated = buildUpdatedPage().copy(groupBySize = nextVal)
+                                                    onSave(updated)
+                                                    if (onApplyAutoLayout != null && pageElements.any { it.elementType == PageElementType.ITEM }) {
+                                                        scope.launch {
+                                                            val newElems =
+                                                                onApplyAutoLayout(page.id, pageLayoutHint.ifBlank { null }, nextVal)
+                                                            if (newElems.isNotEmpty()) {
+                                                                pageElements = newElems
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                    ) {
+                                        Checkbox(
+                                            checked = pageGroupBySize,
+                                            onCheckedChange = { isChecked ->
+                                                pageGroupBySize = isChecked
+                                                val updated = buildUpdatedPage().copy(groupBySize = isChecked)
+                                                onSave(updated)
+                                                if (onApplyAutoLayout != null && pageElements.any { it.elementType == PageElementType.ITEM }) {
+                                                    scope.launch {
+                                                        val newElems =
+                                                            onApplyAutoLayout(page.id, pageLayoutHint.ifBlank { null }, isChecked)
+                                                        if (newElems.isNotEmpty()) {
+                                                            pageElements = newElems
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Column {
+                                            Text(
+                                                text = "Group row items by size",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                            Text(
+                                                text = "Starts a new row whenever stamp dimensions change",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
 
                                     val hasSourceSelection =

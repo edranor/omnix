@@ -25,8 +25,8 @@ INSERT INTO page_set (
     title_font, title_font_size, subtitle, subtitle_font, subtitle_font_size, section_title_font, section_title_font_size,
     footnote, page_footer, header_align, page_footer_align,
     title_top_offset, title_spacing, subtitle_spacing, section_title_spacing, section_intro_spacing, section_summary_spacing, footnote_bottom_offset,
-    default_layout_hint
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    default_layout_hint, default_group_by_size
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePageSet:
 UPDATE page_set SET
@@ -36,7 +36,7 @@ UPDATE page_set SET
     title_font = ?, title_font_size = ?, subtitle = ?, subtitle_font = ?, subtitle_font_size = ?, section_title_font = ?, section_title_font_size = ?,
     footnote = ?, page_footer = ?, header_align = ?, page_footer_align = ?,
     title_top_offset = ?, title_spacing = ?, subtitle_spacing = ?, section_title_spacing = ?, section_intro_spacing = ?, section_summary_spacing = ?, footnote_bottom_offset = ?,
-    default_layout_hint = ?
+    default_layout_hint = ?, default_group_by_size = ?
 WHERE id = ?;
 
 deletePageSet:
@@ -59,8 +59,8 @@ INSERT INTO printable_page (
     title_font_family, title_font_size, header, subtitle, section_title,
     section_intro, section_summary, footnote, page_footer,
     title_top_offset, title_spacing, subtitle_spacing, section_title_spacing, section_intro_spacing, section_summary_spacing, footnote_bottom_offset,
-    search_query, sort_query, layout_hint, show_catalog_code, show_issue_year
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    search_query, sort_query, layout_hint, group_by_size, show_catalog_code, show_issue_year
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePrintablePage:
 UPDATE printable_page SET
@@ -69,7 +69,7 @@ UPDATE printable_page SET
     title_font_family = ?, title_font_size = ?, header = ?, subtitle = ?, section_title = ?,
     section_intro = ?, section_summary = ?, footnote = ?, page_footer = ?,
     title_top_offset = ?, title_spacing = ?, subtitle_spacing = ?, section_title_spacing = ?, section_intro_spacing = ?, section_summary_spacing = ?, footnote_bottom_offset = ?,
-    search_query = ?, sort_query = ?, layout_hint = ?, show_catalog_code = ?, show_issue_year = ?
+    search_query = ?, sort_query = ?, layout_hint = ?, group_by_size = ?, show_catalog_code = ?, show_issue_year = ?
 WHERE id = ?;
 
 deletePrintablePage:

@@ -32,7 +32,6 @@ object PageLayoutHintResolver {
         listOf(
             "Default / Flow" to "",
             "Balanced" to "balanced",
-            "Group by Size" to "size",
             "Max 3 per row" to "3",
             "Max 4 per row" to "4",
             "Max 5 per row" to "5",
@@ -65,6 +64,21 @@ object PageLayoutHintResolver {
         val cleaned = hint?.trim()?.lowercase() ?: return null
         val digits = cleaned.removePrefix("group-by-size").removePrefix("size").filter { it.isDigit() }
         return digits.toIntOrNull()?.takeIf { it > 0 }
+    }
+
+    /**
+     * Parses the optional maximum items per row specified in a layout hint (e.g. "max: 4", "4", "size, 2").
+     */
+    fun parseMaxPerRow(hint: String?): Int? {
+        if (hint.isNullOrBlank()) return null
+        val cleaned = hint.trim().lowercase()
+        if (isGroupBySize(cleaned)) {
+            return parseGroupBySizeMax(cleaned)
+        }
+        if (cleaned.startsWith("max:") || cleaned.startsWith("max ")) {
+            return cleaned.removePrefix("max:").removePrefix("max").trim().toIntOrNull()?.takeIf { it > 0 }
+        }
+        return cleaned.toIntOrNull()?.takeIf { it > 0 }
     }
 
     /**

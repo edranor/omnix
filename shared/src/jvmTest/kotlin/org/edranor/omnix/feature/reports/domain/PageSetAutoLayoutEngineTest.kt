@@ -612,7 +612,7 @@ class PageSetAutoLayoutEngineTest {
         }
 
     @Test
-    fun testPartitionGroupedBySize() =
+    fun testPartitionGroupedBySizeInterleavedStrictSequential() =
         runTest {
             setupData()
 
@@ -641,20 +641,76 @@ class PageSetAutoLayoutEngineTest {
                     PageElementModel("e5", "p1", 5L, "ITEM", "item1"),
                 )
 
-            val rows = engine.partitionIntoRows(pageSet, elements, layoutHint = "size")
+            // With groupBySize = true (strict sequential): each size alternation starts a new row.
+            // Items are NEVER reordered across sizes!
+            val rows = engine.partitionIntoRows(pageSet, elements, groupBySize = true)
+            assertEquals(5, rows.size)
+            assertEquals(listOf("e1"), rows[0].map { it.id })
+            assertEquals(listOf("e2"), rows[1].map { it.id })
+            assertEquals(listOf("e3"), rows[2].map { it.id })
+            assertEquals(listOf("e4"), rows[3].map { it.id })
+            assertEquals(listOf("e5"), rows[4].map { it.id })
+        }
 
-            // Should cluster into 2 distinct rows: all 3 item1s in row 1, both item2s in row 2
+    @Test
+    fun testPartitionGroupedBySizeWithMaxCap() =
+        runTest {
+            setupData()
+
+            val pageSet =
+                PageSetModel(
+                    id = "album_size",
+                    name = "Album Size",
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                )
+
+            // Contiguous sequence: 3 x item1 (30x40) then 2 x item2 (60x40)
+            val elements =
+                listOf(
+                    PageElementModel("e1", "p1", 1L, "ITEM", "item1"),
+                    PageElementModel("e2", "p1", 2L, "ITEM", "item1"),
+                    PageElementModel("e3", "p1", 3L, "ITEM", "item1"),
+                    PageElementModel("e4", "p1", 4L, "ITEM", "item2"),
+                    PageElementModel("e5", "p1", 5L, "ITEM", "item2"),
+                )
+
+            // With groupBySize = true, but no max cap -> 2 rows (one for 30x40, one for 60x40)
+            val rows = engine.partitionIntoRows(pageSet, elements, groupBySize = true)
             assertEquals(2, rows.size)
-            assertEquals(listOf("e1", "e3", "e5"), rows[0].map { it.id })
-            assertEquals(listOf("e2", "e4"), rows[1].map { it.id })
+            assertEquals(listOf("e1", "e2", "e3"), rows[0].map { it.id })
+            assertEquals(listOf("e4", "e5"), rows[1].map { it.id })
 
-            // Test with max constraint: "size, 2"
-            val rowsCapped = engine.partitionIntoRows(pageSet, elements, layoutHint = "size, 2")
-            // Group 1 (3 items) capped at 2 per row -> balanced into [2, 1]
-            // Group 2 (2 items) capped at 2 per row -> [2]
+            // With groupBySize = true and layoutHint = "max: 2"
+            // The first run of 3 items is capped at 2 -> split into [2, 1]
+            // The second run of 2 items is capped at 2 -> [2]
+            val rowsCapped = engine.partitionIntoRows(pageSet, elements, layoutHint = "max: 2", groupBySize = true)
             assertEquals(3, rowsCapped.size)
-            assertEquals(listOf("e1", "e3"), rowsCapped[0].map { it.id })
-            assertEquals(listOf("e5"), rowsCapped[1].map { it.id })
-            assertEquals(listOf("e2", "e4"), rowsCapped[2].map { it.id })
+            assertEquals(listOf("e1", "e2"), rowsCapped[0].map { it.id })
+            assertEquals(listOf("e3"), rowsCapped[1].map { it.id })
+            assertEquals(listOf("e4", "e5"), rowsCapped[2].map { it.id })
+
+            // Mixed list fitting on one physical row: 2 x item1 (34mm each) + 1 x item2 (64mm) = 142mm <= 170mm
+            val mixedElements = listOf(elements[0], elements[1], elements[3])
+
+            // With groupBySize = false and layoutHint = "max: 4":
+            // Both sizes are placed on the same row because total width <= 170mm and count <= 4
+            val rowsUnconstrained = engine.partitionIntoRows(pageSet, mixedElements, layoutHint = "max: 4", groupBySize = false)
+            assertEquals(1, rowsUnconstrained.size)
+            assertEquals(listOf("e1", "e2", "e4"), rowsUnconstrained[0].map { it.id })
+
+            // With groupBySize = true and layoutHint = "max: 4":
+            // Starts a new row when size changes even if max count (4) has not been reached!
+            val rowsGrouped = engine.partitionIntoRows(pageSet, mixedElements, layoutHint = "max: 4", groupBySize = true)
+            assertEquals(2, rowsGrouped.size)
+            assertEquals(listOf("e1", "e2"), rowsGrouped[0].map { it.id })
+            assertEquals(listOf("e4"), rowsGrouped[1].map { it.id })
         }
 }

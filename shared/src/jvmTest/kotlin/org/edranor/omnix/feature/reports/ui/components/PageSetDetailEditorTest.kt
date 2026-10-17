@@ -360,4 +360,42 @@ class PageSetDetailEditorTest {
         composeTestRule.waitForIdle()
         assertEquals(1, composeTestRule.onAllNodes(hasContentDescription("Zoom In")).fetchSemanticsNodes().size)
     }
+
+    @Test
+    fun testPageSetDetailEditor_exportDropdownMenu_triggersExportCallbacks() {
+        var pageSetExportClicked = false
+        var albumEasyExportClicked = false
+
+        composeTestRule.setContent {
+            PageSetDetailEditor(
+                pageSet = existingPageSet,
+                templates = listOf("default.omnix"),
+                customFonts = emptyList(),
+                isCreating = false,
+                onSave = {},
+                onExport = { pageSetExportClicked = true },
+                onExportAlbumEasyTxt = { albumEasyExportClicked = true },
+            )
+        }
+
+        // Verify single Export button exists on toolbar
+        composeTestRule.onNodeWithContentDescription("Export").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify dropdown items are displayed
+        composeTestRule.onNodeWithText("Export Page Set (JSON / Bundle)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Export AlbumEasy (.txt)").assertIsDisplayed()
+
+        // Click Page Set export
+        composeTestRule.onNodeWithText("Export Page Set (JSON / Bundle)").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(pageSetExportClicked)
+
+        // Open menu again and click AlbumEasy export
+        composeTestRule.onNodeWithContentDescription("Export").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Export AlbumEasy (.txt)").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(albumEasyExportClicked)
+    }
 }

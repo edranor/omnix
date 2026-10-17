@@ -37,17 +37,14 @@ class PageTemplateOperationsUseCase(
     private val processLauncher: PlatformProcessLauncher = DefaultPlatformProcessLauncher(),
 ) {
     /**
-     * Resolves the active templates directory, ensuring the default template is present.
+     * Resolves the active templates directory.
      */
     suspend fun resolveTemplatesDir(): String {
-        var templatesLoc = settingsRepository.templatesLocation.first()
-        if (templatesLoc.isBlank()) {
-            templatesLoc = fileSystemManager.getDefaultTemplatesDir()
-        }
+        val templatesLoc = settingsRepository.templatesLocation.first()
         if (templatesLoc.isNotBlank()) {
-            templateManager.ensureDefaultTemplateExists(templatesLoc)
+            return templatesLoc
         }
-        return templatesLoc
+        return fileSystemManager.getDefaultTemplatesDir()
     }
 
     /**
@@ -64,14 +61,21 @@ class PageTemplateOperationsUseCase(
 
     /**
      * Lists available template file names in the templates directory.
+     * The built-in default template is always included.
      */
     suspend fun listTemplates(): List<String> {
         val dir = resolveTemplatesDir()
-        return fileSystemManager.listTemplates(dir)
+        val diskTemplates = fileSystemManager.listTemplates(dir)
+        return if (diskTemplates.contains(BuiltInTemplates.DEFAULT_TEMPLATE_NAME)) {
+            diskTemplates
+        } else {
+            listOf(BuiltInTemplates.DEFAULT_TEMPLATE_NAME) + diskTemplates
+        }
     }
 
     /**
      * Reads the content of the active template for the page or page set.
+     * Falls back to the internal factory default without writing to disk if default.omnix is not on disk.
      */
     suspend fun loadTemplateContent(
         page: PageModel?,
@@ -79,16 +83,43 @@ class PageTemplateOperationsUseCase(
     ): String {
         val dir = resolveTemplatesDir()
         val filename = getActiveTemplateFilename(page, pageSet)
-        var content = fileSystemManager.readTextFile(dir, filename)
-        if (content == null) {
-            templateManager.createDefaultTemplate(dir, filename)
-            content = fileSystemManager.readTextFile(dir, filename)
+        val content = fileSystemManager.readTextFile(dir, filename)
+        if (content != null) {
+            return content
         }
-        return content ?: ""
+        if (filename == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+            return BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+        }
+        return ""
+    }
+
+    /**
+     * Resolves the next available copy filename for a template in the directory.
+     * Prevents accumulation like 'default-copy-1-copy-1.omnix' by stripping existing copy suffixes.
+     */
+    fun getNextCopyFilename(
+        directoryPath: String,
+        templateName: String,
+    ): String {
+        val extension = if (templateName.endsWith(".jinja")) ".jinja" else ".omnix"
+        val baseName =
+            templateName
+                .removeSuffix(".omnix")
+                .removeSuffix(".jinja")
+                .replace(Regex("-copy-\\d+$"), "")
+        var index = 1
+        while (true) {
+            val candidate = "$baseName-copy-$index$extension"
+            if (!fileSystemManager.fileExists(directoryPath, candidate)) {
+                return candidate
+            }
+            index++
+        }
     }
 
     /**
      * Writes updated template content to disk.
+     * Never writes to default.omnix; if saving the default template, creates a copy instead.
      */
     suspend fun saveTemplateContent(
         page: PageModel?,
@@ -97,11 +128,18 @@ class PageTemplateOperationsUseCase(
     ): Boolean {
         val dir = resolveTemplatesDir()
         val filename = getActiveTemplateFilename(page, pageSet)
-        return fileSystemManager.writeTextFile(dir, filename, content)
+        val targetFilename =
+            if (filename == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                getNextCopyFilename(dir, filename)
+            } else {
+                filename
+            }
+        return fileSystemManager.writeTextFile(dir, targetFilename, content)
     }
 
     /**
      * Launches the configured external text editor on the active template.
+     * If the active template is default.omnix, creates a copy on disk and opens the copy.
      */
     suspend fun launchExternalEditor(
         page: PageModel?,
@@ -110,11 +148,19 @@ class PageTemplateOperationsUseCase(
         val editorPath = settingsRepository.textEditorPath.first()
         val dir = resolveTemplatesDir()
         val filename = getActiveTemplateFilename(page, pageSet)
-        if (fileSystemManager.readTextFile(dir, filename) == null) {
-            templateManager.createDefaultTemplate(dir, filename)
-        }
+        val targetFilename =
+            if (filename == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                val copyName = getNextCopyFilename(dir, filename)
+                fileSystemManager.writeTextFile(dir, copyName, BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE)
+                copyName
+            } else {
+                if (fileSystemManager.readTextFile(dir, filename) == null) {
+                    templateManager.createDefaultTemplate(dir, filename)
+                }
+                filename
+            }
         val separator = if (dir.endsWith("/") || dir.endsWith("\\")) "" else "/"
-        val fullPath = "$dir$separator$filename"
+        val fullPath = "$dir$separator$targetFilename"
         val launched = processLauncher.launchTextEditor(editorPath, fullPath)
         return Pair(launched, fullPath)
     }

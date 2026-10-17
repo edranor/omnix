@@ -968,7 +968,13 @@ fun PageSetListScreen(
                                 loadTemplateContent = { filename -> editorViewModel.getTemplateContent(filename) },
                                 loadItemDetails = { elems -> editorViewModel.getItemDetails(elems) },
                                 loadItemOwnership = { elems -> editorViewModel.getItemOwnership(elems) },
-                                onApplyAutoLayout = { pageId, hint -> editorViewModel.applyAutoLayout(pageId, hint) },
+                                onApplyAutoLayout = {
+                                        pageId,
+                                        hint,
+                                        groupBySize,
+                                    ->
+                                    editorViewModel.applyAutoLayout(pageId, hint, groupBySize)
+                                },
                                 onLoadImageBlob = { id -> editorViewModel.loadImageBlob(id) },
                             )
                         } else {

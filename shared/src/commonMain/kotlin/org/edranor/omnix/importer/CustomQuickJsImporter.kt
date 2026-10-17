@@ -41,6 +41,7 @@ class CustomQuickJsImporter(
         var js: QuickJs? = null
         try {
             js = QuickJs.create(kotlinx.coroutines.Dispatchers.Default)
+            js.evaluate<Any>(ColnectScript.SCRIPT)
             js.evaluate<Any>(scriptContent)
             val inputObjects =
                 buildJsonArray {

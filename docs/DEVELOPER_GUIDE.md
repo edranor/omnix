@@ -436,7 +436,30 @@ Omnix incorporates an embedded JavaScript runtime powered by **QuickJS** (`io.gi
 4. **`OmnixJsonImporter` (`importer/OmnixJsonImporter.kt`)**: The downstream ingestion engine that deserializes the normalized JSON payload returned by QuickJS and stages reference data, catalog items, publisher codes, variants, and dynamic schemas into the SQLite database.
 
 ### The JavaScript Importer Contract
-Every QuickJS importer script must define at least one canonical global entry point function:
+QuickJS importer scripts support two tiers of interaction:
+
+#### 1. Lightweight Item Cleansing Hook (`cleanItem`)
+When a user script is selected, `CustomQuickJsImporter` evaluates `ColnectScript.SCRIPT` first, then evaluates the user's custom script. If the user defines `cleanItem(item)`, it overrides the default identity implementation:
+
+```javascript
+/**
+ * Cleansing hook invoked on each item parsed by the Colnect importer.
+ * @param {Object} item - Mapped catalog item object.
+ * @returns {Object|null|undefined|false} - Return modified item, or null/false to filter out.
+ */
+function cleanItem(item) {
+    if (item.faceValue && item.faceValue.endsWith('s')) {
+        item.faceValue = item.faceValue.replace("'", "/") + 'd';
+    }
+    return item;
+}
+```
+- **In-process & Cross-Platform**: Runs in QuickJS on JVM, iOS/iPadOS, and Android.
+- **Filtering**: Returning `null`, `undefined`, or `false` drops the item immediately from the ingestion pipeline.
+- **Zero Boilerplate**: Users only supply this single function; no CSV parsing or schema construction code is required.
+
+#### 2. Full CSV Importer (`processCsvContents`)
+For custom or proprietary spreadsheet schemas, an importer script defines a global JavaScript function `processCsvContents(csvString)`:
 ```javascript
 function processCsvContents(csvString) {
     // 1. Parse CSV string into rows/records
@@ -472,6 +495,7 @@ For Colnect imports of British (GB) stamps, face values frequently appear with i
   1. **Malformed String & Suffix Normalization**: Cleans irregular apostrophes and suffixes (converting `2'6s` into `2/6` with `d` suffix, and pre-decimal `6p` into `6` with `d` suffix). Injects `_override_currency_prefix` and `_override_currency_suffix` along with cleaned `face_value` into the item's details. This guarantees `ReferenceItemModel.displayFaceValue` formats items with their proper currency symbols (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and album page output.
   2. **Numeric Pence Calculation (`face_value_num`)**: Normalizes typography and fractions (`½`, `¼`, `¾`, `1/2`), computing total pence as a floating-point number (12d per shilling, 240d per pound: e.g., `2/6` = 30.0d, `10s` = 120.0d). This enables correct numeric sorting by face value across all pre-decimal items.
 - **Protocol**: Operates over Omnix's standard two-way JSON stdio pipeline, supporting both single-item processing and high-throughput batch operations (`"action": "UPDATE_ITEMS"` with `bulkUpdates`).
+- **Cross-Platform Alternative (`cleanItem`)**: While `pre_decimal_converter.py` is available on desktop as an external post-import tool, the embedded `cleanItem(item)` JavaScript hook runs directly inside QuickJS during CSV import across all platforms (Desktop, iPadOS, Android) without requiring Python or external processes.
 
 ---
 
@@ -508,7 +532,7 @@ Omnix supports an extensible plugin architecture using a language-agnostic **Two
 To adhere to the Interface Segregation Principle (ISP), platform operations formerly united in a single God Object are decoupled into focused interfaces:
 - **`FileSystemManager`**: Manages application directory paths (`getAppDir`, `getReferenceDataDir`, `getTemplatesDir`, `getGeneratedDir`, `getLayoutsDir`, etc.) and basic file existence.
 - **`PlatformProcessLauncher`**: Platform-specific execution for launching external text editors, system web browsers, and CLI processes.
-- **`TemplateManager`**: Resolves, discovers, and reads Omnix Page DSL `.omnix` template files from local config and bundled resources.
+- **`TemplateManager`**: Resolves, discovers, and reads Omnix Page DSL `.omnix` template files from local config and bundled resources, operating internal-by-default in memory without requiring on-disk template files.
 - **`ExternalToolsLauncher`**: High-level orchestrator implementing or delegating to these interfaces across JVM, Android, and iOS targets.
 
 ### The Pipeline Flow

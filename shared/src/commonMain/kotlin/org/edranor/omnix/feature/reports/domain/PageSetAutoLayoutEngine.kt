@@ -53,15 +53,17 @@ class PageSetAutoLayoutEngine(
      * @param pageSet The parent page set model containing page dimensions and margins.
      * @param elements List of visual elements to layout.
      * @param layoutHint Optional layout hint specifying row counts, max items per row, or geometric shapes.
+     * @param groupBySize Optional override to start a new row whenever stamp size changes.
      * @return Re-sequenced list of elements including injected `LINE_BREAK` elements.
      */
     suspend fun applyAutoLayout(
         pageSet: PageSetModel,
         elements: List<PageElementModel>,
         layoutHint: String? = null,
+        groupBySize: Boolean? = null,
     ): List<PageElementModel> {
         val targetPageId = elements.firstOrNull()?.pageId ?: ""
-        val rows = partitionIntoRows(pageSet, elements, layoutHint)
+        val rows = partitionIntoRows(pageSet, elements, layoutHint, groupBySize)
         return flattenRowsToElements(targetPageId, rows)
     }
 
@@ -73,19 +75,21 @@ class PageSetAutoLayoutEngine(
         pageSet: PageSetModel,
         elements: List<PageElementModel>,
         layoutHint: String? = null,
+        groupBySize: Boolean? = null,
     ): List<List<PageElementModel>> {
         val usableWidth = (pageSet.pageWidth ?: 215.9) - (pageSet.leftMargin ?: 20.0) - (pageSet.rightMargin ?: 20.0)
         val hSpacing = pageSet.horizontalSpacing ?: 5.0
         val mountSize = pageSet.mountBorderSize ?: 2.0
 
         val hasLineBreaks = elements.any { it.elementType == PageElementType.LINE_BREAK }
-        if (layoutHint.isNullOrBlank() && hasLineBreaks) {
+        if (layoutHint.isNullOrBlank() && groupBySize != true && hasLineBreaks) {
             return partitionByExistingLineBreaks(elements)
         }
 
         val itemsAndSpacers = elements.filter { it.elementType != PageElementType.LINE_BREAK }
         val effectiveHint = layoutHint?.takeIf { it.isNotBlank() } ?: pageSet.defaultLayoutHint
-        if (PageLayoutHintResolver.isGroupBySize(effectiveHint)) {
+        val shouldGroupBySize = groupBySize ?: (pageSet.defaultGroupBySize || PageLayoutHintResolver.isGroupBySize(effectiveHint))
+        if (shouldGroupBySize) {
             return partitionGroupedBySize(usableWidth, hSpacing, mountSize, itemsAndSpacers, effectiveHint)
         }
 
@@ -190,6 +194,7 @@ class PageSetAutoLayoutEngine(
         existingPages: List<PageModel>,
         rawElements: List<PageElementModel>,
         layoutHint: String? = null,
+        groupBySize: Boolean? = null,
     ): List<PagePopulationPlan> {
         val vSpacing = pageSet.verticalSpacing ?: 5.0
         val mountSize = pageSet.mountBorderSize ?: 2.0
@@ -206,7 +211,8 @@ class PageSetAutoLayoutEngine(
             )
         }
 
-        val rows = partitionIntoRows(pageSet, itemsAndSpacers, layoutHint)
+        val effectiveGroupBySize = groupBySize ?: startPage.groupBySize
+        val rows = partitionIntoRows(pageSet, itemsAndSpacers, layoutHint, groupBySize = effectiveGroupBySize)
         val rowHeights =
             rows.map { row ->
                 row.maxOfOrNull {
@@ -238,6 +244,7 @@ class PageSetAutoLayoutEngine(
             rowHeights = rowHeights,
             vSpacing = vSpacing,
             layoutHint = layoutHint,
+            groupBySize = effectiveGroupBySize,
         )
     }
 
@@ -249,6 +256,7 @@ class PageSetAutoLayoutEngine(
         rowHeights: List<Double>,
         vSpacing: Double,
         layoutHint: String?,
+        groupBySize: Boolean? = null,
     ): List<PagePopulationPlan> {
         val hasSummary = !startPage.sectionSummary.isNullOrBlank()
         val originalSummary = startPage.sectionSummary
@@ -276,7 +284,7 @@ class PageSetAutoLayoutEngine(
             if (currentRows.isNotEmpty() && (accumulatedHeight + additionalHeight) > currentUsableHeight) {
                 plans.add(createPlan(currentPage, currentIsNew, currentRows))
 
-                val (nextPage, isNew) = resolveNextPage(currentPage, startPage, existingPages, layoutHint)
+                val (nextPage, isNew) = resolveNextPage(currentPage, startPage, existingPages, layoutHint, groupBySize)
                 currentPage = nextPage
                 currentIsNew = isNew
                 currentRows = mutableListOf(row)
@@ -347,6 +355,7 @@ class PageSetAutoLayoutEngine(
         startPage: PageModel,
         existingPages: List<PageModel>,
         layoutHint: String?,
+        groupBySize: Boolean? = null,
     ): Pair<PageModel, Boolean> {
         val nextSeq = currentPage.sequence + 1
         val existingNext = existingPages.find { it.sequence == nextSeq }
@@ -359,6 +368,7 @@ class PageSetAutoLayoutEngine(
                     sectionTitle = inheritedSectionTitle ?: existingNext.sectionTitle,
                     sectionIntro = null,
                     sectionSummary = null,
+                    groupBySize = groupBySize ?: startPage.groupBySize,
                 )
             updated to false
         } else {
@@ -503,24 +513,53 @@ class PageSetAutoLayoutEngine(
         mountSize: Double,
         layoutHint: String?,
     ): List<List<PageElementModel>> {
-        val sizeGroups = linkedMapOf<String, MutableList<PageElementModel>>()
+        if (segment.isEmpty()) return emptyList()
+
+        // Partition segment into contiguous runs of identical size keys to preserve strict sequence
+        val contiguousRuns = mutableListOf<MutableList<PageElementModel>>()
+        var currentRun = mutableListOf<PageElementModel>()
+        var currentRunKey: String? = null
+
         for (element in segment) {
             val key = computeElementSizeKey(element, mountSize)
-            sizeGroups.getOrPut(key) { mutableListOf() }.add(element)
+            if (currentRun.isNotEmpty() && key != currentRunKey) {
+                contiguousRuns.add(currentRun)
+                currentRun = mutableListOf()
+            }
+            currentRun.add(element)
+            currentRunKey = key
+        }
+        if (currentRun.isNotEmpty()) {
+            contiguousRuns.add(currentRun)
         }
 
         val segmentRows = mutableListOf<List<PageElementModel>>()
-        val userMax = PageLayoutHintResolver.parseGroupBySizeMax(layoutHint)
+        val cleanedHint = layoutHint?.trim()?.lowercase() ?: ""
+        val userMax = PageLayoutHintResolver.parseMaxPerRow(layoutHint)
+        val isBalanced = cleanedHint == "balanced" || cleanedHint.startsWith("balanced")
 
-        for (groupElements in sizeGroups.values) {
-            val maxElemWidth = groupElements.maxOfOrNull { computeElementWidth(it, usableWidth, mountSize) } ?: 24.0
+        for (runElements in contiguousRuns) {
+            val maxElemWidth = runElements.maxOfOrNull { computeElementWidth(it, usableWidth, mountSize) } ?: 24.0
             val physicalFit = max(1, ((usableWidth + hSpacing) / (maxElemWidth + hSpacing)).toInt())
             val effectiveCap = if (userMax != null) max(1, min(userMax, physicalFit)) else physicalFit
-            val rowCounts = PageLayoutHintResolver.balancedRowCounts(groupElements.size, effectiveCap)
+
+            val rowCounts =
+                if (isBalanced) {
+                    PageLayoutHintResolver.balancedRowCounts(runElements.size, effectiveCap)
+                } else {
+                    val counts = mutableListOf<Int>()
+                    var remaining = runElements.size
+                    while (remaining > 0) {
+                        val count = min(remaining, effectiveCap)
+                        counts.add(count)
+                        remaining -= count
+                    }
+                    counts
+                }
 
             var offset = 0
             for (count in rowCounts) {
-                segmentRows.add(groupElements.subList(offset, offset + count))
+                segmentRows.add(runElements.subList(offset, offset + count))
                 offset += count
             }
         }

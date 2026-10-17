@@ -262,17 +262,20 @@ class PageElementOperationsUseCase(
      * @param pageSet Parent page set containing dimensional parameters.
      * @param pageId Target page ID.
      * @param layoutHint Optional layout hint specifying row counts, max items per row, or geometric shapes.
+     * @param groupBySize Optional override to start a new row whenever stamp size changes.
      * @return Updated list of [PageElementModel] with computed layout coordinates.
      */
     suspend fun applyAutoLayout(
         pageSet: PageSetModel,
         pageId: String,
         layoutHint: String? = null,
+        groupBySize: Boolean? = null,
     ): List<PageElementModel> {
         val currentElements = pageSetRepository.getElementsForPage(pageId)
         val allPages = pageSetRepository.getPagesForPageSet(pageSet.id)
         val page = allPages.find { it.id == pageId } ?: return emptyList()
         val effectiveHint = layoutHint ?: page.layoutHint ?: pageSet.defaultLayoutHint
+        val effectiveGroupBySize = groupBySize ?: page.groupBySize
         val plans =
             autoLayoutEngine.planMultiPagePopulation(
                 pageSet = pageSet,
@@ -280,6 +283,7 @@ class PageElementOperationsUseCase(
                 existingPages = allPages,
                 rawElements = currentElements,
                 layoutHint = effectiveHint,
+                groupBySize = effectiveGroupBySize,
             )
         for (plan in plans) {
             if (plan.isNewPage) {

@@ -83,15 +83,14 @@ class GeneratePagePdfUseCase(
             page.templateFilename?.takeIf { it.isNotBlank() }
                 ?: pageSetData.templateFilename?.takeIf { it.isNotBlank() }
                 ?: BuiltInTemplates.DEFAULT_TEMPLATE_NAME
-        if (templateFile == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
-            externalToolsLauncher.ensureDefaultTemplateExists(templatesLoc)
-        }
-        var templateContent = externalToolsLauncher.readTextFile(templatesLoc, templateFile) ?: ""
-        if (templateContent.isBlank()) {
-            externalToolsLauncher.ensureDefaultTemplateExists(templatesLoc)
-            templateContent = externalToolsLauncher.readTextFile(templatesLoc, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-                ?: BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
-        }
+        val templateContent =
+            externalToolsLauncher.readTextFile(templatesLoc, templateFile)
+                ?: if (templateFile == BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+                } else {
+                    externalToolsLauncher.readTextFile(templatesLoc, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+                        ?: BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+                }
 
         val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
         val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getGeneratedReportsDir() } }
