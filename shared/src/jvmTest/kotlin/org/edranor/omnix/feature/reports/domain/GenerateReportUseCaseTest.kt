@@ -141,6 +141,8 @@ class GenerateReportUseCaseTest {
         soldTo: String? = null,
         dispositionNotes: String? = null,
         realizedGainLoss: Double? = null,
+        conditionName: String? = "Very Fine",
+        conditionCode: String? = "VF",
     ) {
         database.collectiblesQueries.insertReferenceItem(
             id = refId,
@@ -188,9 +190,9 @@ class GenerateReportUseCaseTest {
                 referenceItemId = refId,
                 conditionId = null,
                 status = status,
-                customAttributes = "{\"notes\": \"Exceptional margins\"}",
-                conditionName = "Very Fine",
-                conditionCode = "VF",
+                customAttributes = "{\"notes\": \"Exceptional margins\", \"condition\": \"${conditionName ?: ""}\", \"condition_code\": \"${conditionCode ?: ""}\"}",
+                conditionName = conditionName,
+                conditionCode = conditionCode,
                 locationQuantities =
                     listOf(
                         InventoryItemLocationQuantityModel(
@@ -2103,5 +2105,81 @@ class GenerateReportUseCaseTest {
                 file.delete()
             }
             scriptFile.delete()
+        }
+
+    @Test
+    fun testSysRepCompletionChecklistGeneratesCleanHtmlWithoutQuestionMarksOrUnexpandedPlaceholders() =
+        runTest {
+            seedSampleReferenceItem(
+                refId = "ref_penny_black",
+                title = "Penny Black",
+                catalogCode = "SG:1",
+                year = 1840L,
+                faceValue = "£5",
+            )
+            seedSampleReferenceItem(
+                refId = "ref_twopence_blue",
+                title = "Two Pence Blue",
+                catalogCode = "SG:2",
+                year = 1840L,
+                faceValue = "2d",
+            )
+            // Seed one owned inventory item linked to ref_penny_black
+            seedSampleInventoryItem(
+                invId = "inv_penny_1",
+                refId = "ref_penny_black",
+                title = "Penny Black",
+                catalogCode = "SG:1",
+                status = InventoryStatus.OWNED,
+                faceValue = "£5",
+            )
+
+            val baseReport = BuiltInReports.COMPLETION_CHECKLIST_HTML
+            val report =
+                baseReport.copy(
+                    outputFormat = ReportOutputFormat.HTML,
+                    templateContent =
+                        """
+                        report title="Catalog Completion & Gap Checklist", mode="document"
+                        footer "Generated: {report.generatedAt} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+                        table density="compact", zebra=true
+                            column "Catalog Code", align="left", width=14%
+                            column "Year", align="center", width=8%
+                            column "Face Value", align="left", width=10%
+                            column "Title", align="left", width=30%
+                            column "Country", align="left", width=14%
+                            column "Status", align="center", width=12%
+                            column "Condition", align="left", width=12%
+                            for item in items
+                                row [item.catalogCode, item.issueYear, if_empty(item.faceValue, "—"), item.title, if_empty(item.countryName, "—"), item.status, if_empty(item.conditionName, "—")]
+                            end
+                        end
+                        """.trimIndent(),
+                )
+
+            val result = useCase(report)
+            assertTrue(result.isSuccess, "Completion checklist generation should succeed: ${result.exceptionOrNull()?.message}")
+
+            val execResult = result.getOrThrow()
+            val filePath = assertNotNull(execResult.generatedFilePath)
+            val file = File(filePath)
+            assertTrue(file.exists())
+            val html = file.readText()
+
+            // Verify footer placeholders are expanded
+            assertTrue(html.contains("Page 1 of 1"), "Footer should expand to 'Page 1 of 1', got:\n$html")
+            assertFalse(html.contains("{page_number}"), "Footer should not have literal {page_number}")
+            assertFalse(html.contains("{total_pages}"), "Footer should not have literal {total_pages}")
+            assertFalse(html.contains("{PAGE_NUMBER}"), "Footer should not have literal {PAGE_NUMBER}")
+            assertFalse(html.contains("{TOTAL_PAGES}"), "Footer should not have literal {TOTAL_PAGES}")
+
+            // Verify face values, country, condition are cleanly rendered
+            assertTrue(html.contains("£5"), "Face value £5 should be preserved without encoding corruption")
+            assertTrue(html.contains("SG:1"))
+            assertTrue(html.contains("SG:2"))
+            assertTrue(html.contains("Very Fine"), "Owned item condition should be rendered")
+            assertTrue(html.contains("—"), "Missing item condition or empty country should render em-dash '—'")
+
+            file.delete()
         }
 }

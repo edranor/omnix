@@ -611,7 +611,7 @@ class OmnixAstBuilder {
                 "false",
             )
 
-        private val RUNNING_PLACEHOLDER_NAMES = setOf("page_number", "page_count", "date")
+        private val RUNNING_PLACEHOLDER_NAMES = setOf("page_number", "page_count", "total_pages", "date")
 
         fun normalizeMountColor(raw: String?): String =
             when (raw?.trim()?.lowercase()) {
@@ -3854,7 +3854,7 @@ class OmnixAstBuilder {
                         throw OmnixDslException("Empty '{}' interpolation in string", line)
                     }
                     val basePlaceholder = innerExprText.substringBefore(':').trim()
-                    if (preserveRunningPlaceholders && basePlaceholder in RUNNING_PLACEHOLDER_NAMES && !isVariableInScope(basePlaceholder)) {
+                    if (preserveRunningPlaceholders && basePlaceholder.lowercase() in RUNNING_PLACEHOLDER_NAMES && !isVariableInScope(basePlaceholder)) {
                         segments.add(false to "{$innerExprText}")
                     } else {
                         val subTokens = Lexer(innerExprText).tokenize()

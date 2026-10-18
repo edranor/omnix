@@ -30,6 +30,7 @@ import org.edranor.omnix.feature.reports.domain.dsl.TableNode
 import org.edranor.omnix.feature.reports.domain.dsl.TableRowSpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class EmittersTest {
@@ -104,6 +105,31 @@ class EmittersTest {
             assertTrue(html.contains("Penny Black, 1d"))
             assertTrue(html.contains("col-highlight"))
             assertTrue(html.contains("Grand Total"))
+        }
+
+    @Test
+    fun testHtmlReportEmitter_ExpandsFooterPlaceholders() =
+        runTest {
+            val ast =
+                sampleTableAst.copy(
+                    header =
+                        org.edranor.omnix.feature.reports.domain.dsl.BandConfig(
+                            "Catalog Header | {date:yyyy}",
+                        ),
+                    footer =
+                        org.edranor.omnix.feature.reports.domain.dsl.BandConfig(
+                            "Page {page_number} of {total_pages} | Upper: {PAGE_NUMBER}/{TOTAL_PAGES}",
+                        ),
+                )
+            val emitter = HtmlReportEmitter()
+            val html = emitter.emit(ast)
+
+            assertTrue(html.contains("Page 1 of 1 | Upper: 1/1"))
+            assertFalse(html.contains("{page_number}"))
+            assertFalse(html.contains("{PAGE_NUMBER}"))
+            assertFalse(html.contains("{total_pages}"))
+            assertFalse(html.contains("{TOTAL_PAGES}"))
+            assertFalse(html.contains("{date:yyyy}"))
         }
 
     @Test

@@ -26,6 +26,6 @@ table density="compact", zebra=true
         if item.status == "WANTED"
             set status_badge = "<span class=\"badge badge-wanted\">&starf; Wanted</span>"
         end
-        row [item.catalogCode, item.issueYear, item.faceValue, item.title, if_empty(item.countryName, "—"), status_badge, if_empty(item.conditionName, "—")]
+        row [item.catalogCode, item.issueYear, if_empty(item.faceValue, "—"), item.title, if_empty(item.countryName, "—"), status_badge, if_empty(item.conditionName, "—")]
     end
 end

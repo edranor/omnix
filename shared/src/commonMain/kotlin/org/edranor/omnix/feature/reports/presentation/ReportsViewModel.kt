@@ -799,7 +799,10 @@ class ReportsViewModel(
     fun openInBrowser(result: ReportExecutionResult) {
         val path = result.generatedFilePath ?: return
         val url = if (path.startsWith("http://") || path.startsWith("https://")) path else "file://$path"
-        externalToolsLauncher.launchUrl(url)
+        val launched = externalToolsLauncher.launchUrl(url)
+        if (!launched && !path.startsWith("http://") && !path.startsWith("https://")) {
+            externalToolsLauncher.launchTextEditor("", path)
+        }
     }
 
     /** Opens the folder containing the generated report or bundle. */

@@ -111,7 +111,12 @@ actual class ExternalToolsLauncher {
             fileManager.createDirectoryAtPath(directoryPath, withIntermediateDirectories = true, attributes = null, error = null)
         }
         val fullPath = "$directoryPath/$filename"
-        return NSString.create(string = content).writeToFile(fullPath, atomically = true)
+        return NSString.create(string = content).writeToFile(
+            path = fullPath,
+            atomically = true,
+            encoding = NSUTF8StringEncoding,
+            error = null,
+        )
     }
 
     /**
@@ -308,7 +313,21 @@ actual class ExternalToolsLauncher {
     }
 
     actual fun launchUrl(url: String): Boolean {
-        // Implementation for iOS using UIApplication.sharedApplication().openURL() could go here
+        if (url.startsWith("file://")) {
+            val path = url.removePrefix("file://")
+            val fileManager = NSFileManager.defaultManager
+            if (fileManager.fileExistsAtPath(path)) {
+                return launchTextEditor("", path)
+            }
+        }
+        val nsUrl = NSURL.URLWithString(url) ?: return false
+        val app = UIApplication.sharedApplication
+        if (app.canOpenURL(nsUrl)) {
+            dispatch_async(dispatch_get_main_queue()) {
+                app.openURL(nsUrl)
+            }
+            return true
+        }
         return false
     }
 

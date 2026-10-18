@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDownload
@@ -107,6 +108,7 @@ fun MobileSyncReceiverDialog(
     var bytesDownloaded by remember { mutableLongStateOf(0L) }
     var totalBytesToDownload by remember { mutableLongStateOf(0L) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var isOpeningDatabase by remember { mutableStateOf(false) }
 
     fun parseConfig(): SyncConnectionConfig? {
         val parsed = SyncConnectionConfig.parse(addressInput) ?: return null
@@ -569,12 +571,31 @@ fun MobileSyncReceiverDialog(
 
                         Button(
                             onClick = {
-                                onDatabaseReloaded()
-                                onDismiss()
+                                if (!isOpeningDatabase) {
+                                    isOpeningDatabase = true
+                                    scope.launch {
+                                        kotlinx.coroutines.delay(100)
+                                        onDatabaseReloaded()
+                                        onDismiss()
+                                    }
+                                }
                             },
+                            enabled = !isOpeningDatabase,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("Open Collection")
+                            if (isOpeningDatabase) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Opening Database...")
+                            } else {
+                                Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Open Database")
+                            }
                         }
                     }
                 }

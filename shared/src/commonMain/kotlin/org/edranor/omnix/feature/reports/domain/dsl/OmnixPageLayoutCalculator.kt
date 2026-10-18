@@ -944,10 +944,10 @@ object OmnixPageLayoutCalculator {
         val monthStr = parts.getOrElse(1) { "01" }
         val dayStr = parts.getOrElse(2) { "01" }
         return template
-            .replace("{page_number}", pageIndex.toString())
-            .replace("{page_count}", totalPages.toString())
-            .replace("{total_pages}", totalPages.toString())
-            .replace(Regex("\\{date(?::([^}]+))?\\}")) { match ->
+            .replace(Regex("(?i)\\{page_number\\}"), pageIndex.toString())
+            .replace(Regex("(?i)\\{page_count\\}"), totalPages.toString())
+            .replace(Regex("(?i)\\{total_pages\\}"), totalPages.toString())
+            .replace(Regex("(?i)\\{date(?::([^}]+))?\\}")) { match ->
                 val fmtPattern = match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: defaultDateFormat
                 fmtPattern
                     .replace("yyyy", yearStr)

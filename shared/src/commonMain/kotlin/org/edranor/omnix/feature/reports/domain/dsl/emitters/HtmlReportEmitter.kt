@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.reports.domain.dsl.emitters
 
+import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.feature.reports.domain.dsl.ColumnAlign
 import org.edranor.omnix.feature.reports.domain.dsl.DividerNode
 import org.edranor.omnix.feature.reports.domain.dsl.GalleryNode
@@ -89,14 +90,14 @@ class HtmlReportEmitter(
 
         val runningHeaderHtml =
             if (ast.header != null) {
-                """<div class="running-band text-${ast.header.align.name.lowercase()}">${escapeHtml(ast.header.text)}</div>"""
+                """<div class="running-band text-${ast.header.align.name.lowercase()}">${formatRunningBandHtml(ast.header.text)}</div>"""
             } else {
                 ""
             }
 
         val footerHtml =
             if (ast.footer != null) {
-                """<footer><div class="running-band text-${ast.footer.align.name.lowercase()}">${escapeHtml(
+                """<footer><div class="running-band text-${ast.footer.align.name.lowercase()}">${formatRunningBandHtml(
                     ast.footer.text,
                 )}</div></footer>"""
             } else {
@@ -205,7 +206,7 @@ class HtmlReportEmitter(
 
         val footerHtml =
             if (ast.footer != null) {
-                """<footer><div class="running-band text-${ast.footer.align.name.lowercase()}">${escapeHtml(
+                """<footer><div class="running-band text-${ast.footer.align.name.lowercase()}">${formatRunningBandHtml(
                     ast.footer.text,
                 )}</div></footer>"""
             } else {
@@ -318,6 +319,28 @@ class HtmlReportEmitter(
 
         sb.appendLine("</table>")
         sb.appendLine("</div>")
+    }
+
+    private fun formatRunningBandHtml(rawText: String): String {
+        val isoDate = getCurrentIsoDate()
+        val parts = isoDate.split('-')
+        val yearStr = parts.getOrElse(0) { "2026" }
+        val monthStr = parts.getOrElse(1) { "01" }
+        val dayStr = parts.getOrElse(2) { "01" }
+
+        val expanded =
+            rawText
+                .replace(Regex("(?i)\\{page_number\\}"), "1")
+                .replace(Regex("(?i)\\{(total_pages|page_count)\\}"), "1")
+                .replace(Regex("(?i)\\{date(?::([^}]+))?\\}")) { match ->
+                    val fmtPattern = match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "yyyy-MM-dd"
+                    fmtPattern
+                        .replace("yyyy", yearStr)
+                        .replace("MM", monthStr)
+                        .replace("dd", dayStr)
+                        .ifBlank { isoDate }
+                }
+        return escapeHtml(expanded)
     }
 
     private fun escapeHtml(text: String): String =

@@ -20,7 +20,6 @@ package org.edranor.omnix.feature.reports.domain
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.reports.domain.dsl.AstFontSpec
@@ -54,7 +53,7 @@ actual class DirectPdfGenerator actual constructor(
         outputPdfPath: String,
         workingDir: String?,
     ): DirectPdfResult =
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.Main) {
             try {
                 ensureParentDirectoryExists(outputPdfPath)
 
