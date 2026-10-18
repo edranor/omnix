@@ -241,7 +241,7 @@ data class ReferenceItemModel(
                 code.contains("currency") || name.contains("currency")
         }
 
-    // Snake_case property aliases for Pebble template engine
+    // Snake_case property aliases for ODSL template engine
     val catalog_code: String? get() = catalogCode
     val issue_year: Long? get() = issueYear
     val issue_date: String? get() = issueDate

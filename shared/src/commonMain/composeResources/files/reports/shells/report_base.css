@@ -1,0 +1,217 @@
+/*
+ * Omnix Report Base Stylesheet
+ * Responsive typography, tables, KPI grids, and print media optimizations.
+ */
+
+:root {
+    --accent-color: #0969da;
+    --surface-color: #ffffff;
+    --surface-hover: #f3f4f6;
+    --zebra-color: #f6f8fa;
+    --border-color: #d0d7de;
+    --text-primary: #1f2328;
+    --text-secondary: #656d76;
+    --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --card-radius: 6px;
+    --bg-color: #f6f8fa;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: var(--font-family);
+    background-color: var(--bg-color);
+    color: var(--text-primary);
+    padding: 32px;
+    line-height: 1.5;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    background-color: var(--surface-color);
+    padding: 32px;
+    border-radius: var(--card-radius);
+    border: 1px solid var(--border-color);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+header {
+    margin-bottom: 24px;
+    border-bottom: 2px solid var(--border-color);
+    padding-bottom: 16px;
+}
+
+h1 {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.subtitle {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+}
+
+.running-band {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* KPI Metric Cards Grid */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+}
+
+.kpi-card {
+    background-color: var(--zebra-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--card-radius);
+    padding: 16px 20px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kpi-card:hover {
+    border-color: var(--accent-color);
+}
+
+.kpi-val {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.kpi-lbl {
+    font-size: 11px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    margin-top: 4px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+
+.kpi-helper {
+    font-size: 11px;
+    color: var(--accent-color);
+    margin-top: 4px;
+}
+
+/* Tabular Data */
+.omnix-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    margin: 16px 0;
+}
+
+table.omnix-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+table.omnix-table.density-compact th,
+table.omnix-table.density-compact td {
+    padding: 6px 10px;
+}
+
+table.omnix-table.density-normal th,
+table.omnix-table.density-normal td {
+    padding: 10px 12px;
+}
+
+table.omnix-table.density-spacious th,
+table.omnix-table.density-spacious td {
+    padding: 14px 16px;
+}
+
+table.omnix-table th {
+    text-align: left;
+    border-bottom: 2px solid var(--border-color);
+    background-color: var(--zebra-color);
+    color: var(--text-secondary);
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+table.omnix-table td {
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-primary);
+}
+
+table.omnix-table.zebra tbody tr:nth-child(even) td {
+    background-color: var(--zebra-color);
+}
+
+table.omnix-table tr:hover td {
+    background-color: var(--surface-hover);
+}
+
+table.omnix-table .text-left { text-align: left; }
+table.omnix-table .text-center { text-align: center; }
+table.omnix-table .text-right { text-align: right; }
+
+table.omnix-table .col-highlight {
+    font-weight: 600;
+    color: var(--accent-color);
+}
+
+table.omnix-table tfoot tr td {
+    font-weight: 700;
+    border-top: 2px solid var(--border-color);
+    background-color: var(--zebra-color);
+    padding-top: 12px;
+}
+
+/* Content Elements */
+h2.heading { font-size: 18px; margin: 24px 0 12px; color: var(--text-primary); }
+h3.heading { font-size: 15px; margin: 18px 0 8px; color: var(--text-primary); }
+p.prose { margin-bottom: 14px; color: var(--text-primary); line-height: 1.6; }
+hr.divider { border: 0; border-top: 1px solid var(--border-color); margin: 24px 0; }
+.spacer { display: block; width: 100%; }
+
+footer {
+    margin-top: 32px;
+    border-top: 1px solid var(--border-color);
+    padding-top: 16px;
+}
+
+/* Print Optimization */
+@media print {
+    body {
+        padding: 0 !important;
+        background-color: #ffffff !important;
+        color: #000000 !important;
+    }
+    .container {
+        max-width: 100% !important;
+        border: none !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+    }
+    .kpi-card {
+        border: 1px solid #ccc !important;
+        background-color: #f9f9f9 !important;
+    }
+    table.omnix-table tr {
+        page-break-inside: avoid;
+    }
+    table.omnix-table th {
+        background-color: #eee !important;
+        color: #000 !important;
+    }
+}

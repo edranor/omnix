@@ -1,0 +1,15 @@
+{
+  "id": "executive_navy",
+  "name": "Executive Navy",
+  "accentColor": "#0969da",
+  "surfaceColor": "#ffffff",
+  "zebraColor": "#f6f8fa",
+  "borderColor": "#d0d7de",
+  "textColorPrimary": "#1f2328",
+  "textColorSecondary": "#656d76",
+  "fontFamily": "Helvetica",
+  "titleFontFamily": "Times",
+  "tableDensity": "normal",
+  "cardRadiusMm": 2.5,
+  "isDark": false
+}

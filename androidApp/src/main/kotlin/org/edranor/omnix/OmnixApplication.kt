@@ -22,8 +22,6 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
-import org.edranor.omnix.core.utils.FallbackTemplateEngine
-import org.edranor.omnix.core.utils.TemplateEngine
 import org.edranor.omnix.database.DatabaseMigrationManager
 import org.edranor.omnix.database.OmnixDatabase
 import org.koin.core.module.Module
@@ -51,9 +49,6 @@ class OmnixApplication : Application() {
                 SharedPreferencesSettings(
                     applicationContext.getSharedPreferences("omnix_settings", MODE_PRIVATE),
                 )
-            }
-            single<TemplateEngine> {
-                FallbackTemplateEngine()
             }
         }
     }

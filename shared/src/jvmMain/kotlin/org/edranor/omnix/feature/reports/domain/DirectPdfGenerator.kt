@@ -833,7 +833,18 @@ actual class DirectPdfGenerator actual constructor(
             if (ok) {
                 sb.append(ch)
             } else {
-                sb.append('?')
+                when (ch) {
+                    '✓', '✔' -> sb.append("[x]")
+                    '★', '☆' -> sb.append("*")
+                    '○', '◯' -> sb.append("[ ]")
+                    '•' -> sb.append("-")
+                    '—' -> sb.append("--")
+                    '–' -> sb.append("-")
+                    '…' -> sb.append("...")
+                    '“', '”' -> sb.append('"')
+                    '‘', '’' -> sb.append('\'')
+                    else -> sb.append('?')
+                }
             }
         }
         return sb.toString()

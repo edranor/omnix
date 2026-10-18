@@ -55,22 +55,22 @@ object BuiltInReports {
      */
     fun getTemplateFilename(reportId: String): String? =
         when (reportId) {
-            "sys_rep_web_showcase" -> "web_showcase.html"
-            "sys_rep_astro_bundle" -> "astro_web_bundle.md"
-            "sys_rep_valuation_insurance" -> "valuation_insurance.html"
-            "sys_rep_location_audit" -> "location_audit.html"
-            "sys_rep_wantlist" -> "wantlist.html"
-            "sys_rep_financial_performance" -> "financial_performance.html"
-            "sys_rep_inventory_csv" -> "full_inventory.csv"
-            "sys_rep_digital_exhibit" -> "digital_exhibit.html"
-            "sys_rep_certified_registry" -> "certified_registry.html"
-            "sys_rep_duplicates_traders" -> "duplicates_traders.html"
-            "sys_rep_collection_dashboard" -> "collection_dashboard.html"
-            "sys_rep_location_index_sheet" -> "location_index_sheet.html"
-            "sys_rep_completion_checklist" -> "completion_checklist.html"
-            "sys_rep_inventory_json" -> "full_inventory.json"
-            "sys_rep_tax_disposition" -> "tax_disposition.html"
-            "sys_rep_stock_book_labels" -> "stock_book_labels.html"
+            "sys_rep_web_showcase" -> "templates/web_showcase.omnix"
+            "sys_rep_astro_bundle" -> "templates/astro_web_bundle.omnix"
+            "sys_rep_valuation_insurance" -> "templates/valuation_insurance.omnix"
+            "sys_rep_location_audit" -> "templates/location_audit.omnix"
+            "sys_rep_wantlist" -> "templates/wantlist.omnix"
+            "sys_rep_financial_performance" -> "templates/financial_performance.omnix"
+            "sys_rep_inventory_csv" -> "templates/full_inventory.omnix"
+            "sys_rep_digital_exhibit" -> "templates/digital_exhibit.omnix"
+            "sys_rep_certified_registry" -> "templates/certified_registry.omnix"
+            "sys_rep_duplicates_traders" -> "templates/duplicates_traders.omnix"
+            "sys_rep_collection_dashboard" -> "templates/collection_dashboard.omnix"
+            "sys_rep_location_index_sheet" -> "templates/location_index_sheet.omnix"
+            "sys_rep_completion_checklist" -> "templates/completion_checklist.omnix"
+            "sys_rep_inventory_json" -> "templates/full_inventory_json.omnix"
+            "sys_rep_tax_disposition" -> "templates/tax_disposition.omnix"
+            "sys_rep_stock_book_labels" -> "templates/stock_book_labels.omnix"
             else -> null
         }
 
@@ -100,10 +100,11 @@ object BuiltInReports {
                 reportType = ReportType.CATALOG,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats = listOf(ReportOutputFormat.HTML),
                 isSystem = true,
                 isFavorite = true,
                 sortOrder = 1L,
-                templateContent = templateCache["web_showcase.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/web_showcase.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -119,10 +120,11 @@ object BuiltInReports {
                 reportType = ReportType.CATALOG,
                 executionMode = ReportExecutionMode.DIRECTORY_BUNDLE,
                 outputFormat = ReportOutputFormat.MARKDOWN,
+                supportedFormats = listOf(ReportOutputFormat.MARKDOWN),
                 isSystem = true,
                 isFavorite = true,
                 sortOrder = 2L,
-                templateContent = templateCache["astro_web_bundle.md"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/astro_web_bundle.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -138,9 +140,10 @@ object BuiltInReports {
                 reportType = ReportType.VALUATION,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats = listOf(ReportOutputFormat.HTML, ReportOutputFormat.PDF, ReportOutputFormat.CSV, ReportOutputFormat.JSON),
                 isSystem = true,
                 sortOrder = 3L,
-                templateContent = templateCache["valuation_insurance.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/valuation_insurance.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -157,9 +160,16 @@ object BuiltInReports {
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 sortQuery = "location ASC, catalog_code ASC",
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats =
+                    listOf(
+                        ReportOutputFormat.HTML,
+                        ReportOutputFormat.PDF,
+                        ReportOutputFormat.CSV,
+                        ReportOutputFormat.MARKDOWN,
+                    ),
                 isSystem = true,
                 sortOrder = 4L,
-                templateContent = templateCache["location_audit.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/location_audit.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -175,11 +185,18 @@ object BuiltInReports {
                 reportType = ReportType.WANTLIST,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats =
+                    listOf(
+                        ReportOutputFormat.HTML,
+                        ReportOutputFormat.PDF,
+                        ReportOutputFormat.CSV,
+                        ReportOutputFormat.MARKDOWN,
+                    ),
                 queryOverride = "status = WANTED",
                 sortQuery = "country ASC, catalog_code ASC",
                 isSystem = true,
                 sortOrder = 5L,
-                templateContent = templateCache["wantlist.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/wantlist.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -195,9 +212,10 @@ object BuiltInReports {
                 reportType = ReportType.FINANCIAL,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats = listOf(ReportOutputFormat.HTML, ReportOutputFormat.PDF, ReportOutputFormat.CSV, ReportOutputFormat.JSON),
                 isSystem = true,
                 sortOrder = 6L,
-                templateContent = templateCache["financial_performance.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/financial_performance.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -213,9 +231,10 @@ object BuiltInReports {
                 reportType = ReportType.INVENTORY,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.CSV,
+                supportedFormats = listOf(ReportOutputFormat.CSV, ReportOutputFormat.JSON, ReportOutputFormat.TEXT),
                 isSystem = true,
                 sortOrder = 7L,
-                templateContent = templateCache["full_inventory.csv"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/full_inventory.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -232,9 +251,10 @@ object BuiltInReports {
                 targetType = org.edranor.omnix.feature.reports.domain.ReportTargetType.PAGE_SET,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats = listOf(ReportOutputFormat.HTML, ReportOutputFormat.PDF),
                 isSystem = true,
                 sortOrder = 8L,
-                templateContent = templateCache["digital_exhibit.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/digital_exhibit.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -250,9 +270,16 @@ object BuiltInReports {
                 reportType = ReportType.VALUATION,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats =
+                    listOf(
+                        ReportOutputFormat.HTML,
+                        ReportOutputFormat.PDF,
+                        ReportOutputFormat.CSV,
+                        ReportOutputFormat.MARKDOWN,
+                    ),
                 isSystem = true,
                 sortOrder = 9L,
-                templateContent = templateCache["certified_registry.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/certified_registry.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -268,9 +295,10 @@ object BuiltInReports {
                 reportType = ReportType.INVENTORY,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats = listOf(ReportOutputFormat.HTML, ReportOutputFormat.PDF, ReportOutputFormat.CSV, ReportOutputFormat.TEXT),
                 isSystem = true,
                 sortOrder = 10L,
-                templateContent = templateCache["duplicates_traders.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/duplicates_traders.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -286,10 +314,11 @@ object BuiltInReports {
                 reportType = ReportType.VALUATION,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats = listOf(ReportOutputFormat.HTML, ReportOutputFormat.PDF, ReportOutputFormat.JSON),
                 isSystem = true,
                 isFavorite = true,
                 sortOrder = 11L,
-                templateContent = templateCache["collection_dashboard.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/collection_dashboard.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -306,9 +335,10 @@ object BuiltInReports {
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 sortQuery = "location ASC, catalog_code ASC",
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats = listOf(ReportOutputFormat.HTML, ReportOutputFormat.PDF, ReportOutputFormat.CSV, ReportOutputFormat.TEXT),
                 isSystem = true,
                 sortOrder = 12L,
-                templateContent = templateCache["location_index_sheet.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/location_index_sheet.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -326,9 +356,16 @@ object BuiltInReports {
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 sortQuery = "country ASC, issue_year ASC, catalog_code ASC",
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats =
+                    listOf(
+                        ReportOutputFormat.HTML,
+                        ReportOutputFormat.PDF,
+                        ReportOutputFormat.CSV,
+                        ReportOutputFormat.MARKDOWN,
+                    ),
                 isSystem = true,
                 sortOrder = 13L,
-                templateContent = templateCache["completion_checklist.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/completion_checklist.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -344,9 +381,10 @@ object BuiltInReports {
                 reportType = ReportType.INVENTORY,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.JSON,
+                supportedFormats = listOf(ReportOutputFormat.JSON, ReportOutputFormat.CSV, ReportOutputFormat.TEXT),
                 isSystem = true,
                 sortOrder = 14L,
-                templateContent = templateCache["full_inventory.json"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/full_inventory_json.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -364,9 +402,10 @@ object BuiltInReports {
                 queryOverride = "status = SOLD",
                 sortQuery = "i.sold_date DESC, catalog_code ASC",
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats = listOf(ReportOutputFormat.HTML, ReportOutputFormat.PDF, ReportOutputFormat.CSV, ReportOutputFormat.JSON),
                 isSystem = true,
                 sortOrder = 15L,
-                templateContent = templateCache["tax_disposition.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/tax_disposition.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -383,6 +422,7 @@ object BuiltInReports {
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 sortQuery = "location ASC, catalog_code ASC",
                 outputFormat = ReportOutputFormat.HTML,
+                supportedFormats = listOf(ReportOutputFormat.HTML, ReportOutputFormat.PDF),
                 parametersSchema =
                     """
                     {
@@ -436,7 +476,7 @@ object BuiltInReports {
                 isSystem = true,
                 isFavorite = true,
                 sortOrder = 16L,
-                templateContent = templateCache["stock_book_labels.html"] ?: PLACEHOLDER_TEMPLATE,
+                templateContent = templateCache["templates/stock_book_labels.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**

@@ -268,7 +268,7 @@ Run this comprehensive audit prior to tagging releases (`v1.0.0`) or publishing 
 - [ ] **Deaccession & Sale Recording**: Record sale price, sale date, and buyer; verify item marks as sold without removing catalog reference.
 
 ### 7. Reports & External Tooling
-- [ ] **Pebble Template Customization**: Edit an existing report template or create a custom one; preview variable substitutions.
+- [ ] **ODSL Template Customization**: Edit an existing report template or create a custom one; preview variable substitutions.
 - [ ] **Direct PDF & Album Page Generation**: Open a Page Set; click **Generate PDF** and verify the in-process vector PDF renders and opens in the system viewer. Verify **Open in AlbumEasy** exports the `.txt` script.
 - [ ] **External Image Viewer**: If an external image tool (e.g. ImageMagick or system viewer) is configured in Preferences, verify opening external viewer succeeds.
 - [ ] **Built-in Plugins & Auto-Extraction**:

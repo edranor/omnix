@@ -117,7 +117,10 @@ class ReportsRepositoryImpl(
                     sort_query = report.sortQuery,
                     output_format = report.outputFormat.name,
                     template_content = report.templateContent,
-                    parameters_schema = report.parametersSchema.ifBlank { "{}" },
+                    parameters_schema =
+                        (if (report.parametersSchema.isBlank() || report.parametersSchema == "{}") report.effectiveParametersSchema else report.parametersSchema).ifBlank {
+                            "{}"
+                        },
                     is_system = if (report.isSystem) 1L else 0L,
                     is_favorite = if (report.isFavorite) 1L else 0L,
                     sort_order = report.sortOrder,
@@ -223,7 +226,7 @@ class ReportsRepositoryImpl(
                         sort_query = report.sortQuery,
                         output_format = report.outputFormat.name,
                         template_content = report.templateContent,
-                        parameters_schema = report.parametersSchema.ifBlank { "{}" },
+                        parameters_schema = report.effectiveParametersSchema.ifBlank { "{}" },
                         is_system = 1L,
                         is_favorite = if (report.isFavorite) 1L else 0L,
                         trigger_completion_hooks = if (report.triggerCompletionHooks) 1L else 0L,
@@ -246,7 +249,7 @@ class ReportsRepositoryImpl(
                             existing.sort_query != report.sortQuery ||
                             existing.output_format != report.outputFormat.name ||
                             existing.template_content != report.templateContent ||
-                            existing.parameters_schema != report.parametersSchema.ifBlank { "{}" } ||
+                            existing.parameters_schema != report.effectiveParametersSchema.ifBlank { "{}" } ||
                             existing.sort_order != report.sortOrder
 
                     if (changed) {
@@ -266,7 +269,7 @@ class ReportsRepositoryImpl(
                             sort_query = report.sortQuery,
                             output_format = report.outputFormat.name,
                             template_content = report.templateContent,
-                            parameters_schema = report.parametersSchema.ifBlank { "{}" },
+                            parameters_schema = report.effectiveParametersSchema.ifBlank { "{}" },
                             is_system = 1L,
                             is_favorite = existing.is_favorite,
                             trigger_completion_hooks = existing.trigger_completion_hooks,
@@ -334,6 +337,7 @@ fun Report_definition_view.toDomainModel(triggerEvents: List<String> = emptyList
         queryOverride = query_override,
         sortQuery = sort_query,
         outputFormat = format,
+        supportedFormats = org.edranor.omnix.feature.reports.domain.extractSupportedFormats(parameters_schema),
         templateContent = template_content,
         parametersSchema = parameters_schema ?: "{}",
         isSystem = is_system == 1L,

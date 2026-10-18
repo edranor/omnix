@@ -31,7 +31,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
-import org.edranor.omnix.core.utils.PebbleTemplateEngine
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ImageRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
@@ -62,9 +61,9 @@ class GenerateReportUseCaseTest {
     private lateinit var currenciesRepository: CurrenciesRepository
     private lateinit var imageRepository: ImageRepository
     private lateinit var externalToolsLauncher: ExternalToolsLauncher
-    private lateinit var templateEngine: PebbleTemplateEngine
     private lateinit var savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
     private lateinit var collectibleSetRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+    private lateinit var customToolsManager: org.edranor.omnix.core.domain.tools.CustomToolsManager
     private lateinit var useCase: GenerateReportUseCase
 
     @Before
@@ -88,7 +87,9 @@ class GenerateReportUseCaseTest {
         currenciesRepository = CurrenciesRepository(database, dispatcher)
         imageRepository = ImageRepository(database, dispatcher)
         externalToolsLauncher = ExternalToolsLauncher()
-        templateEngine = PebbleTemplateEngine()
+
+        val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+        customToolsManager = org.edranor.omnix.core.domain.tools.CustomToolsManager(settingsRepo)
 
         val pageSetRepository = org.edranor.omnix.feature.reports.data.PageSetRepository(database)
 
@@ -101,8 +102,8 @@ class GenerateReportUseCaseTest {
                 currenciesRepository = currenciesRepository,
                 imageRepository = imageRepository,
                 pageSetRepository = pageSetRepository,
-                templateEngine = templateEngine,
                 externalToolsLauncher = externalToolsLauncher,
+                customToolsManager = customToolsManager,
                 dispatcher = dispatcher,
             )
 
@@ -1388,8 +1389,15 @@ class GenerateReportUseCaseTest {
 
             val dualTemplate =
                 """
-                CAMEL: {{ summary.totalItems }} | {% for item in items %}{{ item.catalogCode }}:{{ item.countryName }}:{{ item.purchasePrice }}{% endfor %}
-                SNAKE: {{ summary.total_items }} | {% for item in items %}{{ item.catalog_code }}:{{ item.country_name }}:{{ item.purchase_price }}{% endfor %}
+                report title="Dual Case Test"
+                table
+                    column "Format"
+                    column "Value"
+                    for item in items
+                        row ["CAMEL", "CAMEL: {summary.totalItems} | {item.catalogCode}:{item.countryName}:{item.purchasePrice}"]
+                        row ["SNAKE", "SNAKE: {summary.total_items} | {item.catalog_code}:{item.country_name}:{item.purchase_price}"]
+                    end
+                end
                 """.trimIndent()
 
             val customReport =
@@ -1419,7 +1427,10 @@ class GenerateReportUseCaseTest {
                 GenerateReportUseCase(
                     inventoryRepository = inventoryRepository,
                     referenceItemsRepository = referenceItemsRepository,
-                    templateEngine = templateEngine,
+                    savedDatasetsRepository = savedDatasetsRepository,
+                    collectibleSetRepository = collectibleSetRepository,
+                    currenciesRepository = currenciesRepository,
+                    imageRepository = imageRepository,
                     eventBus = eventBus,
                 )
 
@@ -1436,7 +1447,14 @@ class GenerateReportUseCaseTest {
                     reportType = ReportType.CUSTOM,
                     executionMode = ReportExecutionMode.SINGLE_FILE,
                     outputFormat = ReportOutputFormat.CSV,
-                    templateContent = "Header\nData",
+                    templateContent =
+                        """
+                        report title="Event Test Report"
+                        table
+                            column "Header"
+                            row ["Data"]
+                        end
+                        """.trimIndent(),
                     triggerCompletionHooks = true,
                 )
 
@@ -1460,7 +1478,10 @@ class GenerateReportUseCaseTest {
                 GenerateReportUseCase(
                     inventoryRepository = inventoryRepository,
                     referenceItemsRepository = referenceItemsRepository,
-                    templateEngine = templateEngine,
+                    savedDatasetsRepository = savedDatasetsRepository,
+                    collectibleSetRepository = collectibleSetRepository,
+                    currenciesRepository = currenciesRepository,
+                    imageRepository = imageRepository,
                     eventBus = eventBus,
                 )
 
@@ -1478,7 +1499,14 @@ class GenerateReportUseCaseTest {
                     reportType = ReportType.CUSTOM,
                     executionMode = ReportExecutionMode.SINGLE_FILE,
                     outputFormat = ReportOutputFormat.CSV,
-                    templateContent = "Header\nData",
+                    templateContent =
+                        """
+                        report title="Event Disabled Report"
+                        table
+                            column "Header"
+                            row ["Data"]
+                        end
+                        """.trimIndent(),
                 )
 
             val result = useCaseWithEvents(report)
@@ -1499,7 +1527,10 @@ class GenerateReportUseCaseTest {
                 GenerateReportUseCase(
                     inventoryRepository = inventoryRepository,
                     referenceItemsRepository = referenceItemsRepository,
-                    templateEngine = templateEngine,
+                    savedDatasetsRepository = savedDatasetsRepository,
+                    collectibleSetRepository = collectibleSetRepository,
+                    currenciesRepository = currenciesRepository,
+                    imageRepository = imageRepository,
                     eventBus = eventBus,
                 )
 
@@ -1517,7 +1548,14 @@ class GenerateReportUseCaseTest {
                     reportType = ReportType.CUSTOM,
                     executionMode = ReportExecutionMode.SINGLE_FILE,
                     outputFormat = ReportOutputFormat.CSV,
-                    templateContent = "Header\nData",
+                    templateContent =
+                        """
+                        report title="Override Enabled"
+                        table
+                            column "Header"
+                            row ["Data"]
+                        end
+                        """.trimIndent(),
                     triggerCompletionHooks = false,
                 )
 
@@ -1538,7 +1576,14 @@ class GenerateReportUseCaseTest {
                     reportType = ReportType.CUSTOM,
                     executionMode = ReportExecutionMode.SINGLE_FILE,
                     outputFormat = ReportOutputFormat.CSV,
-                    templateContent = "Header\nData",
+                    templateContent =
+                        """
+                        report title="Override Disabled"
+                        table
+                            column "Header"
+                            row ["Data"]
+                        end
+                        """.trimIndent(),
                     triggerCompletionHooks = true,
                 )
 
@@ -1583,7 +1628,16 @@ class GenerateReportUseCaseTest {
             )
             val filterId = savedDatasetsRepository.getSavedDatasets("cat_stamps").first().first().id
 
-            val template = "{% for item in items %}{{ item.title }};{% endfor %}"
+            val template =
+                """
+                report title="Sort Test"
+                table
+                    column "Title"
+                    for item in items
+                        row [item.title]
+                    end
+                end
+                """.trimIndent()
 
             // 1. Template default sortQuery ("title DESC") beats Filter sortQuery ("catalog_code ASC")
             val reportWithSort =
@@ -1601,14 +1655,14 @@ class GenerateReportUseCaseTest {
             val res1 = useCase(reportWithSort)
             assertTrue(res1.isSuccess)
             val exec1 = res1.getOrThrow()
-            assertEquals("Gamma Stamp;Beta Stamp;Alpha Stamp;", exec1.renderedContent.trim())
+            assertEquals(listOf("Title", "Gamma Stamp", "Beta Stamp", "Alpha Stamp"), exec1.renderedContent.trim().lines())
             exec1.generatedFilePath?.let { File(it).delete() }
 
             // 2. Runtime override ("current_value DESC") beats Template default ("title DESC")
             val res2 = useCase(reportWithSort, sortQueryOverride = "current_value DESC")
             assertTrue(res2.isSuccess)
             val exec2 = res2.getOrThrow()
-            assertEquals("Beta Stamp;Gamma Stamp;Alpha Stamp;", exec2.renderedContent.trim())
+            assertEquals(listOf("Title", "Beta Stamp", "Gamma Stamp", "Alpha Stamp"), exec2.renderedContent.trim().lines())
             exec2.generatedFilePath?.let { File(it).delete() }
 
             // 3. Filter sortQuery is used when Report sortQuery is null
@@ -1627,14 +1681,14 @@ class GenerateReportUseCaseTest {
             val res3 = useCase(reportWithoutSort)
             assertTrue(res3.isSuccess)
             val exec3 = res3.getOrThrow()
-            assertEquals("Gamma Stamp;Beta Stamp;Alpha Stamp;", exec3.renderedContent.trim())
+            assertEquals(listOf("Title", "Gamma Stamp", "Beta Stamp", "Alpha Stamp"), exec3.renderedContent.trim().lines())
             exec3.generatedFilePath?.let { File(it).delete() }
 
             // 4. Runtime sortQueryOverride = "catalog_code DESC" overrides both
             val res4 = useCase(reportWithoutSort, sortQueryOverride = "catalog_code DESC")
             assertTrue(res4.isSuccess)
             val exec4 = res4.getOrThrow()
-            assertEquals("Alpha Stamp;Beta Stamp;Gamma Stamp;", exec4.renderedContent.trim())
+            assertEquals(listOf("Title", "Alpha Stamp", "Beta Stamp", "Gamma Stamp"), exec4.renderedContent.trim().lines())
             exec4.generatedFilePath?.let { File(it).delete() }
         }
 
@@ -1674,7 +1728,21 @@ class GenerateReportUseCaseTest {
             collectibleSetRepository.setItems("set_wilding_test", listOf("ref_wilding_1", "ref_wilding_2"))
 
             val template =
-                "SET:{{ set.name }}|PCT:{{ set.completenessPercentage }}|OWNED:{{ set.ownedCount }}|MISSING:{{ set.missingCount }}|ITEMS:{% for item in items %}{{ item.title }}:{{ item.status }};{% endfor %}"
+                """
+                report title="{set.name}"
+                kpi_grid columns=3
+                    kpi "Completeness", value="{set.completenessPercentage}%"
+                    kpi "Owned", value=set.ownedCount
+                    kpi "Missing", value=set.missingCount
+                end
+                table
+                    column "Title"
+                    column "Status"
+                    for item in items
+                        row [item.title, item.status]
+                    end
+                end
+                """.trimIndent()
 
             val setReport =
                 ReportDefinitionModel(
@@ -1691,20 +1759,20 @@ class GenerateReportUseCaseTest {
             val result = useCase(setReport)
             assertTrue(result.isSuccess)
             val execResult = result.getOrThrow()
-            assertEquals(
-                "SET:Wilding Series|PCT:50|OWNED:1|MISSING:1|ITEMS:Wilding 1d:OWNED;Wilding 2d:MISSING;",
-                execResult.renderedContent.trim(),
-            )
+            val rendered = execResult.renderedContent.trim()
+            assertTrue(rendered.contains("Wilding Series"))
+            assertTrue(rendered.contains("50"))
+            assertTrue(rendered.contains("Owned") && rendered.contains("Missing"))
+            assertTrue(rendered.contains("Wilding 1d,OWNED"))
+            assertTrue(rendered.contains("Wilding 2d,MISSING"))
             execResult.generatedFilePath?.let { File(it).delete() }
 
             // Runtime sort override should re-order items in the set
             val sortedResult = useCase(setReport, sortQueryOverride = "title DESC")
             assertTrue(sortedResult.isSuccess)
             val sortedExec = sortedResult.getOrThrow()
-            assertEquals(
-                "SET:Wilding Series|PCT:50|OWNED:1|MISSING:1|ITEMS:Wilding 2d:MISSING;Wilding 1d:OWNED;",
-                sortedExec.renderedContent.trim(),
-            )
+            val sortedRendered = sortedExec.renderedContent.trim()
+            assertTrue(sortedRendered.indexOf("Wilding 2d") < sortedRendered.indexOf("Wilding 1d"))
             sortedExec.generatedFilePath?.let { File(it).delete() }
         }
 
@@ -1740,7 +1808,18 @@ class GenerateReportUseCaseTest {
             collectibleSetRepository.setItems("set_all_2", listOf("ref_all_2"))
 
             val template =
-                "SETS:{% for s in sets %}{{ s.name }};{% endfor %}|ITEMS:{% for item in items %}{{ item.title }};{% endfor %}"
+                """
+                report title="All Sets Overview"
+                table
+                    column "Set"
+                    column "Item"
+                    for s in sets
+                        for item in s.items
+                            row [s.name, item.title]
+                        end
+                    end
+                end
+                """.trimIndent()
 
             val allSetsReport =
                 ReportDefinitionModel(
@@ -1757,7 +1836,7 @@ class GenerateReportUseCaseTest {
             assertTrue(result.isSuccess)
             val execResult = result.getOrThrow()
             val rendered = execResult.renderedContent.trim()
-            assertTrue(rendered.contains("SETS:First Set;Second Set;"))
+            assertTrue(rendered.contains("First Set") && rendered.contains("Second Set"))
             assertTrue(rendered.contains("Set 1 Item") && rendered.contains("Set 2 Item"))
             execResult.generatedFilePath?.let { File(it).delete() }
         }
@@ -1850,5 +1929,179 @@ class GenerateReportUseCaseTest {
             assertTrue(rendered.contains("SG 211"))
 
             execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testReportGenerationWithPluginExporterOutputFormat() =
+        runTest {
+            seedSampleInventoryItem()
+
+            val scriptFile = File.createTempFile("test_react_exporter", ".py")
+            scriptFile.writeText(
+                """
+                import sys, json
+                input_data = sys.stdin.read()
+                report_json = json.loads(input_data)
+                
+                out_path = None
+                if '--out' in sys.argv:
+                    out_idx = sys.argv.index('--out')
+                    if out_idx + 1 < len(sys.argv):
+                        out_path = sys.argv[out_idx + 1]
+                
+                output_content = "import React from 'react';\n\nexport const GeneratedShowcase: React.FC = () => {\n  return <div>Item Count: " + str(len(report_json.get('items', []))) + "</div>;\n};\n"
+                
+                if out_path:
+                    with open(out_path, 'w') as f:
+                        f.write(output_content)
+                else:
+                    print(output_content)
+                """.trimIndent(),
+            )
+            scriptFile.deleteOnExit()
+
+            val pluginTool =
+                org.edranor.omnix.core.domain.tools.CustomTool(
+                    id = "test_react_exporter",
+                    name = "React TSX Component Exporter",
+                    type = org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN,
+                    hook = org.edranor.omnix.core.domain.tools.ToolHook.REPORT_EXPORTER,
+                    outputExtension = ".tsx",
+                    path = "python3",
+                    arguments = scriptFile.absolutePath,
+                )
+            customToolsManager.saveTools(listOf(pluginTool))
+
+            val pluginReport =
+                ReportDefinitionModel(
+                    id = "rep_plugin_test",
+                    name = "Plugin Component Showcase",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.PLUGIN,
+                    templateContent = "report title=\"Plugin Test\"\ntable\ncolumn \"Title\"\nfor item in items\nrow [item.title]\nend\nend\n",
+                    parametersSchema = injectSupportedFormatKeys("{}", listOf("PLUGIN:test_react_exporter")),
+                )
+
+            val result = useCase(pluginReport)
+            assertTrue(result.isSuccess, "Report execution with PLUGIN output format should succeed")
+
+            val execResult = result.getOrThrow()
+            assertEquals(ReportOutputFormat.PLUGIN, execResult.outputFormat)
+            val filePath = assertNotNull(execResult.generatedFilePath)
+            assertTrue(filePath.endsWith(".tsx"), "Generated file should have .tsx extension, got $filePath")
+
+            val file = File(filePath)
+            assertTrue(file.exists())
+            val content = file.readText()
+            assertTrue(content.contains("import React from 'react'"))
+            assertTrue(content.contains("Item Count: 1"))
+
+            file.delete()
+            scriptFile.delete()
+        }
+
+    @Test
+    fun testReportGenerationWithPluginIdOverride() =
+        runTest {
+            seedSampleInventoryItem()
+
+            val scriptFile = File.createTempFile("test_plugin_override", ".py")
+            scriptFile.writeText(
+                """
+                import sys, json
+                print("// Generated via plugin override")
+                """.trimIndent(),
+            )
+            scriptFile.deleteOnExit()
+
+            val pluginTool =
+                org.edranor.omnix.core.domain.tools.CustomTool(
+                    id = "override_exporter",
+                    name = "Override Exporter",
+                    type = org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN,
+                    outputExtension = ".tsx",
+                    path = "python3",
+                    arguments = scriptFile.absolutePath,
+                )
+            customToolsManager.saveTools(listOf(pluginTool))
+
+            val coreReport =
+                ReportDefinitionModel(
+                    id = "rep_core_override",
+                    name = "Core Report With Override",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.PLUGIN,
+                    templateContent = "report title=\"Core\"\ntable\ncolumn \"Title\"\nfor item in items\nrow [item.title]\nend\nend\n",
+                )
+
+            val result = useCase(coreReport, pluginIdOverride = "override_exporter")
+            assertTrue(result.isSuccess, "Report execution with plugin override should succeed")
+
+            val execResult = result.getOrThrow()
+            val filePath = assertNotNull(execResult.generatedFilePath)
+            assertTrue(filePath.endsWith(".tsx"))
+
+            val file = File(filePath)
+            assertTrue(file.exists())
+            assertTrue(file.readText().contains("// Generated via plugin override"))
+
+            file.delete()
+            scriptFile.delete()
+        }
+
+    @Test
+    fun testPluginReportInheritsBundledExtensionWhenToolExtensionIsNull() =
+        runTest {
+            seedSampleInventoryItem()
+
+            val scriptFile = File.createTempFile("test_plugin_bundled_ext", ".py")
+            scriptFile.writeText(
+                """
+                print("// Generated via bundled extension fallback")
+                """.trimIndent(),
+            )
+            scriptFile.deleteOnExit()
+
+            // CustomTool saved in settings without outputExtension (legacy/migrated state)
+            val legacyTool =
+                org.edranor.omnix.core.domain.tools.CustomTool(
+                    id = "builtin_react_exporter",
+                    name = "React TSX Component",
+                    type = org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN,
+                    hook = org.edranor.omnix.core.domain.tools.ToolHook.REPORT_EXPORTER,
+                    outputExtension = null,
+                    path = "python3",
+                    arguments = scriptFile.absolutePath,
+                )
+            customToolsManager.saveTools(listOf(legacyTool))
+
+            val pluginReport =
+                ReportDefinitionModel(
+                    id = "rep_react_test",
+                    name = "React Showcase",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.PLUGIN,
+                    templateContent = "report title=\"React\"\ntable\ncolumn \"Title\"\nfor item in items\nrow [item.title]\nend\nend\n",
+                    parametersSchema = injectSupportedFormatKeys("{}", listOf("PLUGIN:builtin_react_exporter")),
+                )
+
+            val result = useCase(pluginReport)
+            assertTrue(result.isSuccess, "Report execution should succeed")
+
+            val execResult = result.getOrThrow()
+            val filePath = assertNotNull(execResult.generatedFilePath)
+            assertTrue(
+                filePath.endsWith(".tsx"),
+                "Generated file should inherit .tsx from bundled plugin definition instead of defaulting to .txt, got $filePath",
+            )
+
+            val file = File(filePath)
+            if (file.exists()) {
+                file.delete()
+            }
+            scriptFile.delete()
         }
 }

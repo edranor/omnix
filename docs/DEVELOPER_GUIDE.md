@@ -102,7 +102,7 @@ Omnix is a modern, cross-platform application built using the latest Kotlin ecos
 * **SQLDelight:** Used for type-safe database access and schema generation from raw SQL (`.sq`) files.
 * **Koin:** A lightweight dependency injection framework used to wire Repositories and ViewModels.
 * **Coroutines & Flow:** Asynchronous operations and reactive state management (`StateFlow`, `SharedFlow`).
-* **Pebble Templates:** The underlying template engine used for reporting and static site generation.
+* **Omnix DSL (ODSL):** The multiplatform report and album domain-specific language engine used for multi-target reporting, album generation, and web publishing.
 * **OpenPDF & Omnix Page DSL:** In-process vector PDF generation engine for album pages, coupled with the typed Omnix Album AST and bidirectional AlbumEasy emitter.
 
 ---
@@ -170,7 +170,7 @@ To prevent ViewModels from becoming monolithic "God ViewModels", complex busines
 - **`ItemDetailsNavigationUseCase`**: Computes next/previous item navigation boundaries, item indices, and transitions across active datasets.
 - **`LoadItemVariantsUseCase`**: Orchestrates variant lookups (major, minor, overprints) and manages variant group caching.
 - **`CategorySchemaUseCases`**: Encapsulates schema validation, field discovery, dynamic derived field evaluation, and schema definition persistence.
-- **`GenerateReportUseCase`**: Orchestrates Pebble report rendering, SQL data aggregation, privacy sanitization, single-file exports, and static site generator directory bundle generation.
+- **`GenerateReportUseCase`**: Orchestrates ODSL report rendering, SQL data aggregation, privacy sanitization, single-file exports, and static site generator directory bundle generation.
 - **`GeneratePagePdfUseCase`**: Manages the direct PDF compilation pipeline (`DirectPdfGenerator` via OpenPDF), AST layout computation, and optional AlbumEasy script generation.
 - **`PageElementOperationsUseCase`**: Handles printable page set element sequencing and slot positioning.
 - **`ExecuteToolUseCase` & `UpdateItemDetailsUseCase`**: Handles external tool execution and safe item detail mutations via `ToolUpdateHelper`.
@@ -846,22 +846,22 @@ Omnix features a unified, template-driven reporting and publishing architecture 
 - **`ReportDefinitionModel`**: Represents templates stored in SQLite (`report_definition` and `report_definition_view`):
   - `id`: Unique identifier (UUID or deterministic system IDs like `sys_valuation_insurance`).
   - `title`, `description`, `categoryId`: Metadata and category filtering scope.
-  - `templateContent`: Pebble template string.
+  - `templateContent`: Omnix DSL (ODSL) script string.
   - `queryCriteria`: Optional SQL filter criteria (e.g. `status = 'WANTED'`).
-  - `outputFormat`: `ReportOutputFormat.HTML`, `ReportOutputFormat.CSV`, `ReportOutputFormat.MARKDOWN`, `ReportOutputFormat.JSON`.
+  - `outputFormat`: `ReportOutputFormat.HTML`, `ReportOutputFormat.CSV`, `ReportOutputFormat.MARKDOWN`, `ReportOutputFormat.JSON`, `ReportOutputFormat.PDF`, `ReportOutputFormat.REACT`, `ReportOutputFormat.SVELTE`, `ReportOutputFormat.VUE`, `ReportOutputFormat.WEB_COMPONENT`.
   - `executionMode`: `ReportExecutionMode.SINGLE_FILE` vs `ReportExecutionMode.DIRECTORY_BUNDLE`.
   - `isSystem`: Boolean flag protecting built-in factory templates from accidental deletion.
 - **`ReportExecutionResult`**: Encapsulates output path, execution mode, item count, execution duration in milliseconds, and preview content.
 
 ### Pre-Seeded Built-In Templates (`BuiltInReports.kt`)
-Omnix comes pre-seeded with fifteen production-ready templates. Template files are stored as compile-time assets in `shared/src/commonMain/composeResources/files/reports/` and loaded dynamically at runtime via `Res.readBytes(...)`:
+Omnix comes pre-seeded with fifteen production-ready templates written in Omnix DSL (`.omnix`). Template scripts and supporting presentation shells/themes are stored as compile-time assets in `shared/src/commonMain/composeResources/files/reports/` (with user override support in `Documents/Omnix/Config/reports/`):
 1. `VALUATION_INSURANCE_HTML`: Comprehensive valuation schedule with category summaries and replacement cost totals.
 2. `LOCATION_AUDIT_HTML`: Print-ready physical inventory audit sheet with checkboxes and storage location bins.
 3. `WANTLIST_HTML`: Acquisition target sheet filtering items where `status = 'WANTED'`.
 4. `FINANCIAL_PERFORMANCE_HTML`: Capital gains and disposition accounting schedule with percentage return metrics.
-5. `FULL_INVENTORY_CSV`: Strict RFC 4180 CSV export with double-quote escaping (`replace({'"': '""'})`).
-6. `WEB_SHOWCASE_HTML`: Self-contained, responsive dark/light grid showcase with client-side search and an interactive lightbox reading `data-*` attributes (safeguarding titles containing apostrophes or quotes).
-7. `ASTRO_WEB_BUNDLE_MD`: Astro/Hugo static site generator directory bundle producing per-item Markdown files with YAML frontmatter (`layout: collectible`), bundled image binaries, and `site.json`.
+5. `FULL_INVENTORY_CSV`: Strict RFC 4180 CSV export with double-quote escaping.
+6. `WEB_SHOWCASE_HTML`: Self-contained, responsive dark/light grid showcase with client-side search and an interactive lightbox.
+7. `ASTRO_WEB_BUNDLE_MD`: Astro/Hugo static site generator directory bundle producing per-item Markdown files with YAML frontmatter, bundled image binaries, and `site.json`.
 8. `INTERACTIVE_DIGITAL_EXHIBIT_HTML`: Compiles digital Page Sets into responsive web exhibits with high-resolution image viewing.
 9. `CERTIFIED_REGISTRY_HTML`: Specialized census registry for third-party graded specimens (PCGS, NGC, PSE, PMG).
 10. `DUPLICATES_TRADERS_HTML`: Surplus copy inventory sheet with condition grades, asking prices, and bourse trade checkboxes.
@@ -870,35 +870,35 @@ Omnix comes pre-seeded with fifteen production-ready templates. Template files a
 13. `COMPLETION_CHECKLIST_HTML`: Chronological catalog checklist tracking set completion percentage and missing items.
 14. `TAX_DISPOSITION_HTML`: Capital gains compliance and disposition schedule calculating cost basis and net profits.
 15. `INVENTORY_JSON`: Machine-readable structured JSON export of inventory items, financials, and location hierarchies.
+16. `STOCK_BOOK_LABELS_HTML`: Formatted row and pocket labels for physical stockbooks and dealer trays.
 
 ### Starter Boilerplates (`StarterReportTemplates.kt`)
-To assist collectors authoring new reports, Omnix provides format-tailored starter templates stored in `composeResources/files/reports/`:
-- `boilerplate.html`: Minimal semantic HTML table skeleton iterating over `dataset.items`.
-- `boilerplate.csv`: Strict CSV header and quoted loop rows.
-- `boilerplate.json`: Clean structured JSON payload looping through item properties.
-- `boilerplate.md`: Markdown document and table structure.
-- `boilerplate.txt`: Fixed-width plain text summary.
-
-`StarterReportTemplates.loadStarterTemplate(format)` dynamically reads the corresponding file at runtime, giving users an immediate, syntax-correct baseline when clicking **"Insert Boilerplate"**.
+To assist collectors authoring new reports, Omnix provides format-tailored starter ODSL templates in `StarterReportTemplates`:
+- Generates clean, idiomatic ODSL scripts configuring document titles, KPI summaries, and structured tables or galleries.
+- Clicking **"Insert Boilerplate"** in the editor populates a syntax-correct baseline tailored to the selected output format.
 
 ### Domain Use Case (`GenerateReportUseCase.kt`)
-The generation pipeline coordinates data aggregation, query filtering, privacy sanitization, and file generation:
+The generation pipeline coordinates data aggregation, query filtering, privacy sanitization, and AST-driven multi-format emission:
 1. **Query Filtering & Resolution**: Evaluates `queryCriteria` against the active dataset or category using `QueryColumnRegistry` (mapping `inventory_status`, `location`, `status`, etc.).
 2. **Privacy Filtering & Sanitization**: When generating public web showcases, the use case automatically redacts sensitive collector metadata:
    - Private storage locations are cleared.
    - Acquisition costs (`purchase_price`, `cost_additional`, `total_cost`) are omitted.
    - Acquisition sources (`acquired_from`), seller notes, and serial numbers are stripped.
-3. **Execution Modes**:
-   - **`SINGLE_FILE`**: Evaluates the Pebble template against aggregated context (`items`, `summary`, `timestamp`, `categoryName`) and writes the rendered string directly to `Documents/Omnix/Data/Generated/<slug>.<ext>`.
-   - **`DIRECTORY_BUNDLE`**: Creates a dedicated subfolder (`<slug>_bundle/`), writes individual Markdown documents with YAML frontmatter for each item, exports and copies high-resolution specimen images into `images/`, and writes an aggregated `site.json` manifest.
-4. **Pebble Evaluation & Error Handling**: Robustly catches syntax and evaluation exceptions, returning clean `Result.failure(e)` instances to prevent application crashes.
+3. **AST Construction & Multi-Format Emission**:
+   - Parses the ODSL template via `OmnixReportAstBuilder` into a canonical `OmnixReportAst`.
+   - Dispatches to specialized emitters: `HtmlReportEmitter`, `CsvReportEmitter`, `MarkdownReportEmitter`, `JsonReportEmitter`, `PdfReportEmitter`, `ReactReportEmitter`, `SvelteReportEmitter`, `VueReportEmitter`, and `WebComponentReportEmitter`.
+   - Employs `ReportPresentationManager` to wrap rendered HTML fragments in customizable presentation shells and themes (`composeResources/files/reports/shells/` and `composeResources/files/themes/`).
+4. **Execution Modes**:
+   - **`SINGLE_FILE`**: Writes the rendered content directly to `Documents/Omnix/Data/Generated/<slug>.<ext>`.
+   - **`DIRECTORY_BUNDLE`**: Creates a dedicated subfolder (`<slug>_bundle/`), writes individual documents with YAML frontmatter, exports specimen images into `images/`, and writes an aggregated `site.json` manifest.
+5. **Robust Error Handling**: Catches syntax, execution, and emission exceptions, returning clean `Result.failure(e)` instances to prevent application crashes.
 
 ### Presentation & UI Layer
 - **`ReportsRepository` & `ReportsRepositoryImpl`**: Exposes reactive flows from SQLDelight queries, manages seeding of built-in templates, and handles custom template CRUD.
 - **`ReportsViewModel`**: Manages template filtering by category, search queries, report execution, preview states, and dialog visibility. Automatically sorts reports by category group (`ReportType.ordinal`) and alphabetically by name (`compareBy({ it.reportType.ordinal }, { it.name.lowercase() })`).
 - **`ReportsScreen.kt`**: Material 3 dashboard rendering grouped report sections (`ReportGroupHeader`) with item counts and divider lines, accompanied by Run, Configure & Run, Edit Template, Duplicate, and Delete actions.
 - **`RunReportDialog.kt`**: Execution modal with dataset override selector, generated file details, edit action (launches configured internal or external text editor), Open in Browser, Open Containing Folder, and Save As. Eliminates eager execution on dialog open.
-- **`ReportTemplateEditorDialog.kt`**: Dedicated Pebble / Jinja template editor supporting syntax editing, format-tailored boilerplate insertion, interactive template variable cheat sheet popup, and native file import/export.
+- **`ReportTemplateEditorDialog.kt`**: Dedicated ODSL template editor supporting syntax editing, format-tailored boilerplate insertion, interactive template variable cheat sheet popup, and native file import/export.
 - **`ReportEditorDialog.kt`**: Dialog for configuring report metadata, format, execution mode, and category association.
 - **`ReportTemplateFilePicker.kt`**: Multiplatform `expect`/`actual` helper providing native `FileDialog` on Desktop JVM and stubbed launchers for mobile.
 - **`ReportEditorScrollbar.kt`**: Multiplatform `expect`/`actual` helper providing desktop vertical scrollbars while seamlessly supporting mobile touch scrolling.

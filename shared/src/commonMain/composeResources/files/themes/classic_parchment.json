@@ -1,0 +1,14 @@
+{
+  "id": "classic_parchment",
+  "name": "Classic Parchment",
+  "accentColor": "#8b0000",
+  "surfaceColor": "#fdfbf7",
+  "zebraColor": "#f7f3eb",
+  "borderColor": "#e2d9cc",
+  "textColorPrimary": "#2c2416",
+  "textColorSecondary": "#706352",
+  "fontFamily": "Times",
+  "tableDensity": "normal",
+  "cardRadiusMm": 1.5,
+  "isDark": false
+}

@@ -1,0 +1,21 @@
+report title="{page_set.name}", subtitle="Interactive digital exhibit compiled from AlbumEasy PageSet", mode="gallery", theme="classic_parchment"
+orientation "portrait"
+page_size "A4"
+header "{page_set.name}", font="Times", size=9.0, align="center"
+footer "Omnix Digital Exhibit | Page {page_number} of {total_pages}", font="Times", size=8.0, align="center"
+
+gallery search=true, filter=true, columns=3
+    for page in pages
+        for element in page.elements
+            if element.type == "ITEM" and element.item != null
+                card id=element.id, title=element.item.title, subtitle="{element.item.countryName} ({element.item.issueYear})", image=element.item.imagePath, badge=element.item.faceValue
+            end
+            if element.type == "TEXT"
+                card id=element.id, title=element.text, subtitle=page.title
+            end
+            if element.type == "IMAGE"
+                card id=element.id, title=element.text, subtitle=page.title, image=element.imagePath
+            end
+        end
+    end
+end

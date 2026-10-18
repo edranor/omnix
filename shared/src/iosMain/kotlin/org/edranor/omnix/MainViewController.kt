@@ -78,7 +78,6 @@ private fun getOrCreateKoinApp(): org.koin.core.KoinApplication {
             single<com.russhwolf.settings.Settings> {
                 NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults)
             }
-            single<org.edranor.omnix.core.utils.TemplateEngine> { org.edranor.omnix.core.utils.FallbackTemplateEngine() }
         }
     val app =
         koinApplication {

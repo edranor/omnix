@@ -1,0 +1,43 @@
+report title="Graded & Certified Census Schedule", subtitle="Specialized appraisal census of third-party graded specimens", mode="document", theme="executive_navy"
+orientation "landscape"
+page_size "A4"
+margins 15.0, 15.0, 12.0, 12.0
+header "Graded & Certified Census Schedule", font="Helvetica", size=9.0, align="center"
+footer "Generated: {report.generatedAt} | Currency: {currency.code} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+kpi_grid columns=4, style="card"
+    kpi "Certified Specimens", value=summary.certifiedCount
+    kpi "Certified Valuation", value="{currency.symbol}{summary.totalCertifiedValuation}"
+    kpi "Total Cost Basis", value="{currency.symbol}{summary.totalCertifiedCost}"
+    kpi "Collection Size", value=summary.totalItems
+end
+
+spacer 4.0
+
+table density="compact", zebra=true
+    column "Agency", align="center", width=8%
+    column "Cert #", align="left", width=12%
+    column "Grade", align="center", width=8%
+    column "Catalog Code", align="left", width=12%
+    column "Description", align="left", width=22%
+    column "Country / Year", align="left", width=12%
+    column "Cost", align="right", width=8%
+    column "Valuation", align="right", width=8%, highlight=true
+    column "Provenance", align="left", width=10%
+
+    for item in summary.certifiedItems
+        set cert_val = item.certNumber
+        if parameters.redact_cert_numbers and empty(cert_val)
+            set cert_val = "[REDACTED]"
+        end
+        if empty(cert_val)
+            set cert_val = "—"
+        end
+        if not_empty(item.certUrl) and not_empty(item.certNumber)
+            set cert_display = "<a href=\"{item.certUrl}\" target=\"_blank\">{cert_val}</a>"
+        else
+            set cert_display = cert_val
+        end
+        row [if_empty(item.certService, "CERTIFIED"), cert_display, if_empty(item.certGrade, "—"), item.catalogCode, item.title, "{item.countryName} ({item.issueYear})", if_empty(item.purchasePrice, "—"), if_empty(item.currentValue, "—"), if_empty(item.acquiredFrom, "—")]
+    end
+end

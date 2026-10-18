@@ -1,0 +1,37 @@
+report title="Sales & Tax Disposition Schedule", subtitle="Itemized schedule of sold items, acquisition dates, cost basis, and realized capital gains", mode="document", theme="executive_navy"
+orientation "landscape"
+page_size "A4"
+margins 15.0, 15.0, 12.0, 12.0
+header "Sales & Tax Disposition Schedule", font="Helvetica", size=9.0, align="center"
+footer "Report Generated: {report.generatedAt} | Currency: {currency.code} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+if empty(items)
+    paragraph "No sold items recorded in inventory"
+else
+    kpi_grid columns=4, style="card"
+        kpi "Items Sold", value=summary.totalItems
+        kpi "Cost Basis", value="{currency.symbol}{summary.totalSoldCostBasis}"
+        kpi "Gross Proceeds", value="{currency.symbol}{summary.totalSoldPrice}"
+        kpi "Capital Gain / Loss", value="{currency.symbol}{summary.totalRealizedGain}"
+    end
+
+    spacer 4.0
+
+    table density="compact", zebra=true
+        column "Catalog Code", align="left", width=10%
+        column "Item Description", align="left", width=20%
+        column "Acquired", align="center", width=8%
+        column "Disposed", align="center", width=8%
+        column "Cost Basis", align="right", width=10%
+        column "Sale Proceeds", align="right", width=10%
+        column "Realized Gain", align="right", width=10%, highlight=true
+        column "Sold To", align="left", width=12%
+        column "Notes", align="left", width=12%
+
+        for item in items
+            row [item.catalogCode, item.title, if_empty(item.acquisitionDate, "—"), if_empty(item.soldDate, "—"), "{currency.symbol}{item.purchasePrice}", "{currency.symbol}{item.soldPrice}", "{currency.symbol}{item.realizedGainLoss}", if_empty(item.soldTo, "—"), if_empty(item.dispositionNotes, "—")]
+        end
+
+        total_row ["Schedule Totals", "", "", "", "{currency.symbol}{summary.totalSoldCostBasis}", "{currency.symbol}{summary.totalSoldPrice}", "{currency.symbol}{summary.totalRealizedGain}", "", ""]
+    end
+end

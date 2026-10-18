@@ -1,0 +1,57 @@
+report title="Executive Collection KPI Dashboard", subtitle="Topline valuation metrics, crown jewels leaderboard, and geographic distribution", mode="document", theme="executive_navy"
+orientation "portrait"
+page_size "A4"
+margins 15.0, 15.0, 12.0, 12.0
+header "Executive Collection KPI Dashboard", font="Helvetica", size=9.0, align="center"
+footer "Portfolio Analytics | Generated {report.generatedAt} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+kpi_grid columns=4, style="card"
+    kpi "Total Items", value=summary.totalItems
+    kpi "Total Quantity", value=summary.totalQuantity
+    kpi "Portfolio Valuation", value="{currency.symbol}{summary.totalCurrentValue}"
+    kpi "Total Cost Basis", value="{currency.symbol}{summary.totalPurchaseCost}"
+end
+
+spacer 4.0
+
+heading 2, "👑 Crown Jewels: Top 10 Most Valuable Items"
+
+table density="compact", zebra=true
+    column "Item Title", align="left", width=35%
+    column "Catalog Code", align="left", width=20%
+    column "Country", align="left", width=20%
+    column "Condition", align="left", width=10%
+    column "Valuation", align="right", width=15%, highlight=true
+
+    for item in summary.topValuableItems
+        row [item.title, item.catalogCode, item.countryName, item.conditionName, "{currency.symbol}{item.currentValue}"]
+    end
+end
+
+spacer 4.0
+
+heading 2, "🌍 Country Distribution"
+
+table density="compact", zebra=true
+    column "Country", align="left", width=50%
+    column "Item Count", align="right", width=25%
+    column "Share %", align="right", width=25%
+
+    for c in summary.countryBreakdown
+        row [c.country, c.count, "{c.percentage}%"]
+    end
+end
+
+spacer 4.0
+
+heading 2, "⭐ Condition Grade Distribution"
+
+table density="compact", zebra=true
+    column "Condition", align="left", width=50%
+    column "Items", align="right", width=25%
+    column "Percentage", align="right", width=25%
+
+    for cond in summary.conditionBreakdown
+        row [cond.condition, cond.count, "{cond.percentage}%"]
+    end
+end

@@ -17,7 +17,10 @@
 
 package org.edranor.omnix.feature.reports.domain
 
+import org.edranor.omnix.feature.reports.domain.dsl.OmnixReportAstBuilder
+import org.edranor.omnix.feature.reports.domain.dsl.TableNode
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class StarterReportTemplatesTest {
@@ -26,31 +29,28 @@ class StarterReportTemplatesTest {
         for (format in ReportOutputFormat.entries) {
             val template = StarterReportTemplates.getStarterTemplate(format)
             assertTrue(template.isNotBlank(), "Boilerplate for $format should not be blank")
-            if (format != ReportOutputFormat.CSV) {
-                assertTrue(template.contains("{{ report.name }}"), "$format should include report.name")
-            }
+            assertTrue(template.contains("{report.name}"), "$format should include {report.name}")
             assertTrue(template.contains("items"), "$format should reference items")
             assertTrue(template.contains("item.categoryName"), "$format should reference item.categoryName")
             assertTrue(template.contains("item.catalogCode"), "$format should reference item.catalogCode")
             assertTrue(template.contains("item.title"), "$format should reference item.title")
+
+            // Test that the ODSL parses into a valid AST
+            val ast = OmnixReportAstBuilder.build(template, emptyMap())
+            assertTrue(ast.title.contains("{report.name}") || ast.title.isNotBlank())
+            assertTrue(ast.nodes.any { it is TableNode })
         }
     }
 
     @Test
-    fun testFormatSpecificCharacteristics() {
-        val html = StarterReportTemplates.getStarterTemplate(ReportOutputFormat.HTML)
-        assertTrue(html.contains("<table") && html.contains("</table>"), "HTML boilerplate must contain table tags")
+    fun testFormatSpecificThemes() {
+        val htmlAst = OmnixReportAstBuilder.build(StarterReportTemplates.getStarterTemplate(ReportOutputFormat.HTML))
+        assertEquals("modern_dark", htmlAst.theme)
 
-        val md = StarterReportTemplates.getStarterTemplate(ReportOutputFormat.MARKDOWN)
-        assertTrue(md.contains("| Category |") && md.contains("| :--- |"), "Markdown boilerplate must contain markdown table")
+        val pdfAst = OmnixReportAstBuilder.build(StarterReportTemplates.getStarterTemplate(ReportOutputFormat.PDF))
+        assertEquals("executive_navy", pdfAst.theme)
 
-        val csv = StarterReportTemplates.getStarterTemplate(ReportOutputFormat.CSV)
-        assertTrue(csv.startsWith("Category,Catalog Ref,Title"), "CSV boilerplate must start with standard header")
-
-        val json = StarterReportTemplates.getStarterTemplate(ReportOutputFormat.JSON)
-        assertTrue(json.contains("\"reportName\"") && json.contains("\"items\""), "JSON boilerplate must have reportName and items")
-
-        val text = StarterReportTemplates.getStarterTemplate(ReportOutputFormat.TEXT)
-        assertTrue(text.contains("===="), "Plain text boilerplate must have visual divider")
+        val csvAst = OmnixReportAstBuilder.build(StarterReportTemplates.getStarterTemplate(ReportOutputFormat.CSV))
+        assertEquals("compact_ledger", csvAst.theme)
     }
 }

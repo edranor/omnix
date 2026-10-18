@@ -12,7 +12,7 @@ import java.util.prefs.Preferences
 
 /**
  * Desktop application dependency injection module providing SQLite drivers,
- * [OmnixDatabase], multiplatform settings, and Pebble template engine.
+ * [OmnixDatabase], and multiplatform settings.
  */
 val desktopAppModule =
     module {
@@ -27,5 +27,4 @@ val desktopAppModule =
             val prefs = get<Preferences>()
             PreferencesSettings(prefs)
         }
-        single<org.edranor.omnix.core.utils.TemplateEngine> { org.edranor.omnix.core.utils.PebbleTemplateEngine() }
     }

@@ -78,7 +78,6 @@ fun AboutDialog(onDismiss: () -> Unit) {
                             "• AlbumEasy (Colin Bogle)\n" +
                             "• Colnect (Data & Catalogs)\n" +
                             "• Koin (Insert-Koin)\n" +
-                            "• Pebble Templates (Mitchell Bösecke)\n" +
                             "• QuickJS Engine (Fabrice Bellard)\n" +
                             "• SQLDelight (Cash App)\n" +
                             "• ZXing (The ZXing Authors)",

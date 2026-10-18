@@ -1,0 +1,30 @@
+report title="Financial Performance & Gain/Loss Summary", subtitle="ROI analysis, portfolio valuations, and realized/unrealized gains", mode="document", theme="executive_navy"
+orientation "landscape"
+page_size "A4"
+margins 15.0, 15.0, 12.0, 12.0
+header "Financial Performance & Gain/Loss Summary", font="Helvetica", size=9.0, align="center"
+footer "Generated: {report.generatedAt} | Base Currency: {currency.code} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+kpi_grid columns=4, style="card"
+    kpi "Total Cost Basis", value="{currency.symbol}{summary.totalPurchaseCost}"
+    kpi "Current Value", value="{currency.symbol}{summary.totalCurrentValue}"
+    kpi "Unrealized Gain/Loss", value="{currency.symbol}{summary.totalUnrealizedGain}"
+    kpi "Realized Gain/Loss", value="{currency.symbol}{summary.totalRealizedGain}"
+end
+
+spacer 4.0
+
+table density="compact", zebra=true
+    column "Catalog Code", align="left", width=14%
+    column "Item Title", align="left", width=30%
+    column "Status", align="center", width=10%
+    column "Purchase Cost", align="right", width=15%
+    column "Current Value", align="right", width=15%
+    column "Unrealized Gain", align="right", width=16%, highlight=true
+
+    for item in items
+        row [item.catalogCode, item.title, item.status, if_empty(item.purchasePrice, "—"), if_empty(item.currentValue, "—"), if_empty(item.unrealizedGainLoss, "—")]
+    end
+
+    total_row ["Portfolio Totals", "", "", "{currency.symbol}{summary.totalPurchaseCost}", "{currency.symbol}{summary.totalCurrentValue}", "{currency.symbol}{summary.totalUnrealizedGain}"]
+end

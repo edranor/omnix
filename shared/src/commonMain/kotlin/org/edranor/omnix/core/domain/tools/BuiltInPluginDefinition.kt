@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
  * @property executable Default interpreter or executable (e.g. "python3").
  * @property arguments Default command line argument template.
  * @property hook Default lifecycle hook.
+ * @property outputExtension Optional file extension produced by this plugin if acting as a report exporter.
  * @property showInRowMenu Whether the tool should appear in catalog row context menus.
  * @property showInTableContext Whether the tool should appear in table/list action menus.
  * @property showInDetailContext Whether the tool should appear in item detail extension menus.
@@ -42,6 +43,7 @@ data class BuiltInPluginDefinition(
     val executable: String = "python3",
     val arguments: String,
     val hook: ToolHook = ToolHook.MANUAL,
+    val outputExtension: String? = null,
     @kotlinx.serialization.json.JsonNames("showInRowContext")
     val showInRowMenu: Boolean = true,
     @kotlinx.serialization.json.JsonNames("showInTableMenu", "showInTableListContext")
@@ -52,4 +54,7 @@ data class BuiltInPluginDefinition(
 ) {
     /** Alias for [showInRowMenu] matching row context terminology. */
     val showInRowContext: Boolean get() = showInRowMenu
+
+    /** True if this tool serves as a report format exporter plugin. */
+    val isReportExporter: Boolean get() = hook == ToolHook.REPORT_EXPORTER || !outputExtension.isNullOrBlank()
 }

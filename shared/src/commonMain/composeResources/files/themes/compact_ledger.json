@@ -1,0 +1,14 @@
+{
+  "id": "compact_ledger",
+  "name": "Compact Ledger",
+  "accentColor": "#1b4965",
+  "surfaceColor": "#ffffff",
+  "zebraColor": "#f0f4f8",
+  "borderColor": "#bcccdc",
+  "textColorPrimary": "#102a43",
+  "textColorSecondary": "#486581",
+  "fontFamily": "Helvetica",
+  "tableDensity": "compact",
+  "cardRadiusMm": 0.0,
+  "isDark": false
+}

@@ -1,0 +1,23 @@
+report title="Album & Stockbook Index Sheet", subtitle="Compact binder insert sheet grouped by storage location", mode="document", theme="compact_ledger"
+orientation "portrait"
+page_size "A4"
+margins 10.0, 10.0, 10.0, 10.0
+header "Album & Stockbook Index Sheet", font="Helvetica", size=9.0, align="center"
+footer "Generated: {report.generatedAt} | Total: {summary.totalItems} Items | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+spacer 2.0
+
+table density="compact", zebra=true
+    column "Location", align="left", width=18%
+    column "Catalog Code", align="left", width=14%
+    column "Year", align="center", width=8%
+    column "Face Value", align="left", width=10%, class="val-col"
+    column "Title / Description", align="left", width=28%
+    column "Country", align="left", width=12%
+    column "Condition", align="left", width=6%
+    column "Qty", align="right", width=4%
+
+    for item in items
+        row [if_empty(item.locationName, "Unassigned"), item.catalogCode, item.issueYear, item.faceValue, item.title, item.countryName, item.conditionName, item.quantity]
+    end
+end

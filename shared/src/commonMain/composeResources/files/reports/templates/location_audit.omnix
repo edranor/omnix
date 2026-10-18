@@ -1,0 +1,22 @@
+report title="Location & Inventory Audit Checklist", subtitle="Physical storage verification schedule with checkboxes", mode="document", theme="executive_navy"
+orientation "landscape"
+page_size "A4"
+margins 15.0, 15.0, 12.0, 12.0
+header "Location & Inventory Audit Checklist", font="Helvetica", size=9.0, align="center"
+footer "Audit Date: {report.generatedAt} | Total Records: {summary.totalItems} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+spacer 2.0
+
+table density="compact", zebra=true
+    column "[ √ ]", align="center", width=6%
+    column "Storage Location", align="left", width=20%
+    column "Catalog Code", align="left", width=14%
+    column "Title", align="left", width=30%
+    column "Condition", align="left", width=12%
+    column "Qty", align="right", width=6%
+    column "Audit Notes", align="left", width=12%
+
+    for item in items
+        row ["[   ]", if_empty(item.locationName, "Unassigned"), item.catalogCode, item.title, item.conditionName, item.quantity, ""]
+    end
+end

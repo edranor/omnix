@@ -27,6 +27,9 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.domain.tools.BundledPluginsManager
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.domain.repository.SettingsRepository
@@ -39,6 +42,7 @@ import org.edranor.omnix.feature.reports.domain.GenerateReportUseCase
 import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
 import org.edranor.omnix.feature.reports.domain.ReportExecutionResult
+import org.edranor.omnix.feature.reports.domain.ReportFormatDescriptor
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
 import org.edranor.omnix.feature.reports.domain.ReportTargetType
 import org.edranor.omnix.feature.reports.domain.ReportType
@@ -68,11 +72,16 @@ import org.edranor.omnix.feature.reports.domain.ReportType
  * @property selectedTargetTypeOverride Target scope override for running the active report.
  * @property selectedTargetSetIdOverride Target set ID override for running the active report.
  * @property selectedSortQueryOverride Sort query override for running the active report.
+ * @property selectedFormatOverride Output format override for running the active report.
+ * @property selectedPluginOverrideId Plugin exporter ID override for running the active report.
+ * @property availableExporterPlugins Discovered and bundled plugins configured as report exporters.
  * @property executedDatasetOverrideId Dataset ID used during the most recent report execution.
  * @property executedPageSetId PageSet ID used during the most recent report execution.
  * @property executedTargetTypeOverride Target scope override used during the most recent report execution.
  * @property executedTargetSetIdOverride Target set ID used during the most recent report execution.
  * @property executedSortQueryOverride Sort query override used during the most recent report execution.
+ * @property executedFormatOverride Output format used during the most recent report execution.
+ * @property executedPluginOverrideId Plugin exporter ID used during the most recent report execution.
  * @property editingFileResult The report execution result currently open in the internal file editor.
  * @property editingFileContent The text content currently being edited in the internal file editor.
  * @property editingTemplateReport The report definition currently open in the dedicated template editor dialog.
@@ -101,11 +110,16 @@ data class ReportsViewState(
     val selectedTargetTypeOverride: ReportTargetType? = null,
     val selectedTargetSetIdOverride: String? = null,
     val selectedSortQueryOverride: String? = null,
+    val selectedFormatOverride: ReportOutputFormat? = null,
+    val selectedPluginOverrideId: String? = null,
+    val availableExporterPlugins: List<CustomTool> = emptyList(),
     val executedDatasetOverrideId: String? = null,
     val executedPageSetId: String? = null,
     val executedTargetTypeOverride: ReportTargetType? = null,
     val executedTargetSetIdOverride: String? = null,
     val executedSortQueryOverride: String? = null,
+    val executedFormatOverride: ReportOutputFormat? = null,
+    val executedPluginOverrideId: String? = null,
     val editingFileResult: ReportExecutionResult? = null,
     val editingFileContent: String? = null,
     val editingTemplateReport: ReportDefinitionModel? = null,
@@ -115,6 +129,7 @@ data class ReportsViewState(
 /**
  * ViewModel orchestrating the report catalog, execution, template editor, and static web publishing.
  */
+@Suppress("TooManyFunctions")
 class ReportsViewModel(
     private val reportsRepository: ReportsRepository,
     private val generateReportUseCase: GenerateReportUseCase,
@@ -124,6 +139,8 @@ class ReportsViewModel(
     private val pageSetRepository: org.edranor.omnix.feature.reports.domain.repository.PageSetRepository? = null,
     private val collectibleSetRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository? = null,
     private val settingsRepository: SettingsRepository? = null,
+    private val customToolsManager: CustomToolsManager? = null,
+    private val bundledPluginsManager: BundledPluginsManager? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ReportsViewState())
     val state: StateFlow<ReportsViewState> = _state.asStateFlow()
@@ -131,6 +148,8 @@ class ReportsViewModel(
     init {
         viewModelScope.launch {
             reportsRepository.ensureSystemReportsSeeded()
+            val initialPlugins = loadAvailableExporterPlugins()
+            _state.update { it.copy(availableExporterPlugins = initialPlugins) }
         }
 
         observeData()
@@ -199,6 +218,55 @@ class ReportsViewModel(
                 _state.update { it.copy(externalEditorPath = path.trim().ifBlank { null }) }
             }
             ?.launchIn(viewModelScope)
+
+        customToolsManager?.tools
+            ?.onEach { configured ->
+                val bundled = bundledPluginsManager?.getAvailablePlugins() ?: emptyList()
+                val configuredExporters =
+                    configured.filter { it.isReportExporter }.map { tool ->
+                        if (tool.outputExtension.isNullOrBlank()) {
+                            val matchingBundled = bundled.find { it.id == tool.id }
+                            if (matchingBundled?.outputExtension != null) {
+                                tool.copy(outputExtension = matchingBundled.outputExtension)
+                            } else {
+                                tool
+                            }
+                        } else {
+                            tool
+                        }
+                    }
+                val bundledExporters =
+                    bundled
+                        .filter { it.isReportExporter }
+                        .filter { bp -> configuredExporters.none { it.id == bp.id } }
+                        .mapNotNull { bundledPluginsManager?.createCustomTool(it) }
+                _state.update { it.copy(availableExporterPlugins = configuredExporters + bundledExporters) }
+            }
+            ?.launchIn(viewModelScope)
+    }
+
+    private suspend fun loadAvailableExporterPlugins(): List<CustomTool> {
+        val configured = customToolsManager?.getTools() ?: emptyList()
+        val bundled = bundledPluginsManager?.getAvailablePlugins() ?: emptyList()
+        val configuredExporters =
+            configured.filter { it.isReportExporter }.map { tool ->
+                if (tool.outputExtension.isNullOrBlank()) {
+                    val matchingBundled = bundled.find { it.id == tool.id }
+                    if (matchingBundled?.outputExtension != null) {
+                        tool.copy(outputExtension = matchingBundled.outputExtension)
+                    } else {
+                        tool
+                    }
+                } else {
+                    tool
+                }
+            }
+        val bundledExporters =
+            bundled
+                .filter { it.isReportExporter }
+                .filter { bp -> configuredExporters.none { it.id == bp.id } }
+                .mapNotNull { bundledPluginsManager?.createCustomTool(it) }
+        return configuredExporters + bundledExporters
     }
 
     /** Sets or clears the category filter. */
@@ -267,6 +335,12 @@ class ReportsViewModel(
         targetTypeOverride: ReportTargetType? = null,
         targetSetIdOverride: String? = null,
     ) {
+        val defaultPluginId =
+            if (report.outputFormat == ReportOutputFormat.PLUGIN) {
+                report.resolveEffectiveFormatDescriptors(_state.value.availableExporterPlugins).firstOrNull { it.isPlugin }?.pluginId
+            } else {
+                null
+            }
         _state.update {
             it.copy(
                 runReportDialog = report,
@@ -274,12 +348,15 @@ class ReportsViewModel(
                 selectedTargetTypeOverride = targetTypeOverride ?: report.targetType,
                 selectedTargetSetIdOverride = targetSetIdOverride ?: report.targetSetId,
                 selectedSortQueryOverride = report.sortQuery,
+                selectedFormatOverride = null,
+                selectedPluginOverrideId = defaultPluginId,
                 executionResult = null,
                 executedDatasetOverrideId = null,
                 executedPageSetId = null,
                 executedTargetTypeOverride = null,
                 executedTargetSetIdOverride = null,
                 executedSortQueryOverride = null,
+                executedFormatOverride = null,
             )
         }
     }
@@ -313,6 +390,8 @@ class ReportsViewModel(
         targetTypeOverride: ReportTargetType? = _state.value.selectedTargetTypeOverride,
         targetSetIdOverride: String? = _state.value.selectedTargetSetIdOverride,
         sortQueryOverride: String? = _state.value.selectedSortQueryOverride,
+        formatOverride: ReportOutputFormat? = _state.value.selectedFormatOverride,
+        pluginIdOverride: String? = _state.value.selectedPluginOverrideId,
     ) {
         _state.update {
             it.copy(
@@ -321,6 +400,8 @@ class ReportsViewModel(
                 selectedTargetTypeOverride = targetTypeOverride,
                 selectedTargetSetIdOverride = targetSetIdOverride,
                 selectedSortQueryOverride = sortQueryOverride,
+                selectedFormatOverride = formatOverride,
+                selectedPluginOverrideId = pluginIdOverride,
             )
         }
         executeReport(
@@ -331,7 +412,55 @@ class ReportsViewModel(
             targetTypeOverride = targetTypeOverride,
             targetSetIdOverride = targetSetIdOverride,
             sortQueryOverride = sortQueryOverride,
+            formatOverride = formatOverride,
+            pluginIdOverride = pluginIdOverride,
         )
+    }
+
+    /** Updates the selected output format override for the active report run. */
+    fun selectFormatOverride(format: ReportOutputFormat?) {
+        _state.update {
+            it.copy(
+                selectedFormatOverride = format,
+                selectedPluginOverrideId = if (format != ReportOutputFormat.PLUGIN) null else it.selectedPluginOverrideId,
+            )
+        }
+    }
+
+    /** Updates the selected plugin exporter override for the active report run. */
+    fun selectPluginOverride(pluginId: String?) {
+        _state.update {
+            it.copy(
+                selectedFormatOverride = if (pluginId != null) ReportOutputFormat.PLUGIN else it.selectedFormatOverride,
+                selectedPluginOverrideId = pluginId,
+            )
+        }
+    }
+
+    /** Updates the selected format descriptor (core format or plugin exporter) for the active report run. */
+    fun selectFormatDescriptor(descriptor: ReportFormatDescriptor?) {
+        if (descriptor == null) {
+            _state.update {
+                it.copy(
+                    selectedFormatOverride = null,
+                    selectedPluginOverrideId = null,
+                )
+            }
+        } else if (descriptor.isPlugin) {
+            _state.update {
+                it.copy(
+                    selectedFormatOverride = ReportOutputFormat.PLUGIN,
+                    selectedPluginOverrideId = descriptor.pluginId,
+                )
+            }
+        } else {
+            _state.update {
+                it.copy(
+                    selectedFormatOverride = descriptor.coreFormat,
+                    selectedPluginOverrideId = null,
+                )
+            }
+        }
     }
 
     /** Closes the Run Report dialog and clears the active execution result. */
@@ -343,12 +472,16 @@ class ReportsViewModel(
                 selectedTargetTypeOverride = null,
                 selectedTargetSetIdOverride = null,
                 selectedSortQueryOverride = null,
+                selectedFormatOverride = null,
+                selectedPluginOverrideId = null,
                 executionResult = null,
                 executedDatasetOverrideId = null,
                 executedPageSetId = null,
                 executedTargetTypeOverride = null,
                 executedTargetSetIdOverride = null,
                 executedSortQueryOverride = null,
+                executedFormatOverride = null,
+                executedPluginOverrideId = null,
             )
         }
     }
@@ -363,6 +496,8 @@ class ReportsViewModel(
         report: ReportDefinitionModel,
         pageSetId: String,
         triggerCompletionHooksOverride: Boolean? = null,
+        formatOverride: ReportOutputFormat? = _state.value.selectedFormatOverride,
+        pluginIdOverride: String? = _state.value.selectedPluginOverrideId,
     ) {
         _state.update { it.copy(showSelectPageSetDialogForReport = null) }
         executeReport(
@@ -373,6 +508,8 @@ class ReportsViewModel(
             targetTypeOverride = _state.value.selectedTargetTypeOverride,
             targetSetIdOverride = _state.value.selectedTargetSetIdOverride,
             sortQueryOverride = _state.value.selectedSortQueryOverride,
+            formatOverride = formatOverride,
+            pluginIdOverride = pluginIdOverride,
         )
     }
 
@@ -384,12 +521,25 @@ class ReportsViewModel(
         targetTypeOverride: ReportTargetType? = null,
         targetSetIdOverride: String? = null,
         sortQueryOverride: String? = null,
+        formatOverride: ReportOutputFormat? = null,
+        pluginIdOverride: String? = null,
     ) {
+        val effectiveFormat = formatOverride ?: _state.value.selectedFormatOverride ?: report.outputFormat
+        val effectivePluginId =
+            pluginIdOverride ?: _state.value.selectedPluginOverrideId ?: run {
+                if (effectiveFormat == ReportOutputFormat.PLUGIN) {
+                    report.resolveEffectiveFormatDescriptors(_state.value.availableExporterPlugins).firstOrNull { it.isPlugin }?.pluginId
+                } else {
+                    null
+                }
+            }
+        val effectiveReport = if (effectiveFormat != report.outputFormat) report.copy(outputFormat = effectiveFormat) else report
+
         viewModelScope.launch {
-            _state.update { it.copy(isRunningReport = true, runningReportName = report.name, errorMessage = null) }
+            _state.update { it.copy(isRunningReport = true, runningReportName = effectiveReport.name, errorMessage = null) }
             val result =
                 generateReportUseCase(
-                    report = report,
+                    report = effectiveReport,
                     categoryId = _state.value.selectedCategoryId,
                     targetPageSetId = targetPageSetId,
                     datasetIdOverride = datasetIdOverride,
@@ -397,6 +547,7 @@ class ReportsViewModel(
                     targetTypeOverride = targetTypeOverride,
                     targetSetIdOverride = targetSetIdOverride,
                     sortQueryOverride = sortQueryOverride,
+                    pluginIdOverride = effectivePluginId,
                 )
             result.fold(
                 onSuccess = { execResult ->
@@ -410,6 +561,8 @@ class ReportsViewModel(
                             executedTargetTypeOverride = targetTypeOverride,
                             executedTargetSetIdOverride = targetSetIdOverride,
                             executedSortQueryOverride = sortQueryOverride,
+                            executedFormatOverride = effectiveFormat,
+                            executedPluginOverrideId = effectivePluginId,
                         )
                     }
                 },

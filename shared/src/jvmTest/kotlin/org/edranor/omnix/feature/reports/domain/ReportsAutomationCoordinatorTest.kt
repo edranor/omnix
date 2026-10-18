@@ -29,7 +29,6 @@ import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.core.events.DefaultOmnixEventBus
 import org.edranor.omnix.core.events.OmnixEvent
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
-import org.edranor.omnix.core.utils.PebbleTemplateEngine
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.data.InventoryRepositoryImpl
@@ -69,7 +68,6 @@ class ReportsAutomationCoordinatorTest {
             GenerateReportUseCase(
                 inventoryRepository = inventoryRepo,
                 referenceItemsRepository = refItemsRepo,
-                templateEngine = PebbleTemplateEngine(),
                 externalToolsLauncher = ExternalToolsLauncher(),
                 eventBus = eventBus,
                 dispatcher = testDispatcher,
@@ -124,7 +122,11 @@ class ReportsAutomationCoordinatorTest {
                     reportType = ReportType.CATALOG,
                     executionMode = ReportExecutionMode.SINGLE_FILE,
                     outputFormat = ReportOutputFormat.HTML,
-                    templateContent = "<h1>Catalog Auto Run</h1>",
+                    templateContent =
+                        """
+                        report title="Catalog Auto Showcase"
+                        paragraph "Catalog Auto Run"
+                        """.trimIndent(),
                     triggerCompletionHooks = true,
                     triggerEvents = listOf(ReportTriggerEvents.CATALOG_CHANGED.id),
                 )
@@ -175,7 +177,15 @@ class ReportsAutomationCoordinatorTest {
                     reportType = ReportType.INVENTORY,
                     executionMode = ReportExecutionMode.SINGLE_FILE,
                     outputFormat = ReportOutputFormat.CSV,
-                    templateContent = "id,status\n",
+                    templateContent =
+                        """
+                        report title="Inventory Auto Report"
+                        table
+                            column "id"
+                            column "status"
+                            row ["inv_1", "OWNED"]
+                        end
+                        """.trimIndent(),
                     triggerCompletionHooks = true,
                     triggerEvents = listOf(ReportTriggerEvents.INVENTORY_CHANGED.id),
                 )
@@ -226,7 +236,11 @@ class ReportsAutomationCoordinatorTest {
                     reportType = ReportType.CUSTOM,
                     executionMode = ReportExecutionMode.SINGLE_FILE,
                     outputFormat = ReportOutputFormat.HTML,
-                    templateContent = "<p>Import Done</p>",
+                    templateContent =
+                        """
+                        report title="Import Report Only"
+                        paragraph "Import Done"
+                        """.trimIndent(),
                     triggerCompletionHooks = true,
                     triggerEvents = listOf(ReportTriggerEvents.IMPORT_COMPLETED.id),
                 )
@@ -277,7 +291,11 @@ class ReportsAutomationCoordinatorTest {
                     categoryId = "cat_stamps",
                     name = "Fast Report",
                     reportType = ReportType.CUSTOM,
-                    templateContent = "<p>Fast</p>",
+                    templateContent =
+                        """
+                        report title="Fast Report"
+                        paragraph "Fast"
+                        """.trimIndent(),
                     triggerCompletionHooks = true,
                     triggerEvents = listOf(ReportTriggerEvents.CATALOG_CHANGED.id),
                     triggerDelaySeconds = 1,
@@ -288,7 +306,11 @@ class ReportsAutomationCoordinatorTest {
                     categoryId = "cat_stamps",
                     name = "Slow Report",
                     reportType = ReportType.CUSTOM,
-                    templateContent = "<p>Slow</p>",
+                    templateContent =
+                        """
+                        report title="Slow Report"
+                        paragraph "Slow"
+                        """.trimIndent(),
                     triggerCompletionHooks = true,
                     triggerEvents = listOf(ReportTriggerEvents.CATALOG_CHANGED.id),
                     triggerDelaySeconds = 4,
@@ -337,7 +359,11 @@ class ReportsAutomationCoordinatorTest {
                     categoryId = "cat_stamps",
                     name = "Restart Test Report",
                     reportType = ReportType.CUSTOM,
-                    templateContent = "<p>Restart</p>",
+                    templateContent =
+                        """
+                        report title="Restart Test Report"
+                        paragraph "Restart"
+                        """.trimIndent(),
                     triggerCompletionHooks = true,
                     triggerEvents = listOf(ReportTriggerEvents.CATALOG_CHANGED.id),
                     triggerDelaySeconds = 1,
@@ -393,7 +419,11 @@ class ReportsAutomationCoordinatorTest {
                     categoryId = "cat_stamps",
                     name = "Params Test Report",
                     reportType = ReportType.CUSTOM,
-                    templateContent = "<p>Event: {{ parameters.trigger_event_type }}, Item: {{ parameters.trigger_item_id }}</p>",
+                    templateContent =
+                        """
+                        report title="Params Test Report"
+                        paragraph "Event: {parameters.trigger_event_type}, Item: {parameters.trigger_item_id}"
+                        """.trimIndent(),
                     triggerCompletionHooks = true,
                     triggerEvents = listOf(ReportTriggerEvents.CATALOG_CHANGED.id),
                     triggerDelaySeconds = 1,

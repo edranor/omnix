@@ -6,7 +6,7 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
 
 > [!TIP]
 > **Need advanced technical details?**
-> If you are looking for custom Jinja/Pebble templating code, Static Site Generation (SSG) bundles, embedded JavaScript plugins, SQLite schema internals, or automated report trigger hooks, please consult the [**Omnix Advanced User Manual**](ADVANCED_USER_GUIDE.md).
+> If you are looking for custom Omnix DSL (ODSL) templating code, Static Site Generation (SSG) bundles, embedded JavaScript plugins, SQLite schema internals, or automated report trigger hooks, please consult the [**Omnix Advanced User Manual**](ADVANCED_USER_GUIDE.md).
 
 ---
 
@@ -557,7 +557,7 @@ Located under **Configuration > Advanced** in the navigation drawer, you can ins
 Once you have mastered the basics of cataloging and inventory tracking, Omnix offers powerful features for power users:
 
 - **Custom Omnix Page DSL Templates**: Create tailored album page layouts using the readable Omnix Page DSL (`.omnix` files).
-- **Pebble Reporting Templates & Static Website Generator (SSG)**: Turn your collection into valuations, want lists, or standalone searchable HTML websites and Astro/Hugo SSG bundles.
+- **Omnix DSL Reporting Templates & Static Website Generator (SSG)**: Turn your collection into valuations, want lists, or standalone searchable HTML websites and Astro/Hugo SSG bundles.
 - **Automated Report Triggers**: Automatically update website exhibits or inventory manifests whenever items are added or edited.
 - **Custom JavaScript Importers**: Write custom QuickJS import scripts to parse bespoke auction catalogs and spreadsheets.
 - **Two-Way Tool Plugins**: Connect Python scripts, image scanners, and currency converters directly into the item menu.

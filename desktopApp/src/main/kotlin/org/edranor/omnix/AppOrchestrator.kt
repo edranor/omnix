@@ -604,7 +604,6 @@ class AppOrchestrator(
             single<com.russhwolf.settings.Settings> {
                 com.russhwolf.settings.PreferencesSettings(prefs)
             }
-            single<org.edranor.omnix.core.utils.TemplateEngine> { org.edranor.omnix.core.utils.PebbleTemplateEngine() }
             single<() -> String?>(org.koin.core.qualifier.named("activeDatabasePathProvider")) {
                 { getActiveDatabasePath() }
             }

@@ -20,7 +20,6 @@ package org.edranor.omnix.feature.reports.domain
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
-import org.edranor.omnix.core.utils.PebbleTemplateEngine
 import org.edranor.omnix.core.utils.camelToSnakeCase
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ImageRepository
@@ -64,7 +63,6 @@ class ReportFieldsContractTest {
                 currenciesRepository = currenciesRepo,
                 imageRepository = imageRepo,
                 pageSetRepository = pageSetRepo,
-                templateEngine = PebbleTemplateEngine(),
                 externalToolsLauncher = ExternalToolsLauncher(),
                 dispatcher = dispatcher,
             )

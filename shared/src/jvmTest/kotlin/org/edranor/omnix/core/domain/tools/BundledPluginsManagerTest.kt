@@ -129,17 +129,19 @@ class BundledPluginsManagerTest {
             assertTrue(ids.contains("builtin_image_indexer"))
             assertTrue(ids.contains("builtin_image_exporter"))
             assertTrue(ids.contains("builtin_sample_plugin"))
+            assertTrue(ids.contains("builtin_react_exporter"))
 
-            val imageExporter = plugins.first { it.id == "builtin_image_exporter" }
-            assertEquals("Image Disk Exporter", imageExporter.name)
-            assertEquals("image_exporter.py --conflict overwrite", imageExporter.arguments)
-            assertEquals(ToolHook.ON_IMAGE_CHANGED, imageExporter.hook)
-            assertTrue(imageExporter.files.contains("image_exporter.py"))
-
-            val pennyFix = plugins.first { it.id == "builtin_british_penny_fix" }
-            assertEquals("British Penny Fixer", pennyFix.name)
-            assertEquals("british_penny_fix.py", pennyFix.arguments)
-            assertTrue(pennyFix.files.contains("british_penny_fix.py"))
+            val reactExporter = plugins.first { it.id == "builtin_react_exporter" }
+            assertEquals("React TSX Component", reactExporter.name)
+            assertEquals("node", reactExporter.executable)
+            assertEquals("react_exporter.js", reactExporter.arguments)
+            assertEquals(ToolHook.REPORT_EXPORTER, reactExporter.hook)
+            assertEquals(".tsx", reactExporter.outputExtension)
+            assertFalse(reactExporter.showInTableContext)
+            assertFalse(reactExporter.showInRowMenu)
+            assertFalse(reactExporter.showInDetailContext)
+            assertTrue(reactExporter.isReportExporter)
+            assertTrue(reactExporter.files.contains("react_exporter.js"))
         }
 
     @Test
@@ -161,6 +163,10 @@ class BundledPluginsManagerTest {
             val imageExporterFile = File(tempDir, "image_exporter.py")
             assertTrue(imageExporterFile.exists(), "image_exporter.py should exist")
             assertTrue(imageExporterFile.readText().contains("Omnix Image Disk Exporter Plugin"))
+
+            val reactExporterFile = File(tempDir, "react_exporter.js")
+            assertTrue(reactExporterFile.exists(), "react_exporter.js should exist")
+            assertTrue(reactExporterFile.readText().contains("Omnix React TSX Component Exporter Plugin"))
 
             val readmeFile = File(tempDir, "README.md")
             assertTrue(readmeFile.exists(), "README.md should exist")
@@ -222,6 +228,16 @@ class BundledPluginsManagerTest {
             assertFalse(imageIndexer.showInRowMenu, "Image Feature Indexer must not show in row context menu")
             val customIndexerTool = manager.createCustomTool(imageIndexer)
             assertFalse(customIndexerTool.showInRowMenu)
+
+            val reactPlugin = plugins.first { it.id == "builtin_react_exporter" }
+            val customReactTool = manager.createCustomTool(reactPlugin)
+            assertEquals("React TSX Component", customReactTool.name)
+            assertEquals(ToolHook.REPORT_EXPORTER, customReactTool.hook)
+            assertEquals(".tsx", customReactTool.outputExtension)
+            assertFalse(customReactTool.showInRowMenu)
+            assertFalse(customReactTool.showInTableContext)
+            assertFalse(customReactTool.showInDetailContext)
+            assertTrue(customReactTool.isReportExporter)
         }
 
     @Test

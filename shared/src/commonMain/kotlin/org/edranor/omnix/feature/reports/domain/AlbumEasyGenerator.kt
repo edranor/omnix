@@ -37,15 +37,6 @@ class AlbumEasyGenerator(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
 ) {
-    /**
-     * Secondary constructor preserving source compatibility with callers passing a [org.edranor.omnix.core.utils.TemplateEngine].
-     */
-    constructor(
-        referenceItemsRepository: ReferenceItemsRepository,
-        @Suppress("UNUSED_PARAMETER") templateEngine: org.edranor.omnix.core.utils.TemplateEngine?,
-        settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
-    ) : this(referenceItemsRepository, settingsRepository)
-
     private val astBuilder = OmnixAstBuilder()
     private val astEmitter = AlbumEasyAstEmitter()
 

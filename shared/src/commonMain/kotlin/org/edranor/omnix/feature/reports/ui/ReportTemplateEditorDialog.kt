@@ -94,7 +94,7 @@ import org.edranor.omnix.feature.reports.domain.ReportFieldDefinition
 import org.edranor.omnix.feature.reports.domain.StarterReportTemplates
 
 /**
- * Dedicated editor dialog for viewing and modifying report templates (Pebble / Jinja markup).
+ * Dedicated editor dialog for viewing and modifying report templates (Omnix DSL / ODSL script).
  *
  * @param report The report definition whose template is being viewed or edited.
  * @param onSave Invoked when the user saves changes to the template content.
@@ -422,7 +422,7 @@ fun ReportTemplateEditorDialog(
                         value = textFieldValue,
                         onValueChange = { if (!isSystem) textFieldValue = it },
                         readOnly = isSystem,
-                        label = { Text(if (isSystem) "Template Content (Read-Only)" else "Template Markup (Jinja / Pebble)") },
+                        label = { Text(if (isSystem) "Template Content (Read-Only)" else "Template Script (ODSL)") },
                         placeholder = { Text("Start typing markup, or click 'Insert Boilerplate' above to load a starter template.") },
                         modifier =
                             Modifier

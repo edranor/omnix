@@ -198,7 +198,6 @@ class ExecuteToolUseCaseTest {
                 object : org.edranor.omnix.feature.reports.domain.GenerateReportUseCase(
                     inventoryRepository = inventoryRepo,
                     referenceItemsRepository = repository,
-                    templateEngine = org.edranor.omnix.core.utils.PebbleTemplateEngine(),
                 ) {
                     override suspend fun invoke(
                         report: org.edranor.omnix.feature.reports.domain.ReportDefinitionModel,
@@ -210,6 +209,7 @@ class ExecuteToolUseCaseTest {
                         targetTypeOverride: org.edranor.omnix.feature.reports.domain.ReportTargetType?,
                         targetSetIdOverride: String?,
                         sortQueryOverride: String?,
+                        pluginIdOverride: String?,
                     ): Result<org.edranor.omnix.feature.reports.domain.ReportExecutionResult> {
                         triggeredReportIds.add(report.id)
                         capturedCustomParameters.add(customParameters)

@@ -179,65 +179,47 @@
   },
   {
     "group": "logic",
-    "section": "Pebble / Jinja Control Flow",
+    "section": "ODSL Control Flow",
     "name": "loop_items",
     "label": "Loop Items (for item in items)",
-    "snippet": "{% for item in items %}\n\n{% endfor %}",
+    "snippet": "for item in items {\n\n}",
     "type": "control_flow",
     "description": "Loop across all items in the dataset"
   },
   {
     "group": "logic",
-    "section": "Pebble / Jinja Control Flow",
+    "section": "ODSL Control Flow",
     "name": "if_owned",
     "label": "Condition (status == 'OWNED')",
-    "snippet": "{% if item.status == 'OWNED' %}\n\n{% endif %}",
+    "snippet": "if item.status == \"OWNED\" {\n\n}",
     "type": "control_flow",
     "description": "Conditional branch checking if item is owned"
   },
   {
     "group": "logic",
-    "section": "Pebble / Jinja Control Flow",
+    "section": "ODSL Control Flow",
     "name": "if_certified",
     "label": "Condition (isCertified)",
-    "snippet": "{% if item.isCertified %}\n\n{% endif %}",
+    "snippet": "if item.isCertified {\n\n}",
     "type": "control_flow",
     "description": "Conditional branch checking if item is certified"
   },
   {
     "group": "logic",
-    "section": "Pebble / Jinja Control Flow",
+    "section": "ODSL Control Flow",
     "name": "if_current_value",
     "label": "Condition (has currentValue)",
-    "snippet": "{% if item.currentValue %}\n\n{% endif %}",
+    "snippet": "if item.currentValue != null {\n\n}",
     "type": "control_flow",
     "description": "Conditional branch checking if item has a current valuation"
   },
   {
     "group": "logic",
-    "section": "Pebble / Jinja Control Flow",
+    "section": "ODSL Control Flow",
     "name": "else_block",
     "label": "Else block",
-    "snippet": "{% else %}",
+    "snippet": "else {\n\n}",
     "type": "control_flow",
     "description": "Else branch for if condition"
-  },
-  {
-    "group": "logic",
-    "section": "Pebble / Jinja Control Flow",
-    "name": "endif_tag",
-    "label": "End If tag",
-    "snippet": "{% endif %}",
-    "type": "control_flow",
-    "description": "Close if statement"
-  },
-  {
-    "group": "logic",
-    "section": "Pebble / Jinja Control Flow",
-    "name": "endfor_tag",
-    "label": "End For tag",
-    "snippet": "{% endfor %}",
-    "type": "control_flow",
-    "description": "Close for loop"
   }
 ]

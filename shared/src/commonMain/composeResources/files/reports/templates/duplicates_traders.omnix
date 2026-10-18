@@ -1,0 +1,30 @@
+report title="Duplicates, Traders & Disposal Sheet", subtitle="Surplus trade inventory, quantities, condition grades, and market asking prices", mode="document", theme="executive_navy"
+orientation "landscape"
+page_size "A4"
+margins 15.0, 15.0, 12.0, 12.0
+header "Duplicates, Traders & Disposal Sheet", font="Helvetica", size=9.0, align="center"
+footer "Generated: {report.generatedAt} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+kpi_grid columns=3, style="card"
+    kpi "Trade / Duplicate Items", value=summary.duplicateCount
+    kpi "Estimated Value", value="{currency.symbol}{summary.totalDuplicateValuation}"
+    kpi "Total Records", value=summary.totalItems
+end
+
+spacer 4.0
+
+table density="compact", zebra=true
+    column "[ √ ]", align="center", width=5%
+    column "Storage Location", align="left", width=16%
+    column "Catalog Code", align="left", width=12%
+    column "Item Title", align="left", width=25%
+    column "Country / Year", align="left", width=12%
+    column "Condition", align="left", width=10%
+    column "Qty", align="right", width=5%
+    column "Status", align="center", width=7%
+    column "Asking Price", align="right", width=8%
+
+    for item in summary.duplicateItems
+        row ["[   ]", if_empty(item.locationName, "Unassigned"), item.catalogCode, item.title, "{item.countryName} ({item.issueYear})", item.conditionName, item.quantity, item.status, if_empty(item.currentValue, item.purchasePrice)]
+    end
+end

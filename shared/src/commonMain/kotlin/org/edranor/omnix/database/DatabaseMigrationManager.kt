@@ -56,6 +56,7 @@ class DatabaseMigrationManager {
         }
 
         ensureTypographyColumnsExist(driver)
+        ensureReportDefinitionOutputFormatConstraint(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
     }
@@ -221,6 +222,182 @@ class DatabaseMigrationManager {
         if (existing == null) {
             val jsonString = AppJson.encodeToString(TransformationRulesManager.DEFAULT_RULES)
             database.collectiblesQueries.upsertSystemSetting("global_transformation_rules", jsonString)
+        }
+    }
+
+    @Suppress("LongMethod", "CyclomaticComplexMethod", "ComplexCondition")
+    private fun ensureReportDefinitionOutputFormatConstraint(driver: SqlDriver) {
+        val tableSql =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT sql FROM sqlite_master WHERE type='table' AND name='report_definition';",
+                    mapper = { cursor ->
+                        QueryResult.Value(
+                            if (cursor.next().value) cursor.getString(0) ?: "" else "",
+                        )
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (_: Exception) {
+                ""
+            }
+
+        val hasLegacyFramework =
+            tableSql.contains("'REACT'") ||
+                tableSql.contains("'SVELTE'") ||
+                tableSql.contains("'VUE'") ||
+                tableSql.contains("'WEB_COMPONENT'") ||
+                tableSql.contains("'ANGULAR'")
+        if (tableSql.isNotBlank() && (!tableSql.contains("'PDF'") || !tableSql.contains("'PLUGIN'") || hasLegacyFramework)) {
+            OmnixLogger.i("DatabaseMigrationManager", "Migrating report_definition table to streamline output_format CHECK constraint...")
+
+            val existingColumns = mutableSetOf<String>()
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "PRAGMA table_info(report_definition);",
+                    mapper = { cursor ->
+                        while (cursor.next().value) {
+                            val colName = cursor.getString(1)
+                            if (colName != null) existingColumns.add(colName)
+                        }
+                        QueryResult.Unit
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (e: Exception) {
+                OmnixLogger.e("DatabaseMigrationManager", "Failed to query table_info for report_definition", e)
+            }
+
+            val selectCols =
+                listOf(
+                    "id" to if ("id" in existingColumns) "id" else "''",
+                    "code" to if ("code" in existingColumns) "COALESCE(NULLIF(trim(code), ''), id)" else "id",
+                    "category_id" to if ("category_id" in existingColumns) "category_id" else "NULL",
+                    "name" to if ("name" in existingColumns) "name" else "''",
+                    "description" to if ("description" in existingColumns) "description" else "NULL",
+                    "report_type" to if ("report_type" in existingColumns) "COALESCE(report_type, 'INVENTORY')" else "'INVENTORY'",
+                    "execution_mode" to if ("execution_mode" in existingColumns) "COALESCE(execution_mode, 'SINGLE_FILE')" else "'SINGLE_FILE'",
+                    "target_type" to if ("target_type" in existingColumns) "COALESCE(target_type, 'GLOBAL')" else "'GLOBAL'",
+                    "target_set_id" to if ("target_set_id" in existingColumns) "target_set_id" else "NULL",
+                    "target_page_set_id" to if ("target_page_set_id" in existingColumns) "target_page_set_id" else "NULL",
+                    "filter_id" to if ("filter_id" in existingColumns) "filter_id" else "NULL",
+                    "query_override" to if ("query_override" in existingColumns) "query_override" else "NULL",
+                    "sort_query" to if ("sort_query" in existingColumns) "sort_query" else "NULL",
+                    "output_format" to
+                        if ("output_format" in existingColumns) {
+                            "CASE WHEN output_format IN ('REACT', 'SVELTE', 'VUE', 'WEB_COMPONENT', 'ANGULAR') THEN 'HTML' ELSE output_format END"
+                        } else {
+                            "'HTML'"
+                        },
+                    "template_content" to if ("template_content" in existingColumns) "template_content" else "''",
+                    "parameters_schema" to if ("parameters_schema" in existingColumns) "COALESCE(parameters_schema, '{}')" else "'{}'",
+                    "is_system" to if ("is_system" in existingColumns) "COALESCE(is_system, 0)" else "0",
+                    "is_favorite" to if ("is_favorite" in existingColumns) "COALESCE(is_favorite, 0)" else "0",
+                    "sort_order" to if ("sort_order" in existingColumns) "COALESCE(sort_order, 0)" else "0",
+                    "trigger_completion_hooks" to if ("trigger_completion_hooks" in existingColumns) "COALESCE(trigger_completion_hooks, 0)" else "0",
+                    "trigger_delay_seconds" to if ("trigger_delay_seconds" in existingColumns) "COALESCE(trigger_delay_seconds, 2)" else "2",
+                    "allow_plugin_trigger" to if ("allow_plugin_trigger" in existingColumns) "COALESCE(allow_plugin_trigger, 1)" else "1",
+                    "created_at" to if ("created_at" in existingColumns) "created_at" else "CURRENT_TIMESTAMP",
+                    "updated_at" to if ("updated_at" in existingColumns) "updated_at" else "CURRENT_TIMESTAMP",
+                )
+
+            val destColNames = selectCols.joinToString(", ") { it.first }
+            val srcExprs = selectCols.joinToString(", ") { it.second }
+
+            try {
+                driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+                driver.execute(null, "DROP VIEW IF EXISTS report_definition_view;", 0)
+                driver.execute(
+                    null,
+                    """
+                    CREATE TABLE report_definition_dg_tmp (
+                        id TEXT PRIMARY KEY,
+                        code TEXT NOT NULL UNIQUE CHECK (length(trim(code)) > 0),
+                        category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
+                        name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+                        description TEXT,
+                        report_type TEXT NOT NULL DEFAULT 'INVENTORY' CHECK (report_type IN ('INVENTORY', 'VALUATION', 'FINANCIAL', 'CATALOG', 'WANTLIST', 'PRICE_TREND', 'CUSTOM', 'PAGE_SET')),
+                        execution_mode TEXT NOT NULL DEFAULT 'SINGLE_FILE' CHECK (execution_mode IN ('SINGLE_FILE', 'DIRECTORY_BUNDLE')),
+                        target_type TEXT NOT NULL DEFAULT 'GLOBAL' CHECK (target_type IN ('GLOBAL', 'SET', 'ALL_SETS', 'PAGE_SET')),
+                        target_set_id TEXT REFERENCES collectible_set(id) ON DELETE SET NULL,
+                        target_page_set_id TEXT REFERENCES page_set(id) ON DELETE SET NULL,
+                        filter_id TEXT REFERENCES saved_filter(id) ON DELETE SET NULL,
+                        query_override TEXT,
+                        sort_query TEXT,
+                        output_format TEXT NOT NULL DEFAULT 'HTML' CHECK (output_format IN ('HTML', 'MARKDOWN', 'CSV', 'JSON', 'TEXT', 'PDF', 'PLUGIN')),
+                        template_content TEXT NOT NULL CHECK (length(trim(template_content)) > 0),
+                        parameters_schema TEXT DEFAULT '{}' CHECK (parameters_schema IS NULL OR json_valid(parameters_schema)),
+                        is_system INTEGER NOT NULL DEFAULT 0 CHECK (is_system IN (0, 1)),
+                        is_favorite INTEGER NOT NULL DEFAULT 0 CHECK (is_favorite IN (0, 1)),
+                        sort_order INTEGER NOT NULL DEFAULT 0,
+                        trigger_completion_hooks INTEGER NOT NULL DEFAULT 0 CHECK (trigger_completion_hooks IN (0, 1)),
+                        trigger_delay_seconds INTEGER NOT NULL DEFAULT 2 CHECK (trigger_delay_seconds >= 0),
+                        allow_plugin_trigger INTEGER NOT NULL DEFAULT 1 CHECK (allow_plugin_trigger IN (0, 1)),
+                        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE (category_id, name)
+                    );
+                    """.trimIndent(),
+                    0,
+                )
+                driver.execute(null, "INSERT INTO report_definition_dg_tmp ($destColNames) SELECT $srcExprs FROM report_definition;", 0)
+                driver.execute(null, "DROP TABLE report_definition;", 0)
+                driver.execute(null, "ALTER TABLE report_definition_dg_tmp RENAME TO report_definition;", 0)
+                driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_report_def_category ON report_definition(category_id);", 0)
+                driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_report_def_code ON report_definition(code);", 0)
+                driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_report_def_type ON report_definition(report_type);", 0)
+                driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_report_def_fav ON report_definition(is_favorite);", 0)
+                driver.execute(
+                    null,
+                    """
+                    CREATE VIEW report_definition_view AS
+                    SELECT 
+                        rd.id,
+                        rd.code,
+                        rd.category_id,
+                        cs.name AS category_name,
+                        cs.code AS category_code,
+                        rd.name,
+                        rd.description,
+                        rd.report_type,
+                        rd.execution_mode,
+                        rd.target_type,
+                        rd.target_set_id,
+                        cset.name AS target_set_name,
+                        rd.target_page_set_id,
+                        ps.name AS target_page_set_name,
+                        rd.filter_id,
+                        sf.name AS filter_name,
+                        rd.query_override,
+                        rd.sort_query,
+                        rd.output_format,
+                        rd.template_content,
+                        rd.parameters_schema,
+                        rd.is_system,
+                        rd.is_favorite,
+                        rd.sort_order,
+                        rd.trigger_completion_hooks,
+                        rd.trigger_delay_seconds,
+                        rd.allow_plugin_trigger,
+                        rd.created_at,
+                        rd.updated_at
+                    FROM report_definition rd
+                    LEFT JOIN category_schema cs ON rd.category_id = cs.id
+                    LEFT JOIN saved_filter sf ON rd.filter_id = sf.id
+                    LEFT JOIN collectible_set cset ON rd.target_set_id = cset.id
+                    LEFT JOIN page_set ps ON rd.target_page_set_id = ps.id;
+                    """.trimIndent(),
+                    0,
+                )
+            } catch (e: Exception) {
+                OmnixLogger.e("DatabaseMigrationManager", "Failed to migrate report_definition table", e)
+            } finally {
+                driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            }
         }
     }
 }

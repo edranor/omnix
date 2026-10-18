@@ -71,7 +71,6 @@ kotlin {
         val jvmMain by getting {
             dependencies {
                 implementation(libs.sqldelight.jvm)
-                implementation("io.pebbletemplates:pebble:3.2.2")
                 implementation("com.google.zxing:core:3.5.3")
                 implementation(libs.pdfbox)
                 implementation(libs.ktor.client.okhttp)

@@ -103,8 +103,8 @@ data class FieldNode(
  *
  * @property layoutElements Ordered collection of visual nodes defining the view layout.
  * @property abbreviations Map of field keys to shortened label abbreviations.
- * @property variantHeadingExpression Pebble template expression for variant group headings.
- * @property variantSubHeadingExpression Pebble template expression for variant subheadings.
+ * @property variantHeadingExpression Expression for variant group headings.
+ * @property variantSubHeadingExpression Expression for variant subheadings.
  * @property imageBackground Background color style applied behind item images.
  */
 data class DetailLayoutSettings(

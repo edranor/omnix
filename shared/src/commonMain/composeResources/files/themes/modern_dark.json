@@ -1,0 +1,14 @@
+{
+  "id": "modern_dark",
+  "name": "Modern Dark",
+  "accentColor": "#58a6ff",
+  "surfaceColor": "#161b22",
+  "zebraColor": "#21262d",
+  "borderColor": "#30363d",
+  "textColorPrimary": "#f0f6fc",
+  "textColorSecondary": "#8b949e",
+  "fontFamily": "Helvetica",
+  "tableDensity": "normal",
+  "cardRadiusMm": 4.0,
+  "isDark": true
+}

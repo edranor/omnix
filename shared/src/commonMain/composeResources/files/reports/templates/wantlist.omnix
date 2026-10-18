@@ -1,0 +1,23 @@
+report title="Want List / Acquisition Targets", subtitle="Missing collectibles and targeted conditions | Target Items: {summary.wantedCount}", mode="document", theme="executive_navy"
+orientation "portrait"
+page_size "A4"
+margins 15.0, 15.0, 12.0, 12.0
+header "Want List / Acquisition Targets", font="Helvetica", size=9.0, align="center"
+footer "Generated: {report.generatedAt} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+spacer 2.0
+
+table density="compact", zebra=true
+    column "Catalog Code", align="left", width=16%
+    column "Target Item", align="left", width=36%
+    column "Country", align="left", width=18%
+    column "Year", align="left", width=10%
+    column "Condition", align="left", width=10%
+    column "Status", align="center", width=10%
+
+    for item in items
+        if item.status == "WANTED" or item.status == "MISSING" or report.type != "WANTLIST"
+            row [item.catalogCode, item.title, item.countryName, item.issueYear, if_empty(item.conditionName, "Any"), item.status]
+        end
+    end
+end

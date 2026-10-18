@@ -552,7 +552,7 @@ class AlbumEasyAstEmitter {
         val fontCode = resolveAeFontCode(footer.font)
         val fontSize = fmt(footer.font.sizePt)
 
-        if (text.contains("{page_number}") || text.contains("{page_count}")) {
+        if (text.contains("{page_number}") || text.contains("{page_count}") || text.contains("{total_pages}")) {
             sb.appendLine("ALBUM_PAGES_NUMBER ($fontCode $fontSize $alignCode ${footer.startPageNumber})")
         } else if (text.contains("{date")) {
             sb.appendLine("ALBUM_PAGES_DATE ($fontCode $fontSize $alignCode \"${escapeAeString(footer.dateFormat)}\")")

@@ -85,5 +85,20 @@
       "samples/sample_plugin.js",
       "samples/sample_plugin.sh"
     ]
+  },
+  {
+    "id": "builtin_react_exporter",
+    "name": "React TSX Component",
+    "description": "Exports report items as a modern, responsive TypeScript React functional component (.tsx) with live search and lightbox modal.",
+    "executable": "node",
+    "arguments": "react_exporter.js",
+    "hook": "REPORT_EXPORTER",
+    "outputExtension": ".tsx",
+    "showInRowMenu": false,
+    "showInTableContext": false,
+    "showInDetailContext": false,
+    "files": [
+      "react_exporter.js"
+    ]
   }
 ]

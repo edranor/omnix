@@ -44,6 +44,9 @@ enum class ToolHook {
 
     /** Automatically triggered when a database backup snapshot is created. */
     ON_BACKUP_COMPLETED,
+
+    /** Invoked as an external report output format exporter plugin. */
+    REPORT_EXPORTER,
 }
 
 /**
@@ -58,6 +61,7 @@ enum class ToolHook {
  * @property showInTableContext Whether this tool appears in the top-level table/list action menu.
  * @property showInDetailContext Whether this tool appears in the item detail extension menu.
  * @property hook The lifecycle trigger hook associated with this tool.
+ * @property outputExtension Optional file extension (e.g. ".tsx") if this tool acts as a report exporter.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -74,9 +78,13 @@ data class CustomTool(
     @JsonNames("showInDetailsMenu", "showInDetailMenu")
     val showInDetailContext: Boolean = true,
     val hook: ToolHook = ToolHook.MANUAL,
+    val outputExtension: String? = null,
 ) {
     /** Alias for [showInRowMenu] matching row context terminology. */
     val showInRowContext: Boolean get() = showInRowMenu
+
+    /** True if this tool serves as a report format exporter plugin. */
+    val isReportExporter: Boolean get() = hook == ToolHook.REPORT_EXPORTER || !outputExtension.isNullOrBlank()
 
     companion object {
         /**

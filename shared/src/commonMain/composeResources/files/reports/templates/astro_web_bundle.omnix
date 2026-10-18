@@ -1,0 +1,29 @@
+bundle_item
+    frontmatter
+        id item.id
+        title item.title
+        catalog_code item.catalogCode
+        category item.categoryName
+        country item.countryName
+        issue_year item.issueYear
+        face_value item.faceValue
+        status item.status
+        condition_name item.conditionName
+        condition_code item.conditionCode
+        quantity item.quantity
+        image item.imagePath
+        current_value item.currentValue
+        purchase_price item.purchasePrice
+    end
+    markdown
+        "# {item.title}"
+        ""
+        "- **Catalog Reference**: {item.catalogCode}"
+        "- **Country / Issuer**: {item.countryName}"
+        "- **Year of Issue**: {item.issueYear}"
+        "- **Face Value**: {item.faceValue}"
+        "- **Condition**: {item.conditionName} ({item.conditionCode})"
+        "- **Status**: {item.status}"
+        "- **Location**: {item.locationName}"
+    end
+end

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{TITLE}}</title>
+    <style>
+{{BASE_CSS}}
+{{THEME_CSS}}
+
+        /* Gallery Layout Styles */
+        .controls-bar {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 250px;
+            padding: 10px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--card-radius);
+            font-size: 14px;
+            background-color: var(--surface-color);
+            color: var(--text-primary);
+            outline: none;
+            transition: border-color 0.15s ease;
+        }
+
+        .search-box:focus {
+            border-color: var(--accent-color);
+        }
+
+        .stat-counter {
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 20px;
+        }
+
+        .gallery-card {
+            background-color: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: var(--card-radius);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        }
+
+        .gallery-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            border-color: var(--accent-color);
+        }
+
+        .card-image-wrap {
+            height: 180px;
+            background-color: var(--zebra-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .card-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .card-body {
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .card-subtitle {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .card-tags {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: auto;
+            padding-top: 8px;
+        }
+
+        .tag-badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            background-color: var(--zebra-color);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        /* Lightbox Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background-color: var(--surface-color);
+            border-radius: var(--card-radius);
+            max-width: 800px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            padding: 24px;
+            position: relative;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border: none;
+            background: none;
+        }
+
+        .modal-img {
+            max-width: 100%;
+            max-height: 450px;
+            display: block;
+            margin: 0 auto 16px;
+            border-radius: var(--card-radius);
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>{{TITLE}}</h1>
+        {{SUBTITLE}}
+{{KPI_CONTENT}}
+    </header>
+
+{{CONTROLS}}
+
+    <main class="gallery-grid" id="galleryGrid">
+{{GALLERY_ITEMS}}
+    </main>
+
+    {{FOOTER_SECTION}}
+</div>
+
+<!-- Modal Lightbox -->
+<div id="imageModal" class="modal itemModal" data-modal="itemModal" onclick="closeModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="closeModal(event)">&times;</button>
+        <img id="modalImg" class="modal-img" src="" alt="">
+        <h2 id="modalTitle" style="font-size: 18px; margin-bottom: 6px;"></h2>
+        <p id="modalSubtitle" style="color: var(--text-secondary); font-size: 13px; margin-bottom: 12px;"></p>
+        <div id="modalTags" class="card-tags"></div>
+    </div>
+</div>
+
+<script>
+{{SEARCH_JS}}
+{{LIGHTBOX_JS}}
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@
 
 Welcome to the **Omnix Advanced User Manual** — an in-depth technical and architectural reference for power users, developers, and collectors who wish to leverage Omnix's extensibility. This manual covers advanced topic areas including:
 - Custom SQLite schemas, database architectures, and data migration management.
-- Pebble/Jinja templating syntax, custom report design, and Static Site Generation (SSG).
+- Omnix DSL (ODSL) reporting syntax, custom report design, presentation shells/themes, and Static Site Generation (SSG).
 - Event-driven report automation triggers.
 - Embedded QuickJS sandboxing and custom importer plugins.
 - Dynamic data transformation rules, formula engines, and Omnix Page DSL layout blueprints.
@@ -915,7 +915,7 @@ end
 
 ## 8. Templated Reporting System & Static Website Creator
 
-Omnix features an extensible, Pebble-based reporting and static website creator engine. Accessible directly from the main navigation drawer under **Page Sets & Reports → Reports**, this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
+Omnix features an extensible, ODSL-based reporting and static website creator engine. Accessible directly from the main navigation drawer under **Page Sets & Reports → Reports**, this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
 
 ### Built-In System Templates
 Omnix comes pre-seeded with sixteen production-ready templates dynamically loaded from app resources and stored in SQLite (`report_definition` and `report_definition_view`):
@@ -994,7 +994,7 @@ From the **Reports Screen**, you can:
 - **Custom Template Authoring & Editing (`ReportTemplateEditorDialog`)**:
   - **Format-Tailored Boilerplates**: When creating a custom report, the editor offers format-aware starting code tailored to HTML, CSV, JSON, Markdown, or Plain Text via the **"Insert Boilerplate"** button.
   - **Template Variables Helper**: Click **"Template Variables"** to open an interactive cheat sheet listing all available variables grouped into Core Collectible Attributes, Financials, Grading & Media, Report Metadata, Aggregated Totals, and Control Flow logic, with one-click insertion into the editor. Both `camelCase` (e.g. `{{ item.catalogCode }}`) and `snake_case` (e.g. `{{ item.catalog_code }}`) are supported interchangeably.
-  - **Export & Import Templates**: Easily share or backup custom Pebble templates using native file pickers via **"Export Template"** and **"Import Template"** (`.j2` / `.pebble`).
+  - **Export & Import Templates**: Easily share or backup custom ODSL templates using native file pickers via **"Export Template"** and **"Import Template"** (`.omnix`).
   - **Multiplatform Editor**: Full vertical scrolling support with smooth keyboard and mouse navigation across desktop and touch screens.
 
 ---
@@ -1405,7 +1405,6 @@ Omnix relies on the incredible work of the open-source community and third-party
 - **SQLDelight** (Cash App)
 - **Koin Dependency Injection** (Insert-Koin)
 - **QuickJS Engine** (Fabrice Bellard) — Powering the Colnect importer
-- **Pebble Templates** (Mitchell Bösecke) — Powering the Reporting and Static Site Generator
 - **OpenPDF** — Powering native in-process vector PDF album page compilation
 - **AlbumEasy** (Colin Bogle) — External interchange format support
 - **Colnect** — Providing the massive, community-driven collectibles database that users can import.

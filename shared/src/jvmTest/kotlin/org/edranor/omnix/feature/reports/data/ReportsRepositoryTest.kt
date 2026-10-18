@@ -270,11 +270,11 @@ class ReportsRepositoryTest {
             // Concurrent reads of templates to verify thread safety
             val filenames =
                 listOf(
-                    "web_showcase.html",
-                    "astro_web_bundle.md",
-                    "valuation_insurance.html",
-                    "full_inventory.csv",
-                    "full_inventory.json",
+                    "templates/web_showcase.omnix",
+                    "templates/astro_web_bundle.omnix",
+                    "templates/valuation_insurance.omnix",
+                    "templates/full_inventory.omnix",
+                    "templates/full_inventory_json.omnix",
                 )
             val loadedTemplates =
                 kotlinx.coroutines.coroutineScope {
@@ -431,5 +431,71 @@ class ReportsRepositoryTest {
             assertEquals("set_jubilee", fetched.targetSetId)
             assertEquals("1935 Silver Jubilee", fetched.targetSetName)
             assertEquals("sequence_order ASC, catalog_code ASC", fetched.sortQuery)
+        }
+
+    @Test
+    fun testSaveAndFetchReportWithCuratedSupportedFormats() =
+        runTest {
+            val curatedFormats = listOf(ReportOutputFormat.PDF, ReportOutputFormat.HTML, ReportOutputFormat.CSV)
+            val report =
+                ReportDefinitionModel(
+                    id = "rep_curated_formats",
+                    code = "CURATED_FORMATS_TEST",
+                    categoryId = "cat_stamps",
+                    name = "Curated Formats Test Report",
+                    outputFormat = ReportOutputFormat.PDF,
+                    supportedFormats = curatedFormats,
+                    templateContent = "report { title \"Test\" }",
+                )
+
+            repository.saveReportDefinition(report)
+
+            val fetched = repository.getReportDefinitionById("rep_curated_formats")
+            assertNotNull(fetched)
+            assertEquals(ReportOutputFormat.PDF, fetched.outputFormat)
+            assertEquals(curatedFormats, fetched.supportedFormats)
+            assertEquals(curatedFormats, fetched.effectiveSupportedFormats)
+            assertTrue(fetched.parametersSchema.contains("supported_formats"))
+        }
+
+    @Test
+    fun testPluginExporterFormatKeyPersistenceInReportDefinition() =
+        runTest {
+            val keys = listOf("PLUGIN:builtin_react_exporter", "HTML")
+            val schema = org.edranor.omnix.feature.reports.domain.injectSupportedFormatKeys("{}", keys)
+
+            val report =
+                ReportDefinitionModel(
+                    id = "rep_plugin_persisted",
+                    code = "PLUGIN_PERSISTED_TEST",
+                    name = "Plugin Persisted Test Report",
+                    outputFormat = ReportOutputFormat.PLUGIN,
+                    templateContent = "report { title \"Test\" }",
+                    parametersSchema = schema,
+                )
+
+            repository.saveReportDefinition(report)
+
+            val fetched = repository.getReportDefinitionById("rep_plugin_persisted")
+            assertNotNull(fetched)
+            assertEquals(ReportOutputFormat.PLUGIN, fetched.outputFormat)
+            assertEquals(keys, fetched.supportedFormatKeys)
+            assertTrue(fetched.parametersSchema.contains("PLUGIN:builtin_react_exporter"))
+
+            val pluginTool =
+                org.edranor.omnix.core.domain.tools.CustomTool(
+                    id = "builtin_react_exporter",
+                    name = "React TSX Component",
+                    type = org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN,
+                    path = "node",
+                    arguments = "export_react.js",
+                    hook = org.edranor.omnix.core.domain.tools.ToolHook.REPORT_EXPORTER,
+                    outputExtension = ".tsx",
+                )
+            val resolved = fetched.resolveEffectiveFormatDescriptors(listOf(pluginTool))
+            assertEquals(2, resolved.size)
+            assertEquals("PLUGIN:builtin_react_exporter", resolved[0].id)
+            assertTrue(resolved[0].isPlugin)
+            assertEquals("HTML", resolved[1].id)
         }
 }

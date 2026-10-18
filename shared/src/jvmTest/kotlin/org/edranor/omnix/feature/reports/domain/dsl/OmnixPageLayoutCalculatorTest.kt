@@ -197,4 +197,30 @@ class OmnixPageLayoutCalculatorTest {
             "Item box outerYMm (${itemBoxElement2.outerYMm}) should equal text bottom + defaultVerticalSpacingMm ($expectedYWithDefaultSpacing)",
         )
     }
+
+    @Test
+    fun `expands total_pages and page_number placeholders in running band`() {
+        val config =
+            AstPageConfig(
+                widthMm = 210.0,
+                heightMm = 297.0,
+                footer =
+                    AstRunningBandSpec(
+                        rightText = "Page {page_number} of {total_pages}",
+                        font = AstFontSpec("Helvetica", 8.0),
+                    ),
+            )
+        val p1 = AstPage(pageIndex = 1, config = config, nodes = emptyList())
+        val p2 = AstPage(pageIndex = 2, config = config, nodes = emptyList())
+        val ast = OmnixAlbumAst(title = "MultiPage", defaultPageConfig = config, pages = listOf(p1, p2))
+
+        val layouts = OmnixPageLayoutCalculator.calculateDocumentLayout(ast)
+        kotlin.test.assertEquals(2, layouts.size)
+
+        val bandText1 = layouts[0].bandTexts.first { it.align == TextBlockAlign.RIGHT }
+        val bandText2 = layouts[1].bandTexts.first { it.align == TextBlockAlign.RIGHT }
+
+        kotlin.test.assertEquals("Page 1 of 2", bandText1.lines.first())
+        kotlin.test.assertEquals("Page 2 of 2", bandText2.lines.first())
+    }
 }

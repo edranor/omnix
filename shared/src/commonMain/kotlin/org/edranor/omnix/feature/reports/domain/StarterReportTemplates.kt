@@ -17,51 +17,46 @@
 
 package org.edranor.omnix.feature.reports.domain
 
-import kotlinx.coroutines.runBlocking
-import omnix.shared.generated.resources.Res
-
 /**
- * Provider for starter boilerplate templates tailored to each [ReportOutputFormat].
- *
- * Boilerplates are loaded from `composeResources/files/reports/boilerplate.<ext>`
- * with fallback defaults if resources are unavailable.
+ * Provider for starter boilerplate ODSL templates tailored to each [ReportOutputFormat].
  */
 object StarterReportTemplates {
-    private fun loadResource(filename: String): String =
-        runBlocking {
-            Res.readBytes("files/reports/$filename").decodeToString()
-        }
-
     /**
-     * Retrieves the format-tailored starter template for the given [format].
+     * Retrieves the format-tailored starter ODSL template for the given [format].
      */
     fun getStarterTemplate(format: ReportOutputFormat): String {
-        val filename =
+        val theme =
             when (format) {
-                ReportOutputFormat.HTML -> "boilerplate.html"
-                ReportOutputFormat.MARKDOWN -> "boilerplate.md"
-                ReportOutputFormat.CSV -> "boilerplate.csv"
-                ReportOutputFormat.JSON -> "boilerplate.json"
-                ReportOutputFormat.TEXT -> "boilerplate.txt"
+                ReportOutputFormat.PDF -> "executive_navy"
+                ReportOutputFormat.HTML -> "modern_dark"
+                ReportOutputFormat.MARKDOWN -> "executive_navy"
+                ReportOutputFormat.CSV, ReportOutputFormat.JSON, ReportOutputFormat.TEXT, ReportOutputFormat.PLUGIN -> "compact_ledger"
             }
-        return try {
-            loadResource(filename)
-        } catch (_: Exception) {
-            getFallback(format)
-        }
-    }
+        val orientation = if (format == ReportOutputFormat.CSV) "landscape" else "portrait"
 
-    private fun getFallback(format: ReportOutputFormat): String =
-        when (format) {
-            ReportOutputFormat.HTML ->
-                "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title>{{ report.name }}</title>\n</head>\n<body>\n  <h1>{{ report.name }}</h1>\n  <p>Total items: {{ summary.totalItems }}</p>\n  <table>\n    <thead>\n      <tr>\n        <th>Category</th>\n        <th>Catalog Ref</th>\n        <th>Title</th>\n      </tr>\n    </thead>\n    <tbody>\n      {% for item in items %}\n      <tr>\n        <td>{{ item.categoryName }}</td>\n        <td>{{ item.catalogCode }}</td>\n        <td>{{ item.title }}</td>\n      </tr>\n      {% endfor %}\n    </tbody>\n  </table>\n</body>\n</html>"
-            ReportOutputFormat.MARKDOWN ->
-                "# {{ report.name }}\n\nTotal items: {{ summary.totalItems }}\n\n| Category | Catalog Ref | Title |\n| :--- | :--- | :--- |\n{% for item in items -%}\n| {{ item.categoryName }} | {{ item.catalogCode }} | {{ item.title }} |\n{% endfor %}"
-            ReportOutputFormat.CSV ->
-                "Category,Catalog Ref,Title\n{% for item in items -%}\n\"{{ item.categoryName }}\",\"{{ item.catalogCode }}\",\"{{ item.title }}\"\n{% endfor %}"
-            ReportOutputFormat.JSON ->
-                "{\n  \"reportName\": \"{{ report.name }}\",\n  \"totalItems\": {{ summary.totalItems }},\n  \"items\": [\n    {% for item in items %}\n    {\n      \"category\": \"{{ item.categoryName }}\",\n      \"catalogRef\": \"{{ item.catalogCode }}\",\n      \"title\": \"{{ item.title }}\"\n    }{% if not loop.last %},{% endif %}\n    {% endfor %}\n  ]\n}"
-            ReportOutputFormat.TEXT ->
-                "{{ report.name }}\nTotal items: {{ summary.totalItems }}\n========================================\n{% for item in items %}\n- [{{ item.categoryName }}] ({{ item.catalogCode }}) {{ item.title }}\n{% endfor %}"
-        }
+        return """
+            report title="{report.name}", subtitle="Collection Overview", mode="document", theme="$theme"
+            orientation "$orientation"
+            page_size "A4"
+            header "{report.name}", font="Helvetica", size=9.0, align="center"
+            footer "Generated: {report.generatedAt} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+            kpi_grid columns=2, style="card"
+                kpi "Total Items", value=summary.totalItems
+                kpi "Total Quantity", value=summary.totalQuantity
+            end
+
+            spacer 4.0
+
+            table density="compact", zebra=true
+                column "Category", align="left", width=25%
+                column "Catalog Ref", align="left", width=25%
+                column "Title", align="left", width=50%
+
+                for item in items
+                    row [item.categoryName, item.catalogCode, item.title]
+                end
+            end
+            """.trimIndent()
+    }
 }

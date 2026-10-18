@@ -1,0 +1,31 @@
+report title="Catalog Completion & Gap Checklist", subtitle="Chronological set completion showing owned vs missing catalog gaps", mode="document", theme="executive_navy"
+orientation "portrait"
+page_size "A4"
+margins 15.0, 15.0, 12.0, 12.0
+header "Catalog Completion & Gap Checklist", font="Helvetica", size=9.0, align="center"
+footer "Generated: {report.generatedAt} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+paragraph "<div class=\"progress-box\"><div class=\"progress-header\"><span class=\"progress-title\">Collection Completion</span> <span class=\"progress-stat\">{summary.completionPercentage}% Complete</span></div><div class=\"bar-bg\"><div class=\"bar-fill\" style=\"width: {summary.completionPercentage}%;\"></div></div><div class=\"progress-pills\"><span class=\"pill\">Owned: <strong>{summary.ownedCount}</strong></span> <span class=\"pill\">Wanted: <strong>{summary.wantedCount}</strong></span> <span class=\"pill\">Missing: <strong>{summary.missingCount}</strong></span> <span class=\"pill\">Total References: <strong>{summary.totalItems}</strong></span></div></div>"
+
+spacer 4.0
+
+table density="compact", zebra=true
+    column "Catalog Code", align="left", width=14%
+    column "Year", align="center", width=8%
+    column "Face Value", align="left", width=10%
+    column "Title / Description", align="left", width=30%
+    column "Country", align="left", width=14%
+    column "Status", align="center", width=12%
+    column "Condition", align="left", width=12%
+
+    for item in items
+        set status_badge = "<span class=\"badge badge-missing\">&#9675; Missing</span>"
+        if item.status == "OWNED"
+            set status_badge = "<span class=\"badge badge-owned\">&check; Owned</span>"
+        end
+        if item.status == "WANTED"
+            set status_badge = "<span class=\"badge badge-wanted\">&starf; Wanted</span>"
+        end
+        row [item.catalogCode, item.issueYear, item.faceValue, item.title, if_empty(item.countryName, "—"), status_badge, if_empty(item.conditionName, "—")]
+    end
+end

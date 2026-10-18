@@ -34,5 +34,11 @@
     "name": "On Backup Completed",
     "description": "Automatically invoked when a database backup snapshot is created. Backup file path is appended.",
     "event": "DatabaseBackupCompleted"
+  },
+  {
+    "id": "REPORT_EXPORTER",
+    "name": "Report Exporter Plugin",
+    "description": "Exports report AST and items into a specialized output format via CLI IPC.",
+    "event": null
   }
 ]

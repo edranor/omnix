@@ -123,5 +123,10 @@ object LifecycleHookRegistry {
                 "Automatically invoked when a database backup snapshot is created.",
                 "DatabaseBackupCompleted",
             ),
+            LifecycleHookDefinition(
+                "REPORT_EXPORTER",
+                "Report Exporter Plugin",
+                "Exports report AST and items into a specialized output format via CLI IPC.",
+            ),
         )
 }

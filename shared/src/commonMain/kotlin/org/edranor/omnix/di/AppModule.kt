@@ -305,7 +305,7 @@ val appModule =
             )
         }
         factory { org.edranor.omnix.feature.reports.domain.DirectPdfGenerator(getOrNull()) }
-        factory { org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator(get(), get(), getOrNull()) }
+        factory { org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator(get(), getOrNull()) }
         factory { org.edranor.omnix.feature.reports.presentation.TemplateManagementViewModel(get(), get(), get()) }
         factory {
             org.edranor.omnix.importer.OmnixJsonImporter(
@@ -417,8 +417,9 @@ val appModule =
                 imageRepository = getOrNull(),
                 pageSetRepository = getOrNull(),
                 collectibleSetRepository = getOrNull(),
-                templateEngine = get(),
                 externalToolsLauncher = get(),
+                customToolsManager = getOrNull(),
+                bundledPluginsManager = getOrNull(),
                 eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
             )
         }
@@ -432,6 +433,8 @@ val appModule =
                 pageSetRepository = getOrNull(),
                 collectibleSetRepository = getOrNull(),
                 settingsRepository = getOrNull(),
+                customToolsManager = getOrNull(),
+                bundledPluginsManager = getOrNull(),
             )
         }
     }

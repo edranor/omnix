@@ -1,0 +1,25 @@
+report title="Complete Inventory Spreadsheet", subtitle="All inventory items with locations, costs, and condition grades", mode="document", theme="compact_ledger"
+orientation "landscape"
+page_size "A4"
+margins 10.0, 10.0, 10.0, 10.0
+header "Complete Inventory Spreadsheet", font="Helvetica", size=9.0, align="center"
+footer "Exported: {report.generatedAt} | Items: {summary.totalItems} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+table density="compact", zebra=true
+    column "ID", align="left", width=8%
+    column "Title", align="left", width=20%
+    column "CatalogCode", align="left", width=10%
+    column "Category", align="left", width=10%
+    column "Country", align="left", width=10%
+    column "Year", align="center", width=6%
+    column "Status", align="center", width=6%
+    column "Condition", align="left", width=8%
+    column "Qty", align="right", width=4%
+    column "Cost", align="right", width=6%
+    column "Value", align="right", width=6%
+    column "Location", align="left", width=12%
+
+    for item in items
+        row [item.id, item.title, item.catalogCode, item.categoryName, item.countryName, item.issueYear, item.status, item.conditionName, item.quantity, if_empty(item.purchasePrice, "—"), if_empty(item.currentValue, "—"), if_empty(item.locationName, "—")]
+    end
+end

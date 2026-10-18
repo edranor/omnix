@@ -58,7 +58,7 @@ class ReportFieldDefinitionTest {
             assertTrue(field.label.isNotBlank(), "Field label cannot be blank: $field")
             assertTrue(field.snippet.isNotBlank(), "Field snippet cannot be blank: $field")
             assertTrue(
-                field.snippet.contains("{{") || field.snippet.contains("{%"),
+                field.snippet.contains("{") || field.snippet.contains("}"),
                 "Snippet must contain template syntax delimiters: ${field.snippet}",
             )
             assertTrue(
@@ -113,7 +113,7 @@ class ReportFieldDefinitionTest {
         assertTrue(reportSections.containsKey("Aggregated Summary Totals"))
 
         val logicSections = ReportFieldDefinition.groupedBySection(fields, "logic")
-        assertTrue(logicSections.containsKey("Pebble / Jinja Control Flow"))
+        assertTrue(logicSections.containsKey("ODSL Control Flow"))
     }
 
     @Test

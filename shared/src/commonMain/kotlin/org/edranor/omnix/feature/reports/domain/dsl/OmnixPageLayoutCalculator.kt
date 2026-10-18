@@ -946,6 +946,7 @@ object OmnixPageLayoutCalculator {
         return template
             .replace("{page_number}", pageIndex.toString())
             .replace("{page_count}", totalPages.toString())
+            .replace("{total_pages}", totalPages.toString())
             .replace(Regex("\\{date(?::([^}]+))?\\}")) { match ->
                 val fmtPattern = match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: defaultDateFormat
                 fmtPattern

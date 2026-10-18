@@ -29,7 +29,7 @@ import org.edranor.omnix.feature.reports.domain.ReportFieldDefinition
  * search syntax, UI layouts, and report templates.
  *
  * @property externalName Boundary token used in SQL column expressions, database schemas, and queries (snake_case).
- * @property internalName Domain model property name used in Kotlin models and Pebble templates (camelCase).
+ * @property internalName Domain model property name used in Kotlin models and ODSL templates (camelCase).
  * @property displayLabel Human-readable attribute label in UI dropdowns and table headers.
  * @property canonicalField Canonical token used in query expressions (e.g. "year", "country.name", "id"). Defaults to [externalName] if null.
  * @property name Optional explicit name identifier for reporting. Defaults to [internalName] if null.
@@ -121,7 +121,7 @@ data class ItemAttributeDefinition(
             section = section,
             name = effectiveName,
             label = label ?: displayLabel,
-            snippet = snippet ?: "{{ item.$effectiveName }}",
+            snippet = snippet ?: "{item.$effectiveName}",
             type = type,
             description = description,
             example = example,

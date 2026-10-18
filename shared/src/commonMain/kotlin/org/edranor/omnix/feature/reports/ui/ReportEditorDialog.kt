@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Storage
@@ -71,16 +72,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
+import org.edranor.omnix.feature.reports.domain.ReportFormatDescriptor
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
 import org.edranor.omnix.feature.reports.domain.ReportTargetType
 import org.edranor.omnix.feature.reports.domain.ReportTriggerEvents
 import org.edranor.omnix.feature.reports.domain.ReportType
 import org.edranor.omnix.feature.reports.domain.StarterReportTemplates
+import org.edranor.omnix.feature.reports.domain.injectSupportedFormatKeys
+import org.edranor.omnix.feature.reports.ui.components.CuratedFormatDescriptorChecklist
+import org.edranor.omnix.feature.reports.ui.components.CuratedFormatDescriptorDropdown
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
 import org.edranor.omnix.ui.components.SetPickerDialog
@@ -100,11 +106,39 @@ fun ReportEditorDialog(
     onDismiss: () -> Unit,
     existingReports: List<ReportDefinitionModel> = emptyList(),
     collectibleSets: List<CollectibleSetModel> = emptyList(),
+    availableExporterPlugins: List<CustomTool> = emptyList(),
     externalEditorPath: String? = null,
     onOpenExternalEditor: ((String) -> String?)? = null,
     onReloadExternalEditor: ((String) -> String?)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val allDescriptors =
+        remember(availableExporterPlugins) {
+            ReportFormatDescriptor.buildAllAvailable(availableExporterPlugins)
+        }
+    var defaultDescriptorId by remember(report, allDescriptors) {
+        mutableStateOf(
+            if (report.outputFormat == ReportOutputFormat.PLUGIN) {
+                report.supportedFormatKeys.firstNotNullOfOrNull { key ->
+                    allDescriptors.find { it.id == key || it.pluginId == key || "${ReportFormatDescriptor.PLUGIN_PREFIX}${it.pluginId}" == key }?.id
+                } ?: allDescriptors.firstOrNull { it.isPlugin }?.id
+                    ?: report.outputFormat.name
+            } else {
+                report.outputFormat.name
+            },
+        )
+    }
+    var supportedDescriptorIds by remember(report, availableExporterPlugins, defaultDescriptorId) {
+        val keys =
+            report.supportedFormatKeys
+                .filter { it != ReportOutputFormat.PLUGIN.name }
+                .toMutableSet()
+        if (defaultDescriptorId.isNotBlank() && defaultDescriptorId != ReportOutputFormat.PLUGIN.name) {
+            keys.add(defaultDescriptorId)
+        }
+        mutableStateOf(keys.toSet())
+    }
+
     var name by remember { mutableStateOf(report.name) }
     var code by remember { mutableStateOf(report.code) }
     var userModifiedCode by remember { mutableStateOf(!isNew && report.code.isNotBlank()) }
@@ -117,6 +151,7 @@ fun ReportEditorDialog(
     var reportType by remember { mutableStateOf(report.reportType) }
     var executionMode by remember { mutableStateOf(report.executionMode) }
     var outputFormat by remember { mutableStateOf(report.outputFormat) }
+    var supportedFormats by remember { mutableStateOf(report.effectiveSupportedFormats.toSet()) }
     var targetType by remember { mutableStateOf(report.targetType) }
     var selectedTargetSetId by remember { mutableStateOf(report.targetSetId) }
     var sortQuery by remember { mutableStateOf(report.sortQuery ?: "") }
@@ -211,15 +246,16 @@ fun ReportEditorDialog(
                     val navItems =
                         listOf(
                             Triple(0, "Basic", Icons.Outlined.Tune),
-                            Triple(1, "Data", Icons.Outlined.Storage),
-                            Triple(2, triggersTitle, Icons.Outlined.Bolt),
-                            Triple(3, "Permissions", Icons.Outlined.Security),
+                            Triple(1, "Supported Formats", Icons.Outlined.Description),
+                            Triple(2, "Data", Icons.Outlined.Storage),
+                            Triple(3, triggersTitle, Icons.Outlined.Bolt),
+                            Triple(4, "Permissions", Icons.Outlined.Security),
                         )
 
                     Column(
                         modifier =
                             Modifier
-                                .width(180.dp)
+                                .width(195.dp)
                                 .fillMaxHeight()
                                 .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -278,7 +314,7 @@ fun ReportEditorDialog(
                                     Modifier
                                         .fillMaxSize()
                                         .verticalScroll(scrollState)
-                                        .padding(end = 4.dp),
+                                        .padding(end = 12.dp),
                             ) {
                                 when (selectedTabIndex) {
                                     0 -> {
@@ -346,12 +382,11 @@ fun ReportEditorDialog(
 
                                         Spacer(modifier = Modifier.height(12.dp))
 
-                                        // Execution Mode & Output Format (shared row)
+                                        // Execution Mode & Default Format (shared row)
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         ) {
-                                            // Execution Mode
                                             DesktopDropdownField(
                                                 label = "Mode",
                                                 value = executionMode.displayName,
@@ -370,28 +405,72 @@ fun ReportEditorDialog(
                                                 }
                                             }
 
-                                            // Output Format
-                                            DesktopDropdownField(
-                                                label = "Format",
-                                                value = outputFormat.name,
-                                                expanded = formatMenuExpanded,
-                                                onExpandedChange = { formatMenuExpanded = it },
+                                            // Default Format
+                                            val currentDefaultDescriptor = allDescriptors.find { it.id == defaultDescriptorId } ?: allDescriptors.first()
+
+                                            CuratedFormatDescriptorDropdown(
+                                                label = "Default Format",
+                                                selectedDescriptor = currentDefaultDescriptor,
+                                                availableDescriptors = allDescriptors,
+                                                onDescriptorSelected = { desc ->
+                                                    defaultDescriptorId = desc.id
+                                                    if (desc.id !in supportedDescriptorIds) {
+                                                        supportedDescriptorIds = supportedDescriptorIds + desc.id
+                                                    }
+                                                    outputFormat = desc.coreFormat ?: ReportOutputFormat.PLUGIN
+                                                },
                                                 modifier = Modifier.weight(1f),
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.height(14.dp))
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = "${supportedDescriptorIds.size} format${if (supportedDescriptorIds.size != 1) "s" else ""} enabled for runners.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            TextButton(
+                                                onClick = { selectedTabIndex = 1 },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                             ) {
-                                                ReportOutputFormat.entries.forEach { format ->
-                                                    DropdownMenuItem(
-                                                        text = { Text("${format.name} (${format.extension})", softWrap = false) },
-                                                        onClick = {
-                                                            outputFormat = format
-                                                            formatMenuExpanded = false
-                                                        },
-                                                    )
-                                                }
+                                                Text("Curate supported formats...", style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
                                     }
 
                                     1 -> {
+                                        // Supported Output Formats Checklist
+                                        CuratedFormatDescriptorChecklist(
+                                            selectedKeys = supportedDescriptorIds,
+                                            onKeysChanged = { updated ->
+                                                supportedDescriptorIds = updated
+                                                if (defaultDescriptorId !in updated && updated.isNotEmpty()) {
+                                                    defaultDescriptorId = updated.first()
+                                                    val desc = allDescriptors.find { it.id == defaultDescriptorId }
+                                                    outputFormat = desc?.coreFormat ?: ReportOutputFormat.PLUGIN
+                                                }
+                                            },
+                                            defaultKey = defaultDescriptorId,
+                                            onDefaultKeyChanged = { newDefaultId ->
+                                                defaultDescriptorId = newDefaultId
+                                                if (newDefaultId !in supportedDescriptorIds) {
+                                                    supportedDescriptorIds = supportedDescriptorIds + newDefaultId
+                                                }
+                                                val desc = allDescriptors.find { it.id == newDefaultId }
+                                                outputFormat = desc?.coreFormat ?: ReportOutputFormat.PLUGIN
+                                            },
+                                            availableDescriptors = allDescriptors,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+
+                                    2 -> {
                                         // Category Scope (own row)
                                         val currentCatName = categories.find { it.id == selectedCategoryId }?.name ?: "All Categories (Global)"
                                         DesktopDropdownField(
@@ -539,7 +618,7 @@ fun ReportEditorDialog(
                                         }
                                     }
 
-                                    2 -> {
+                                    3 -> {
                                         Text(
                                             text = "Automated Triggers (Run on Events)",
                                             style = MaterialTheme.typography.titleSmall,
@@ -714,7 +793,7 @@ fun ReportEditorDialog(
                                         }
                                     }
 
-                                    3 -> {
+                                    4 -> {
                                         Text(
                                             text = "Execution & Lifecycle Permissions",
                                             style = MaterialTheme.typography.titleSmall,
@@ -776,6 +855,11 @@ fun ReportEditorDialog(
                                     }
                                 }
                             }
+
+                            ReportEditorScrollbar(
+                                scrollState = scrollState,
+                                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                            )
                         }
                     }
                 }
@@ -800,6 +884,27 @@ fun ReportEditorDialog(
                         Text("Edit Template...")
                     }
 
+                    val initialDefaultDescId =
+                        if (report.outputFormat == ReportOutputFormat.PLUGIN) {
+                            report.supportedFormatKeys.firstNotNullOfOrNull { key ->
+                                allDescriptors.find { it.id == key || it.pluginId == key || "${ReportFormatDescriptor.PLUGIN_PREFIX}${it.pluginId}" == key }?.id
+                            } ?: allDescriptors.firstOrNull { it.isPlugin }?.id
+                                ?: report.outputFormat.name
+                        } else {
+                            report.outputFormat.name
+                        }
+                    val initialSupportedKeys =
+                        report.supportedFormatKeys
+                            .filter { it != ReportOutputFormat.PLUGIN.name }
+                            .toSet()
+                            .let { keys ->
+                                if (initialDefaultDescId.isNotBlank() && initialDefaultDescId != ReportOutputFormat.PLUGIN.name) {
+                                    keys + initialDefaultDescId
+                                } else {
+                                    keys
+                                }
+                            }
+
                     val hasChanges =
                         isNew ||
                             name.trim() != report.name ||
@@ -807,7 +912,7 @@ fun ReportEditorDialog(
                             (description.trim().ifBlank { null }) != report.description ||
                             reportType != report.reportType ||
                             executionMode != report.executionMode ||
-                            outputFormat != report.outputFormat ||
+                            defaultDescriptorId != initialDefaultDescId ||
                             targetType != report.targetType ||
                             selectedTargetSetId != report.targetSetId ||
                             (sortQuery.trim().ifBlank { null }) != report.sortQuery ||
@@ -817,7 +922,8 @@ fun ReportEditorDialog(
                             selectedTriggerEvents != report.triggerEvents.toSet() ||
                             triggerDelaySeconds != report.triggerDelaySeconds ||
                             allowPluginTrigger != report.allowPluginTrigger ||
-                            templateContent != report.templateContent
+                            templateContent != report.templateContent ||
+                            supportedDescriptorIds != initialSupportedKeys
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
@@ -830,9 +936,23 @@ fun ReportEditorDialog(
                         Button(
                             onClick = {
                                 if (name.isNotBlank() && code.isNotBlank() && !isDuplicateCode) {
+                                    val chosenDefault = allDescriptors.find { it.id == defaultDescriptorId } ?: allDescriptors.first()
+                                    val finalOutputFormat = chosenDefault.coreFormat ?: ReportOutputFormat.PLUGIN
+                                    val chosenDescriptors = allDescriptors.filter { it.id in supportedDescriptorIds || it.id == defaultDescriptorId }
+                                    val coreFormats = chosenDescriptors.mapNotNull { it.coreFormat }
+
+                                    // Ensure defaultDescriptorId is the FIRST key in supported format keys
+                                    val allSelectedIds =
+                                        if (defaultDescriptorId in supportedDescriptorIds) {
+                                            listOf(defaultDescriptorId) + (supportedDescriptorIds - defaultDescriptorId)
+                                        } else {
+                                            listOf(defaultDescriptorId) + supportedDescriptorIds
+                                        }
+                                    val finalParametersSchema = injectSupportedFormatKeys(report.parametersSchema, allSelectedIds)
+
                                     val finalContent =
                                         templateContent.ifBlank {
-                                            StarterReportTemplates.getStarterTemplate(outputFormat)
+                                            StarterReportTemplates.getStarterTemplate(finalOutputFormat)
                                         }
                                     val finalCode =
                                         code.trim().ifBlank {
@@ -845,7 +965,9 @@ fun ReportEditorDialog(
                                             description = description.trim().ifBlank { null },
                                             reportType = reportType,
                                             executionMode = executionMode,
-                                            outputFormat = outputFormat,
+                                            outputFormat = finalOutputFormat,
+                                            supportedFormats = coreFormats,
+                                            parametersSchema = finalParametersSchema,
                                             targetType = targetType,
                                             targetSetId = if (targetType == ReportTargetType.SET) selectedTargetSetId else null,
                                             sortQuery = sortQuery.trim().ifBlank { null },

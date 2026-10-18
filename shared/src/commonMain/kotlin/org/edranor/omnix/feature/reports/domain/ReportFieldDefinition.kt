@@ -333,10 +333,10 @@ data class ReportFieldDefinition(
                 ),
                 ReportFieldDefinition(
                     group = "logic",
-                    section = "Pebble / Jinja Control Flow",
+                    section = "ODSL Control Flow",
                     name = "loop_items",
                     label = "Loop Items (for item in items)",
-                    snippet = "{% for item in items %}\n\n{% endfor %}",
+                    snippet = "for item in items {\n\n}",
                     type = "control_flow",
                     description = "Loop across all items in the dataset",
                 ),

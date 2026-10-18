@@ -381,4 +381,72 @@ class DatabaseIntegrityConstraintsTest {
             )
         }
     }
+
+    @Test
+    fun testReportDefinitionOutputFormatMigrationExpandsCheckConstraint() {
+        // 1. Manually downgrade report_definition table to legacy CHECK constraint without PDF
+        driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+        driver.execute(null, "DROP VIEW IF EXISTS report_definition_view;", 0)
+        driver.execute(
+            null,
+            """
+            CREATE TABLE report_definition_legacy (
+                id TEXT PRIMARY KEY,
+                code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                output_format TEXT NOT NULL DEFAULT 'HTML' CHECK (output_format IN ('HTML', 'MARKDOWN', 'CSV', 'JSON', 'TEXT')),
+                template_content TEXT NOT NULL
+            );
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(
+            null,
+            """
+            INSERT INTO report_definition_legacy (id, code, name, output_format, template_content)
+            VALUES ('rep_test_legacy', 'REP_TEST', 'Test Report', 'HTML', 'report "Test"');
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(null, "DROP TABLE report_definition;", 0)
+        driver.execute(null, "ALTER TABLE report_definition_legacy RENAME TO report_definition;", 0)
+        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+
+        // 2. Verify inserting PDF on legacy table fails CHECK constraint
+        assertFailsWith<SQLException> {
+            driver.execute(
+                null,
+                """
+                INSERT INTO report_definition (id, code, name, output_format, template_content)
+                VALUES ('rep_pdf_fail', 'REP_PDF', 'PDF Report', 'PDF', 'report "PDF"');
+                """.trimIndent(),
+                0,
+            )
+        }
+
+        // 3. Run migration
+        DatabaseMigrationManager().migrateIfNeeded(driver)
+
+        // 4. Verify existing report was preserved
+        val count = countRows("SELECT count(*) FROM report_definition WHERE id = 'rep_test_legacy';")
+        assertEquals(1L, count)
+
+        // 5. Verify PDF and PLUGIN can now be inserted successfully
+        val newFormats = listOf("PDF", "PLUGIN")
+        for (format in newFormats) {
+            driver.execute(
+                null,
+                """
+                INSERT INTO report_definition (id, code, name, output_format, template_content)
+                VALUES ('rep_$format', 'CODE_$format', '$format Report', '$format', 'report "$format"');
+                """.trimIndent(),
+                0,
+            )
+        }
+
+        val pdfCount = countRows("SELECT count(*) FROM report_definition WHERE output_format = 'PDF';")
+        assertEquals(1L, pdfCount)
+        val pluginCount = countRows("SELECT count(*) FROM report_definition WHERE output_format = 'PLUGIN';")
+        assertEquals(1L, pluginCount)
+    }
 }

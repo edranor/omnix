@@ -1,0 +1,20 @@
+report title="{report.name}", subtitle="Self-contained collection showcase with responsive gallery", mode="gallery", theme="modern_dark"
+orientation "portrait"
+page_size "A4"
+header "{report.name}", font="Helvetica", size=9.0, align="center"
+footer "Generated with Omnix | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="center"
+
+kpi_grid columns=4, style="card"
+    kpi "Total Items", value=summary.totalItems
+    kpi "Total Quantity", value=summary.totalQuantity
+    kpi "Countries", value=summary.countryCount
+    kpi "Total Valuation", value="{currency.symbol}{summary.totalCurrentValue}"
+end
+
+spacer 4.0
+
+gallery search=true, filter=true, columns=4
+    for item in items
+        card id=item.id, title=item.title, subtitle=item.catalogCode, image=item.imagePath, badge=item.conditionName, tags=[item.countryName, item.categoryName], face_value=item.faceValue
+    end
+end

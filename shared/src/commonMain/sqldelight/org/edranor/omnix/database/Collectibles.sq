@@ -806,7 +806,7 @@ CREATE TABLE report_definition (
     filter_id TEXT REFERENCES saved_filter(id) ON DELETE SET NULL,
     query_override TEXT,
     sort_query TEXT,
-    output_format TEXT NOT NULL DEFAULT 'HTML' CHECK (output_format IN ('HTML', 'MARKDOWN', 'CSV', 'JSON', 'TEXT')),
+    output_format TEXT NOT NULL DEFAULT 'HTML' CHECK (output_format IN ('HTML', 'MARKDOWN', 'CSV', 'JSON', 'TEXT', 'PDF', 'PLUGIN')),
     template_content TEXT NOT NULL CHECK (length(trim(template_content)) > 0),
     parameters_schema TEXT DEFAULT '{}' CHECK (parameters_schema IS NULL OR json_valid(parameters_schema)),
     is_system INTEGER NOT NULL DEFAULT 0 CHECK (is_system IN (0, 1)),

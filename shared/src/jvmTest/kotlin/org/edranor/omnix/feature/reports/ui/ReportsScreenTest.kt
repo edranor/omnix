@@ -33,7 +33,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
-import org.edranor.omnix.core.utils.PebbleTemplateEngine
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
@@ -180,6 +179,44 @@ class ReportsScreenTest {
         val resultReport = assertNotNull(savedReport)
         assertEquals("My Modified Web Showcase", resultReport.name)
         assertTrue(resultReport.templateContent.contains("{{ item.acquiredFrom }}"))
+    }
+
+    @Test
+    fun testCuratedFormatChecklistSelectAllAndDefaultOnly() {
+        var selectedFormats = setOf(ReportOutputFormat.HTML, ReportOutputFormat.PDF)
+        var defaultFormat = ReportOutputFormat.HTML
+
+        composeTestRule.setContent {
+            org.edranor.omnix.feature.reports.ui.components.CuratedFormatChecklist(
+                selectedFormats = selectedFormats,
+                onFormatsChanged = { selectedFormats = it },
+                defaultFormat = defaultFormat,
+                onDefaultFormatChanged = { defaultFormat = it },
+            )
+        }
+
+        // Verify Supported Output Formats checklist header and buttons are displayed
+        composeTestRule.onNodeWithText("Supported Output Formats").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Select All").assertIsDisplayed().assertIsEnabled().performClick()
+        val expectedAll = ReportOutputFormat.entries.filter { it != ReportOutputFormat.PLUGIN }.toSet()
+        assertEquals(expectedAll, selectedFormats)
+
+        // Re-compose with all formats selected
+        composeTestRule.setContent {
+            org.edranor.omnix.feature.reports.ui.components.CuratedFormatChecklist(
+                selectedFormats = selectedFormats,
+                onFormatsChanged = { selectedFormats = it },
+                defaultFormat = defaultFormat,
+                onDefaultFormatChanged = { defaultFormat = it },
+            )
+        }
+
+        // Select All should now be disabled since all formats are enabled
+        composeTestRule.onNodeWithText("Select All").assertIsNotEnabled()
+
+        // Click Default Only
+        composeTestRule.onNodeWithText("Default Only").assertIsEnabled().performClick()
+        assertEquals(setOf(ReportOutputFormat.HTML), selectedFormats)
     }
 
     @Test
@@ -394,6 +431,84 @@ class ReportsScreenTest {
     }
 
     @Test
+    fun testRunReportDialogCuratedFormatSelectionAndHybridResults() {
+        var selectedFormat: ReportOutputFormat? = null
+        var runClicked = false
+
+        val sampleResult =
+            ReportExecutionResult(
+                report = BuiltInReports.WEB_SHOWCASE_HTML,
+                renderedContent = "catalog_code,name,year\nUS-01,Inverted Jenny,1918\nGB-01,Penny Black,1840",
+                outputFormat = ReportOutputFormat.CSV,
+                executionMode = ReportExecutionMode.SINGLE_FILE,
+                generatedFilePath = "/tmp/sample_inventory.csv",
+                generatedDirectoryPath = null,
+                itemCount = 2,
+                generatedAt = "2026-10-18 12:00",
+            )
+
+        composeTestRule.setContent {
+            RunReportDialog(
+                report = BuiltInReports.WEB_SHOWCASE_HTML,
+                isRunning = false,
+                executionResult = sampleResult,
+                savedDatasets = emptyList(),
+                selectedDatasetOverrideId = null,
+                selectedFormatOverride = selectedFormat,
+                executedFormatOverride = ReportOutputFormat.CSV,
+                onSelectDatasetOverride = {},
+                onSelectFormatOverride = { selectedFormat = it },
+                onRun = { _, _, _, _, _, _ -> runClicked = true },
+                onOpenInBrowser = {},
+                onOpenFolder = {},
+                onDismiss = {},
+            )
+        }
+
+        // Verify Output Format selector is visible
+        composeTestRule.onNodeWithText("Output Format").assertIsDisplayed()
+
+        // Verify summary banner and hybrid results card
+        composeTestRule.onNodeWithText("Generated 2 items").assertIsDisplayed()
+        composeTestRule.onNodeWithText("/tmp/sample_inventory.csv").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Copy Path").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Copy Output").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Show in Folder").assertIsDisplayed()
+
+        // Verify in-app live monospace preview is rendered
+        composeTestRule.onNodeWithText("CSV Preview").assertExists()
+        composeTestRule.onNodeWithText("catalog_code,name,year\nUS-01,Inverted Jenny,1918\nGB-01,Penny Black,1840").assertExists()
+
+        // Switch to a new format (PDF)
+        composeTestRule.setContent {
+            RunReportDialog(
+                report = BuiltInReports.WEB_SHOWCASE_HTML,
+                isRunning = false,
+                executionResult = sampleResult,
+                savedDatasets = emptyList(),
+                selectedDatasetOverrideId = null,
+                selectedFormatOverride = ReportOutputFormat.PDF,
+                executedFormatOverride = ReportOutputFormat.CSV,
+                onSelectDatasetOverride = {},
+                onSelectFormatOverride = { selectedFormat = it },
+                onRun = { _, _, _, _, _, _ -> runClicked = true },
+                onOpenInBrowser = {},
+                onOpenFolder = {},
+                onDismiss = {},
+            )
+        }
+
+        // When format changed from executed format:
+        // - "Out of date" badge is displayed
+        // - Header shows "Override" badge
+        // - Dynamic action button displays "Generate as PDF" and is enabled
+        composeTestRule.onNodeWithText("Out of date").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Override").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Generate as PDF").assertIsDisplayed().assertIsEnabled().performClick()
+        assertTrue(runClicked)
+    }
+
+    @Test
     fun testTemplateEditorDialogWideModeAndActions() {
         var saveClicked = false
         var dismissClicked = false
@@ -471,7 +586,7 @@ class ReportsScreenTest {
 
         // Verify Save Template is now enabled and clicked
         composeTestRule.onNodeWithText("Save Template").assertIsEnabled().performClick()
-        assertTrue(savedContent.contains("{% for item in items %}"))
+        assertTrue(savedContent.contains("for item in items"))
 
         // Test External Editor Launch
         composeTestRule.onNodeWithText("Edit in External Editor").performClick()
@@ -682,7 +797,7 @@ class ReportsScreenTest {
 
         val expected = org.edranor.omnix.feature.reports.domain.StarterReportTemplates.getStarterTemplate(ReportOutputFormat.HTML)
         assertEquals(expected, savedContent)
-        assertTrue(savedContent.contains("<!DOCTYPE html>"))
+        assertTrue(savedContent.contains("report title="))
         assertTrue(savedContent.contains("for item in items"))
     }
 
@@ -718,7 +833,7 @@ class ReportsScreenTest {
 
         // Verify the saved report auto-populated the Markdown starter boilerplate
         val result = assertNotNull(savedReport)
-        assertTrue(result.templateContent.contains("# {{ report.name }}"))
+        assertTrue(result.templateContent.contains("report title="))
         assertTrue(result.templateContent.contains("for item in items"))
     }
 
@@ -739,11 +854,18 @@ class ReportsScreenTest {
 
         // Initially on Basic tab
         composeTestRule.onNodeWithText("Basic").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Supported Formats").assertIsDisplayed()
         composeTestRule.onNodeWithText("Data").assertIsDisplayed()
         composeTestRule.onNodeWithText("Triggers").assertIsDisplayed()
         composeTestRule.onNodeWithText("Report Name").assertIsDisplayed()
         composeTestRule.onNodeWithText("Data Scope (Target Type)").assertDoesNotExist()
         composeTestRule.onNodeWithText("Trigger completion hooks").assertDoesNotExist()
+
+        // Switch to Supported Formats tab
+        composeTestRule.onNodeWithText("Supported Formats").performClick()
+        composeTestRule.onNodeWithText("Select All").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Default Only").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Report Name").assertDoesNotExist()
 
         // Switch to Data tab
         composeTestRule.onNodeWithText("Data").performClick()
@@ -1038,7 +1160,6 @@ class ReportsScreenTest {
                 collectibleSetRepository = collectibleSetRepo,
                 currenciesRepository = null,
                 imageRepository = null,
-                templateEngine = PebbleTemplateEngine(),
                 externalToolsLauncher = ExternalToolsLauncher(),
                 dispatcher = testDispatcher,
             )

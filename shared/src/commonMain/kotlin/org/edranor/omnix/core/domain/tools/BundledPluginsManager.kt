@@ -145,6 +145,7 @@ class BundledPluginsManager(
             showInTableContext = plugin.showInTableContext,
             showInDetailContext = plugin.showInDetailContext,
             hook = plugin.hook,
+            outputExtension = plugin.outputExtension,
         )
     }
 

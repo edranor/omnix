@@ -30,7 +30,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
-import org.edranor.omnix.core.utils.PebbleTemplateEngine
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.data.InventoryRepositoryImpl
@@ -107,7 +106,6 @@ class ReportsViewModelTest {
                 collectibleSetRepository = collectibleSetRepository,
                 currenciesRepository = null,
                 imageRepository = null,
-                templateEngine = PebbleTemplateEngine(),
                 externalToolsLauncher = ExternalToolsLauncher(),
                 dispatcher = testDispatcher,
             )
@@ -588,5 +586,31 @@ class ReportsViewModelTest {
             viewModel.selectReportType(null)
             advanceUntilIdle()
             assertFalse(viewModel.state.value.showOnlyFavorites)
+        }
+
+    @Test
+    fun testSelectFormatOverrideAndExecuteWithFormatOverride() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            val target = viewModel.state.value.allReports.first { it.outputFormat == ReportOutputFormat.HTML }
+            viewModel.selectFormatOverride(ReportOutputFormat.CSV)
+            assertEquals(ReportOutputFormat.CSV, viewModel.state.value.selectedFormatOverride)
+
+            viewModel.runReport(report = target)
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertEquals(ReportOutputFormat.CSV, state.executedFormatOverride)
+            val execResult = assertNotNull(state.executionResult)
+            assertEquals(ReportOutputFormat.CSV, execResult.outputFormat)
+
+            // Clean up generated file
+            execResult.generatedFilePath?.let { File(it).delete() }
+
+            viewModel.dismissRunReportDialog()
+            advanceUntilIdle()
+            assertNull(viewModel.state.value.selectedFormatOverride)
+            assertNull(viewModel.state.value.executedFormatOverride)
         }
 }

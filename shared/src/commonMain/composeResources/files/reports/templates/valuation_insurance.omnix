@@ -1,0 +1,32 @@
+report title="Portfolio Valuation & Insurance Schedule", subtitle="Appraisal schedule with cost basis and replacement valuations", mode="document", theme="executive_navy"
+orientation "landscape"
+page_size "A4"
+margins 15.0, 15.0, 12.0, 12.0
+header "Portfolio Valuation & Insurance Schedule", font="Helvetica", size=9.0, align="center"
+footer "Generated: {report.generatedAt} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
+
+kpi_grid columns=4, style="card"
+    kpi "Total Items", value=summary.totalItems
+    kpi "Total Quantity", value=summary.totalQuantity
+    kpi "Total Cost Basis", value="{currency.symbol}{summary.totalPurchaseCost}"
+    kpi "Total Insured Value", value="{currency.symbol}{summary.totalCurrentValue}"
+end
+
+spacer 4.0
+
+table density="compact", zebra=true
+    column "Catalog Code", align="left", width=12%
+    column "Item Title", align="left", width=28%
+    column "Country", align="left", width=14%
+    column "Year", align="left", width=8%
+    column "Condition", align="left", width=10%
+    column "Qty", align="right", width=6%
+    column "Cost ({currency.code})", align="right", width=11%
+    column "Valuation ({currency.code})", align="right", width=11%, highlight=true
+
+    for item in items
+        row [item.catalogCode, item.title, item.countryName, item.issueYear, item.conditionName, item.quantity, if_empty(item.purchasePrice, "—"), if_empty(item.currentValue, "—")]
+    end
+
+    total_row ["Grand Totals", "", "", "", "", summary.totalQuantity, "{currency.symbol}{summary.totalPurchaseCost}", "{currency.symbol}{summary.totalCurrentValue}"]
+end

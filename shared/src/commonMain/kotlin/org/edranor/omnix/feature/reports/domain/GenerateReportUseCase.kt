@@ -26,6 +26,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import org.edranor.omnix.core.events.OmnixEvent
@@ -34,7 +35,6 @@ import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.core.utils.AlphanumericComparator
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.QrCodeGenerator
-import org.edranor.omnix.core.utils.TemplateEngine
 import org.edranor.omnix.core.utils.generateSvg
 import org.edranor.omnix.core.utils.withDualCaseAliases
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -48,6 +48,13 @@ import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 import org.edranor.omnix.feature.reports.data.BuiltInReports
+import org.edranor.omnix.feature.reports.domain.dsl.OmnixReportAstBuilder
+import org.edranor.omnix.feature.reports.domain.dsl.emitters.CsvReportEmitter
+import org.edranor.omnix.feature.reports.domain.dsl.emitters.DirectPdfReportEmitter
+import org.edranor.omnix.feature.reports.domain.dsl.emitters.HtmlReportEmitter
+import org.edranor.omnix.feature.reports.domain.dsl.emitters.JsonReportEmitter
+import org.edranor.omnix.feature.reports.domain.dsl.emitters.MarkdownReportEmitter
+import org.edranor.omnix.feature.reports.domain.dsl.emitters.TextReportEmitter
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.roundToInt
@@ -57,7 +64,7 @@ private val parametersJson = AppJson
 /**
  * Use case coordinating report aggregation, privacy sanitization, and output rendering.
  *
- * Supports both [ReportExecutionMode.SINGLE_FILE] (HTML, CSV, Markdown, Text) and
+ * Supports both [ReportExecutionMode.SINGLE_FILE] (PDF, HTML, CSV, Markdown, Text, Frameworks) and
  * [ReportExecutionMode.DIRECTORY_BUNDLE] (Astro/Hugo static website generation).
  */
 @Suppress("LongParameterList", "LargeClass")
@@ -69,8 +76,9 @@ open class GenerateReportUseCase(
     private val imageRepository: ImageRepository? = null,
     private val pageSetRepository: org.edranor.omnix.feature.reports.domain.repository.PageSetRepository? = null,
     private val collectibleSetRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository? = null,
-    private val templateEngine: TemplateEngine,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
+    private val customToolsManager: org.edranor.omnix.core.domain.tools.CustomToolsManager? = null,
+    private val bundledPluginsManager: org.edranor.omnix.core.domain.tools.BundledPluginsManager? = null,
     private val eventBus: OmnixEventBus? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -86,6 +94,7 @@ open class GenerateReportUseCase(
      * @param targetTypeOverride Optional scope/target type override (GLOBAL, SET, ALL_SETS, PAGE_SET).
      * @param targetSetIdOverride Optional target set ID override for SET reports.
      * @param sortQueryOverride Optional runtime sort clause override.
+     * @param pluginIdOverride Optional plugin tool ID override for PLUGIN output format.
      * @return [Result] containing [ReportExecutionResult] on success.
      */
     @Suppress("LongMethod", "ComplexMethod")
@@ -99,6 +108,7 @@ open class GenerateReportUseCase(
         targetTypeOverride: ReportTargetType? = null,
         targetSetIdOverride: String? = null,
         sortQueryOverride: String? = null,
+        pluginIdOverride: String? = null,
     ): Result<ReportExecutionResult> =
         withContext(dispatcher) {
             runCatching {
@@ -241,6 +251,7 @@ open class GenerateReportUseCase(
                             extraContext = extraContext,
                             timestampStr = timestampStr,
                             humanTimestamp = humanTimestamp,
+                            pluginIdOverride = pluginIdOverride,
                         )
 
                     ReportExecutionMode.DIRECTORY_BUNDLE ->
@@ -523,7 +534,8 @@ open class GenerateReportUseCase(
         ).withDualCaseAliases().toMutableMap()
     }
 
-    private fun renderSingleFileReport(
+    @Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth")
+    private suspend fun renderSingleFileReport(
         report: ReportDefinitionModel,
         items: List<MutableMap<String, Any?>>,
         summary: Map<String, Any?>,
@@ -533,6 +545,7 @@ open class GenerateReportUseCase(
         extraContext: Map<String, Any?>,
         timestampStr: String,
         humanTimestamp: String,
+        pluginIdOverride: String? = null,
     ): ReportExecutionResult {
         val reportsDir = externalToolsLauncher.getGeneratedReportsDir()
         val safeName = report.name.lowercase().replace(Regex("[^a-z0-9_]"), "_").trim('_').ifBlank { "report" }
@@ -553,22 +566,123 @@ open class GenerateReportUseCase(
             )
         fullContext.putAll(extraContext)
 
-        val rendered = templateEngine.render(report.templateContent, fullContext)
-        if (rendered.startsWith("Error rendering template:")) {
-            error(rendered.lines().first())
-        }
-        val filename = "${safeName}_$timestampStr${report.outputFormat.extension}"
-        val written = externalToolsLauncher.writeTextFile(reportsDir, filename, rendered)
+        val ast =
+            try {
+                OmnixReportAstBuilder.build(report.templateContent, fullContext)
+            } catch (e: Exception) {
+                throw IllegalStateException("Error rendering template '${report.name}': ${e.message}", e)
+            }
 
-        val fullPath =
-            if (written) {
-                if (reportsDir.endsWith("/") || reportsDir.endsWith("\\")) {
-                    "$reportsDir$filename"
-                } else {
-                    "$reportsDir/$filename"
-                }
+        val pluginTool =
+            if (report.outputFormat == ReportOutputFormat.PLUGIN) {
+                val targetPluginId =
+                    pluginIdOverride ?: run {
+                        val keys = extractSupportedFormatKeys(report.parametersSchema)
+                        keys?.firstOrNull { it.startsWith(ReportFormatDescriptor.PLUGIN_PREFIX) }
+                            ?.removePrefix(ReportFormatDescriptor.PLUGIN_PREFIX)
+                    }
+                resolvePluginTool(targetPluginId)
+                    ?: error("Plugin exporter '${targetPluginId ?: "unknown"}' not found or could not be loaded")
             } else {
                 null
+            }
+
+        val extension =
+            if (report.outputFormat == ReportOutputFormat.PLUGIN) {
+                pluginTool?.outputExtension?.let { if (it.startsWith(".")) it else ".$it" }
+                    ?: ReportOutputFormat.PLUGIN.extension
+            } else {
+                report.outputFormat.extension
+            }
+
+        val filename = "${safeName}_$timestampStr$extension"
+        val fullPath =
+            if (reportsDir.endsWith("/") || reportsDir.endsWith("\\")) {
+                "$reportsDir$filename"
+            } else {
+                "$reportsDir/$filename"
+            }
+
+        val rendered: String =
+            when (report.outputFormat) {
+                ReportOutputFormat.PDF -> {
+                    val pdfEmitter = DirectPdfReportEmitter()
+                    val pdfResult = pdfEmitter.emitPdf(ast, fullPath, reportsDir)
+                    if (!pdfResult.isSuccess) {
+                        error(pdfResult.errorMessage ?: "Failed to generate Direct PDF")
+                    }
+                    "PDF generated successfully: ${pdfResult.outputPdfPath}"
+                }
+                ReportOutputFormat.HTML -> {
+                    val html = HtmlReportEmitter().emit(ast)
+                    externalToolsLauncher.writeTextFile(reportsDir, filename, html)
+                    html
+                }
+                ReportOutputFormat.CSV -> {
+                    val csv = CsvReportEmitter().emit(ast)
+                    externalToolsLauncher.writeTextFile(reportsDir, filename, csv)
+                    csv
+                }
+                ReportOutputFormat.MARKDOWN -> {
+                    val md = MarkdownReportEmitter().emit(ast)
+                    externalToolsLauncher.writeTextFile(reportsDir, filename, md)
+                    md
+                }
+                ReportOutputFormat.JSON -> {
+                    val json = JsonReportEmitter().emit(ast)
+                    externalToolsLauncher.writeTextFile(reportsDir, filename, json)
+                    json
+                }
+                ReportOutputFormat.TEXT -> {
+                    val txt = TextReportEmitter().emit(ast)
+                    externalToolsLauncher.writeTextFile(reportsDir, filename, txt)
+                    txt
+                }
+                ReportOutputFormat.PLUGIN -> {
+                    val tool = pluginTool ?: error("No plugin specified for PLUGIN report output format")
+                    val jsonInput = JsonReportEmitter().emit(ast)
+                    val baseArgs = org.edranor.omnix.core.utils.tokenizeCommandLine(tool.arguments)
+                    val argsWithOut =
+                        if (baseArgs.none { it == "--out" }) {
+                            baseArgs + listOf("--out", fullPath)
+                        } else {
+                            baseArgs
+                        }
+                    val stdout =
+                        externalToolsLauncher.executePlugin(
+                            executable = tool.path,
+                            args = argsWithOut,
+                            stdin = jsonInput,
+                            workingDir = null,
+                        )
+
+                    if (!stdout.isNullOrBlank() && stdout.trim().startsWith("{")) {
+                        try {
+                            val root = AppJson.parseToJsonElement(stdout).jsonObject
+                            if (root["success"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull } == false) {
+                                val err =
+                                    root["errorMessage"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                                        ?: "Plugin exporter failed"
+                                error(err)
+                            }
+                        } catch (e: IllegalStateException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Ignore non-error parse issues
+                        }
+                    }
+
+                    val fileAlreadyWritten = externalToolsLauncher.fileExists(reportsDir, filename)
+                    if (!fileAlreadyWritten && !stdout.isNullOrBlank()) {
+                        val looksLikeJsonStatus =
+                            stdout.trim().startsWith("{") &&
+                                (stdout.contains("\"success\"") || stdout.contains("\"action\""))
+                        if (!looksLikeJsonStatus) {
+                            externalToolsLauncher.writeTextFile(reportsDir, filename, stdout)
+                        }
+                    }
+                    stdout ?: "Plugin exporter executed successfully"
+                }
             }
 
         return ReportExecutionResult(
@@ -581,6 +695,24 @@ open class GenerateReportUseCase(
             itemCount = items.size,
             generatedAt = humanTimestamp,
         )
+    }
+
+    private suspend fun resolvePluginTool(pluginId: String?): org.edranor.omnix.core.domain.tools.CustomTool? {
+        if (pluginId.isNullOrBlank()) return null
+        val customTool = customToolsManager?.getTools()?.find { it.id == pluginId }
+        val bundled = bundledPluginsManager?.getAvailablePlugins()?.find { it.id == pluginId }
+        if (customTool != null) {
+            return if (customTool.outputExtension.isNullOrBlank() && bundled?.outputExtension != null) {
+                customTool.copy(outputExtension = bundled.outputExtension)
+            } else {
+                customTool
+            }
+        }
+        if (bundled != null) {
+            bundledPluginsManager?.extractPlugins(overwrite = false)
+            return bundledPluginsManager?.createCustomTool(bundled)
+        }
+        return null
     }
 
     private suspend fun renderDirectoryBundleReport(
@@ -608,6 +740,7 @@ open class GenerateReportUseCase(
 
         val exportedImageCount = exportBundleImages(items, bundleDirPath)
 
+        val markdownEmitter = MarkdownReportEmitter()
         for (item in items) {
             val itemContext =
                 mapOf(
@@ -616,10 +749,8 @@ open class GenerateReportUseCase(
                     "currency" to currencyContext,
                     "parameters" to effectiveParams,
                 )
-            val itemMarkdown = templateEngine.render(report.templateContent, itemContext)
-            if (itemMarkdown.startsWith("Error rendering template:")) {
-                error(itemMarkdown.lines().first())
-            }
+            val itemAst = OmnixReportAstBuilder.build(report.templateContent, itemContext)
+            val itemMarkdown = markdownEmitter.emit(itemAst)
             val itemId = (item["id"] as? String)?.replace(Regex("[^a-zA-Z0-9_-]"), "_") ?: "item"
             externalToolsLauncher.writeTextFile(
                 directoryPath = "$bundleDirPath/content/items",
