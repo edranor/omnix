@@ -300,7 +300,7 @@ class OmnixReportToAlbumAstMapper {
 
                 is ParagraphNode -> {
                     if (node.text.contains("progress-box")) {
-                        // Extract metrics from progress box HTML
+                        // Extract metrics from progress box HTML: line 1 completion, line 2 counts (matching HTML layout)
                         val title = Regex("""<span class="progress-title">(.*?)</span>""").find(node.text)?.groupValues?.get(1)?.trim() ?: "Collection Completion"
                         val stat = Regex("""<span class="progress-stat">(.*?)</span>""").find(node.text)?.groupValues?.get(1)?.trim() ?: ""
                         val pills =
@@ -308,56 +308,33 @@ class OmnixReportToAlbumAstMapper {
                                 stripHtmlAndDecodeEntities(match.groupValues[1])
                             }.toList()
 
-                        val kpiCards = mutableListOf<KpiCard>()
-                        if (stat.isNotBlank()) {
-                            kpiCards.add(KpiCard(label = title, value = stat))
-                        }
-                        for (pill in pills) {
-                            val parts = pill.split(':', limit = 2)
-                            if (parts.size == 2) {
-                                kpiCards.add(KpiCard(label = parts[0].trim(), value = parts[1].trim()))
-                            } else {
-                                kpiCards.add(KpiCard(label = pill, value = ""))
-                            }
-                        }
+                        val line1Text = if (stat.isNotBlank()) "$title: $stat" else title
+                        currentPageNodes.add(
+                            AstPageNode.TextBlock(
+                                text = line1Text,
+                                isParagraph = false,
+                                font = AstFontSpec(family = theme.fontFamily, sizePt = 11.0, style = FontStyleSpec.BOLD),
+                                align = TextBlockAlign.LEFT,
+                                vspaceMm = 2.0,
+                            ),
+                        )
+                        currentHeightUsedMm += 6.0
 
-                        if (kpiCards.isNotEmpty()) {
-                            val cardCount = kpiCards.size
-                            val gapMm = 3.0
-                            val totalGaps = (cardCount - 1) * gapMm
-                            val colWidth = (printableWidthMm - totalGaps) / cardCount
-                            val kpiSection =
-                                AstPageNode.MultiColumnSection(
-                                    columnWidthsMm = List(cardCount) { colWidth },
-                                    gapMm = gapMm,
-                                    columns =
-                                        kpiCards.map { card ->
-                                            listOf(
-                                                AstPageNode.TextBlock(
-                                                    text = if (card.value.isNotEmpty()) "${card.value}\n${card.label}" else card.label,
-                                                    isParagraph = false,
-                                                    font =
-                                                        AstFontSpec(
-                                                            family = theme.fontFamily,
-                                                            sizePt = 10.0,
-                                                            style = FontStyleSpec.BOLD,
-                                                        ),
-                                                    align = TextBlockAlign.CENTER,
-                                                    vspaceMm = 2.0,
-                                                    boxWidth = BoxWidthSpec.FullWidth,
-                                                    boxPadding = AstPaddingSpec(horizontalMm = 2.0, verticalMm = 2.5),
-                                                    boxBorderThicknessMm = 0.3,
-                                                    boxBorderColor = theme.borderColor,
-                                                    boxBackgroundColor = theme.zebraColor,
-                                                    boxCornerRadiusMm = theme.cardRadiusMm,
-                                                ),
-                                            )
-                                        },
-                                )
-                            currentPageNodes.add(kpiSection)
-                            currentPageNodes.add(AstPageNode.VerticalSpace(heightMm = 4.0))
-                            currentHeightUsedMm += 16.0
+                        if (pills.isNotEmpty()) {
+                            val pillsText = pills.joinToString("    •    ")
+                            currentPageNodes.add(
+                                AstPageNode.TextBlock(
+                                    text = pillsText,
+                                    isParagraph = false,
+                                    font = AstFontSpec(family = theme.fontFamily, sizePt = 9.0, style = FontStyleSpec.NORMAL),
+                                    align = TextBlockAlign.LEFT,
+                                    vspaceMm = 3.0,
+                                ),
+                            )
+                            currentHeightUsedMm += 5.0
                         }
+                        currentPageNodes.add(AstPageNode.VerticalSpace(heightMm = 2.0))
+                        currentHeightUsedMm += 2.0
                     } else {
                         val cleanText = stripHtmlAndDecodeEntities(node.text)
                         if (cleanText.isNotBlank()) {

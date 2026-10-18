@@ -488,16 +488,22 @@ open class GenerateReportUseCase(
                 ?: ref.faceValue
                 ?: ""
 
+        val effectiveCountry =
+            ref.countryShortName?.takeIf { it.isNotBlank() }
+                ?: ref.displayCountry?.takeIf { it.isNotBlank() }
+                ?: ref.countryName
+                ?: ""
+
         return mutableMapOf(
             "id" to ref.id,
             "referenceId" to ref.id,
             "catalogCode" to (ref.catalogCode ?: ref.allCatalogs.firstOrNull()?.value ?: ""),
             "title" to ref.title,
             "categoryName" to (ref.categoryName ?: defaultCategoryName ?: ""),
-            "country" to (ref.displayCountry ?: ""),
-            "countryName" to (ref.countryName ?: ""),
-            "countryDisplayName" to (ref.displayCountry ?: ""),
-            "countryShortName" to (ref.countryShortName ?: ""),
+            "country" to effectiveCountry,
+            "countryName" to effectiveCountry,
+            "countryDisplayName" to effectiveCountry,
+            "countryShortName" to effectiveCountry,
             "rawCountryName" to (ref.countryName ?: ""),
             "sectionId" to (ref.sectionId ?: ""),
             "sectionName" to (ref.sectionName ?: ""),
@@ -1099,7 +1105,11 @@ open class GenerateReportUseCase(
                                         val fv = elem.referenceFaceValue ?: ""
                                         mapOf(
                                             "title" to (elem.referenceTitle ?: ""),
+                                            "country" to (elem.referenceCountryName ?: ""),
                                             "countryName" to (elem.referenceCountryName ?: ""),
+                                            "countryDisplayName" to (elem.referenceCountryName ?: ""),
+                                            "countryShortName" to (elem.referenceCountryName ?: ""),
+                                            "rawCountryName" to (elem.referenceCountryName ?: ""),
                                             "issueYear" to (elem.referenceYear?.toString() ?: ""),
                                             "faceValue" to fv,
                                             "face_value" to fv,
@@ -1167,15 +1177,21 @@ open class GenerateReportUseCase(
 
         val setItems = repo.getSetItems(targetSetId).firstOrNull() ?: emptyList()
         val completeness = SetCompletenessEvaluator.evaluate(set, setItems)
+        val effectiveCountry =
+            set.countryDisplayName?.takeIf { it.isNotBlank() }
+                ?: set.displayCountry?.takeIf { it.isNotBlank() }
+                ?: set.countryName
+                ?: ""
         val setContext =
             mapOf(
                 "id" to set.id,
                 "name" to set.name,
                 "description" to (set.description ?: ""),
                 "categoryName" to (set.categoryName ?: ""),
-                "country" to (set.displayCountry ?: ""),
-                "countryName" to (set.countryName ?: ""),
-                "countryDisplayName" to (set.displayCountry ?: ""),
+                "country" to effectiveCountry,
+                "countryName" to effectiveCountry,
+                "countryDisplayName" to effectiveCountry,
+                "countryShortName" to effectiveCountry,
                 "rawCountryName" to (set.countryName ?: ""),
                 "setType" to set.setType,
                 "totalItemsCount" to completeness.totalItemsCount,
@@ -1501,17 +1517,23 @@ open class GenerateReportUseCase(
         ref: ReferenceItemModel?,
         defaultCategoryName: String?,
         formattedFaceValue: String,
-    ): Map<String, Any?> =
-        mapOf(
+    ): Map<String, Any?> {
+        val effectiveCountry =
+            ref?.countryShortName?.takeIf { it.isNotBlank() }
+                ?: ref?.displayCountry?.takeIf { it.isNotBlank() }
+                ?: ref?.countryName
+                ?: ""
+
+        return mapOf(
             "catalogCode" to (ref?.catalogCode ?: ref?.allCatalogs?.firstOrNull()?.value ?: ""),
             "catalogCodePrefix" to (ref?.catalogCodePrefix ?: ""),
             "catalogCodeNumber" to (ref?.catalogCodeNumber ?: ""),
             "catalogCodeSuffix" to (ref?.catalogCodeSuffix ?: ""),
             "categoryName" to (ref?.categoryName ?: defaultCategoryName ?: ""),
-            "country" to (ref?.displayCountry ?: ""),
-            "countryName" to (ref?.countryName ?: ""),
-            "countryDisplayName" to (ref?.displayCountry ?: ""),
-            "countryShortName" to (ref?.countryShortName ?: ""),
+            "country" to effectiveCountry,
+            "countryName" to effectiveCountry,
+            "countryDisplayName" to effectiveCountry,
+            "countryShortName" to effectiveCountry,
             "rawCountryName" to (ref?.countryName ?: ""),
             "sectionId" to (ref?.sectionId ?: ""),
             "sectionName" to (ref?.sectionName ?: ""),
@@ -1525,6 +1547,7 @@ open class GenerateReportUseCase(
             "raw_face_value" to (ref?.faceValue ?: ""),
             "tags" to (ref?.details?.get("Tags") ?: ref?.details?.get("Themes") ?: ""),
         )
+    }
 
     private fun extractFinancialDetails(
         details: InventoryItemDetailsModel,

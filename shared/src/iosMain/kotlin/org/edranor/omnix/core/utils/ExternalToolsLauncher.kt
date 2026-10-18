@@ -32,13 +32,26 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.stringWithContentsOfFile
 import platform.Foundation.writeToFile
+import platform.QuickLook.QLPreviewController
+import platform.QuickLook.QLPreviewControllerDataSourceProtocol
+import platform.QuickLook.QLPreviewItemProtocol
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
+import platform.UIKit.UIBarButtonItem
+import platform.UIKit.UIBarButtonSystemItem
+import platform.UIKit.UIColor
 import platform.UIKit.UIDevice
+import platform.UIKit.UINavigationController
 import platform.UIKit.UIUserInterfaceIdiomPad
+import platform.UIKit.UIViewAutoresizingFlexibleHeight
+import platform.UIKit.UIViewAutoresizingFlexibleWidth
 import platform.UIKit.UIViewController
 import platform.UIKit.UIWindow
+import platform.UIKit.navigationItem
 import platform.UIKit.popoverPresentationController
+import platform.WebKit.WKWebView
+import platform.WebKit.WKWebViewConfiguration
+import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
@@ -183,6 +196,47 @@ actual class ExternalToolsLauncher {
         return fileManager.copyItemAtPath(sourcePath, toPath = destPath, error = null)
     }
 
+    private fun getTopViewController(): UIViewController? {
+        val keyWindow =
+            UIApplication.sharedApplication.windows
+                .mapNotNull { it as? UIWindow }
+                .firstOrNull { it.isKeyWindow() }
+                ?: UIApplication.sharedApplication.keyWindow
+        var topVc: UIViewController? = keyWindow?.rootViewController
+        while (topVc?.presentedViewController != null) {
+            topVc = topVc.presentedViewController
+        }
+        return topVc
+    }
+
+    private fun openLocalDocument(filePath: String): Boolean {
+        val fileManager = NSFileManager.defaultManager
+        if (!fileManager.fileExistsAtPath(filePath)) {
+            return false
+        }
+        val fileUrl = NSURL.fileURLWithPath(filePath)
+        val fileName = fileUrl.lastPathComponent ?: "Document"
+
+        dispatch_async(dispatch_get_main_queue()) {
+            val topVc = getTopViewController() ?: return@dispatch_async
+
+            if (filePath.endsWith(".pdf", ignoreCase = true)) {
+                val item = ReportPreviewItem(fileUrl, fileName)
+                val previewVc = ReportPreviewController(item)
+                topVc.presentViewController(previewVc, animated = true, completion = null)
+            } else if (filePath.endsWith(".html", ignoreCase = true) || filePath.endsWith(".htm", ignoreCase = true)) {
+                val browserVc = InAppBrowserViewController(fileUrl, fileName)
+                val nav = UINavigationController(rootViewController = browserVc)
+                topVc.presentViewController(nav, animated = true, completion = null)
+            } else {
+                val item = ReportPreviewItem(fileUrl, fileName)
+                val previewVc = ReportPreviewController(item)
+                topVc.presentViewController(previewVc, animated = true, completion = null)
+            }
+        }
+        return true
+    }
+
     actual fun launchTextEditor(
         editorPath: String,
         filePath: String,
@@ -192,31 +246,40 @@ actual class ExternalToolsLauncher {
             return false
         }
         dispatch_async(dispatch_get_main_queue()) {
-            val keyWindow =
-                UIApplication.sharedApplication.windows
-                    .mapNotNull { it as? UIWindow }
-                    .firstOrNull { it.isKeyWindow() }
-                    ?: UIApplication.sharedApplication.keyWindow
-            var topVc: UIViewController? = keyWindow?.rootViewController
-            while (topVc?.presentedViewController != null) {
-                topVc = topVc.presentedViewController
+            val topVc = getTopViewController() ?: return@dispatch_async
+            val url = NSURL.fileURLWithPath(filePath)
+            val activityVc =
+                UIActivityViewController(
+                    activityItems = listOf(url),
+                    applicationActivities = null,
+                )
+            if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+                activityVc.popoverPresentationController?.sourceView = topVc.view
+                activityVc.popoverPresentationController?.sourceRect = topVc.view.bounds
+                activityVc.popoverPresentationController?.permittedArrowDirections = 0u
             }
-            if (topVc != null) {
-                val url = NSURL.fileURLWithPath(filePath)
-                val activityVc =
-                    UIActivityViewController(
-                        activityItems = listOf(url),
-                        applicationActivities = null,
-                    )
-                if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
-                    activityVc.popoverPresentationController?.sourceView = topVc.view
-                    activityVc.popoverPresentationController?.sourceRect = topVc.view.bounds
-                    activityVc.popoverPresentationController?.permittedArrowDirections = 0u
-                }
-                topVc.presentViewController(activityVc, animated = true, completion = null)
-            }
+            topVc.presentViewController(activityVc, animated = true, completion = null)
         }
         return true
+    }
+
+    actual fun launchUrl(url: String): Boolean {
+        if (url.startsWith("file://")) {
+            val path = url.removePrefix("file://")
+            val fileManager = NSFileManager.defaultManager
+            if (fileManager.fileExistsAtPath(path)) {
+                return openLocalDocument(path)
+            }
+        }
+        val nsUrl = NSURL.URLWithString(url) ?: return false
+        val app = UIApplication.sharedApplication
+        if (app.canOpenURL(nsUrl)) {
+            dispatch_async(dispatch_get_main_queue()) {
+                app.openURL(nsUrl)
+            }
+            return true
+        }
+        return false
     }
 
     actual fun getLayoutsDir(): String {
@@ -312,25 +375,6 @@ actual class ExternalToolsLauncher {
         return dir
     }
 
-    actual fun launchUrl(url: String): Boolean {
-        if (url.startsWith("file://")) {
-            val path = url.removePrefix("file://")
-            val fileManager = NSFileManager.defaultManager
-            if (fileManager.fileExistsAtPath(path)) {
-                return launchTextEditor("", path)
-            }
-        }
-        val nsUrl = NSURL.URLWithString(url) ?: return false
-        val app = UIApplication.sharedApplication
-        if (app.canOpenURL(nsUrl)) {
-            dispatch_async(dispatch_get_main_queue()) {
-                app.openURL(nsUrl)
-            }
-            return true
-        }
-        return false
-    }
-
     /** Launches an external command/executable with arguments and optional environment. */
     actual fun launchCommand(
         executable: String,
@@ -352,4 +396,83 @@ actual class ExternalToolsLauncher {
 
     /** Checks whether the host platform supports launching and executing local external plugins. */
     actual fun canExecutePlugins(): Boolean = false
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private class ReportPreviewItem(
+    private val url: NSURL,
+    private val docTitle: String,
+) : NSObject(), QLPreviewItemProtocol {
+    override fun previewItemURL(): NSURL = url
+
+    override fun previewItemTitle(): String = docTitle
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private class ReportPreviewController(
+    private val item: QLPreviewItemProtocol,
+) : QLPreviewController(nibName = null, bundle = null), QLPreviewControllerDataSourceProtocol {
+    init {
+        dataSource = this
+    }
+
+    override fun numberOfPreviewItemsInPreviewController(controller: QLPreviewController): Long = 1L
+
+    override fun previewController(
+        controller: QLPreviewController,
+        previewItemAtIndex: Long,
+    ): QLPreviewItemProtocol = item
+}
+
+@OptIn(ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
+private class InAppBrowserViewController(
+    private val fileUrl: NSURL,
+    private val docTitle: String,
+) : UIViewController(nibName = null, bundle = null) {
+    override fun viewDidLoad() {
+        super.viewDidLoad()
+        title = docTitle
+        view.backgroundColor = UIColor.whiteColor
+
+        val webView = WKWebView(frame = view.bounds, configuration = WKWebViewConfiguration())
+        webView.autoresizingMask = UIViewAutoresizingFlexibleWidth or UIViewAutoresizingFlexibleHeight
+        view.addSubview(webView)
+
+        val readAccessUrl = fileUrl.URLByDeletingLastPathComponent() ?: fileUrl
+        webView.loadFileURL(fileUrl, allowingReadAccessToURL = readAccessUrl)
+
+        val doneButton =
+            UIBarButtonItem(
+                barButtonSystemItem = UIBarButtonSystemItem.UIBarButtonSystemItemDone,
+                target = this,
+                action = platform.objc.sel_registerName("dismissViewer"),
+            )
+        navigationItem.leftBarButtonItem = doneButton
+
+        val shareButton =
+            UIBarButtonItem(
+                barButtonSystemItem = UIBarButtonSystemItem.UIBarButtonSystemItemAction,
+                target = this,
+                action = platform.objc.sel_registerName("shareDocument"),
+            )
+        navigationItem.rightBarButtonItem = shareButton
+    }
+
+    @kotlinx.cinterop.ObjCAction
+    fun dismissViewer() {
+        dismissViewControllerAnimated(true, completion = null)
+    }
+
+    @kotlinx.cinterop.ObjCAction
+    fun shareDocument() {
+        val activityVc =
+            UIActivityViewController(
+                activityItems = listOf(fileUrl),
+                applicationActivities = null,
+            )
+        if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+            activityVc.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItem
+        }
+        presentViewController(activityVc, animated = true, completion = null)
+    }
 }

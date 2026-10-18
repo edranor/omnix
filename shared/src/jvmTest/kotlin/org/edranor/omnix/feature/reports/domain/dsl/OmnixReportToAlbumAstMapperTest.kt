@@ -110,7 +110,7 @@ class OmnixReportToAlbumAstMapperTest {
     }
 
     @Test
-    fun `maps progress-box paragraph to structured KPI metric cards`() {
+    fun `maps progress-box paragraph to clean 2-line completion and counts layout`() {
         val progressHtml = "<div class=\"progress-box\"><div class=\"progress-header\"><span class=\"progress-title\">Collection Completion</span> <span class=\"progress-stat\">75.0% Complete</span></div><div class=\"bar-bg\"><div class=\"bar-fill\" style=\"width: 75.0%;\"></div></div><div class=\"progress-pills\"><span class=\"pill\">Owned: <strong>150</strong></span> <span class=\"pill\">Wanted: <strong>20</strong></span> <span class=\"pill\">Missing: <strong>30</strong></span> <span class=\"pill\">Total References: <strong>200</strong></span></div></div>"
 
         val reportAst =
@@ -122,24 +122,19 @@ class OmnixReportToAlbumAstMapperTest {
         val albumAst = mapper.mapToAlbumAst(reportAst)
         val page = albumAst.pages.first()
 
-        val kpiSection = page.nodes.filterIsInstance<AstPageNode.MultiColumnSection>().firstOrNull()
-        assertNotNull(kpiSection, "Should map progress-box into a MultiColumnSection KPI row")
-        assertEquals(5, kpiSection.columns.size)
+        val textBlocks = page.nodes.filterIsInstance<AstPageNode.TextBlock>()
+        val progressLine1 = textBlocks.find { it.text.contains("Collection Completion") }
+        assertNotNull(progressLine1, "Should have a clean line for Collection Completion")
+        assertTrue(progressLine1.text.contains("75.0% Complete"))
 
-        val firstCardText = (kpiSection.columns[0].first() as AstPageNode.TextBlock).text
-        assertTrue(firstCardText.contains("75.0% Complete"))
-        assertTrue(firstCardText.contains("Collection Completion"))
+        val progressLine2 = textBlocks.find { it.text.contains("Owned: 150") }
+        assertNotNull(progressLine2, "Should have a clean line for progress counts")
+        assertTrue(progressLine2.text.contains("Wanted: 20"))
+        assertTrue(progressLine2.text.contains("Missing: 30"))
+        assertTrue(progressLine2.text.contains("Total References: 200"))
 
         // Ensure no raw HTML tags leaked into any TextBlock
-        val allTextBlocks =
-            page.nodes.flatMap { node ->
-                when (node) {
-                    is AstPageNode.TextBlock -> listOf(node)
-                    is AstPageNode.MultiColumnSection -> node.columns.flatten().filterIsInstance<AstPageNode.TextBlock>()
-                    else -> emptyList()
-                }
-            }
-        for (tb in allTextBlocks) {
+        for (tb in textBlocks) {
             assertFalse(tb.text.contains("<div"), "Raw HTML tag found in: ${tb.text}")
             assertFalse(tb.text.contains("<span"), "Raw HTML tag found in: ${tb.text}")
             assertFalse(tb.text.contains("<strong>"), "Raw HTML tag found in: ${tb.text}")

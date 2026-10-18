@@ -1416,8 +1416,8 @@ class GenerateReportUseCaseTest {
             assertTrue(result.isSuccess)
             val execResult = result.getOrThrow()
             val rendered = execResult.renderedContent
-            assertTrue(rendered.contains("CAMEL: 1 | SG 1:Great Britain:100.0"))
-            assertTrue(rendered.contains("SNAKE: 1 | SG 1:Great Britain:100.0"))
+            assertTrue(rendered.contains("CAMEL: 1 | SG 1:UK:100.0"))
+            assertTrue(rendered.contains("SNAKE: 1 | SG 1:UK:100.0"))
             execResult.generatedFilePath?.let { File(it).delete() }
         }
 
