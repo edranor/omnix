@@ -986,11 +986,20 @@ Within each group, reports are neatly listed alphabetically by title, accompanie
 ### Running, Previewing & Customizing Reports
 From the **Reports Screen**, you can:
 - **Filter by Category & Search**: Quickly find templates by title or category.
-- **Run Report**: Click the direct **Run Report** button on any card to immediately generate the report, or click **Configure & Run** to select a dataset override or target PageSet before running.
-- **Execution Actions (`RunReportDialog`)**:
+- **Run Report**: Click the direct **Run Report** button on any card to immediately generate the report, or click **Configure & Run** to select a dataset override, target PageSet, or choose an alternative output format before running.
+- **Curated Supported Formats & Default Format**:
+  - Each report definition can specify a curated list of supported formats in the **Edit Report** dialog under the **Supported Formats** tab.
+  - You can select from built-in formats (**HTML**, **PDF**, **Markdown**, **CSV**, **JSON**, **Plain Text**) as well as registered external **Plugin Exporters** (such as the bundled **React TSX Component Exporter**).
+  - The order of formats in the list determines precedence: the **first item** is automatically used as the default format when executing the report.
+  - Curating formats ensures that only meaningful output types are exposed for each report (for example, pairing a valuation table with HTML, PDF, and CSV, or an interactive dashboard with HTML and React TSX).
+- **Execution Actions & Format Override (`RunReportDialog`)**:
+  - **Format Selector**: Before running, use the format selector chips to switch between any of the report's curated formats on the fly.
   - **Open in Browser**: Launches your default system browser to view and print HTML reports.
   - **Open Containing Folder**: Opens your system file manager to inspect generated files or directory bundles.
   - **Save As**: Export the generated report file or bundle directly to any location on your device.
+- **Presentation Shells & HTML Theming**:
+  - HTML reports leverage pluggable presentation shells (`standard_report.html` for clean tabular documents, `gallery_showcase.html` for image-rich exhibits) and responsive CSS themes (**Executive Navy**, **Modern Dark**, **Classic Parchment**, and **Compact Ledger**).
+  - Themes provide responsive styling, automatic typography scaling, and print stylesheets optimized for clean physical printing.
 - **Custom Template Authoring & Editing (`ReportTemplateEditorDialog`)**:
   - **Format-Tailored Boilerplates**: When creating a custom report, the editor offers format-aware starting code tailored to HTML, CSV, JSON, Markdown, or Plain Text via the **"Insert Boilerplate"** button.
   - **Template Variables Helper**: Click **"Template Variables"** to open an interactive cheat sheet listing all available variables grouped into Core Collectible Attributes, Financials, Grading & Media, Report Metadata, Aggregated Totals, and Control Flow logic, with one-click insertion into the editor. Both `camelCase` (e.g. `{{ item.catalogCode }}`) and `snake_case` (e.g. `{{ item.catalog_code }}`) are supported interchangeably.
@@ -1159,7 +1168,12 @@ You can configure tools via **Settings > Tools**:
       ```
     - **Triggering Reports from Plugins**: External plugins can declare a list of report references in `"trigger_reports"` (or camelCase `"triggerReports"`). Omnix supports referencing reports by their programmatic **`code`** (e.g. `"INVENTORY_JSON"`), display **`name`** (e.g. `"Self-Contained Web Showcase"`), internal **`id`**, or an object passing parameters: `{"report": "WEB_SHOWCASE", "parameters": {"redact_financials": false}}`. Target reports must have **Allow execution from plugins and scripts** enabled in their Triggers settings. Plugins can also return top-level `"report_parameters"` applied across all triggered reports.
     - **Lifecycle Event Name & Context in Plugins**: When plugins run from hooks (`ON_ITEM_UPDATED`, `ON_IMAGE_CHANGED`, etc.), Omnix sets `OMNIX_EVENT_NAME`, `OMNIX_HOOK_NAME`, and entity metadata (`OMNIX_ITEM_ID`, `OMNIX_REPORT_ID`, `OMNIX_BACKUP_PATH`, etc.) in the process environment. Tool argument templates support `{event}`, `{hook}`, and `{item_id}` token substitutions.
-    - **Bundled Core Plugins (1-Click Install)**: Omnix bundles essential plugins inside the application binary. On startup, Omnix automatically extracts them to `Documents/Omnix/Config/Plugins/` so they are immediately accessible to external interpreters (`python3`). In **Settings > Tools**, click **Install Built-in Plugin** to register any of the following:
+    - **Report Exporter Plugins (`REPORT_EXPORTER` Hook)**: Tools can register as specialized report format exporters using the `REPORT_EXPORTER` hook. Unlike item-level actions, report exporters are automatically excluded from item menus and instead surfaced in the **Supported Formats** selector when editing and running reports.
+      - **IPC Protocol**: Omnix runs the plugin executable, streaming the report's canonical AST as a JSON payload directly into `stdin`.
+      - **Output Destination**: Omnix appends `--out <filepath>` to the plugin command arguments. The plugin writes its output directly to the specified path.
+      - **File Extension**: The tool definition specifies `outputExtension` (e.g. `".tsx"`), ensuring generated files are created with the correct format extension.
+    - **Bundled Core Plugins (1-Click Install)**: Omnix bundles essential plugins inside the application binary. On startup, Omnix automatically extracts them to `Documents/Omnix/Config/Plugins/` so they are immediately accessible to external interpreters (`python3`, `node`). In **Settings > Tools**, click **Install Built-in Plugin** to register any of the following:
+      - **React TSX Component Exporter (`react_exporter.js`)**: Compiles any report AST into a fully standalone, typed React TypeScript (`.tsx`) component with modern Tailwind/CSS styling, interactive tabbed navigation, live search, summary cards, and thumbnail modals.
       - **Visual Image Search (`image_search_bridge.py`)**: Search the catalog visually by selecting an image file from your computer. Automatically extracts multi-orientation pHash/dHash, 3D HSV color histograms, denomination/cartouche hashes, and ORB descriptors with adaptive item segmentation and deskew.
       - **Image Feature Indexer (`image_indexer.py`)**: Multi-threaded OpenCV feature extractor computing 64-bit DCT pHash, 64-bit gradient dHash, 64-bin 3D HSV color histograms, and ORB descriptors stored in SQLite (`image_index`). Triggered automatically on `ON_IMAGE_CHANGED`.
       - **Event Hook Tester (`event_hook_tester.py`)**: Diagnostic script testing reactive event triggers and logging event details and database item records.

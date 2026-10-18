@@ -479,24 +479,36 @@ Album page sets use layout templates written in the Omnix Page DSL (`.omnix`) to
 
 ---
 
-## 9. Running Reports & Want Lists
+## 9. Running Reports & Publishing Collections
 
-Omnix includes a comprehensive reporting suite to help you audit, value, and share your collection.
+Omnix includes a versatile reporting and publishing engine designed to audit, value, and share your collection. With 16 pre-seeded templates, you can generate everything from printable insurance schedules and inventory audit sheets to web showcases and interactive web components.
 
-### Inventory Manifests & Insurance Audits
+### Curated Formats & Runtime Selection
+Every report supports curated output formats tailored to its data structure:
+- **Built-in Formats**: **HTML** (with responsive CSS themes), **PDF** (print-ready vector documents), **CSV** (spreadsheet curation), **JSON** (data interchange), **Markdown**, and **Plain Text**.
+- **Plugin Exporters**: Extend report output using external tools, such as the bundled **React TSX Component** exporter that compiles report data into a standalone, interactive React TypeScript component.
+
+When running a report:
 1. Open the navigation drawer and click **Reports**.
-2. Select **Complete Inventory Manifest**, **Valuation & Insurance Summary**, or **Stock Book Row & Pocket Labels** (formatted continuous strips and cards for physical stock books).
-3. Choose your output format (e.g., **HTML** for an interactive browser view, or **CSV** to open in Microsoft Excel).
-4. Click **Run Report**. Omnix compiles an itemized inventory list complete with purchase prices, current replacement values, and storage locations.
+2. Select any report card (e.g. *Portfolio Valuation & Insurance*, *Web Showcase*, or *Complete Inventory Manifest*).
+3. Click **Run Report** to generate using the template's default format, or click **Configure & Run** to customize options:
+   - **Dataset Override**: Scope the report to a specific dataset (or all items).
+   - **Format Selector**: Click between the curated format chips (e.g., switch from **HTML** to **PDF** or **React TSX Component**).
+4. Click **Run Report**. Omnix compiles the report according to the chosen format and displays generation statistics (item count, execution time, and file size).
 
-### Exporting Your Want List
-Never forget what items you are hunting for when attending a stamp bourse or coin fair:
-1. On the **Reports** screen, select the **Want List Report**.
-2. Filter by category, country, or specific series.
-3. Export the report as a PDF, print it out, or view it on your mobile device.
+### HTML Reports, Shells & Themes
+HTML reports are rendered using responsive presentation shells and themes:
+- **Themes**: Switch between aesthetic visual themes like **Executive Navy**, **Modern Dark**, **Classic Parchment**, and **Compact Ledger**.
+- **Responsive Layout**: Reports dynamically adjust between desktop widescreen layouts and compact mobile views.
+- **Client-Side Interactivity**: Web showcases and exhibit reports feature real-time client-side search, category filters, and thumbnail lightbox popups.
+- **Print Optimization**: Click your browser's Print command (`Ctrl+P` / `Cmd+P`) for clean page breaks and printer-friendly styling with dark backgrounds automatically inverted.
 
-### Viewing & Exporting Report Files
-All generated reports are saved into your local **Generated Files** folder (`~/Documents/Omnix/Data/Generated/`), allowing you to archive, email, or print them whenever needed.
+### Exporting & Archiving Report Files
+From the report execution dialog (`RunReportDialog`), you can:
+- **Open in Browser**: Instantly launch your default web browser to view HTML reports.
+- **Open Containing Folder**: Open your system file manager to inspect generated files or directory bundles.
+- **Save As**: Export a copy of the generated document or component directly to any folder on your device.
+- All generated reports are saved into your local **Generated Files** folder (`~/Documents/Omnix/Data/Generated/`).
 
 ---
 

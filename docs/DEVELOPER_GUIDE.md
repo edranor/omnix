@@ -848,13 +848,20 @@ Omnix features a unified, template-driven reporting and publishing architecture 
   - `title`, `description`, `categoryId`: Metadata and category filtering scope.
   - `templateContent`: Omnix DSL (ODSL) script string.
   - `queryCriteria`: Optional SQL filter criteria (e.g. `status = 'WANTED'`).
-  - `outputFormat`: `ReportOutputFormat.HTML`, `ReportOutputFormat.CSV`, `ReportOutputFormat.MARKDOWN`, `ReportOutputFormat.JSON`, `ReportOutputFormat.PDF`, `ReportOutputFormat.REACT`, `ReportOutputFormat.SVELTE`, `ReportOutputFormat.VUE`, `ReportOutputFormat.WEB_COMPONENT`.
+  - `outputFormat`: `ReportOutputFormat.HTML`, `ReportOutputFormat.CSV`, `ReportOutputFormat.MARKDOWN`, `ReportOutputFormat.JSON`, `ReportOutputFormat.PDF`, `ReportOutputFormat.TEXT`, or `ReportOutputFormat.PLUGIN`.
+  - `parametersSchema`: JSON schema string storing template parameters and curated format configuration. Key properties include `supported_formats` (a JSON array of format keys such as `["PLUGIN:builtin_react_exporter", "HTML", "PDF"]`, where the first item acts as the default format).
   - `executionMode`: `ReportExecutionMode.SINGLE_FILE` vs `ReportExecutionMode.DIRECTORY_BUNDLE`.
   - `isSystem`: Boolean flag protecting built-in factory templates from accidental deletion.
+- **`ReportFormatDescriptor`**: Encapsulates a format representation for UI and execution:
+  - `format`: Target `ReportOutputFormat` (`HTML`, `PDF`, `CSV`, `JSON`, `MARKDOWN`, `TEXT`, or `PLUGIN`).
+  - `pluginId`: Optional plugin identifier when `format == ReportOutputFormat.PLUGIN` (e.g., `builtin_react_exporter`).
+  - `label`: Human-readable format name displayed in selectors.
+  - `isPlugin`: Convenience flag indicating whether emission delegates to an external plugin tool.
+  - `fileExtension`: Resolved file extension (e.g. `.html`, `.pdf`, `.tsx`, `.json`).
 - **`ReportExecutionResult`**: Encapsulates output path, execution mode, item count, execution duration in milliseconds, and preview content.
 
 ### Pre-Seeded Built-In Templates (`BuiltInReports.kt`)
-Omnix comes pre-seeded with fifteen production-ready templates written in Omnix DSL (`.omnix`). Template scripts and supporting presentation shells/themes are stored as compile-time assets in `shared/src/commonMain/composeResources/files/reports/` (with user override support in `Documents/Omnix/Config/reports/`):
+Omnix comes pre-seeded with sixteen production-ready templates written in Omnix DSL (`.omnix`). Template scripts and supporting presentation shells/themes are stored as compile-time assets in `shared/src/commonMain/composeResources/files/reports/` (with user override support in `Documents/Omnix/Config/reports/`):
 1. `VALUATION_INSURANCE_HTML`: Comprehensive valuation schedule with category summaries and replacement cost totals.
 2. `LOCATION_AUDIT_HTML`: Print-ready physical inventory audit sheet with checkboxes and storage location bins.
 3. `WANTLIST_HTML`: Acquisition target sheet filtering items where `status = 'WANTED'`.
@@ -886,20 +893,26 @@ The generation pipeline coordinates data aggregation, query filtering, privacy s
    - Acquisition sources (`acquired_from`), seller notes, and serial numbers are stripped.
 3. **AST Construction & Multi-Format Emission**:
    - Parses the ODSL template via `OmnixReportAstBuilder` into a canonical `OmnixReportAst`.
-   - Dispatches to specialized emitters: `HtmlReportEmitter`, `CsvReportEmitter`, `MarkdownReportEmitter`, `JsonReportEmitter`, `PdfReportEmitter`, `ReactReportEmitter`, `SvelteReportEmitter`, `VueReportEmitter`, and `WebComponentReportEmitter`.
+   - Dispatches to specialized in-process emitters for standard formats: `HtmlReportEmitter`, `CsvReportEmitter`, `MarkdownReportEmitter`, `JsonReportEmitter`, `PdfReportEmitter`, and `TextReportEmitter`.
+   - Dispatches to external plugin exporters via `ReportExporterRunner` when `outputFormat == ReportOutputFormat.PLUGIN`.
    - Employs `ReportPresentationManager` to wrap rendered HTML fragments in customizable presentation shells and themes (`composeResources/files/reports/shells/` and `composeResources/files/themes/`).
-4. **Execution Modes**:
+4. **External Plugin Exporter Architecture (`ReportExporterRunner`)**:
+   - External tools registered with `hook = "REPORT_EXPORTER"` (such as the bundled React TSX component generator) serve as report format targets.
+   - The runner executes the external tool process, streaming the serialized AST JSON directly into the process's standard input (`stdin`).
+   - Command-line arguments append `--out <targetFilePath>` so the plugin writes its generated output directly to the destination.
+   - File extensions are resolved dynamically from the tool definition's `outputExtension` (e.g. `.tsx`), with automatic fallback inheritance for bundled plugins.
+5. **Execution Modes**:
    - **`SINGLE_FILE`**: Writes the rendered content directly to `Documents/Omnix/Data/Generated/<slug>.<ext>`.
    - **`DIRECTORY_BUNDLE`**: Creates a dedicated subfolder (`<slug>_bundle/`), writes individual documents with YAML frontmatter, exports specimen images into `images/`, and writes an aggregated `site.json` manifest.
-5. **Robust Error Handling**: Catches syntax, execution, and emission exceptions, returning clean `Result.failure(e)` instances to prevent application crashes.
+6. **Robust Error Handling**: Catches syntax, execution, and emission exceptions, returning clean `Result.failure(e)` instances to prevent application crashes.
 
 ### Presentation & UI Layer
 - **`ReportsRepository` & `ReportsRepositoryImpl`**: Exposes reactive flows from SQLDelight queries, manages seeding of built-in templates, and handles custom template CRUD.
 - **`ReportsViewModel`**: Manages template filtering by category, search queries, report execution, preview states, and dialog visibility. Automatically sorts reports by category group (`ReportType.ordinal`) and alphabetically by name (`compareBy({ it.reportType.ordinal }, { it.name.lowercase() })`).
 - **`ReportsScreen.kt`**: Material 3 dashboard rendering grouped report sections (`ReportGroupHeader`) with item counts and divider lines, accompanied by Run, Configure & Run, Edit Template, Duplicate, and Delete actions.
-- **`RunReportDialog.kt`**: Execution modal with dataset override selector, generated file details, edit action (launches configured internal or external text editor), Open in Browser, Open Containing Folder, and Save As. Eliminates eager execution on dialog open.
+- **`RunReportDialog.kt`**: Execution modal with dataset override selector, curated format switcher (with runtime format override), generated file details, edit action (launches configured internal or external text editor), Open in Browser, Open Containing Folder, and Save As. Eliminates eager execution on dialog open.
 - **`ReportTemplateEditorDialog.kt`**: Dedicated ODSL template editor supporting syntax editing, format-tailored boilerplate insertion, interactive template variable cheat sheet popup, and native file import/export.
-- **`ReportEditorDialog.kt`**: Dialog for configuring report metadata, format, execution mode, and category association.
+- **`ReportEditorDialog.kt`**: Dialog for configuring report metadata, execution mode, category association, and curated supported formats (with interactive reordering and plugin exporter selection).
 - **`ReportTemplateFilePicker.kt`**: Multiplatform `expect`/`actual` helper providing native `FileDialog` on Desktop JVM and stubbed launchers for mobile.
 - **`ReportEditorScrollbar.kt`**: Multiplatform `expect`/`actual` helper providing desktop vertical scrollbars while seamlessly supporting mobile touch scrolling.
 
