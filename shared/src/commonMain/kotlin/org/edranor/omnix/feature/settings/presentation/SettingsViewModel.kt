@@ -63,6 +63,8 @@ data class SettingsViewState(
     val navigationShortcutsMode: org.edranor.omnix.ui.navigation.NavigationShortcutsMode = org.edranor.omnix.ui.navigation.NavigationShortcutsMode.BOTH,
     val syncDesktopAddress: String = "",
     val syncMobileKey: String = "",
+    val largeReportWarningEnabled: Boolean = true,
+    val largeReportThreshold: Int = 500,
 )
 
 /**
@@ -151,6 +153,12 @@ class SettingsViewModel(
 
         /** Updates the navigation keyboard shortcuts mode. */
         data class UpdateNavigationShortcutsMode(val mode: org.edranor.omnix.ui.navigation.NavigationShortcutsMode) : Intent
+
+        /** Updates whether large report confirmation warnings are enabled. */
+        data class UpdateLargeReportWarningEnabled(val enabled: Boolean) : Intent
+
+        /** Updates the item count threshold for large report warnings. */
+        data class UpdateLargeReportThreshold(val threshold: Int) : Intent
 
         data object DismissMigrationCompleteDialog : Intent
 
@@ -300,6 +308,16 @@ class SettingsViewModel(
                 _state.update { it.copy(syncMobileKey = key) }
             }
         }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.largeReportWarningEnabled.collect { enabled ->
+                _state.update { it.copy(largeReportWarningEnabled = enabled) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.largeReportThreshold.collect { threshold ->
+                _state.update { it.copy(largeReportThreshold = threshold) }
+            }
+        }
         val initialGeminiKey = settingsRepository.getSetting("gemini_api_key")
         _state.update { it.copy(geminiApiKey = initialGeminiKey) }
     }
@@ -325,6 +343,8 @@ class SettingsViewModel(
             is Intent.UpdateEditorDocumentsLocation -> settingsRepository.updateEditorDocumentsLocation(intent.path)
             is Intent.UpdateAlbumEasyOutputLocation -> settingsRepository.updateAlbumEasyOutputLocation(intent.path)
             is Intent.UpdateNavigationShortcutsMode -> settingsRepository.updateNavigationShortcutsMode(intent.mode)
+            is Intent.UpdateLargeReportWarningEnabled -> settingsRepository.updateLargeReportWarningEnabled(intent.enabled)
+            is Intent.UpdateLargeReportThreshold -> settingsRepository.updateLargeReportThreshold(intent.threshold)
             is Intent.AddAlbumEasyCustomFont -> {
                 val current = _state.value.albumEasyCustomFonts
                 val updated = current.filterNot { it.alias.equals(intent.font.alias, ignoreCase = true) } + intent.font

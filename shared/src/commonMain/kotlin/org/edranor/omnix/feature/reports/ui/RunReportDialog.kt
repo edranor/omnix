@@ -17,10 +17,8 @@
 
 package org.edranor.omnix.feature.reports.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -47,7 +45,10 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -75,7 +76,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
@@ -142,6 +142,7 @@ fun RunReportDialog(
     ) -> Unit,
     onOpenInBrowser: (ReportExecutionResult) -> Unit,
     onOpenFolder: (ReportExecutionResult) -> Unit,
+    onCancel: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -190,9 +191,8 @@ fun RunReportDialog(
     val hasTargetSetChanged = (activeTargetType == ReportTargetType.SET) && (activeTargetSetId != executedTargetSetIdOverride)
     val hasSortChanged = activeSortQuery.trim() != (executedSortQueryOverride ?: report.sortQuery ?: "").trim()
     val hasPageSetChanged = (activeTargetType == ReportTargetType.PAGE_SET) && (activePageSetId != executedPageSetId)
-    val hasHooksChanged = triggerCompletionHooks != report.triggerCompletionHooks
     val hasParametersChanged =
-        hasDatasetChanged || hasTargetTypeChanged || hasTargetSetChanged || hasSortChanged || hasPageSetChanged || hasHooksChanged || hasFormatChanged
+        hasDatasetChanged || hasTargetTypeChanged || hasTargetSetChanged || hasSortChanged || hasPageSetChanged || hasFormatChanged
     val canRun = executionResult == null || hasParametersChanged
     val isOutputCurrent = executionResult != null && !hasParametersChanged && !isRunning
 
@@ -719,41 +719,6 @@ fun RunReportDialog(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    if (executionResult.executionMode == ReportExecutionMode.DIRECTORY_BUNDLE || executionResult.generatedDirectoryPath != null) {
-                                        Button(
-                                            onClick = { onOpenFolder(executionResult) },
-                                            enabled = isOutputCurrent,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                            modifier = Modifier.height(32.dp),
-                                        ) {
-                                            Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(15.dp))
-                                            Spacer(modifier = Modifier.width(5.dp))
-                                            Text("Browse Folder", style = MaterialTheme.typography.labelMedium)
-                                        }
-                                    } else if (executionResult.outputFormat == ReportOutputFormat.HTML && executionResult.generatedFilePath != null) {
-                                        Button(
-                                            onClick = { onOpenInBrowser(executionResult) },
-                                            enabled = isOutputCurrent,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                            modifier = Modifier.height(32.dp),
-                                        ) {
-                                            Icon(Icons.Outlined.Language, contentDescription = null, modifier = Modifier.size(15.dp))
-                                            Spacer(modifier = Modifier.width(5.dp))
-                                            Text("View in Browser", style = MaterialTheme.typography.labelMedium)
-                                        }
-                                    } else if (executionResult.outputFormat == ReportOutputFormat.PDF && executionResult.generatedFilePath != null) {
-                                        Button(
-                                            onClick = { onOpenInBrowser(executionResult) },
-                                            enabled = isOutputCurrent,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                            modifier = Modifier.height(32.dp),
-                                        ) {
-                                            Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(15.dp))
-                                            Spacer(modifier = Modifier.width(5.dp))
-                                            Text("View PDF", style = MaterialTheme.typography.labelMedium)
-                                        }
-                                    }
-
                                     if (executionResult.generatedFilePath != null && executionResult.executionMode != ReportExecutionMode.DIRECTORY_BUNDLE) {
                                         OutlinedButton(
                                             onClick = { onOpenFolder(executionResult) },
@@ -803,113 +768,6 @@ fun RunReportDialog(
                                 }
                             }
                         }
-
-                        // 2. In-App Live Preview Section
-                        Spacer(modifier = Modifier.height(10.dp))
-                        if (executionResult.outputFormat == ReportOutputFormat.PDF) {
-                            Card(
-                                colors =
-                                    CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                    ),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                                        modifier = Modifier.size(42.dp),
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.PictureAsPdf,
-                                                contentDescription = "PDF Document",
-                                                tint = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        }
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "PDF Publication Ready",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            text = "Vector-rendered document generated with precise page margins, headers, footers, and table grids.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        } else if (executionResult.renderedContent.isNotBlank()) {
-                            val lines = remember(executionResult.renderedContent) { executionResult.renderedContent.lines() }
-                            Card(
-                                colors =
-                                    CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                    ),
-                                shape = RoundedCornerShape(8.dp),
-                                border =
-                                    androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                    ),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(modifier = Modifier.padding(10.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                text = "${executionResult.outputFormat.name} Preview",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                            )
-                                            Text(
-                                                text = "(${lines.size} lines, ${executionResult.renderedContent.length} chars)",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        Text(
-                                            text = "Scroll to review",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline,
-                                        )
-                                    }
-
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 100.dp, max = 220.dp)
-                                                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp))
-                                                .padding(8.dp)
-                                                .verticalScroll(rememberScrollState()),
-                                    ) {
-                                        Text(
-                                            text = executionResult.renderedContent,
-                                            fontFamily = FontFamily.Monospace,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 16.sp),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -947,7 +805,7 @@ fun RunReportDialog(
                                 ) {
                                     Icon(Icons.Outlined.Language, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Open in Browser")
+                                    Text("View in Browser")
                                 }
                             } else if (executionResult.outputFormat == ReportOutputFormat.PDF && executionResult.generatedFilePath != null) {
                                 Button(
@@ -956,17 +814,31 @@ fun RunReportDialog(
                                 ) {
                                     Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Open PDF")
+                                    Text("View PDF")
                                 }
                             } else if (executionResult.generatedFilePath != null) {
                                 Button(
-                                    onClick = { onOpenFolder(executionResult) },
+                                    onClick = { onOpenInBrowser(executionResult) },
                                     enabled = isOutputCurrent,
                                 ) {
-                                    Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Open Folder")
+                                    Text("View Report")
                                 }
+                            }
+                        }
+
+                        if (isRunning && onCancel != null) {
+                            OutlinedButton(
+                                onClick = onCancel,
+                                colors =
+                                    ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error,
+                                    ),
+                            ) {
+                                Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Stop")
                             }
                         }
 
@@ -984,7 +856,11 @@ fun RunReportDialog(
                             enabled = !isRunning && canRun,
                         ) {
                             if (isRunning) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Running Report...")
                             } else {

@@ -361,12 +361,12 @@ class DatabaseSchemaTest {
 
         val completionChecklist = reports.find { it.id == "sys_rep_completion_checklist" }
         assertTrue(completionChecklist != null, "Completion checklist report should exist")
-        assertEquals("CATALOG", completionChecklist.report_type)
+        assertEquals("INVENTORY", completionChecklist.report_type)
 
-        val inventoryJson = reports.find { it.id == "sys_rep_inventory_json" }
-        assertTrue(inventoryJson != null, "Inventory manifest JSON report should exist")
-        assertEquals("INVENTORY", inventoryJson.report_type)
-        assertEquals("JSON", inventoryJson.output_format)
+        val inventoryManifest = reports.find { it.id == "sys_rep_inventory_manifest" }
+        assertTrue(inventoryManifest != null, "Inventory manifest report should exist")
+        assertEquals("INVENTORY", inventoryManifest.report_type)
+        assertEquals("CSV", inventoryManifest.output_format)
 
         val taxDisposition = reports.find { it.id == "sys_rep_tax_disposition" }
         assertTrue(taxDisposition != null, "Sales & Tax Disposition report should exist")

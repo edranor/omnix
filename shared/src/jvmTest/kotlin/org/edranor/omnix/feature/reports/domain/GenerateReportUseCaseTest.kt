@@ -1233,7 +1233,7 @@ class GenerateReportUseCaseTest {
             // Verify parseable RFC 8259 JSON
             val root = Json.parseToJsonElement(execResult.renderedContent).jsonObject
             val metadata = root["metadata"]!!.jsonObject
-            assertEquals("Complete Inventory Manifest (JSON)", metadata["reportName"]!!.jsonPrimitive.content)
+            assertEquals("Complete Inventory Manifest", metadata["reportName"]!!.jsonPrimitive.content)
             assertEquals("USD", metadata["currency"]!!.jsonObject["code"]!!.jsonPrimitive.content)
             assertEquals(1, metadata["itemCount"]!!.jsonPrimitive.int)
 
@@ -2181,5 +2181,119 @@ class GenerateReportUseCaseTest {
             assertTrue(html.contains("—"), "Missing item condition or empty country should render em-dash '—'")
 
             file.delete()
+        }
+
+    @Test
+    fun testIsLargeReportThresholds() {
+        // GLOBAL target type threshold is 100
+        assertTrue(useCase.isLargeReport(ReportTargetType.GLOBAL, 100))
+        assertTrue(useCase.isLargeReport(ReportTargetType.GLOBAL, 150))
+        assertFalse(useCase.isLargeReport(ReportTargetType.GLOBAL, 99))
+        assertFalse(useCase.isLargeReport(ReportTargetType.GLOBAL, 0))
+
+        // ALL_SETS target type threshold is 100
+        assertTrue(useCase.isLargeReport(ReportTargetType.ALL_SETS, 100))
+        assertFalse(useCase.isLargeReport(ReportTargetType.ALL_SETS, 99))
+
+        // SET and other target types threshold is 500
+        assertTrue(useCase.isLargeReport(ReportTargetType.SET, 500))
+        assertTrue(useCase.isLargeReport(ReportTargetType.SET, 1200))
+        assertFalse(useCase.isLargeReport(ReportTargetType.SET, 499))
+        assertFalse(useCase.isLargeReport(ReportTargetType.SET, 100))
+
+        // PAGE_SET threshold is 500
+        assertTrue(useCase.isLargeReport(ReportTargetType.PAGE_SET, 500))
+        assertFalse(useCase.isLargeReport(ReportTargetType.PAGE_SET, 499))
+
+        // SET with targetSetId = null or blank triggers wide-scope threshold (100)
+        assertTrue(useCase.isLargeReport(ReportTargetType.SET, 100, targetSetId = null))
+        assertTrue(useCase.isLargeReport(ReportTargetType.SET, 100, targetSetId = ""))
+        assertFalse(useCase.isLargeReport(ReportTargetType.SET, 99, targetSetId = null))
+        assertTrue(useCase.isLargeReport(ReportTargetType.SET, 4615, targetSetId = null))
+
+        // SET with explicit targetSetId requires regular large report threshold (500)
+        assertFalse(useCase.isLargeReport(ReportTargetType.SET, 100, targetSetId = "set_1"))
+        assertTrue(useCase.isLargeReport(ReportTargetType.SET, 500, targetSetId = "set_1"))
+
+        // When warningEnabled = false, never warns
+        assertFalse(useCase.isLargeReport(ReportTargetType.GLOBAL, 5000, null, warningEnabled = false))
+        assertFalse(useCase.isLargeReport(ReportTargetType.SET, 5000, "set_1", warningEnabled = false))
+
+        // Custom threshold override
+        assertTrue(useCase.isLargeReport(ReportTargetType.SET, 250, "set_1", customThreshold = 250))
+        assertFalse(useCase.isLargeReport(ReportTargetType.SET, 249, "set_1", customThreshold = 250))
+        assertFalse(useCase.isLargeReport(ReportTargetType.SET, 500, "set_1", customThreshold = 1000))
+        assertTrue(useCase.isLargeReport(ReportTargetType.SET, 1000, "set_1", customThreshold = 1000))
+    }
+
+    @Test
+    fun testCountReportItemsGlobal() =
+        runTest {
+            val report =
+                ReportDefinitionModel(
+                    id = "test_count_report",
+                    code = "TEST_COUNT",
+                    name = "Test Count Report",
+                    description = "",
+                    reportType = ReportType.INVENTORY,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.TEXT,
+                    templateContent = "report \"Count\"\ntext \"Test\"\nend",
+                    isSystem = false,
+                    targetType = ReportTargetType.GLOBAL,
+                )
+
+            val initialCount = useCase.countReportItems(report)
+            assertEquals(0, initialCount)
+            seedSampleInventoryItem()
+            val seededCount = useCase.countReportItems(report)
+            assertEquals(1, seededCount)
+        }
+
+    @Test
+    fun testCountReportItemsCompletionChecklistEvaluatesReferenceCatalogItems() =
+        runTest {
+            // Seed reference items without any inventory items
+            seedSampleReferenceItem(
+                refId = "ref_chk_1",
+                title = "Checklist Stamp 1",
+                catalogCode = "CHK:001",
+                year = 1920L,
+            )
+            seedSampleReferenceItem(
+                refId = "ref_chk_2",
+                title = "Checklist Stamp 2",
+                catalogCode = "CHK:002",
+                year = 1921L,
+            )
+            seedSampleReferenceItem(
+                refId = "ref_chk_3",
+                title = "Checklist Stamp 3",
+                catalogCode = "CHK:003",
+                year = 1922L,
+            )
+
+            // When no inventory items exist, completion checklist should count catalog reference items (3), not 0
+            val countWithoutSet = useCase.countReportItems(BuiltInReports.COMPLETION_CHECKLIST_HTML)
+            assertEquals(3, countWithoutSet, "Completion checklist should count reference catalog items when no set is specified")
+
+            // Global override should also count reference items
+            val countGlobal =
+                useCase.countReportItems(
+                    BuiltInReports.COMPLETION_CHECKLIST_HTML,
+                    targetTypeOverride = ReportTargetType.GLOBAL,
+                )
+            assertEquals(3, countGlobal, "Completion checklist with GLOBAL targetType should count reference catalog items")
+
+            // Even when 1 inventory item is seeded, checklist total remains at least the 3 reference items
+            seedSampleInventoryItem(
+                invId = "inv_chk_1",
+                refId = "ref_chk_1",
+                title = "Checklist Stamp 1",
+                catalogCode = "CHK:001",
+                status = InventoryStatus.OWNED,
+            )
+            val countWithInventory = useCase.countReportItems(BuiltInReports.COMPLETION_CHECKLIST_HTML)
+            assertEquals(3, countWithInventory, "Completion checklist item count should reflect all catalog items in scope")
         }
 }

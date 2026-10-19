@@ -503,11 +503,14 @@ HTML reports are rendered using responsive presentation shells and themes:
 - **Client-Side Interactivity**: Web showcases and exhibit reports feature real-time client-side search, category filters, and thumbnail lightbox popups.
 - **Print Optimization**: Click your browser's Print command (`Ctrl+P` / `Cmd+P`) for clean page breaks and printer-friendly styling with dark backgrounds automatically inverted.
 
-### Exporting & Archiving Report Files
+### Viewing, Exporting & Report Controls
 From the report execution dialog (`RunReportDialog`), you can:
-- **Open in Browser**: Instantly launch your default web browser to view HTML reports.
-- **Open Containing Folder**: Open your system file manager to inspect generated files or directory bundles.
-- **Save As**: Export a copy of the generated document or component directly to any folder on your device.
+- **View in Browser**: Instantly preview HTML reports in your system browser (or an in-app full-screen browser on iPadOS/iOS).
+- **View PDF / View Report**: Open PDF or single-file exports (CSV, JSON, Plain Text) in your native viewer or QuickLook preview on iPadOS/iOS.
+- **Show in Folder**: Reveal the generated file or directory bundle in your system's file manager.
+- **Copy Path & Copy Output**: Quickly copy the generated file path or raw report output directly to your clipboard.
+- **Large Report Safety Warning**: Running a report with Global/All Items scope (≥ 100 items) or large match queries (≥ 500 items) prompts a confirmation dialog with estimated item counts, preventing accidental runaway processing.
+- **Cancellation (Stop)**: Reports can be cancelled immediately while running by clicking the **Stop** button.
 - All generated reports are saved into your local **Generated Files** folder (`~/Documents/Omnix/Data/Generated/`).
 
 ---

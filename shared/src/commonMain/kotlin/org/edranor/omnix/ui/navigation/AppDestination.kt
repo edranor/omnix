@@ -71,8 +71,9 @@ sealed class AppDestination {
         open val initialSearchQuery: String? = null,
         open val initialCategoryId: String? = null,
         open val returnDestination: AppDestination? = null,
+        open val clearThemeFilter: Boolean = false,
     ) : AppDestination() {
-        companion object : Catalog(null, null, null)
+        companion object : Catalog(null, null, null, false)
 
         /**
          * Whether this catalog destination has initial query or category filter criteria.
@@ -91,18 +92,20 @@ sealed class AppDestination {
             if (other !is Catalog) return false
             return initialSearchQuery == other.initialSearchQuery &&
                 initialCategoryId == other.initialCategoryId &&
-                returnDestination == other.returnDestination
+                returnDestination == other.returnDestination &&
+                clearThemeFilter == other.clearThemeFilter
         }
 
         override fun hashCode(): Int {
             var result = initialSearchQuery?.hashCode() ?: 0
             result = 31 * result + (initialCategoryId?.hashCode() ?: 0)
             result = 31 * result + (returnDestination?.hashCode() ?: 0)
+            result = 31 * result + clearThemeFilter.hashCode()
             return result
         }
 
         override fun toString(): String =
-            "Catalog(initialSearchQuery=$initialSearchQuery, initialCategoryId=$initialCategoryId, returnDestination=$returnDestination)"
+            "Catalog(initialSearchQuery=$initialSearchQuery, initialCategoryId=$initialCategoryId, returnDestination=$returnDestination, clearThemeFilter=$clearThemeFilter)"
     }
 
     /**
@@ -220,6 +223,7 @@ sealed class AppDestination {
         val initialSearchQuery: String? = null,
         val initialCategoryId: String? = null,
         val returnDestination: AppDestination? = null,
+        val clearThemeFilter: Boolean = false,
     ) : AppDestination() {
         /**
          * Whether this inventory destination has initial query or category filter criteria.

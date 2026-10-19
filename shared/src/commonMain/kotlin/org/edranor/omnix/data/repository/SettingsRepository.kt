@@ -373,6 +373,22 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         upsertSetting("sync_mobile_key", clean)
         _syncMobileKey.value = clean
     }
+
+    private val _largeReportWarningEnabled = MutableStateFlow(getSetting("large_report_warning_enabled", "true").toBoolean())
+    override val largeReportWarningEnabled: StateFlow<Boolean> = _largeReportWarningEnabled.asStateFlow()
+
+    override fun updateLargeReportWarningEnabled(enabled: Boolean) {
+        upsertSetting("large_report_warning_enabled", enabled.toString())
+        _largeReportWarningEnabled.value = enabled
+    }
+
+    private val _largeReportThreshold = MutableStateFlow(getSetting("large_report_threshold", "500").toIntOrNull() ?: 500)
+    override val largeReportThreshold: StateFlow<Int> = _largeReportThreshold.asStateFlow()
+
+    override fun updateLargeReportThreshold(threshold: Int) {
+        upsertSetting("large_report_threshold", threshold.toString())
+        _largeReportThreshold.value = threshold
+    }
 }
 
 fun SettingsRepository(settings: Settings): SettingsRepository = SettingsRepositoryImpl(settings)

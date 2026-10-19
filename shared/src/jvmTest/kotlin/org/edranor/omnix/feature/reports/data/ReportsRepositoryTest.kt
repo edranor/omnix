@@ -274,7 +274,7 @@ class ReportsRepositoryTest {
                     "templates/astro_web_bundle.omnix",
                     "templates/valuation_insurance.omnix",
                     "templates/full_inventory.omnix",
-                    "templates/full_inventory_json.omnix",
+                    "templates/completion_checklist.omnix",
                 )
             val loadedTemplates =
                 kotlinx.coroutines.coroutineScope {
@@ -497,5 +497,71 @@ class ReportsRepositoryTest {
             assertEquals("PLUGIN:builtin_react_exporter", resolved[0].id)
             assertTrue(resolved[0].isPlugin)
             assertEquals("HTML", resolved[1].id)
+        }
+
+    @Test
+    fun testConsolidatedInventoryManifestAndGapChecklistCategory() =
+        runTest {
+            // Built-in definitions
+            val manifest = BuiltInReports.FULL_INVENTORY_MANIFEST
+            assertEquals("sys_rep_inventory_manifest", manifest.id)
+            assertEquals("Complete Inventory Manifest", manifest.name)
+            assertEquals(ReportType.INVENTORY, manifest.reportType)
+            assertEquals(ReportOutputFormat.CSV, manifest.outputFormat)
+            assertTrue(manifest.supportedFormats.contains(ReportOutputFormat.CSV))
+            assertTrue(manifest.supportedFormats.contains(ReportOutputFormat.JSON))
+            assertTrue(manifest.supportedFormats.contains(ReportOutputFormat.TEXT))
+
+            val checklist = BuiltInReports.COMPLETION_CHECKLIST_HTML
+            assertEquals("Catalog Completion & Gap Checklist", checklist.name)
+            assertEquals(ReportType.INVENTORY, checklist.reportType)
+
+            // Seed database with legacy reports
+            val legacyJson =
+                ReportDefinitionModel(
+                    id = "sys_rep_inventory_json",
+                    code = "INVENTORY_JSON",
+                    name = "Complete Inventory Manifest (JSON)",
+                    templateContent = "{}",
+                    isSystem = true,
+                    isFavorite = true,
+                )
+            val legacyCsv =
+                ReportDefinitionModel(
+                    id = "sys_rep_inventory_csv",
+                    code = "INVENTORY_CSV",
+                    name = "Complete Inventory Spreadsheet (CSV)",
+                    templateContent = "catalog_code,name",
+                    isSystem = true,
+                    isFavorite = false,
+                )
+            repository.saveReportDefinition(legacyJson)
+            repository.saveReportDefinition(legacyCsv)
+
+            // Ensure seeding cleans up legacy reports and preserves favorite status on consolidated manifest
+            repository.ensureSystemReportsSeeded()
+            assertNull(repository.getReportDefinitionById("sys_rep_inventory_json"))
+            assertNull(repository.getReportDefinitionById("sys_rep_inventory_csv"))
+
+            val seededManifest = repository.getReportDefinitionById("sys_rep_inventory_manifest")
+            assertNotNull(seededManifest)
+            assertTrue(seededManifest.isFavorite, "Consolidated manifest should inherit favorite status from legacy report")
+
+            // Test alias resolution via getReportDefinitionByRef
+            val byCodeJson = repository.getReportDefinitionByRef("INVENTORY_JSON")
+            assertNotNull(byCodeJson)
+            assertEquals("sys_rep_inventory_manifest", byCodeJson.id)
+
+            val byCodeCsv = repository.getReportDefinitionByRef("INVENTORY_CSV")
+            assertNotNull(byCodeCsv)
+            assertEquals("sys_rep_inventory_manifest", byCodeCsv.id)
+
+            val byOldJsonId = repository.getReportDefinitionByRef("sys_rep_inventory_json")
+            assertNotNull(byOldJsonId)
+            assertEquals("sys_rep_inventory_manifest", byOldJsonId.id)
+
+            val byOldCsvId = repository.getReportDefinitionByRef("sys_rep_inventory_csv")
+            assertNotNull(byOldCsvId)
+            assertEquals("sys_rep_inventory_manifest", byOldCsvId.id)
         }
 }

@@ -6,16 +6,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
@@ -34,6 +41,17 @@ import org.edranor.omnix.feature.catalog.ui.*
 import org.edranor.omnix.feature.catalog.ui.components.*
 import org.edranor.omnix.theme.Dimens
 
+/**
+ * Tab displaying major, minor, and overprint variants for the selected reference item.
+ *
+ * @param item The active reference item.
+ * @param majorVariants List of major variants in the same family.
+ * @param minorVariants List of minor variants in the same family.
+ * @param overprintVariants List of overprint variants in the same family.
+ * @param detailSettings Layout settings controlling expressions for variant headings.
+ * @param onLoadImageBlob Callback to load raw image data for thumbnails.
+ * @param onSelectVariant Callback triggered when a variant is selected, passing its item ID.
+ */
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun VariantsTab(
@@ -43,6 +61,7 @@ fun VariantsTab(
     overprintVariants: List<ReferenceItemModel>,
     detailSettings: org.edranor.omnix.ui.components.table.DetailLayoutSettings,
     onLoadImageBlob: suspend (String) -> ByteArray?,
+    onSelectVariant: ((String) -> Unit)? = null,
 ) {
     if (majorVariants.size <= 1 && minorVariants.size <= 1 && overprintVariants.size <= 1) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -93,6 +112,7 @@ fun VariantsTab(
                     item.id,
                     detailSettings,
                     onLoadImageBlob,
+                    onSelectVariant,
                 )
             }
             if (minorVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Minor")) {
@@ -103,6 +123,7 @@ fun VariantsTab(
                     item.id,
                     detailSettings,
                     onLoadImageBlob,
+                    onSelectVariant,
                 )
             }
             if (overprintVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Overprint")) {
@@ -113,12 +134,24 @@ fun VariantsTab(
                     item.id,
                     detailSettings,
                     onLoadImageBlob,
+                    onSelectVariant,
                 )
             }
         }
     }
 }
 
+/**
+ * Section displaying a specific grouping of variants (e.g. Major, Minor, Overprint).
+ *
+ * @param title Section header title.
+ * @param variants List of variants in this grouping.
+ * @param rootSourceRef ID or reference of the root item for this variant grouping.
+ * @param currentItemId The ID of the currently displayed reference item.
+ * @param detailSettings Layout settings controlling headings and expressions.
+ * @param onLoadImageBlob Callback to load image blobs.
+ * @param onSelectVariant Callback triggered when a variant is selected.
+ */
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun VariantSection(
@@ -128,6 +161,7 @@ fun VariantSection(
     currentItemId: String,
     detailSettings: org.edranor.omnix.ui.components.table.DetailLayoutSettings,
     onLoadImageBlob: suspend (String) -> ByteArray?,
+    onSelectVariant: ((String) -> Unit)? = null,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -152,7 +186,15 @@ fun VariantSection(
                 val children = variants.filter { it.id != baseItem?.id }
 
                 if (baseItem != null) {
-                    VariantRow(baseItem, rootSourceRef, baseItem.id == currentItemId, isChild = false, detailSettings, onLoadImageBlob)
+                    VariantRow(
+                        baseItem,
+                        rootSourceRef,
+                        baseItem.id == currentItemId,
+                        isChild = false,
+                        detailSettings,
+                        onLoadImageBlob,
+                        onSelectVariant,
+                    )
                 }
 
                 children.forEachIndexed { index, variant ->
@@ -163,6 +205,7 @@ fun VariantSection(
                         isChild = baseItem != null,
                         detailSettings,
                         onLoadImageBlob,
+                        onSelectVariant,
                     )
                 }
             }
@@ -170,6 +213,13 @@ fun VariantSection(
     }
 }
 
+/**
+ * Evaluates template expressions for variant headers and sub-headings based on item metadata.
+ *
+ * @param template Expression containing placeholder tokens in ${token|fallback} syntax.
+ * @param item The reference item whose properties are resolved.
+ * @return Resolved string with template placeholders substituted.
+ */
 fun evaluateVariantTemplate(
     template: String,
     item: ReferenceItemModel,
@@ -200,6 +250,17 @@ fun evaluateVariantTemplate(
     return result
 }
 
+/**
+ * Row displaying an individual variant within a variant grouping section.
+ *
+ * @param variant The reference item variant model.
+ * @param rootSourceRef Root source reference ID for determining hierarchy.
+ * @param isCurrentItem Whether this row represents the currently viewed catalog item.
+ * @param isChild Whether this variant is subordinate to a base variant.
+ * @param detailSettings Layout settings controlling heading expressions.
+ * @param onLoadImageBlob Callback to load image blobs.
+ * @param onSelectVariant Callback triggered when a variant is selected.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
@@ -210,114 +271,154 @@ fun VariantRow(
     isChild: Boolean,
     detailSettings: org.edranor.omnix.ui.components.table.DetailLayoutSettings,
     onLoadImageBlob: suspend (String) -> ByteArray?,
+    onSelectVariant: ((String) -> Unit)? = null,
 ) {
     var isImageHovered by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall).zIndex(if (isImageHovered) 1f else 0f),
-        verticalAlignment = Alignment.CenterVertically,
+    val isInteractive = !isCurrentItem && onSelectVariant != null
+
+    Surface(
+        onClick = { if (isInteractive) onSelectVariant?.invoke(variant.id) },
+        enabled = isInteractive,
+        shape = RoundedCornerShape(8.dp),
+        color =
+            if (isCurrentItem) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+            } else {
+                Color.Transparent
+            },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (isInteractive) {
+                        Modifier.pointerHoverIcon(PointerIcon.Hand)
+                    } else {
+                        Modifier
+                    },
+                )
+                .zIndex(if (isImageHovered) 1f else 0f),
     ) {
         Row(
-            modifier = Modifier.weight(1f),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (isChild) {
-                Text(
-                    text = "└─ ",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(end = Dimens.paddingSmall),
-                )
-            }
-
-            Column(
+            Row(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
             ) {
-                val currentStr = if (isCurrentItem) " (Current)" else ""
+                if (isChild) {
+                    Text(
+                        text = "└─ ",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.padding(end = Dimens.paddingSmall),
+                    )
+                }
 
-                val titleText =
-                    if (!detailSettings.variantHeadingExpression.isNullOrBlank()) {
-                        evaluateVariantTemplate(detailSettings.variantHeadingExpression, variant) + currentStr
-                    } else {
-                        val catalogCodeStr = variant.catalogCode?.let { "$it " } ?: ""
-                        catalogCodeStr + variant.title + currentStr
-                    }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                ) {
+                    val currentStr = if (isCurrentItem) " (Current)" else ""
 
-                Text(
-                    text = titleText,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (isCurrentItem) FontWeight.Bold else FontWeight.SemiBold,
-                    color =
-                        if (isCurrentItem) {
-                            MaterialTheme.colorScheme.primary
+                    val titleText =
+                        if (!detailSettings.variantHeadingExpression.isNullOrBlank()) {
+                            evaluateVariantTemplate(detailSettings.variantHeadingExpression, variant) + currentStr
                         } else {
-                            androidx.compose.material3.LocalContentColor.current
-                        },
-                )
+                            val catalogCodeStr = variant.catalogCode?.let { "$it " } ?: ""
+                            catalogCodeStr + variant.title + currentStr
+                        }
 
-                val details =
-                    buildList {
-                        if (!detailSettings.variantSubHeadingExpression.isNullOrBlank()) {
-                            val subHeading = evaluateVariantTemplate(detailSettings.variantSubHeadingExpression, variant)
-                            if (subHeading.isNotBlank()) {
-                                add(subHeading)
-                            }
-                        } else {
-                            // Default fallback
-                            variant.issueDate?.let { add("Issued: $it") }
-                            variant.faceValue?.let { add("Face Value: $it") }
-                            variant.details["Watermark"]?.takeIf { it.isNotBlank() }?.let { add("Wmk: $it") }
-                            variant.details["Colors"]?.takeIf { it.isNotBlank() }?.let { add("Colour: $it") }
-                            variant.details["Perforation"]?.takeIf { it.isNotBlank() }?.let { add("Perf: $it") }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                    ) {
+                        Text(
+                            text = titleText,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (isCurrentItem) FontWeight.Bold else FontWeight.SemiBold,
+                            color =
+                                if (isCurrentItem) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    androidx.compose.material3.LocalContentColor.current
+                                },
+                        )
+                        if (isInteractive) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = "View variation details",
+                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                                modifier = Modifier.size(16.dp),
+                            )
                         }
                     }
 
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                ) {
-                    if (details.isNotEmpty()) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-                            verticalArrangement = Arrangement.spacedBy(0.dp),
-                        ) {
-                            details.forEach { detail ->
-                                Text(
-                                    text = detail,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                    val details =
+                        buildList {
+                            if (!detailSettings.variantSubHeadingExpression.isNullOrBlank()) {
+                                val subHeading = evaluateVariantTemplate(detailSettings.variantSubHeadingExpression, variant)
+                                if (subHeading.isNotBlank()) {
+                                    add(subHeading)
+                                }
+                            } else {
+                                // Default fallback
+                                variant.issueDate?.let { add("Issued: $it") }
+                                variant.faceValue?.let { add("Face Value: $it") }
+                                variant.details["Watermark"]?.takeIf { it.isNotBlank() }?.let { add("Wmk: $it") }
+                                variant.details["Colors"]?.takeIf { it.isNotBlank() }?.let { add("Colour: $it") }
+                                variant.details["Perforation"]?.takeIf { it.isNotBlank() }?.let { add("Perf: $it") }
+                            }
+                        }
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                    ) {
+                        if (details.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                                verticalArrangement = Arrangement.spacedBy(0.dp),
+                            ) {
+                                details.forEach { detail ->
+                                    Text(
+                                        text = detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        Row(
-            modifier = Modifier.padding(start = Dimens.paddingSmall),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-        ) {
-            if (variant.primaryImage != null) {
-                CatalogItemImage(
-                    item = variant,
-                    imagePath = variant.primaryImage,
-                    modifier = Modifier.size(96.dp),
-                    enableHoverZoom = true,
-                    onLoadImageBlob = onLoadImageBlob,
-                    onHoverChange = { isImageHovered = it },
-                )
-            }
-            if (variant.altImage != null) {
-                CatalogItemImage(
-                    item = variant,
-                    imagePath = variant.altImage,
-                    modifier = Modifier.size(96.dp),
-                    enableHoverZoom = true,
-                    onLoadImageBlob = onLoadImageBlob,
-                    onHoverChange = { isImageHovered = it },
-                )
+            Row(
+                modifier = Modifier.padding(start = Dimens.paddingSmall),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+            ) {
+                if (variant.primaryImage != null) {
+                    CatalogItemImage(
+                        item = variant,
+                        imagePath = variant.primaryImage,
+                        modifier = Modifier.size(96.dp),
+                        enableHoverZoom = true,
+                        onLoadImageBlob = onLoadImageBlob,
+                        onHoverChange = { isImageHovered = it },
+                    )
+                }
+                if (variant.altImage != null) {
+                    CatalogItemImage(
+                        item = variant,
+                        imagePath = variant.altImage,
+                        modifier = Modifier.size(96.dp),
+                        enableHoverZoom = true,
+                        onLoadImageBlob = onLoadImageBlob,
+                        onHoverChange = { isImageHovered = it },
+                    )
+                }
             }
         }
-
-        Spacer(modifier = Modifier.weight(1f))
     }
 }

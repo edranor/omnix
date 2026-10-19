@@ -223,14 +223,17 @@ actual class ExternalToolsLauncher {
             if (filePath.endsWith(".pdf", ignoreCase = true)) {
                 val item = ReportPreviewItem(fileUrl, fileName)
                 val previewVc = ReportPreviewController(item)
+                previewVc.modalPresentationStyle = platform.UIKit.UIModalPresentationFullScreen
                 topVc.presentViewController(previewVc, animated = true, completion = null)
             } else if (filePath.endsWith(".html", ignoreCase = true) || filePath.endsWith(".htm", ignoreCase = true)) {
                 val browserVc = InAppBrowserViewController(fileUrl, fileName)
                 val nav = UINavigationController(rootViewController = browserVc)
+                nav.modalPresentationStyle = platform.UIKit.UIModalPresentationFullScreen
                 topVc.presentViewController(nav, animated = true, completion = null)
             } else {
                 val item = ReportPreviewItem(fileUrl, fileName)
                 val previewVc = ReportPreviewController(item)
+                previewVc.modalPresentationStyle = platform.UIKit.UIModalPresentationFullScreen
                 topVc.presentViewController(previewVc, animated = true, completion = null)
             }
         }

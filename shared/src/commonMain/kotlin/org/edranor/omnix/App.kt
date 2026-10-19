@@ -258,7 +258,7 @@ fun App(
                                     scope.launch { onImportRequested() }
                                 },
                                 onExportCsvRequested = onExportRequested,
-                                onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Inventory()) },
+                                onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Inventory(clearThemeFilter = true)) },
                                 onNavigateToSets = {
                                     navigationStack.navigateTo(
                                         AppDestination.Sets(
@@ -269,6 +269,7 @@ fun App(
                                 },
                                 initialSearchQuery = dest.initialSearchQuery,
                                 initialCategoryId = dest.initialCategoryId,
+                                clearThemeFilter = dest.clearThemeFilter,
                             )
 
                         is AppDestination.Inventory ->
@@ -305,8 +306,9 @@ fun App(
                                 },
                                 initialSearchQuery = dest.initialSearchQuery,
                                 initialCategoryId = dest.initialCategoryId,
+                                clearThemeFilter = dest.clearThemeFilter,
                                 onExportRequested = onExportRequested,
-                                onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Catalog) },
+                                onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Catalog(clearThemeFilter = true)) },
                             )
                         is AppDestination.Sets -> {
                             org.edranor.omnix.feature.catalog.ui.SetsScreen(

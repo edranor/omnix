@@ -31,8 +31,11 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.data.InventoryRepositoryImpl
+import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.reports.data.BuiltInReports
 import org.edranor.omnix.feature.reports.data.ReportsRepositoryImpl
@@ -60,9 +63,11 @@ class ReportsViewModelTest {
     private lateinit var database: OmnixDatabase
     private lateinit var reportsRepository: ReportsRepositoryImpl
     private lateinit var categoriesRepository: CategoriesRepository
+    private lateinit var inventoryRepository: InventoryRepositoryImpl
     private lateinit var generateReportUseCase: GenerateReportUseCase
     private lateinit var savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
     private lateinit var collectibleSetRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+    private lateinit var settingsRepository: SettingsRepository
     private lateinit var viewModel: ReportsViewModel
 
     @Before
@@ -87,7 +92,7 @@ class ReportsViewModelTest {
                 dispatcher = testDispatcher,
             )
 
-        val inventoryRepo = InventoryRepositoryImpl(database, testDispatcher, driver)
+        inventoryRepository = InventoryRepositoryImpl(database, testDispatcher, driver)
         val refItemsRepo = ReferenceItemsRepository(database, driver, testDispatcher)
         savedDatasetsRepository = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database, testDispatcher)
         collectibleSetRepository =
@@ -100,7 +105,7 @@ class ReportsViewModelTest {
 
         generateReportUseCase =
             GenerateReportUseCase(
-                inventoryRepository = inventoryRepo,
+                inventoryRepository = inventoryRepository,
                 referenceItemsRepository = refItemsRepo,
                 savedDatasetsRepository = savedDatasetsRepository,
                 collectibleSetRepository = collectibleSetRepository,
@@ -110,6 +115,7 @@ class ReportsViewModelTest {
                 dispatcher = testDispatcher,
             )
 
+        settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
         viewModel =
             ReportsViewModel(
                 reportsRepository = reportsRepository,
@@ -118,6 +124,7 @@ class ReportsViewModelTest {
                 externalToolsLauncher = ExternalToolsLauncher(),
                 savedDatasetsRepository = savedDatasetsRepository,
                 collectibleSetRepository = collectibleSetRepository,
+                settingsRepository = settingsRepository,
             )
     }
 
@@ -612,5 +619,152 @@ class ReportsViewModelTest {
             advanceUntilIdle()
             assertNull(viewModel.state.value.selectedFormatOverride)
             assertNull(viewModel.state.value.executedFormatOverride)
+        }
+
+    @Test
+    fun testLargeReportWarningAndConfirmationFlow() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            // Seed 105 inventory items
+            val items: List<InventoryItemModel> =
+                (1..105).map { i ->
+                    InventoryItemModel(
+                        id = "item_bulk_$i",
+                        referenceItemId = null,
+                        conditionId = null,
+                        status = InventoryStatus.OWNED,
+                        customAttributes = "{}",
+                    )
+                }
+            inventoryRepository.insertInventoryItems(items)
+
+            val target = viewModel.state.value.allReports.first { it.id == "sys_rep_inventory_manifest" }
+
+            // Running with GLOBAL scope should trigger large report warning (> 100 items)
+            viewModel.runReport(
+                report = target,
+                targetTypeOverride = ReportTargetType.GLOBAL,
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            val warning = assertNotNull(state.pendingLargeReportWarning)
+            assertEquals(105, warning.itemCount)
+            assertEquals(ReportTargetType.GLOBAL, warning.targetType)
+            assertEquals(500, warning.threshold)
+            assertNull(state.executionResult, "Report should not execute until user confirms")
+
+            // Test dismiss warning
+            viewModel.dismissLargeReportWarning()
+            assertNull(viewModel.state.value.pendingLargeReportWarning)
+            assertNull(viewModel.state.value.executionResult)
+
+            // Re-trigger warning
+            viewModel.runReport(
+                report = target,
+                targetTypeOverride = ReportTargetType.GLOBAL,
+            )
+            advanceUntilIdle()
+            assertNotNull(viewModel.state.value.pendingLargeReportWarning)
+
+            // Confirm run
+            viewModel.confirmRunLargeReport()
+            advanceUntilIdle()
+
+            val confirmedState = viewModel.state.value
+            assertNull(confirmedState.pendingLargeReportWarning)
+            val execResult = assertNotNull(confirmedState.executionResult)
+            execResult.generatedFilePath?.let { File(it).delete() }
+
+            viewModel.dismissRunReportDialog()
+        }
+
+    @Test
+    fun testCancelRunningReport() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            viewModel.cancelRunningReport()
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertFalse(state.isRunningReport)
+            assertNull(state.runningReportName)
+            assertEquals("Report generation stopped.", state.errorMessage)
+        }
+
+    @Test
+    fun testLargeReportWarningDisabledInSettingsSkipsWarning() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            // Seed items > 100
+            val items =
+                (1..105).map { idx ->
+                    org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                        id = "inv_setting_$idx",
+                        referenceItemId = null,
+                        conditionId = null,
+                        status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                        customAttributes = "{}",
+                    )
+                }
+            inventoryRepository.insertInventoryItems(items)
+
+            val target = viewModel.state.value.allReports.first { it.id == "sys_rep_inventory_manifest" }
+
+            // Disable warning in settings
+            settingsRepository.updateLargeReportWarningEnabled(false)
+
+            viewModel.runReport(
+                report = target,
+                targetTypeOverride = ReportTargetType.GLOBAL,
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertNull(state.pendingLargeReportWarning, "Warning should be skipped when disabled in settings")
+            val execResult = assertNotNull(state.executionResult)
+            execResult.generatedFilePath?.let { File(it).delete() }
+
+            viewModel.dismissRunReportDialog()
+        }
+
+    @Test
+    fun testLargeReportThresholdCustomizedInSettings() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            // Seed 105 items
+            val items =
+                (1..105).map { idx ->
+                    org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                        id = "inv_threshold_$idx",
+                        referenceItemId = null,
+                        conditionId = null,
+                        status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                        customAttributes = "{}",
+                    )
+                }
+            inventoryRepository.insertInventoryItems(items)
+
+            val target = viewModel.state.value.allReports.first { it.id == "sys_rep_inventory_manifest" }
+
+            // Set high threshold (1000 items -> wide scope threshold is 200)
+            settingsRepository.updateLargeReportThreshold(1000)
+
+            viewModel.runReport(
+                report = target,
+                targetTypeOverride = ReportTargetType.GLOBAL,
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertNull(state.pendingLargeReportWarning, "105 items should not trigger warning when threshold is 1000")
+            val execResult = assertNotNull(state.executionResult)
+            execResult.generatedFilePath?.let { File(it).delete() }
+
+            viewModel.dismissRunReportDialog()
         }
 }

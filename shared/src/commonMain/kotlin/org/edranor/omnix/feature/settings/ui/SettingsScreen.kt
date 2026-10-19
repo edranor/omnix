@@ -391,6 +391,12 @@ fun SettingsScreen(
                                 onGenerateSyncMobileKey = {
                                     viewModel.processIntent(SettingsViewModel.Intent.GenerateSyncMobileKey)
                                 },
+                                onUpdateLargeReportWarningEnabled = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateLargeReportWarningEnabled(it))
+                                },
+                                onUpdateLargeReportThreshold = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateLargeReportThreshold(it))
+                                },
                                 onAddFont = {
                                     viewModel.processIntent(SettingsViewModel.Intent.AddAlbumEasyCustomFont(it))
                                 },

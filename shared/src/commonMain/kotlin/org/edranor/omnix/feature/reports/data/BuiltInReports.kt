@@ -61,6 +61,7 @@ object BuiltInReports {
             "sys_rep_location_audit" -> "templates/location_audit.omnix"
             "sys_rep_wantlist" -> "templates/wantlist.omnix"
             "sys_rep_financial_performance" -> "templates/financial_performance.omnix"
+            "sys_rep_inventory_manifest" -> "templates/full_inventory.omnix"
             "sys_rep_inventory_csv" -> "templates/full_inventory.omnix"
             "sys_rep_digital_exhibit" -> "templates/digital_exhibit.omnix"
             "sys_rep_certified_registry" -> "templates/certified_registry.omnix"
@@ -68,7 +69,7 @@ object BuiltInReports {
             "sys_rep_collection_dashboard" -> "templates/collection_dashboard.omnix"
             "sys_rep_location_index_sheet" -> "templates/location_index_sheet.omnix"
             "sys_rep_completion_checklist" -> "templates/completion_checklist.omnix"
-            "sys_rep_inventory_json" -> "templates/full_inventory_json.omnix"
+            "sys_rep_inventory_json" -> "templates/full_inventory.omnix"
             "sys_rep_tax_disposition" -> "templates/tax_disposition.omnix"
             "sys_rep_stock_book_labels" -> "templates/stock_book_labels.omnix"
             else -> null
@@ -219,15 +220,15 @@ object BuiltInReports {
             )
 
     /**
-     * Complete inventory spreadsheet RFC 4180 CSV report.
+     * Complete inventory manifest report supporting CSV spreadsheet, JSON, and text exports.
      */
-    val FULL_INVENTORY_CSV: ReportDefinitionModel
+    val FULL_INVENTORY_MANIFEST: ReportDefinitionModel
         get() =
             ReportDefinitionModel(
-                id = "sys_rep_inventory_csv",
-                code = "INVENTORY_CSV",
-                name = "Complete Inventory Spreadsheet (CSV)",
-                description = "Standard RFC 4180 CSV export containing all inventory attributes, costs, and locations.",
+                id = "sys_rep_inventory_manifest",
+                code = "INVENTORY_MANIFEST",
+                name = "Complete Inventory Manifest",
+                description = "Standard inventory manifest export containing item attributes, costs, values, and locations.",
                 reportType = ReportType.INVENTORY,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.CSV,
@@ -236,6 +237,14 @@ object BuiltInReports {
                 sortOrder = 7L,
                 templateContent = templateCache["templates/full_inventory.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
+
+    @Deprecated("Renamed and consolidated into FULL_INVENTORY_MANIFEST", ReplaceWith("FULL_INVENTORY_MANIFEST"))
+    val FULL_INVENTORY_CSV: ReportDefinitionModel
+        get() = FULL_INVENTORY_MANIFEST.copy(outputFormat = ReportOutputFormat.CSV)
+
+    @Deprecated("Consolidated into FULL_INVENTORY_MANIFEST", ReplaceWith("FULL_INVENTORY_MANIFEST"))
+    val FULL_INVENTORY_JSON: ReportDefinitionModel
+        get() = FULL_INVENTORY_MANIFEST.copy(outputFormat = ReportOutputFormat.JSON)
 
     /**
      * Interactive digital exhibit compiled from a PageSet.
@@ -351,7 +360,7 @@ object BuiltInReports {
                 code = "COMPLETION_CHECKLIST",
                 name = "Catalog Completion & Gap Checklist",
                 description = "Chronological completion checklist showing owned vs missing catalog gaps with status badges and completion progress bar.",
-                reportType = ReportType.CATALOG,
+                reportType = ReportType.INVENTORY,
                 targetType = org.edranor.omnix.feature.reports.domain.ReportTargetType.SET,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 sortQuery = "country ASC, issue_year ASC, catalog_code ASC",
@@ -366,25 +375,6 @@ object BuiltInReports {
                 isSystem = true,
                 sortOrder = 13L,
                 templateContent = templateCache["templates/completion_checklist.omnix"] ?: PLACEHOLDER_TEMPLATE,
-            )
-
-    /**
-     * Complete inventory manifest machine-readable JSON report.
-     */
-    val FULL_INVENTORY_JSON: ReportDefinitionModel
-        get() =
-            ReportDefinitionModel(
-                id = "sys_rep_inventory_json",
-                code = "INVENTORY_JSON",
-                name = "Complete Inventory Manifest (JSON)",
-                description = "Standard RFC 8259 machine-readable JSON export containing inventory attributes, financial valuations, storage locations, condition, and certification.",
-                reportType = ReportType.INVENTORY,
-                executionMode = ReportExecutionMode.SINGLE_FILE,
-                outputFormat = ReportOutputFormat.JSON,
-                supportedFormats = listOf(ReportOutputFormat.JSON, ReportOutputFormat.CSV, ReportOutputFormat.TEXT),
-                isSystem = true,
-                sortOrder = 14L,
-                templateContent = templateCache["templates/full_inventory_json.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
     /**
@@ -404,7 +394,7 @@ object BuiltInReports {
                 outputFormat = ReportOutputFormat.HTML,
                 supportedFormats = listOf(ReportOutputFormat.HTML, ReportOutputFormat.PDF, ReportOutputFormat.CSV, ReportOutputFormat.JSON),
                 isSystem = true,
-                sortOrder = 15L,
+                sortOrder = 14L,
                 templateContent = templateCache["templates/tax_disposition.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
@@ -475,7 +465,7 @@ object BuiltInReports {
                     """.trimIndent(),
                 isSystem = true,
                 isFavorite = true,
-                sortOrder = 16L,
+                sortOrder = 15L,
                 templateContent = templateCache["templates/stock_book_labels.omnix"] ?: PLACEHOLDER_TEMPLATE,
             )
 
@@ -491,14 +481,13 @@ object BuiltInReports {
                 LOCATION_AUDIT_HTML,
                 WANTLIST_HTML,
                 FINANCIAL_PERFORMANCE_HTML,
-                FULL_INVENTORY_CSV,
+                FULL_INVENTORY_MANIFEST,
                 INTERACTIVE_DIGITAL_EXHIBIT_HTML,
                 CERTIFIED_REGISTRY_HTML,
                 DUPLICATES_TRADERS_HTML,
                 COLLECTION_DASHBOARD_HTML,
                 LOCATION_INDEX_SHEET_HTML,
                 COMPLETION_CHECKLIST_HTML,
-                FULL_INVENTORY_JSON,
                 TAX_DISPOSITION_HTML,
                 STOCK_BOOK_LABELS_HTML,
             )

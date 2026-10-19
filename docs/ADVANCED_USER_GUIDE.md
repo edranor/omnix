@@ -1233,6 +1233,10 @@ Automated triggers can be wired in two convenient places:
 #### Smart Debouncing & Anti-Recursion
 The automation engine collects rapid successive events over a quiet window (default 2 seconds). If dozens of items are modified or imported in rapid succession, reports are debounced and generated only once at the conclusion of the activity. Recursive loops (e.g., reports generating reports) are automatically prevented.
 
+#### Large Scope Thresholds & Cooperative Cancellation
+- **Large Dataset Thresholds**: To prevent inadvertent memory pressure or prolonged rendering when generating global or wide-scope reports, `GenerateReportUseCase` evaluates item count before generation begins. Reports configured with Global/All-Sets scope containing &ge; 100 items, or any scope containing &ge; 500 items, trigger a confirmation dialog in the UI displaying the estimated count.
+- **Cooperative Cancellation**: Long-running report execution runs cooperatively within a dedicated coroutine job. Clicking **Stop** immediately signals cancellation, which is polled at each item processing and image rendering boundary (`coroutineContext.ensureActive()`), cleanly releasing resources and discarding partial outputs without leaving corrupt files on disk.
+
 ---
 
 ## 11. Appendix: Database Design Architecture

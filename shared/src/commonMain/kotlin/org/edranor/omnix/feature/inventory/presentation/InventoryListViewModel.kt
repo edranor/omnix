@@ -100,6 +100,11 @@ data class InventoryListViewState(
     val currentPage: Int = 0,
     val categories: List<CategoryModel> = emptyList(),
     val activeCategoryId: String? = null,
+    val geoCountryId: String? = null,
+    val geoCountryGroupId: String? = null,
+    val geoSectionId: String? = null,
+    val geoSetId: String? = null,
+    val thematicThemeId: String? = null,
     val selectedCountryId: String? = null,
     val selectedCountryGroupId: String? = null,
     val selectedSectionId: String? = null,
@@ -124,7 +129,13 @@ data class InventoryListViewState(
     val selectedThemeId: String? = null,
     val thematicMetrics: Map<String, ThemeInventoryMetrics> = emptyMap(),
     val sidebarMode: CatalogSidebarMode = CatalogSidebarMode.GEOGRAPHIC,
-)
+) {
+    val hasActiveGeographicFilters: Boolean
+        get() = selectedCountryId != null || selectedCountryGroupId != null || selectedSectionId != null || selectedSetId != null
+
+    val hasActiveThematicFilters: Boolean
+        get() = selectedThemeId != null
+}
 
 /**
  * ViewModel managing the inventory list display, filtering, pagination, dataset saving, and exporting.
@@ -1064,32 +1075,62 @@ class InventoryListViewModel(
             }
             is Action.Refreshed -> state.copy(refreshTrigger = state.refreshTrigger + 1)
             is Action.DynamicDetailsDiscovered -> state.copy(dynamicDetails = action.keys)
-            is Action.CountrySelected ->
+            is Action.CountrySelected -> {
+                val isGeo = state.sidebarMode == CatalogSidebarMode.GEOGRAPHIC
                 state.copy(
-                    selectedCountryId = action.countryId,
+                    geoCountryId = action.countryId,
+                    geoCountryGroupId = null,
+                    geoSectionId = null,
+                    geoSetId = null,
+                    selectedCountryId = if (isGeo) action.countryId else null,
                     selectedCountryGroupId = null,
                     selectedSectionId = null,
                     selectedSetId = null,
+                    selectedThemeId = if (isGeo) null else state.selectedThemeId,
+                    currentPage = 0,
                 )
-            is Action.CountryGroupSelected ->
+            }
+            is Action.CountryGroupSelected -> {
+                val isGeo = state.sidebarMode == CatalogSidebarMode.GEOGRAPHIC
                 state.copy(
-                    selectedCountryGroupId = action.countryGroupId,
+                    geoCountryGroupId = action.countryGroupId,
+                    geoCountryId = null,
+                    geoSectionId = null,
+                    geoSetId = null,
+                    selectedCountryGroupId = if (isGeo) action.countryGroupId else null,
                     selectedCountryId = null,
                     selectedSectionId = null,
                     selectedSetId = null,
+                    selectedThemeId = if (isGeo) null else state.selectedThemeId,
+                    currentPage = 0,
                 )
-            is Action.SectionSelected ->
+            }
+            is Action.SectionSelected -> {
+                val isGeo = state.sidebarMode == CatalogSidebarMode.GEOGRAPHIC
                 state.copy(
-                    selectedSectionId = action.sectionId,
+                    geoSectionId = action.sectionId,
+                    geoSetId = null,
+                    selectedSectionId = if (isGeo) action.sectionId else null,
                     selectedSetId = null,
+                    selectedThemeId = if (isGeo) null else state.selectedThemeId,
+                    currentPage = 0,
                 )
-            is Action.CountryAndSectionSelected ->
+            }
+            is Action.CountryAndSectionSelected -> {
+                val isGeo = state.sidebarMode == CatalogSidebarMode.GEOGRAPHIC
                 state.copy(
-                    selectedCountryId = action.countryId,
+                    geoCountryId = action.countryId,
+                    geoCountryGroupId = null,
+                    geoSectionId = action.sectionId,
+                    geoSetId = null,
+                    selectedCountryId = if (isGeo) action.countryId else null,
                     selectedCountryGroupId = null,
-                    selectedSectionId = action.sectionId,
+                    selectedSectionId = if (isGeo) action.sectionId else null,
                     selectedSetId = null,
+                    selectedThemeId = if (isGeo) null else state.selectedThemeId,
+                    currentPage = 0,
                 )
+            }
             is Action.ItemCountsUpdated ->
                 state.copy(
                     itemCountsByCountry = action.byCountry,
@@ -1097,25 +1138,65 @@ class InventoryListViewModel(
                     itemCountsByCountryAndSection = action.byCountryAndSection,
                 )
             is Action.SetSelected -> {
+                val isGeo = state.sidebarMode == CatalogSidebarMode.GEOGRAPHIC
                 val cleanedQuery = org.edranor.omnix.ui.components.removeSetFilter(state.searchQuery)
-                if (cleanedQuery != state.searchQuery) {
-                    val filter =
-                        queryFilterCoordinator.onSearchQueryUpdated(
-                            state.toQueryFilterState(),
-                            cleanedQuery,
-                            persist = false,
-                        )
-                    state.applyQueryFilter(filter).copy(selectedSetId = action.setId)
-                } else {
-                    state.copy(selectedSetId = action.setId)
-                }
+                val base =
+                    if (cleanedQuery != state.searchQuery) {
+                        val filter =
+                            queryFilterCoordinator.onSearchQueryUpdated(
+                                state.toQueryFilterState(),
+                                cleanedQuery,
+                                persist = false,
+                            )
+                        state.applyQueryFilter(filter)
+                    } else {
+                        state
+                    }
+                base.copy(
+                    geoSetId = action.setId,
+                    selectedSetId = if (isGeo) action.setId else null,
+                    selectedThemeId = if (isGeo) null else state.selectedThemeId,
+                    currentPage = 0,
+                )
             }
             is Action.SidebarVisibilityChanged ->
                 state.copy(isSidebarVisible = action.visible)
-            is Action.SidebarModeChanged ->
-                state.copy(sidebarMode = action.mode)
-            is Action.ThemeSelected ->
-                state.copy(selectedThemeId = action.themeId, currentPage = 0)
+            is Action.SidebarModeChanged -> {
+                when (action.mode) {
+                    CatalogSidebarMode.THEMATIC ->
+                        state.copy(
+                            sidebarMode = CatalogSidebarMode.THEMATIC,
+                            selectedCountryId = null,
+                            selectedCountryGroupId = null,
+                            selectedSectionId = null,
+                            selectedSetId = null,
+                            selectedThemeId = state.thematicThemeId,
+                            currentPage = 0,
+                        )
+                    CatalogSidebarMode.GEOGRAPHIC ->
+                        state.copy(
+                            sidebarMode = CatalogSidebarMode.GEOGRAPHIC,
+                            selectedThemeId = null,
+                            selectedCountryId = state.geoCountryId,
+                            selectedCountryGroupId = state.geoCountryGroupId,
+                            selectedSectionId = state.geoSectionId,
+                            selectedSetId = state.geoSetId,
+                            currentPage = 0,
+                        )
+                }
+            }
+            is Action.ThemeSelected -> {
+                val isThematic = state.sidebarMode == CatalogSidebarMode.THEMATIC
+                state.copy(
+                    thematicThemeId = action.themeId,
+                    selectedThemeId = if (isThematic) action.themeId else null,
+                    selectedCountryId = if (isThematic) null else state.selectedCountryId,
+                    selectedCountryGroupId = if (isThematic) null else state.selectedCountryGroupId,
+                    selectedSectionId = if (isThematic) null else state.selectedSectionId,
+                    selectedSetId = if (isThematic) null else state.selectedSetId,
+                    currentPage = 0,
+                )
+            }
         }
     }
 

@@ -59,6 +59,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -266,6 +267,17 @@ fun ReferenceItemDetailsScreen(
     }
     val selectedTabIndex = tabs.indexOf(selectedTabName).coerceAtLeast(0)
 
+    val linkedItemHistory = remember { mutableStateListOf<Pair<String, String>>() }
+    val handleBack: () -> Unit = {
+        if (linkedItemHistory.isNotEmpty()) {
+            val (previousItemId, previousTab) = linkedItemHistory.removeLast()
+            selectedTabName = previousTab
+            onIntent(ItemDetailsViewModel.Intent.LoadItem(previousItemId))
+        } else {
+            onBack()
+        }
+    }
+
     var showSettings by remember { mutableStateOf(false) }
     var showSchemaEditor by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(startInEditMode) }
@@ -313,8 +325,14 @@ fun ReferenceItemDetailsScreen(
                 totalCount = totalCount,
                 databaseTotalItems = databaseTotalItems,
                 searchQuery = searchQuery,
-                onPrevious = { onIntent(ItemDetailsViewModel.Intent.NavigateToPrevious) },
-                onNext = { onIntent(ItemDetailsViewModel.Intent.NavigateToNext) },
+                onPrevious = {
+                    linkedItemHistory.clear()
+                    onIntent(ItemDetailsViewModel.Intent.NavigateToPrevious)
+                },
+                onNext = {
+                    linkedItemHistory.clear()
+                    onIntent(ItemDetailsViewModel.Intent.NavigateToNext)
+                },
                 runningToolName = state.runningToolName,
                 hasMultipleCategories = categories.size > 1,
             )
@@ -407,7 +425,7 @@ fun ReferenceItemDetailsScreen(
                                         )
                                     },
                                     selected = false,
-                                    onClick = onBack,
+                                    onClick = handleBack,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
 
@@ -583,12 +601,18 @@ fun ReferenceItemDetailsScreen(
                                     }
                                     "Variants" ->
                                         VariantsTab(
-                                            currentItem,
-                                            majorVariants,
-                                            minorVariants,
-                                            overprintVariants,
-                                            layoutState.detailSettings,
-                                            onLoadImageBlob,
+                                            item = currentItem,
+                                            majorVariants = majorVariants,
+                                            minorVariants = minorVariants,
+                                            overprintVariants = overprintVariants,
+                                            detailSettings = layoutState.detailSettings,
+                                            onLoadImageBlob = onLoadImageBlob,
+                                            onSelectVariant = { variantId ->
+                                                val fromItemId = currentItem.id
+                                                linkedItemHistory.add(fromItemId to "Variants")
+                                                selectedTabName = "Details"
+                                                onIntent(ItemDetailsViewModel.Intent.LoadItem(variantId))
+                                            },
                                         )
                                     "Sets" ->
                                         SetsTab(

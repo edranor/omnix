@@ -89,7 +89,20 @@ class ReportsRepositoryImpl(
 
     override suspend fun getReportDefinitionByRef(ref: String): ReportDefinitionModel? =
         withContext(dispatcher) {
-            val report = queries.getReportDefinitionByRef(ref).executeAsOneOrNull() ?: return@withContext null
+            val report =
+                queries.getReportDefinitionByRef(ref).executeAsOneOrNull()
+                    ?: if (ref.equals("INVENTORY_CSV", ignoreCase = true) ||
+                        ref.equals("INVENTORY_JSON", ignoreCase = true) ||
+                        ref.equals("sys_rep_inventory_csv", ignoreCase = true) ||
+                        ref.equals("sys_rep_inventory_json", ignoreCase = true) ||
+                        ref.equals("Complete Inventory Spreadsheet (CSV)", ignoreCase = true) ||
+                        ref.equals("Complete Inventory Manifest (JSON)", ignoreCase = true)
+                    ) {
+                        queries.getReportDefinitionById("sys_rep_inventory_manifest").executeAsOneOrNull()
+                    } else {
+                        null
+                    }
+                    ?: return@withContext null
             val triggers = queries.getReportTriggerEventsByReportId(report.id).executeAsList()
             report.toDomainModel(triggers)
         }
@@ -206,9 +219,25 @@ class ReportsRepositoryImpl(
 
     override suspend fun ensureSystemReportsSeeded() {
         withContext(dispatcher) {
+            val oldCsv = queries.getReportDefinitionById("sys_rep_inventory_csv").executeAsOneOrNull()
+            val oldJson = queries.getReportDefinitionById("sys_rep_inventory_json").executeAsOneOrNull()
+            val wasOldFavorite = (oldCsv?.is_favorite == 1L) || (oldJson?.is_favorite == 1L)
+            if (oldCsv != null && oldCsv.is_system == 1L) {
+                queries.deleteReportDefinition("sys_rep_inventory_csv")
+            }
+            if (oldJson != null && oldJson.is_system == 1L) {
+                queries.deleteReportDefinition("sys_rep_inventory_json")
+            }
+
             val systemReports = BuiltInReports.getAllSystemReports()
             for (report in systemReports) {
                 val existing = queries.getReportDefinitionById(report.id).executeAsOneOrNull()
+                val isFav =
+                    if (report.id == "sys_rep_inventory_manifest" && existing == null && wasOldFavorite) {
+                        1L
+                    } else {
+                        existing?.is_favorite ?: (if (report.isFavorite) 1L else 0L)
+                    }
                 if (existing == null) {
                     queries.insertReportDefinition(
                         id = report.id,
@@ -228,7 +257,7 @@ class ReportsRepositoryImpl(
                         template_content = report.templateContent,
                         parameters_schema = report.effectiveParametersSchema.ifBlank { "{}" },
                         is_system = 1L,
-                        is_favorite = if (report.isFavorite) 1L else 0L,
+                        is_favorite = isFav,
                         trigger_completion_hooks = if (report.triggerCompletionHooks) 1L else 0L,
                         sort_order = report.sortOrder,
                         trigger_delay_seconds = report.triggerDelaySeconds.toLong(),

@@ -121,7 +121,7 @@ class AppNavigationDrawerTest {
 
         composeTestRule.onNodeWithText("Inventory").performClick()
         composeTestRule.waitForIdle()
-        assertEquals(AppDestination.Inventory(), navigatedDestination)
+        assertEquals(AppDestination.Inventory(clearThemeFilter = true), navigatedDestination)
         assertTrue(drawerState.isClosed)
     }
 

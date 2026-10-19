@@ -39,6 +39,7 @@ import org.edranor.omnix.ui.navigation.ItemDetailsTab
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ReferenceItemDetailsScreenTest {
@@ -507,5 +508,142 @@ class ReferenceItemDetailsScreenTest {
 
         composeTestRule.onNodeWithText("Back").assertIsDisplayed().performClick()
         assertTrue(backCalled)
+    }
+
+    @Test
+    fun testReferenceItemDetailsScreen_variantsTab_clickVariantNavigatesToDetailsAndLoadsItem() {
+        val testItem = ReferenceItemModel(id = "item-base", title = "Base Stamp", catalogCode = "SG 1")
+        val variantItem = ReferenceItemModel(id = "item-variant", title = "Blue Shade Variant", catalogCode = "SG 1a")
+        var loadedItemId: String? = null
+
+        val viewState =
+            ItemDetailsViewState(
+                item = testItem,
+                majorVariants = listOf(testItem, variantItem),
+            )
+
+        composeTestRule.setContent {
+            ReferenceItemDetailsScreen(
+                navigationContext =
+                    ItemDetailsNavigationContext(
+                        itemId = testItem.id,
+                        onBack = {},
+                        initialTab = ItemDetailsTab.Details,
+                    ),
+                displayState =
+                    ItemDetailsDisplayState(
+                        state = viewState,
+                        layoutState = LayoutState(),
+                    ),
+                layoutActions =
+                    ItemDetailsLayoutActions(
+                        onUpdateDetailSettings = {},
+                        onUpdateEditSettings = {},
+                        onReloadLayout = {},
+                        onResetToBlueprint = {},
+                        onSetActiveCategory = {},
+                        onUpdateShowCatalogsAsTab = {},
+                        onUpdateShowTagsAsTab = {},
+                    ),
+                actions =
+                    ItemDetailsActions(
+                        onIntent = { intent ->
+                            if (intent is ItemDetailsViewModel.Intent.LoadItem) {
+                                loadedItemId = intent.id
+                            }
+                        },
+                        uiEvents = MutableSharedFlow(),
+                        onLoadImageBlob = { null },
+                        onGetOrphanKeys = { emptyList() },
+                        onSearchReferenceItem = { _, _ -> emptyList() },
+                    ),
+            )
+        }
+
+        // Initially on Details tab
+        composeTestRule.onNodeWithText("Details").assertIsSelected()
+
+        // Switch to Variants tab
+        composeTestRule.onNodeWithText("Variants").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("Variants").assertIsSelected()
+
+        // The variant item should be displayed in the list
+        composeTestRule.onNodeWithText("SG 1a Blue Shade Variant").assertIsDisplayed().performClick()
+
+        // Should have dispatched LoadItem for the clicked variant
+        assertEquals("item-variant", loadedItemId)
+
+        // Should have automatically switched tab back to Details
+        composeTestRule.onNodeWithText("Details").assertIsSelected()
+    }
+
+    @Test
+    fun testReferenceItemDetailsScreen_variantsTab_backReturnsToOriginalItemAndVariantsTab() {
+        val testItem = ReferenceItemModel(id = "item-base", title = "Base Stamp", catalogCode = "SG 1")
+        val variantItem = ReferenceItemModel(id = "item-variant", title = "Blue Shade Variant", catalogCode = "SG 1a")
+        val intents = mutableListOf<ItemDetailsViewModel.Intent>()
+        var backExitCalled = false
+
+        val viewState =
+            ItemDetailsViewState(
+                item = testItem,
+                majorVariants = listOf(testItem, variantItem),
+            )
+
+        composeTestRule.setContent {
+            ReferenceItemDetailsScreen(
+                navigationContext =
+                    ItemDetailsNavigationContext(
+                        itemId = testItem.id,
+                        onBack = { backExitCalled = true },
+                        initialTab = ItemDetailsTab.Details,
+                    ),
+                displayState =
+                    ItemDetailsDisplayState(
+                        state = viewState,
+                        layoutState = LayoutState(),
+                    ),
+                layoutActions =
+                    ItemDetailsLayoutActions(
+                        onUpdateDetailSettings = {},
+                        onUpdateEditSettings = {},
+                        onReloadLayout = {},
+                        onResetToBlueprint = {},
+                        onSetActiveCategory = {},
+                        onUpdateShowCatalogsAsTab = {},
+                        onUpdateShowTagsAsTab = {},
+                    ),
+                actions =
+                    ItemDetailsActions(
+                        onIntent = { intents.add(it) },
+                        uiEvents = MutableSharedFlow(),
+                        onLoadImageBlob = { null },
+                        onGetOrphanKeys = { emptyList() },
+                        onSearchReferenceItem = { _, _ -> emptyList() },
+                    ),
+            )
+        }
+
+        // Switch to Variants tab
+        composeTestRule.onNodeWithText("Variants").performClick()
+        composeTestRule.onNodeWithText("Variants").assertIsSelected()
+
+        // Click the variant item to navigate to its details
+        composeTestRule.onNodeWithText("SG 1a Blue Shade Variant").performClick()
+        assertTrue(intents.any { it is ItemDetailsViewModel.Intent.LoadItem && it.id == "item-variant" })
+        composeTestRule.onNodeWithText("Details").assertIsSelected()
+
+        // Now click "Back" on the sidebar
+        composeTestRule.onNodeWithText("Back").performClick()
+
+        // Verify that onBack (exit) was NOT called, but LoadItem("item-base") was dispatched
+        // and selected tab was restored to Variants
+        assertFalse(backExitCalled)
+        assertEquals("item-base", (intents.last() as ItemDetailsViewModel.Intent.LoadItem).id)
+        composeTestRule.onNodeWithText("Variants").assertIsSelected()
+
+        // Clicking "Back" again now exits to catalog
+        composeTestRule.onNodeWithText("Back").performClick()
+        assertTrue(backExitCalled)
     }
 }

@@ -276,6 +276,26 @@ class SettingsViewModelTest {
             )
         }
 
+    @org.junit.Test
+    fun testLargeReportSettings() =
+        kotlinx.coroutines.test.runTest {
+            // Check defaults
+            kotlin.test.assertTrue(viewModel.state.value.largeReportWarningEnabled)
+            kotlin.test.assertEquals(500, viewModel.state.value.largeReportThreshold)
+
+            // Update warning enabled to false
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateLargeReportWarningEnabled(false))
+            advanceUntilIdle()
+            kotlin.test.assertFalse(viewModel.state.value.largeReportWarningEnabled)
+            kotlin.test.assertFalse(settingsRepository.largeReportWarningEnabled.value)
+
+            // Update threshold to 1000
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateLargeReportThreshold(1000))
+            advanceUntilIdle()
+            kotlin.test.assertEquals(1000, viewModel.state.value.largeReportThreshold)
+            kotlin.test.assertEquals(1000, settingsRepository.largeReportThreshold.value)
+        }
+
     private class FakeApiServer : org.edranor.omnix.feature.api.ApiServer {
         private val _status =
             kotlinx.coroutines.flow.MutableStateFlow(org.edranor.omnix.feature.api.ApiServerStatus.STOPPED)

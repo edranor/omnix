@@ -116,6 +116,7 @@ fun InventoryListScreen(
     onNavigateToSets: (() -> Unit)? = null,
     initialSearchQuery: String? = null,
     initialCategoryId: String? = null,
+    clearThemeFilter: Boolean = false,
     viewModel: InventoryListViewModel = koinViewModel(),
     layoutViewModel: InventoryLayoutViewModel = koinViewModel(),
     allocationViewModel: InventoryAllocationViewModel? = null,
@@ -185,7 +186,10 @@ fun InventoryListScreen(
         layoutViewModel.setActiveCategory(activeCategoryId)
     }
 
-    LaunchedEffect(initialSearchQuery, initialCategoryId) {
+    LaunchedEffect(initialSearchQuery, initialCategoryId, clearThemeFilter) {
+        if (clearThemeFilter) {
+            viewModel.selectTheme(null)
+        }
         if (!initialCategoryId.isNullOrBlank()) {
             viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(initialCategoryId))
         }

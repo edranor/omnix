@@ -180,9 +180,25 @@ class DatabaseMigrationManager {
 
     private fun ensureSystemReportsSeeded(driver: SqlDriver) {
         val database = OmnixDatabase(driver)
+        val oldCsv = database.collectiblesQueries.getReportDefinitionById("sys_rep_inventory_csv").executeAsOneOrNull()
+        val oldJson = database.collectiblesQueries.getReportDefinitionById("sys_rep_inventory_json").executeAsOneOrNull()
+        val wasOldFavorite = (oldCsv?.is_favorite == 1L) || (oldJson?.is_favorite == 1L)
+        if (oldCsv != null && oldCsv.is_system == 1L) {
+            database.collectiblesQueries.deleteReportDefinition("sys_rep_inventory_csv")
+        }
+        if (oldJson != null && oldJson.is_system == 1L) {
+            database.collectiblesQueries.deleteReportDefinition("sys_rep_inventory_json")
+        }
+
         for (report in BuiltInReports.ALL_SYSTEM_REPORTS) {
             val existing = database.collectiblesQueries.getReportDefinitionById(report.id).executeAsOneOrNull()
             if (existing == null || existing.is_system == 1L) {
+                val isFav =
+                    if (report.id == "sys_rep_inventory_manifest" && existing == null && wasOldFavorite) {
+                        1L
+                    } else {
+                        existing?.is_favorite ?: (if (report.isFavorite) 1L else 0L)
+                    }
                 database.collectiblesQueries.insertReportDefinition(
                     id = report.id,
                     code = report.code,
@@ -201,7 +217,7 @@ class DatabaseMigrationManager {
                     template_content = report.templateContent,
                     parameters_schema = report.parametersSchema.ifBlank { "{}" },
                     is_system = 1L,
-                    is_favorite = existing?.is_favorite ?: (if (report.isFavorite) 1L else 0L),
+                    is_favorite = isFav,
                     sort_order = report.sortOrder,
                     trigger_completion_hooks = existing?.trigger_completion_hooks ?: (if (report.triggerCompletionHooks) 1L else 0L),
                     trigger_delay_seconds = existing?.trigger_delay_seconds ?: report.triggerDelaySeconds.toLong(),

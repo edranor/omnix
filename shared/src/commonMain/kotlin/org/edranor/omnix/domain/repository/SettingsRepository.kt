@@ -266,4 +266,16 @@ interface SettingsRepository {
 
     /** Updates the stored persistent security key / token for mobile Wi-Fi synchronization. */
     fun updateSyncMobileKey(key: String)
+
+    /** Observable state determining if a confirmation warning is shown before running large reports. */
+    val largeReportWarningEnabled: StateFlow<Boolean>
+
+    /** Updates the setting determining whether large report warnings are enabled. */
+    fun updateLargeReportWarningEnabled(enabled: Boolean)
+
+    /** Observable state of the item count threshold for large report warnings. */
+    val largeReportThreshold: StateFlow<Int>
+
+    /** Updates the item count threshold for large report warnings. */
+    fun updateLargeReportThreshold(threshold: Int)
 }

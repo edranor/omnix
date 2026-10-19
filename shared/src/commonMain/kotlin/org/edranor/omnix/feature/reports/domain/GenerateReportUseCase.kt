@@ -18,8 +18,10 @@
 package org.edranor.omnix.feature.reports.domain
 
 import io.ktor.util.date.GMTDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -55,6 +57,7 @@ import org.edranor.omnix.feature.reports.domain.dsl.emitters.HtmlReportEmitter
 import org.edranor.omnix.feature.reports.domain.dsl.emitters.JsonReportEmitter
 import org.edranor.omnix.feature.reports.domain.dsl.emitters.MarkdownReportEmitter
 import org.edranor.omnix.feature.reports.domain.dsl.emitters.TextReportEmitter
+import kotlin.coroutines.coroutineContext
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.roundToInt
@@ -82,6 +85,141 @@ open class GenerateReportUseCase(
     private val eventBus: OmnixEventBus? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
+    companion object {
+        const val GLOBAL_LARGE_THRESHOLD = 100
+        const val LARGE_REPORT_THRESHOLD = 500
+    }
+
+    /**
+     * Checks if a report matches large execution scope or item thresholds that should warrant confirmation.
+     */
+    open fun isLargeReport(
+        targetType: ReportTargetType,
+        itemCount: Int,
+    ): Boolean = isLargeReport(targetType, itemCount, targetSetId = "explicit_set")
+
+    /**
+     * Checks if a report matches large execution scope or item thresholds that should warrant confirmation,
+     * taking into account whether a specific target set is selected for SET reports, as well as optional
+     * user-configured threshold and warning enablement settings.
+     */
+    open fun isLargeReport(
+        targetType: ReportTargetType,
+        itemCount: Int,
+        targetSetId: String?,
+        customThreshold: Int? = null,
+        warningEnabled: Boolean = true,
+    ): Boolean {
+        if (!warningEnabled) return false
+        val threshold = customThreshold ?: LARGE_REPORT_THRESHOLD
+        val wideThreshold = minOf(threshold, maxOf(50, threshold / 5))
+        val isWideScope =
+            targetType == ReportTargetType.GLOBAL ||
+                targetType == ReportTargetType.ALL_SETS ||
+                (targetType == ReportTargetType.SET && targetSetId.isNullOrBlank())
+        return (isWideScope && itemCount >= wideThreshold) ||
+            (itemCount >= threshold)
+    }
+
+    /**
+     * Estimates the number of items that will be evaluated or rendered by the given report configuration.
+     */
+    open suspend fun countReportItems(
+        report: ReportDefinitionModel,
+        categoryId: String? = null,
+        targetPageSetId: String? = null,
+        datasetIdOverride: String? = null,
+        targetTypeOverride: ReportTargetType? = null,
+        targetSetIdOverride: String? = null,
+        sortQueryOverride: String? = null,
+    ): Int =
+        withContext(dispatcher) {
+            val effectiveCategory = categoryId ?: report.categoryId
+            val effectiveTargetType = targetTypeOverride ?: report.targetType
+            val effectiveTargetSetId = targetSetIdOverride ?: report.targetSetId
+            val (query, _) = resolveQueryAndSort(report, datasetIdOverride, sortQueryOverride)
+
+            when (effectiveTargetType) {
+                ReportTargetType.GLOBAL -> {
+                    if (report.id == "sys_rep_completion_checklist" || report.code == "COMPLETION_CHECKLIST") {
+                        val refCount = referenceItemsRepository.searchReferenceItemsCount(query, effectiveCategory).firstOrNull()?.toInt() ?: 0
+                        if (refCount > 0) {
+                            refCount
+                        } else {
+                            inventoryRepository.searchInventoryItemsCount(query, effectiveCategory).toInt()
+                        }
+                    } else {
+                        val invCount = inventoryRepository.searchInventoryItemsCount(query, effectiveCategory).toInt()
+                        if (invCount > 0) {
+                            invCount
+                        } else if (report.reportType == ReportType.CATALOG || report.id == "sys_rep_stock_book_labels") {
+                            referenceItemsRepository.searchReferenceItemsCount(query, effectiveCategory).firstOrNull()?.toInt() ?: 0
+                        } else {
+                            0
+                        }
+                    }
+                }
+                ReportTargetType.SET -> {
+                    if (effectiveTargetSetId.isNullOrBlank()) {
+                        if (report.id == "sys_rep_completion_checklist" || report.code == "COMPLETION_CHECKLIST") {
+                            val refCount = referenceItemsRepository.searchReferenceItemsCount(query, effectiveCategory).firstOrNull()?.toInt() ?: 0
+                            if (refCount > 0) {
+                                refCount
+                            } else {
+                                inventoryRepository.searchInventoryItemsCount(query, effectiveCategory).toInt()
+                            }
+                        } else {
+                            inventoryRepository.searchInventoryItemsCount(query, effectiveCategory).toInt()
+                        }
+                    } else {
+                        val (setItems, _) =
+                            fetchSetReportItems(
+                                report = report,
+                                targetSetId = effectiveTargetSetId,
+                                effectiveCategory = effectiveCategory,
+                                query = query,
+                                sortQuery = null,
+                                redactFinancials = false,
+                                redactLocations = false,
+                                redactCertNumbers = false,
+                                redactPrivateNotes = false,
+                            )
+                        setItems.size
+                    }
+                }
+                ReportTargetType.ALL_SETS -> {
+                    val (allSetsItems, _) =
+                        fetchAllSetsReportItems(
+                            report = report,
+                            effectiveCategory = effectiveCategory,
+                            query = query,
+                            sortQuery = null,
+                            redactFinancials = false,
+                            redactLocations = false,
+                            redactCertNumbers = false,
+                            redactPrivateNotes = false,
+                        )
+                    allSetsItems.size
+                }
+                ReportTargetType.PAGE_SET -> {
+                    val pageSetId = targetPageSetId ?: report.targetPageSetId
+                    if (pageSetId.isNullOrBlank()) {
+                        0
+                    } else {
+                        val ctx = buildPageSetContext(pageSetId)
+                        val pages = ctx["pages"] as? List<*> ?: emptyList<Any>()
+                        var elementCount = 0
+                        for (p in pages) {
+                            val pageMap = p as? Map<*, *> ?: continue
+                            val elements = pageMap["elements"] as? List<*> ?: emptyList<Any>()
+                            elementCount += elements.size
+                        }
+                        elementCount
+                    }
+                }
+            }
+        }
+
     /**
      * Executes the report and returns the execution result.
      *
@@ -111,7 +249,8 @@ open class GenerateReportUseCase(
         pluginIdOverride: String? = null,
     ): Result<ReportExecutionResult> =
         withContext(dispatcher) {
-            runCatching {
+            try {
+                coroutineContext.ensureActive()
                 val effectiveReport =
                     if ((report.templateContent.isBlank() || report.templateContent == BuiltInReports.PLACEHOLDER_TEMPLATE) && report.isSystem) {
                         val filename = BuiltInReports.getTemplateFilename(report.id)
@@ -239,59 +378,66 @@ open class GenerateReportUseCase(
                     extraContext["stockBookRows"] = prepareStockBookRows(items, effectiveParams)
                 }
 
-                when (effectiveReport.executionMode) {
-                    ReportExecutionMode.SINGLE_FILE ->
-                        renderSingleFileReport(
-                            report = effectiveReport,
-                            items = items,
-                            summary = summary,
-                            effectiveParams = effectiveParams,
-                            reportContext = reportContext,
-                            currencyContext = currencyContext,
-                            extraContext = extraContext,
-                            timestampStr = timestampStr,
-                            humanTimestamp = humanTimestamp,
-                            pluginIdOverride = pluginIdOverride,
-                        )
+                coroutineContext.ensureActive()
+                val execResult =
+                    when (effectiveReport.executionMode) {
+                        ReportExecutionMode.SINGLE_FILE ->
+                            renderSingleFileReport(
+                                report = effectiveReport,
+                                items = items,
+                                summary = summary,
+                                effectiveParams = effectiveParams,
+                                reportContext = reportContext,
+                                currencyContext = currencyContext,
+                                extraContext = extraContext,
+                                timestampStr = timestampStr,
+                                humanTimestamp = humanTimestamp,
+                                pluginIdOverride = pluginIdOverride,
+                            )
 
-                    ReportExecutionMode.DIRECTORY_BUNDLE ->
-                        renderDirectoryBundleReport(
-                            report = effectiveReport,
-                            items = items,
-                            summary = summary,
-                            effectiveParams = effectiveParams,
-                            reportContext = reportContext,
-                            currencyContext = currencyContext,
-                            currencyCode = currencyCode,
-                            redactFinancials = redactFinancials,
-                            redactLocations = redactLocations,
-                            timestampStr = timestampStr,
-                            humanTimestamp = humanTimestamp,
-                        )
-                }
-            }.also { result ->
+                        ReportExecutionMode.DIRECTORY_BUNDLE ->
+                            renderDirectoryBundleReport(
+                                report = effectiveReport,
+                                items = items,
+                                summary = summary,
+                                effectiveParams = effectiveParams,
+                                reportContext = reportContext,
+                                currencyContext = currencyContext,
+                                currencyCode = currencyCode,
+                                redactFinancials = redactFinancials,
+                                redactLocations = redactLocations,
+                                timestampStr = timestampStr,
+                                humanTimestamp = humanTimestamp,
+                            )
+                    }
+
                 val shouldTriggerHooks = triggerCompletionHooksOverride ?: report.triggerCompletionHooks
                 if (shouldTriggerHooks) {
-                    result.onSuccess { execResult ->
-                        val outputPath = execResult.generatedFilePath ?: execResult.generatedDirectoryPath ?: ""
-                        eventBus?.emit(
-                            OmnixEvent.ReportCompleted(
-                                reportId = report.id,
-                                outputPath = outputPath,
-                                success = true,
-                            ),
-                        )
-                    }.onFailure { ex ->
-                        eventBus?.emit(
-                            OmnixEvent.ReportCompleted(
-                                reportId = report.id,
-                                outputPath = "",
-                                success = false,
-                                errorMessage = ex.message,
-                            ),
-                        )
-                    }
+                    val outputPath = execResult.generatedFilePath ?: execResult.generatedDirectoryPath ?: ""
+                    eventBus?.emit(
+                        OmnixEvent.ReportCompleted(
+                            reportId = report.id,
+                            outputPath = outputPath,
+                            success = true,
+                        ),
+                    )
                 }
+                Result.success(execResult)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val shouldTriggerHooks = triggerCompletionHooksOverride ?: report.triggerCompletionHooks
+                if (shouldTriggerHooks) {
+                    eventBus?.emit(
+                        OmnixEvent.ReportCompleted(
+                            reportId = report.id,
+                            outputPath = "",
+                            success = false,
+                            errorMessage = e.message,
+                        ),
+                    )
+                }
+                Result.failure(e)
             }
         }
 
@@ -843,6 +989,7 @@ open class GenerateReportUseCase(
     private suspend fun resolveSingleFileImages(items: List<MutableMap<String, Any?>>) {
         if (imageRepository == null) return
         for (item in items) {
+            coroutineContext.ensureActive()
             val hash = item["imageHash"] as? String
             val dataUrl = resolveImageDataUrl(hash)
             if (dataUrl.isNotBlank()) {
@@ -910,6 +1057,7 @@ open class GenerateReportUseCase(
     ): Int {
         var count = 0
         for (item in items) {
+            coroutineContext.ensureActive()
             val hash = item["imageHash"] as? String
             if (!hash.isNullOrBlank() && imageRepository != null) {
                 val cleanHash = hash.removePrefix("db://image/")
@@ -1325,6 +1473,7 @@ open class GenerateReportUseCase(
         val allMappedItems = mutableListOf<MutableMap<String, Any?>>()
 
         for (set in allSets) {
+            coroutineContext.ensureActive()
             val (items, setCtx) =
                 fetchSetReportItems(
                     report = report,

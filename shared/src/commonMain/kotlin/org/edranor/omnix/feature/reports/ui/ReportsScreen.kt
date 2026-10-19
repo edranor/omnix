@@ -64,7 +64,9 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -80,6 +82,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -726,7 +729,51 @@ fun ReportsScreen(
             },
             onOpenInBrowser = { result -> viewModel.openInBrowser(result) },
             onOpenFolder = { result -> viewModel.openFolder(result) },
+            onCancel = { viewModel.cancelRunningReport() },
             onDismiss = { viewModel.dismissRunReportDialog() },
+        )
+    }
+
+    state.pendingLargeReportWarning?.let { warning ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissLargeReportWarning() },
+            icon = { Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Run Large Report?") },
+            text = {
+                val message =
+                    when (warning.targetType) {
+                        ReportTargetType.GLOBAL ->
+                            "This report is configured with Global scope and will process all ${warning.itemCount} items across your entire collection. Generating this report may take some time. Do you want to continue?"
+                        ReportTargetType.ALL_SETS ->
+                            "This report is configured to process all sets (${warning.itemCount} items total). Generating this report may take some time. Do you want to continue?"
+                        else ->
+                            "This report matches ${warning.itemCount} items, which may take some time to process and generate. Do you want to continue?"
+                    }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(message)
+                    Text(
+                        text = "You can adjust this threshold (currently ${warning.threshold} items) or disable this warning in Settings > General.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.confirmRunLargeReport() },
+                ) {
+                    Text("Continue")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { viewModel.dismissLargeReportWarning() },
+                ) {
+                    Text("Cancel")
+                }
+            },
         )
     }
 

@@ -1,8 +1,8 @@
-report title="Complete Inventory Spreadsheet", subtitle="All inventory items with locations, costs, and condition grades", mode="document", theme="compact_ledger"
+report title="Complete Inventory Manifest", subtitle="All inventory items with locations, costs, and condition grades", mode="document", theme="compact_ledger"
 orientation "landscape"
 page_size "A4"
 margins 10.0, 10.0, 10.0, 10.0
-header "Complete Inventory Spreadsheet", font="Helvetica", size=9.0, align="center"
+header "Complete Inventory Manifest", font="Helvetica", size=9.0, align="center"
 footer "Exported: {report.generatedAt} | Items: {summary.totalItems} | Page {page_number} of {total_pages}", font="Helvetica", size=8.0, align="right"
 
 table density="compact", zebra=true

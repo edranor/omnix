@@ -19,6 +19,8 @@ package org.edranor.omnix.feature.reports.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.BundledPluginsManager
 import org.edranor.omnix.core.domain.tools.CustomTool
@@ -124,6 +127,24 @@ data class ReportsViewState(
     val editingFileContent: String? = null,
     val editingTemplateReport: ReportDefinitionModel? = null,
     val externalEditorPath: String? = null,
+    val pendingLargeReportWarning: LargeReportWarning? = null,
+)
+
+/**
+ * Details of a report execution that meets large-scope thresholds and awaits user confirmation.
+ */
+data class LargeReportWarning(
+    val report: ReportDefinitionModel,
+    val targetType: ReportTargetType,
+    val itemCount: Int,
+    val threshold: Int = GenerateReportUseCase.LARGE_REPORT_THRESHOLD,
+    val datasetIdOverride: String? = null,
+    val targetPageSetId: String? = null,
+    val triggerCompletionHooksOverride: Boolean? = null,
+    val targetSetIdOverride: String? = null,
+    val sortQueryOverride: String? = null,
+    val formatOverride: ReportOutputFormat? = null,
+    val pluginIdOverride: String? = null,
 )
 
 /**
@@ -144,6 +165,7 @@ class ReportsViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(ReportsViewState())
     val state: StateFlow<ReportsViewState> = _state.asStateFlow()
+    private var activeReportJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -392,6 +414,7 @@ class ReportsViewModel(
         sortQueryOverride: String? = _state.value.selectedSortQueryOverride,
         formatOverride: ReportOutputFormat? = _state.value.selectedFormatOverride,
         pluginIdOverride: String? = _state.value.selectedPluginOverrideId,
+        skipLargeReportWarning: Boolean = false,
     ) {
         _state.update {
             it.copy(
@@ -404,17 +427,75 @@ class ReportsViewModel(
                 selectedPluginOverrideId = pluginIdOverride,
             )
         }
-        executeReport(
-            report = report,
-            targetPageSetId = targetPageSetId,
-            datasetIdOverride = datasetIdOverride,
-            triggerCompletionHooksOverride = triggerCompletionHooksOverride,
-            targetTypeOverride = targetTypeOverride,
-            targetSetIdOverride = targetSetIdOverride,
-            sortQueryOverride = sortQueryOverride,
-            formatOverride = formatOverride,
-            pluginIdOverride = pluginIdOverride,
-        )
+        val effectiveTargetType = targetTypeOverride ?: report.targetType
+        val warningEnabled = settingsRepository?.largeReportWarningEnabled?.value ?: true
+        val customThreshold = settingsRepository?.largeReportThreshold?.value
+        if (!skipLargeReportWarning && warningEnabled) {
+            viewModelScope.launch {
+                val count =
+                    generateReportUseCase.countReportItems(
+                        report = report,
+                        categoryId = _state.value.selectedCategoryId,
+                        targetPageSetId = targetPageSetId,
+                        datasetIdOverride = datasetIdOverride,
+                        targetTypeOverride = effectiveTargetType,
+                        targetSetIdOverride = targetSetIdOverride,
+                        sortQueryOverride = sortQueryOverride,
+                    )
+                val effectiveTargetSetId = targetSetIdOverride ?: report.targetSetId
+                if (generateReportUseCase.isLargeReport(
+                        targetType = effectiveTargetType,
+                        itemCount = count,
+                        targetSetId = effectiveTargetSetId,
+                        customThreshold = customThreshold,
+                        warningEnabled = warningEnabled,
+                    )
+                ) {
+                    _state.update {
+                        it.copy(
+                            pendingLargeReportWarning =
+                                LargeReportWarning(
+                                    report = report,
+                                    targetType = effectiveTargetType,
+                                    itemCount = count,
+                                    threshold = customThreshold ?: GenerateReportUseCase.LARGE_REPORT_THRESHOLD,
+                                    datasetIdOverride = datasetIdOverride,
+                                    targetPageSetId = targetPageSetId,
+                                    triggerCompletionHooksOverride = triggerCompletionHooksOverride,
+                                    targetSetIdOverride = targetSetIdOverride,
+                                    sortQueryOverride = sortQueryOverride,
+                                    formatOverride = formatOverride,
+                                    pluginIdOverride = pluginIdOverride,
+                                ),
+                        )
+                    }
+                } else {
+                    executeReport(
+                        report = report,
+                        targetPageSetId = targetPageSetId,
+                        datasetIdOverride = datasetIdOverride,
+                        triggerCompletionHooksOverride = triggerCompletionHooksOverride,
+                        targetTypeOverride = targetTypeOverride,
+                        targetSetIdOverride = targetSetIdOverride,
+                        sortQueryOverride = sortQueryOverride,
+                        formatOverride = formatOverride,
+                        pluginIdOverride = pluginIdOverride,
+                    )
+                }
+            }
+        } else {
+            executeReport(
+                report = report,
+                targetPageSetId = targetPageSetId,
+                datasetIdOverride = datasetIdOverride,
+                triggerCompletionHooksOverride = triggerCompletionHooksOverride,
+                targetTypeOverride = targetTypeOverride,
+                targetSetIdOverride = targetSetIdOverride,
+                sortQueryOverride = sortQueryOverride,
+                formatOverride = formatOverride,
+                pluginIdOverride = pluginIdOverride,
+            )
+        }
     }
 
     /** Updates the selected output format override for the active report run. */
@@ -482,6 +563,42 @@ class ReportsViewModel(
                 executedSortQueryOverride = null,
                 executedFormatOverride = null,
                 executedPluginOverrideId = null,
+                pendingLargeReportWarning = null,
+            )
+        }
+    }
+
+    /** Confirms and executes the pending large report run. */
+    fun confirmRunLargeReport() {
+        val warning = _state.value.pendingLargeReportWarning ?: return
+        _state.update { it.copy(pendingLargeReportWarning = null) }
+        executeReport(
+            report = warning.report,
+            targetPageSetId = warning.targetPageSetId,
+            datasetIdOverride = warning.datasetIdOverride,
+            triggerCompletionHooksOverride = warning.triggerCompletionHooksOverride,
+            targetTypeOverride = warning.targetType,
+            targetSetIdOverride = warning.targetSetIdOverride,
+            sortQueryOverride = warning.sortQueryOverride,
+            formatOverride = warning.formatOverride,
+            pluginIdOverride = warning.pluginIdOverride,
+        )
+    }
+
+    /** Dismisses the pending large report execution warning dialog. */
+    fun dismissLargeReportWarning() {
+        _state.update { it.copy(pendingLargeReportWarning = null) }
+    }
+
+    /** Cancels the currently running report generation task. */
+    fun cancelRunningReport() {
+        activeReportJob?.cancel()
+        activeReportJob = null
+        _state.update {
+            it.copy(
+                isRunningReport = false,
+                runningReportName = null,
+                errorMessage = "Report generation stopped.",
             )
         }
     }
@@ -535,48 +652,60 @@ class ReportsViewModel(
             }
         val effectiveReport = if (effectiveFormat != report.outputFormat) report.copy(outputFormat = effectiveFormat) else report
 
-        viewModelScope.launch {
-            _state.update { it.copy(isRunningReport = true, runningReportName = effectiveReport.name, errorMessage = null) }
-            val result =
-                generateReportUseCase(
-                    report = effectiveReport,
-                    categoryId = _state.value.selectedCategoryId,
-                    targetPageSetId = targetPageSetId,
-                    datasetIdOverride = datasetIdOverride,
-                    triggerCompletionHooksOverride = triggerCompletionHooksOverride,
-                    targetTypeOverride = targetTypeOverride,
-                    targetSetIdOverride = targetSetIdOverride,
-                    sortQueryOverride = sortQueryOverride,
-                    pluginIdOverride = effectivePluginId,
+        activeReportJob?.cancel()
+        activeReportJob =
+            viewModelScope.launch {
+                _state.update { it.copy(isRunningReport = true, runningReportName = effectiveReport.name, errorMessage = null) }
+                val result =
+                    generateReportUseCase(
+                        report = effectiveReport,
+                        categoryId = _state.value.selectedCategoryId,
+                        targetPageSetId = targetPageSetId,
+                        datasetIdOverride = datasetIdOverride,
+                        triggerCompletionHooksOverride = triggerCompletionHooksOverride,
+                        targetTypeOverride = targetTypeOverride,
+                        targetSetIdOverride = targetSetIdOverride,
+                        sortQueryOverride = sortQueryOverride,
+                        pluginIdOverride = effectivePluginId,
+                    )
+                if (!isActive) return@launch
+                result.fold(
+                    onSuccess = { execResult ->
+                        _state.update {
+                            it.copy(
+                                isRunningReport = false,
+                                runningReportName = null,
+                                executionResult = execResult,
+                                executedDatasetOverrideId = datasetIdOverride,
+                                executedPageSetId = targetPageSetId,
+                                executedTargetTypeOverride = targetTypeOverride,
+                                executedTargetSetIdOverride = targetSetIdOverride,
+                                executedSortQueryOverride = sortQueryOverride,
+                                executedFormatOverride = effectiveFormat,
+                                executedPluginOverrideId = effectivePluginId,
+                            )
+                        }
+                    },
+                    onFailure = { error ->
+                        if (error is CancellationException) {
+                            _state.update {
+                                it.copy(
+                                    isRunningReport = false,
+                                    runningReportName = null,
+                                )
+                            }
+                        } else {
+                            _state.update {
+                                it.copy(
+                                    isRunningReport = false,
+                                    runningReportName = null,
+                                    errorMessage = "Report generation failed: ${error.message}",
+                                )
+                            }
+                        }
+                    },
                 )
-            result.fold(
-                onSuccess = { execResult ->
-                    _state.update {
-                        it.copy(
-                            isRunningReport = false,
-                            runningReportName = null,
-                            executionResult = execResult,
-                            executedDatasetOverrideId = datasetIdOverride,
-                            executedPageSetId = targetPageSetId,
-                            executedTargetTypeOverride = targetTypeOverride,
-                            executedTargetSetIdOverride = targetSetIdOverride,
-                            executedSortQueryOverride = sortQueryOverride,
-                            executedFormatOverride = effectiveFormat,
-                            executedPluginOverrideId = effectivePluginId,
-                        )
-                    }
-                },
-                onFailure = { error ->
-                    _state.update {
-                        it.copy(
-                            isRunningReport = false,
-                            runningReportName = null,
-                            errorMessage = "Report generation failed: ${error.message}",
-                        )
-                    }
-                },
-            )
-        }
+            }
     }
 
     /** Toggles the favorite flag on a report. */

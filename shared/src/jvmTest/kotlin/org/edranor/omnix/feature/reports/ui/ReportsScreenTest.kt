@@ -338,9 +338,9 @@ class ReportsScreenTest {
         // Edit generated file button should not exist
         composeTestRule.onNodeWithContentDescription("Edit Generated File").assertDoesNotExist()
 
-        // When dataset override hasn't changed, Re-run Report button is disabled, but Open in Browser is enabled
+        // When dataset override hasn't changed, Re-run Report button is disabled, but View in Browser is enabled
         composeTestRule.onNodeWithText("Re-run Report").assertIsDisplayed().assertIsNotEnabled()
-        composeTestRule.onNodeWithText("Open in Browser").assertIsDisplayed().assertIsEnabled()
+        composeTestRule.onNodeWithText("View in Browser").assertIsDisplayed().assertIsEnabled()
         composeTestRule.onNodeWithText("Out of date").assertDoesNotExist()
 
         // Click Close
@@ -382,12 +382,12 @@ class ReportsScreenTest {
 
         // When dataset override changed from executed dataset override:
         // - Re-run Report button is enabled
-        // - Open in Browser button is disabled
+        // - View in Browser button is disabled
         // - "Out of date" badge is displayed
         composeTestRule.onNodeWithText("Re-run Report").assertIsDisplayed().assertIsEnabled().performClick()
         assertTrue(runClicked)
 
-        composeTestRule.onNodeWithText("Open in Browser").assertIsDisplayed().assertIsNotEnabled()
+        composeTestRule.onNodeWithText("View in Browser").assertIsDisplayed().assertIsNotEnabled()
         composeTestRule.onNodeWithText("Out of date").assertIsDisplayed()
     }
 
@@ -417,8 +417,9 @@ class ReportsScreenTest {
         composeTestRule.onNodeWithText("Dataset Override").assertIsDisplayed()
 
         // Summary details, browser, and folder buttons should NOT exist before running
-        composeTestRule.onNodeWithText("Open in Browser").assertDoesNotExist()
+        composeTestRule.onNodeWithText("View in Browser").assertDoesNotExist()
         composeTestRule.onNodeWithText("Open Folder").assertDoesNotExist()
+        composeTestRule.onNodeWithText("View Report").assertDoesNotExist()
         composeTestRule.onNodeWithContentDescription("Edit Generated File").assertDoesNotExist()
 
         // Primary action button should say "Run Report" (not "Re-run Report") and be enabled
@@ -475,9 +476,9 @@ class ReportsScreenTest {
         composeTestRule.onNodeWithText("Copy Output").assertIsDisplayed()
         composeTestRule.onNodeWithText("Show in Folder").assertIsDisplayed()
 
-        // Verify in-app live monospace preview is rendered
-        composeTestRule.onNodeWithText("CSV Preview").assertExists()
-        composeTestRule.onNodeWithText("catalog_code,name,year\nUS-01,Inverted Jenny,1918\nGB-01,Penny Black,1840").assertExists()
+        // In-dialog preview has been removed per design; verify single-file View Report button is displayed but disabled when out of date
+        composeTestRule.onNodeWithText("CSV Preview").assertDoesNotExist()
+        composeTestRule.onNodeWithText("View Report").assertIsDisplayed().assertIsNotEnabled()
 
         // Switch to a new format (PDF)
         composeTestRule.setContent {

@@ -295,7 +295,13 @@ fun AppNavigationDrawer(
                                     )
                                 },
                                 selected = currentDestination is AppDestination.Catalog,
-                                onClick = { closeDrawerAnd { onNavigate(AppDestination.Catalog) } },
+                                onClick = {
+                                    closeDrawerAnd {
+                                        onNavigate(
+                                            AppDestination.Catalog(clearThemeFilter = currentDestination is AppDestination.Inventory),
+                                        )
+                                    }
+                                },
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,
@@ -323,7 +329,13 @@ fun AppNavigationDrawer(
                                     )
                                 },
                                 selected = currentDestination is AppDestination.Inventory,
-                                onClick = { closeDrawerAnd { onNavigate(AppDestination.Inventory()) } },
+                                onClick = {
+                                    closeDrawerAnd {
+                                        onNavigate(
+                                            AppDestination.Inventory(clearThemeFilter = currentDestination is AppDestination.Catalog),
+                                        )
+                                    }
+                                },
                                 shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.fillMaxWidth().height(38.dp),
                                 colors = itemColors,

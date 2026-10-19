@@ -119,6 +119,7 @@ fun CatalogScreen(
     onNavigateToSets: (() -> Unit)? = null,
     initialSearchQuery: String? = null,
     initialCategoryId: String? = null,
+    clearThemeFilter: Boolean = false,
     viewModel: CatalogViewModel = koinViewModel(),
     datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel = koinViewModel(),
     layoutViewModel: CatalogLayoutViewModel = koinViewModel(),
@@ -198,7 +199,10 @@ fun CatalogScreen(
         }
     }
 
-    LaunchedEffect(initialSearchQuery, initialCategoryId) {
+    LaunchedEffect(initialSearchQuery, initialCategoryId, clearThemeFilter) {
+        if (clearThemeFilter) {
+            viewModel.selectTheme(null)
+        }
         if (!initialCategoryId.isNullOrBlank()) {
             viewModel.processIntent(
                 org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetActiveCategory(initialCategoryId),

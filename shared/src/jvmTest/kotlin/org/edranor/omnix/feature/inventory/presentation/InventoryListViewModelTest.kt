@@ -34,12 +34,15 @@ import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository
+import org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode
 import org.edranor.omnix.feature.inventory.data.InventoryRepository
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -960,5 +963,89 @@ class InventoryListViewModelTest {
             // Scoped years only
             val qeiiYears = viewModel.getFieldSuggestions("year", "")
             assertEquals(listOf("1953"), qeiiYears)
+        }
+
+    @Test
+    fun testSwitchingSidebarModeBetweenGeographicAndThematic_clearsActiveThemeInGeographicMode() =
+        runTest {
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // Initially in GEOGRAPHIC mode with no filters
+            assertEquals(CatalogSidebarMode.GEOGRAPHIC, viewModel.state.value.sidebarMode)
+            assertNull(viewModel.state.value.selectedCountryId)
+            assertNull(viewModel.state.value.selectedSectionId)
+            assertNull(viewModel.state.value.selectedThemeId)
+
+            // Select country in Geographic mode
+            viewModel.selectCountry(org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "co_us", name = "United States"))
+            advanceUntilIdle()
+
+            assertEquals("co_us", viewModel.state.value.selectedCountryId)
+            assertNull(viewModel.state.value.selectedThemeId)
+            assertTrue(viewModel.state.value.hasActiveGeographicFilters)
+            assertFalse(viewModel.state.value.hasActiveThematicFilters)
+
+            // Switch to Thematic mode: Geographic filters become dormant, thematic starts clean
+            viewModel.setSidebarMode(CatalogSidebarMode.THEMATIC)
+            advanceUntilIdle()
+
+            assertEquals(CatalogSidebarMode.THEMATIC, viewModel.state.value.sidebarMode)
+            assertNull(viewModel.state.value.selectedCountryId)
+            assertNull(viewModel.state.value.selectedThemeId)
+            assertFalse(viewModel.state.value.hasActiveGeographicFilters)
+            assertFalse(viewModel.state.value.hasActiveThematicFilters)
+
+            // Select a theme in Thematic mode
+            viewModel.selectTheme("theme_trains")
+            advanceUntilIdle()
+
+            assertEquals("theme_trains", viewModel.state.value.selectedThemeId)
+            assertNull(viewModel.state.value.selectedCountryId)
+            assertTrue(viewModel.state.value.hasActiveThematicFilters)
+
+            // Switch back to Geographic mode: restores country, theme becomes dormant / cleared from active filter
+            viewModel.setSidebarMode(CatalogSidebarMode.GEOGRAPHIC)
+            advanceUntilIdle()
+
+            assertEquals(CatalogSidebarMode.GEOGRAPHIC, viewModel.state.value.sidebarMode)
+            assertEquals("co_us", viewModel.state.value.selectedCountryId)
+            assertNull(viewModel.state.value.selectedThemeId, "Active theme filter must be cleared when switching to Geographic mode")
+            assertTrue(viewModel.state.value.hasActiveGeographicFilters)
+            assertFalse(viewModel.state.value.hasActiveThematicFilters)
+
+            // Switch back to Thematic mode: restores theme, geographic becomes dormant
+            viewModel.setSidebarMode(CatalogSidebarMode.THEMATIC)
+            advanceUntilIdle()
+
+            assertEquals(CatalogSidebarMode.THEMATIC, viewModel.state.value.sidebarMode)
+            assertEquals("theme_trains", viewModel.state.value.selectedThemeId)
+            assertNull(viewModel.state.value.selectedCountryId)
+        }
+
+    @Test
+    fun testSelectingThemeThenSwitchingToGeographic_clearsThemeFromEffectiveQuery() =
+        runTest {
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // Switch to Thematic mode and select theme
+            viewModel.setSidebarMode(CatalogSidebarMode.THEMATIC)
+            viewModel.selectTheme("theme_space")
+            advanceUntilIdle()
+
+            val thematicQuery = viewModel.getEffectiveSearchQuery()
+            assertTrue(thematicQuery.contains("theme_id:\"theme_space\""), "Effective query should include theme in Thematic mode")
+
+            // Switch to Geographic mode
+            viewModel.setSidebarMode(CatalogSidebarMode.GEOGRAPHIC)
+            advanceUntilIdle()
+
+            val geographicQuery = viewModel.getEffectiveSearchQuery()
+            assertFalse(
+                geographicQuery.contains("theme_id"),
+                "Theme filter must be cleared from effective query upon switching to Geographic",
+            )
+            assertNull(viewModel.state.value.selectedThemeId)
         }
 }
