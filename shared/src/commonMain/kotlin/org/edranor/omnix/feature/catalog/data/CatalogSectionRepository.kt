@@ -25,7 +25,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
 import org.edranor.omnix.database.Catalog_section
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
@@ -39,10 +41,12 @@ typealias CatalogSectionRepository = org.edranor.omnix.feature.catalog.domain.re
  *
  * @param database Omnix database instance.
  * @param dispatcher Coroutine dispatcher for database queries.
+ * @param appEventBus Event bus for database and reference item updates.
  */
 class CatalogSectionRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
 ) : CatalogSectionRepository {
     private val queries = database.collectiblesQueries
 
@@ -97,17 +101,23 @@ class CatalogSectionRepositoryImpl(
                     emptyList()
                 }
             val allTargetCountries = (section.countryIds + groupCountries).filter { it.isNotBlank() }.distinct()
-            if (section.id.isBlank() && allTargetCountries.size > 1) {
-                saveSectionForCountries(section, allTargetCountries).first()
-            } else {
-                saveSingleSection(
-                    if (allTargetCountries.size == 1 && section.countryId == null) {
-                        section.copy(countryId = allTargetCountries.first())
-                    } else {
-                        section
-                    },
-                )
-            }
+            val savedId =
+                if (section.id.isBlank() && allTargetCountries.size > 1) {
+                    saveSectionForCountries(section, allTargetCountries).first()
+                } else {
+                    val singleId =
+                        saveSingleSection(
+                            if (allTargetCountries.size == 1 && section.countryId == null) {
+                                section.copy(countryId = allTargetCountries.first())
+                            } else {
+                                section
+                            },
+                        )
+                    queries.backfillSectionIdsForCategory(section.categoryId.takeIf { it.isNotBlank() })
+                    appEventBus.notifyReferenceItemUpdated()
+                    singleId
+                }
+            savedId
         }
 
     override suspend fun saveSectionForCountries(
@@ -116,15 +126,19 @@ class CatalogSectionRepositoryImpl(
     ): List<String> =
         withContext(dispatcher) {
             val distinctCountries = countryIds.filter { it.isNotBlank() }.distinct()
-            if (distinctCountries.isEmpty()) {
-                listOf(saveSingleSection(baseSection.copy(countryId = null)))
-            } else {
-                queries.transactionWithResult {
-                    distinctCountries.map { cId ->
-                        saveSingleSection(baseSection.copy(id = "", countryId = cId))
+            val result =
+                if (distinctCountries.isEmpty()) {
+                    listOf(saveSingleSection(baseSection.copy(countryId = null)))
+                } else {
+                    queries.transactionWithResult {
+                        distinctCountries.map { cId ->
+                            saveSingleSection(baseSection.copy(id = "", countryId = cId))
+                        }
                     }
                 }
-            }
+            queries.backfillSectionIdsForCategory(baseSection.categoryId.takeIf { it.isNotBlank() })
+            appEventBus.notifyReferenceItemUpdated()
+            result
         }
 
     private fun saveSingleSection(section: CatalogSectionModel): String {
@@ -207,7 +221,12 @@ class CatalogSectionRepositoryImpl(
 
     override suspend fun deleteSection(id: String): Unit =
         withContext(dispatcher) {
+            val existing = queries.getCatalogSectionById(id).executeAsOneOrNull()
             queries.deleteCatalogSection(id)
+            if (existing != null) {
+                queries.backfillSectionIdsForCategory(existing.category_id.takeIf { it.isNotBlank() })
+            }
+            appEventBus.notifyReferenceItemUpdated()
         }
 
     private fun Catalog_section.toDomainModel(): CatalogSectionModel =
@@ -244,12 +263,15 @@ class CatalogSectionRepositoryImpl(
  *
  * @param database Omnix database instance.
  * @param dispatcher Coroutine dispatcher for database queries.
+ * @param appEventBus Event bus for database and reference item updates.
  */
 fun CatalogSectionRepository(
     database: OmnixDatabase,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
 ): CatalogSectionRepository =
     CatalogSectionRepositoryImpl(
         database = database,
         dispatcher = dispatcher,
+        appEventBus = appEventBus,
     )

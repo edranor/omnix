@@ -34,10 +34,12 @@ class OmnixReportAstBuilder {
     fun parseScript(
         dslSource: String,
         initialScope: Map<String, Any?> = emptyMap(),
+        defaultTheme: String = "executive_navy",
+        forceThemeOverride: Boolean = false,
     ): OmnixReportAst {
         val tokens = Lexer(dslSource).tokenize()
         val statements = Parser(tokens).parseProgram()
-        val evaluator = Evaluator(initialScope)
+        val evaluator = Evaluator(initialScope, defaultTheme, forceThemeOverride)
         evaluator.executeStatements(statements)
         return evaluator.buildAst()
     }
@@ -47,7 +49,15 @@ class OmnixReportAstBuilder {
         fun build(
             dslSource: String,
             initialScope: Map<String, Any?> = emptyMap(),
-        ): OmnixReportAst = OmnixReportAstBuilder().parseScript(dslSource, initialScope)
+            defaultTheme: String = "executive_navy",
+            forceThemeOverride: Boolean = false,
+        ): OmnixReportAst =
+            OmnixReportAstBuilder().parseScript(
+                dslSource = dslSource,
+                initialScope = initialScope,
+                defaultTheme = defaultTheme,
+                forceThemeOverride = forceThemeOverride,
+            )
     }
 
     // =========================================================================
@@ -479,8 +489,9 @@ class OmnixReportAstBuilder {
             }
             consumeStatementEnd()
 
-            // Check if this directive introduces a block (e.g. kpi_grid, table, gallery, bundle_item)
-            val isBlockDirective = name in listOf("kpi_grid", "table", "gallery", "bundle_item", "frontmatter", "markdown")
+            // Check if this directive introduces a block (e.g. kpi_grid, table, gallery, bundle_item, stock_book_strip)
+            val isBlockDirective =
+                name in listOf("kpi_grid", "table", "gallery", "bundle_item", "frontmatter", "markdown", "stock_book_strip", "stockbook_strip")
             if (isBlockDirective) {
                 val body = mutableListOf<Stmt>()
                 while (!isAtEnd() && !checkWord("end")) {
@@ -660,14 +671,18 @@ class OmnixReportAstBuilder {
     // Evaluator
     // =========================================================================
 
-    private class Evaluator(private val initialScope: Map<String, Any?>) {
+    private class Evaluator(
+        private val initialScope: Map<String, Any?>,
+        private val defaultTheme: String = "executive_navy",
+        private val forceThemeOverride: Boolean = false,
+    ) {
         private val scopeStack = mutableListOf(initialScope.toMutableMap())
 
         var reportTitle: String = "Report"
         var reportSubtitle: String? = null
         var reportMode: ReportMode = ReportMode.DOCUMENT
         var pageConfig: ReportPageConfig = ReportPageConfig()
-        var reportTheme: String = "executive_navy"
+        var reportTheme: String = defaultTheme
         var headerBand: BandConfig? = null
         var footerBand: BandConfig? = null
         val nodes = mutableListOf<ReportAstNode>()
@@ -679,7 +694,7 @@ class OmnixReportAstBuilder {
                 subtitle = reportSubtitle,
                 mode = reportMode,
                 config = pageConfig,
-                theme = reportTheme,
+                theme = if (forceThemeOverride) defaultTheme else reportTheme,
                 header = headerBand,
                 footer = footerBand,
                 nodes = nodes,
@@ -747,10 +762,16 @@ class OmnixReportAstBuilder {
                     stmt.namedArgs["title"]?.let { reportTitle = evaluateString(it) }
                     stmt.namedArgs["subtitle"]?.let { reportSubtitle = evaluateString(it) }
                     stmt.namedArgs["mode"]?.let { reportMode = ReportMode.fromString(evaluateString(it)) }
-                    stmt.namedArgs["theme"]?.let { reportTheme = evaluateString(it) }
+                    stmt.namedArgs["theme"]?.let {
+                        if (!forceThemeOverride) {
+                            reportTheme = evaluateString(it)
+                        }
+                    }
                 }
                 "theme" -> {
-                    if (stmt.args.isNotEmpty()) reportTheme = evaluateString(stmt.args[0])
+                    if (stmt.args.isNotEmpty() && !forceThemeOverride) {
+                        reportTheme = evaluateString(stmt.args[0])
+                    }
                 }
                 "orientation" -> {
                     if (stmt.args.isNotEmpty()) {
@@ -923,6 +944,70 @@ class OmnixReportAstBuilder {
 
                     stmt.body.forEach { processTableStmt(it) }
                     nodes.add(TableNode(columns, rows, totalRow, density, zebra))
+                }
+                "stock_book_strip", "stockbook_strip" -> {
+                    val location =
+                        stmt.namedArgs["location"]?.let { evaluateString(it) }
+                            ?: stmt.namedArgs["locationName"]?.let { evaluateString(it) }
+                    val rowNum =
+                        stmt.namedArgs["row_number"]?.let { evaluateNumber(it).toInt() }
+                            ?: stmt.namedArgs["rowNumber"]?.let { evaluateNumber(it).toInt() }
+                            ?: 1
+                    val widthMm =
+                        stmt.namedArgs["width"]?.let { evaluateNumber(it) }
+                            ?: stmt.namedArgs["rowWidthMm"]?.let { evaluateNumber(it) }
+                            ?: 195.0
+                    val heightMm =
+                        stmt.namedArgs["height"]?.let { evaluateNumber(it) }
+                            ?: stmt.namedArgs["stripHeightMm"]?.let { evaluateNumber(it) }
+                            ?: 18.0
+                    val isCard = stmt.namedArgs["card"]?.let { isTruthy(evaluateExpression(it)) } ?: false
+                    val cells = mutableListOf<StockBookCellSpec>()
+
+                    fun processStripStmt(s: Stmt) {
+                        when (s) {
+                            is DirectiveStmt -> {
+                                if (s.name == "cell") {
+                                    val line1 =
+                                        s.namedArgs["line1"]?.let { evaluateString(it) }
+                                            ?: (if (s.args.isNotEmpty()) evaluateString(s.args[0]) else "")
+                                    val line2 = s.namedArgs["line2"]?.let { evaluateString(it) } ?: ""
+                                    val line3 = s.namedArgs["line3"]?.let { evaluateString(it) } ?: ""
+                                    val cellWidth =
+                                        s.namedArgs["width"]?.let { evaluateNumber(it) }
+                                            ?: s.namedArgs["cellWidthMm"]?.let { evaluateNumber(it) }
+                                    val qr = s.namedArgs["qr"]?.let { evaluateString(it) }
+                                    cells.add(StockBookCellSpec(line1, line2, line3, cellWidth ?: (widthMm / 5.0), qr))
+                                }
+                            }
+                            is ForStmt -> {
+                                val coll = evaluateExpression(s.collectionExpr)
+                                val items = if (coll is Iterable<*>) coll else emptyList<Any>()
+                                for (item in items) {
+                                    pushScope(mapOf(s.loopVar to item))
+                                    try {
+                                        s.body.forEach { processStripStmt(it) }
+                                    } finally {
+                                        popScope()
+                                    }
+                                }
+                            }
+                            is IfStmt -> {
+                                for (branch in s.branches) {
+                                    if (isTruthy(evaluateExpression(branch.condition))) {
+                                        branch.body.forEach { processStripStmt(it) }
+                                        return
+                                    }
+                                }
+                                s.elseBody?.forEach { processStripStmt(it) }
+                            }
+                            is SetStmt -> executeSet(s)
+                            else -> {}
+                        }
+                    }
+
+                    stmt.body.forEach { processStripStmt(it) }
+                    nodes.add(StockBookStripNode(location, rowNum, widthMm, heightMm, cells, isCard))
                 }
                 "gallery" -> {
                     val search = stmt.namedArgs["search"]?.let { isTruthy(evaluateExpression(it)) } ?: true

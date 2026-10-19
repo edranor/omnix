@@ -28,6 +28,7 @@ import org.edranor.omnix.core.serialization.AppJson
 import org.edranor.omnix.feature.reports.domain.dsl.GalleryNode
 import org.edranor.omnix.feature.reports.domain.dsl.KpiGridNode
 import org.edranor.omnix.feature.reports.domain.dsl.OmnixReportAst
+import org.edranor.omnix.feature.reports.domain.dsl.StockBookStripNode
 import org.edranor.omnix.feature.reports.domain.dsl.TableNode
 
 /**
@@ -242,6 +243,36 @@ class JsonReportEmitter : StringReportEmitter {
                                     },
                                 )
                             }
+                        }
+                    }
+                }
+
+                val strips = ast.nodes.filterIsInstance<StockBookStripNode>()
+                if (strips.isNotEmpty()) {
+                    putJsonArray("stockBookStrips") {
+                        for (strip in strips) {
+                            add(
+                                buildJsonObject {
+                                    put("location", strip.locationName ?: "")
+                                    put("rowNumber", strip.rowNumber)
+                                    put("widthMm", strip.rowWidthMm)
+                                    put("heightMm", strip.stripHeightMm)
+                                    put("isCard", strip.isCard)
+                                    putJsonArray("cells") {
+                                        for (cell in strip.cells) {
+                                            add(
+                                                buildJsonObject {
+                                                    put("line1", cell.line1)
+                                                    put("line2", cell.line2)
+                                                    put("line3", cell.line3)
+                                                    put("widthMm", cell.widthMm)
+                                                    if (cell.qrSvg != null) put("qrSvg", cell.qrSvg)
+                                                },
+                                            )
+                                        }
+                                    }
+                                },
+                            )
                         }
                     }
                 }

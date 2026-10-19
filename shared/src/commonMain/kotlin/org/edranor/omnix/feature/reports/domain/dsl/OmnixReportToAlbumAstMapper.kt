@@ -69,12 +69,15 @@ class OmnixReportToAlbumAstMapper {
                 val footerSpec =
                     reportAst.footer?.let {
                         val cleanText = stripHtmlAndDecodeEntities(it.text)
+                        val bottomMargin = reportAst.config.marginsMm.bottom
+                        val footerOffset = (bottomMargin * 0.25).coerceIn(1.5, 3.5)
                         AstRunningBandSpec(
                             centerText = if (it.align == ColumnAlign.CENTER) cleanText else "",
                             leftText = if (it.align == ColumnAlign.LEFT) cleanText else "",
                             rightText = if (it.align == ColumnAlign.RIGHT) cleanText else "",
                             font = AstFontSpec(family = it.font, sizePt = it.fontSizePt),
                             position = RunningBandPosition.BELOW_BORDER,
+                            offsetMm = footerOffset,
                         )
                     }
 
@@ -365,6 +368,84 @@ class OmnixReportToAlbumAstMapper {
                 is SpacerNode -> {
                     currentPageNodes.add(AstPageNode.VerticalSpace(heightMm = node.heightMm))
                     currentHeightUsedMm += node.heightMm
+                }
+
+                is StockBookStripNode -> {
+                    val stripHeight = node.stripHeightMm.coerceAtLeast(10.0)
+                    val cutGuideHeight = 4.0
+                    val totalStripSpace = stripHeight + cutGuideHeight + 4.0
+
+                    if (currentHeightUsedMm + totalStripSpace > printableHeightMm - 10.0) {
+                        flushPage()
+                    }
+
+                    if (!node.isCard) {
+                        val locText = if (!node.locationName.isNullOrBlank()) node.locationName else "Stock Book"
+                        currentPageNodes.add(
+                            AstPageNode.TextBlock(
+                                text = "- - - Location: $locText  |  Strip #${node.rowNumber} (${node.cells.size} stamps)  |  ${node.rowWidthMm.toInt()}mm × ${node.stripHeightMm.toInt()}mm - - -",
+                                isParagraph = false,
+                                font = AstFontSpec(family = theme.fontFamily, sizePt = 6.5, style = FontStyleSpec.ITALIC),
+                                color = "#777777",
+                                align = TextBlockAlign.CENTER,
+                                vspaceMm = 1.0,
+                            ),
+                        )
+                        currentHeightUsedMm += cutGuideHeight
+                    }
+
+                    if (node.cells.isNotEmpty()) {
+                        val cellCount = node.cells.size
+                        val totalSpecified = node.cells.sumOf { it.widthMm }
+                        val cellWidths =
+                            if (totalSpecified > 0.0 && totalSpecified <= printableWidthMm) {
+                                node.cells.map { it.widthMm }
+                            } else {
+                                List(cellCount) { node.rowWidthMm / cellCount }
+                            }
+
+                        val cellFont = AstFontSpec(family = theme.fontFamily, sizePt = 7.5, style = FontStyleSpec.NORMAL)
+                        val lineHeight = OmnixPageLayoutCalculator.fontLineHeightMm(cellFont, isParagraph = false)
+                        val textHeight = 3.0 * lineHeight
+                        val padV = ((stripHeight - textHeight) / 2.0).coerceAtLeast(1.0)
+
+                        val columns =
+                            node.cells.map { cell ->
+                                val l1 = cell.line1.ifBlank { " " }
+                                val l2 = cell.line2.ifBlank { " " }
+                                val l3 = cell.line3.ifBlank { " " }
+                                val cellText = "$l1\n$l2\n$l3"
+
+                                listOf(
+                                    AstPageNode.TextBlock(
+                                        text = cellText,
+                                        isParagraph = false,
+                                        font = cellFont,
+                                        align = TextBlockAlign.CENTER,
+                                        vspaceMm = 0.0,
+                                        boxWidth = BoxWidthSpec.FullWidth,
+                                        boxPadding = AstPaddingSpec(horizontalMm = 1.0, verticalMm = padV),
+                                        boxBorderThicknessMm = 0.35,
+                                        boxBorderColor = theme.borderColor,
+                                        boxBackgroundColor = theme.surfaceColor,
+                                        boxCornerRadiusMm = if (node.isCard) theme.cardRadiusMm else 0.0,
+                                    ),
+                                )
+                            }
+
+                        val stripSection =
+                            AstPageNode.MultiColumnSection(
+                                columnWidthsMm = cellWidths,
+                                gapMm = 0.0,
+                                columns = columns,
+                            )
+
+                        currentPageNodes.add(stripSection)
+                        currentHeightUsedMm += stripHeight
+
+                        currentPageNodes.add(AstPageNode.VerticalSpace(heightMm = 4.0))
+                        currentHeightUsedMm += 4.0
+                    }
                 }
 
                 else -> {}

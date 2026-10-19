@@ -19,7 +19,9 @@ package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.flow.first
 import org.edranor.omnix.core.utils.BuiltInTemplates
+import org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.utils.PlatformProcessLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
@@ -54,6 +56,7 @@ class GeneratePagePdfUseCase(
     private val directPdfGenerator: DirectPdfGenerator = DirectPdfGenerator(),
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val imageRepository: ImageRepository? = null,
+    private val processLauncher: PlatformProcessLauncher = DefaultPlatformProcessLauncher(externalToolsLauncher),
 ) {
     /**
      * Generates a native PDF for a single page or exports its AlbumEasy (.txt) source file.
@@ -151,7 +154,7 @@ class GeneratePagePdfUseCase(
                 "$tempDir/$txtFile"
             }
         val editorPath = settingsRepository.textEditorPath.first()
-        externalToolsLauncher.launchTextEditor(editorPath, fullTxtPath)
+        processLauncher.launchTextEditor(editorPath, fullTxtPath)
         return GeneratePdfResult(true, "AlbumEasy (.txt) exported to: $fullTxtPath", fullTxtPath)
     }
 
@@ -178,7 +181,11 @@ class GeneratePagePdfUseCase(
             }
         val result = directPdfGenerator.generatePdf(ast, fullPdfPath, tempDir)
         return if (result.success) {
-            externalToolsLauncher.launchTextEditor("", fullPdfPath)
+            val url = if (fullPdfPath.startsWith("file://")) fullPdfPath else "file://$fullPdfPath"
+            val launched = processLauncher.launchUrl(url)
+            if (!launched) {
+                processLauncher.launchTextEditor("", fullPdfPath)
+            }
             GeneratePdfResult(true, "Page PDF generated successfully.", fullPdfPath)
         } else {
             GeneratePdfResult(false, "Error generating PDF: ${result.message}")

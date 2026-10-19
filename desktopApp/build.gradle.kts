@@ -30,6 +30,7 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "org.edranor.omnix.MainKt"
+        jvmArgs("-Dapple.awt.application.name=Omnix")
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Pkg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)

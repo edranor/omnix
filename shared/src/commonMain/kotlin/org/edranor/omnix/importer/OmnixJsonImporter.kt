@@ -275,20 +275,25 @@ class OmnixJsonImporter(
                                     countriesRepository.getOrCreateDenomination(
                                         countryId,
                                         denominationModel.name,
-                                        // Pass name as symbol to match legacy Colnect import behavior
-                                        denominationModel.name,
+                                        denominationModel.symbol?.takeIf { it.isNotBlank() } ?: denominationModel.name,
                                     )
                             }
-
-                            val baseMultiplier = countriesRepository.getDenominationById(finalDenominationId)?.baseMultiplier ?: 1.0
-                            finalFaceValueNum =
-                                finalFaceValue?.let {
-                                    org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(it)
-                                }?.times(baseMultiplier)
                         } else {
                             countriesRepository.upsertDenomination(denominationModel)
                             finalDenominationId = denominationModel.id
                         }
+                    }
+
+                    if (finalFaceValueNum == null && finalFaceValue != null) {
+                        val denom = finalDenominationId?.let { countriesRepository.getDenominationById(it) }
+                        finalFaceValueNum =
+                            org.edranor.omnix.feature.catalog.domain.FaceValueFormatter.parseFaceValueNum(
+                                faceValue = finalFaceValue,
+                                denominationSymbol = denom?.symbol,
+                                denominationDisplayName = denom?.displayName,
+                                denominationName = denom?.name,
+                                baseMultiplier = denom?.baseMultiplier ?: 1.0,
+                            )
                     }
 
                     var sourceIdToUse = exportItem.item.sourceId?.value ?: "src_omnix"

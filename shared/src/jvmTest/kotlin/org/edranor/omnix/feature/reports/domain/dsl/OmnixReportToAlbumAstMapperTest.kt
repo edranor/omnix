@@ -165,5 +165,70 @@ class OmnixReportToAlbumAstMapperTest {
         assertEquals("", footer.centerText)
         assertEquals("", footer.leftText)
         assertEquals("Generated: 2026-10-18 | Page {page_number} of {total_pages}", footer.rightText)
+        // Default margin 15mm * 0.25 = 3.75 coerced to 3.5mm
+        assertEquals(3.5, footer.offsetMm)
+    }
+
+    @Test
+    fun `scales footer offsetMm safely according to bottom margin`() {
+        val reportWithSmallMargin =
+            OmnixReportAst(
+                title = "Compact Report",
+                config = ReportPageConfig(marginsMm = MarginsMm(top = 8.0, bottom = 8.0, left = 8.0, right = 8.0)),
+                footer = BandConfig(text = "Footer", align = ColumnAlign.CENTER),
+                nodes = emptyList(),
+            )
+
+        val albumAst = mapper.mapToAlbumAst(reportWithSmallMargin)
+        val footer = albumAst.pages.first().config.footer
+        assertNotNull(footer)
+        // 8.0mm bottom margin * 0.25 = 2.0mm safe offset
+        assertEquals(2.0, footer.offsetMm)
+    }
+
+    @Test
+    fun `maps StockBookStripNode to MultiColumnSection compartments with cut guide`() {
+        val stripNode =
+            StockBookStripNode(
+                locationName = "Stock Book 1 - Page 2",
+                rowNumber = 1,
+                rowWidthMm = 195.0,
+                stripHeightMm = 18.0,
+                cells =
+                    listOf(
+                        StockBookCellSpec("1/2p turquoise-blue", "X841, 1971", "2B • MNH", 39.0),
+                        StockBookCellSpec("2/6 King George VI", "GB 476, 1939", "MNH • £12.50", 39.0),
+                    ),
+            )
+        val reportAst =
+            OmnixReportAst(
+                title = "Stock Book Labels",
+                nodes = listOf(stripNode),
+            )
+
+        val albumAst = mapper.mapToAlbumAst(reportAst)
+        val page = albumAst.pages.first()
+
+        // Check for cut guide
+        val cutGuide =
+            page.nodes.filterIsInstance<AstPageNode.TextBlock>().find {
+                it.text.contains("Strip #1") && it.text.contains("Stock Book 1 - Page 2")
+            }
+        assertNotNull(cutGuide, "Should create cut guide TextBlock")
+        assertTrue(cutGuide.text.contains("195mm × 18mm"))
+
+        // Check for MultiColumnSection strip
+        val stripSection = page.nodes.filterIsInstance<AstPageNode.MultiColumnSection>().firstOrNull()
+        assertNotNull(stripSection, "Should create MultiColumnSection for strip")
+        assertEquals(0.0, stripSection.gapMm, "Strip compartments should have 0 gap")
+        assertEquals(2, stripSection.columns.size)
+
+        val cell1 = stripSection.columns[0].first() as AstPageNode.TextBlock
+        assertEquals("1/2p turquoise-blue\nX841, 1971\n2B • MNH", cell1.text)
+        assertEquals(0.35, cell1.boxBorderThicknessMm)
+
+        val cell2 = stripSection.columns[1].first() as AstPageNode.TextBlock
+        assertEquals("2/6 King George VI\nGB 476, 1939\nMNH • £12.50", cell2.text)
+        assertEquals(0.35, cell2.boxBorderThicknessMm)
     }
 }

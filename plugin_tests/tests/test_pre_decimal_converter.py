@@ -41,6 +41,7 @@ class TestPreDecimalConverter(unittest.TestCase):
         bulk = result.get("bulkUpdates", {})
         self.assertEqual(len(bulk), 4)
         self.assertEqual(bulk["1"]["face_value_num"], "30.0")
+        self.assertEqual(bulk["1"]["_override_currency_suffix"], "")
         self.assertEqual(bulk["2"]["face_value_num"], "1.0")
         self.assertEqual(bulk["3"]["face_value_num"], "0.5")
         self.assertEqual(bulk["4"]["face_value_num"], "300.0")
@@ -55,7 +56,7 @@ class TestPreDecimalConverter(unittest.TestCase):
                 "faceValueNum": 30.0,
                 "details": {
                     "_override_currency_prefix": "",
-                    "_override_currency_suffix": "d"
+                    "_override_currency_suffix": ""
                 }
             },
             {

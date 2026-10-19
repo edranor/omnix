@@ -26,6 +26,7 @@ import org.edranor.omnix.feature.reports.domain.dsl.KpiGridNode
 import org.edranor.omnix.feature.reports.domain.dsl.OmnixReportAst
 import org.edranor.omnix.feature.reports.domain.dsl.ParagraphNode
 import org.edranor.omnix.feature.reports.domain.dsl.SpacerNode
+import org.edranor.omnix.feature.reports.domain.dsl.StockBookStripNode
 import org.edranor.omnix.feature.reports.domain.dsl.TableNode
 
 /**
@@ -53,18 +54,51 @@ class MarkdownReportEmitter : StringReportEmitter {
                 is GalleryNode -> emitGalleryMarkdown(node, sb)
                 is HeadingNode -> {
                     val prefix = "#".repeat(node.level.coerceIn(1, 6))
-                    sb.appendLine("$prefix ${node.text}")
+                    sb.appendLine("$prefix ${convertHtmlToMarkdown(node.text)}")
                     sb.appendLine()
                 }
                 is ParagraphNode -> {
-                    sb.appendLine(node.text)
-                    sb.appendLine()
+                    if (node.text.contains("progress-box")) {
+                        val title = Regex("""<span class="progress-title">(.*?)</span>""").find(node.text)?.groupValues?.get(1)?.trim() ?: "Collection Completion"
+                        val stat = Regex("""<span class="progress-stat">(.*?)</span>""").find(node.text)?.groupValues?.get(1)?.trim() ?: ""
+                        val pills =
+                            Regex("""<span class="pill">(.*?)</span>""").findAll(node.text).map { match ->
+                                val withMdBold = match.groupValues[1].replace("<strong>", "**").replace("</strong>", "**")
+                                stripHtmlAndDecodeEntities(withMdBold)
+                            }.toList()
+                        sb.appendLine("> **$title: $stat**")
+                        if (pills.isNotEmpty()) {
+                            sb.appendLine(">")
+                            sb.appendLine("> " + pills.joinToString("  •  "))
+                        }
+                        sb.appendLine()
+                    } else {
+                        val cleanText = convertHtmlToMarkdown(node.text)
+                        if (cleanText.isNotBlank()) {
+                            sb.appendLine(cleanText)
+                            sb.appendLine()
+                        }
+                    }
                 }
                 is DividerNode -> {
                     sb.appendLine("---")
                     sb.appendLine()
                 }
                 is SpacerNode -> sb.appendLine()
+                is StockBookStripNode -> {
+                    val loc = node.locationName ?: "Stock Book"
+                    sb.appendLine("### $loc - Strip #${node.rowNumber} (${node.cells.size} stamps)")
+                    sb.appendLine()
+                    if (node.cells.isNotEmpty()) {
+                        val headers = node.cells.mapIndexed { idx, _ -> "Pocket ${idx + 1}" }
+                        sb.appendLine("| " + headers.joinToString(" | ") + " |")
+                        sb.appendLine("| " + headers.joinToString(" | ") { "---" } + " |")
+                        sb.appendLine("| " + node.cells.joinToString(" | ") { it.line1 } + " |")
+                        sb.appendLine("| " + node.cells.joinToString(" | ") { it.line2 } + " |")
+                        sb.appendLine("| " + node.cells.joinToString(" | ") { it.line3 } + " |")
+                        sb.appendLine()
+                    }
+                }
                 else -> {}
             }
         }
@@ -108,29 +142,127 @@ class MarkdownReportEmitter : StringReportEmitter {
     ) {
         if (node.columns.isEmpty()) return
 
+        val numCols = node.columns.size
+        // Pre-clean cells to determine proper column widths
+        val cleanedHeaders = node.columns.map { escapeMarkdownCell(it.header) }
+        val cleanedRows =
+            node.rows.map { row ->
+                List(numCols) { colIdx ->
+                    val cell = row.cells.getOrElse(colIdx) { "" }
+                    escapeMarkdownCell(cell)
+                }
+            }
+        val cleanedTotals =
+            node.totalRow?.let { totalRow ->
+                List(numCols) { colIdx ->
+                    val cell = totalRow.cells.getOrElse(colIdx) { "" }
+                    val clean = escapeMarkdownCell(cell)
+                    if (clean.isNotBlank()) "**$clean**" else ""
+                }
+            }
+
+        // 1. Calculate content widths
+        val contentWidths =
+            IntArray(numCols) { colIdx ->
+                var maxLen = cleanedHeaders[colIdx].length
+                for (row in cleanedRows) {
+                    maxLen = maxOf(maxLen, row[colIdx].length)
+                }
+                if (cleanedTotals != null) {
+                    maxLen = maxOf(maxLen, cleanedTotals[colIdx].length)
+                }
+                maxOf(maxLen, 3)
+            }
+
+        // 2. Calculate role-based minimum width for readability
+        fun minWidthForHeader(header: String): Int {
+            val h = header.lowercase()
+            return when {
+                h.contains("title") || h.contains("description") || h.contains("target item") || h.contains("notes") -> 50
+                h.contains("location") -> 22
+                h.contains("catalog") || h.contains("code") -> 20
+                h.contains("country") -> 20
+                h.contains("condition") -> 20
+                h.contains("status") -> 18
+                h.contains("face") || h.contains("value") || h.contains("price") || h.contains("cost") || h.contains("gain") -> 16
+                h.contains("year") || h.contains("acquired") || h.contains("disposed") || h.contains("qty") -> 12
+                else -> 14
+            }
+        }
+
+        // 3. Proportional percentage widths if defined (target table width 200 chars)
+        val anyHasPercentage = node.columns.any { it.widthPercentage != null }
+        val targetTableWidth =
+            if (anyHasPercentage) {
+                maxOf(200.0, contentWidths.sum().toDouble())
+            } else {
+                contentWidths.sum().toDouble()
+            }
+
+        val colWidths =
+            IntArray(numCols) { colIdx ->
+                val col = node.columns[colIdx]
+                val contentW = contentWidths[colIdx]
+                val minRoleW = minWidthForHeader(col.header)
+                val pctW = col.widthPercentage?.let { (targetTableWidth * it + 0.5).toInt() } ?: 0
+                maxOf(contentW, minRoleW, pctW)
+            }
+
+        fun padCell(
+            content: String,
+            width: Int,
+            align: ColumnAlign,
+        ): String =
+            when (align) {
+                ColumnAlign.RIGHT -> content.padStart(width)
+                ColumnAlign.CENTER -> {
+                    val totalPad = (width - content.length).coerceAtLeast(0)
+                    val leftPad = totalPad / 2
+                    val rightPad = totalPad - leftPad
+                    " ".repeat(leftPad) + content + " ".repeat(rightPad)
+                }
+                else -> content.padEnd(width)
+            }
+
         // 1. Headers
-        sb.appendLine("| " + node.columns.joinToString(" | ") { it.header } + " |")
+        sb.appendLine(
+            "| " +
+                cleanedHeaders.mapIndexed { idx, h ->
+                    padCell(h, colWidths[idx], node.columns[idx].align)
+                }.joinToString(" | ") + " |",
+        )
 
         // 2. Alignment separators
         sb.appendLine(
             "| " +
-                node.columns.joinToString(" | ") { col ->
+                node.columns.mapIndexed { idx, col ->
+                    val w = colWidths[idx]
                     when (col.align) {
-                        ColumnAlign.CENTER -> ":---:"
-                        ColumnAlign.RIGHT -> "---:"
-                        else -> ":---"
+                        ColumnAlign.CENTER -> ":" + "-".repeat((w - 2).coerceAtLeast(1)) + ":"
+                        ColumnAlign.RIGHT -> "-".repeat((w - 1).coerceAtLeast(2)) + ":"
+                        else -> ":" + "-".repeat((w - 1).coerceAtLeast(2))
                     }
-                } + " |",
+                }.joinToString(" | ") + " |",
         )
 
         // 3. Rows
-        for (row in node.rows) {
-            sb.appendLine("| " + row.cells.joinToString(" | ") { escapeMarkdownCell(it) } + " |")
+        for (row in cleanedRows) {
+            sb.appendLine(
+                "| " +
+                    row.mapIndexed { idx, cell ->
+                        padCell(cell, colWidths[idx], node.columns[idx].align)
+                    }.joinToString(" | ") + " |",
+            )
         }
 
         // 4. Totals row
-        if (node.totalRow != null) {
-            sb.appendLine("| " + node.totalRow.cells.joinToString(" | ") { "**${escapeMarkdownCell(it)}**" } + " |")
+        if (cleanedTotals != null) {
+            sb.appendLine(
+                "| " +
+                    cleanedTotals.mapIndexed { idx, cell ->
+                        padCell(cell, colWidths[idx], node.columns[idx].align)
+                    }.joinToString(" | ") + " |",
+            )
         }
         sb.appendLine()
     }
@@ -140,12 +272,12 @@ class MarkdownReportEmitter : StringReportEmitter {
         sb: StringBuilder,
     ) {
         for (card in node.cards) {
-            sb.appendLine("### ${card.title}")
+            sb.appendLine("### ${stripHtmlAndDecodeEntities(card.title)}")
             if (!card.subtitle.isNullOrBlank()) {
-                sb.appendLine("*${card.subtitle}*")
+                sb.appendLine("*${stripHtmlAndDecodeEntities(card.subtitle)}*")
             }
             if (!card.imagePath.isNullOrBlank()) {
-                sb.appendLine("![${card.title}](${card.imagePath})")
+                sb.appendLine("![${stripHtmlAndDecodeEntities(card.title)}](${card.imagePath})")
             }
             if (card.tags.isNotEmpty()) {
                 sb.appendLine("Tags: " + card.tags.joinToString(", ") { "`$it`" })
@@ -154,5 +286,54 @@ class MarkdownReportEmitter : StringReportEmitter {
         }
     }
 
-    private fun escapeMarkdownCell(text: String): String = text.replace("|", "\\|").replace("\n", " ")
+    private fun escapeMarkdownCell(text: String): String {
+        val clean = stripHtmlAndDecodeEntities(text)
+        return clean.replace("|", "\\|").replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+    }
+
+    internal fun convertHtmlToMarkdown(input: String): String {
+        if (input.isEmpty()) return ""
+        val text =
+            input
+                .replace(Regex("""<(strong|b)>(.*?)</\1>""", RegexOption.IGNORE_CASE)) { "**${it.groupValues[2]}**" }
+                .replace(Regex("""<(em|i)>(.*?)</\1>""", RegexOption.IGNORE_CASE)) { "*${it.groupValues[2]}*" }
+                .replace(Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE), "\n")
+                .replace(Regex("""<p>(.*?)</p>""", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}\n\n" }
+
+        return stripHtmlAndDecodeEntities(text)
+    }
+
+    internal fun stripHtmlAndDecodeEntities(input: String): String {
+        if (input.isEmpty()) return ""
+        // Strip HTML tags (e.g. <span class="badge ...">)
+        var text = Regex("<[^>]*>").replace(input, "")
+
+        text =
+            text
+                .replace("&nbsp;", " ")
+                .replace("&check;", "✓")
+                .replace("&starf;", "★")
+                .replace("&#9675;", "○")
+                .replace("&bull;", "•")
+                .replace("&mdash;", "—")
+                .replace("&ndash;", "–")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&apos;", "'")
+                .replace("&#39;", "'")
+                .replace("&amp;", "&")
+
+        text =
+            Regex("&#(\\d+);").replace(text) { match ->
+                val code = match.groupValues[1].toIntOrNull()
+                if (code != null && code in 32..65535) {
+                    code.toChar().toString()
+                } else {
+                    match.value
+                }
+            }
+
+        return text.trim()
+    }
 }

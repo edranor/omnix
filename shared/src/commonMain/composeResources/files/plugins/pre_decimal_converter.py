@@ -98,9 +98,11 @@ def main():
                     clean_value = clean_value[:-1]
                 elif clean_value.lower().endswith("p") and "/" not in clean_value:
                     clean_value = clean_value[:-1]
+                elif re.match(r'^\d+s$', clean_value, re.IGNORECASE):
+                    clean_value = re.sub(r'[sS]$', '/-', clean_value)
                     
                 updates["_override_currency_prefix"] = ""
-                if clean_value.endswith("d") or clean_value.endswith("/-") or clean_value.endswith("s"):
+                if clean_value.endswith("d") or clean_value.endswith("/-") or "/" in clean_value:
                     updates["face_value"] = clean_value
                     updates["_override_currency_suffix"] = ""
                 else:

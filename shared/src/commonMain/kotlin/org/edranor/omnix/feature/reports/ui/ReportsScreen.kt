@@ -754,7 +754,7 @@ fun ReportsScreen(
                 ) {
                     Text(message)
                     Text(
-                        text = "You can adjust this threshold (currently ${warning.threshold} items) or disable this warning in Settings > General.",
+                        text = "You can adjust this threshold (currently ${warning.threshold} items) or disable this warning in Settings > Reports.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

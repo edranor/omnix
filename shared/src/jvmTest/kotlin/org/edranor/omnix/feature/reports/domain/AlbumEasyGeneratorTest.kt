@@ -437,7 +437,7 @@ class AlbumEasyGeneratorTest {
 
             val output = generator.generateContent(album, listOf(Pair(page, elements)), template)
             assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "2/6d" "raw:2/6")"""))
-            assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "10s" "raw:10")"""))
+            assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "10/-" "raw:10")"""))
             assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "$1" "raw:1")"""))
         }
 

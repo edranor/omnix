@@ -122,6 +122,39 @@ class OmnixPageLayoutCalculatorTest {
     }
 
     @Test
+    fun `clamps pageFooter so it never extends beyond the physical page height even with large offset or tiny margin`() {
+        val config =
+            AstPageConfig(
+                widthMm = 210.0,
+                heightMm = 297.0,
+                leftMarginMm = 10.0,
+                rightMarginMm = 10.0,
+                topMarginMm = 10.0,
+                bottomMarginMm = 5.0,
+                pageBorder = AstBorderSpec(0.5, 0.1, 0.0, 1.0),
+                pageFooter =
+                    AstRunningBandSpec(
+                        rightText = "Generated 2026-10-19 | Page 1 of 1",
+                        font = AstFontSpec("Helvetica", 8.0, FontStyleSpec.NORMAL),
+                        // Large offset that would normally push it off the 297mm page
+                        offsetMm = 15.0,
+                    ),
+            )
+
+        val page = AstPage(pageIndex = 1, config = config, nodes = emptyList())
+        val ast = OmnixAlbumAst(title = "Test Album", defaultPageConfig = config, pages = listOf(page))
+
+        val layout = OmnixPageLayoutCalculator.calculateDocumentLayout(ast).first()
+        val footer = layout.bandTexts.find { it.lines.any { line -> line.contains("Generated 2026-10-19") } }
+
+        assertNotNull(footer, "PageFooter should be present")
+        assertTrue(
+            footer.yMm + footer.heightMm <= config.heightMm,
+            "Footer bottom (${footer.yMm + footer.heightMm}) must not exceed page height (${config.heightMm})",
+        )
+    }
+
+    @Test
     fun `respects text block custom vspaceMm and does not add redundant defaultVerticalSpacingMm before item rows`() {
         val config =
             AstPageConfig(

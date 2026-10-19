@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.edranor.omnix.core.utils.PlatformProcessLauncher
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
@@ -128,6 +129,130 @@ class GeneratePagePdfUseCaseTest {
         }
 
     @Test
+    fun testGeneratePagePdf_launchesUrlDirectlyInsteadOfTextEditor() =
+        runTest(testDispatcher) {
+            val tempDir =
+                java.io.File(
+                    System.getProperty("java.io.tmpdir"),
+                    "omnix_pdf_url_test_${System.currentTimeMillis()}",
+                ).apply { mkdirs() }
+            settingsRepository.updateAlbumEasyOutputLocation(tempDir.absolutePath)
+
+            val pageSet =
+                PageSetModel(
+                    id = "album_url_test",
+                    name = "URL Test Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                )
+            pageSetRepository.insertPageSet(pageSet)
+            val page =
+                PageModel(
+                    id = "page_url",
+                    pageSetId = "album_url_test",
+                    sequence = 1L,
+                    name = "Page URL",
+                    datasetId = null,
+                    templateFilename = null,
+                )
+            pageSetRepository.insertPage(page)
+
+            val fakeLauncher = FakeProcessLauncher()
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+            val customUseCase =
+                GeneratePagePdfUseCase(
+                    pageSetRepository = pageSetRepository,
+                    settingsRepository = settingsRepository,
+                    albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, settingsRepository),
+                    directPdfGenerator = DirectPdfGenerator(),
+                    processLauncher = fakeLauncher,
+                )
+
+            val result = customUseCase.generatePagePdf(pageSet, "page_url")
+            assertTrue(result.success)
+            assertTrue(
+                fakeLauncher.launchedUrls.any { it.startsWith("file://") && it.endsWith(".pdf") && it.contains("URL_Test_Set_Page_1") },
+                "Should invoke launchUrl with file URL so that in-app viewer opens instead of app picker",
+            )
+            assertTrue(
+                fakeLauncher.launchedEditors.isEmpty(),
+                "Should not invoke launchTextEditor when launchUrl succeeds",
+            )
+
+            tempDir.deleteRecursively()
+        }
+
+    @Test
+    fun testGeneratePagePdf_fallsBackToTextEditorWhenUrlLaunchFails() =
+        runTest(testDispatcher) {
+            val tempDir =
+                java.io.File(
+                    System.getProperty("java.io.tmpdir"),
+                    "omnix_pdf_fallback_test_${System.currentTimeMillis()}",
+                ).apply { mkdirs() }
+            settingsRepository.updateAlbumEasyOutputLocation(tempDir.absolutePath)
+
+            val pageSet =
+                PageSetModel(
+                    id = "album_fallback_test",
+                    name = "Fallback Test Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                )
+            pageSetRepository.insertPageSet(pageSet)
+            val page =
+                PageModel(
+                    id = "page_fallback",
+                    pageSetId = "album_fallback_test",
+                    sequence = 1L,
+                    name = "Page Fallback",
+                    datasetId = null,
+                    templateFilename = null,
+                )
+            pageSetRepository.insertPage(page)
+
+            val fakeLauncher = FakeProcessLauncher().apply { urlResult = false }
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+            val customUseCase =
+                GeneratePagePdfUseCase(
+                    pageSetRepository = pageSetRepository,
+                    settingsRepository = settingsRepository,
+                    albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, settingsRepository),
+                    directPdfGenerator = DirectPdfGenerator(),
+                    processLauncher = fakeLauncher,
+                )
+
+            val result = customUseCase.generatePagePdf(pageSet, "page_fallback")
+            assertTrue(result.success)
+            assertTrue(
+                fakeLauncher.launchedUrls.any { it.startsWith("file://") && it.endsWith(".pdf") && it.contains("Fallback_Test_Set_Page_1") },
+                "Should attempt launchUrl first",
+            )
+            assertTrue(
+                fakeLauncher.launchedEditors.any { it.second.endsWith(".pdf") && it.second.contains("Fallback_Test_Set_Page_1") },
+                "Should fallback to launchTextEditor when launchUrl fails",
+            )
+
+            tempDir.deleteRecursively()
+        }
+
+    @Test
     fun testExportAlbumEasyTxt_resolvesImageElementAsRelativePathInGeneratedTxt() =
         runTest(testDispatcher) {
             val tempDir =
@@ -222,4 +347,36 @@ class GeneratePagePdfUseCaseTest {
 
             tempDir.deleteRecursively()
         }
+}
+
+private class FakeProcessLauncher : PlatformProcessLauncher {
+    val launchedUrls = mutableListOf<String>()
+    val launchedEditors = mutableListOf<Pair<String, String>>()
+    var urlResult = true
+
+    override fun launchUrl(url: String): Boolean {
+        launchedUrls.add(url)
+        return urlResult
+    }
+
+    override fun launchTextEditor(
+        editorPath: String,
+        filePath: String,
+    ): Boolean {
+        launchedEditors.add(editorPath to filePath)
+        return true
+    }
+
+    override fun launchCommand(
+        executable: String,
+        args: List<String>,
+        environment: Map<String, String>,
+    ): Boolean = true
+
+    override fun executePlugin(
+        executable: String,
+        args: List<String>,
+        stdin: String,
+        workingDir: String?,
+    ): String? = null
 }

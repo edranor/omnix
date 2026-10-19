@@ -177,55 +177,15 @@ data class ReferenceItemModel(
         get() = details["_override_currency_suffix"]
 
     val displayFaceValue: String
-        get() {
-            val fv = faceValue ?: ""
-            val hasExplicitPrefix = details.containsKey("_override_currency_prefix")
-            val hasExplicitSuffix = details.containsKey("_override_currency_suffix")
-
-            val prefix =
-                if (hasExplicitPrefix) {
-                    explicitCurrencyPrefix ?: ""
-                } else if (denominationIsSymbolPrefix) {
-                    denominationSymbol ?: ""
-                } else {
-                    ""
-                }
-            val suffix =
-                if (hasExplicitSuffix) {
-                    explicitCurrencySuffix ?: ""
-                } else if (!denominationIsSymbolPrefix) {
-                    denominationSymbol ?: ""
-                } else {
-                    ""
-                }
-
-            val sym = denominationSymbol ?: denominationDisplayName ?: denominationName ?: ""
-
-            // If explicit overrides are present, we strictly format as prefix + fv + suffix
-            if (hasExplicitPrefix || hasExplicitSuffix) {
-                val formattedPrefix = if (prefix.isNotBlank() && fv.startsWith(prefix)) "" else prefix
-                val formattedSuffix = if (suffix.isNotBlank() && fv.endsWith(suffix)) "" else suffix
-                return "$formattedPrefix$fv$formattedSuffix"
-            }
-
-            // Otherwise fallback to legacy logic
-            return if (fv.isNotBlank() && !denominationSymbol.isNullOrBlank()) {
-                val s = denominationSymbol!!
-                if (denominationIsSymbolPrefix) {
-                    if (fv.startsWith(s)) fv else "$s$fv"
-                } else {
-                    if (fv.endsWith(s)) fv else "$fv$s"
-                }
-            } else if (fv.isNotBlank() && sym.isNotBlank()) {
-                if (fv.startsWith(sym) || fv.endsWith(sym)) fv else "$fv $sym".trim()
-            } else if (fv.isNotBlank()) {
-                fv
-            } else if (sym.isNotBlank()) {
-                sym
-            } else {
-                "Unknown"
-            }
-        }
+        get() =
+            FaceValueFormatter.formatDisplayFaceValue(
+                faceValue = faceValue,
+                denominationSymbol = denominationSymbol,
+                denominationIsSymbolPrefix = denominationIsSymbolPrefix,
+                denominationDisplayName = denominationDisplayName,
+                denominationName = denominationName,
+                details = details,
+            )
 
     fun getExternalUrl(): String? {
         return details["ExternalUrl"] ?: details["Link"]

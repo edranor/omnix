@@ -856,7 +856,7 @@ internal fun matchesCatalogCountry(
         val cSections = allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
         return cSections.any { sec ->
             val count = countrySectionCounts[sec.id] ?: 0L
-            if (countrySectionCounts.isNotEmpty() && count == 0L) {
+            if (countrySectionCounts.isNotEmpty() && count == 0L && sec.countryId.isNullOrBlank()) {
                 false
             } else {
                 matchesCatalogSection(sec, query)
@@ -882,7 +882,7 @@ internal fun matchesCatalogCountry(
     val cSections = allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
     return cSections.any { sec ->
         val count = countrySectionCounts[sec.id] ?: 0L
-        if (countrySectionCounts.isNotEmpty() && count == 0L) {
+        if (countrySectionCounts.isNotEmpty() && count == 0L && sec.countryId.isNullOrBlank()) {
             false
         } else {
             matchesCatalogSection(sec, sQuery)
@@ -1006,15 +1006,16 @@ internal fun buildCountrySectionNodes(
                 .orEmpty()
         val children =
             allChildren.filter { child ->
-                (itemCountsBySection[child.id] ?: 0L) > 0L || child.id == selectedSectionId
+                (itemCountsBySection[child.id] ?: 0L) > 0L || child.id == selectedSectionId || !child.countryId.isNullOrBlank()
             }
         val childrenCount = allChildren.sumOf { itemCountsBySection[it.id] ?: 0L }
         val totalCount = directCount + childrenCount
 
         val isRootSelected = root.id == selectedSectionId
         val hasSelectedChild = allChildren.any { it.id == selectedSectionId }
+        val isCountrySpecific = !root.countryId.isNullOrBlank()
 
-        if (totalCount > 0L || isRootSelected || hasSelectedChild) {
+        if (totalCount > 0L || isRootSelected || hasSelectedChild || isCountrySpecific) {
             SectionHierarchyNode(
                 section = root,
                 children = children,

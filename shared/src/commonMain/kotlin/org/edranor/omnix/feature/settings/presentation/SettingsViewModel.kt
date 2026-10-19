@@ -65,6 +65,10 @@ data class SettingsViewState(
     val syncMobileKey: String = "",
     val largeReportWarningEnabled: Boolean = true,
     val largeReportThreshold: Int = 500,
+    val defaultReportTheme: String = "executive_navy",
+    val overrideReportTemplateTheme: Boolean = false,
+    val availableReportThemes: List<org.edranor.omnix.feature.reports.domain.dsl.ReportTheme> = org.edranor.omnix.feature.reports.domain.dsl.ReportTheme.BUILT_IN_THEMES,
+    val themesDirectoryPath: String = "",
 )
 
 /**
@@ -74,6 +78,9 @@ data class SettingsViewState(
  * @param repository Repository for catalog items and database operations.
  * @param rulesManager Manager for data transformation rules.
  * @param dispatcher Coroutine dispatcher for background IO and migration tasks.
+ * @param apiServer Local API server, optional.
+ * @param reportPresentationManager Manager for resolving and listing report themes.
+ * @param externalToolsLauncher Launcher for system file and folder operations.
  */
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
@@ -81,6 +88,8 @@ class SettingsViewModel(
     private val rulesManager: TransformationRulesManager,
     private val dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
     private val apiServer: org.edranor.omnix.feature.api.ApiServer? = null,
+    private val reportPresentationManager: org.edranor.omnix.feature.reports.domain.dsl.ReportPresentationManager = org.edranor.omnix.feature.reports.domain.dsl.ReportPresentationManager(),
+    private val externalToolsLauncher: org.edranor.omnix.core.utils.ExternalToolsLauncher = org.edranor.omnix.core.utils.ExternalToolsLauncher(),
 ) : ViewModel() {
     /**
      * User intents for updating settings values or running migration actions.
@@ -159,6 +168,18 @@ class SettingsViewModel(
 
         /** Updates the item count threshold for large report warnings. */
         data class UpdateLargeReportThreshold(val threshold: Int) : Intent
+
+        /** Updates the default visual styling theme ID for reports. */
+        data class UpdateDefaultReportTheme(val themeId: String) : Intent
+
+        /** Updates whether to override template-defined themes with the default theme. */
+        data class UpdateOverrideReportTemplateTheme(val override: Boolean) : Intent
+
+        /** Opens the user's custom report themes directory on the host filesystem. */
+        data object OpenThemesFolder : Intent
+
+        /** Creates a starter custom theme in the custom themes directory if empty. */
+        data object CreateSampleTheme : Intent
 
         data object DismissMigrationCompleteDialog : Intent
 
@@ -318,6 +339,21 @@ class SettingsViewModel(
                 _state.update { it.copy(largeReportThreshold = threshold) }
             }
         }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.defaultReportTheme.collect { themeId ->
+                _state.update { it.copy(defaultReportTheme = themeId) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.overrideReportTemplateTheme.collect { override ->
+                _state.update { it.copy(overrideReportTemplateTheme = override) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            val themes = reportPresentationManager.getAvailableThemes()
+            val dirPath = reportPresentationManager.getThemesDirectoryPath()
+            _state.update { it.copy(availableReportThemes = themes, themesDirectoryPath = dirPath) }
+        }
         val initialGeminiKey = settingsRepository.getSetting("gemini_api_key")
         _state.update { it.copy(geminiApiKey = initialGeminiKey) }
     }
@@ -345,6 +381,21 @@ class SettingsViewModel(
             is Intent.UpdateNavigationShortcutsMode -> settingsRepository.updateNavigationShortcutsMode(intent.mode)
             is Intent.UpdateLargeReportWarningEnabled -> settingsRepository.updateLargeReportWarningEnabled(intent.enabled)
             is Intent.UpdateLargeReportThreshold -> settingsRepository.updateLargeReportThreshold(intent.threshold)
+            is Intent.UpdateDefaultReportTheme -> settingsRepository.updateDefaultReportTheme(intent.themeId)
+            is Intent.UpdateOverrideReportTemplateTheme -> settingsRepository.updateOverrideReportTemplateTheme(intent.override)
+            is Intent.OpenThemesFolder -> {
+                val path = _state.value.themesDirectoryPath
+                if (path.isNotBlank()) {
+                    externalToolsLauncher.launchTextEditor("", path)
+                }
+            }
+            is Intent.CreateSampleTheme -> {
+                viewModelScope.launch(dispatcher) {
+                    reportPresentationManager.createSampleThemeIfEmpty()
+                    val themes = reportPresentationManager.getAvailableThemes()
+                    _state.update { it.copy(availableReportThemes = themes) }
+                }
+            }
             is Intent.AddAlbumEasyCustomFont -> {
                 val current = _state.value.albumEasyCustomFonts
                 val updated = current.filterNot { it.alias.equals(intent.font.alias, ignoreCase = true) } + intent.font

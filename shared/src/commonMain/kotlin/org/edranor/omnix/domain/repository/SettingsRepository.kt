@@ -278,4 +278,16 @@ interface SettingsRepository {
 
     /** Updates the item count threshold for large report warnings. */
     fun updateLargeReportThreshold(threshold: Int)
+
+    /** Observable state of the default visual styling theme ID for reports. */
+    val defaultReportTheme: StateFlow<String>
+
+    /** Updates the default visual styling theme ID for reports. */
+    fun updateDefaultReportTheme(themeId: String)
+
+    /** Observable state of whether to override template-defined themes with the default theme. */
+    val overrideReportTemplateTheme: StateFlow<Boolean>
+
+    /** Updates whether to override template-defined themes with the default theme. */
+    fun updateOverrideReportTemplateTheme(override: Boolean)
 }

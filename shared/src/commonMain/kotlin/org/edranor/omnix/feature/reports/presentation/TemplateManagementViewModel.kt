@@ -162,7 +162,11 @@ class TemplateManagementViewModel(
                 val result = directPdfGenerator.generatePdf(ast, fullPdfPath, tempDir)
 
                 if (result.success) {
-                    externalToolsLauncher.launchTextEditor("", fullPdfPath)
+                    val url = if (fullPdfPath.startsWith("file://")) fullPdfPath else "file://$fullPdfPath"
+                    val launched = externalToolsLauncher.launchUrl(url)
+                    if (!launched) {
+                        externalToolsLauncher.launchTextEditor("", fullPdfPath)
+                    }
                 } else {
                     _state.update { reduce(it, Action.SetErrorMessage("Failed to generate sample PDF: ${result.message}")) }
                 }

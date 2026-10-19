@@ -64,6 +64,7 @@ class GenerateReportUseCaseTest {
     private lateinit var savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
     private lateinit var collectibleSetRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
     private lateinit var customToolsManager: org.edranor.omnix.core.domain.tools.CustomToolsManager
+    private lateinit var settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository
     private lateinit var useCase: GenerateReportUseCase
 
     @Before
@@ -89,6 +90,7 @@ class GenerateReportUseCaseTest {
         externalToolsLauncher = ExternalToolsLauncher()
 
         val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+        settingsRepository = settingsRepo
         customToolsManager = org.edranor.omnix.core.domain.tools.CustomToolsManager(settingsRepo)
 
         val pageSetRepository = org.edranor.omnix.feature.reports.data.PageSetRepository(database)
@@ -104,6 +106,7 @@ class GenerateReportUseCaseTest {
                 pageSetRepository = pageSetRepository,
                 externalToolsLauncher = externalToolsLauncher,
                 customToolsManager = customToolsManager,
+                settingsRepository = settingsRepository,
                 dispatcher = dispatcher,
             )
 
@@ -1934,6 +1937,35 @@ class GenerateReportUseCaseTest {
         }
 
     @Test
+    fun testStockBookLabelsReport_pdfFormat() =
+        runTest {
+            seedSampleInventoryItem(
+                title = "King George VI",
+                catalogCode = "GB 476",
+                faceValue = "2/6",
+                year = 1939L,
+                locationName = "Stock Book 1 - Page 2",
+            )
+
+            val pdfReport =
+                BuiltInReports.STOCK_BOOK_LABELS_HTML.copy(
+                    outputFormat = ReportOutputFormat.PDF,
+                )
+
+            val result = useCase(pdfReport)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            assertEquals(ReportOutputFormat.PDF, execResult.outputFormat)
+            val generatedFile = execResult.generatedFilePath?.let { File(it) }
+            assertNotNull(generatedFile)
+            assertTrue(generatedFile.exists())
+            assertTrue(generatedFile.length() > 500)
+
+            generatedFile.delete()
+        }
+
+    @Test
     fun testReportGenerationWithPluginExporterOutputFormat() =
         runTest {
             seedSampleInventoryItem()
@@ -2295,5 +2327,58 @@ class GenerateReportUseCaseTest {
             )
             val countWithInventory = useCase.countReportItems(BuiltInReports.COMPLETION_CHECKLIST_HTML)
             assertEquals(3, countWithInventory, "Completion checklist item count should reflect all catalog items in scope")
+        }
+
+    @Test
+    fun testReportThemeSettingsRespectedDuringGeneration() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_theme_1",
+                refId = "ref_theme_1",
+                title = "Penny Black",
+                catalogCode = "SG 1",
+            )
+
+            val reportWithoutTheme =
+                ReportDefinitionModel(
+                    id = "custom_test_no_theme",
+                    name = "Theme Test",
+                    outputFormat = ReportOutputFormat.HTML,
+                    templateContent =
+                        """
+                        report title="Theme Test", mode="document"
+                        paragraph "Testing theme defaults"
+                        """.trimIndent(),
+                )
+
+            // Default theme set to classic_parchment (#8b0000)
+            settingsRepository.updateDefaultReportTheme("classic_parchment")
+            val res1 = useCase(reportWithoutTheme).getOrThrow()
+            assertTrue(res1.renderedContent.contains("--accent-color: #8b0000"))
+            res1.generatedFilePath?.let { File(it).delete() }
+
+            val reportWithTheme =
+                ReportDefinitionModel(
+                    id = "custom_test_explicit",
+                    name = "Theme Explicit",
+                    outputFormat = ReportOutputFormat.HTML,
+                    templateContent =
+                        """
+                        report title="Theme Explicit", mode="document", theme="compact_ledger"
+                        paragraph "Testing explicit theme"
+                        """.trimIndent(),
+                )
+
+            // When override = false, template's theme compact_ledger (#1b4965) is preserved
+            settingsRepository.updateOverrideReportTemplateTheme(false)
+            val res2 = useCase(reportWithTheme).getOrThrow()
+            assertTrue(res2.renderedContent.contains("--accent-color: #1b4965"))
+            res2.generatedFilePath?.let { File(it).delete() }
+
+            // When override = true, default theme classic_parchment (#8b0000) overrides template theme
+            settingsRepository.updateOverrideReportTemplateTheme(true)
+            val res3 = useCase(reportWithTheme).getOrThrow()
+            assertTrue(res3.renderedContent.contains("--accent-color: #8b0000"))
+            res3.generatedFilePath?.let { File(it).delete() }
         }
 }

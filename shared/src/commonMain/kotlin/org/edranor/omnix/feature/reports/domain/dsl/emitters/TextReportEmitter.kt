@@ -24,6 +24,7 @@ import org.edranor.omnix.feature.reports.domain.dsl.KpiGridNode
 import org.edranor.omnix.feature.reports.domain.dsl.OmnixReportAst
 import org.edranor.omnix.feature.reports.domain.dsl.ParagraphNode
 import org.edranor.omnix.feature.reports.domain.dsl.SpacerNode
+import org.edranor.omnix.feature.reports.domain.dsl.StockBookStripNode
 import org.edranor.omnix.feature.reports.domain.dsl.TableNode
 
 /**
@@ -48,32 +49,53 @@ class TextReportEmitter : StringReportEmitter {
                     sb.appendLine()
                 }
                 is TableNode -> {
-                    val headers = node.columns.map { it.header }
+                    val headers = node.columns.map { stripHtmlAndDecodeEntities(it.header) }
                     sb.appendLine(headers.joinToString(" | "))
                     sb.appendLine("-".repeat(headers.joinToString(" | ").length.coerceAtLeast(20)))
                     for (row in node.rows) {
-                        sb.appendLine(row.cells.joinToString(" | "))
+                        sb.appendLine(row.cells.map { stripHtmlAndDecodeEntities(it) }.joinToString(" | "))
                     }
                     if (node.totalRow != null) {
                         sb.appendLine("-".repeat(headers.joinToString(" | ").length.coerceAtLeast(20)))
-                        sb.appendLine(node.totalRow.cells.joinToString(" | "))
+                        sb.appendLine(node.totalRow.cells.map { stripHtmlAndDecodeEntities(it) }.joinToString(" | "))
                     }
                     sb.appendLine()
                 }
                 is GalleryNode -> {
                     for (card in node.cards) {
-                        sb.appendLine("- [${card.id}] ${card.title} (${card.subtitle ?: ""})")
+                        sb.appendLine(
+                            "- [${stripHtmlAndDecodeEntities(
+                                card.id,
+                            )}] ${stripHtmlAndDecodeEntities(card.title)} (${stripHtmlAndDecodeEntities(card.subtitle ?: "")})",
+                        )
                     }
                     sb.appendLine()
                 }
                 is HeadingNode -> {
                     sb.appendLine()
-                    sb.appendLine(node.text)
+                    sb.appendLine(stripHtmlAndDecodeEntities(node.text))
                     sb.appendLine("-".repeat(node.text.length.coerceAtLeast(20)))
                 }
                 is ParagraphNode -> {
-                    sb.appendLine(node.text)
-                    sb.appendLine()
+                    if (node.text.contains("progress-box")) {
+                        val title = Regex("""<span class="progress-title">(.*?)</span>""").find(node.text)?.groupValues?.get(1)?.trim() ?: "Collection Completion"
+                        val stat = Regex("""<span class="progress-stat">(.*?)</span>""").find(node.text)?.groupValues?.get(1)?.trim() ?: ""
+                        val pills =
+                            Regex("""<span class="pill">(.*?)</span>""").findAll(node.text).map { match ->
+                                stripHtmlAndDecodeEntities(match.groupValues[1])
+                            }.toList()
+                        sb.appendLine("$title: $stat")
+                        if (pills.isNotEmpty()) {
+                            sb.appendLine(pills.joinToString("  •  "))
+                        }
+                        sb.appendLine()
+                    } else {
+                        val cleanText = stripHtmlAndDecodeEntities(node.text)
+                        if (cleanText.isNotBlank()) {
+                            sb.appendLine(cleanText)
+                            sb.appendLine()
+                        }
+                    }
                 }
                 is DividerNode -> {
                     sb.appendLine("-".repeat(60))
@@ -81,9 +103,48 @@ class TextReportEmitter : StringReportEmitter {
                 is SpacerNode -> {
                     sb.appendLine()
                 }
+                is StockBookStripNode -> {
+                    sb.appendLine("Strip #${node.rowNumber} [${node.locationName ?: "Stock Book"}] (${node.cells.size} stamps):")
+                    for ((idx, cell) in node.cells.withIndex()) {
+                        sb.appendLine("  [${idx + 1}] ${cell.line1} | ${cell.line2} | ${cell.line3}")
+                    }
+                    sb.appendLine()
+                }
                 else -> {}
             }
         }
         return sb.toString()
+    }
+
+    internal fun stripHtmlAndDecodeEntities(input: String): String {
+        if (input.isEmpty()) return ""
+        var text = Regex("<[^>]*>").replace(input, "")
+        text =
+            text
+                .replace("&nbsp;", " ")
+                .replace("&check;", "✓")
+                .replace("&starf;", "★")
+                .replace("&#9675;", "○")
+                .replace("&bull;", "•")
+                .replace("&mdash;", "—")
+                .replace("&ndash;", "–")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&apos;", "'")
+                .replace("&#39;", "'")
+                .replace("&amp;", "&")
+
+        text =
+            Regex("&#(\\d+);").replace(text) { match ->
+                val code = match.groupValues[1].toIntOrNull()
+                if (code != null && code in 32..65535) {
+                    code.toChar().toString()
+                } else {
+                    match.value
+                }
+            }
+
+        return text.trim()
     }
 }

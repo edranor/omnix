@@ -31,6 +31,7 @@ import org.edranor.omnix.feature.reports.domain.dsl.TableRowSpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class EmittersTest {
@@ -173,10 +174,126 @@ class EmittersTest {
             assertTrue(md.contains("# Quarterly Valuation"))
             assertTrue(md.contains("*Executive Summary*"))
             assertTrue(md.contains("> **Total Items:** 150 | **Insured Value:** $3,450.00"))
-            assertTrue(md.contains("| Catalog Code | Title | Valuation |"))
-            assertTrue(md.contains("| :--- | :--- | ---: |"))
-            assertTrue(md.contains("| GB-001 | Penny Black, 1d | $250.00 |"))
-            assertTrue(md.contains("| **Grand Total** | **** | **$500,250.00** |"))
+            assertTrue(md.contains("Catalog Code"))
+            assertTrue(md.contains("Title"))
+            assertTrue(md.contains("Valuation"))
+            assertTrue(md.contains("GB-001"))
+            assertTrue(md.contains("Penny Black, 1d"))
+            assertTrue(md.contains("$250.00"))
+            assertTrue(md.contains("**Grand Total**"))
+            assertTrue(md.contains("**$500,250.00**"))
+        }
+
+    @Test
+    fun testMarkdownReportEmitter_DecodesHtmlEntitiesAndStripsTags() =
+        runTest {
+            val emitter = MarkdownReportEmitter()
+            val ast =
+                OmnixReportAst(
+                    title = "Completion Checklist",
+                    nodes =
+                        listOf(
+                            TableNode(
+                                columns =
+                                    listOf(
+                                        TableColumnSpec("Code", ColumnAlign.LEFT),
+                                        TableColumnSpec("Status", ColumnAlign.CENTER),
+                                    ),
+                                rows =
+                                    listOf(
+                                        TableRowSpec(listOf("SG 1", "<span class=\"badge badge-missing\">&#9675; Missing</span>")),
+                                        TableRowSpec(listOf("SG 2", "<span class=\"badge badge-owned\">&check; Owned</span>")),
+                                        TableRowSpec(listOf("SG 3", "<span class=\"badge badge-wanted\">&starf; Wanted</span>")),
+                                    ),
+                            ),
+                        ),
+                )
+            val md = emitter.emit(ast)
+            assertTrue(md.contains("○ Missing"))
+            assertFalse(md.contains("&#9675;"))
+            assertFalse(md.contains("<span"))
+            assertTrue(md.contains("✓ Owned"))
+            assertFalse(md.contains("&check;"))
+            assertTrue(md.contains("★ Wanted"))
+            assertFalse(md.contains("&starf;"))
+        }
+
+    @Test
+    fun testMarkdownReportEmitter_ProgressBoxConvertedToCleanMarkdownWithoutHtml() =
+        runTest {
+            val emitter = MarkdownReportEmitter()
+            val progressBoxHtml =
+                """<div class="progress-box"><div class="progress-header"><span class="progress-title">Collection Completion</span> <span class="progress-stat">16.7% Complete</span></div><div class="bar-bg"><div class="bar-fill" style="width: 16.7%;"></div></div><div class="progress-pills"><span class="pill">Owned: <strong>1</strong></span> <span class="pill">Wanted: <strong>0</strong></span> <span class="pill">Missing: <strong>5</strong></span> <span class="pill">Total References: <strong>6</strong></span></div></div>"""
+            val ast =
+                OmnixReportAst(
+                    title = "Catalog Completion & Gap Checklist",
+                    nodes =
+                        listOf(
+                            org.edranor.omnix.feature.reports.domain.dsl.ParagraphNode(progressBoxHtml),
+                        ),
+                )
+            val md = emitter.emit(ast)
+
+            // Must contain clean Markdown
+            assertTrue(md.contains("> **Collection Completion: 16.7% Complete**"))
+            assertTrue(md.contains("Owned: **1**"))
+            assertTrue(md.contains("Wanted: **0**"))
+            assertTrue(md.contains("Missing: **5**"))
+            assertTrue(md.contains("Total References: **6**"))
+
+            // Must NEVER contain raw HTML tags
+            assertFalse(md.contains("<div"))
+            assertFalse(md.contains("</div>"))
+            assertFalse(md.contains("<span"))
+            assertFalse(md.contains("</span>"))
+            assertFalse(md.contains("<strong>"))
+            assertFalse(md.contains("</strong>"))
+        }
+
+    @Test
+    fun testMarkdownReportEmitter_WideColumnsRespectPercentageAndRoles() =
+        runTest {
+            val emitter = MarkdownReportEmitter()
+            val ast =
+                OmnixReportAst(
+                    title = "Catalog Completion",
+                    nodes =
+                        listOf(
+                            TableNode(
+                                columns =
+                                    listOf(
+                                        TableColumnSpec("Catalog Code", ColumnAlign.LEFT, widthPercentage = 0.14),
+                                        TableColumnSpec("Year", ColumnAlign.CENTER, widthPercentage = 0.08),
+                                        TableColumnSpec("Face Value", ColumnAlign.LEFT, widthPercentage = 0.10),
+                                        TableColumnSpec("Title / Description", ColumnAlign.LEFT, widthPercentage = 0.30),
+                                        TableColumnSpec("Country", ColumnAlign.LEFT, widthPercentage = 0.14),
+                                        TableColumnSpec("Status", ColumnAlign.CENTER, widthPercentage = 0.12),
+                                        TableColumnSpec("Condition", ColumnAlign.LEFT, widthPercentage = 0.12),
+                                    ),
+                                rows =
+                                    listOf(
+                                        TableRowSpec(listOf("GB 476", "1939", "2/6", "King George VI", "—", "○ Missing", "—")),
+                                    ),
+                            ),
+                        ),
+                )
+            val md = emitter.emit(ast)
+
+            // Split into lines
+            val lines = md.lines()
+            val headerSep = lines.find { it.startsWith("| :") }
+            assertNotNull(headerSep, "Separator row should exist")
+
+            // Title / Description is 30% of 200 = 60 chars. Separator segment must have at least 50 dashes.
+            val titleSep = headerSep.split("|").filter { it.isNotBlank() }[3].trim()
+            assertTrue(
+                titleSep.length >= 50,
+                "Title / Description column separator should be wide (>=50 chars), but was ${titleSep.length}",
+            )
+
+            // Catalog Code is 14% of 200 = 28 chars (>=20)
+            val codeSep = headerSep.split("|").filter { it.isNotBlank() }[0].trim()
+            assertTrue(codeSep.length >= 20, "Catalog Code separator should be wide (>=20 chars), but was ${codeSep.length}")
         }
 
     @Test

@@ -225,8 +225,11 @@ actual class ExternalToolsLauncher {
                 true
             } else {
                 // Fallback to desktop default open if editorPath not set or invalid
-                if (Desktop.isDesktopSupported()) {
-                    Desktop.getDesktop().open(File(filePath))
+                val file = File(filePath)
+                if (file.exists()) {
+                    openLocalFile(file)
+                } else if (Desktop.isDesktopSupported()) {
+                    Desktop.getDesktop().open(file)
                     true
                 } else {
                     false
@@ -235,6 +238,59 @@ actual class ExternalToolsLauncher {
         } catch (e: Exception) {
             OmnixLogger.e("ExternalToolsLauncher", "Failed to open file $filePath", e)
             false
+        }
+    }
+
+    private fun openLocalFile(file: File): Boolean {
+        val os = System.getProperty("os.name", "").lowercase()
+        return try {
+            if (os.contains("mac")) {
+                val pb = ProcessBuilder("open", file.absolutePath)
+                pb.start()
+                try {
+                    val safePath = file.absolutePath.replace("\"", "\\\"")
+                    val script =
+                        """
+                        tell application "System Events"
+                            set appPath to default application of (file "$safePath")
+                            set appName to name of appPath
+                        end tell
+                        tell application appName to activate
+                        """.trimIndent()
+                    ProcessBuilder("osascript", "-e", script).start()
+                } catch (_: Exception) {
+                    // Non-fatal if activation script fails
+                }
+                true
+            } else if (os.contains("win")) {
+                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+                    Desktop.getDesktop().open(file)
+                    true
+                } else {
+                    ProcessBuilder("cmd.exe", "/c", "start", "", file.absolutePath).start()
+                    true
+                }
+            } else {
+                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+                    Desktop.getDesktop().open(file)
+                    true
+                } else {
+                    ProcessBuilder("xdg-open", file.absolutePath).start()
+                    true
+                }
+            }
+        } catch (e: Exception) {
+            OmnixLogger.e("ExternalToolsLauncher", "Failed to open local file ${file.absolutePath}", e)
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+                try {
+                    Desktop.getDesktop().open(file)
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+            } else {
+                false
+            }
         }
     }
 
@@ -288,6 +344,19 @@ actual class ExternalToolsLauncher {
             return true
         }
         return try {
+            if (url.startsWith("file://")) {
+                val rawPath = url.removePrefix("file://")
+                val decodedPath =
+                    try {
+                        java.net.URLDecoder.decode(rawPath, "UTF-8")
+                    } catch (_: Exception) {
+                        rawPath
+                    }
+                val file = File(decodedPath).takeIf { it.exists() } ?: File(rawPath)
+                if (file.exists()) {
+                    return openLocalFile(file)
+                }
+            }
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
                 val safeUrl = url.trim().replace(" ", "%20").replace("\n", "").replace("\r", "")
                 Desktop.getDesktop().browse(URI(safeUrl))

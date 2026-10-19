@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -678,10 +679,12 @@ fun RunReportDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(
-                                        text = dest,
+                                        text = formatDisplayReportPath(dest),
                                         style = MaterialTheme.typography.bodySmall,
                                         fontFamily = FontFamily.Monospace,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                                     )
                                     if (dest != "In-memory output") {
@@ -805,7 +808,7 @@ fun RunReportDialog(
                                 ) {
                                     Icon(Icons.Outlined.Language, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("View in Browser")
+                                    Text("View Report")
                                 }
                             } else if (executionResult.outputFormat == ReportOutputFormat.PDF && executionResult.generatedFilePath != null) {
                                 Button(
@@ -814,7 +817,7 @@ fun RunReportDialog(
                                 ) {
                                     Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("View PDF")
+                                    Text("View Report")
                                 }
                             } else if (executionResult.generatedFilePath != null) {
                                 Button(
@@ -915,4 +918,17 @@ fun RunReportDialog(
             onDismissRequest = { showSetPicker = false },
         )
     }
+}
+
+internal fun formatDisplayReportPath(path: String): String {
+    if (path.isEmpty() || path == "In-memory output") return path
+    val docIdx = path.indexOf("/Documents/")
+    if (docIdx != -1) {
+        val relPath = path.substring(docIdx + "/Documents/".length).trimStart('/')
+        return if (relPath.isNotEmpty()) "Omnix/$relPath" else "Omnix"
+    }
+    if (path.endsWith("/Documents")) {
+        return "Omnix"
+    }
+    return path
 }

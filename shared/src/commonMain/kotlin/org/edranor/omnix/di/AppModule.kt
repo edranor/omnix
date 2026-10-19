@@ -421,6 +421,7 @@ val appModule =
                 customToolsManager = getOrNull(),
                 bundledPluginsManager = getOrNull(),
                 eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
+                settingsRepository = getOrNull(),
             )
         }
         factory {
@@ -478,6 +479,7 @@ val repositoryModule =
         factory<CatalogSectionRepository> {
             org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(
                 database = get(),
+                appEventBus = get(),
             )
         }
         factory<CountryGroupRepository> {

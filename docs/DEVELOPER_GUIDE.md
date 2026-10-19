@@ -448,8 +448,8 @@ When a user script is selected, `CustomQuickJsImporter` evaluates `ColnectScript
  * @returns {Object|null|undefined|false} - Return modified item, or null/false to filter out.
  */
 function cleanItem(item) {
-    if (item.faceValue && item.faceValue.endsWith('s')) {
-        item.faceValue = item.faceValue.replace("'", "/") + 'd';
+    if (item.faceValue && item.faceValue.endsWith('s') && item.faceValue.includes("'")) {
+        item.faceValue = item.faceValue.replace("'", "/").replace(/s$/, '');
     }
     return item;
 }
@@ -490,10 +490,10 @@ Both entry points (`processColnectCsvContents` and `processCsvContents`) must al
 Omnix provides `shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json` containing standardized publisher catalog definitions, catalog aliases, default catalogs per category/country, short country name mappings, and starter inventory locations. If customization is desired before importing Colnect CSV files, this file can be copied to the local user's `Omnix/Config/ReferenceData` folder (`~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`).
 
 ### Pre-Decimal Currency Converter Plugin (`pre_decimal_converter.py`)
-For Colnect imports of British (GB) stamps, face values frequently appear with irregular notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of `shared/src/commonMain/composeResources/files/plugins/pre_decimal_converter.py` (which is bundled and automatically extracted to `~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`) is to fix non-standard face values such as `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`.
+For Colnect imports of British (GB) stamps, face values frequently appear with irregular notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of `shared/src/commonMain/composeResources/files/plugins/pre_decimal_converter.py` (which is bundled and automatically extracted to `~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`) is to fix non-standard face values such as `2'6s` &rarr; `2/6` and pre-decimal `6p` &rarr; `6d`.
 - **Purpose**:
-  1. **Malformed String & Suffix Normalization**: Cleans irregular apostrophes and suffixes (converting `2'6s` into `2/6` with `d` suffix, and pre-decimal `6p` into `6` with `d` suffix). Injects `_override_currency_prefix` and `_override_currency_suffix` along with cleaned `face_value` into the item's details. This guarantees `ReferenceItemModel.displayFaceValue` formats items with their proper currency symbols (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and album page output.
-  2. **Numeric Pence Calculation (`face_value_num`)**: Normalizes typography and fractions (`½`, `¼`, `¾`, `1/2`), computing total pence as a floating-point number (12d per shilling, 240d per pound: e.g., `2/6` = 30.0d, `10s` = 120.0d). This enables correct numeric sorting by face value across all pre-decimal items.
+  1. **Malformed String & Suffix Normalization**: Cleans irregular apostrophes and suffixes (converting `2'6s` into `2/6`, and pre-decimal `6p` into `6` with `d` suffix). Injects `_override_currency_prefix` and `_override_currency_suffix` along with cleaned `face_value` into the item's details. This guarantees `ReferenceItemModel.displayFaceValue` formats items with their canonical currency symbols (`1d`, `2/6`, `10/-`, `£1`) in cards, tables, the page editor, and album page output.
+  2. **Numeric Pence Calculation (`face_value_num`)**: Normalizes typography and fractions (`½`, `¼`, `¾`, `1/2`), computing total pence as a floating-point number (12d per shilling, 240d per pound: e.g., `2/6` = 30.0d, `10/-` = 120.0d). This enables correct numeric sorting by face value across all pre-decimal items.
 - **Protocol**: Operates over Omnix's standard two-way JSON stdio pipeline, supporting both single-item processing and high-throughput batch operations (`"action": "UPDATE_ITEMS"` with `bulkUpdates`).
 - **Cross-Platform Alternative (`cleanItem`)**: While `pre_decimal_converter.py` is available on desktop as an external post-import tool, the embedded `cleanItem(item)` JavaScript hook runs directly inside QuickJS during CSV import across all platforms (Desktop, iPadOS, Android) without requiring Python or external processes.
 

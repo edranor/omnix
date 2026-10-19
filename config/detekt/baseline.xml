@@ -2,18 +2,34 @@
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
+    <ID>ComplexCondition:CatalogNavigationSidebar.kt$totalCount &gt; 0L || isRootSelected || hasSelectedChild || isCountrySpecific</ID>
+    <ID>ComplexCondition:ExternalToolsLauncher.kt$ExternalToolsLauncher$filePath.endsWith(".pdf", ignoreCase = true) || filePath.endsWith(".html", ignoreCase = true) || filePath.endsWith(".htm", ignoreCase = true) || filePath.endsWith(".csv", ignoreCase = true) || filePath.endsWith(".md", ignoreCase = true) || filePath.endsWith(".markdown", ignoreCase = true) || filePath.endsWith(".txt", ignoreCase = true) || filePath.endsWith(".json", ignoreCase = true)</ID>
+    <ID>ComplexCondition:FaceValueFormatter.kt$FaceValueFormatter$isPenny &amp;&amp; !isShilling &amp;&amp; suffix.isEmpty() &amp;&amp; denominationSymbol == "d"</ID>
+    <ID>ComplexCondition:FaceValueFormatter.kt$FaceValueFormatter$isPenny &amp;&amp; shillingsStr == "1" &amp;&amp; penceStr == "2" &amp;&amp; suffix.isEmpty()</ID>
     <ID>ComplexCondition:JvmEmbeddedApiServer.kt$JvmEmbeddedApiServer.Companion$name.startsWith("docker") || name.startsWith("br-") || name.startsWith("veth") || name.startsWith("tailscale")</ID>
     <ID>ComplexCondition:ReportsRepositoryImpl.kt$ReportsRepositoryImpl$ref.equals("INVENTORY_CSV", ignoreCase = true) || ref.equals("INVENTORY_JSON", ignoreCase = true) || ref.equals("sys_rep_inventory_csv", ignoreCase = true) || ref.equals("sys_rep_inventory_json", ignoreCase = true) || ref.equals("Complete Inventory Spreadsheet (CSV)", ignoreCase = true) || ref.equals("Complete Inventory Manifest (JSON)", ignoreCase = true)</ID>
+    <ID>CyclomaticComplexMethod:FaceValueFormatter.kt$FaceValueFormatter$fun formatDisplayFaceValue( faceValue: String?, denominationSymbol: String?, denominationIsSymbolPrefix: Boolean, denominationDisplayName: String? = null, denominationName: String? = null, details: Map&lt;String, String&gt; = emptyMap(), ): String</ID>
+    <ID>CyclomaticComplexMethod:FaceValueFormatter.kt$FaceValueFormatter$fun parseFaceValueNum( faceValue: String?, denominationSymbol: String?, denominationDisplayName: String? = null, denominationName: String? = null, baseMultiplier: Double = 1.0, ): Double?</ID>
+    <ID>CyclomaticComplexMethod:GenerateReportUseCase.kt$GenerateReportUseCase$private fun prepareStockBookRows( items: List&lt;MutableMap&lt;String, Any?&gt;&gt;, effectiveParams: Map&lt;String, Any?&gt;, ): List&lt;Map&lt;String, Any?&gt;&gt;</ID>
+    <ID>CyclomaticComplexMethod:ReportHtmlFormatter.kt$ReportHtmlFormatter$fun formatMarkdownToHtml( markdownText: String, title: String? = null, ): String</ID>
     <ID>CyclomaticComplexMethod:ReportsRepositoryImpl.kt$ReportsRepositoryImpl$override suspend fun ensureSystemReportsSeeded()</ID>
+    <ID>LargeClass:DirectPdfGenerator.kt$DirectPdfGenerator</ID>
+    <ID>LongMethod:GenerateReportUseCase.kt$GenerateReportUseCase$private fun prepareStockBookRows( items: List&lt;MutableMap&lt;String, Any?&gt;&gt;, effectiveParams: Map&lt;String, Any?&gt;, ): List&lt;Map&lt;String, Any?&gt;&gt;</ID>
     <ID>LongMethod:InventoryListViewModel.kt$InventoryListViewModel$private fun reduce( state: InventoryListViewState, action: Action, ): InventoryListViewState</ID>
     <ID>LongMethod:ItemDetailsViewModel.kt$ItemDetailsViewModel$private fun loadItem(id: String)</ID>
     <ID>LongMethod:JvmEmbeddedApiServer.kt$JvmEmbeddedApiServer$private fun handleIdentifyStamp(exchange: HttpExchange)</ID>
     <ID>LongMethod:PythonPerceptualHashCalculator.kt$PythonPerceptualHashCalculator$override fun extractFeatures(imageBytes: ByteArray): PerceptualFeatures?</ID>
+    <ID>LongMethod:ReportHtmlFormatter.kt$ReportHtmlFormatter$fun formatMarkdownToHtml( markdownText: String, title: String? = null, ): String</ID>
     <ID>NestedBlockDepth:DatabaseMigrationManager.kt$DatabaseMigrationManager$private fun ensureSystemReportsSeeded(driver: SqlDriver)</ID>
     <ID>NestedBlockDepth:GenerateReportUseCase.kt$GenerateReportUseCase$private fun prepareStockBookRows( items: List&lt;MutableMap&lt;String, Any?&gt;&gt;, effectiveParams: Map&lt;String, Any?&gt;, ): List&lt;Map&lt;String, Any?&gt;&gt;</ID>
     <ID>NestedBlockDepth:JvmEmbeddedApiServer.kt$JvmEmbeddedApiServer$private fun handleIdentifyStamp(exchange: HttpExchange)</ID>
     <ID>NestedBlockDepth:JvmEmbeddedApiServer.kt$JvmEmbeddedApiServer$private fun handleVisualSearch(exchange: HttpExchange)</ID>
     <ID>NestedBlockDepth:JvmEmbeddedApiServer.kt$JvmEmbeddedApiServer.Companion$fun resolveLanIpAddress(): String?</ID>
+    <ID>NestedBlockDepth:MarkdownReportEmitter.kt$MarkdownReportEmitter$override suspend fun emit(ast: OmnixReportAst): String</ID>
+    <ID>NestedBlockDepth:ReportHtmlFormatter.kt$ReportHtmlFormatter$fun formatMarkdownToHtml( markdownText: String, title: String? = null, ): String</ID>
+    <ID>NestedBlockDepth:ReportHtmlFormatter.kt$ReportHtmlFormatter$private fun parseCsvRows(csv: String): List&lt;List&lt;String&gt;&gt;</ID>
+    <ID>NestedBlockDepth:ReportPresentationManager.kt$ReportPresentationManager$suspend fun getAvailableThemes(): List&lt;ReportTheme&gt;</ID>
+    <ID>NestedBlockDepth:TextReportEmitter.kt$TextReportEmitter$override suspend fun emit(ast: OmnixReportAst): String</ID>
     <ID>OutdatedDocumentation:AdvancedSortDialog.kt$@Composable fun AdvancedSortDialog( initialSortQuery: String = "", onDismissRequest: () -&gt; Unit, onApplySort: (String) -&gt; Unit, dynamicDetailFields: List&lt;String&gt; = emptyList(), showInventoryFields: Boolean = false, )</ID>
     <ID>OutdatedDocumentation:AppDestination.kt$AppDestination$Catalog : AppDestination</ID>
     <ID>OutdatedDocumentation:AppDestination.kt$AppDestination$Inventory : AppDestination</ID>
@@ -53,7 +69,6 @@
     <ID>OutdatedDocumentation:ReferenceItemModel.kt$ReferenceItemModel : TableRowData</ID>
     <ID>OutdatedDocumentation:ReportsViewModel.kt$ReportsViewState</ID>
     <ID>OutdatedDocumentation:SearchUseCases.kt$SearchUseCases</ID>
-    <ID>OutdatedDocumentation:SettingsViewModel.kt$SettingsViewModel : ViewModel</ID>
     <ID>OutdatedDocumentation:TableColumn.kt$TableColumn</ID>
     <ID>OutdatedDocumentation:UpdateItemDetailsUseCase.kt$UpdateItemDetailsUseCase</ID>
     <ID>OutdatedDocumentation:UpdateItemDetailsUseCase.kt$UpdateItemDetailsUseCase$suspend fun updateItemDetails( currentItem: ReferenceItemModel, validationRules: List&lt;FieldDefinition&gt;, title: String, issueDate: String?, faceValue: String?, denominationText: String? = null, updatedDetailsMap: Map&lt;String, String&gt;, majorVariantRootSourceId: String? = null, majorVariantRootSourceRef: String? = null, minorVariantRootSourceId: String? = null, minorVariantRootSourceRef: String? = null, overprintRootSourceId: String? = null, overprintRootSourceRef: String? = null, updatedCatalogs: List&lt;CatalogReference&gt;? = null, sectionId: String? = currentItem.sectionId, updateSection: Boolean = true, ): ReferenceItemModel?</ID>
@@ -247,6 +262,7 @@
     <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun listTemplates(directoryPath: String): List&lt;String&gt;</ID>
     <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun readTextFile( directoryPath: String, filename: String, ): String?</ID>
     <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun writeTextFile( directoryPath: String, filename: String, content: String, ): Boolean</ID>
+    <ID>UndocumentedPublicFunction:FaceValueFormatter.kt$FaceValueFormatter$fun formatDisplayFaceValue( faceValue: String?, denominationSymbol: String?, denominationIsSymbolPrefix: Boolean, denominationDisplayName: String? = null, denominationName: String? = null, details: Map&lt;String, String&gt; = emptyMap(), ): String</ID>
     <ID>UndocumentedPublicFunction:FieldExpressionEditorDialog.kt$@Composable fun FieldExpressionEditorDialog( initialExpression: String, allFields: List&lt;FieldDefinition&gt;, onConfirm: (String) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
     <ID>UndocumentedPublicFunction:FileReader.kt$FileReader$actual fun readFileContent(absolutePath: String): String</ID>
     <ID>UndocumentedPublicFunction:FormulaBindings.kt$FormulaBindings$fun resolveAlias(fieldName: String): String</ID>
@@ -296,6 +312,7 @@
     <ID>UndocumentedPublicFunction:ReferenceItemMapper.kt$fun org.edranor.omnix.database.Reference_item_view.toDomainModel()</ID>
     <ID>UndocumentedPublicFunction:ReferenceItemMapper.kt$fun parseDetailsJson(jsonString: String?): Map&lt;String, String&gt;</ID>
     <ID>UndocumentedPublicFunction:ReferenceItemModel.kt$ReferenceItemModel$fun getExternalUrl(): String?</ID>
+    <ID>UndocumentedPublicFunction:ReportHtmlFormatter.kt$ReportHtmlFormatter$fun escapeHtml(str: String): String</ID>
     <ID>UndocumentedPublicFunction:SchemaFilePicker.kt$@Composable actual fun rememberSchemaExportLauncher(onExportComplete: (Boolean) -&gt; Unit): (String, String) -&gt; Unit</ID>
     <ID>UndocumentedPublicFunction:SchemaFilePicker.kt$@Composable actual fun rememberSchemaImportLauncher(onFilePicked: (String?) -&gt; Unit): () -&gt; Unit</ID>
     <ID>UndocumentedPublicFunction:SettingsRepository.kt$fun SettingsRepository(settings: Settings): SettingsRepository</ID>

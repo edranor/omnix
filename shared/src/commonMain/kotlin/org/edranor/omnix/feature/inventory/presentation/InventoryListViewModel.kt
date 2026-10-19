@@ -375,7 +375,10 @@ class InventoryListViewModel(
                 }
         }
         viewModelScope.launch {
-            _state.map { it.activeCategoryId }.distinctUntilChanged()
+            combine(
+                _state.map { it.activeCategoryId }.distinctUntilChanged(),
+                _state.map { it.refreshTrigger }.distinctUntilChanged(),
+            ) { catId, _ -> catId }
                 .flatMapLatest { catId ->
                     referenceItemsRepository.backfillSectionIds(catId)
                     combine(

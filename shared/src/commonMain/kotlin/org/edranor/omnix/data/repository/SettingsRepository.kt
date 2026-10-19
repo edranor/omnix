@@ -389,6 +389,23 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         upsertSetting("large_report_threshold", threshold.toString())
         _largeReportThreshold.value = threshold
     }
+
+    private val _defaultReportTheme = MutableStateFlow(getSetting("default_report_theme", "executive_navy"))
+    override val defaultReportTheme: StateFlow<String> = _defaultReportTheme.asStateFlow()
+
+    override fun updateDefaultReportTheme(themeId: String) {
+        val clean = themeId.trim().lowercase().ifBlank { "executive_navy" }
+        upsertSetting("default_report_theme", clean)
+        _defaultReportTheme.value = clean
+    }
+
+    private val _overrideReportTemplateTheme = MutableStateFlow(getSetting("override_report_template_theme", "false").toBoolean())
+    override val overrideReportTemplateTheme: StateFlow<Boolean> = _overrideReportTemplateTheme.asStateFlow()
+
+    override fun updateOverrideReportTemplateTheme(override: Boolean) {
+        upsertSetting("override_report_template_theme", override.toString())
+        _overrideReportTemplateTheme.value = override
+    }
 }
 
 fun SettingsRepository(settings: Settings): SettingsRepository = SettingsRepositoryImpl(settings)

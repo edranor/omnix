@@ -22,9 +22,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.referencedata.data.CountriesRepository
 import org.junit.Test
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class CustomQuickJsImporterTest {
@@ -313,5 +315,134 @@ class CustomQuickJsImporterTest {
             val itemsRepo = ReferenceItemsRepository(database, driver)
             val items = itemsRepo.getAllReferenceItems().first()
             assertEquals(0, items.size)
+        }
+
+    @Test
+    fun testCustomImporterWithGbStampsPreDecimalPreset_cleansFaceValueAndCalculatesPenceNumeric() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+
+            val customImporter =
+                CustomQuickJsImporter(
+                    jsonImporter,
+                    CustomScriptPresets.GB_STAMPS_PRE_DECIMAL.scriptContent,
+                )
+
+            fun makeRow(
+                id: Int,
+                title: String,
+                currency: String,
+                faceValue: String,
+                year: String = "1943-08",
+            ): String =
+                "\"$title\",\"United Kingdom of Great Britain & Northern Ireland\",\"Series\",\"Code$id\",$year,,,,\"Watermark\",Booklet,Definitive,\"perf\",Photogravure,,,,,,467853,\"$currency\",\"$faceValue\",,0,,,,,Green,\"Designer\",\"Printer\",\"Themes\",\"Desc\",https://colnect.com/stamps/stamp/$id,,,,,"
+
+            val csvContent =
+                """
+                "Stamps on Colnect","List exported"
+                Name,Country,Series,"Catalog Codes","Issued on","Expiry date",Width,Height,Watermark,Format,Emission,Perforation,Printing,Paper,Gum,"Ord Mi","Ord Sn","Ord Yt","Ord Sg",Currency,FaceValue,"Print run","Parent Item",Variant,"Overprint Variant",Score,Accuracy,Colors,ZstStampDesigner,ZstStampPrinter,Themes,Description,Link,List,Quantity,Condition,"Public Note","Private Note"
+                ${makeRow(1, "Stamp 2/6", "s - British shilling", "2'6s")}
+                ${makeRow(2, "Stamp 10/-", "s - British shilling", "10s")}
+                ${makeRow(3, "Stamp 1/2d", "d - British penny", "1/2d")}
+                ${makeRow(4, "Stamp £1", "£ - British pound", "£1")}
+                ${makeRow(5, "Stamp 5p Decimal", "British penny", "5", year = "1972-05")}
+                "END of Colnect list"
+                """.trimIndent()
+
+            val result = customImporter.importCsv(csvContent, "gb_stamps_test.csv")
+            assertEquals(5, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val itemsRepo = ReferenceItemsRepository(database, driver)
+            val items = itemsRepo.getAllReferenceItems().first()
+            assertEquals(5, items.size)
+
+            val item26 = items.first { it.title == "Stamp 2/6" }
+            assertEquals("2/6", item26.faceValue)
+            assertEquals(30.0, item26.faceValueNum)
+
+            val item10s = items.first { it.title == "Stamp 10/-" }
+            assertEquals("10/-", item10s.faceValue)
+            assertEquals(120.0, item10s.faceValueNum)
+
+            val itemHalfD = items.first { it.title == "Stamp 1/2d" }
+            assertEquals("1/2d", itemHalfD.faceValue)
+            assertEquals(0.5, itemHalfD.faceValueNum)
+
+            val itemPound = items.first { it.title == "Stamp £1" }
+            assertEquals("£1", itemPound.faceValue)
+            assertEquals(240.0, itemPound.faceValueNum)
+
+            val itemDecimal = items.first { it.title == "Stamp 5p Decimal" }
+            assertEquals("5p", itemDecimal.faceValue)
+            assertEquals(5.0, itemDecimal.faceValueNum)
+        }
+
+    @Test
+    fun testCustomImporterWithGbCoinsCleanerPreset_cleansCoinsAndDetectsTransitionalIssues() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+
+            val customImporter =
+                CustomQuickJsImporter(
+                    jsonImporter,
+                    CustomScriptPresets.GB_COINS_CLEANER.scriptContent,
+                )
+
+            fun makeCoinRow(
+                id: Int,
+                title: String,
+                currency: String,
+                faceValue: String,
+                catCodes: String = "",
+                year: String = "1960",
+            ): String =
+                "\"$title\",\"United Kingdom of Great Britain & Northern Ireland\",\"Series\",\"$catCodes\",$year,,,,\"Watermark\",Coin,Definitive,\"perf\",Milled,,,,,,467853,\"$currency\",\"$faceValue\",,0,,,,,Silver,\"Designer\",\"Printer\",\"Themes\",\"Desc\",https://colnect.com/coins/coin/$id,,,,,"
+
+            val csvContent =
+                """
+                "Coins on Colnect","List exported"
+                Name,Country,Series,"Catalog Codes","Issued on","Expiry date",Width,Height,Watermark,Format,Emission,Perforation,Printing,Paper,Gum,"Ord Mi","Ord Sn","Ord Yt","Ord Sg",Currency,FaceValue,"Print run","Parent Item",Variant,"Overprint Variant",Score,Accuracy,Colors,ZstStampDesigner,ZstStampPrinter,Themes,Description,Link,List,Quantity,Condition,"Public Note","Private Note"
+                ${makeCoinRow(101, "1 Penny Victoria", "British penny", "1", year = "1890")}
+                ${makeCoinRow(102, "5 New Pence", "British penny", "5", catCodes = "KM:911", year = "1968")}
+                ${makeCoinRow(103, "Half Crown Coin", "British shilling", "Half Crown", year = "1953")}
+                ${makeCoinRow(104, "Farthing Coin", "British penny", "Farthing", year = "1940")}
+                "END of Colnect list"
+                """.trimIndent()
+
+            val result = customImporter.importCsv(csvContent, "gb_coins_test.csv")
+            assertEquals(4, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val itemsRepo = ReferenceItemsRepository(database, driver)
+            val items = itemsRepo.getAllReferenceItems().first()
+            assertEquals(4, items.size)
+
+            val penny1890 = items.first { it.title == "1 Penny Victoria" }
+            assertEquals(1.0, penny1890.faceValueNum)
+            val countriesRepo = CountriesRepository(database)
+            val penny1890Denom = countriesRepo.getDenominationById(penny1890.denominationId!!.value)
+            assertNotNull(penny1890Denom)
+            assertEquals("British penny", penny1890Denom.name)
+            assertEquals("d", penny1890Denom.symbol)
+
+            val fivePence1968 = items.first { it.title == "5 New Pence" }
+            assertEquals(5.0, fivePence1968.faceValueNum)
+            val fivePence1968Denom = countriesRepo.getDenominationById(fivePence1968.denominationId!!.value)
+            assertNotNull(fivePence1968Denom)
+            assertEquals("British new pence", fivePence1968Denom.name)
+            assertEquals("p", fivePence1968Denom.symbol)
+
+            val halfCrown = items.first { it.title == "Half Crown Coin" }
+            assertEquals(30.0, halfCrown.faceValueNum)
+
+            val farthing = items.first { it.title == "Farthing Coin" }
+            assertEquals(0.25, farthing.faceValueNum)
         }
 }

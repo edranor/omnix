@@ -147,6 +147,29 @@ data class TableNode(
 ) : ReportAstNode
 
 /**
+ * Philatelic stock book horizontal row strip for pocket labels.
+ */
+data class StockBookStripNode(
+    val locationName: String? = null,
+    val rowNumber: Int = 1,
+    val rowWidthMm: Double = 195.0,
+    val stripHeightMm: Double = 18.0,
+    val cells: List<StockBookCellSpec> = emptyList(),
+    val isCard: Boolean = false,
+) : ReportAstNode
+
+/**
+ * An individual stamp compartment inside a [StockBookStripNode].
+ */
+data class StockBookCellSpec(
+    val line1: String,
+    val line2: String = "",
+    val line3: String = "",
+    val widthMm: Double = 39.0,
+    val qrSvg: String? = null,
+)
+
+/**
  * Table column specification.
  */
 data class TableColumnSpec(

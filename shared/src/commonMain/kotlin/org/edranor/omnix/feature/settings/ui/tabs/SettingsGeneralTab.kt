@@ -58,9 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.core.utils.supportsLocalApiServer
-import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
-import org.edranor.omnix.feature.settings.ui.AlbumEasyCustomFontsSettingsPanel
 import org.edranor.omnix.feature.settings.ui.dialogs.EditPathSettingDialog
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopFormField
@@ -69,7 +67,7 @@ import kotlin.math.roundToInt
 
 /**
  * Settings tab for general application configuration including font scaling,
- * backup on exit, external text editor path, and custom page fonts.
+ * backup on exit, external text editor path, and navigation shortcuts.
  */
 @Composable
 fun SettingsGeneralTab(
@@ -82,14 +80,7 @@ fun SettingsGeneralTab(
     onUpdateSyncDesktopAddress: (String) -> Unit = {},
     onUpdateSyncMobileKey: (String) -> Unit = {},
     onGenerateSyncMobileKey: () -> Unit = {},
-    onUpdateLargeReportWarningEnabled: (Boolean) -> Unit = {},
-    onUpdateLargeReportThreshold: (Int) -> Unit = {},
-    onAddFont: (AlbumEasyCustomFont) -> Unit = {},
-    onUpdateFont: (oldAlias: String, font: AlbumEasyCustomFont) -> Unit = { _, _ -> },
-    onDeleteFont: (alias: String) -> Unit = {},
     modifier: Modifier = Modifier,
-    onManageRules: () -> Unit = {},
-    onReapplyFormattingRules: () -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -315,123 +306,6 @@ fun SettingsGeneralTab(
                 )
             }
         }
-
-        // Reports & Generation Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = "Reports & Generation",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = "Safety confirmation thresholds and performance limits for generating reports.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 1.dp,
-                )
-
-                // Warn on Large Reports Row
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            text = "Warn on Large Reports",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            text = "Require confirmation before generating reports with a large number of items to prevent long render times or memory pressure.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = state.largeReportWarningEnabled,
-                        onCheckedChange = onUpdateLargeReportWarningEnabled,
-                    )
-                }
-
-                if (state.largeReportWarningEnabled) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                        thickness = 1.dp,
-                    )
-
-                    // Large Report Threshold Row
-                    var thresholdDropdownExpanded by remember { mutableStateOf(false) }
-                    val thresholdOptions = listOf(100, 250, 500, 1000, 2500, 5000)
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = "Large Report Item Threshold",
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text(
-                                text = "Prompt for confirmation when a report matches or exceeds this number of items.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        androidx.compose.foundation.layout.Box {
-                            OutlinedButton(
-                                onClick = { thresholdDropdownExpanded = true },
-                                shape = RoundedCornerShape(6.dp),
-                            ) {
-                                Text("${state.largeReportThreshold} items")
-                            }
-
-                            androidx.compose.material3.DropdownMenu(
-                                expanded = thresholdDropdownExpanded,
-                                onDismissRequest = { thresholdDropdownExpanded = false },
-                            ) {
-                                thresholdOptions.forEach { count ->
-                                    androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text("$count items") },
-                                        onClick = {
-                                            onUpdateLargeReportThreshold(count)
-                                            thresholdDropdownExpanded = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        AlbumEasyCustomFontsSettingsPanel(
-            customFonts = state.albumEasyCustomFonts,
-            onAddFont = onAddFont,
-            onUpdateFont = onUpdateFont,
-            onDeleteFont = onDeleteFont,
-        )
     }
 }
 

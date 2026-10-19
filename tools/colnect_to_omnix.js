@@ -296,17 +296,16 @@ function processColnectCsvContents(inputContentsStr) {
             let countryName = sanitizeValue(row["Country"] || "Unknown Country");
             if (!countryName) countryName = "Unknown Country";
 
-            const issuedOn = sanitizeValue(row["Issued on"] || "");
-            const rawFaceValue = (row["FaceValue"] || "").replace(/\*/g, " x ").replace(/\+/g, " + ");
+            let rawFaceValue = (row["FaceValue"] || "").replace(/\*/g, " x ").replace(/\+/g, " + ").trim();
+            // Normalize pre-decimal British apostrophes and erroneous s/d suffix on shillings & pence (e.g. 2'6s -> 2/6, 2'6 -> 2/6)
+            rawFaceValue = rawFaceValue.replace(/['’‘´]/g, "/");
+            rawFaceValue = rawFaceValue.replace(/^£?(\d+)\/(\d+(?:[½¼¾]|\.\d+|\/\d+)?)[sSdD]$/, "$1/$2");
             const faceValue = rawFaceValue.trim() ? rawFaceValue : null;
             
             const currency = (row["Currency"] || "").trim() || null;
             const link = row["Link"] || "";
             
             let faceValueNum = null;
-            if (faceValue) {
-                faceValueNum = parseToDouble(faceValue);
-            }
                 
             const issueYearMatch = issuedOn.match(/\d{4}/);
             const issueYear = issueYearMatch ? parseInt(issueYearMatch[0], 10) : null;

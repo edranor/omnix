@@ -331,7 +331,10 @@ object OmnixPageLayoutCalculator {
         val effectivePageFooter = cfg.pageFooter ?: cfg.footer?.takeIf { it.position != RunningBandPosition.INSIDE_BORDER }
         effectivePageFooter?.takeIf { it.enabled && it.hasAnyText }?.let { ftr ->
             if (page.pageIndex >= ftr.startPageNumber) {
-                val bandY = borderFrameY + borderFrameH + ftr.offsetMm
+                val lineH = fontLineHeightMm(ftr.font)
+                val rawBandY = borderFrameY + borderFrameH + ftr.offsetMm
+                val maxBandY = (cfg.heightMm - lineH - 2.5).coerceAtLeast(borderFrameY)
+                val bandY = rawBandY.coerceAtMost(maxBandY)
                 bandTexts.addAll(
                     layoutRunningBand(
                         band = ftr,

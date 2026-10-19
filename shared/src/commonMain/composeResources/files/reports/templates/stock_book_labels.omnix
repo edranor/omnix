@@ -7,14 +7,16 @@ footer "Strip Width: {parameters.row_width_mm}mm | Height: {parameters.strip_hei
 
 if parameters.layout_style == "cards"
     for item in items
-        paragraph "<div class=\"stockbook-card\" style=\"width: {parameters.row_width_mm}mm; height: {parameters.strip_height_mm}mm;\"><div class=\"cell-content-wrapper\"><div class=\"cell-text-col\"><div class=\"cell-top-row\"><span class=\"catalog-code\">{item.catalogCode}</span> <span class=\"year-denom\">{item.issueYear} &bull; {item.faceValue}</span></div><div class=\"cell-mid-row\">{item.title}</div><div class=\"cell-bottom-row\"><span>{item.conditionCode} &bull; {item.countryName}</span> <span>{item.currentValue}</span></div></div>{item.qrSvg}</div></div>"
+        stock_book_strip width=parameters.row_width_mm, height=parameters.strip_height_mm, card=true
+            cell line1=item.cellLine1, line2=item.cellLine2, line3=item.cellLine3, qr=item.qrSvg
+        end
     end
 else
     for row in stockBookRows
-        paragraph "<div class=\"strip-wrapper\"><div class=\"cut-guide-label\"><span>✂️ <strong>{row.locationName}</strong> &mdash; Strip #{row.rowNumber} ({row.itemCount} stamps)</span> <span>{row.rowWidthMm}mm &times; {row.stripHeightMm}mm</span></div><div class=\"stockbook-strip\" style=\"width: {row.rowWidthMm}mm; height: {row.stripHeightMm}mm;\">"
-        for item in row.items
-            paragraph "<div class=\"stamp-cell\" style=\"width: {row.cellWidthMm}mm;\"><div class=\"cell-content-wrapper\"><div class=\"cell-text-col\"><div class=\"cell-top-row\"><span class=\"catalog-code\">{item.catalogCode}</span> <span class=\"year-denom\">{item.issueYear} &bull; {item.faceValue}</span></div><div class=\"cell-mid-row\">{item.title}</div><div class=\"cell-bottom-row\"><span>{item.conditionCode} &bull; {item.countryName}</span> <span>{item.currentValue}</span></div></div>{item.qrSvg}</div></div>"
+        stock_book_strip location=row.locationName, row_number=row.rowNumber, width=row.rowWidthMm, height=row.stripHeightMm
+            for item in row.items
+                cell line1=item.cellLine1, line2=item.cellLine2, line3=item.cellLine3, width=row.cellWidthMm, qr=item.qrSvg
+            end
         end
-        paragraph "</div></div>"
     end
 end

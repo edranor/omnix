@@ -103,8 +103,8 @@ class ColnectReferenceDataImportTest {
                     ?: File("shared/src/jvmTest/resources/test_colnect.csv")
             assertTrue(csvFile.exists(), "test_colnect.csv must exist")
 
-            // Test with 2.5 face value to test faceValueNum multiplier calculation alongside raw face value
-            val csvContent = csvFile.readText().replace("2'6", "2.5")
+            // Test with raw 2'6 face value from CSV to verify pre-decimal faceValueNum calculation (30.0)
+            val csvContent = csvFile.readText()
             val result = customImporter.importCsv(csvContent, csvFile.name)
             assertEquals(1, result.importedCount)
             assertTrue(result.errors.isEmpty())

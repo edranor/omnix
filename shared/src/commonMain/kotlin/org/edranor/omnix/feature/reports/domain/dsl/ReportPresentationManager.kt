@@ -99,6 +99,78 @@ class ReportPresentationManager(
         }
     }
 
+    /**
+     * Discovers all available report themes, combining static built-in presets
+     * with any custom theme definitions located in `Documents/Omnix/Config/Themes/`.
+     */
+    suspend fun getAvailableThemes(): List<ReportTheme> {
+        val themes = mutableListOf<ReportTheme>()
+        themes.addAll(ReportTheme.BUILT_IN_THEMES)
+
+        try {
+            val userThemeDir = getUserThemesDir()
+            if (userThemeDir.isNotBlank() && fileSystemManager != null) {
+                val jsonFiles = fileSystemManager.listJsonFiles(userThemeDir)
+                for (file in jsonFiles) {
+                    val content = fileSystemManager.readTextFile(userThemeDir, file)
+                    if (!content.isNullOrBlank()) {
+                        try {
+                            val customTheme = ReportTheme.fromJson(content)
+                            val existingIndex = themes.indexOfFirst { it.id == customTheme.id }
+                            if (existingIndex >= 0) {
+                                themes[existingIndex] = customTheme
+                            } else {
+                                themes.add(customTheme)
+                            }
+                        } catch (_: Exception) {
+                            // Skip invalid theme JSON files
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Ignore filesystem errors
+        }
+
+        return themes
+    }
+
+    /**
+     * Returns the absolute path to the user's custom themes directory.
+     */
+    fun getThemesDirectoryPath(): String = getUserThemesDir()
+
+    /**
+     * Creates a starter custom theme template in `Documents/Omnix/Config/Themes/` if no custom themes exist.
+     */
+    suspend fun createSampleThemeIfEmpty(): String? {
+        val dir = getUserThemesDir()
+        if (dir.isBlank() || fileSystemManager == null) return null
+        val filename = "custom_slate.json"
+        if (!fileSystemManager.fileExists(dir, filename)) {
+            val sampleTheme =
+                ReportTheme(
+                    id = "custom_slate",
+                    name = "Custom Slate",
+                    accentColor = "#3b82f6",
+                    surfaceColor = "#f8fafc",
+                    zebraColor = "#f1f5f9",
+                    borderColor = "#cbd5e1",
+                    textColorPrimary = "#0f172a",
+                    textColorSecondary = "#64748b",
+                    fontFamily = "Helvetica",
+                    titleFontFamily = "Helvetica",
+                    tableDensity = "normal",
+                    cardRadiusMm = 3.0,
+                    isDark = false,
+                )
+            val json = ReportTheme.toJson(sampleTheme)
+            fileSystemManager.writeTextFile(dir, filename, json)
+            return "$dir/$filename"
+        }
+        return null
+    }
+
     private fun getUserThemesDir(): String {
         val baseTemplates = externalToolsLauncher.getDefaultTemplatesDir()
         return if (baseTemplates.contains("Config")) {

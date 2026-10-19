@@ -338,9 +338,9 @@ class ReportsScreenTest {
         // Edit generated file button should not exist
         composeTestRule.onNodeWithContentDescription("Edit Generated File").assertDoesNotExist()
 
-        // When dataset override hasn't changed, Re-run Report button is disabled, but View in Browser is enabled
+        // When dataset override hasn't changed, Re-run Report button is disabled, but View Report is enabled
         composeTestRule.onNodeWithText("Re-run Report").assertIsDisplayed().assertIsNotEnabled()
-        composeTestRule.onNodeWithText("View in Browser").assertIsDisplayed().assertIsEnabled()
+        composeTestRule.onNodeWithText("View Report").assertIsDisplayed().assertIsEnabled()
         composeTestRule.onNodeWithText("Out of date").assertDoesNotExist()
 
         // Click Close
@@ -382,12 +382,12 @@ class ReportsScreenTest {
 
         // When dataset override changed from executed dataset override:
         // - Re-run Report button is enabled
-        // - View in Browser button is disabled
+        // - View Report button is disabled
         // - "Out of date" badge is displayed
         composeTestRule.onNodeWithText("Re-run Report").assertIsDisplayed().assertIsEnabled().performClick()
         assertTrue(runClicked)
 
-        composeTestRule.onNodeWithText("View in Browser").assertIsDisplayed().assertIsNotEnabled()
+        composeTestRule.onNodeWithText("View Report").assertIsDisplayed().assertIsNotEnabled()
         composeTestRule.onNodeWithText("Out of date").assertIsDisplayed()
     }
 

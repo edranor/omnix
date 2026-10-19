@@ -120,12 +120,10 @@ class BundledPluginsManagerTest {
         runTest {
             val plugins = manager.getAvailablePlugins()
             assertTrue(plugins.isNotEmpty(), "Manifest should contain bundled plugins")
-            assertTrue(plugins.size >= 5, "Expected at least 5 core plugins in manifest")
+            assertTrue(plugins.size >= 4, "Expected at least 4 core plugins in manifest")
 
             val ids = plugins.map { it.id }
             assertTrue(ids.contains("builtin_event_hook_tester"))
-            assertTrue(ids.contains("builtin_british_penny_fix"))
-            assertTrue(ids.contains("builtin_pre_decimal_converter"))
             assertTrue(ids.contains("builtin_image_indexer"))
             assertTrue(ids.contains("builtin_image_exporter"))
             assertTrue(ids.contains("builtin_sample_plugin"))
@@ -153,9 +151,6 @@ class BundledPluginsManagerTest {
             val eventHookFile = File(tempDir, "event_hook_tester.py")
             assertTrue(eventHookFile.exists(), "event_hook_tester.py should exist")
             assertTrue(eventHookFile.readText().contains("Omnix Event Plugin Triggered"))
-
-            val pennyFixFile = File(tempDir, "british_penny_fix.py")
-            assertTrue(pennyFixFile.exists(), "british_penny_fix.py should exist")
 
             val imageIndexerFile = File(tempDir, "image_indexer.py")
             assertTrue(imageIndexerFile.exists(), "image_indexer.py should exist")

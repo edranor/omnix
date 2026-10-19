@@ -10,5 +10,9 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Omnix needs camera access to scan QR codes for Wi-Fi synchronization with your desktop.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>shareddocuments</string>
+	</array>
 </dict>
 </plist>

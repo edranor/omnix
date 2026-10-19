@@ -268,6 +268,7 @@ actual class DirectPdfGenerator actual constructor(
 
         val textColor = toAwtColor(box.textColor, Color.BLACK)
         cs.setNonStrokingColor(textColor)
+        cs.setStrokingColor(textColor)
 
         val ascentMm = box.font.sizePt * OmnixPageLayoutCalculator.PT_TO_MM * 0.82
 
@@ -832,11 +833,10 @@ actual class DirectPdfGenerator actual constructor(
                 }.getOrDefault(false)
             if (ok) {
                 sb.append(ch)
+            } else if (isVectorSymbol(ch)) {
+                sb.append(ch)
             } else {
                 when (ch) {
-                    '✓', '✔' -> sb.append("[x]")
-                    '★', '☆' -> sb.append("*")
-                    '○', '◯' -> sb.append("[ ]")
                     '•' -> sb.append("-")
                     '—' -> sb.append("--")
                     '–' -> sb.append("-")
@@ -850,16 +850,105 @@ actual class DirectPdfGenerator actual constructor(
         return sb.toString()
     }
 
+    private fun isVectorSymbol(ch: Char): Boolean = ch == '✓' || ch == '✔' || ch == '○' || ch == '◯' || ch == '★' || ch == '☆'
+
+    private fun hasVectorSymbol(text: String): Boolean = text.any { isVectorSymbol(it) }
+
+    private fun getVectorSymbolWidth(
+        ch: Char,
+        fontSizePt: Float,
+    ): Float = fontSizePt * 0.85f
+
+    private fun drawVectorSymbol(
+        cs: PDPageContentStream,
+        ch: Char,
+        x: Float,
+        y: Float,
+        size: Float,
+    ) {
+        when (ch) {
+            '○', '◯' -> {
+                val r = size * 0.28f
+                val cx = x + size * 0.40f
+                val cy = y + size * 0.28f
+                val strokeW = (size * 0.08f).coerceAtLeast(0.6f)
+                cs.setLineWidth(strokeW)
+                val k = 0.55228475f * r
+                cs.moveTo(cx, cy + r)
+                cs.curveTo(cx + k, cy + r, cx + r, cy + k, cx + r, cy)
+                cs.curveTo(cx + r, cy - k, cx + k, cy - r, cx, cy - r)
+                cs.curveTo(cx - k, cy - r, cx - r, cy - k, cx - r, cy)
+                cs.curveTo(cx - r, cy + k, cx - k, cy + r, cx, cy + r)
+                cs.stroke()
+            }
+            '✓', '✔' -> {
+                val strokeW = (size * 0.11f).coerceAtLeast(0.7f)
+                cs.setLineWidth(strokeW)
+                cs.moveTo(x + size * 0.12f, y + size * 0.26f)
+                cs.lineTo(x + size * 0.35f, y + size * 0.08f)
+                cs.lineTo(x + size * 0.72f, y + size * 0.58f)
+                cs.stroke()
+            }
+            '★', '☆' -> {
+                val rOuter = size * 0.35f
+                val rInner = rOuter * 0.45f
+                val cx = x + size * 0.40f
+                val cy = y + size * 0.28f
+                val strokeW = (size * 0.08f).coerceAtLeast(0.6f)
+                cs.setLineWidth(strokeW)
+                for (i in 0 until 10) {
+                    val angle = (kotlin.math.PI / 5.0 * i - kotlin.math.PI / 2.0)
+                    val r = if (i % 2 == 0) rOuter else rInner
+                    val px = (cx + r * kotlin.math.cos(angle)).toFloat()
+                    val py = (cy + r * kotlin.math.sin(angle)).toFloat()
+                    if (i == 0) cs.moveTo(px, py) else cs.lineTo(px, py)
+                }
+                cs.closePath()
+                if (ch == '★') cs.fill() else cs.stroke()
+            }
+        }
+    }
+
     private fun measureTextWidthPt(
         font: PDFont,
         fontSizePt: Float,
         text: String,
-    ): Float =
-        runCatching {
-            (font.getStringWidth(text) / 1000f) * fontSizePt
-        }.getOrElse {
-            text.length * fontSizePt * 0.52f
+    ): Float {
+        if (!hasVectorSymbol(text)) {
+            return runCatching {
+                (font.getStringWidth(text) / 1000f) * fontSizePt
+            }.getOrElse {
+                text.length * fontSizePt * 0.52f
+            }
         }
+
+        var total = 0f
+        val textRun = StringBuilder()
+
+        fun flushRun() {
+            if (textRun.isNotEmpty()) {
+                val str = textRun.toString()
+                total +=
+                    runCatching {
+                        (font.getStringWidth(str) / 1000f) * fontSizePt
+                    }.getOrElse {
+                        str.length * fontSizePt * 0.52f
+                    }
+                textRun.setLength(0)
+            }
+        }
+
+        for (ch in text) {
+            if (isVectorSymbol(ch)) {
+                flushRun()
+                total += getVectorSymbolWidth(ch, fontSizePt)
+            } else {
+                textRun.append(ch)
+            }
+        }
+        flushRun()
+        return total
+    }
 
     private fun drawSingleLineText(
         cs: PDPageContentStream,
@@ -870,11 +959,41 @@ actual class DirectPdfGenerator actual constructor(
         text: String,
     ) {
         if (text.isEmpty()) return
-        cs.beginText()
-        cs.setFont(font, fontSizePt)
-        cs.newLineAtOffset(xPt, yPt)
-        cs.showText(text)
-        cs.endText()
+        if (!hasVectorSymbol(text)) {
+            cs.beginText()
+            cs.setFont(font, fontSizePt)
+            cs.newLineAtOffset(xPt, yPt)
+            cs.showText(text)
+            cs.endText()
+            return
+        }
+
+        var curX = xPt
+        val textRun = StringBuilder()
+
+        fun flushRun() {
+            if (textRun.isNotEmpty()) {
+                val str = textRun.toString()
+                cs.beginText()
+                cs.setFont(font, fontSizePt)
+                cs.newLineAtOffset(curX, yPt)
+                cs.showText(str)
+                cs.endText()
+                curX += runCatching { (font.getStringWidth(str) / 1000f) * fontSizePt }.getOrElse { str.length * fontSizePt * 0.52f }
+                textRun.setLength(0)
+            }
+        }
+
+        for (ch in text) {
+            if (isVectorSymbol(ch)) {
+                flushRun()
+                drawVectorSymbol(cs, ch, curX, yPt, fontSizePt)
+                curX += getVectorSymbolWidth(ch, fontSizePt)
+            } else {
+                textRun.append(ch)
+            }
+        }
+        flushRun()
     }
 
     private fun toAwtColor(

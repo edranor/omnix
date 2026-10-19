@@ -131,14 +131,14 @@ actual class DirectPdfGenerator actual constructor(
         renderBorderRects(cgContext, layout)
 
         for (band in layout.bandTexts) {
-            drawTextBox(band)
+            drawTextBox(band, heightPt)
         }
 
         for (el in layout.elements) {
             when (el) {
-                is PositionedTextBox -> drawTextBox(el)
+                is PositionedTextBox -> drawTextBox(el, heightPt)
                 is PositionedHorizontalRule -> renderHorizontalRule(cgContext, el)
-                is PositionedItemBox -> renderItemBox(cgContext, el, workingDir)
+                is PositionedItemBox -> renderItemBox(cgContext, el, heightPt, workingDir)
             }
         }
     }
@@ -192,6 +192,7 @@ actual class DirectPdfGenerator actual constructor(
     private fun renderItemBox(
         cgContext: CGContextRef?,
         item: PositionedItemBox,
+        heightPt: Double,
         workingDir: String?,
     ) {
         val outerX = mmToPt(item.outerXMm)
@@ -245,7 +246,7 @@ actual class DirectPdfGenerator actual constructor(
         renderInsideLines(item)
 
         // Footers below item
-        renderItemFooters(item, outerX, outerW)
+        renderItemFooters(item, outerX, outerW, heightPt)
     }
 
     private fun renderItemHeading(item: PositionedItemBox) {
@@ -277,6 +278,7 @@ actual class DirectPdfGenerator actual constructor(
         item: PositionedItemBox,
         outerX: Double,
         outerW: Double,
+        heightPt: Double,
     ) {
         val hasFooter = item.footerLeftText.isNotEmpty() || item.footerCenterText.isNotEmpty() || item.footerRightText.isNotEmpty()
         if (!hasFooter) return
@@ -295,6 +297,7 @@ actual class DirectPdfGenerator actual constructor(
             lineBoxHeightPt = lineBoxHeightPt,
             font = font,
             textColor = textColor,
+            heightPt = heightPt,
         )
         drawSingleFooter(
             text = item.footerCenterText,
@@ -306,6 +309,7 @@ actual class DirectPdfGenerator actual constructor(
             lineBoxHeightPt = lineBoxHeightPt,
             font = font,
             textColor = textColor,
+            heightPt = heightPt,
         )
         drawSingleFooter(
             text = item.footerRightText,
@@ -317,6 +321,7 @@ actual class DirectPdfGenerator actual constructor(
             lineBoxHeightPt = lineBoxHeightPt,
             font = font,
             textColor = textColor,
+            heightPt = heightPt,
         )
     }
 
@@ -330,6 +335,7 @@ actual class DirectPdfGenerator actual constructor(
         lineBoxHeightPt: Double,
         font: UIFont,
         textColor: UIColor,
+        heightPt: Double,
     ) {
         if (text.isEmpty()) return
         val style = NSMutableParagraphStyle()
@@ -349,9 +355,12 @@ actual class DirectPdfGenerator actual constructor(
             )
         text.split("\n").forEachIndexed { idx, line ->
             if (line.isNotEmpty()) {
-                val y = mmToPt(footerYMm + idx * lineHMm)
+                val rawY = mmToPt(footerYMm + idx * lineHMm)
+                val maxY = (heightPt - font.lineHeight - 2.0).coerceAtLeast(0.0)
+                val y = rawY.coerceAtMost(maxY)
+                val safeBoxH = minOf(lineBoxHeightPt, (heightPt - y).coerceAtLeast(font.lineHeight))
                 val str = NSString.create(string = line)
-                str.drawInRect(CGRectMake(outerX, y, outerW, lineBoxHeightPt), withAttributes = attrs)
+                str.drawInRect(CGRectMake(outerX, y, outerW, safeBoxH), withAttributes = attrs)
             }
         }
     }
@@ -396,7 +405,10 @@ actual class DirectPdfGenerator actual constructor(
         }
     }
 
-    private fun drawTextBox(box: PositionedTextBox) {
+    private fun drawTextBox(
+        box: PositionedTextBox,
+        heightPt: Double,
+    ) {
         val cgContext = UIGraphicsGetCurrentContext()
         val boxX = mmToPt(box.xMm)
         val boxY = mmToPt(box.yMm)
@@ -446,9 +458,12 @@ actual class DirectPdfGenerator actual constructor(
 
         box.lines.forEachIndexed { idx, line ->
             if (line.isNotEmpty()) {
-                val y = mmToPt(box.textYMm + idx * box.lineHeightMm)
+                val rawY = mmToPt(box.textYMm + idx * box.lineHeightMm)
+                val maxY = (heightPt - fontLineHeightPt - 2.0).coerceAtLeast(0.0)
+                val y = rawY.coerceAtMost(maxY)
+                val safeBoxH = minOf(lineBoxHeightPt, (heightPt - y).coerceAtLeast(fontLineHeightPt))
                 val str = NSString.create(string = line)
-                str.drawInRect(CGRectMake(textLeftPt, y, textWidthPt, lineBoxHeightPt), withAttributes = attrs)
+                str.drawInRect(CGRectMake(textLeftPt, y, textWidthPt, safeBoxH), withAttributes = attrs)
             }
         }
     }

@@ -96,8 +96,51 @@ class ReferenceItemModelFaceValueTest {
 
     @Test
     fun testDisplayFaceValueFallbackToDenominationNameWhenNoSymbol() {
-        val item = createItem(faceValue = "5", denomName = "Shilling")
-        assertEquals("5 Shilling", item.displayFaceValue)
+        val item = createItem(faceValue = "5", denomName = "Franc")
+        assertEquals("5 Franc", item.displayFaceValue)
+    }
+
+    @Test
+    fun testDisplayFaceValueBritishPreDecimalStandard() {
+        // 1. Pence: 1d
+        val penny = createItem(faceValue = "1", symbol = "d")
+        assertEquals("1d", penny.displayFaceValue)
+        val pennyWithSuffix = createItem(faceValue = "1d", symbol = "d")
+        assertEquals("1d", pennyWithSuffix.displayFaceValue)
+
+        // 2. Shillings and pence: 2/6 (normalized from 2/6, 2'6, 2/6s, 2'6s, 2/6d)
+        val shPence1 = createItem(faceValue = "2/6", symbol = "s")
+        assertEquals("2/6", shPence1.displayFaceValue)
+        val shPenceApos = createItem(faceValue = "2'6", symbol = "s")
+        assertEquals("2/6", shPenceApos.displayFaceValue)
+        val shPenceErrS = createItem(faceValue = "2/6s", symbol = "s")
+        assertEquals("2/6", shPenceErrS.displayFaceValue)
+        val shPenceErrAposS = createItem(faceValue = "2'6s", symbol = "s")
+        assertEquals("2/6", shPenceErrAposS.displayFaceValue)
+        val shPenceD = createItem(faceValue = "2/6d", symbol = "s")
+        assertEquals("2/6", shPenceD.displayFaceValue)
+
+        // 3. Whole shillings: 10/- (from 10/-, 10s, or 10 under Shilling denomination)
+        val shDash = createItem(faceValue = "10/-", symbol = "s")
+        assertEquals("10/-", shDash.displayFaceValue)
+        val shS = createItem(faceValue = "10s", symbol = "s")
+        assertEquals("10/-", shS.displayFaceValue)
+        val shPlain = createItem(faceValue = "10", symbol = "s")
+        assertEquals("10/-", shPlain.displayFaceValue)
+
+        // 4. Pounds: £1
+        val pound = createItem(faceValue = "1", symbol = "£", isPrefix = true)
+        assertEquals("£1", pound.displayFaceValue)
+        val poundExplicit = createItem(faceValue = "£1", symbol = "£", isPrefix = true)
+        assertEquals("£1", poundExplicit.displayFaceValue)
+
+        // 5. Explicit override suffix is respected when provided
+        val overrideItem =
+            createItem(
+                faceValue = "2/6",
+                details = mapOf("_override_currency_suffix" to "d"),
+            )
+        assertEquals("2/6d", overrideItem.displayFaceValue)
     }
 
     @Test
@@ -111,5 +154,41 @@ class ReferenceItemModelFaceValueTest {
         val item = createItem(faceValue = null, symbol = null)
         assertEquals("Unknown", item.displayFaceValue)
         assertEquals(null, item.rawFaceValue)
+    }
+
+    @Test
+    fun testParseFaceValueNumBritishPreDecimal() {
+        // Shillings and pence: 2/6, 2'6, 2/6s, 2/6d under British shilling (baseMultiplier = 12.0)
+        assertEquals(30.0, FaceValueFormatter.parseFaceValueNum("2/6", denominationSymbol = "s", baseMultiplier = 12.0))
+        assertEquals(30.0, FaceValueFormatter.parseFaceValueNum("2'6", denominationSymbol = "s", baseMultiplier = 12.0))
+        assertEquals(30.0, FaceValueFormatter.parseFaceValueNum("2/6s", denominationSymbol = "s", baseMultiplier = 12.0))
+        assertEquals(30.0, FaceValueFormatter.parseFaceValueNum("2'6s", denominationSymbol = "s", baseMultiplier = 12.0))
+        assertEquals(30.0, FaceValueFormatter.parseFaceValueNum("2/6d", denominationSymbol = "s", baseMultiplier = 12.0))
+        assertEquals(30.0, FaceValueFormatter.parseFaceValueNum("2.5", denominationSymbol = "s", baseMultiplier = 12.0))
+
+        // Even whole shillings: 10/-, 10s under British shilling -> 120.0 pence
+        assertEquals(120.0, FaceValueFormatter.parseFaceValueNum("10/-", denominationSymbol = "s", baseMultiplier = 12.0))
+        assertEquals(120.0, FaceValueFormatter.parseFaceValueNum("10s", denominationSymbol = "s", baseMultiplier = 12.0))
+        assertEquals(24.0, FaceValueFormatter.parseFaceValueNum("2/-", denominationSymbol = "s", baseMultiplier = 12.0))
+
+        // Shilling fractions: 1/2 under shilling -> 1s 2d = 14.0 pence
+        assertEquals(14.0, FaceValueFormatter.parseFaceValueNum("1/2", denominationSymbol = "s", baseMultiplier = 12.0))
+
+        // Pence: 1/2 under penny (baseMultiplier = 1.0) -> 0.5 pence
+        assertEquals(0.5, FaceValueFormatter.parseFaceValueNum("1/2", denominationSymbol = "d", baseMultiplier = 1.0))
+        assertEquals(0.5, FaceValueFormatter.parseFaceValueNum("1/2d", denominationSymbol = "d", baseMultiplier = 1.0))
+        assertEquals(0.25, FaceValueFormatter.parseFaceValueNum("1/4d", denominationSymbol = "d", baseMultiplier = 1.0))
+        assertEquals(1.5, FaceValueFormatter.parseFaceValueNum("1 1/2d", denominationSymbol = "d", baseMultiplier = 1.0))
+        assertEquals(6.0, FaceValueFormatter.parseFaceValueNum("6d", denominationSymbol = "d", baseMultiplier = 1.0))
+
+        // Fractional pence with shillings: 2/6½ -> 30.5 pence
+        assertEquals(30.5, FaceValueFormatter.parseFaceValueNum("2/6½", denominationSymbol = "s", baseMultiplier = 12.0))
+
+        // Pounds: £1 -> 240.0 pence
+        assertEquals(240.0, FaceValueFormatter.parseFaceValueNum("£1", denominationSymbol = "£", baseMultiplier = 240.0))
+
+        // General decimal / fallback currencies
+        assertEquals(5.0, FaceValueFormatter.parseFaceValueNum("5", denominationSymbol = "$", baseMultiplier = 1.0))
+        assertEquals(0.5, FaceValueFormatter.parseFaceValueNum("1/2", denominationSymbol = "$", baseMultiplier = 1.0))
     }
 }

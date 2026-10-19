@@ -28,6 +28,7 @@ import org.edranor.omnix.feature.reports.domain.dsl.ParagraphNode
 import org.edranor.omnix.feature.reports.domain.dsl.ReportMode
 import org.edranor.omnix.feature.reports.domain.dsl.ReportPresentationManager
 import org.edranor.omnix.feature.reports.domain.dsl.SpacerNode
+import org.edranor.omnix.feature.reports.domain.dsl.StockBookStripNode
 import org.edranor.omnix.feature.reports.domain.dsl.TableNode
 
 /**
@@ -77,6 +78,7 @@ class HtmlReportEmitter(
                 }
                 is DividerNode -> contentSb.appendLine("""<hr class="divider" />""")
                 is SpacerNode -> contentSb.appendLine("""<div class="spacer" style="height: ${node.heightMm}mm;"></div>""")
+                is StockBookStripNode -> emitStockBookStripHtml(node, contentSb)
                 else -> {}
             }
         }
@@ -348,6 +350,44 @@ class HtmlReportEmitter(
             .replace(">", "&gt;")
             .replace("\"", "&quot;")
             .replace("'", "&#39;")
+
+    private fun emitStockBookStripHtml(
+        node: StockBookStripNode,
+        sb: StringBuilder,
+    ) {
+        val wrapperClass = if (node.isCard) "stockbook-card-wrapper" else "stockbook-strip-wrapper"
+        sb.appendLine("""<div class="$wrapperClass">""")
+
+        val locText = if (!node.locationName.isNullOrBlank()) node.locationName else "Stock Book"
+        if (!node.isCard) {
+            sb.appendLine("""  <div class="stockbook-cut-guide">""")
+            sb.appendLine(
+                """    <span>✂ <strong>${escapeHtml(
+                    locText,
+                )}</strong> &mdash; Strip #${node.rowNumber} (${node.cells.size} stamps)</span>""",
+            )
+            sb.appendLine("""    <span>${node.rowWidthMm}mm &times; ${node.stripHeightMm}mm</span>""")
+            sb.appendLine("""  </div>""")
+        }
+
+        val stripClass = if (node.isCard) "stockbook-card" else "stockbook-strip"
+        sb.appendLine("""  <div class="$stripClass" style="width: ${node.rowWidthMm}mm; min-height: ${node.stripHeightMm}mm;">""")
+        for (cell in node.cells) {
+            val cellWidthStyle = if (cell.widthMm > 0) "width: ${cell.widthMm}mm;" else "flex: 1;"
+            sb.appendLine("""    <div class="stockbook-cell" style="$cellWidthStyle min-height: ${node.stripHeightMm}mm;">""")
+            sb.appendLine("""      <div class="stockbook-cell-inner">""")
+            sb.appendLine("""        <div class="stockbook-line1">${escapeHtml(cell.line1)}</div>""")
+            sb.appendLine("""        <div class="stockbook-line2">${escapeHtml(cell.line2)}</div>""")
+            sb.appendLine("""        <div class="stockbook-line3">${escapeHtml(cell.line3)}</div>""")
+            sb.appendLine("""      </div>""")
+            if (!cell.qrSvg.isNullOrBlank()) {
+                sb.appendLine("""      <div class="stockbook-cell-qr">${cell.qrSvg}</div>""")
+            }
+            sb.appendLine("""    </div>""")
+        }
+        sb.appendLine("""  </div>""")
+        sb.appendLine("""</div>""")
+    }
 
     private fun getDefaultBaseCss(): String =
         """

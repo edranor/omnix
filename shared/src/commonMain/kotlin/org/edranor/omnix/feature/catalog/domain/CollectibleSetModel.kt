@@ -162,14 +162,11 @@ data class CollectibleSetItemModel(
         get() {
             val fv = faceValue?.trim() ?: return null
             if (fv.isEmpty()) return null
-            val sym = denominationSymbol?.trim()
-            if (sym.isNullOrBlank()) return fv
-            if (fv.contains(sym, ignoreCase = true)) return fv
-            return if (denominationIsSymbolPrefix == 1L) {
-                "$sym$fv"
-            } else {
-                "$fv$sym"
-            }
+            return FaceValueFormatter.formatDisplayFaceValue(
+                faceValue = fv,
+                denominationSymbol = denominationSymbol,
+                denominationIsSymbolPrefix = denominationIsSymbolPrefix == 1L,
+            ).takeIf { it != "Unknown" }
         }
 }
 
@@ -265,14 +262,11 @@ data class ReferenceItemCandidate(
         get() {
             val fv = faceValue?.trim() ?: return null
             if (fv.isEmpty()) return null
-            val sym = denominationSymbol?.trim()
-            if (sym.isNullOrBlank()) return fv
-            if (fv.contains(sym, ignoreCase = true)) return fv
-            return if (denominationIsSymbolPrefix == 1L) {
-                "$sym$fv"
-            } else {
-                "$fv$sym"
-            }
+            return FaceValueFormatter.formatDisplayFaceValue(
+                faceValue = fv,
+                denominationSymbol = denominationSymbol,
+                denominationIsSymbolPrefix = denominationIsSymbolPrefix == 1L,
+            ).takeIf { it != "Unknown" }
         }
 }
 

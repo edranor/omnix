@@ -432,7 +432,10 @@ class CatalogViewModel(
 
     private fun observeItemCounts() {
         viewModelScope.launch {
-            _state.map { it.activeCategoryId }.distinctUntilChanged()
+            combine(
+                _state.map { it.activeCategoryId }.distinctUntilChanged(),
+                refreshTrigger,
+            ) { catId, _ -> catId }
                 .flatMapLatest { catId ->
                     repository.backfillSectionIds(catId)
                     combine(

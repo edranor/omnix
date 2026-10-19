@@ -247,4 +247,61 @@ class OmnixReportAstBuilderTest {
         assertEquals(ReportTheme.CLASSIC_PARCHMENT, ReportTheme.fromId("classic_parchment"))
         assertEquals(ReportTheme.COMPACT_LEDGER, ReportTheme.fromId("compact_ledger"))
     }
+
+    @Test
+    fun testDefaultThemeFallbackAndForceOverride() {
+        val scriptNoTheme =
+            """
+            report title="Inventory List"
+            """.trimIndent()
+
+        // 1. Fallback to defaultTheme when not specified
+        val ast1 = builder.parseScript(scriptNoTheme, defaultTheme = "classic_parchment")
+        assertEquals("classic_parchment", ast1.theme)
+
+        // 2. Template theme preserved when forceThemeOverride is false
+        val scriptWithTheme =
+            """
+            report title="Inventory List", theme="compact_ledger"
+            """.trimIndent()
+        val ast2 = builder.parseScript(scriptWithTheme, defaultTheme = "modern_dark", forceThemeOverride = false)
+        assertEquals("compact_ledger", ast2.theme)
+
+        // 3. Template theme overridden when forceThemeOverride is true
+        val ast3 = builder.parseScript(scriptWithTheme, defaultTheme = "modern_dark", forceThemeOverride = true)
+        assertEquals("modern_dark", ast3.theme)
+    }
+
+    @Test
+    fun testParseStockBookStripNodeWithCells() {
+        val script =
+            """
+            report title="Stock Book Labels"
+            stock_book_strip location="Stock Book 1 - Page 2", row_number=1, width=195.0, height=18.0
+                cell line1="1/2p turquoise-blue", line2="X841, 1971", line3="2B • MNH", width=39.0
+                cell line1="2/6 King George VI", line2="GB 476, 1939", line3="MNH • £12.50", width=39.0
+            end
+            """.trimIndent()
+
+        val ast = builder.parseScript(script)
+        val strip = ast.nodes.filterIsInstance<StockBookStripNode>().firstOrNull()
+        assertNotNull(strip)
+        assertEquals("Stock Book 1 - Page 2", strip.locationName)
+        assertEquals(1, strip.rowNumber)
+        assertEquals(195.0, strip.rowWidthMm)
+        assertEquals(18.0, strip.stripHeightMm)
+        assertEquals(2, strip.cells.size)
+
+        val cell1 = strip.cells[0]
+        assertEquals("1/2p turquoise-blue", cell1.line1)
+        assertEquals("X841, 1971", cell1.line2)
+        assertEquals("2B • MNH", cell1.line3)
+        assertEquals(39.0, cell1.widthMm)
+
+        val cell2 = strip.cells[1]
+        assertEquals("2/6 King George VI", cell2.line1)
+        assertEquals("GB 476, 1939", cell2.line2)
+        assertEquals("MNH • £12.50", cell2.line3)
+        assertEquals(39.0, cell2.widthMm)
+    }
 }

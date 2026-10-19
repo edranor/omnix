@@ -234,9 +234,9 @@ Because Omnix includes an embedded **QuickJS engine**, `cleanItem` runs **direct
     * Modify the item fields directly, or return null to filter/drop the item.
     */
    function cleanItem(item) {
-       // 1. Fix irregular British pre-decimal face values (e.g. 2'6s -> 2/6d)
-       if (item.faceValue && item.faceValue.endsWith('s')) {
-           item.faceValue = item.faceValue.replace("'", "/") + 'd';
+       // 1. Fix irregular British pre-decimal face values (e.g. 2'6s -> 2/6)
+       if (item.faceValue && item.faceValue.endsWith('s') && item.faceValue.includes("'")) {
+           item.faceValue = item.faceValue.replace("'", "/").replace(/s$/, '');
        }
 
        // 2. Drop unwanted items (e.g. filter out specimens you do not collect)

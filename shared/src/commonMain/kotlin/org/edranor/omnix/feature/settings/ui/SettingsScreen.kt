@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Hub
@@ -84,6 +85,7 @@ import org.edranor.omnix.feature.settings.ui.tabs.SettingsApisTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsGeneralTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsLocationsTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsReportTriggersTab
+import org.edranor.omnix.feature.settings.ui.tabs.SettingsReportsTab
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.koin.compose.viewmodel.koinViewModel
@@ -158,7 +160,7 @@ fun SettingsScreen(
                     SettingsCategory(
                         id = "general",
                         title = "General",
-                        subtitle = "Application preferences, display scaling, backup behavior, and custom page fonts",
+                        subtitle = "Application preferences, display scaling, backup behavior, and shortcuts",
                         icon = Icons.Outlined.Settings,
                     ),
                 )
@@ -183,6 +185,14 @@ fun SettingsScreen(
                                 "Web tools, search links, and item context actions"
                             },
                         icon = Icons.Outlined.Build,
+                    ),
+                )
+                add(
+                    SettingsCategory(
+                        id = "reports",
+                        title = "Reports",
+                        subtitle = "Themes, styling, safety confirmation thresholds, and custom page fonts",
+                        icon = Icons.Outlined.Description,
                     ),
                 )
                 add(
@@ -391,11 +401,28 @@ fun SettingsScreen(
                                 onGenerateSyncMobileKey = {
                                     viewModel.processIntent(SettingsViewModel.Intent.GenerateSyncMobileKey)
                                 },
+                            )
+                        }
+                        "reports" -> {
+                            SettingsReportsTab(
+                                state = state,
                                 onUpdateLargeReportWarningEnabled = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateLargeReportWarningEnabled(it))
                                 },
                                 onUpdateLargeReportThreshold = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateLargeReportThreshold(it))
+                                },
+                                onUpdateDefaultReportTheme = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultReportTheme(it))
+                                },
+                                onUpdateOverrideReportTemplateTheme = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateOverrideReportTemplateTheme(it))
+                                },
+                                onOpenThemesFolder = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.OpenThemesFolder)
+                                },
+                                onCreateSampleTheme = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.CreateSampleTheme)
                                 },
                                 onAddFont = {
                                     viewModel.processIntent(SettingsViewModel.Intent.AddAlbumEasyCustomFont(it))

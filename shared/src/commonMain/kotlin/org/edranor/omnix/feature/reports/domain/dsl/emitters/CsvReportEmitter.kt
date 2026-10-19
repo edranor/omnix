@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.reports.domain.dsl.emitters
 import org.edranor.omnix.feature.reports.domain.dsl.GalleryNode
 import org.edranor.omnix.feature.reports.domain.dsl.KpiGridNode
 import org.edranor.omnix.feature.reports.domain.dsl.OmnixReportAst
+import org.edranor.omnix.feature.reports.domain.dsl.StockBookStripNode
 import org.edranor.omnix.feature.reports.domain.dsl.TableNode
 
 /**
@@ -76,6 +77,27 @@ class CsvReportEmitter(
                         card.imagePath ?: "",
                     )
                 sb.appendLine(row.joinToString(",") { escapeCsv(it) })
+            }
+            return sb.toString()
+        }
+
+        // 4. Fallback: If stock book strips, emit cells as CSV rows
+        val strips = ast.nodes.filterIsInstance<StockBookStripNode>()
+        if (strips.isNotEmpty()) {
+            sb.appendLine("Location,RowNumber,CellNumber,Line1,Line2,Line3")
+            for (strip in strips) {
+                for ((idx, cell) in strip.cells.withIndex()) {
+                    val row =
+                        listOf(
+                            strip.locationName ?: "",
+                            strip.rowNumber.toString(),
+                            (idx + 1).toString(),
+                            cell.line1,
+                            cell.line2,
+                            cell.line3,
+                        )
+                    sb.appendLine(row.joinToString(",") { escapeCsv(it) })
+                }
             }
             return sb.toString()
         }

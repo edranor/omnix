@@ -13,34 +13,7 @@
       "event_hook_tester.py"
     ]
   },
-  {
-    "id": "builtin_british_penny_fix",
-    "name": "British Penny Fixer",
-    "description": "Standardizes British Queen Victoria penny denominations and catalog designations.",
-    "executable": "python3",
-    "arguments": "british_penny_fix.py",
-    "hook": "MANUAL",
-    "showInRowMenu": true,
-    "showInTableContext": true,
-    "showInDetailContext": true,
-    "files": [
-      "british_penny_fix.py"
-    ]
-  },
-  {
-    "id": "builtin_pre_decimal_converter",
-    "name": "Pre-Decimal Currency Converter",
-    "description": "Converts pre-decimal British currency expressions (£ s. d.) into decimal values.",
-    "executable": "python3",
-    "arguments": "pre_decimal_converter.py",
-    "hook": "MANUAL",
-    "showInRowMenu": true,
-    "showInTableContext": true,
-    "showInDetailContext": true,
-    "files": [
-      "pre_decimal_converter.py"
-    ]
-  },
+
   {
     "id": "builtin_image_indexer",
     "name": "Image Feature Indexer",

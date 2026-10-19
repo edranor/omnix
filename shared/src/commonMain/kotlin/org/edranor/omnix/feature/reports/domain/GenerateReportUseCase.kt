@@ -84,6 +84,7 @@ open class GenerateReportUseCase(
     private val bundledPluginsManager: org.edranor.omnix.core.domain.tools.BundledPluginsManager? = null,
     private val eventBus: OmnixEventBus? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
 ) {
     companion object {
         const val GLOBAL_LARGE_THRESHOLD = 100
@@ -374,7 +375,10 @@ open class GenerateReportUseCase(
                         "symbol" to currencySymbol,
                     )
 
-                if (effectiveReport.id == "sys_rep_stock_book_labels") {
+                if (effectiveReport.id == "sys_rep_stock_book_labels" ||
+                    effectiveReport.templateContent.contains("stock_book_strip") ||
+                    effectiveReport.templateContent.contains("stockBookRows")
+                ) {
                     extraContext["stockBookRows"] = prepareStockBookRows(items, effectiveParams)
                 }
 
@@ -718,9 +722,16 @@ open class GenerateReportUseCase(
             )
         fullContext.putAll(extraContext)
 
+        val defaultTheme = settingsRepository?.defaultReportTheme?.value ?: "executive_navy"
+        val forceThemeOverride = settingsRepository?.overrideReportTemplateTheme?.value ?: false
         val ast =
             try {
-                OmnixReportAstBuilder.build(report.templateContent, fullContext)
+                OmnixReportAstBuilder.build(
+                    dslSource = report.templateContent,
+                    initialScope = fullContext,
+                    defaultTheme = defaultTheme,
+                    forceThemeOverride = forceThemeOverride,
+                )
             } catch (e: Exception) {
                 throw IllegalStateException("Error rendering template '${report.name}': ${e.message}", e)
             }
@@ -892,6 +903,8 @@ open class GenerateReportUseCase(
 
         val exportedImageCount = exportBundleImages(items, bundleDirPath)
 
+        val defaultTheme = settingsRepository?.defaultReportTheme?.value ?: "executive_navy"
+        val forceThemeOverride = settingsRepository?.overrideReportTemplateTheme?.value ?: false
         val markdownEmitter = MarkdownReportEmitter()
         for (item in items) {
             val itemContext =
@@ -901,7 +914,13 @@ open class GenerateReportUseCase(
                     "currency" to currencyContext,
                     "parameters" to effectiveParams,
                 )
-            val itemAst = OmnixReportAstBuilder.build(report.templateContent, itemContext)
+            val itemAst =
+                OmnixReportAstBuilder.build(
+                    dslSource = report.templateContent,
+                    initialScope = itemContext,
+                    defaultTheme = defaultTheme,
+                    forceThemeOverride = forceThemeOverride,
+                )
             val itemMarkdown = markdownEmitter.emit(itemAst)
             val itemId = (item["id"] as? String)?.replace(Regex("[^a-zA-Z0-9_-]"), "_") ?: "item"
             externalToolsLauncher.writeTextFile(
@@ -1163,12 +1182,59 @@ open class GenerateReportUseCase(
         val showPricing = effectiveParams["show_pricing"] as? Boolean ?: false
         val showQr = effectiveParams["show_qr"] as? Boolean ?: false
 
-        if (showQr) {
-            for (item in items) {
-                if (item["qrSvg"] == null) {
-                    val id = item["id"] as? String ?: item["referenceId"] as? String ?: ""
-                    item["qrSvg"] = QrCodeGenerator.generateSvg("omnix://item/$id", sizeMm = 12.0)
+        for (item in items) {
+            val details = item["details"] as? Map<*, *>
+            val fv = (item["displayFaceValue"] as? String ?: item["faceValue"] as? String ?: "").trim()
+            val color = (details?.get("Colors") ?: details?.get("Color"))?.toString()?.trim() ?: ""
+            val title = (item["title"] as? String ?: "").trim()
+            val desc = color.ifBlank { title }
+            val line1 = if (fv.isNotBlank() && desc.isNotBlank()) "$fv $desc" else fv.ifBlank { desc }
+
+            val cat = (item["catalogCode"] as? String ?: "").trim()
+            val year = (item["issueYear"]?.toString() ?: "").trim()
+            val line2 =
+                when {
+                    cat.isNotBlank() && year.isNotBlank() -> "$cat, $year"
+                    cat.isNotBlank() -> cat
+                    year.isNotBlank() -> year
+                    else -> (item["countryName"] as? String ?: item["country"] as? String ?: "").trim()
                 }
+
+            val priceVal =
+                if (showPricing) {
+                    val cv = item["currentValue"]
+                    val pp = item["purchasePrice"]
+                    when {
+                        cv is Number -> cv.toString()
+                        cv != null && cv.toString().isNotBlank() -> cv.toString()
+                        pp is Number -> pp.toString()
+                        pp != null && pp.toString().isNotBlank() -> pp.toString()
+                        else -> ""
+                    }
+                } else {
+                    ""
+                }
+
+            val condition = (item["conditionCode"] as? String ?: item["conditionName"] as? String ?: "").trim()
+            val variety =
+                (details?.get("Varieties") ?: details?.get("Variety") ?: details?.get("Phosphor") ?: details?.get("Watermark"))
+                    ?.toString()?.trim() ?: ""
+            val country = (item["countryName"] as? String ?: item["country"] as? String ?: "").trim()
+
+            val line3Parts = mutableListOf<String>()
+            if (variety.isNotBlank()) line3Parts.add(variety)
+            if (condition.isNotBlank()) line3Parts.add(condition)
+            if (priceVal.isNotBlank()) line3Parts.add(priceVal)
+            if (line3Parts.isEmpty() && country.isNotBlank()) line3Parts.add(country)
+            val line3 = line3Parts.joinToString(" • ")
+
+            item["cellLine1"] = line1
+            item["cellLine2"] = line2
+            item["cellLine3"] = line3
+
+            if (showQr && item["qrSvg"] == null) {
+                val id = item["id"] as? String ?: item["referenceId"] as? String ?: ""
+                item["qrSvg"] = QrCodeGenerator.generateSvg("omnix://item/$id", sizeMm = 12.0)
             }
         }
 

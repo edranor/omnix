@@ -20,6 +20,7 @@ package org.edranor.omnix.core.utils
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import org.edranor.omnix.feature.reports.domain.ReportHtmlFormatter
 import platform.Foundation.NSData
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
@@ -36,12 +37,23 @@ import platform.QuickLook.QLPreviewController
 import platform.QuickLook.QLPreviewControllerDataSourceProtocol
 import platform.QuickLook.QLPreviewItemProtocol
 import platform.UIKit.UIActivityViewController
+import platform.UIKit.UIAlertAction
+import platform.UIKit.UIAlertActionStyleCancel
+import platform.UIKit.UIAlertActionStyleDefault
+import platform.UIKit.UIAlertController
+import platform.UIKit.UIAlertControllerStyleActionSheet
 import platform.UIKit.UIApplication
 import platform.UIKit.UIBarButtonItem
+import platform.UIKit.UIBarButtonItemStyle
 import platform.UIKit.UIBarButtonSystemItem
 import platform.UIKit.UIColor
+import platform.UIKit.UIControlEventValueChanged
 import platform.UIKit.UIDevice
+import platform.UIKit.UIImage
 import platform.UIKit.UINavigationController
+import platform.UIKit.UIPrintInfo
+import platform.UIKit.UIPrintInteractionController
+import platform.UIKit.UISegmentedControl
 import platform.UIKit.UIUserInterfaceIdiomPad
 import platform.UIKit.UIViewAutoresizingFlexibleHeight
 import platform.UIKit.UIViewAutoresizingFlexibleWidth
@@ -220,15 +232,22 @@ actual class ExternalToolsLauncher {
         dispatch_async(dispatch_get_main_queue()) {
             val topVc = getTopViewController() ?: return@dispatch_async
 
-            if (filePath.endsWith(".pdf", ignoreCase = true)) {
-                val item = ReportPreviewItem(fileUrl, fileName)
-                val previewVc = ReportPreviewController(item)
-                previewVc.modalPresentationStyle = platform.UIKit.UIModalPresentationFullScreen
-                topVc.presentViewController(previewVc, animated = true, completion = null)
-            } else if (filePath.endsWith(".html", ignoreCase = true) || filePath.endsWith(".htm", ignoreCase = true)) {
-                val browserVc = InAppBrowserViewController(fileUrl, fileName)
+            if (filePath.endsWith(".pdf", ignoreCase = true) ||
+                filePath.endsWith(".html", ignoreCase = true) ||
+                filePath.endsWith(".htm", ignoreCase = true) ||
+                filePath.endsWith(".csv", ignoreCase = true) ||
+                filePath.endsWith(".md", ignoreCase = true) ||
+                filePath.endsWith(".markdown", ignoreCase = true) ||
+                filePath.endsWith(".txt", ignoreCase = true) ||
+                filePath.endsWith(".json", ignoreCase = true)
+            ) {
+                val browserVc = InAppBrowserViewController(fileUrl, fileName, filePath)
                 val nav = UINavigationController(rootViewController = browserVc)
                 nav.modalPresentationStyle = platform.UIKit.UIModalPresentationFullScreen
+                val navBarAppearance = platform.UIKit.UINavigationBarAppearance()
+                navBarAppearance.configureWithDefaultBackground()
+                nav.navigationBar.standardAppearance = navBarAppearance
+                nav.navigationBar.scrollEdgeAppearance = navBarAppearance
                 topVc.presentViewController(nav, animated = true, completion = null)
             } else {
                 val item = ReportPreviewItem(fileUrl, fileName)
@@ -248,6 +267,21 @@ actual class ExternalToolsLauncher {
         if (!fileManager.fileExistsAtPath(filePath)) {
             return false
         }
+
+        val attrs = fileManager.attributesOfItemAtPath(filePath, error = null)
+        val isDir = attrs?.get(platform.Foundation.NSFileType) == platform.Foundation.NSFileTypeDirectory
+
+        if (isDir) {
+            val app = UIApplication.sharedApplication
+            val filesAppUrl = NSURL.URLWithString("shareddocuments://")
+            if (filesAppUrl != null && app.canOpenURL(filesAppUrl)) {
+                dispatch_async(dispatch_get_main_queue()) {
+                    app.openURL(filesAppUrl)
+                }
+                return true
+            }
+        }
+
         dispatch_async(dispatch_get_main_queue()) {
             val topVc = getTopViewController() ?: return@dispatch_async
             val url = NSURL.fileURLWithPath(filePath)
@@ -268,10 +302,14 @@ actual class ExternalToolsLauncher {
 
     actual fun launchUrl(url: String): Boolean {
         if (url.startsWith("file://")) {
-            val path = url.removePrefix("file://")
             val fileManager = NSFileManager.defaultManager
-            if (fileManager.fileExistsAtPath(path)) {
-                return openLocalDocument(path)
+            val directPath = url.removePrefix("file://")
+            if (fileManager.fileExistsAtPath(directPath)) {
+                return openLocalDocument(directPath)
+            }
+            val decodedPath = NSURL.URLWithString(url)?.path
+            if (decodedPath != null && fileManager.fileExistsAtPath(decodedPath)) {
+                return openLocalDocument(decodedPath)
             }
         }
         val nsUrl = NSURL.URLWithString(url) ?: return false
@@ -431,34 +469,176 @@ private class ReportPreviewController(
 private class InAppBrowserViewController(
     private val fileUrl: NSURL,
     private val docTitle: String,
+    private val filePath: String,
 ) : UIViewController(nibName = null, bundle = null) {
+    private var webView: WKWebView? = null
+    private var scaleButton: UIBarButtonItem? = null
+    private var printButton: UIBarButtonItem? = null
+    private var shareButton: UIBarButtonItem? = null
+    private var currentScalePercent: Int = 100
+    private var formattedHtml: String? = null
+    private var rawHtml: String? = null
+
+    private val availableScales = listOf(50, 75, 100, 125, 150, 175, 200)
+
     override fun viewDidLoad() {
         super.viewDidLoad()
-        title = docTitle
         view.backgroundColor = UIColor.whiteColor
 
-        val webView = WKWebView(frame = view.bounds, configuration = WKWebViewConfiguration())
-        webView.autoresizingMask = UIViewAutoresizingFlexibleWidth or UIViewAutoresizingFlexibleHeight
-        view.addSubview(webView)
+        val wv = WKWebView(frame = view.bounds, configuration = WKWebViewConfiguration())
+        wv.autoresizingMask = UIViewAutoresizingFlexibleWidth or UIViewAutoresizingFlexibleHeight
+        wv.backgroundColor = UIColor.whiteColor
+        view.addSubview(wv)
+        this.webView = wv
 
-        val readAccessUrl = fileUrl.URLByDeletingLastPathComponent() ?: fileUrl
-        webView.loadFileURL(fileUrl, allowingReadAccessToURL = readAccessUrl)
+        val ext = fileUrl.pathExtension?.lowercase() ?: ""
+        val isCsv = ext == "csv"
+        val isMarkdown = ext == "md" || ext == "markdown"
 
-        val doneButton =
+        if (isCsv || isMarkdown) {
+            val rawText = NSString.stringWithContentsOfFile(filePath, encoding = NSUTF8StringEncoding, error = null) ?: ""
+            this.rawHtml = ReportHtmlFormatter.formatRawTextToHtml(rawText, docTitle)
+            this.formattedHtml =
+                if (isCsv) {
+                    ReportHtmlFormatter.formatCsvToHtml(rawText, docTitle)
+                } else {
+                    ReportHtmlFormatter.formatMarkdownToHtml(rawText, docTitle)
+                }
+
+            val segItems = if (isCsv) listOf("Table", "Raw") else listOf("Formatted", "Raw")
+            val seg = UISegmentedControl(items = segItems)
+            seg.selectedSegmentIndex = 0L
+            seg.addTarget(this, platform.objc.sel_registerName("viewModeChanged:"), platform.UIKit.UIControlEventValueChanged)
+            navigationItem.titleView = seg
+
+            formattedHtml?.let { wv.loadHTMLString(it, baseURL = fileUrl) }
+        } else {
+            title = docTitle
+            val readAccessUrl = fileUrl.URLByDeletingLastPathComponent() ?: fileUrl
+            wv.loadFileURL(fileUrl, allowingReadAccessToURL = readAccessUrl)
+        }
+
+        wv.pageZoom = 1.0
+
+        val closeButton =
             UIBarButtonItem(
-                barButtonSystemItem = UIBarButtonSystemItem.UIBarButtonSystemItemDone,
+                barButtonSystemItem = UIBarButtonSystemItem.UIBarButtonSystemItemClose,
                 target = this,
                 action = platform.objc.sel_registerName("dismissViewer"),
             )
-        navigationItem.leftBarButtonItem = doneButton
+        navigationItem.leftBarButtonItem = closeButton
 
-        val shareButton =
+        val sb =
             UIBarButtonItem(
                 barButtonSystemItem = UIBarButtonSystemItem.UIBarButtonSystemItemAction,
                 target = this,
                 action = platform.objc.sel_registerName("shareDocument"),
             )
-        navigationItem.rightBarButtonItem = shareButton
+        this.shareButton = sb
+
+        val printerImage = UIImage.systemImageNamed("printer")
+        val pb =
+            if (printerImage != null) {
+                UIBarButtonItem(
+                    image = printerImage,
+                    style = UIBarButtonItemStyle.UIBarButtonItemStylePlain,
+                    target = this,
+                    action = platform.objc.sel_registerName("printDocument"),
+                )
+            } else {
+                UIBarButtonItem(
+                    title = "Print",
+                    style = UIBarButtonItemStyle.UIBarButtonItemStylePlain,
+                    target = this,
+                    action = platform.objc.sel_registerName("printDocument"),
+                )
+            }
+        this.printButton = pb
+
+        val zoomBtn =
+            UIBarButtonItem(
+                title = "100% ▾",
+                style = UIBarButtonItemStyle.UIBarButtonItemStylePlain,
+                target = this,
+                action = platform.objc.sel_registerName("showScaleMenu"),
+            )
+        this.scaleButton = zoomBtn
+
+        navigationItem.rightBarButtonItems = listOf(sb, pb, zoomBtn)
+    }
+
+    @kotlinx.cinterop.ObjCAction
+    fun viewModeChanged(sender: UISegmentedControl) {
+        if (sender.selectedSegmentIndex == 0L) {
+            formattedHtml?.let { webView?.loadHTMLString(it, baseURL = fileUrl) }
+        } else {
+            rawHtml?.let { webView?.loadHTMLString(it, baseURL = fileUrl) }
+        }
+    }
+
+    private fun applyScale(percent: Int) {
+        currentScalePercent = percent.coerceIn(50, 300)
+        webView?.pageZoom = currentScalePercent / 100.0
+        scaleButton?.title = "$currentScalePercent% ▾"
+    }
+
+    @kotlinx.cinterop.ObjCAction
+    fun showScaleMenu() {
+        val alert =
+            UIAlertController.alertControllerWithTitle(
+                title = "Scale / Zoom",
+                message = null,
+                preferredStyle = UIAlertControllerStyleActionSheet,
+            )
+        for (scale in availableScales) {
+            val title = if (scale == 100) "100% (Actual Size)" else "$scale%"
+            alert.addAction(
+                UIAlertAction.actionWithTitle(title, UIAlertActionStyleDefault) {
+                    applyScale(scale)
+                },
+            )
+        }
+        alert.addAction(UIAlertAction.actionWithTitle("Cancel", UIAlertActionStyleCancel, null))
+        if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+            alert.popoverPresentationController?.barButtonItem = scaleButton
+        }
+        presentViewController(alert, animated = true, completion = null)
+    }
+
+    @kotlinx.cinterop.ObjCAction
+    fun zoomIn() {
+        val nextScale = availableScales.firstOrNull { it > currentScalePercent } ?: (currentScalePercent + 25)
+        applyScale(nextScale)
+    }
+
+    @kotlinx.cinterop.ObjCAction
+    fun zoomOut() {
+        val prevScale = availableScales.lastOrNull { it < currentScalePercent } ?: (currentScalePercent - 25)
+        applyScale(prevScale)
+    }
+
+    @kotlinx.cinterop.ObjCAction
+    fun zoomReset() {
+        applyScale(100)
+    }
+
+    @kotlinx.cinterop.ObjCAction
+    fun printDocument() {
+        if (!UIPrintInteractionController.isPrintingAvailable()) return
+        val printController = UIPrintInteractionController.sharedPrintController()
+        val printInfo = UIPrintInfo.printInfo()
+        printInfo.jobName = docTitle
+        printController.printInfo = printInfo
+        printController.printingItem = fileUrl
+        if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+            printController.presentFromBarButtonItem(
+                printButton ?: navigationItem.rightBarButtonItem!!,
+                animated = true,
+                completionHandler = null,
+            )
+        } else {
+            printController.presentAnimated(true, completionHandler = null)
+        }
     }
 
     @kotlinx.cinterop.ObjCAction
@@ -474,7 +654,7 @@ private class InAppBrowserViewController(
                 applicationActivities = null,
             )
         if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
-            activityVc.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItem
+            activityVc.popoverPresentationController?.barButtonItem = shareButton ?: navigationItem.rightBarButtonItem
         }
         presentViewController(activityVc, animated = true, completion = null)
     }

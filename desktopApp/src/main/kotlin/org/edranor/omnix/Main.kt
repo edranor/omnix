@@ -73,6 +73,7 @@ private fun saveWindowState(
  * Main application entry point for the desktop Compose UI.
  */
 fun main() {
+    System.setProperty("apple.awt.application.name", AppInfo.APP_NAME)
     try {
         javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName())
     } catch (e: Exception) {

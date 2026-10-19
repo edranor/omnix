@@ -215,4 +215,29 @@ class SettingsScreenNavigationTest {
 
         composeTestRule.onNodeWithText("APIs").assertIsDisplayed()
     }
+
+    @Test
+    fun testSettingsScreen_selectReportsCategory_showsReportsTabContent() {
+        composeTestRule.setContent {
+            MaterialTheme {
+                SettingsScreen(
+                    onBack = {},
+                    viewModel = settingsViewModel,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Reports category item in navigation drawer
+        composeTestRule.onAllNodesWithText("Reports")[0].assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Reports")[0].performClick()
+        composeTestRule.waitForIdle()
+
+        // Displays Reports tab content
+        composeTestRule.onNodeWithText("Report Themes & Styling").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Default Report Theme").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Safety & Performance").assertExists()
+        composeTestRule.onNodeWithText("Warn on Large Reports").assertExists()
+        composeTestRule.onNodeWithText("Large Report Item Threshold").assertExists()
+    }
 }

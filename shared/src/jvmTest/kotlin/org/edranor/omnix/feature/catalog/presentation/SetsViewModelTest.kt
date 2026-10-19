@@ -940,8 +940,23 @@ class SetsViewModelTest {
                     startYear = 1930,
                     endYear = 1930,
                 )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_1930",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "1930 Postal",
+                issue_year = 1930,
+                issue_date = "1930-05-01",
+                issue_date_num = 19300501,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
             viewModel.onIntent(SetsViewModel.Intent.SaveSet(set1, listOf("item_1")))
-            viewModel.onIntent(SetsViewModel.Intent.SaveSet(setOther, listOf("item_2")))
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(setOther, listOf("item_1930")))
 
             val gbCountry =
                 org.edranor.omnix.feature.referencedata.domain.CountryModel(
