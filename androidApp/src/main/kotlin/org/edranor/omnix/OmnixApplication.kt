@@ -31,14 +31,37 @@ import org.koin.dsl.module
  * Android Application class managing application-scoped database driver and Koin platform module.
  */
 class OmnixApplication : Application() {
-    val driver: SqlDriver by lazy {
-        val d = AndroidSqliteDriver(OmnixDatabase.Schema, applicationContext, "omnix.db")
-        DatabaseMigrationManager().migrateIfNeeded(d)
-        d
+    private var _driver: SqlDriver? = null
+
+    val driver: SqlDriver
+        get() {
+            if (_driver == null) {
+                val d = AndroidSqliteDriver(OmnixDatabase.Schema, applicationContext, "omnix.db")
+                DatabaseMigrationManager().migrateIfNeeded(d)
+                _driver = d
+            }
+            return _driver!!
+        }
+
+    /**
+     * Closes the active database connection and resets the driver instance.
+     */
+    fun closeDatabase() {
+        try {
+            _driver?.close()
+        } catch (_: Exception) {}
+        _driver = null
     }
 
-    val database: OmnixDatabase by lazy {
-        OmnixDatabase(driver)
+    val database: OmnixDatabase
+        get() = OmnixDatabase(driver)
+
+    override fun onCreate() {
+        super.onCreate()
+        org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer.appContext = applicationContext
+        org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer.closeDatabaseAction = {
+            closeDatabase()
+        }
     }
 
     val platformModule: Module by lazy {

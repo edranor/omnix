@@ -62,4 +62,86 @@ actual object PlatformDatabaseRestorer {
             false
         }
     }
+
+    /**
+     * Opens a streaming sink to receive snapshot data in chunks without accumulating it in memory.
+     *
+     * @return A [PlatformSnapshotSink] instance.
+     */
+    actual fun openStagingSink(): PlatformSnapshotSink {
+        val targetFile =
+            targetPathOverride?.let { File(it) } ?: run {
+                val userHome = System.getProperty("user.home")
+                val dbDir = File(userHome, "Documents/Omnix/Data/Databases")
+                if (!dbDir.exists()) dbDir.mkdirs()
+                File(dbDir, "omnix.db")
+            }
+        val parentDir = targetFile.parentFile ?: File(".")
+        if (!parentDir.exists()) parentDir.mkdirs()
+        val stagingFile = File(parentDir, "${targetFile.name}.staging")
+        if (stagingFile.exists()) stagingFile.delete()
+
+        val fos = java.io.FileOutputStream(stagingFile)
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val headerBuf = ByteArray(16)
+        var headerBytesRead = 0
+
+        return object : PlatformSnapshotSink {
+            override fun writeChunk(
+                bytes: ByteArray,
+                offset: Int,
+                length: Int,
+            ) {
+                fos.write(bytes, offset, length)
+                digest.update(bytes, offset, length)
+                if (headerBytesRead < 16) {
+                    val toCopy = minOf(16 - headerBytesRead, length)
+                    System.arraycopy(bytes, offset, headerBuf, headerBytesRead, toCopy)
+                    headerBytesRead += toCopy
+                }
+            }
+
+            override fun finishAndApply(expectedSha256: String?): Boolean {
+                return try {
+                    fos.flush()
+                    fos.close()
+
+                    if (headerBytesRead < 16 || !SQLITE_HEADER_MAGIC.contentEquals(headerBuf)) {
+                        OmnixLogger.e("PlatformDatabaseRestorer", "Staged database failed SQLite header check")
+                        stagingFile.delete()
+                        return false
+                    }
+
+                    if (!expectedSha256.isNullOrBlank()) {
+                        val computedSha = digest.digest().joinToString("") { "%02x".format(it) }
+                        if (!computedSha.equals(expectedSha256, ignoreCase = true)) {
+                            OmnixLogger.e("PlatformDatabaseRestorer", "SHA-256 mismatch. Expected: $expectedSha256, got: $computedSha")
+                            stagingFile.delete()
+                            return false
+                        }
+                    }
+
+                    File(parentDir, "${targetFile.name}-wal").delete()
+                    File(parentDir, "${targetFile.name}-shm").delete()
+
+                    stagingFile.copyTo(targetFile, overwrite = true)
+                    stagingFile.delete()
+                    OmnixLogger.i("PlatformDatabaseRestorer", "Staged snapshot successfully applied to ${targetFile.absolutePath}")
+                    true
+                } catch (e: Exception) {
+                    OmnixLogger.e("PlatformDatabaseRestorer", "Failed applying staged database: ${e.message}", e)
+                    stagingFile.delete()
+                    false
+                }
+            }
+
+            override fun abort() {
+                try {
+                    fos.close()
+                } catch (_: Exception) {
+                }
+                stagingFile.delete()
+            }
+        }
+    }
 }

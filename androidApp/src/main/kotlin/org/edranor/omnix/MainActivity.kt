@@ -33,12 +33,25 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val isCompanion = packageName.endsWith(".companion")
-        val platformModule = (application as? OmnixApplication)?.platformModule ?: org.koin.dsl.module { }
+        val app = application as? OmnixApplication
+        val platformModule = app?.platformModule ?: org.koin.dsl.module { }
         setContent {
             if (isCompanion) {
-                org.edranor.omnix.companion.CompanionApp(platformModule = platformModule)
+                org.edranor.omnix.companion.CompanionApp(
+                    platformModule = platformModule,
+                    onDatabaseReloaded = {
+                        app?.closeDatabase()
+                        recreate()
+                    },
+                )
             } else {
-                App(platformModule = platformModule)
+                App(
+                    platformModule = platformModule,
+                    onDatabaseReloaded = {
+                        app?.closeDatabase()
+                        recreate()
+                    },
+                )
             }
         }
     }

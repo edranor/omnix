@@ -31,9 +31,16 @@ class CompanionActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val platformModule = (application as? OmnixApplication)?.platformModule ?: org.koin.dsl.module { }
+        val app = application as? OmnixApplication
+        val platformModule = app?.platformModule ?: org.koin.dsl.module { }
         setContent {
-            CompanionApp(platformModule = platformModule)
+            CompanionApp(
+                platformModule = platformModule,
+                onDatabaseReloaded = {
+                    app?.closeDatabase()
+                    recreate()
+                },
+            )
         }
     }
 }

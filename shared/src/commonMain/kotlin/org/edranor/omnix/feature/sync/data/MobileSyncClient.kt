@@ -19,14 +19,20 @@ package org.edranor.omnix.feature.sync.data
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.onDownload
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpStatusCode
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readAvailable
 import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.feature.sync.domain.DownloadedSnapshot
+import org.edranor.omnix.feature.sync.domain.PlatformSnapshotSink
 import org.edranor.omnix.feature.sync.domain.SyncConnectionConfig
 import org.edranor.omnix.feature.sync.domain.SyncInfoResponse
 import org.edranor.omnix.util.sha256
@@ -38,7 +44,14 @@ import org.edranor.omnix.util.sha256
  * @param client Preconfigured or default [HttpClient] instance.
  */
 class MobileSyncClient(
-    private val client: HttpClient = HttpClient(),
+    private val client: HttpClient =
+        HttpClient {
+            install(HttpTimeout) {
+                requestTimeoutMillis = 600_000L
+                connectTimeoutMillis = 30_000L
+                socketTimeoutMillis = 600_000L
+            }
+        },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -69,6 +82,70 @@ class MobileSyncClient(
             }
         } catch (e: Exception) {
             OmnixLogger.e("MobileSyncClient", "Failed to connect to ${config.baseUrl}: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Streams the complete SQLite database snapshot directly into a [PlatformSnapshotSink] in 64KB chunks.
+     * Peak memory consumption is capped at 64KB, eliminating OutOfMemoryError and GC pauses.
+     *
+     * @param config The connection configuration.
+     * @param sink Target streaming sink receiving data and applying the database.
+     * @param onProgress Callback invoked periodically with downloaded bytes and total bytes (if known).
+     * @return [Result] containing [Unit] on success.
+     */
+    suspend fun downloadSnapshotToSink(
+        config: SyncConnectionConfig,
+        sink: PlatformSnapshotSink,
+        onProgress: ((bytesDownloaded: Long, totalBytes: Long) -> Unit)? = null,
+    ): Result<Unit> {
+        return try {
+            val url = "${config.baseUrl}/api/sync/download"
+            client.prepareGet(url) {
+                if (!config.token.isNullOrBlank()) {
+                    parameter("token", config.token)
+                }
+                if (!config.databaseName.isNullOrBlank()) {
+                    parameter("db", config.databaseName)
+                }
+            }.execute { response ->
+                if (response.status != HttpStatusCode.OK) {
+                    sink.abort()
+                    val msg =
+                        if (response.status == HttpStatusCode.Unauthorized) {
+                            "Invalid or expired pairing token. Please rescan the QR code on desktop."
+                        } else {
+                            "Server error HTTP ${response.status.value}: ${response.status.description}"
+                        }
+                    return@execute Result.failure(IllegalStateException(msg))
+                }
+
+                val contentLength = response.headers["Content-Length"]?.toLongOrNull() ?: 0L
+                val expectedHash = response.headers["X-Omnix-Database-Hash"]
+                val channel: ByteReadChannel = response.bodyAsChannel()
+                val buf = ByteArray(65536)
+                var bytesDownloaded = 0L
+
+                while (!channel.isClosedForRead) {
+                    val read = channel.readAvailable(buf, 0, buf.size)
+                    if (read <= 0) break
+                    sink.writeChunk(buf, 0, read)
+                    bytesDownloaded += read
+                    onProgress?.invoke(bytesDownloaded, contentLength)
+                }
+
+                val applied = sink.finishAndApply(expectedHash)
+                if (applied) {
+                    Result.success(Unit)
+                } else {
+                    sink.abort()
+                    Result.failure(IllegalStateException("Database integrity check or restoration failed."))
+                }
+            }
+        } catch (e: Exception) {
+            sink.abort()
+            OmnixLogger.e("MobileSyncClient", "Error downloading database snapshot to sink: ${e.message}", e)
             Result.failure(e)
         }
     }

@@ -59,9 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.sync.data.MobileSyncClient
 import org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer
@@ -444,8 +442,9 @@ fun MobileSyncReceiverDialog(
                                     downloadProgress = 0f
 
                                     scope.launch {
+                                        val sink = PlatformDatabaseRestorer.openStagingSink()
                                         val downloadResult =
-                                            syncClient.downloadSnapshot(config) { downloaded, total ->
+                                            syncClient.downloadSnapshotToSink(config, sink) { downloaded, total ->
                                                 bytesDownloaded = downloaded
                                                 totalBytesToDownload = if (total > 0L) total else totalBytesToDownload
                                                 downloadProgress =
@@ -457,18 +456,7 @@ fun MobileSyncReceiverDialog(
                                             }
 
                                         if (downloadResult.isSuccess) {
-                                            currentStep = SyncStep.APPLYING
-                                            val snapshot = downloadResult.getOrThrow()
-                                            val applied =
-                                                withContext(Dispatchers.Default) {
-                                                    PlatformDatabaseRestorer.applyDatabaseSnapshot(snapshot.data)
-                                                }
-                                            if (applied) {
-                                                currentStep = SyncStep.COMPLETE
-                                            } else {
-                                                statusMessage = "Downloaded snapshot, but failed to write database to storage."
-                                                currentStep = SyncStep.ERROR
-                                            }
+                                            currentStep = SyncStep.COMPLETE
                                         } else {
                                             statusMessage = downloadResult.exceptionOrNull()?.message ?: "Download failed."
                                             currentStep = SyncStep.ERROR

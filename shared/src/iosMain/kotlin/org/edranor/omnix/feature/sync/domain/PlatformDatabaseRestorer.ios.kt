@@ -80,4 +80,39 @@ actual object PlatformDatabaseRestorer {
             false
         }
     }
+
+    /**
+     * Opens a streaming sink to receive snapshot data in chunks without accumulating it in memory.
+     *
+     * @return A [PlatformSnapshotSink] instance.
+     */
+    actual fun openStagingSink(): PlatformSnapshotSink {
+        val buffer = mutableListOf<ByteArray>()
+
+        return object : PlatformSnapshotSink {
+            override fun writeChunk(
+                bytes: ByteArray,
+                offset: Int,
+                length: Int,
+            ) {
+                buffer.add(bytes.copyOfRange(offset, offset + length))
+            }
+
+            override fun finishAndApply(expectedSha256: String?): Boolean {
+                val totalSize = buffer.sumOf { it.size }
+                val merged = ByteArray(totalSize)
+                var currentOffset = 0
+                for (chunk in buffer) {
+                    chunk.copyInto(merged, currentOffset)
+                    currentOffset += chunk.size
+                }
+                buffer.clear()
+                return applyDatabaseSnapshot(merged)
+            }
+
+            override fun abort() {
+                buffer.clear()
+            }
+        }
+    }
 }

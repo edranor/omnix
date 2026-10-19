@@ -37,6 +37,33 @@ fun isValidSqliteDatabase(bytes: ByteArray): Boolean {
 }
 
 /**
+ * Streaming sink receiving chunks of a database snapshot directly from network.
+ */
+interface PlatformSnapshotSink {
+    /**
+     * Writes a chunk of received bytes into the staging destination.
+     */
+    fun writeChunk(
+        bytes: ByteArray,
+        offset: Int,
+        length: Int,
+    )
+
+    /**
+     * Finalizes writing, verifies SHA-256 and SQLite header, and replaces the active database.
+     *
+     * @param expectedSha256 Optional server-provided checksum to verify against.
+     * @return `true` if snapshot was verified and successfully applied; `false` otherwise.
+     */
+    fun finishAndApply(expectedSha256: String?): Boolean
+
+    /**
+     * Aborts the staging write and cleans up temporary resources.
+     */
+    fun abort()
+}
+
+/**
  * Platform service responsible for replacing the active SQLite database with a downloaded snapshot.
  */
 expect object PlatformDatabaseRestorer {
@@ -53,4 +80,11 @@ expect object PlatformDatabaseRestorer {
      * @return `true` if the database was written successfully; `false` otherwise.
      */
     fun applyDatabaseSnapshot(snapshotBytes: ByteArray): Boolean
+
+    /**
+     * Opens a streaming sink to receive snapshot data in chunks without accumulating it in memory.
+     *
+     * @return A [PlatformSnapshotSink] instance.
+     */
+    fun openStagingSink(): PlatformSnapshotSink
 }
