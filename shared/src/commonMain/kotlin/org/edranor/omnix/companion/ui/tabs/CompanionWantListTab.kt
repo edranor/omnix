@@ -17,7 +17,9 @@
 
 package org.edranor.omnix.companion.ui.tabs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,14 +30,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,27 +51,45 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
+import org.edranor.omnix.companion.ui.dialogs.CompanionAcquireItemDialog
+import org.edranor.omnix.companion.ui.dialogs.CompanionDispositionDialog
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.parseDateToNum
+import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
+import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.theme.Dimens
+import org.koin.compose.getKoin
 
 /**
  * Filter mode for the Companion Want List and Inventory lookup.
@@ -75,6 +101,12 @@ enum class WantListFilterMode {
     /** Show items marked as OWNED to verify existing holdings and acquisition prices. */
     OWNED,
 
+    /** Show items marked as FOR_SALE / DISPOSAL (items planned to sell). */
+    DISPOSAL,
+
+    /** Show items marked as SOLD (disposed). */
+    SOLD,
+
     /** Show all inventory items regardless of status. */
     ALL,
 }
@@ -84,18 +116,40 @@ enum class WantListFilterMode {
  *
  * @param viewModel Injected [InventoryListViewModel] providing inventory items.
  * @param onSelectItem Callback invoked to view reference item details.
+ * @param inventoryRepository Injected [InventoryRepository] for marking items acquired directly from cards.
  * @param modifier Composable layout modifier.
  */
 @Composable
 fun CompanionWantListTab(
     viewModel: InventoryListViewModel,
     onSelectItem: (ReferenceItemModel) -> Unit,
+    inventoryRepository: InventoryRepository? = getKoin().getOrNull(),
     modifier: Modifier = Modifier,
 ) {
+    val scope = rememberCoroutineScope()
     var filterMode by remember { mutableStateOf(WantListFilterMode.WANTED) }
     var localSearchQuery by remember { mutableStateOf("") }
 
+    val conditionsRepository: ConditionsRepository? = getKoin().getOrNull()
+    var conditions by remember { mutableStateOf<List<ConditionModel>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        conditions = conditionsRepository?.getAllConditions()?.firstOrNull() ?: emptyList()
+    }
+
+    var acquiringItem by remember { mutableStateOf<InventoryItemDetailsModel?>(null) }
+    var disposingItem by remember { mutableStateOf<InventoryItemDetailsModel?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+    }
+
     val rawItems by viewModel.items.collectAsState(initial = null)
+
+    val wantedCount = remember(rawItems) { rawItems?.count { it.inventoryItem.status == InventoryStatus.WANTED } ?: 0 }
+    val ownedCount = remember(rawItems) { rawItems?.count { it.inventoryItem.status == InventoryStatus.OWNED } ?: 0 }
+    val disposalCount = remember(rawItems) { rawItems?.count { it.inventoryItem.status == InventoryStatus.FOR_SALE } ?: 0 }
+    val soldCount = remember(rawItems) { rawItems?.count { it.inventoryItem.status == InventoryStatus.SOLD } ?: 0 }
+    val totalCount = remember(rawItems) { rawItems?.size ?: 0 }
 
     // Filter items according to active filter chip and search query
     val filteredItems =
@@ -106,6 +160,8 @@ fun CompanionWantListTab(
                     when (filterMode) {
                         WantListFilterMode.WANTED -> item.inventoryItem.status == InventoryStatus.WANTED
                         WantListFilterMode.OWNED -> item.inventoryItem.status == InventoryStatus.OWNED
+                        WantListFilterMode.DISPOSAL -> item.inventoryItem.status == InventoryStatus.FOR_SALE
+                        WantListFilterMode.SOLD -> item.inventoryItem.status == InventoryStatus.SOLD
                         WantListFilterMode.ALL -> true
                     }
                 if (!matchesFilter) return@filter false
@@ -126,272 +182,808 @@ fun CompanionWantListTab(
             }
         }
 
-    Column(modifier = modifier.fillMaxSize().padding(horizontal = Dimens.paddingMedium)) {
-        // Fast touch search input
-        OutlinedTextField(
-            value = localSearchQuery,
-            onValueChange = { localSearchQuery = it },
-            modifier = Modifier.fillMaxWidth().padding(top = Dimens.paddingSmall, bottom = 4.dp),
-            placeholder = {
-                Text(
-                    when (filterMode) {
-                        WantListFilterMode.WANTED -> "Search want list (code, year, title)..."
-                        WantListFilterMode.OWNED -> "Search owned items (code, condition)..."
-                        WantListFilterMode.ALL -> "Search all inventory items..."
-                    },
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = "Search",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            trailingIcon = {
-                if (localSearchQuery.isNotEmpty()) {
-                    IconButton(onClick = { localSearchQuery = "" }) {
-                        Icon(imageVector = Icons.Outlined.Close, contentDescription = "Clear search")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-        )
+    val snackbarHostState = remember { SnackbarHostState() }
 
-        // Filter chips: Wanted vs. Owned vs. All
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { innerPadding ->
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = Dimens.paddingMedium),
         ) {
-            FilterChip(
-                selected = filterMode == WantListFilterMode.WANTED,
-                onClick = { filterMode = WantListFilterMode.WANTED },
-                label = { Text("Wanted") },
-                leadingIcon =
-                    if (filterMode == WantListFilterMode.WANTED) {
-                        { Icon(Icons.Outlined.Star, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    } else {
-                        null
-                    },
-            )
-
-            FilterChip(
-                selected = filterMode == WantListFilterMode.OWNED,
-                onClick = { filterMode = WantListFilterMode.OWNED },
-                label = { Text("Owned") },
-                leadingIcon =
-                    if (filterMode == WantListFilterMode.OWNED) {
-                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    } else {
-                        null
-                    },
-            )
-
-            FilterChip(
-                selected = filterMode == WantListFilterMode.ALL,
-                onClick = { filterMode = WantListFilterMode.ALL },
-                label = { Text("All") },
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Text(
-                text = "${filteredItems.size} items",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
-        // Items list
-        if (rawItems == null) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else if (filteredItems.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
-                contentAlignment = Alignment.Center,
+            // Fast touch compact search input
+            Surface(
+                modifier = Modifier.fillMaxWidth().height(40.dp).padding(top = 2.dp, bottom = 2.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
             ) {
-                Text(
-                    text =
-                        when {
-                            localSearchQuery.isNotBlank() ->
-                                "No matching items found for \"$localSearchQuery\"."
-                            filterMode == WantListFilterMode.WANTED ->
-                                "Your want list is currently empty.\nMark items as WANTED in Omnix to browse them here."
-                            filterMode == WantListFilterMode.OWNED ->
-                                "No owned inventory items found in the current collection snapshot."
-                            else ->
-                                "No inventory items found."
-                        },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-            ) {
-                items(
-                    items = filteredItems,
-                    key = { it.inventoryItem.id },
-                ) { item ->
-                    CompanionWantListCard(
-                        item = item,
-                        onClick = {
-                            item.referenceItem?.let { onSelectItem(it) }
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = "Search",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    BasicTextField(
+                        value = localSearchQuery,
+                        onValueChange = { localSearchQuery = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle =
+                            MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        decorationBox = { innerTextField ->
+                            if (localSearchQuery.isEmpty()) {
+                                Text(
+                                    text =
+                                        when (filterMode) {
+                                            WantListFilterMode.WANTED -> "Search want list (code, year, title)..."
+                                            WantListFilterMode.OWNED -> "Search owned items (code, condition)..."
+                                            WantListFilterMode.DISPOSAL -> "Search disposal items..."
+                                            WantListFilterMode.SOLD -> "Search sold items..."
+                                            WantListFilterMode.ALL -> "Search all inventory items..."
+                                        },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            innerTextField()
                         },
                     )
+                    if (localSearchQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = { localSearchQuery = "" },
+                            modifier = Modifier.size(24.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Clear search",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Filter chips: Wanted vs. Owned vs. Disposal vs. Sold vs. All (horizontally scrollable, never vertically wrapped)
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterChip(
+                    selected = filterMode == WantListFilterMode.WANTED,
+                    onClick = { filterMode = WantListFilterMode.WANTED },
+                    label = { Text("Wanted ($wantedCount)", maxLines = 1) },
+                    leadingIcon =
+                        if (filterMode == WantListFilterMode.WANTED) {
+                            { Icon(Icons.Outlined.Star, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else {
+                            null
+                        },
+                )
+
+                FilterChip(
+                    selected = filterMode == WantListFilterMode.OWNED,
+                    onClick = { filterMode = WantListFilterMode.OWNED },
+                    label = { Text("Owned ($ownedCount)", maxLines = 1) },
+                    leadingIcon =
+                        if (filterMode == WantListFilterMode.OWNED) {
+                            { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else {
+                            null
+                        },
+                )
+
+                FilterChip(
+                    selected = filterMode == WantListFilterMode.DISPOSAL,
+                    onClick = { filterMode = WantListFilterMode.DISPOSAL },
+                    label = { Text("Disposal ($disposalCount)", maxLines = 1) },
+                    leadingIcon =
+                        if (filterMode == WantListFilterMode.DISPOSAL) {
+                            { Icon(Icons.Outlined.Sell, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else {
+                            null
+                        },
+                )
+
+                FilterChip(
+                    selected = filterMode == WantListFilterMode.SOLD,
+                    onClick = { filterMode = WantListFilterMode.SOLD },
+                    label = { Text("Sold ($soldCount)", maxLines = 1) },
+                    leadingIcon =
+                        if (filterMode == WantListFilterMode.SOLD) {
+                            { Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else {
+                            null
+                        },
+                )
+
+                FilterChip(
+                    selected = filterMode == WantListFilterMode.ALL,
+                    onClick = { filterMode = WantListFilterMode.ALL },
+                    label = { Text("All ($totalCount)", maxLines = 1) },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+            // Items list
+            if (rawItems == null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else if (filteredItems.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text =
+                            when {
+                                localSearchQuery.isNotBlank() ->
+                                    "No matching items found for \"$localSearchQuery\"."
+                                filterMode == WantListFilterMode.WANTED ->
+                                    "Your want list is currently empty.\nMark items as WANTED in Omnix to browse them here."
+                                filterMode == WantListFilterMode.OWNED ->
+                                    "No owned inventory items found in the current collection snapshot."
+                                filterMode == WantListFilterMode.DISPOSAL ->
+                                    "No items marked for disposal found in the current collection."
+                                filterMode == WantListFilterMode.SOLD ->
+                                    "No disposed or sold items found in the current collection."
+                                else ->
+                                    "No inventory items found."
+                            },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                ) {
+                    items(
+                        items = filteredItems,
+                        key = { it.inventoryItem.id },
+                    ) { item ->
+                        CompanionWantListCard(
+                            item = item,
+                            viewModel = viewModel,
+                            onClick = {
+                                item.referenceItem?.let { onSelectItem(it) }
+                            },
+                            onMarkAcquired = {
+                                acquiringItem = item
+                            },
+                            onRemoveWanted = {
+                                scope.launch {
+                                    val existing = inventoryRepository?.getInventoryItemById(item.inventoryItem.id)?.firstOrNull()
+                                    inventoryRepository?.deleteInventoryItem(item.inventoryItem.id)
+                                    viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                                    val result =
+                                        snackbarHostState.showSnackbar(
+                                            message = "Removed \"${item.referenceItem?.title ?: "Item"}\" from Want List",
+                                            actionLabel = "Undo",
+                                            duration = SnackbarDuration.Short,
+                                        )
+                                    if (result == SnackbarResult.ActionPerformed && existing != null) {
+                                        inventoryRepository?.insertInventoryItem(existing)
+                                        viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                                    }
+                                }
+                            },
+                            onMarkDisposal = {
+                                scope.launch {
+                                    inventoryRepository?.updateInventoryItemsStatus(
+                                        listOf(item.inventoryItem.id),
+                                        InventoryStatus.FOR_SALE,
+                                    )
+                                    viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                                    val result =
+                                        snackbarHostState.showSnackbar(
+                                            message = "Moved \"${item.referenceItem?.title ?: "Item"}\" to Disposal list",
+                                            actionLabel = "Undo",
+                                            duration = SnackbarDuration.Short,
+                                        )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        inventoryRepository?.updateInventoryItemsStatus(
+                                            listOf(item.inventoryItem.id),
+                                            InventoryStatus.OWNED,
+                                        )
+                                        viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                                    }
+                                }
+                            },
+                            onRevertDisposal = {
+                                scope.launch {
+                                    inventoryRepository?.updateInventoryItemsStatus(
+                                        listOf(item.inventoryItem.id),
+                                        InventoryStatus.OWNED,
+                                    )
+                                    viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                                    val result =
+                                        snackbarHostState.showSnackbar(
+                                            message = "Kept \"${item.referenceItem?.title ?: "Item"}\" in collection",
+                                            actionLabel = "Undo",
+                                            duration = SnackbarDuration.Short,
+                                        )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        inventoryRepository?.updateInventoryItemsStatus(
+                                            listOf(item.inventoryItem.id),
+                                            InventoryStatus.FOR_SALE,
+                                        )
+                                        viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                                    }
+                                }
+                            },
+                            onMarkSold = {
+                                disposingItem = item
+                            },
+                            onMoveToWanted = {
+                                scope.launch {
+                                    val existing = inventoryRepository?.getInventoryItemById(item.inventoryItem.id)?.firstOrNull()
+                                    if (existing != null) {
+                                        inventoryRepository?.updateInventoryItem(
+                                            existing.copy(
+                                                status = InventoryStatus.WANTED,
+                                                soldDate = null,
+                                                soldDateNum = null,
+                                                soldTo = null,
+                                                dispositionNotes = null,
+                                                financialDetails =
+                                                    existing.financialDetails?.copy(
+                                                        soldPrice = null,
+                                                        realizedGainLoss = null,
+                                                    ),
+                                            ),
+                                        )
+                                    } else {
+                                        inventoryRepository?.updateInventoryItemsStatus(
+                                            listOf(item.inventoryItem.id),
+                                            InventoryStatus.WANTED,
+                                        )
+                                    }
+                                    viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                                    val result =
+                                        snackbarHostState.showSnackbar(
+                                            message = "Moved \"${item.referenceItem?.title ?: "Item"}\" back to Want List",
+                                            actionLabel = "Undo",
+                                            duration = SnackbarDuration.Short,
+                                        )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        inventoryRepository?.updateInventoryItemsStatus(
+                                            listOf(item.inventoryItem.id),
+                                            InventoryStatus.OWNED,
+                                        )
+                                        viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                                    }
+                                }
+                            },
+                            onRevertSold = {
+                                scope.launch {
+                                    val existing = inventoryRepository?.getInventoryItemById(item.inventoryItem.id)?.firstOrNull()
+                                    if (existing != null) {
+                                        inventoryRepository?.updateInventoryItem(
+                                            existing.copy(
+                                                status = InventoryStatus.OWNED,
+                                                soldDate = null,
+                                                soldDateNum = null,
+                                                soldTo = null,
+                                                dispositionNotes = null,
+                                                financialDetails =
+                                                    existing.financialDetails?.copy(
+                                                        soldPrice = null,
+                                                        realizedGainLoss = null,
+                                                    ),
+                                            ),
+                                        )
+                                    } else {
+                                        inventoryRepository?.updateInventoryItemsStatus(
+                                            listOf(item.inventoryItem.id),
+                                            InventoryStatus.OWNED,
+                                        )
+                                    }
+                                    viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                                    val result =
+                                        snackbarHostState.showSnackbar(
+                                            message = "Reverted sale for \"${item.referenceItem?.title ?: "Item"}\"",
+                                            actionLabel = "Undo",
+                                            duration = SnackbarDuration.Short,
+                                        )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        if (existing != null) {
+                                            inventoryRepository?.updateInventoryItem(existing)
+                                        } else {
+                                            inventoryRepository?.updateInventoryItemsStatus(
+                                                listOf(item.inventoryItem.id),
+                                                InventoryStatus.SOLD,
+                                            )
+                                        }
+                                        viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
     }
+
+    acquiringItem?.let { target ->
+        val ref = target.referenceItem
+        CompanionAcquireItemDialog(
+            itemTitle = ref?.title ?: "Item",
+            catalogCode = ref?.catalogCode,
+            conditions = conditions,
+            onConfirm = { price, seller, date, conditionId ->
+                scope.launch {
+                    val existing = inventoryRepository?.getInventoryItemById(target.inventoryItem.id)?.firstOrNull()
+                    if (existing != null) {
+                        inventoryRepository?.updateInventoryItem(
+                            existing.copy(
+                                status = InventoryStatus.OWNED,
+                                conditionId = conditionId ?: existing.conditionId,
+                                acquisitionDate = date,
+                                acquisitionDateNum = date?.let { parseDateToNum(it) },
+                                acquiredFrom = seller,
+                                financialDetails =
+                                    (existing.financialDetails ?: FinancialDetails()).copy(
+                                        purchasePrice = price ?: existing.financialDetails?.purchasePrice,
+                                    ),
+                            ),
+                        )
+                    } else {
+                        inventoryRepository?.updateInventoryItemsStatus(
+                            listOf(target.inventoryItem.id),
+                            InventoryStatus.OWNED,
+                        )
+                    }
+                    acquiringItem = null
+                    viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                    val result =
+                        snackbarHostState.showSnackbar(
+                            message = "Marked \"${ref?.title ?: "Item"}\" as Acquired",
+                            actionLabel = "Undo",
+                            duration = SnackbarDuration.Short,
+                        )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        inventoryRepository?.updateInventoryItemsStatus(
+                            listOf(target.inventoryItem.id),
+                            InventoryStatus.WANTED,
+                        )
+                        viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                    }
+                }
+            },
+            onDismiss = { acquiringItem = null },
+        )
+    }
+
+    disposingItem?.let { target ->
+        val ref = target.referenceItem
+        CompanionDispositionDialog(
+            itemTitle = ref?.title ?: "Item",
+            catalogCode = ref?.catalogCode,
+            costBasis = target.purchasePrice,
+            onConfirm = { soldPrice, buyer, soldDate, notes ->
+                scope.launch {
+                    val existing = inventoryRepository?.getInventoryItemById(target.inventoryItem.id)?.firstOrNull()
+                    if (existing != null) {
+                        val cost = existing.purchasePrice ?: 0.0
+                        val gainLoss = soldPrice?.let { it - cost }
+                        inventoryRepository?.updateInventoryItem(
+                            existing.copy(
+                                status = InventoryStatus.SOLD,
+                                soldDate = soldDate,
+                                soldDateNum = soldDate?.let { parseDateToNum(it) },
+                                soldTo = buyer,
+                                dispositionNotes = notes,
+                                financialDetails =
+                                    (existing.financialDetails ?: FinancialDetails()).copy(
+                                        soldPrice = soldPrice,
+                                        realizedGainLoss = gainLoss,
+                                    ),
+                            ),
+                        )
+                    } else {
+                        inventoryRepository?.updateInventoryItemsStatus(
+                            listOf(target.inventoryItem.id),
+                            InventoryStatus.SOLD,
+                        )
+                    }
+                    disposingItem = null
+                    viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                    val result =
+                        snackbarHostState.showSnackbar(
+                            message = "Recorded sale for \"${ref?.title ?: "Item"}\"",
+                            actionLabel = "Undo",
+                            duration = SnackbarDuration.Short,
+                        )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        if (existing != null) {
+                            inventoryRepository?.updateInventoryItem(existing)
+                        } else {
+                            inventoryRepository?.updateInventoryItemsStatus(
+                                listOf(target.inventoryItem.id),
+                                InventoryStatus.OWNED,
+                            )
+                        }
+                        viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                    }
+                }
+            },
+            onDismiss = { disposingItem = null },
+        )
+    }
 }
 
 /**
- * Mobile touch card displaying condition, pricing, location, and status for an inventory copy.
+ * Mobile touch card displaying specimen image, condition, pricing, location, and status for an inventory copy.
  */
 @Composable
 private fun CompanionWantListCard(
     item: InventoryItemDetailsModel,
+    viewModel: InventoryListViewModel,
     onClick: () -> Unit,
+    onMarkAcquired: () -> Unit,
+    onRemoveWanted: () -> Unit,
+    onMarkDisposal: () -> Unit,
+    onRevertDisposal: () -> Unit,
+    onMarkSold: () -> Unit,
+    onMoveToWanted: () -> Unit,
+    onRevertSold: () -> Unit,
 ) {
     val ref = item.referenceItem
     val isWanted = item.inventoryItem.status == InventoryStatus.WANTED
+    val isOwned = item.inventoryItem.status == InventoryStatus.OWNED
+    val isDisposal = item.inventoryItem.status == InventoryStatus.FOR_SALE
+    val isSold = item.inventoryItem.status == InventoryStatus.SOLD
 
     Card(
         modifier = Modifier.fillMaxWidth().clickable(enabled = ref != null, onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Header: Title and Status Badge
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = ref?.title ?: ("Item #" + item.inventoryItem.id.take(8)),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-
-                // Status chip
-                val (chipBg, chipFg, chipText) =
-                    if (isWanted) {
-                        Triple(Color(0xFFF57F17).copy(alpha = 0.15f), Color(0xFFF57F17), "★ WANTED")
-                    } else {
-                        Triple(Color(0xFF2E7D32).copy(alpha = 0.15f), Color(0xFF2E7D32), "✓ OWNED")
-                    }
-
+            // Specimen / Reference thumbnail
+            if (ref != null) {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = chipBg,
-                    modifier = Modifier.padding(start = 8.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.size(72.dp),
+                    tonalElevation = 1.dp,
+                ) {
+                    CatalogItemImage(
+                        item = ref,
+                        imagePath = item.inventoryItem.inventoryImage ?: ref.primaryImage,
+                        onLoadImageBlob = viewModel::loadImageBlob,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                // Header: Title and Status Badge
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = chipText,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        text = ref?.title ?: ("Item #" + item.inventoryItem.id.take(8)),
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = chipFg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                }
-            }
 
-            // Subtitle: Catalog Code, Country, Year
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ref?.catalogCode?.let { code ->
-                    Text(
-                        text = code,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                ref?.countryName?.let { country ->
-                    Text(
-                        text = country,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                ref?.issueYear?.let { year ->
-                    Text(
-                        text = "($year)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+                    // Status / Action buttons
+                    when {
+                        isWanted -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(start = 8.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                                    modifier = Modifier.clickable(onClick = onRemoveWanted),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Remove from Want List",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Text(
+                                            text = "Remove",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
 
-            // Key facts: Condition, Paid, Value, Location
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                // Condition
-                item.conditionName?.let { condition ->
-                    Column {
-                        Text(
-                            text = "CONDITION",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(text = condition, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.clickable(onClick = onMarkAcquired),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = "Mark as Acquired",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Text(
+                                            text = "Acquired",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        isOwned -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(start = 8.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFE65100).copy(alpha = 0.12f),
+                                    modifier = Modifier.clickable(onClick = onMarkDisposal),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Sell,
+                                            contentDescription = "Mark for Disposal",
+                                            tint = Color(0xFFE65100),
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Text(
+                                            text = "Disposal",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFE65100),
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFF2E7D32).copy(alpha = 0.12f),
+                                    modifier = Modifier.clickable(onClick = onMoveToWanted),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Text(
+                                            text = "✓ OWNED",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF2E7D32),
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Outlined.Undo,
+                                            contentDescription = "Move back to Want List",
+                                            tint = Color(0xFF2E7D32),
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        isDisposal -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(start = 8.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFF7B1FA2).copy(alpha = 0.12f),
+                                    modifier = Modifier.clickable(onClick = onMarkSold),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Payments,
+                                            contentDescription = "Record Sale",
+                                            tint = Color(0xFF7B1FA2),
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Text(
+                                            text = "Sell",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF7B1FA2),
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFE65100).copy(alpha = 0.12f),
+                                    modifier = Modifier.clickable(onClick = onRevertDisposal),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Text(
+                                            text = "DISPOSAL",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFE65100),
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Outlined.Undo,
+                                            contentDescription = "Keep in Collection",
+                                            tint = Color(0xFFE65100),
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        isSold -> {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFF7B1FA2).copy(alpha = 0.15f),
+                                modifier =
+                                    Modifier
+                                        .padding(start = 8.dp)
+                                        .clickable(onClick = onRevertSold),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = "✓ SOLD",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF7B1FA2),
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.Undo,
+                                        contentDescription = "Revert sale back to Owned",
+                                        tint = Color(0xFF7B1FA2),
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
-                // Purchase price
-                item.purchasePrice?.let { price ->
-                    Column {
+                // Subtitle: Catalog Code, Country, Year
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ref?.catalogCode?.let { code ->
                         Text(
-                            text = "PAID",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            text = code,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    ref?.countryName?.let { country ->
+                        Text(
+                            text = country,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                    ref?.issueYear?.let { year ->
+                        Text(
+                            text = "($year)",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(text = "$$price", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
-                // Current / catalog value
-                item.currentValue?.let { value ->
-                    Column {
-                        Text(
-                            text = "VALUE",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(text = "$$value", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                // Key facts: 2-column wrapped rows to ensure legible mobile rendering without text squashing
+                val facts =
+                    buildList {
+                        item.conditionName?.takeIf { it.isNotBlank() }?.let { add("CONDITION" to it) }
+                        item.purchasePrice?.let { add("PAID" to "$$it") }
+                        item.currentValue?.let { add("VALUE" to "$$it") }
+                        item.inventoryItem.soldPrice?.let { add("SOLD" to "$$it") }
+                        item.inventoryItem.soldTo?.takeIf { it.isNotBlank() }?.let { add("BUYER" to it) }
+                        item.inventoryItem.soldDate?.takeIf { it.isNotBlank() }?.let { add("DATE" to it) }
+                        item.locationSummaries?.takeIf { it.isNotBlank() }?.let { add("LOCATION" to it) }
                     }
-                }
 
-                // Location
-                item.locationSummaries?.let { loc ->
-                    Column {
-                        Text(
-                            text = "LOCATION",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(text = loc, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (facts.isNotEmpty()) {
+                    facts.chunked(2).forEach { rowFacts ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            rowFacts.forEach { (label, value) ->
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = value,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (rowFacts.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }

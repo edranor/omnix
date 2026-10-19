@@ -337,6 +337,7 @@ fun BulkAddToInventoryDialog(
                                 when (selectedStatus) {
                                     InventoryStatus.OWNED -> "Owned"
                                     InventoryStatus.WANTED -> "Wanted"
+                                    InventoryStatus.FOR_SALE -> "Disposal"
                                     InventoryStatus.IN_TRANSIT -> "In Transit"
                                     InventoryStatus.SOLD -> "Sold"
                                     InventoryStatus.TRADED -> "Traded"

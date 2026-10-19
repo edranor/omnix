@@ -57,6 +57,7 @@ class DatabaseMigrationManager {
 
         ensureTypographyColumnsExist(driver)
         ensureReportDefinitionOutputFormatConstraint(driver)
+        ensureInventoryItemStatusConstraint(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
     }
@@ -415,5 +416,206 @@ class DatabaseMigrationManager {
                 driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
             }
         }
+    }
+
+    private fun ensureInventoryItemStatusConstraint(driver: SqlDriver) {
+        val tableSql =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT sql FROM sqlite_master WHERE type='table' AND name='inventory_item';",
+                    mapper = { cursor ->
+                        QueryResult.Value(
+                            if (cursor.next().value) cursor.getString(0) ?: "" else "",
+                        )
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (_: Exception) {
+                ""
+            }
+
+        if (tableSql.isNotBlank() && !tableSql.contains("'FOR_SALE'")) {
+            OmnixLogger.i("DatabaseMigrationManager", "Migrating inventory_item table to include FOR_SALE status...")
+            try {
+                driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+                driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
+                driver.execute(null, "DROP VIEW IF EXISTS category_summary_view;", 0)
+                migrateInventoryItemTable(driver)
+                recreateInventoryItemViews(driver)
+            } catch (e: Exception) {
+                OmnixLogger.e("DatabaseMigrationManager", "Failed to migrate inventory_item table", e)
+            } finally {
+                driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            }
+        }
+    }
+
+    private fun migrateInventoryItemTable(driver: SqlDriver) {
+        driver.execute(
+            null,
+            """
+            CREATE TABLE inventory_item_dg_tmp (
+                id TEXT PRIMARY KEY,
+                reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
+                condition_id INTEGER REFERENCES condition_grade(id) ON DELETE SET NULL,
+                status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT', 'FOR_SALE', 'DISPOSAL')),
+                acquisition_date TEXT,
+                acquisition_date_num INTEGER CHECK (acquisition_date_num IS NULL OR (acquisition_date_num >= 10000101 AND acquisition_date_num <= 99991231)),
+                acquired_from TEXT,
+                sold_date TEXT,
+                sold_date_num INTEGER CHECK (sold_date_num IS NULL OR (sold_date_num >= 10000101 AND sold_date_num <= 99991231)),
+                sold_to TEXT,
+                disposition_notes TEXT,
+                custom_attributes TEXT DEFAULT '{}' CHECK (custom_attributes IS NULL OR json_valid(custom_attributes)),
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(
+            null,
+            """
+            INSERT INTO inventory_item_dg_tmp (
+                id, reference_item_id, condition_id, status, acquisition_date, acquisition_date_num,
+                acquired_from, sold_date, sold_date_num, sold_to, disposition_notes, custom_attributes, created_at
+            )
+            SELECT id, reference_item_id, condition_id, status, acquisition_date, acquisition_date_num,
+                acquired_from, sold_date, sold_date_num, sold_to, disposition_notes, custom_attributes, created_at
+            FROM inventory_item;
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(null, "DROP TABLE inventory_item;", 0)
+        driver.execute(null, "ALTER TABLE inventory_item_dg_tmp RENAME TO inventory_item;", 0)
+        driver.execute(
+            null,
+            "CREATE INDEX IF NOT EXISTS idx_inventory_item_reference_item ON inventory_item(reference_item_id);",
+            0,
+        )
+        driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_inventory_item_status ON inventory_item(status);", 0)
+        driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_inventory_item_acq_date ON inventory_item(acquisition_date_num);", 0)
+        driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_inventory_item_sold_date ON inventory_item(sold_date_num);", 0)
+    }
+
+    @Suppress("LongMethod")
+    private fun recreateInventoryItemViews(driver: SqlDriver) {
+        driver.execute(
+            null,
+            """
+            CREATE VIEW inventory_item_view AS
+            SELECT 
+                i.id,
+                i.reference_item_id,
+                i.condition_id,
+                cond.name AS condition_name,
+                cond.code AS condition_code,
+                cond.description AS condition_description,
+                cond.grade_value AS condition_grade_value,
+                i.status,
+                i.acquisition_date,
+                i.acquisition_date_num,
+                i.acquired_from,
+                i.sold_date,
+                i.sold_date_num,
+                i.sold_to,
+                i.disposition_notes,
+                i.custom_attributes,
+                i.created_at,
+                iif.currency,
+                iif.purchase_price,
+                iif.original_purchase_price,
+                iif.original_currency,
+                iif.cost_additional,
+                iif.current_value,
+                iif.sold_price,
+                iif.realized_gain_loss,
+                iif.unrealized_gain_loss,
+                iic.service AS certification_service,
+                iic.cert_number AS certification_number,
+                iic.grade AS certification_grade,
+                iic.url AS certification_url,
+                riv.title,
+                riv.category_id,
+                riv.country_name,
+                riv.issue_year,
+                riv.section_id,
+                riv.section_name,
+                riv.section_display_name,
+                NULLIF(COALESCE(
+                    (SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1),
+                    riv.primary_image_path
+                ), '') AS primary_image_path,
+                NULLIF((SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS inventory_image_path,
+                COALESCE(
+                    (SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY sort_order ASC, created_at ASC)),
+                    ''
+                ) AS all_inventory_images_string,
+                riv.catalog_code,
+                riv.catalog_code_prefix,
+                riv.catalog_code_number,
+                riv.catalog_code_suffix,
+                riv.face_value,
+                riv.face_value_num,
+                riv.issue_date,
+                riv.issue_date_num,
+                riv.details,
+                COALESCE(
+                    (SELECT SUM(loc.quantity)
+                     FROM inventory_item_location_view loc
+                     WHERE loc.inventory_item_id = i.id),
+                    0
+                ) AS quantity,
+                COALESCE(
+                    (SELECT loc.location_name
+                     FROM inventory_item_location_view loc
+                     WHERE loc.inventory_item_id = i.id
+                     ORDER BY loc.location_name ASC LIMIT 1),
+                    ''
+                ) AS location,
+                COALESCE(
+                    (SELECT GROUP_CONCAT(loc.location_id || '::' || COALESCE(loc.location_name, '') || '::' || loc.quantity, '|||')
+                     FROM inventory_item_location_view loc
+                     WHERE loc.inventory_item_id = i.id),
+                    ''
+                ) AS locations_string
+            FROM inventory_item i
+            LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
+            LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
+            LEFT JOIN condition_grade cond ON i.condition_id = cond.id
+            LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(
+            null,
+            """
+            CREATE VIEW category_summary_view AS
+            SELECT 
+                cs.id,
+                cs.code,
+                cs.name,
+                cs.display_name,
+                cs.ui_schema,
+                cs.validation_schema,
+                cs.schema_definition,
+                cs.inventory_schema_definition,
+                cs.default_publisher_id,
+                cs.created_at,
+                COUNT(DISTINCT ri.id) AS total_reference_items,
+                COUNT(DISTINCT ii.id) AS total_inventory_items,
+                COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN 1 ELSE 0 END), 0) AS owned_count,
+                COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count,
+                COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.purchase_price + COALESCE(iif.cost_additional, 0.0) ELSE 0 END), 0.0) AS total_purchase_cost,
+                COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.current_value ELSE 0 END), 0.0) AS total_current_value
+            FROM category_schema cs
+            LEFT JOIN reference_item ri ON ri.category_id = cs.id
+            LEFT JOIN inventory_item ii ON ii.reference_item_id = ri.id
+            LEFT JOIN inventory_item_financial iif ON ii.id = iif.inventory_item_id
+            GROUP BY cs.id;
+            """.trimIndent(),
+            0,
+        )
     }
 }

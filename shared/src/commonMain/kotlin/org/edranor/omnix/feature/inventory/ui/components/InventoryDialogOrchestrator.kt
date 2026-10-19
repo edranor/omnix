@@ -388,6 +388,7 @@ fun InventoryDialogOrchestrator(
                             when (status) {
                                 InventoryStatus.OWNED -> "Owned"
                                 InventoryStatus.WANTED -> "Wanted"
+                                InventoryStatus.FOR_SALE -> "Disposal"
                                 InventoryStatus.SOLD -> "Sold"
                                 InventoryStatus.TRADED -> "Traded"
                                 InventoryStatus.IN_TRANSIT -> "In Transit"

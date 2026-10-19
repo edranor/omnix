@@ -66,6 +66,7 @@ import org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer
 import org.edranor.omnix.feature.sync.domain.SyncConnectionConfig
 import org.edranor.omnix.feature.sync.domain.SyncInfoResponse
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.PlatformKeepScreenOn
 import org.koin.compose.getKoin
 
 private enum class SyncStep {
@@ -107,6 +108,9 @@ fun MobileSyncReceiverDialog(
     var totalBytesToDownload by remember { mutableLongStateOf(0L) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var isOpeningDatabase by remember { mutableStateOf(false) }
+
+    // Keep mobile display awake and prevent screensaver while downloading or restoring
+    PlatformKeepScreenOn(enabled = currentStep == SyncStep.DOWNLOADING || currentStep == SyncStep.APPLYING)
 
     fun parseConfig(): SyncConnectionConfig? {
         val parsed = SyncConnectionConfig.parse(addressInput) ?: return null

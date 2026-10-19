@@ -81,7 +81,7 @@ actual object PlatformDatabaseRestorer {
         val stagingFile = File(parentDir, "${targetFile.name}.staging")
         if (stagingFile.exists()) stagingFile.delete()
 
-        val fos = java.io.FileOutputStream(stagingFile)
+        val fos = java.io.BufferedOutputStream(java.io.FileOutputStream(stagingFile), 262144)
         val digest = java.security.MessageDigest.getInstance("SHA-256")
         val headerBuf = ByteArray(16)
         var headerBytesRead = 0
@@ -124,8 +124,14 @@ actual object PlatformDatabaseRestorer {
                     File(parentDir, "${targetFile.name}-wal").delete()
                     File(parentDir, "${targetFile.name}-shm").delete()
 
-                    stagingFile.copyTo(targetFile, overwrite = true)
-                    stagingFile.delete()
+                    if (targetFile.exists()) {
+                        targetFile.delete()
+                    }
+                    val renamed = stagingFile.renameTo(targetFile)
+                    if (!renamed) {
+                        stagingFile.copyTo(targetFile, overwrite = true)
+                        stagingFile.delete()
+                    }
                     OmnixLogger.i("PlatformDatabaseRestorer", "Staged snapshot successfully applied to ${targetFile.absolutePath}")
                     true
                 } catch (e: Exception) {

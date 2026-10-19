@@ -93,7 +93,44 @@ actual object PlatformDatabaseRestorer {
         val stagingFile = File(parentDir, "${targetFile.name}.staging")
         if (stagingFile.exists()) stagingFile.delete()
 
-        val fos = FileOutputStream(stagingFile)
+        // Acquire WakeLock and high-performance WifiLock to prevent OS sleeping or aborting connection
+        val context = appContext
+        val powerManager = context?.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        val wakeLock =
+            powerManager?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "omnix:sync_download")?.apply {
+                setReferenceCounted(false)
+                try {
+                    acquire(10 * 60 * 1000L) // 10 minute timeout
+                } catch (e: Exception) {
+                    OmnixLogger.w("PlatformDatabaseRestorer", "Failed to acquire WakeLock: ${e.message}")
+                }
+            }
+
+        val wifiManager = context?.applicationContext?.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+        val wifiLock =
+            try {
+                @Suppress("DEPRECATION")
+                wifiManager?.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "omnix:sync_wifi")?.apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            } catch (e: Exception) {
+                OmnixLogger.w("PlatformDatabaseRestorer", "Failed to acquire WifiLock: ${e.message}")
+                null
+            }
+
+        fun releaseLocks() {
+            try {
+                if (wakeLock?.isHeld == true) wakeLock.release()
+            } catch (_: Exception) {
+            }
+            try {
+                if (wifiLock?.isHeld == true) wifiLock.release()
+            } catch (_: Exception) {
+            }
+        }
+
+        val fos = java.io.BufferedOutputStream(FileOutputStream(stagingFile), 262144)
         val digest = MessageDigest.getInstance("SHA-256")
         val headerBuf = ByteArray(16)
         var headerBytesRead = 0
@@ -114,7 +151,7 @@ actual object PlatformDatabaseRestorer {
             }
 
             override fun finishAndApply(expectedSha256: String?): Boolean {
-                return try {
+                try {
                     fos.flush()
                     fos.close()
 
@@ -138,17 +175,25 @@ actual object PlatformDatabaseRestorer {
                     File(parentDir, "${targetFile.name}-wal").delete()
                     File(parentDir, "${targetFile.name}-shm").delete()
 
-                    stagingFile.copyTo(targetFile, overwrite = true)
-                    stagingFile.delete()
+                    if (targetFile.exists()) {
+                        targetFile.delete()
+                    }
+                    val renamed = stagingFile.renameTo(targetFile)
+                    if (!renamed) {
+                        stagingFile.copyTo(targetFile, overwrite = true)
+                        stagingFile.delete()
+                    }
                     OmnixLogger.i(
                         "PlatformDatabaseRestorer",
                         "Staged snapshot successfully applied to ${targetFile.absolutePath} (${targetFile.length()} bytes)",
                     )
-                    true
+                    return true
                 } catch (e: Exception) {
                     OmnixLogger.e("PlatformDatabaseRestorer", "Failed applying staged database on Android: ${e.message}", e)
                     stagingFile.delete()
-                    false
+                    return false
+                } finally {
+                    releaseLocks()
                 }
             }
 
@@ -158,6 +203,7 @@ actual object PlatformDatabaseRestorer {
                 } catch (_: Exception) {
                 }
                 stagingFile.delete()
+                releaseLocks()
             }
         }
     }

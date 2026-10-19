@@ -944,8 +944,8 @@ class JvmEmbeddedApiServer(
 
     private fun computeFileSha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buf = ByteArray(65536)
+        java.io.BufferedInputStream(file.inputStream(), 262144).use { input ->
+            val buf = ByteArray(262144)
             var len: Int
             while (input.read(buf).also { len = it } != -1) {
                 digest.update(buf, 0, len)
@@ -958,9 +958,9 @@ class JvmEmbeddedApiServer(
         file: File,
         exchange: HttpExchange,
     ) {
-        file.inputStream().use { input ->
-            exchange.responseBody.use { output ->
-                val buf = ByteArray(65536)
+        java.io.BufferedInputStream(file.inputStream(), 262144).use { input ->
+            java.io.BufferedOutputStream(exchange.responseBody, 262144).use { output ->
+                val buf = ByteArray(262144)
                 var len: Int
                 while (input.read(buf).also { len = it } != -1) {
                     output.write(buf, 0, len)

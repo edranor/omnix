@@ -276,6 +276,7 @@ fun InventoryAllocationDialog(
                             when (selectedStatus) {
                                 InventoryStatus.OWNED -> "Owned"
                                 InventoryStatus.WANTED -> "Wanted"
+                                InventoryStatus.FOR_SALE -> "Disposal"
                                 InventoryStatus.SOLD -> "Sold"
                                 InventoryStatus.TRADED -> "Traded"
                                 InventoryStatus.IN_TRANSIT -> "In Transit"
@@ -733,6 +734,7 @@ private fun InventoryStatusDropdown(
         when (selectedStatus) {
             InventoryStatus.OWNED -> "Owned"
             InventoryStatus.WANTED -> "Wanted"
+            InventoryStatus.FOR_SALE -> "Disposal"
             InventoryStatus.SOLD -> "Sold"
             InventoryStatus.TRADED -> "Traded"
             InventoryStatus.IN_TRANSIT -> "In Transit"
@@ -750,6 +752,7 @@ private fun InventoryStatusDropdown(
                 when (status) {
                     InventoryStatus.OWNED -> "Owned"
                     InventoryStatus.WANTED -> "Wanted"
+                    InventoryStatus.FOR_SALE -> "Disposal"
                     InventoryStatus.SOLD -> "Sold"
                     InventoryStatus.TRADED -> "Traded"
                     InventoryStatus.IN_TRANSIT -> "In Transit"

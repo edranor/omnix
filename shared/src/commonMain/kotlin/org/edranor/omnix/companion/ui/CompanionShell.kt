@@ -39,6 +39,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.companion.ui.screens.CompanionItemDetailScreen
 import org.edranor.omnix.companion.ui.tabs.CompanionCatalogTab
 import org.edranor.omnix.companion.ui.tabs.CompanionIdentifyTab
 import org.edranor.omnix.companion.ui.tabs.CompanionSyncTab
@@ -55,10 +57,7 @@ import org.edranor.omnix.companion.ui.tabs.CompanionWantListTab
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
-import org.edranor.omnix.feature.catalog.ui.ItemDetailsScreenHost
 import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
-import org.edranor.omnix.ui.navigation.AppDestination
-import org.edranor.omnix.ui.navigation.ItemDetailsSource
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -89,19 +88,19 @@ fun CompanionShell(
     settingsRepository: SettingsRepository? = getKoin().getOrNull(),
 ) {
     var currentDestination by remember { mutableStateOf(CompanionDestination.CATALOG) }
-    var selectedItem by remember { mutableStateOf<ReferenceItemModel?>(null) }
+    val itemBackStack = remember { mutableStateListOf<ReferenceItemModel>() }
     val activeDbName by (settingsRepository?.activeDatabaseName?.collectAsState() ?: remember { mutableStateOf("omnix.db") })
 
-    val activeItem = selectedItem
-    if (activeItem != null) {
-        // Detailed Item Inspection Screen
-        ItemDetailsScreenHost(
-            dest =
-                AppDestination.ItemDetails(
-                    itemId = activeItem.id,
-                    source = ItemDetailsSource.Catalog,
-                ),
-            onBack = { selectedItem = null },
+    if (itemBackStack.isNotEmpty()) {
+        val activeItem = itemBackStack.last()
+        // Mobile-first touch detail inspection screen
+        CompanionItemDetailScreen(
+            item = activeItem,
+            onBack = {
+                itemBackStack.removeLastOrNull()
+                inventoryViewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+            },
+            onSelectVariant = { variant -> itemBackStack.add(variant) },
         )
     } else {
         Scaffold(
@@ -192,19 +191,19 @@ fun CompanionShell(
                     CompanionDestination.CATALOG -> {
                         CompanionCatalogTab(
                             viewModel = catalogViewModel,
-                            onSelectItem = { item -> selectedItem = item },
+                            onSelectItem = { item -> itemBackStack.add(item) },
                         )
                     }
                     CompanionDestination.WANT_LIST -> {
                         CompanionWantListTab(
                             viewModel = inventoryViewModel,
-                            onSelectItem = { item -> selectedItem = item },
+                            onSelectItem = { item -> itemBackStack.add(item) },
                         )
                     }
                     CompanionDestination.IDENTIFY -> {
                         CompanionIdentifyTab(
                             viewModel = catalogViewModel,
-                            onSelectItem = { item -> selectedItem = item },
+                            onSelectItem = { item -> itemBackStack.add(item) },
                         )
                     }
                     CompanionDestination.SYNC -> {

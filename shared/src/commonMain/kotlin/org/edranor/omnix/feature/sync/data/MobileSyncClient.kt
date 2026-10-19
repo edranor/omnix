@@ -36,6 +36,8 @@ import org.edranor.omnix.feature.sync.domain.PlatformSnapshotSink
 import org.edranor.omnix.feature.sync.domain.SyncConnectionConfig
 import org.edranor.omnix.feature.sync.domain.SyncInfoResponse
 import org.edranor.omnix.util.sha256
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * Network client responsible for contacting the desktop API server, validating connectivity,
@@ -124,16 +126,23 @@ class MobileSyncClient(
                 val contentLength = response.headers["Content-Length"]?.toLongOrNull() ?: 0L
                 val expectedHash = response.headers["X-Omnix-Database-Hash"]
                 val channel: ByteReadChannel = response.bodyAsChannel()
-                val buf = ByteArray(65536)
+                val buf = ByteArray(262144)
                 var bytesDownloaded = 0L
+                val timeSource = kotlin.time.TimeSource.Monotonic
+                var lastProgressMark = timeSource.markNow()
 
                 while (!channel.isClosedForRead) {
                     val read = channel.readAvailable(buf, 0, buf.size)
                     if (read <= 0) break
                     sink.writeChunk(buf, 0, read)
                     bytesDownloaded += read
-                    onProgress?.invoke(bytesDownloaded, contentLength)
+
+                    if (lastProgressMark.elapsedNow() >= 100.milliseconds || bytesDownloaded == contentLength) {
+                        lastProgressMark = timeSource.markNow()
+                        onProgress?.invoke(bytesDownloaded, contentLength)
+                    }
                 }
+                onProgress?.invoke(bytesDownloaded, contentLength)
 
                 val applied = sink.finishAndApply(expectedHash)
                 if (applied) {

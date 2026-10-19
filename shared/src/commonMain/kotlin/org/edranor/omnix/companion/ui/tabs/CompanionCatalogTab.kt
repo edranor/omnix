@@ -17,10 +17,15 @@
 
 package org.edranor.omnix.companion.ui.tabs
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,22 +33,36 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +85,12 @@ import androidx.compose.ui.unit.sp
 import org.edranor.omnix.companion.domain.CompanionOwnershipInfo
 import org.edranor.omnix.companion.domain.CompanionOwnershipStatus
 import org.edranor.omnix.companion.domain.resolveOwnershipInfo
+import org.edranor.omnix.companion.ui.dialogs.CompanionCountryPickerDialog
+import org.edranor.omnix.companion.ui.dialogs.CompanionSearchBuilderDialog
+import org.edranor.omnix.companion.ui.dialogs.CompanionSectionPickerDialog
+import org.edranor.omnix.companion.ui.dialogs.CompanionSetPickerDialog
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.presentation.CatalogIntent
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
@@ -89,9 +114,69 @@ fun CompanionCatalogTab(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
+    val collectibleSets by viewModel.collectibleSets.collectAsState()
     val items = state.items ?: emptyList()
     val totalItems = state.totalItems
     val listState = rememberLazyListState()
+
+    var showCountryPicker by remember { mutableStateOf(false) }
+    var showSectionPicker by remember { mutableStateOf(false) }
+    var showSetPicker by remember { mutableStateOf(false) }
+    var showSearchBuilder by remember { mutableStateOf(false) }
+
+    val sectionResolutionEngine = remember { SectionResolutionEngine() }
+    val sectionsForResolution =
+        remember(state.allSections, state.catalogSections) {
+            if (state.allSections.isNotEmpty()) state.allSections else state.catalogSections
+        }
+    val filteredSets =
+        remember(collectibleSets, state.selectedCountryId, state.selectedSectionId, sectionsForResolution) {
+            collectibleSets.filter { set ->
+                val matchesCountry =
+                    state.selectedCountryId == null ||
+                        set.countryId == state.selectedCountryId ||
+                        (
+                            set.countryId == null &&
+                                set.sectionId != null &&
+                                sectionsForResolution.any { sec ->
+                                    sec.id == set.sectionId && sec.countryId == state.selectedCountryId
+                                }
+                        )
+                val matchesSection =
+                    state.selectedSectionId == null ||
+                        run {
+                            val resolved = sectionResolutionEngine.resolveSectionForSet(set, sectionsForResolution)
+                            resolved?.id == state.selectedSectionId || set.sectionId == state.selectedSectionId
+                        }
+                matchesCountry && matchesSection
+            }
+        }
+
+    val selectedCountry =
+        remember(state.countries, state.selectedCountryId) {
+            state.countries.find { it.id == state.selectedCountryId }
+        }
+    val selectedSection =
+        remember(state.catalogSections, state.selectedSectionId) {
+            state.catalogSections.find { it.id == state.selectedSectionId }
+        }
+    val selectedSet =
+        remember(filteredSets, state.selectedSetId) {
+            filteredSets.find { it.id == state.selectedSetId }
+        }
+
+    LaunchedEffect(state.selectedSetId, collectibleSets, filteredSets) {
+        if (state.selectedSetId != null && collectibleSets.isNotEmpty() && filteredSets.none { it.id == state.selectedSetId }) {
+            viewModel.processIntent(CatalogIntent.SelectSet(null))
+        }
+    }
+
+    val isFiltered =
+        state.selectedCountryId != null ||
+            state.selectedSectionId != null ||
+            state.selectedSetId != null ||
+            state.filterMissingFromCollection ||
+            state.searchQuery.isNotBlank()
 
     // Detect when scrolling near the bottom to trigger next page load
     val shouldLoadMore by remember {
@@ -108,49 +193,366 @@ fun CompanionCatalogTab(
         }
     }
 
+    val activeFilterLabels =
+        remember(
+            state.searchQuery,
+            selectedCountry,
+            selectedSection,
+            selectedSet,
+            state.filterMissingFromCollection,
+        ) {
+            buildList {
+                if (state.searchQuery.isNotBlank()) add("\"${state.searchQuery}\"")
+                selectedCountry?.let { c ->
+                    add(c.code?.takeIf { it.isNotBlank() } ?: c.effectiveDisplayName)
+                }
+                selectedSection?.let { s ->
+                    add(s.displayName?.takeIf { it.isNotBlank() } ?: s.name)
+                }
+                selectedSet?.let { s ->
+                    add(s.name)
+                }
+                if (state.filterMissingFromCollection) {
+                    add("Missing ★")
+                }
+            }
+        }
+    val hasActiveFilters = activeFilterLabels.isNotEmpty()
+
+    var isFiltersExpanded by remember { mutableStateOf(!hasActiveFilters) }
+
     Column(modifier = modifier.fillMaxSize().padding(horizontal = Dimens.paddingMedium)) {
-        // Fast touch search input
-        OutlinedTextField(
-            value = state.searchQuery,
-            onValueChange = { viewModel.processIntent(CatalogIntent.SetSearchQuery(it)) },
-            modifier = Modifier.fillMaxWidth().padding(top = Dimens.paddingSmall, bottom = Dimens.paddingSmall),
-            placeholder = { Text("Search catalog (code, year, country...)") },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = "Search",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            trailingIcon = {
-                if (state.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { viewModel.processIntent(CatalogIntent.SetSearchQuery("")) }) {
-                        Icon(imageVector = Icons.Outlined.Close, contentDescription = "Clear search")
+        // Accordion Header Bar
+        Surface(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .clickable { isFiltersExpanded = !isFiltersExpanded },
+            shape = RoundedCornerShape(10.dp),
+            color =
+                if (hasActiveFilters) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                },
+            border =
+                BorderStroke(
+                    1.dp,
+                    if (hasActiveFilters) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    },
+                ),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = if (hasActiveFilters) Icons.Outlined.FilterList else Icons.Outlined.Search,
+                        contentDescription = null,
+                        tint = if (hasActiveFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = if (hasActiveFilters) activeFilterLabels.joinToString(" • ") else "Search & Filter Catalog",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = if (hasActiveFilters) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (hasActiveFilters) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = if (totalItems == 1L) "1 item" else "$totalItems items",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(
+                        imageVector = if (isFiltersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = if (isFiltersExpanded) "Collapse filters" else "Expand filters",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+
+        // Accordion Content: Search Input and Filter Chips
+        AnimatedVisibility(
+            visible = isFiltersExpanded,
+            enter = expandVertically(),
+            exit = shrinkVertically(),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                // Fast touch compact search input
+                Surface(
+                    modifier = Modifier.fillMaxWidth().height(40.dp).padding(top = 2.dp, bottom = 2.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = "Search",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        BasicTextField(
+                            value = state.searchQuery,
+                            onValueChange = { viewModel.processIntent(CatalogIntent.SetSearchQuery(it)) },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            textStyle =
+                                MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            decorationBox = { innerTextField ->
+                                if (state.searchQuery.isEmpty()) {
+                                    Text(
+                                        text = "Search catalog (code, year, title...)",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                innerTextField()
+                            },
+                        )
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { viewModel.processIntent(CatalogIntent.SetSearchQuery("")) },
+                                modifier = Modifier.size(24.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Clear search",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        IconButton(
+                            onClick = { showSearchBuilder = true },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = "Search Builder",
+                                modifier = Modifier.size(18.dp),
+                                tint = if (state.searchQuery.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-        )
 
-        // Summary bar
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = if (totalItems == 1L) "1 item found" else "$totalItems items found",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            state.categories.firstOrNull { it.id == state.activeCategoryId }?.let { cat ->
-                Text(
-                    text = cat.name,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                // Touch Filter Chips: Country, Section, Set, Missing Only
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    // Country Filter Chip
+                    val isCountryActive = selectedCountry != null
+                    FilterChip(
+                        selected = isCountryActive,
+                        onClick = { showCountryPicker = true },
+                        label = {
+                            Text(
+                                text = selectedCountry?.code?.takeIf { it.isNotBlank() } ?: selectedCountry?.effectiveDisplayName ?: "Country",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 90.dp),
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Public,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        trailingIcon = {
+                            if (isCountryActive) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Clear country filter",
+                                    modifier =
+                                        Modifier.size(16.dp).clickable {
+                                            viewModel.processIntent(CatalogIntent.SelectCountry(null))
+                                        },
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.ArrowDropDown,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        },
+                    )
+
+                    // Section Filter Chip
+                    val isSectionActive = selectedSection != null
+                    FilterChip(
+                        selected = isSectionActive,
+                        onClick = { showSectionPicker = true },
+                        label = {
+                            Text(
+                                text = selectedSection?.displayName?.takeIf { it.isNotBlank() } ?: selectedSection?.name ?: "Section",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 110.dp),
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Folder,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        trailingIcon = {
+                            if (isSectionActive) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Clear section filter",
+                                    modifier =
+                                        Modifier.size(16.dp).clickable {
+                                            viewModel.processIntent(CatalogIntent.SelectSection(null))
+                                        },
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.ArrowDropDown,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        },
+                    )
+
+                    // Set Filter Chip
+                    val isSetActive = selectedSet != null
+                    FilterChip(
+                        selected = isSetActive,
+                        onClick = { showSetPicker = true },
+                        label = {
+                            Text(
+                                text = selectedSet?.name ?: "Set",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 110.dp),
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.CollectionsBookmark,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        trailingIcon = {
+                            if (isSetActive) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Clear set filter",
+                                    modifier =
+                                        Modifier.size(16.dp).clickable {
+                                            viewModel.processIntent(CatalogIntent.SelectSet(null))
+                                        },
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.ArrowDropDown,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        },
+                    )
+
+                    // Missing Only Toggle Icon Button (compact 32dp icon button, saves space)
+                    val isMissing = state.filterMissingFromCollection
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color =
+                            if (isMissing) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.5f,
+                                )
+                            },
+                        border =
+                            BorderStroke(
+                                1.dp,
+                                if (isMissing) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(
+                                        alpha = 0.6f,
+                                    )
+                                },
+                            ),
+                        modifier =
+                            Modifier
+                                .size(32.dp)
+                                .clickable {
+                                    viewModel.processIntent(CatalogIntent.SetFilterMissingFromCollection(!isMissing))
+                                },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isMissing) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                                contentDescription = "Missing Only",
+                                tint = if (isMissing) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+
+                // Summary bar
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (totalItems == 1L) "1 item found" else "$totalItems items found",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    state.categories.firstOrNull { it.id == state.activeCategoryId }?.let { cat ->
+                        Text(
+                            text = cat.name,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
         }
 
@@ -206,6 +608,59 @@ fun CompanionCatalogTab(
                     }
                 }
             }
+        }
+
+        if (showCountryPicker) {
+            CompanionCountryPickerDialog(
+                countries = state.countries,
+                selectedCountryId = state.selectedCountryId,
+                itemCounts = state.itemCountsByCountry,
+                onSelectCountry = { country ->
+                    viewModel.processIntent(CatalogIntent.SelectCountry(country))
+                    isFiltersExpanded = false
+                },
+                onDismissRequest = { showCountryPicker = false },
+            )
+        }
+
+        if (showSectionPicker) {
+            CompanionSectionPickerDialog(
+                sections = state.catalogSections,
+                selectedSectionId = state.selectedSectionId,
+                itemCounts = state.itemCountsBySection,
+                onSelectSection = { section ->
+                    viewModel.processIntent(CatalogIntent.SelectSection(section))
+                    isFiltersExpanded = false
+                },
+                onDismissRequest = { showSectionPicker = false },
+            )
+        }
+
+        if (showSetPicker) {
+            CompanionSetPickerDialog(
+                sets = filteredSets,
+                selectedSetId = state.selectedSetId,
+                onSelectSet = { set ->
+                    viewModel.processIntent(CatalogIntent.SelectSet(set))
+                    isFiltersExpanded = false
+                },
+                onDismissRequest = { showSetPicker = false },
+                activeCountryName = selectedCountry?.effectiveDisplayName,
+                activeSectionName = selectedSection?.displayName?.takeIf { it.isNotBlank() } ?: selectedSection?.name,
+            )
+        }
+
+        if (showSearchBuilder) {
+            CompanionSearchBuilderDialog(
+                initialQuery = state.searchQuery,
+                dynamicDetails = state.dynamicDetails,
+                onApplyQuery = { query ->
+                    viewModel.processIntent(CatalogIntent.SetSearchQuery(query))
+                    isFiltersExpanded = false
+                },
+                onDismiss = { showSearchBuilder = false },
+                fetchMatchCount = { query -> viewModel.getMatchCount(query) },
+            )
         }
     }
 }
@@ -306,6 +761,7 @@ private fun CompanionCatalogItemCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                     }
                 }
@@ -350,12 +806,30 @@ fun CompanionOwnershipBadge(
                     icon = Icons.Outlined.Check,
                 )
             }
+            CompanionOwnershipStatus.FOR_SALE -> {
+                val label = if (ownership.quantity > 1) "Disposal (${ownership.quantity})" else "Disposal"
+                OwnershipBadgeStyle(
+                    bgColor = Color(0xFFE65100).copy(alpha = 0.15f),
+                    textColor = Color(0xFFE65100),
+                    text = label,
+                    icon = Icons.Outlined.Sell,
+                )
+            }
             CompanionOwnershipStatus.WANTED -> {
                 OwnershipBadgeStyle(
                     bgColor = Color(0xFFF57F17).copy(alpha = 0.15f),
                     textColor = Color(0xFFF57F17),
                     text = "Wanted",
                     icon = Icons.Outlined.Star,
+                )
+            }
+            CompanionOwnershipStatus.SOLD -> {
+                val label = "Sold" + (ownership.soldPrice?.let { " • $$it" } ?: "")
+                OwnershipBadgeStyle(
+                    bgColor = Color(0xFF7B1FA2).copy(alpha = 0.15f),
+                    textColor = Color(0xFF7B1FA2),
+                    text = label,
+                    icon = Icons.Outlined.Payments,
                 )
             }
             CompanionOwnershipStatus.NOT_OWNED -> {

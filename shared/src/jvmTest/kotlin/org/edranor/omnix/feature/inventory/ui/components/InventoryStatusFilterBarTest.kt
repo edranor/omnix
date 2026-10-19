@@ -43,6 +43,7 @@ class InventoryStatusFilterBarTest {
         assertEquals(InventoryStatus.TRADED, extractStatusFilter("status:'TRADED'"))
         assertEquals(InventoryStatus.IN_TRANSIT, extractStatusFilter("inventory_status: IN_TRANSIT"))
         assertEquals(InventoryStatus.IN_TRANSIT, extractStatusFilter("status: \"In Transit\""))
+        assertEquals(InventoryStatus.FOR_SALE, extractStatusFilter("status: FOR_SALE"))
         assertEquals(InventoryStatus.OWNED, extractStatusFilter("year:1950 AND status: OWNED"))
         assertNull(extractStatusFilter("status: NON_EXISTENT"))
     }

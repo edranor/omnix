@@ -20,7 +20,7 @@ package org.edranor.omnix.feature.inventory.domain
 import kotlinx.serialization.Serializable
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 
-enum class InventoryStatus { OWNED, WANTED, SOLD, TRADED, IN_TRANSIT }
+enum class InventoryStatus { OWNED, WANTED, SOLD, TRADED, IN_TRANSIT, FOR_SALE }
 
 data class InventoryItemLocationQuantityModel(
     val locationId: String,

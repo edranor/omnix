@@ -108,6 +108,7 @@ fun InventoryStatusFilterBar(
             listOf(
                 InventoryStatus.OWNED to "Owned",
                 InventoryStatus.WANTED to "Wanted",
+                InventoryStatus.FOR_SALE to "Disposal",
                 InventoryStatus.SOLD to "Sold",
                 InventoryStatus.TRADED to "Traded",
                 InventoryStatus.IN_TRANSIT to "In Transit",

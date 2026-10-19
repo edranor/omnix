@@ -43,6 +43,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
+            implementation(libs.androidx.activity.compose)
             implementation(libs.sqldelight.android)
             implementation(libs.ktor.client.okhttp)
             implementation("com.google.zxing:core:3.5.3")
