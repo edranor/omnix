@@ -226,6 +226,43 @@ fun MainViewController(
     }
 }
 
+/**
+ * iOS UIViewController entry point hosting the standalone Omnix Companion UI.
+ */
+@Suppress("FunctionName", "FunctionNaming")
+fun CompanionViewController(): UIViewController {
+    return ComposeUIViewController {
+        val reloadTrigger by databaseReloadTrigger.collectAsState()
+        val currentKoin =
+            androidx.compose.runtime.remember(reloadTrigger) {
+                getOrCreateKoinApp().koin
+            }
+        val viewModelStore = androidx.compose.runtime.remember(reloadTrigger) { androidx.lifecycle.ViewModelStore() }
+        val viewModelStoreOwner =
+            androidx.compose.runtime.remember(reloadTrigger) {
+                object : androidx.lifecycle.ViewModelStoreOwner {
+                    override val viewModelStore = viewModelStore
+                }
+            }
+        androidx.compose.runtime.DisposableEffect(reloadTrigger) {
+            onDispose { viewModelStore.clear() }
+        }
+
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides viewModelStoreOwner,
+        ) {
+            androidx.compose.runtime.key(reloadTrigger) {
+                org.edranor.omnix.companion.CompanionApp(
+                    koin = currentKoin,
+                    onDatabaseReloaded = {
+                        reloadIosDatabase()
+                    },
+                )
+            }
+        }
+    }
+}
+
 fun getDatabasePath(): String {
     // NativeSqliteDriver creates the db in NSDocumentDirectory or ApplicationSupport depending on version.
     // It's safer to just return the path directly from the platform.

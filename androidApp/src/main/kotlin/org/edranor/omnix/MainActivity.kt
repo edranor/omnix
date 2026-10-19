@@ -32,9 +32,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        val isCompanion = packageName.endsWith(".companion")
         val platformModule = (application as? OmnixApplication)?.platformModule ?: org.koin.dsl.module { }
         setContent {
-            App(platformModule = platformModule)
+            if (isCompanion) {
+                org.edranor.omnix.companion.CompanionApp(platformModule = platformModule)
+            } else {
+                App(platformModule = platformModule)
+            }
         }
     }
 }

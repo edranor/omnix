@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.Delete
@@ -147,6 +148,7 @@ data class DrawerConfigurationActions(
  * @param configurationActions Advanced configuration and schema editor actions.
  * @param onShowAboutDialog Callback to show the About dialog.
  * @param onExitRequested Optional callback to exit the application.
+ * @param onEnterCompanionMode Optional callback to switch to mobile Companion Mode.
  * @param navigationShortcutsMode Active navigation shortcut keys mode.
  * @param modifier Modifier to apply to the navigation drawer container.
  * @param topPadding Top inset for the drawer to avoid obscuring the header bar.
@@ -162,6 +164,7 @@ fun AppNavigationDrawer(
     configurationActions: DrawerConfigurationActions = DrawerConfigurationActions(),
     onShowAboutDialog: () -> Unit,
     onExitRequested: (() -> Unit)? = null,
+    onEnterCompanionMode: (() -> Unit)? = null,
     navigationShortcutsMode: NavigationShortcutsMode = NavigationShortcutsMode.BOTH,
     modifier: Modifier = Modifier,
     topPadding: Dp =
@@ -346,6 +349,47 @@ fun AppNavigationDrawer(
                                     )
                                 },
                             )
+
+                            if (onEnterCompanionMode != null) {
+                                NavigationDrawerItem(
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Checklist,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "Companion Mode",
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    },
+                                    selected = false,
+                                    onClick = {
+                                        closeDrawerAnd {
+                                            onEnterCompanionMode()
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                                    colors = itemColors,
+                                    badge = {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                        ) {
+                                            Text(
+                                                text = "Bourse",
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    },
+                                )
+                            }
 
                             var collectionsMenuExpanded by remember { mutableStateOf(false) }
                             val isCollectionsSelected =

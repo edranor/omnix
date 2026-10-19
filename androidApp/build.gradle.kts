@@ -33,6 +33,20 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.9.0-beta.1"
+        manifestPlaceholders["appName"] = "Omnix"
+    }
+    flavorDimensions += "mode"
+    productFlavors {
+        create("full") {
+            dimension = "mode"
+            applicationId = "org.edranor.omnix"
+            manifestPlaceholders["appName"] = "Omnix"
+        }
+        create("companion") {
+            dimension = "mode"
+            applicationId = "org.edranor.omnix.companion"
+            manifestPlaceholders["appName"] = "Omnix Companion"
+        }
     }
     packaging {
         resources {
