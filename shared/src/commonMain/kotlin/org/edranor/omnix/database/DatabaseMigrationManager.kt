@@ -28,6 +28,7 @@ import org.edranor.omnix.feature.reports.data.BuiltInReports
 /**
  * Manages SQLite schema creation, initialization, and system reports seeding using SQLDelight.
  */
+@Suppress("LargeClass")
 class DatabaseMigrationManager {
     /**
      * Inspects the database's `user_version` pragma and executes required schema initialization.
@@ -57,10 +58,123 @@ class DatabaseMigrationManager {
 
         ensureTypographyColumnsExist(driver)
         ensureReportDefinitionOutputFormatConstraint(driver)
+        ensureInventoryItemTableIntegrity(driver)
         ensureInventoryItemStatusConstraint(driver)
         ensureInventoryLotSchemaExists(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
+    }
+
+    private fun ensureInventoryItemTableIntegrity(driver: SqlDriver) {
+        val hasInventoryItem =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_item';",
+                    mapper = { cursor -> QueryResult.Value(cursor.next().value) },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (_: Exception) {
+                false
+            }
+
+        val hasDgTmp =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_item_dg_tmp';",
+                    mapper = { cursor -> QueryResult.Value(cursor.next().value) },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (_: Exception) {
+                false
+            }
+
+        if (!hasInventoryItem && hasDgTmp) {
+            OmnixLogger.w("DatabaseMigrationManager", "Detected orphaned inventory_item_dg_tmp table. Recovering inventory_item...")
+            try {
+                driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+                dropAllInventoryItemDependentViews(driver)
+                driver.execute(null, "ALTER TABLE inventory_item_dg_tmp RENAME TO inventory_item;", 0)
+                ensureInventoryItemLotColumnExists(driver)
+                recreateInventoryItemIndices(driver)
+                recreateInventoryItemViews(driver)
+            } catch (e: Exception) {
+                OmnixLogger.e("DatabaseMigrationManager", "Failed to recover inventory_item from inventory_item_dg_tmp", e)
+            } finally {
+                driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            }
+        } else if (hasInventoryItem && hasDgTmp) {
+            try {
+                driver.execute(null, "DROP TABLE IF EXISTS inventory_item_dg_tmp;", 0)
+            } catch (_: Exception) {
+                // Ignore cleanup error
+            }
+        }
+    }
+
+    private fun ensureInventoryItemLotColumnExists(driver: SqlDriver) {
+        val hasLotId =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "PRAGMA table_info(inventory_item);",
+                    mapper = { cursor ->
+                        var found = false
+                        while (cursor.next().value) {
+                            if (cursor.getString(1)?.equals("lot_id", ignoreCase = true) == true) {
+                                found = true
+                                break
+                            }
+                        }
+                        QueryResult.Value(found)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (_: Exception) {
+                false
+            }
+        if (!hasLotId) {
+            try {
+                driver.execute(
+                    null,
+                    "ALTER TABLE inventory_item ADD COLUMN lot_id TEXT REFERENCES inventory_lot(id) ON DELETE SET NULL;",
+                    0,
+                )
+            } catch (_: Exception) {
+                // Already added
+            }
+        }
+    }
+
+    private fun recreateInventoryItemIndices(driver: SqlDriver) {
+        val statements =
+            listOf(
+                "CREATE INDEX IF NOT EXISTS idx_inventory_item_reference_item ON inventory_item(reference_item_id);",
+                "CREATE INDEX IF NOT EXISTS idx_inventory_item_status ON inventory_item(status);",
+                "CREATE INDEX IF NOT EXISTS idx_inventory_item_acq_date ON inventory_item(acquisition_date_num);",
+                "CREATE INDEX IF NOT EXISTS idx_inventory_item_sold_date ON inventory_item(sold_date_num);",
+                "CREATE INDEX IF NOT EXISTS idx_inventory_item_lot ON inventory_item(lot_id);",
+            )
+        for (sql in statements) {
+            try {
+                driver.execute(null, sql, 0)
+            } catch (_: Exception) {
+                // Index already exists
+            }
+        }
+    }
+
+    private fun dropAllInventoryItemDependentViews(driver: SqlDriver) {
+        driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
+        driver.execute(null, "DROP VIEW IF EXISTS inventory_lot_view;", 0)
+        driver.execute(null, "DROP VIEW IF EXISTS category_summary_view;", 0)
+        driver.execute(null, "DROP VIEW IF EXISTS country_summary_view;", 0)
+        driver.execute(null, "DROP VIEW IF EXISTS publisher_summary_view;", 0)
+        driver.execute(null, "DROP VIEW IF EXISTS collectible_set_view;", 0)
     }
 
     private fun ensureInventoryLotSchemaExists(driver: SqlDriver) {
@@ -97,6 +211,7 @@ class DatabaseMigrationManager {
                 // Table, column or index already exists
             }
         }
+        recreateInventoryItemViews(driver)
     }
 
     private fun ensureTypographyColumnsExist(driver: SqlDriver) {
@@ -477,8 +592,7 @@ class DatabaseMigrationManager {
             OmnixLogger.i("DatabaseMigrationManager", "Migrating inventory_item table to include FOR_SALE status...")
             try {
                 driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
-                driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
-                driver.execute(null, "DROP VIEW IF EXISTS category_summary_view;", 0)
+                dropAllInventoryItemDependentViews(driver)
                 migrateInventoryItemTable(driver)
                 recreateInventoryItemViews(driver)
             } catch (e: Exception) {
@@ -490,11 +604,34 @@ class DatabaseMigrationManager {
     }
 
     private fun migrateInventoryItemTable(driver: SqlDriver) {
+        val hasLotId =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "PRAGMA table_info(inventory_item);",
+                    mapper = { cursor ->
+                        var found = false
+                        while (cursor.next().value) {
+                            if (cursor.getString(1)?.equals("lot_id", ignoreCase = true) == true) {
+                                found = true
+                                break
+                            }
+                        }
+                        QueryResult.Value(found)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (_: Exception) {
+                false
+            }
+
         driver.execute(
             null,
             """
             CREATE TABLE inventory_item_dg_tmp (
                 id TEXT PRIMARY KEY,
+                lot_id TEXT REFERENCES inventory_lot(id) ON DELETE SET NULL,
                 reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
                 condition_id INTEGER REFERENCES condition_grade(id) ON DELETE SET NULL,
                 status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT', 'FOR_SALE', 'DISPOSAL')),
@@ -511,14 +648,16 @@ class DatabaseMigrationManager {
             """.trimIndent(),
             0,
         )
+
+        val selectLotId = if (hasLotId) "lot_id," else "NULL AS lot_id,"
         driver.execute(
             null,
             """
             INSERT INTO inventory_item_dg_tmp (
-                id, reference_item_id, condition_id, status, acquisition_date, acquisition_date_num,
+                id, lot_id, reference_item_id, condition_id, status, acquisition_date, acquisition_date_num,
                 acquired_from, sold_date, sold_date_num, sold_to, disposition_notes, custom_attributes, created_at
             )
-            SELECT id, reference_item_id, condition_id, status, acquisition_date, acquisition_date_num,
+            SELECT id, $selectLotId reference_item_id, condition_id, status, acquisition_date, acquisition_date_num,
                 acquired_from, sold_date, sold_date_num, sold_to, disposition_notes, custom_attributes, created_at
             FROM inventory_item;
             """.trimIndent(),
@@ -526,133 +665,329 @@ class DatabaseMigrationManager {
         )
         driver.execute(null, "DROP TABLE inventory_item;", 0)
         driver.execute(null, "ALTER TABLE inventory_item_dg_tmp RENAME TO inventory_item;", 0)
-        driver.execute(
-            null,
-            "CREATE INDEX IF NOT EXISTS idx_inventory_item_reference_item ON inventory_item(reference_item_id);",
-            0,
-        )
-        driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_inventory_item_status ON inventory_item(status);", 0)
-        driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_inventory_item_acq_date ON inventory_item(acquisition_date_num);", 0)
-        driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_inventory_item_sold_date ON inventory_item(sold_date_num);", 0)
+        recreateInventoryItemIndices(driver)
     }
 
     @Suppress("LongMethod")
     private fun recreateInventoryItemViews(driver: SqlDriver) {
-        driver.execute(
-            null,
-            """
-            CREATE VIEW inventory_item_view AS
-            SELECT 
-                i.id,
-                i.reference_item_id,
-                i.condition_id,
-                cond.name AS condition_name,
-                cond.code AS condition_code,
-                cond.description AS condition_description,
-                cond.grade_value AS condition_grade_value,
-                i.status,
-                i.acquisition_date,
-                i.acquisition_date_num,
-                i.acquired_from,
-                i.sold_date,
-                i.sold_date_num,
-                i.sold_to,
-                i.disposition_notes,
-                i.custom_attributes,
-                i.created_at,
-                iif.currency,
-                iif.purchase_price,
-                iif.original_purchase_price,
-                iif.original_currency,
-                iif.cost_additional,
-                iif.current_value,
-                iif.sold_price,
-                iif.realized_gain_loss,
-                iif.unrealized_gain_loss,
-                iic.service AS certification_service,
-                iic.cert_number AS certification_number,
-                iic.grade AS certification_grade,
-                iic.url AS certification_url,
-                riv.title,
-                riv.category_id,
-                riv.country_name,
-                riv.issue_year,
-                riv.section_id,
-                riv.section_name,
-                riv.section_display_name,
-                NULLIF(COALESCE(
-                    (SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1),
-                    riv.primary_image_path
-                ), '') AS primary_image_path,
-                NULLIF((SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS inventory_image_path,
-                COALESCE(
-                    (SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY sort_order ASC, created_at ASC)),
-                    ''
-                ) AS all_inventory_images_string,
-                riv.catalog_code,
-                riv.catalog_code_prefix,
-                riv.catalog_code_number,
-                riv.catalog_code_suffix,
-                riv.face_value,
-                riv.face_value_num,
-                riv.issue_date,
-                riv.issue_date_num,
-                riv.details,
-                COALESCE(
-                    (SELECT SUM(loc.quantity)
-                     FROM inventory_item_location_view loc
-                     WHERE loc.inventory_item_id = i.id),
-                    0
-                ) AS quantity,
-                COALESCE(
-                    (SELECT loc.location_name
-                     FROM inventory_item_location_view loc
-                     WHERE loc.inventory_item_id = i.id
-                     ORDER BY loc.location_name ASC LIMIT 1),
-                    ''
-                ) AS location,
-                COALESCE(
-                    (SELECT GROUP_CONCAT(loc.location_id || '::' || COALESCE(loc.location_name, '') || '::' || loc.quantity, '|||')
-                     FROM inventory_item_location_view loc
-                     WHERE loc.inventory_item_id = i.id),
-                    ''
-                ) AS locations_string
-            FROM inventory_item i
-            LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
-            LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
-            LEFT JOIN condition_grade cond ON i.condition_id = cond.id
-            LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
-            """.trimIndent(),
-            0,
-        )
-        driver.execute(
-            null,
-            """
-            CREATE VIEW category_summary_view AS
-            SELECT 
-                cs.id,
-                cs.code,
-                cs.name,
-                cs.display_name,
-                cs.ui_schema,
-                cs.validation_schema,
-                cs.schema_definition,
-                cs.inventory_schema_definition,
-                cs.default_publisher_id,
-                cs.created_at,
-                COUNT(DISTINCT ri.id) AS total_reference_items,
-                COUNT(DISTINCT ii.id) AS total_inventory_items,
-                COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN 1 ELSE 0 END), 0) AS owned_count,
-                COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count,
-                COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.purchase_price + COALESCE(iif.cost_additional, 0.0) ELSE 0 END), 0.0) AS total_purchase_cost,
-                COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.current_value ELSE 0 END), 0.0) AS total_current_value
-            FROM category_schema cs
-            LEFT JOIN reference_item ri ON ri.category_id = cs.id
-            LEFT JOIN inventory_item ii ON ii.reference_item_id = ri.id
-            LEFT JOIN inventory_item_financial iif ON ii.id = iif.inventory_item_id
-            GROUP BY cs.id;
-            """.trimIndent(),
-            0,
-        )
+        dropAllInventoryItemDependentViews(driver)
+
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE VIEW inventory_item_view AS
+                SELECT
+                    i.id,
+                    i.lot_id,
+                    lot.name AS lot_name,
+                    lot.lot_type AS lot_type,
+                    i.reference_item_id,
+                    i.condition_id,
+                    i.status,
+                    i.custom_attributes,
+                    i.created_at,
+                    iif.currency,
+                    iif.purchase_price,
+                    iif.original_purchase_price,
+                    iif.original_currency,
+                    iif.cost_additional,
+                    iif.current_value,
+                    iif.sold_price,
+                    i.acquisition_date,
+                    i.acquisition_date_num,
+                    i.sold_date,
+                    i.sold_date_num,
+                    i.acquired_from,
+                    i.sold_to,
+                    i.disposition_notes,
+                    iic.cert_service,
+                    iic.cert_number,
+                    iic.cert_grade,
+                    iic.cert_url,
+                    CASE
+                        WHEN iif.sold_price IS NOT NULL THEN iif.sold_price - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
+                        ELSE NULL
+                    END AS realized_gain_loss,
+                    CASE
+                        WHEN iif.current_value IS NOT NULL THEN iif.current_value - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
+                        ELSE NULL
+                    END AS unrealized_gain_loss,
+                    cond.code AS condition_code,
+                    cond.code AS condition_grade,
+                    cond.description AS condition_description,
+                    riv.title,
+                    riv.category_id,
+                    riv.country_name,
+                    riv.issue_year,
+                    riv.section_id,
+                    riv.section_name,
+                    riv.section_display_name,
+                    NULLIF(COALESCE(
+                        (SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1),
+                        riv.primary_image_path
+                    ), '') AS primary_image_path,
+                    NULLIF((SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS inventory_image_path,
+                    COALESCE(
+                        (SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY sort_order ASC, created_at ASC)),
+                        ''
+                    ) AS all_inventory_images_string,
+                    riv.catalog_code,
+                    riv.catalog_code_prefix,
+                    riv.catalog_code_number,
+                    riv.catalog_code_suffix,
+                    riv.face_value,
+                    riv.face_value_num,
+                    riv.issue_date,
+                    riv.issue_date_num,
+                    riv.details,
+                    COALESCE(
+                        (SELECT SUM(loc.quantity)
+                         FROM inventory_item_location_view loc
+                         WHERE loc.inventory_item_id = i.id),
+                        0
+                    ) AS quantity,
+                    COALESCE(
+                        (SELECT loc.location_name
+                         FROM inventory_item_location_view loc
+                         WHERE loc.inventory_item_id = i.id
+                         ORDER BY loc.location_name ASC LIMIT 1),
+                        ''
+                    ) AS location,
+                    COALESCE(
+                        (SELECT GROUP_CONCAT(loc.location_id || '::' || COALESCE(loc.location_name, '') || '::' || loc.quantity, '|||')
+                         FROM inventory_item_location_view loc
+                         WHERE loc.inventory_item_id = i.id),
+                        ''
+                    ) AS locations_string
+                FROM inventory_item i
+                LEFT JOIN inventory_lot lot ON i.lot_id = lot.id
+                LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
+                LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
+                LEFT JOIN condition_grade cond ON i.condition_id = cond.id
+                LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
+                """.trimIndent(),
+                0,
+            )
+        } catch (e: Exception) {
+            OmnixLogger.w("DatabaseMigrationManager", "Recreate inventory_item_view error: ${e.message}")
+        }
+
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE VIEW inventory_lot_view AS
+                SELECT
+                    lot.id,
+                    lot.name,
+                    lot.lot_type,
+                    lot.seller,
+                    lot.acquisition_date,
+                    lot.acquisition_date_num,
+                    lot.total_cost,
+                    lot.cost_additional,
+                    lot.currency,
+                    lot.allocation_method,
+                    lot.catalog_set_id,
+                    CAST(NULL AS TEXT) AS catalog_set_name,
+                    lot.notes,
+                    lot.created_at,
+                    COUNT(i.id) AS items_count,
+                    COALESCE(SUM(CASE WHEN i.status = 'OWNED' THEN 1 ELSE 0 END), 0) AS owned_count,
+                    COALESCE(SUM(CASE WHEN i.status = 'SOLD' THEN 1 ELSE 0 END), 0) AS sold_count,
+                    COALESCE(SUM(CASE WHEN i.status = 'FOR_SALE' THEN 1 ELSE 0 END), 0) AS for_sale_count,
+                    COALESCE(SUM(COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0)), 0.0) AS total_allocated_cost,
+                    COALESCE(SUM(COALESCE(iif.sold_price, 0.0)), 0.0) AS total_realized_proceeds,
+                    COALESCE(SUM(COALESCE(iif.current_value, 0.0)), 0.0) AS total_current_value
+                FROM inventory_lot lot
+                LEFT JOIN inventory_item i ON lot.id = i.lot_id
+                LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
+                GROUP BY lot.id;
+                """.trimIndent(),
+                0,
+            )
+        } catch (e: Exception) {
+            OmnixLogger.w("DatabaseMigrationManager", "Recreate inventory_lot_view error: ${e.message}")
+        }
+
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE VIEW category_summary_view AS
+                SELECT 
+                    cs.id,
+                    cs.code,
+                    cs.name,
+                    cs.display_name,
+                    cs.ui_schema,
+                    cs.validation_schema,
+                    cs.schema_definition,
+                    cs.inventory_schema_definition,
+                    cs.default_publisher_id,
+                    cs.created_at,
+                    COUNT(DISTINCT ri.id) AS total_reference_items,
+                    COUNT(DISTINCT ii.id) AS total_inventory_items,
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN 1 ELSE 0 END), 0) AS owned_count,
+                    COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count,
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.purchase_price + COALESCE(iif.cost_additional, 0.0) ELSE 0 END), 0.0) AS total_purchase_cost,
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.current_value ELSE 0 END), 0.0) AS total_current_value
+                FROM category_schema cs
+                LEFT JOIN reference_item ri ON ri.category_id = cs.id
+                LEFT JOIN inventory_item ii ON ii.reference_item_id = ri.id
+                LEFT JOIN inventory_item_financial iif ON ii.id = iif.inventory_item_id
+                GROUP BY cs.id;
+                """.trimIndent(),
+                0,
+            )
+        } catch (e: Exception) {
+            OmnixLogger.w("DatabaseMigrationManager", "Recreate category_summary_view error: ${e.message}")
+        }
+
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE VIEW country_summary_view AS
+                SELECT 
+                    c.id,
+                    c.name,
+                    c.code,
+                    c.display_name,
+                    c.created_at,
+                    COUNT(DISTINCT ri.id) AS total_reference_items,
+                    COUNT(DISTINCT ii.id) AS total_inventory_items,
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN 1 ELSE 0 END), 0) AS owned_count,
+                    COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count,
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.purchase_price + COALESCE(iif.cost_additional, 0.0) ELSE 0 END), 0.0) AS total_purchase_cost,
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.current_value ELSE 0 END), 0.0) AS total_current_value
+                FROM country c
+                LEFT JOIN reference_item ri ON ri.country_id = c.id
+                LEFT JOIN inventory_item ii ON ii.reference_item_id = ri.id
+                LEFT JOIN inventory_item_financial iif ON ii.id = iif.inventory_item_id
+                GROUP BY c.id;
+                """.trimIndent(),
+                0,
+            )
+        } catch (e: Exception) {
+            OmnixLogger.w("DatabaseMigrationManager", "Recreate country_summary_view error: ${e.message}")
+        }
+
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE VIEW publisher_summary_view AS
+                SELECT 
+                    p.id,
+                    p.code,
+                    p.name,
+                    p.is_pricing_catalog,
+                    COUNT(DISTINCT ripc.reference_item_id) AS total_reference_items,
+                    COUNT(DISTINCT ii.id) AS total_inventory_items,
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN 1 ELSE 0 END), 0) AS owned_count,
+                    COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count
+                FROM publisher p
+                LEFT JOIN reference_item_publisher_code ripc ON ripc.publisher_id = p.id
+                LEFT JOIN inventory_item ii ON ii.reference_item_id = ripc.reference_item_id
+                GROUP BY p.id;
+                """.trimIndent(),
+                0,
+            )
+        } catch (e: Exception) {
+            OmnixLogger.w("DatabaseMigrationManager", "Recreate publisher_summary_view error: ${e.message}")
+        }
+
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE VIEW collectible_set_view AS
+                SELECT
+                    cs.id,
+                    cs.category_id,
+                    cs.country_id,
+                    derived_sec.section_id AS section_id,
+                    cs.parent_set_id,
+                    cs.name,
+                    cs.code,
+                    cs.set_type,
+                    cs.description,
+                    cs.start_year,
+                    cs.end_year,
+                    cs.expected_items_count,
+                    cs.is_auto_discovered,
+                    cs.is_imported,
+                    cs.created_at,
+                    cat.name AS category_name,
+                    cat.code AS category_code,
+                    co.name AS country_name,
+                    co.code AS country_code,
+                    co.display_name AS country_display_name,
+                    derived_sec.section_name AS section_name,
+                    derived_sec.section_display_name AS section_display_name,
+                    parent_set.name AS parent_set_name,
+                    (
+                        SELECT COUNT(DISTINCT csi.reference_item_id)
+                        FROM collectible_set_item csi
+                        WHERE csi.set_id = cs.id
+                           OR csi.set_id IN (SELECT id FROM collectible_set WHERE parent_set_id = cs.id)
+                    ) AS member_items_count,
+                    (
+                        SELECT COUNT(DISTINCT csi.reference_item_id)
+                        FROM collectible_set_item csi
+                        JOIN inventory_item ii ON csi.reference_item_id = ii.reference_item_id AND ii.status IN ('OWNED', 'FOR_SALE')
+                        WHERE csi.set_id = cs.id
+                           OR csi.set_id IN (SELECT id FROM collectible_set WHERE parent_set_id = cs.id)
+                    ) AS owned_items_count,
+                    latest_val.price AS latest_valuation_price,
+                    latest_val.currency AS latest_valuation_currency,
+                    latest_val.valuation_date AS latest_valuation_date,
+                    latest_val.distribution_mode AS latest_distribution_mode
+                FROM collectible_set cs
+                LEFT JOIN category_schema cat ON cs.category_id = cat.id
+                LEFT JOIN country co ON cs.country_id = co.id
+                LEFT JOIN (
+                    SELECT 
+                        csi.set_id,
+                        CASE 
+                            WHEN COUNT(ri.id) > 0 
+                                 AND COUNT(DISTINCT ri.section_id) = 1 
+                                 AND COUNT(ri.section_id) = COUNT(ri.id)
+                            THEN MAX(ri.section_id)
+                            ELSE NULL 
+                        END AS section_id,
+                        CASE 
+                            WHEN COUNT(ri.id) > 0 
+                                 AND COUNT(DISTINCT ri.section_id) = 1 
+                                 AND COUNT(ri.section_id) = COUNT(ri.id)
+                            THEN MAX(s.name)
+                            ELSE NULL 
+                        END AS section_name,
+                        CASE 
+                            WHEN COUNT(ri.id) > 0 
+                                 AND COUNT(DISTINCT ri.section_id) = 1 
+                                 AND COUNT(ri.section_id) = COUNT(ri.id)
+                            THEN MAX(s.display_name)
+                            ELSE NULL 
+                        END AS section_display_name
+                    FROM collectible_set_item csi
+                    JOIN reference_item ri ON csi.reference_item_id = ri.id
+                    LEFT JOIN catalog_section s ON ri.section_id = s.id
+                    GROUP BY csi.set_id
+                ) derived_sec ON cs.id = derived_sec.set_id
+                LEFT JOIN collectible_set parent_set ON cs.parent_set_id = parent_set.id
+                LEFT JOIN (
+                    SELECT set_id, price, currency, valuation_date, distribution_mode, MAX(valuation_date_num) AS max_date
+                    FROM collectible_set_valuation
+                    GROUP BY set_id
+                ) latest_val ON cs.id = latest_val.set_id;
+                """.trimIndent(),
+                0,
+            )
+        } catch (e: Exception) {
+            OmnixLogger.w("DatabaseMigrationManager", "Recreate collectible_set_view error: ${e.message}")
+        }
     }
 }

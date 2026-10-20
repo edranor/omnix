@@ -92,8 +92,16 @@ fun CompanionSyncTab(
 
     // Refresh collection counts
     LaunchedEffect(referenceItemsRepository, inventoryRepository) {
-        catalogCount = referenceItemsRepository?.getReferenceItemsCount(null)?.firstOrNull() ?: 0L
-        inventoryCount = inventoryRepository?.searchInventoryItemsCount("", null) ?: 0L
+        try {
+            catalogCount = referenceItemsRepository?.getReferenceItemsCount(null)?.firstOrNull() ?: 0L
+        } catch (_: Exception) {
+            catalogCount = 0L
+        }
+        try {
+            inventoryCount = inventoryRepository?.searchInventoryItemsCount("", null) ?: 0L
+        } catch (_: Exception) {
+            inventoryCount = 0L
+        }
     }
 
     if (showSyncDialog) {

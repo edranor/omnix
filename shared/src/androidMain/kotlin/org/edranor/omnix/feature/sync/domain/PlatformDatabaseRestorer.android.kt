@@ -97,13 +97,14 @@ actual object PlatformDatabaseRestorer {
         val context = appContext
         val powerManager = context?.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
         val wakeLock =
-            powerManager?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "omnix:sync_download")?.apply {
-                setReferenceCounted(false)
-                try {
+            try {
+                powerManager?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "omnix:sync_download")?.apply {
+                    setReferenceCounted(false)
                     acquire(10 * 60 * 1000L) // 10 minute timeout
-                } catch (e: Exception) {
-                    OmnixLogger.w("PlatformDatabaseRestorer", "Failed to acquire WakeLock: ${e.message}")
                 }
+            } catch (e: Exception) {
+                OmnixLogger.w("PlatformDatabaseRestorer", "Failed to acquire WakeLock: ${e.message}")
+                null
             }
 
         val wifiManager = context?.applicationContext?.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager

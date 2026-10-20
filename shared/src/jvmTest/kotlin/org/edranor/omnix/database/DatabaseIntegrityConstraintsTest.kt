@@ -449,4 +449,136 @@ class DatabaseIntegrityConstraintsTest {
         val pluginCount = countRows("SELECT count(*) FROM report_definition WHERE output_format = 'PLUGIN';")
         assertEquals(1L, pluginCount)
     }
+
+    @Test
+    fun testCorruptInventoryItemViewRepairedByMigration() {
+        // 1. Manually create a broken view with non-existent columns (as previous migration code did)
+        driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
+        driver.execute(
+            null,
+            """
+            CREATE VIEW inventory_item_view AS
+            SELECT 
+                i.id,
+                cond.name AS condition_name
+            FROM inventory_item i
+            LEFT JOIN condition_grade cond ON i.condition_id = cond.id;
+            """.trimIndent(),
+            0,
+        )
+
+        // 2. Querying the broken view fails with SQLException ("no such column: cond.name")
+        assertFailsWith<SQLException> {
+            countRows("SELECT COUNT(*) FROM inventory_item_view i WHERE 1=1;")
+        }
+
+        // 3. Run migration
+        DatabaseMigrationManager().migrateIfNeeded(driver)
+
+        // 4. Querying the repaired view succeeds cleanly
+        val count = countRows("SELECT COUNT(*) FROM inventory_item_view i WHERE 1=1;")
+        assertEquals(0L, count)
+    }
+
+    @Test
+    fun testOrphanedInventoryItemDgTmpRecoveredByMigration() {
+        // 1. Manually create the orphaned state: inventory_item dropped, inventory_item_dg_tmp existing
+        driver.execute(
+            null,
+            """
+            CREATE TABLE inventory_item_dg_tmp (
+                id TEXT PRIMARY KEY,
+                reference_item_id TEXT,
+                condition_id INTEGER,
+                status TEXT DEFAULT 'OWNED',
+                acquisition_date TEXT,
+                acquisition_date_num INTEGER,
+                acquired_from TEXT,
+                sold_date TEXT,
+                sold_date_num INTEGER,
+                sold_to TEXT,
+                disposition_notes TEXT,
+                custom_attributes TEXT DEFAULT '{}',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item_dg_tmp (id, status) VALUES ('inv-orphaned-1', 'OWNED');",
+            0,
+        )
+        driver.execute(null, "DROP TABLE IF EXISTS inventory_item;", 0)
+
+        // Ensure dependent views are present (which caused SQLite ALTER TABLE failures previously)
+        driver.execute(null, "DROP VIEW IF EXISTS country_summary_view;", 0)
+        driver.execute(
+            null,
+            """
+            CREATE VIEW country_summary_view AS
+            SELECT c.id, COUNT(ii.id) AS total_inventory_items
+            FROM country c
+            LEFT JOIN inventory_item ii ON ii.id = c.id;
+            """.trimIndent(),
+            0,
+        )
+
+        // 2. Run migration
+        DatabaseMigrationManager().migrateIfNeeded(driver)
+
+        // 3. Verify inventory_item was restored and contains the data
+        val rowCount = countRows("SELECT COUNT(*) FROM inventory_item WHERE id = 'inv-orphaned-1';")
+        assertEquals(1L, rowCount)
+
+        // 4. Verify inventory_item_dg_tmp was cleaned up
+        val dgTmpCount = countRows("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='inventory_item_dg_tmp';")
+        assertEquals(0L, dgTmpCount)
+
+        // 5. Verify all views are queryable
+        val itemViewCount = countRows("SELECT COUNT(*) FROM inventory_item_view;")
+        assertEquals(1L, itemViewCount)
+        val countrySummaryCount = countRows("SELECT COUNT(*) FROM country_summary_view;")
+        assertEquals(0L, countrySummaryCount)
+    }
+
+    @Test
+    fun testInventoryItemStatusMigrationWithDependentViews() {
+        // 1. Set up an inventory_item table with older CHECK constraint missing FOR_SALE
+        driver.execute(null, "DROP TABLE IF EXISTS inventory_item;", 0)
+        driver.execute(
+            null,
+            """
+            CREATE TABLE inventory_item (
+                id TEXT PRIMARY KEY,
+                reference_item_id TEXT,
+                condition_id INTEGER,
+                status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT')),
+                acquisition_date TEXT,
+                acquisition_date_num INTEGER,
+                acquired_from TEXT,
+                sold_date TEXT,
+                sold_date_num INTEGER,
+                sold_to TEXT,
+                disposition_notes TEXT,
+                custom_attributes TEXT DEFAULT '{}',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(null, "INSERT INTO inventory_item (id, status) VALUES ('inv-legacy-1', 'OWNED');", 0)
+
+        // 2. Run migration
+        DatabaseMigrationManager().migrateIfNeeded(driver)
+
+        // 3. Verify FOR_SALE can now be inserted
+        driver.execute(null, "INSERT INTO inventory_item (id, status) VALUES ('inv-for-sale-1', 'FOR_SALE');", 0)
+        val count = countRows("SELECT COUNT(*) FROM inventory_item WHERE status = 'FOR_SALE';")
+        assertEquals(1L, count)
+
+        // 4. Verify views work
+        val viewCount = countRows("SELECT COUNT(*) FROM inventory_item_view;")
+        assertEquals(2L, viewCount)
+    }
 }
