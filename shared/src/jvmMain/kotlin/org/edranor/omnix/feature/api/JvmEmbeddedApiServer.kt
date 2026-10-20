@@ -284,7 +284,11 @@ class JvmEmbeddedApiServer(
         val headers = exchange.responseHeaders
         headers.set("Access-Control-Allow-Origin", "*")
         headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, Range")
+        headers.set(
+            "Access-Control-Expose-Headers",
+            "Content-Range, Accept-Ranges, Content-Length, X-Omnix-Database-Hash, X-Omnix-App-Version",
+        )
 
         if (exchange.requestMethod.equals("OPTIONS", ignoreCase = true)) {
             exchange.sendResponseHeaders(204, -1)
@@ -1063,20 +1067,33 @@ class JvmEmbeddedApiServer(
         start: Long,
         length: Long,
     ) {
-        java.io.RandomAccessFile(file, "r").use { raf ->
-            raf.seek(start)
-            val os = java.io.BufferedOutputStream(exchange.responseBody, 262144)
-            val buf = ByteArray(262144)
-            var remaining = length
-            while (remaining > 0) {
-                val toRead = minOf(buf.size.toLong(), remaining).toInt()
-                val read = raf.read(buf, 0, toRead)
-                if (read <= 0) break
-                os.write(buf, 0, read)
-                remaining -= read
+        try {
+            java.io.RandomAccessFile(file, "r").use { raf ->
+                raf.seek(start)
+                java.io.BufferedOutputStream(exchange.responseBody, 262144).use { os ->
+                    copyRange(raf, os, length)
+                }
             }
-            os.flush()
+        } finally {
+            closeExchangeQuietly(exchange)
         }
+    }
+
+    private fun copyRange(
+        raf: java.io.RandomAccessFile,
+        os: java.io.BufferedOutputStream,
+        length: Long,
+    ) {
+        val buf = ByteArray(262144)
+        var remaining = length
+        while (remaining > 0) {
+            val toRead = minOf(buf.size.toLong(), remaining).toInt()
+            val read = raf.read(buf, 0, toRead)
+            if (read <= 0) break
+            os.write(buf, 0, read)
+            remaining -= read
+        }
+        os.flush()
     }
 
     private fun computeFileSha256(file: File): String {
@@ -1095,15 +1112,22 @@ class JvmEmbeddedApiServer(
         file: File,
         exchange: HttpExchange,
     ) {
-        java.io.BufferedInputStream(file.inputStream(), 262144).use { input ->
-            java.io.BufferedOutputStream(exchange.responseBody, 262144).use { output ->
-                val buf = ByteArray(262144)
-                var len: Int
-                while (input.read(buf).also { len = it } != -1) {
-                    output.write(buf, 0, len)
+        try {
+            java.io.BufferedInputStream(file.inputStream(), 262144).use { input ->
+                java.io.BufferedOutputStream(exchange.responseBody, 262144).use { output ->
+                    input.copyTo(output, 262144)
+                    output.flush()
                 }
-                output.flush()
             }
+        } finally {
+            closeExchangeQuietly(exchange)
+        }
+    }
+
+    private fun closeExchangeQuietly(exchange: HttpExchange) {
+        try {
+            exchange.close()
+        } catch (_: Exception) {
         }
     }
 
@@ -1121,12 +1145,17 @@ class JvmEmbeddedApiServer(
         statusCode: Int,
         jsonBody: String,
     ) {
-        val bytes = jsonBody.toByteArray(Charsets.UTF_8)
-        exchange.responseHeaders.set("Content-Type", "application/json; charset=utf-8")
-        exchange.sendResponseHeaders(statusCode, bytes.size.toLong())
-        val os: OutputStream = exchange.responseBody
-        os.write(bytes)
-        os.close()
+        try {
+            val bytes = jsonBody.toByteArray(Charsets.UTF_8)
+            exchange.responseHeaders.set("Content-Type", "application/json; charset=utf-8")
+            exchange.sendResponseHeaders(statusCode, bytes.size.toLong())
+            val os: OutputStream = exchange.responseBody
+            os.write(bytes)
+            os.flush()
+            os.close()
+        } finally {
+            closeExchangeQuietly(exchange)
+        }
     }
 
     companion object {

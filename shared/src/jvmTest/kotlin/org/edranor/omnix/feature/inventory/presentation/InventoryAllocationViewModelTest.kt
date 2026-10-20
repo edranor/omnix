@@ -991,5 +991,41 @@ class InventoryAllocationViewModelTest {
             assertEquals(1, afterItems.size)
             assertEquals(firstId, afterItems[0].id)
             assertEquals("Updated note", afterItems[0].dispositionNotes)
+
+            // Third allocation as WANTED for the same reference item but DIFFERENT specs (e.g. conditionId = 2L / Used)
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_wish_dup",
+                    status = InventoryStatus.WANTED,
+                    conditionId = 2L,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                    dispositionNotes = "Used wanted copy",
+                ),
+            )
+            advanceUntilIdle()
+
+            val multiItems = inventoryRepository.getInventoryItemsForReferenceItem("ref_wish_dup").first()
+            // Must now be 2 items because specifications differ (null vs 2L)
+            assertEquals(2, multiItems.size)
+            assertTrue(multiItems.any { it.conditionId == null && it.dispositionNotes == "Updated note" })
+            assertTrue(multiItems.any { it.conditionId == 2L && it.dispositionNotes == "Used wanted copy" })
+
+            // Fourth allocation as WANTED with conditionId = 2L and distinct custom attributes
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_wish_dup",
+                    status = InventoryStatus.WANTED,
+                    conditionId = 2L,
+                    customAttributesMap = mapOf("centering" to "XF"),
+                    locationQuantities = emptyList(),
+                    dispositionNotes = "XF grade wanted copy",
+                ),
+            )
+            advanceUntilIdle()
+
+            val withAttributesItems = inventoryRepository.getInventoryItemsForReferenceItem("ref_wish_dup").first()
+            assertEquals(3, withAttributesItems.size)
+            assertTrue(withAttributesItems.any { it.conditionId == 2L && it.dispositionNotes == "XF grade wanted copy" })
         }
 }

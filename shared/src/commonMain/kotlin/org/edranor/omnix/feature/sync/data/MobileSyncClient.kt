@@ -58,7 +58,7 @@ class MobileSyncClient(
     private val json = Json { ignoreUnknownKeys = true }
 
     companion object {
-        const val DEFAULT_CHUNK_SIZE = 1024 * 1024L
+        const val DEFAULT_CHUNK_SIZE = 4 * 1024 * 1024L
     }
 
     /**
@@ -93,17 +93,19 @@ class MobileSyncClient(
     }
 
     /**
-     * Streams the complete SQLite database snapshot directly into a [PlatformSnapshotSink] in 64KB chunks.
-     * Peak memory consumption is capped at 64KB, eliminating OutOfMemoryError and GC pauses.
+     * Streams the complete SQLite database snapshot directly into a [PlatformSnapshotSink] in chunks.
+     * Peak memory consumption is capped at 256KB, eliminating OutOfMemoryError and GC pauses.
      *
      * @param config The connection configuration.
      * @param sink Target streaming sink receiving data and applying the database.
+     * @param chunkSize Size of each chunk in bytes (defaults to 4MB).
      * @param onProgress Callback invoked periodically with downloaded bytes and total bytes (if known).
      * @return [Result] containing [Unit] on success.
      */
     suspend fun downloadSnapshotToSink(
         config: SyncConnectionConfig,
         sink: PlatformSnapshotSink,
+        chunkSize: Long = DEFAULT_CHUNK_SIZE,
         onProgress: ((bytesDownloaded: Long, totalBytes: Long) -> Unit)? = null,
     ): Result<Unit> {
         return try {
@@ -111,13 +113,14 @@ class MobileSyncClient(
             var isChunked = false
             var totalBytes = 0L
             var expectedHash: String? = null
+            var firstChunkBytes = 0L
 
             client.prepareGet(url) {
                 if (!config.token.isNullOrBlank()) parameter("token", config.token)
                 if (!config.databaseName.isNullOrBlank()) parameter("db", config.databaseName)
                 parameter("chunkIndex", 0)
-                parameter("chunkSize", DEFAULT_CHUNK_SIZE)
-                headers.append("Range", "bytes=0-${DEFAULT_CHUNK_SIZE - 1}")
+                parameter("chunkSize", chunkSize)
+                headers.append("Range", "bytes=0-${chunkSize - 1}")
             }.execute { response ->
                 when (response.status) {
                     HttpStatusCode.PartialContent -> {
@@ -125,13 +128,13 @@ class MobileSyncClient(
                         val contentRange = response.headers["Content-Range"]
                         totalBytes = contentRange?.substringAfter("/")?.toLongOrNull() ?: 0L
                         expectedHash = response.headers["X-Omnix-Database-Hash"]
-                        readChannelToSink(response.bodyAsChannel(), totalBytes, 0L, sink, onProgress)
+                        firstChunkBytes = readChannelToSink(response.bodyAsChannel(), totalBytes, 0L, sink, onProgress)
                     }
                     HttpStatusCode.OK -> {
                         isChunked = false
                         totalBytes = response.headers["Content-Length"]?.toLongOrNull() ?: 0L
                         expectedHash = response.headers["X-Omnix-Database-Hash"]
-                        readChannelToSink(response.bodyAsChannel(), totalBytes, 0L, sink, onProgress)
+                        firstChunkBytes = readChannelToSink(response.bodyAsChannel(), totalBytes, 0L, sink, onProgress)
                     }
                     HttpStatusCode.Unauthorized -> {
                         sink.abort()
@@ -144,8 +147,8 @@ class MobileSyncClient(
                 }
             }
 
-            if (isChunked && totalBytes > DEFAULT_CHUNK_SIZE) {
-                downloadRemainingChunks(config, url, totalBytes, sink, onProgress)
+            if (isChunked && firstChunkBytes < totalBytes) {
+                downloadRemainingChunks(config, url, firstChunkBytes, totalBytes, chunkSize, sink, onProgress)
             }
 
             val applied = sink.finishAndApply(expectedHash)
@@ -165,32 +168,37 @@ class MobileSyncClient(
     private suspend fun downloadRemainingChunks(
         config: SyncConnectionConfig,
         baseUrl: String,
+        initialDownloaded: Long,
         totalBytes: Long,
+        chunkSize: Long,
         sink: PlatformSnapshotSink,
         onProgress: ((bytesDownloaded: Long, totalBytes: Long) -> Unit)?,
     ) {
-        var bytesDownloaded = DEFAULT_CHUNK_SIZE
+        var bytesDownloaded = initialDownloaded
         var chunkIndex = 1
 
         while (bytesDownloaded < totalBytes) {
-            val start = chunkIndex * DEFAULT_CHUNK_SIZE
-            val end = minOf(start + DEFAULT_CHUNK_SIZE - 1, totalBytes - 1)
-            val expectedChunkLen = end - start + 1
+            val start = bytesDownloaded
+            val end = minOf(start + chunkSize - 1, totalBytes - 1)
+            var chunkBytesRead = 0L
 
             client.prepareGet(baseUrl) {
                 if (!config.token.isNullOrBlank()) parameter("token", config.token)
                 if (!config.databaseName.isNullOrBlank()) parameter("db", config.databaseName)
                 parameter("chunkIndex", chunkIndex)
-                parameter("chunkSize", DEFAULT_CHUNK_SIZE)
+                parameter("chunkSize", chunkSize)
                 headers.append("Range", "bytes=$start-$end")
             }.execute { response ->
                 if (response.status != HttpStatusCode.PartialContent && response.status != HttpStatusCode.OK) {
                     error("Failed downloading chunk $chunkIndex: HTTP ${response.status}")
                 }
-                readChannelToSink(response.bodyAsChannel(), totalBytes, bytesDownloaded, sink, onProgress)
+                chunkBytesRead = readChannelToSink(response.bodyAsChannel(), totalBytes, bytesDownloaded, sink, onProgress)
             }
 
-            bytesDownloaded += expectedChunkLen
+            if (chunkBytesRead <= 0L) {
+                error("Received 0 bytes for chunk $chunkIndex at offset $bytesDownloaded of $totalBytes")
+            }
+            bytesDownloaded += chunkBytesRead
             chunkIndex++
         }
     }
@@ -201,7 +209,7 @@ class MobileSyncClient(
         initialBytesDownloaded: Long,
         sink: PlatformSnapshotSink,
         onProgress: ((bytesDownloaded: Long, totalBytes: Long) -> Unit)?,
-    ) {
+    ): Long {
         val buf = ByteArray(262144)
         var bytesInThisChannel = 0L
         val timeSource = TimeSource.Monotonic
@@ -220,6 +228,7 @@ class MobileSyncClient(
             }
         }
         onProgress?.invoke(initialBytesDownloaded + bytesInThisChannel, totalBytes)
+        return bytesInThisChannel
     }
 
     /**

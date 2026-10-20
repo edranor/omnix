@@ -160,6 +160,32 @@ class MobileSyncIntegrationTest {
         }
 
     @Test
+    fun testDownloadSnapshotToSink_multiChunkStreaming() =
+        runBlocking {
+            val token = server.generateSyncToken(300)
+            val config =
+                SyncConnectionConfig(
+                    host = "127.0.0.1",
+                    port = serverPort,
+                    token = token,
+                    databaseName = "test_sync.db",
+                )
+
+            val sink = PlatformDatabaseRestorer.openStagingSink()
+            val progressSteps = mutableListOf<Long>()
+            // sampleData is ~16KB. With chunkSize = 4KB, it requires multiple chunks.
+            val result =
+                syncClient.downloadSnapshotToSink(config, sink, chunkSize = 4096L) { bytes, _ ->
+                    progressSteps.add(bytes)
+                }
+
+            assertTrue(result.isSuccess, "downloadSnapshotToSink multi-chunk should succeed: ${result.exceptionOrNull()?.message}")
+            assertTrue(progressSteps.size >= 4, "Should have received multiple progress updates across chunks: ${progressSteps.size}")
+            assertTrue(tempRestoredFile.exists(), "Restored target file must exist")
+            assertEquals(sampleData.size.toLong(), tempRestoredFile.length())
+        }
+
+    @Test
     fun testApplyDatabaseSnapshotRejectsInvalidSqliteFile() {
         val invalidBytes = "This is not a valid SQLite database file".encodeToByteArray()
         val result = PlatformDatabaseRestorer.applyDatabaseSnapshot(invalidBytes)

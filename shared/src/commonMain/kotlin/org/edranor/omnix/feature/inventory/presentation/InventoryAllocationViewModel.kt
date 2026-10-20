@@ -503,7 +503,11 @@ class InventoryAllocationViewModel(
         if (intent.status == InventoryStatus.WANTED) {
             val existingItems =
                 inventoryRepository.getInventoryItemsForReferenceItem(intent.referenceItemId).firstOrNull() ?: emptyList()
-            val existingWanted = existingItems.firstOrNull { it.status == InventoryStatus.WANTED }
+            val existingWanted =
+                existingItems.firstOrNull { existing ->
+                    existing.status == InventoryStatus.WANTED &&
+                        hasSameSpecifications(existing, intent.conditionId, intent.customAttributesMap)
+                }
             if (existingWanted != null) {
                 val updatedItem =
                     existingWanted.copy(
@@ -738,6 +742,17 @@ class InventoryAllocationViewModel(
         } catch (e: Exception) {
             emptyMap()
         }
+    }
+
+    internal fun hasSameSpecifications(
+        existing: InventoryItemModel,
+        targetConditionId: Long?,
+        targetAttributesMap: Map<String, String>,
+    ): Boolean {
+        if (existing.conditionId != targetConditionId) return false
+        val existingAttrs = parseCustomAttributes(existing.customAttributes).filterValues { it.isNotBlank() }
+        val targetAttrs = targetAttributesMap.filterValues { it.isNotBlank() }
+        return existingAttrs == targetAttrs
     }
 
     private fun addImage(

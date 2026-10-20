@@ -129,8 +129,27 @@ fun InventoryAllocationDialog(
     var selectedLocationId by remember { mutableStateOf<String?>(null) }
 
     val dynamicValues = remember { mutableStateMapOf<String, String>() }
-    var effectiveInventoryItemId by remember(inventoryItemId) { mutableStateOf(inventoryItemId) }
     var initializedFromEdit by remember(inventoryItemId) { mutableStateOf(false) }
+
+    val matchingExistingWantedItem =
+        remember(state.value.existingItems, selectedStatus, selectedConditionId, dynamicValues.toMap()) {
+            if (selectedStatus == InventoryStatus.WANTED && inventoryItemId == null) {
+                state.value.existingItems.firstOrNull { existing ->
+                    existing.status == InventoryStatus.WANTED &&
+                        viewModel.hasSameSpecifications(existing, selectedConditionId, dynamicValues.toMap())
+                }
+            } else {
+                null
+            }
+        }
+
+    val otherWantedConditions =
+        remember(state.value.existingItems) {
+            state.value.existingItems
+                .filter { it.status == InventoryStatus.WANTED }
+                .mapNotNull { it.conditionName ?: it.conditionCode }
+                .distinct()
+        }
 
     DisposableEffect(inventoryItemId) {
         onDispose {
@@ -142,25 +161,14 @@ fun InventoryAllocationDialog(
         viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem(referenceItemId))
     }
 
-    LaunchedEffect(effectiveInventoryItemId) {
-        val currentId = effectiveInventoryItemId
-        if (currentId != null) {
-            viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(currentId))
-        }
-    }
-
-    LaunchedEffect(state.value.existingItems, effectiveInventoryItemId) {
-        if (effectiveInventoryItemId == null && initialStatus == InventoryStatus.WANTED) {
-            val existingWanted = state.value.existingItems.firstOrNull { it.status == InventoryStatus.WANTED }
-            if (existingWanted != null) {
-                effectiveInventoryItemId = existingWanted.id
-                viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(existingWanted.id))
-            }
+    LaunchedEffect(inventoryItemId) {
+        if (inventoryItemId != null) {
+            viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(inventoryItemId))
         }
     }
 
     LaunchedEffect(state.value.baseCurrency, state.value.currencies) {
-        if (effectiveInventoryItemId == null && !userModifiedCurrency) {
+        if (inventoryItemId == null && !userModifiedCurrency) {
             val effectiveBase =
                 state.value.baseCurrency.takeIf { it.isNotBlank() }
                     ?: state.value.currencies.firstOrNull()
@@ -170,10 +178,9 @@ fun InventoryAllocationDialog(
         }
     }
 
-    LaunchedEffect(state.value.editingItem, effectiveInventoryItemId) {
+    LaunchedEffect(state.value.editingItem, inventoryItemId) {
         val item = state.value.editingItem
-        val currentId = effectiveInventoryItemId
-        if (item != null && item.id == currentId && !initializedFromEdit) {
+        if (item != null && item.id == inventoryItemId && !initializedFromEdit) {
             selectedStatus = if (initialStatus != item.status) initialStatus else item.status
             selectedConditionId = item.conditionId
             currency = item.financialDetails?.currency ?: state.value.baseCurrency
@@ -275,9 +282,9 @@ fun InventoryAllocationDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         val titleText =
                             when {
-                                effectiveInventoryItemId != null ->
-                                    if (selectedStatus == InventoryStatus.WANTED) "Edit Wishlist Item (Already in Wishlist)" else "Edit Inventory Item"
-                                selectedStatus == InventoryStatus.WANTED -> "Add to Wishlist"
+                                inventoryItemId != null -> "Edit Inventory Item"
+                                selectedStatus == InventoryStatus.WANTED ->
+                                    if (matchingExistingWantedItem != null) "Edit Wishlist Item (Already in Wishlist)" else "Add to Wishlist"
                                 else -> "Add to Collection"
                             }
                         Text(
@@ -286,6 +293,19 @@ fun InventoryAllocationDialog(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                        if (matchingExistingWantedItem != null) {
+                            Text(
+                                text = "Item already in wishlist with this specification. Saving will update it.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        } else if (inventoryItemId == null && selectedStatus == InventoryStatus.WANTED && otherWantedConditions.isNotEmpty()) {
+                            Text(
+                                text = "Also in wishlist: ${otherWantedConditions.joinToString(", ")}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         val statusText =
                             when (selectedStatus) {
                                 InventoryStatus.OWNED -> "Owned"
@@ -652,11 +672,10 @@ fun InventoryAllocationDialog(
                                         }
 
                                     coroutineScope.launch {
-                                        val idToUpdate = effectiveInventoryItemId ?: inventoryItemId
-                                        if (idToUpdate != null) {
+                                        if (inventoryItemId != null) {
                                             viewModel.processIntent(
                                                 InventoryAllocationIntent.UpdateItem(
-                                                    inventoryItemId = idToUpdate,
+                                                    inventoryItemId = inventoryItemId,
                                                     referenceItemId = referenceItemId,
                                                     status = selectedStatus,
                                                     conditionId = selectedConditionId,
