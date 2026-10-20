@@ -424,7 +424,7 @@ fun CatalogItemImage(
             color = containerColor,
             border = border,
         ) {
-            Box(contentAlignment = alignment, modifier = Modifier.padding(contentPadding)) {
+            Box(contentAlignment = alignment, modifier = Modifier.fillMaxSize().padding(contentPadding)) {
                 imageContent()
             }
         }

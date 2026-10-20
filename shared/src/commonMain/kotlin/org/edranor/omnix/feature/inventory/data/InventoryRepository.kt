@@ -48,6 +48,7 @@ class InventoryRepositoryImpl(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val driver: app.cash.sqldelight.db.SqlDriver? = null,
     private val eventBus: OmnixEventBus? = null,
+    private val appEventBus: org.edranor.omnix.core.eventbus.AppEventBus? = null,
 ) : InventoryRepository {
     private val queries = database.collectiblesQueries
 
@@ -165,6 +166,7 @@ class InventoryRepositoryImpl(
                     locationId = item.locationQuantities.firstOrNull()?.locationId,
                 ),
             )
+            appEventBus?.notifyReferenceItemUpdated(item.referenceItemId ?: "")
         }
     }
 
@@ -244,6 +246,7 @@ class InventoryRepositoryImpl(
                 ),
             )
         }
+        appEventBus?.notifyReferenceItemUpdated(item.referenceItemId ?: "")
     }
 
     override suspend fun deleteInventoryItem(id: String) {
@@ -253,6 +256,7 @@ class InventoryRepositoryImpl(
                 queries.deleteInventoryItem(id)
             }
         }
+        appEventBus?.notifyReferenceItemUpdated("")
     }
 
     override suspend fun deleteInventoryItems(ids: List<String>) {
@@ -265,6 +269,7 @@ class InventoryRepositoryImpl(
                 }
             }
         }
+        appEventBus?.notifyReferenceItemUpdated("")
     }
 
     override suspend fun updateInventoryItemsStatus(
@@ -287,6 +292,7 @@ class InventoryRepositoryImpl(
                 ),
             )
         }
+        appEventBus?.notifyReferenceItemUpdated("")
     }
 
     override suspend fun updateInventoryItemsLocation(
@@ -782,6 +788,23 @@ class InventoryRepositoryImpl(
                     .associate { (it.country_id to it.section_id!!) to it.item_count }
             }
     }
+
+    override fun getInventoryStatusCounts(
+        categoryId: String?,
+    ): Flow<Map<org.edranor.omnix.feature.inventory.domain.InventoryStatus, Long>> {
+        return queries.getInventoryStatusCounts(categoryId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                list.mapNotNull { row ->
+                    val status =
+                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.entries.find {
+                            it.name.equals(row.status, ignoreCase = true)
+                        }
+                    if (status != null) status to row.item_count else null
+                }.toMap()
+            }
+    }
 }
 
 /**
@@ -791,6 +814,7 @@ class InventoryRepositoryImpl(
  * @param dispatcher Coroutine dispatcher used for repository operations.
  * @param driver Optional SQL driver connection.
  * @param eventBus Optional event bus for emitting domain events.
+ * @param appEventBus Optional application event bus for UI synchronization.
  * @return A new [InventoryRepository] implementation.
  */
 fun InventoryRepository(
@@ -798,4 +822,5 @@ fun InventoryRepository(
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
     driver: app.cash.sqldelight.db.SqlDriver? = null,
     eventBus: OmnixEventBus? = null,
-): InventoryRepository = InventoryRepositoryImpl(database, dispatcher, driver, eventBus)
+    appEventBus: org.edranor.omnix.core.eventbus.AppEventBus? = null,
+): InventoryRepository = InventoryRepositoryImpl(database, dispatcher, driver, eventBus, appEventBus)

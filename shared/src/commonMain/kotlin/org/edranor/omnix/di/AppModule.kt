@@ -507,6 +507,7 @@ val repositoryModule =
                 get(),
                 driver = get(),
                 eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
+                appEventBus = getOrNull<org.edranor.omnix.core.eventbus.AppEventBus>(),
             )
         }
         single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }

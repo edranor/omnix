@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -61,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +88,7 @@ import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
+import org.edranor.omnix.feature.inventory.ui.components.applyStatusFilter
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.theme.Dimens
@@ -139,48 +142,44 @@ fun CompanionWantListTab(
     var acquiringItem by remember { mutableStateOf<InventoryItemDetailsModel?>(null) }
     var disposingItem by remember { mutableStateOf<InventoryItemDetailsModel?>(null) }
 
-    LaunchedEffect(Unit) {
-        viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+    LaunchedEffect(filterMode, localSearchQuery) {
+        val status =
+            when (filterMode) {
+                WantListFilterMode.WANTED -> InventoryStatus.WANTED
+                WantListFilterMode.OWNED -> InventoryStatus.OWNED
+                WantListFilterMode.DISPOSAL -> InventoryStatus.FOR_SALE
+                WantListFilterMode.SOLD -> InventoryStatus.SOLD
+                WantListFilterMode.ALL -> null
+            }
+        val targetQuery = applyStatusFilter(localSearchQuery.trim(), status)
+        viewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery(targetQuery))
     }
 
     val rawItems by viewModel.items.collectAsState(initial = null)
+    val totalItems by viewModel.totalItems.collectAsState()
+    val statusCounts by viewModel.statusCounts.collectAsState()
 
-    val wantedCount = remember(rawItems) { rawItems?.count { it.inventoryItem.status == InventoryStatus.WANTED } ?: 0 }
-    val ownedCount = remember(rawItems) { rawItems?.count { it.inventoryItem.status == InventoryStatus.OWNED } ?: 0 }
-    val disposalCount = remember(rawItems) { rawItems?.count { it.inventoryItem.status == InventoryStatus.FOR_SALE } ?: 0 }
-    val soldCount = remember(rawItems) { rawItems?.count { it.inventoryItem.status == InventoryStatus.SOLD } ?: 0 }
-    val totalCount = remember(rawItems) { rawItems?.size ?: 0 }
+    val wantedCount = statusCounts[InventoryStatus.WANTED] ?: 0L
+    val ownedCount = statusCounts[InventoryStatus.OWNED] ?: 0L
+    val disposalCount = statusCounts[InventoryStatus.FOR_SALE] ?: 0L
+    val soldCount = statusCounts[InventoryStatus.SOLD] ?: 0L
+    val totalCount = statusCounts.values.sum()
 
-    // Filter items according to active filter chip and search query
-    val filteredItems =
-        remember(rawItems, filterMode, localSearchQuery) {
-            val list = rawItems ?: return@remember emptyList()
-            list.filter { item ->
-                val matchesFilter =
-                    when (filterMode) {
-                        WantListFilterMode.WANTED -> item.inventoryItem.status == InventoryStatus.WANTED
-                        WantListFilterMode.OWNED -> item.inventoryItem.status == InventoryStatus.OWNED
-                        WantListFilterMode.DISPOSAL -> item.inventoryItem.status == InventoryStatus.FOR_SALE
-                        WantListFilterMode.SOLD -> item.inventoryItem.status == InventoryStatus.SOLD
-                        WantListFilterMode.ALL -> true
-                    }
-                if (!matchesFilter) return@filter false
+    val listState = rememberLazyListState()
 
-                if (localSearchQuery.isBlank()) return@filter true
-
-                val q = localSearchQuery.trim().lowercase()
-                val ref = item.referenceItem
-                val title = ref?.title?.lowercase() ?: ""
-                val code = ref?.catalogCode?.lowercase() ?: ""
-                val country = ref?.countryName?.lowercase() ?: ""
-                val year = ref?.issueYear?.toString() ?: ""
-                val condition = item.conditionName?.lowercase() ?: ""
-                val location = item.locationSummaries?.lowercase() ?: ""
-
-                title.contains(q) || code.contains(q) || country.contains(q) ||
-                    year.contains(q) || condition.contains(q) || location.contains(q)
-            }
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val totalItemCount = listState.layoutInfo.totalItemsCount
+            val lastVisibleIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            totalItemCount > 0 && lastVisibleIndex >= totalItemCount - 5
         }
+    }
+
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore && (rawItems?.size?.toLong() ?: 0L) < totalItems) {
+            viewModel.processIntent(InventoryListViewModel.Intent.SetPage(viewModel.state.value.currentPage + 1))
+        }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -332,7 +331,7 @@ fun CompanionWantListTab(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-            } else if (filteredItems.isEmpty()) {
+            } else if (rawItems?.isEmpty() == true) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
                     contentAlignment = Alignment.Center,
@@ -360,11 +359,12 @@ fun CompanionWantListTab(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                 ) {
                     items(
-                        items = filteredItems,
+                        items = rawItems ?: emptyList(),
                         key = { it.inventoryItem.id },
                     ) { item ->
                         CompanionWantListCard(
@@ -525,6 +525,17 @@ fun CompanionWantListTab(
                                 }
                             },
                         )
+                    }
+
+                    if ((rawItems?.size?.toLong() ?: 0L) < totalItems) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            }
+                        }
                     }
                 }
             }

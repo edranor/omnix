@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -90,6 +91,15 @@ fun CompanionShell(
     var currentDestination by remember { mutableStateOf(CompanionDestination.CATALOG) }
     val itemBackStack = remember { mutableStateListOf<ReferenceItemModel>() }
     val activeDbName by (settingsRepository?.activeDatabaseName?.collectAsState() ?: remember { mutableStateOf("omnix.db") })
+
+    // Ensure inventoryViewModel remains synchronized with catalogViewModel's active category
+    val catalogState by catalogViewModel.state.collectAsState()
+    LaunchedEffect(catalogState.activeCategoryId) {
+        val catId = catalogState.activeCategoryId
+        if (catId != null && inventoryViewModel.state.value.activeCategoryId != catId) {
+            inventoryViewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(catId))
+        }
+    }
 
     if (itemBackStack.isNotEmpty()) {
         val activeItem = itemBackStack.last()

@@ -268,8 +268,15 @@ class InventoryListViewModel(
                         )
                     }
                 } else if (currentCat == null) {
+                    val restoredCat = queryFilterCoordinator.restoreFilters().activeCategoryId
+                    val targetCat =
+                        if (restoredCat != null && cats.any { it.id == restoredCat }) {
+                            restoredCat
+                        } else {
+                            cats.first().id
+                        }
                     processIntent(
-                        InventoryListViewModel.Intent.SetActiveCategory(cats.first().id),
+                        InventoryListViewModel.Intent.SetActiveCategory(targetCat),
                     )
                 }
             }
@@ -546,6 +553,19 @@ class InventoryListViewModel(
         }
         return count
     }
+
+    /**
+     * Observable state flow representing inventory item counts grouped by status for the active category.
+     */
+    val statusCounts: StateFlow<Map<InventoryStatus, Long>> =
+        combine(
+            _state.map { it.activeCategoryId }.distinctUntilChanged(),
+            _state.map { it.refreshTrigger }.distinctUntilChanged(),
+        ) { catId, _ -> catId }
+            .flatMapLatest { catId ->
+                repository.getInventoryStatusCounts(catId)
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     /**
      * Observable state flow representing the total number of inventory items matching current filters.
@@ -935,6 +955,7 @@ class InventoryListViewModel(
     }
 
     private fun handleSetActiveCategory(categoryId: String?) {
+        settingsRepository.updateLastActiveCategoryId(categoryId ?: "")
         _state.update { current ->
             if (current.activeCategoryId != categoryId) {
                 reduce(current, Action.ActiveCategoryUpdated(categoryId)).copy(

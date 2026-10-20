@@ -332,4 +332,12 @@ interface InventoryRepository {
      * @return Flow emitting map of (country ID to section ID) to inventory item count.
      */
     fun getInventoryItemCountsByCountryAndSection(categoryId: String?): Flow<Map<Pair<String?, String>, Long>>
+
+    /**
+     * Observes inventory item counts grouped by status.
+     *
+     * @param categoryId Optional category ID filter.
+     * @return Flow emitting map of [org.edranor.omnix.feature.inventory.domain.InventoryStatus] to item count.
+     */
+    fun getInventoryStatusCounts(categoryId: String?): Flow<Map<org.edranor.omnix.feature.inventory.domain.InventoryStatus, Long>>
 }

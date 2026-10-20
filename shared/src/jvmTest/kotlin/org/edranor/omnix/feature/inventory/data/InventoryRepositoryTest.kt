@@ -1611,4 +1611,90 @@ class InventoryRepositoryTest {
             assertEquals(1L, bySection["sec_qv"])
             assertEquals(1L, byBoth[Pair("c_uk", "sec_qv")])
         }
+
+    @Test
+    fun testInventoryStatusCounts() =
+        runTest {
+            database.collectiblesQueries.insertReferenceItemWithSection(
+                id = "ref_wanted_1",
+                category_id = "cat_stamps",
+                country_id = "c_uk",
+                section_id = "sec_qv",
+                title = "Two Pence Blue",
+                issue_year = 1840L,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "2d",
+                face_value_num = 2.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            val wantedItem =
+                InventoryItemModel(
+                    id = "inv_wanted_1",
+                    referenceItemId = "ref_wanted_1",
+                    conditionId = null,
+                    status = InventoryStatus.WANTED,
+                    customAttributes = "{}",
+                )
+            val ownedItem =
+                InventoryItemModel(
+                    id = "inv_owned_1",
+                    referenceItemId = "ref_wanted_1",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                )
+            val forSaleItem =
+                InventoryItemModel(
+                    id = "inv_sale_1",
+                    referenceItemId = "ref_wanted_1",
+                    conditionId = null,
+                    status = InventoryStatus.FOR_SALE,
+                    customAttributes = "{}",
+                )
+            repository.insertInventoryItem(wantedItem)
+            repository.insertInventoryItem(ownedItem)
+            repository.insertInventoryItem(forSaleItem)
+
+            val counts = repository.getInventoryStatusCounts("cat_stamps").first()
+
+            assertEquals(1L, counts[InventoryStatus.WANTED])
+            assertEquals(1L, counts[InventoryStatus.OWNED])
+            assertEquals(1L, counts[InventoryStatus.FOR_SALE])
+        }
+
+    @Test
+    fun testInventoryRepositoryNotifiesAppEventBus() =
+        runTest {
+            val eventBus = org.edranor.omnix.core.eventbus.DefaultAppEventBus()
+            val repoWithBus =
+                InventoryRepository(
+                    database,
+                    dispatcher = UnconfinedTestDispatcher(testScheduler),
+                    driver = driver,
+                    appEventBus = eventBus,
+                )
+
+            var eventReceived: String? = null
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                eventBus.referenceItemEvents.collect {
+                    eventReceived = it
+                }
+            }
+
+            val item =
+                InventoryItemModel(
+                    id = "inv_bus_1",
+                    referenceItemId = "ref_bus_test",
+                    conditionId = null,
+                    status = InventoryStatus.WANTED,
+                    customAttributes = "{}",
+                )
+            repoWithBus.insertInventoryItem(item)
+
+            assertEquals("ref_bus_test", eventReceived)
+        }
 }

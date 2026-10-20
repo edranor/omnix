@@ -1048,4 +1048,78 @@ class InventoryListViewModelTest {
             )
             assertNull(viewModel.state.value.selectedThemeId)
         }
+
+    @Test
+    fun testInventoryListViewModel_statusCountsFlow() =
+        runTest {
+            categoriesRepository.addCategory(code = "stamps", name = "Stamps", schemaDefinition = null)
+            val cats = categoriesRepository.getAllCategories().first { it.isNotEmpty() }
+            val catId = cats.first().id
+
+            database.collectiblesQueries.insertReferenceItemWithSection(
+                id = "ref_vm_status_1",
+                category_id = catId,
+                country_id = null,
+                section_id = null,
+                title = "Status Test Stamp",
+                issue_year = 1920L,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "5c",
+                face_value_num = 5.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            val wanted =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_vm_wanted_1",
+                    referenceItemId = "ref_vm_status_1",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED,
+                    customAttributes = "{}",
+                )
+            val owned =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_vm_owned_1",
+                    referenceItemId = "ref_vm_status_1",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                )
+            inventoryRepository.insertInventoryItem(wanted)
+            inventoryRepository.insertInventoryItem(owned)
+
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            val counts = viewModel.statusCounts.first { it.isNotEmpty() }
+            assertEquals(1L, counts[org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED])
+            assertEquals(1L, counts[org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED])
+        }
+
+    @Test
+    fun testInventoryListViewModel_categoryRestorationAndSync() =
+        runTest {
+            categoriesRepository.addCategory(code = "coins", name = "Coins", schemaDefinition = null)
+            categoriesRepository.addCategory(code = "stamps", name = "Stamps", schemaDefinition = null)
+            val cats = categoriesRepository.getAllCategories().first { it.size >= 2 }
+            val catCoins = cats.first { it.name == "Coins" }.id
+            val catStamps = cats.first { it.name == "Stamps" }.id
+
+            settingsRepository.updateLastActiveCategoryId(catStamps)
+
+            val viewModel = createViewModel()
+
+            // Wait for ViewModel's initial category restoration
+            val activeCat = viewModel.state.map { it.activeCategoryId }.first { it != null }
+            assertEquals(catStamps, activeCat, "Active category should restore from settingsRepository.lastActiveCategoryId")
+
+            viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(catCoins))
+            val updatedCat = viewModel.state.map { it.activeCategoryId }.first { it == catCoins }
+            assertEquals(catCoins, updatedCat)
+            assertEquals(catCoins, settingsRepository.lastActiveCategoryId.value, "Changing category should update settingsRepository")
+        }
 }

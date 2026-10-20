@@ -1333,6 +1333,12 @@ WHERE (:categoryId IS NULL OR ri.category_id = :categoryId)
   AND ri.section_id IS NOT NULL
 GROUP BY COALESCE(ri.country_id, sec.country_id), ri.section_id;
 
+getInventoryStatusCounts:
+SELECT status, COUNT(*) AS item_count
+FROM inventory_item_view
+WHERE (:categoryId IS NULL OR category_id = :categoryId)
+GROUP BY status;
+
 
 searchReferenceItemsPaged:
 SELECT *
