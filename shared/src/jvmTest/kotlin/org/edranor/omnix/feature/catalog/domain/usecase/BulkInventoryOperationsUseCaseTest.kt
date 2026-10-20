@@ -112,6 +112,12 @@ class BulkInventoryOperationsUseCaseTest {
             assertEquals(1, invItems.size)
             assertEquals(InventoryStatus.WANTED, invItems[0].status)
             assertEquals("item_w1", invItems[0].referenceItemId)
+
+            // Re-adding should deduplicate and return 0
+            val secondCount = useCase.bulkAddToWishlist("cat_bulk", "")
+            assertEquals(0, secondCount)
+            val invItemsAfter = inventoryRepository.getAllInventoryItems().first()
+            assertEquals(1, invItemsAfter.size)
         }
 
     @Test

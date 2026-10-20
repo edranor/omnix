@@ -1390,10 +1390,11 @@ WHERE (:categoryId IS NULL OR ri.category_id = :categoryId)
 GROUP BY COALESCE(ri.country_id, sec.country_id), ri.section_id;
 
 getInventoryStatusCounts:
-SELECT status, COUNT(*) AS item_count
-FROM inventory_item_view
-WHERE (:categoryId IS NULL OR category_id = :categoryId)
-GROUP BY status;
+SELECT ii.status, COUNT(*) AS item_count
+FROM inventory_item ii
+LEFT JOIN reference_item ri ON ii.reference_item_id = ri.id
+WHERE (:categoryId IS NULL OR ri.category_id = :categoryId)
+GROUP BY ii.status;
 
 
 searchReferenceItemsPaged:

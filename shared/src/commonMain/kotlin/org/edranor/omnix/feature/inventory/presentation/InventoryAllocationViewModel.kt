@@ -32,6 +32,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepos
  *
  * @property inventorySchema Dynamic schema fields for inventory items of the current category.
  * @property editingItem The inventory item currently loaded for editing, or null when creating a new allocation.
+ * @property existingItems Existing inventory records associated with the reference item.
  * @property itemImages Images attached to the inventory item.
  * @property conditions Available condition grade definitions.
  * @property locations Available storage locations.
@@ -47,6 +48,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepos
 data class InventoryAllocationViewState(
     val inventorySchema: List<InventoryFieldDefinition> = emptyList(),
     val editingItem: InventoryItemModel? = null,
+    val existingItems: List<InventoryItemModel> = emptyList(),
     val itemImages: List<org.edranor.omnix.feature.inventory.domain.InventoryItemImageModel> = emptyList(),
     val conditions: List<ConditionModel> = emptyList(),
     val locations: List<LocationModel> = emptyList(),
@@ -299,6 +301,7 @@ class InventoryAllocationViewModel(
                 _state.update {
                     it.copy(
                         editingItem = null,
+                        existingItems = emptyList(),
                         itemImages = emptyList(),
                         notes = emptyList(),
                         categoryId = null,
@@ -387,7 +390,8 @@ class InventoryAllocationViewModel(
         viewModelScope.launch {
             val item = referenceItemsRepository.getReferenceItemById(referenceItemId).firstOrNull()
             val catId = item?.categoryId
-            _state.update { it.copy(categoryId = catId?.value, catalogItem = item) }
+            val existing = inventoryRepository.getInventoryItemsForReferenceItem(referenceItemId).firstOrNull() ?: emptyList()
+            _state.update { it.copy(categoryId = catId?.value, catalogItem = item, existingItems = existing) }
             loadLocationsForCategory(catId?.value)
             loadCertificationServicesForCategory(catId?.value)
             if (catId != null) {
@@ -495,6 +499,29 @@ class InventoryAllocationViewModel(
                 certGrade = intent.certGrade,
                 certUrl = intent.certUrl,
             )
+
+        if (intent.status == InventoryStatus.WANTED) {
+            val existingItems =
+                inventoryRepository.getInventoryItemsForReferenceItem(intent.referenceItemId).firstOrNull() ?: emptyList()
+            val existingWanted = existingItems.firstOrNull { it.status == InventoryStatus.WANTED }
+            if (existingWanted != null) {
+                val updatedItem =
+                    existingWanted.copy(
+                        conditionId = intent.conditionId ?: existingWanted.conditionId,
+                        customAttributes = customAttributesJson,
+                        locationQuantities = intent.locationQuantities.ifEmpty { existingWanted.locationQuantities },
+                        financialDetails = financialDetails ?: existingWanted.financialDetails,
+                        certification = certification ?: existingWanted.certification,
+                        acquisitionDate = intent.acquisitionDate ?: existingWanted.acquisitionDate,
+                        acquisitionDateNum = parseDateToNum(intent.acquisitionDate) ?: existingWanted.acquisitionDateNum,
+                        acquiredFrom = intent.acquiredFrom ?: existingWanted.acquiredFrom,
+                        dispositionNotes = intent.dispositionNotes ?: existingWanted.dispositionNotes,
+                    )
+                inventoryRepository.updateInventoryItem(updatedItem)
+                return
+            }
+        }
+
         val newItemId = "inv_" + generateUuidString()
         val newItem =
             InventoryItemModel(

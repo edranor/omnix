@@ -177,7 +177,7 @@ fun CompanionWantListTab(
         viewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery(targetQuery))
     }
 
-    val rawItems by viewModel.items.collectAsState(initial = null)
+    val rawItems by viewModel.items.collectAsState()
     val totalItems by viewModel.totalItems.collectAsState()
     val statusCounts by viewModel.statusCounts.collectAsState()
 
@@ -382,7 +382,7 @@ fun CompanionWantListTab(
                             )
                             TextButton(
                                 onClick = {
-                                    val currentItems = rawItems ?: emptyList()
+                                    val currentItems = rawItems
                                     if (selectedItemIds.size == currentItems.size) {
                                         selectedItemIds.clear()
                                     } else {
@@ -393,7 +393,7 @@ fun CompanionWantListTab(
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                             ) {
                                 Text(
-                                    if (selectedItemIds.size == (rawItems?.size ?: 0) && selectedItemIds.isNotEmpty()) "Clear" else "Select All",
+                                    if (selectedItemIds.size == rawItems.size && selectedItemIds.isNotEmpty()) "Clear" else "Select All",
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                             }
@@ -427,11 +427,11 @@ fun CompanionWantListTab(
             Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
             // Items list
-            if (rawItems == null) {
+            if (rawItems.isEmpty() && totalItems > 0L) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-            } else if (rawItems?.isEmpty() == true) {
+            } else if (rawItems.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
                     contentAlignment = Alignment.Center,
@@ -464,7 +464,7 @@ fun CompanionWantListTab(
                     verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                 ) {
                     items(
-                        items = rawItems ?: emptyList(),
+                        items = rawItems,
                         key = { it.inventoryItem.id },
                     ) { item ->
                         CompanionWantListCard(
@@ -636,7 +636,7 @@ fun CompanionWantListTab(
                         )
                     }
 
-                    if ((rawItems?.size?.toLong() ?: 0L) < totalItems) {
+                    if (rawItems.size.toLong() < totalItems) {
                         item {
                             Box(
                                 modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -759,7 +759,7 @@ fun CompanionWantListTab(
     }
 
     if (showAcquireLotDialog && selectedItemIds.isNotEmpty()) {
-        val selectedItems = rawItems?.filter { it.inventoryItem.id in selectedItemIds } ?: emptyList()
+        val selectedItems = rawItems.filter { it.inventoryItem.id in selectedItemIds }
         val allocationInputs =
             selectedItems.map { itm ->
                 LotAllocationItemInput(
@@ -813,7 +813,7 @@ fun CompanionWantListTab(
     }
 
     if (showDisposeLotDialog && selectedItemIds.isNotEmpty()) {
-        val selectedItems = rawItems?.filter { it.inventoryItem.id in selectedItemIds } ?: emptyList()
+        val selectedItems = rawItems.filter { it.inventoryItem.id in selectedItemIds }
         val dispositionInputs =
             selectedItems.map { itm ->
                 LotDispositionItemInput(

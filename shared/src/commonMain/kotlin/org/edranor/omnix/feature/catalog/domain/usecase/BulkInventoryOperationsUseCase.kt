@@ -234,8 +234,17 @@ class BulkInventoryOperationsUseCase(
         val allItems = repository.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, categoryId).firstOrNull() ?: emptyList()
         if (allItems.isEmpty()) return 0
 
+        val existingWantedRefIds =
+            inventoryRepository.getAllInventoryItems().firstOrNull()
+                ?.filter { it.status == InventoryStatus.WANTED }
+                ?.map { it.referenceItemId }
+                ?.toSet() ?: emptySet()
+
+        val itemsToAdd = allItems.filter { it.id !in existingWantedRefIds }
+        if (itemsToAdd.isEmpty()) return 0
+
         val inventoryItems =
-            allItems.map { refItem ->
+            itemsToAdd.map { refItem ->
                 InventoryItemModel(
                     id = "inv_" + generateUuidString(),
                     referenceItemId = refItem.id,

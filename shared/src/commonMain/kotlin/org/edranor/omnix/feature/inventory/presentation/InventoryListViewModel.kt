@@ -387,7 +387,6 @@ class InventoryListViewModel(
                 _state.map { it.refreshTrigger }.distinctUntilChanged(),
             ) { catId, _ -> catId }
                 .flatMapLatest { catId ->
-                    referenceItemsRepository.backfillSectionIds(catId)
                     combine(
                         repository.getInventoryItemCountsByCountry(catId),
                         repository.getInventoryItemCountsBySection(catId),
@@ -585,7 +584,7 @@ class InventoryListViewModel(
      * Flow emitting the paginated list of inventory items matching the current query, category, and sort parameters.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val items: kotlinx.coroutines.flow.Flow<List<InventoryItemDetailsModel>> =
+    val items: StateFlow<List<InventoryItemDetailsModel>> =
         _state.map {
             Triple(it.toEffectiveScope(), it.sortQuery, it.refreshTrigger)
         }.distinctUntilChanged().flatMapLatest { (scope, sortQuery, _) ->
@@ -613,7 +612,7 @@ class InventoryListViewModel(
             }.scan(emptyList<InventoryItemDetailsModel>()) { acc, (page, newItems) ->
                 if (page == 0) newItems else acc + newItems
             }
-        }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private suspend fun getMatchCount(
         query: String,

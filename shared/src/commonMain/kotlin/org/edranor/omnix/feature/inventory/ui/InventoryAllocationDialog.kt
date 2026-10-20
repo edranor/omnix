@@ -129,6 +129,7 @@ fun InventoryAllocationDialog(
     var selectedLocationId by remember { mutableStateOf<String?>(null) }
 
     val dynamicValues = remember { mutableStateMapOf<String, String>() }
+    var effectiveInventoryItemId by remember(inventoryItemId) { mutableStateOf(inventoryItemId) }
     var initializedFromEdit by remember(inventoryItemId) { mutableStateOf(false) }
 
     DisposableEffect(inventoryItemId) {
@@ -141,14 +142,25 @@ fun InventoryAllocationDialog(
         viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem(referenceItemId))
     }
 
-    LaunchedEffect(inventoryItemId) {
-        if (inventoryItemId != null) {
-            viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(inventoryItemId))
+    LaunchedEffect(effectiveInventoryItemId) {
+        val currentId = effectiveInventoryItemId
+        if (currentId != null) {
+            viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(currentId))
+        }
+    }
+
+    LaunchedEffect(state.value.existingItems, effectiveInventoryItemId) {
+        if (effectiveInventoryItemId == null && initialStatus == InventoryStatus.WANTED) {
+            val existingWanted = state.value.existingItems.firstOrNull { it.status == InventoryStatus.WANTED }
+            if (existingWanted != null) {
+                effectiveInventoryItemId = existingWanted.id
+                viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(existingWanted.id))
+            }
         }
     }
 
     LaunchedEffect(state.value.baseCurrency, state.value.currencies) {
-        if (inventoryItemId == null && !userModifiedCurrency) {
+        if (effectiveInventoryItemId == null && !userModifiedCurrency) {
             val effectiveBase =
                 state.value.baseCurrency.takeIf { it.isNotBlank() }
                     ?: state.value.currencies.firstOrNull()
@@ -158,9 +170,10 @@ fun InventoryAllocationDialog(
         }
     }
 
-    LaunchedEffect(state.value.editingItem, inventoryItemId) {
+    LaunchedEffect(state.value.editingItem, effectiveInventoryItemId) {
         val item = state.value.editingItem
-        if (item != null && item.id == inventoryItemId && !initializedFromEdit) {
+        val currentId = effectiveInventoryItemId
+        if (item != null && item.id == currentId && !initializedFromEdit) {
             selectedStatus = if (initialStatus != item.status) initialStatus else item.status
             selectedConditionId = item.conditionId
             currency = item.financialDetails?.currency ?: state.value.baseCurrency
@@ -262,7 +275,8 @@ fun InventoryAllocationDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         val titleText =
                             when {
-                                inventoryItemId != null -> "Edit Inventory Item"
+                                effectiveInventoryItemId != null ->
+                                    if (selectedStatus == InventoryStatus.WANTED) "Edit Wishlist Item (Already in Wishlist)" else "Edit Inventory Item"
                                 selectedStatus == InventoryStatus.WANTED -> "Add to Wishlist"
                                 else -> "Add to Collection"
                             }
@@ -638,10 +652,11 @@ fun InventoryAllocationDialog(
                                         }
 
                                     coroutineScope.launch {
-                                        if (inventoryItemId != null) {
+                                        val idToUpdate = effectiveInventoryItemId ?: inventoryItemId
+                                        if (idToUpdate != null) {
                                             viewModel.processIntent(
                                                 InventoryAllocationIntent.UpdateItem(
-                                                    inventoryItemId = inventoryItemId,
+                                                    inventoryItemId = idToUpdate,
                                                     referenceItemId = referenceItemId,
                                                     status = selectedStatus,
                                                     conditionId = selectedConditionId,

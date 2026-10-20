@@ -40,16 +40,20 @@ class MainActivity : ComponentActivity() {
                 org.edranor.omnix.companion.CompanionApp(
                     platformModule = platformModule,
                     onDatabaseReloaded = {
-                        app?.closeDatabase()
-                        recreate()
+                        app?.restartApp() ?: run {
+                            app?.closeDatabase()
+                            recreate()
+                        }
                     },
                 )
             } else {
                 App(
                     platformModule = platformModule,
                     onDatabaseReloaded = {
-                        app?.closeDatabase()
-                        recreate()
+                        app?.restartApp() ?: run {
+                            app?.closeDatabase()
+                            recreate()
+                        }
                     },
                 )
             }

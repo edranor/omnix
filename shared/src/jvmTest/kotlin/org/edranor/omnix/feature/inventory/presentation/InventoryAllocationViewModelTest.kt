@@ -30,6 +30,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.inventory.data.InventoryRepository
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
@@ -108,7 +109,7 @@ class InventoryAllocationViewModelTest {
                     denominationIsSymbolPrefix = false,
                     catalogCode = null,
                     defaultCatalogName = null,
-                    details = emptyMap(),
+                    details = emptyMap<String, String>(),
                 )
             val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
             refItemsRepository.insertReferenceItem(refItem)
@@ -924,5 +925,71 @@ class InventoryAllocationViewModelTest {
 
             assertEquals("GBP", newVm.state.value.baseCurrency)
             assertEquals(listOf("GBP", "EUR", "USD"), newVm.state.value.currencies)
+        }
+
+    @Test
+    fun testAllocateItem_whenAlreadyInWishlist_updatesExistingItemInsteadOfDuplicate() =
+        runTest {
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_wish_dup",
+                    categoryId = CategoryId("cat1"),
+                    categoryCode = null,
+                    categoryName = null,
+                    countryId = null,
+                    countryName = null,
+                    countryShortName = null,
+                    title = "Wishlist Stamp",
+                    issueYear = 2023,
+                    faceValueNum = null,
+                    denominationId = null,
+                    denominationName = null,
+                    denominationSymbol = null,
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details = emptyMap<String, String>(),
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+
+            // First allocation as WANTED
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_wish_dup",
+                    status = InventoryStatus.WANTED,
+                    conditionId = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                    dispositionNotes = "First note",
+                ),
+            )
+            advanceUntilIdle()
+
+            val initialItems = inventoryRepository.getInventoryItemsForReferenceItem("ref_wish_dup").first()
+            assertEquals(1, initialItems.size)
+            val firstId = initialItems[0].id
+            assertEquals(InventoryStatus.WANTED, initialItems[0].status)
+            assertEquals("First note", initialItems[0].dispositionNotes)
+
+            // Second allocation as WANTED for the same reference item (e.g. from CatalogScreen or dialog)
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_wish_dup",
+                    status = InventoryStatus.WANTED,
+                    conditionId = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                    dispositionNotes = "Updated note",
+                ),
+            )
+            advanceUntilIdle()
+
+            val afterItems = inventoryRepository.getInventoryItemsForReferenceItem("ref_wish_dup").first()
+            // Must still be only 1 item (no duplicate entry created)
+            assertEquals(1, afterItems.size)
+            assertEquals(firstId, afterItems[0].id)
+            assertEquals("Updated note", afterItems[0].dispositionNotes)
         }
 }

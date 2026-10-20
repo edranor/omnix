@@ -57,6 +57,10 @@ class MobileSyncClient(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
+    companion object {
+        const val DEFAULT_CHUNK_SIZE = 1024 * 1024L
+    }
+
     /**
      * Queries desktop server metadata and verifies reachability and token authentication.
      *
@@ -104,59 +108,118 @@ class MobileSyncClient(
     ): Result<Unit> {
         return try {
             val url = "${config.baseUrl}/api/sync/download"
+            var isChunked = false
+            var totalBytes = 0L
+            var expectedHash: String? = null
+
             client.prepareGet(url) {
-                if (!config.token.isNullOrBlank()) {
-                    parameter("token", config.token)
-                }
-                if (!config.databaseName.isNullOrBlank()) {
-                    parameter("db", config.databaseName)
-                }
+                if (!config.token.isNullOrBlank()) parameter("token", config.token)
+                if (!config.databaseName.isNullOrBlank()) parameter("db", config.databaseName)
+                parameter("chunkIndex", 0)
+                parameter("chunkSize", DEFAULT_CHUNK_SIZE)
+                headers.append("Range", "bytes=0-${DEFAULT_CHUNK_SIZE - 1}")
             }.execute { response ->
-                if (response.status != HttpStatusCode.OK) {
-                    sink.abort()
-                    val msg =
-                        if (response.status == HttpStatusCode.Unauthorized) {
-                            "Invalid or expired pairing token. Please rescan the QR code on desktop."
-                        } else {
-                            "Server error HTTP ${response.status.value}: ${response.status.description}"
-                        }
-                    return@execute Result.failure(IllegalStateException(msg))
-                }
-
-                val contentLength = response.headers["Content-Length"]?.toLongOrNull() ?: 0L
-                val expectedHash = response.headers["X-Omnix-Database-Hash"]
-                val channel: ByteReadChannel = response.bodyAsChannel()
-                val buf = ByteArray(262144)
-                var bytesDownloaded = 0L
-                val timeSource = kotlin.time.TimeSource.Monotonic
-                var lastProgressMark = timeSource.markNow()
-
-                while (!channel.isClosedForRead) {
-                    val read = channel.readAvailable(buf, 0, buf.size)
-                    if (read <= 0) break
-                    sink.writeChunk(buf, 0, read)
-                    bytesDownloaded += read
-
-                    if (lastProgressMark.elapsedNow() >= 100.milliseconds || bytesDownloaded == contentLength) {
-                        lastProgressMark = timeSource.markNow()
-                        onProgress?.invoke(bytesDownloaded, contentLength)
+                when (response.status) {
+                    HttpStatusCode.PartialContent -> {
+                        isChunked = true
+                        val contentRange = response.headers["Content-Range"]
+                        totalBytes = contentRange?.substringAfter("/")?.toLongOrNull() ?: 0L
+                        expectedHash = response.headers["X-Omnix-Database-Hash"]
+                        readChannelToSink(response.bodyAsChannel(), totalBytes, 0L, sink, onProgress)
+                    }
+                    HttpStatusCode.OK -> {
+                        isChunked = false
+                        totalBytes = response.headers["Content-Length"]?.toLongOrNull() ?: 0L
+                        expectedHash = response.headers["X-Omnix-Database-Hash"]
+                        readChannelToSink(response.bodyAsChannel(), totalBytes, 0L, sink, onProgress)
+                    }
+                    HttpStatusCode.Unauthorized -> {
+                        sink.abort()
+                        error("Invalid or expired pairing token. Please rescan the QR code on desktop.")
+                    }
+                    else -> {
+                        sink.abort()
+                        error("Server error HTTP ${response.status.value}: ${response.status.description}")
                     }
                 }
-                onProgress?.invoke(bytesDownloaded, contentLength)
+            }
 
-                val applied = sink.finishAndApply(expectedHash)
-                if (applied) {
-                    Result.success(Unit)
-                } else {
-                    sink.abort()
-                    Result.failure(IllegalStateException("Database integrity check or restoration failed."))
-                }
+            if (isChunked && totalBytes > DEFAULT_CHUNK_SIZE) {
+                downloadRemainingChunks(config, url, totalBytes, sink, onProgress)
+            }
+
+            val applied = sink.finishAndApply(expectedHash)
+            if (applied) {
+                Result.success(Unit)
+            } else {
+                sink.abort()
+                Result.failure(IllegalStateException("Database integrity check or restoration failed."))
             }
         } catch (e: Exception) {
             sink.abort()
             OmnixLogger.e("MobileSyncClient", "Error downloading database snapshot to sink: ${e.message}", e)
             Result.failure(e)
         }
+    }
+
+    private suspend fun downloadRemainingChunks(
+        config: SyncConnectionConfig,
+        baseUrl: String,
+        totalBytes: Long,
+        sink: PlatformSnapshotSink,
+        onProgress: ((bytesDownloaded: Long, totalBytes: Long) -> Unit)?,
+    ) {
+        var bytesDownloaded = DEFAULT_CHUNK_SIZE
+        var chunkIndex = 1
+
+        while (bytesDownloaded < totalBytes) {
+            val start = chunkIndex * DEFAULT_CHUNK_SIZE
+            val end = minOf(start + DEFAULT_CHUNK_SIZE - 1, totalBytes - 1)
+            val expectedChunkLen = end - start + 1
+
+            client.prepareGet(baseUrl) {
+                if (!config.token.isNullOrBlank()) parameter("token", config.token)
+                if (!config.databaseName.isNullOrBlank()) parameter("db", config.databaseName)
+                parameter("chunkIndex", chunkIndex)
+                parameter("chunkSize", DEFAULT_CHUNK_SIZE)
+                headers.append("Range", "bytes=$start-$end")
+            }.execute { response ->
+                if (response.status != HttpStatusCode.PartialContent && response.status != HttpStatusCode.OK) {
+                    error("Failed downloading chunk $chunkIndex: HTTP ${response.status}")
+                }
+                readChannelToSink(response.bodyAsChannel(), totalBytes, bytesDownloaded, sink, onProgress)
+            }
+
+            bytesDownloaded += expectedChunkLen
+            chunkIndex++
+        }
+    }
+
+    private suspend fun readChannelToSink(
+        channel: ByteReadChannel,
+        totalBytes: Long,
+        initialBytesDownloaded: Long,
+        sink: PlatformSnapshotSink,
+        onProgress: ((bytesDownloaded: Long, totalBytes: Long) -> Unit)?,
+    ) {
+        val buf = ByteArray(262144)
+        var bytesInThisChannel = 0L
+        val timeSource = TimeSource.Monotonic
+        var lastProgressMark = timeSource.markNow()
+
+        while (!channel.isClosedForRead) {
+            val read = channel.readAvailable(buf, 0, buf.size)
+            if (read <= 0) break
+            sink.writeChunk(buf, 0, read)
+            bytesInThisChannel += read
+
+            val currentTotal = initialBytesDownloaded + bytesInThisChannel
+            if (lastProgressMark.elapsedNow() >= 100.milliseconds || currentTotal == totalBytes) {
+                lastProgressMark = timeSource.markNow()
+                onProgress?.invoke(currentTotal, totalBytes)
+            }
+        }
+        onProgress?.invoke(initialBytesDownloaded + bytesInThisChannel, totalBytes)
     }
 
     /**

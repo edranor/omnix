@@ -37,8 +37,10 @@ class CompanionActivity : ComponentActivity() {
             CompanionApp(
                 platformModule = platformModule,
                 onDatabaseReloaded = {
-                    app?.closeDatabase()
-                    recreate()
+                    app?.restartApp() ?: run {
+                        app?.closeDatabase()
+                        recreate()
+                    }
                 },
             )
         }

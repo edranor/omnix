@@ -128,6 +128,7 @@ internal data class ResolvedItemMatch(
  * @param referenceItemsRepository Optional catalog repository for resolving items by filename and source reference.
  * @param databaseSyncProvider Optional provider for database metadata and atomic snapshots.
  */
+@Suppress("LargeClass")
 class JvmEmbeddedApiServer(
     private val activeItemTracker: ActiveItemTracker,
     private val imageRepository: ImageRepository,
@@ -157,6 +158,12 @@ class JvmEmbeddedApiServer(
 
     private var server: HttpServer? = null
     private val lock = Any()
+
+    private var cachedSnapshotFile: File? = null
+    private var cachedSnapshotHash: String? = null
+    private var cachedSnapshotDbName: String? = null
+    private var cachedSnapshotTime: Long = 0L
+    private val snapshotCacheLock = Any()
 
     /**
      * Generates a short-lived sync pairing token for mobile Wi-Fi synchronization.
@@ -258,6 +265,7 @@ class JvmEmbeddedApiServer(
     override fun stop() {
         synchronized(lock) {
             try {
+                clearSnapshotCache()
                 server?.stop(0)
                 server = null
                 _status.value = ApiServerStatus.STOPPED
@@ -892,6 +900,52 @@ class JvmEmbeddedApiServer(
         sendJsonResponse(exchange, 200, json.encodeToString(SyncInfoResponse.serializer(), response))
     }
 
+    private fun clearSnapshotCache() {
+        synchronized(snapshotCacheLock) {
+            try {
+                cachedSnapshotFile?.delete()
+            } catch (e: Exception) {
+                OmnixLogger.w("JvmEmbeddedApiServer", "Failed to delete cached snapshot: ${e.message}")
+            }
+            cachedSnapshotFile = null
+            cachedSnapshotHash = null
+            cachedSnapshotDbName = null
+            cachedSnapshotTime = 0L
+        }
+    }
+
+    private fun isSnapshotCacheValid(
+        now: Long,
+        dbName: String?,
+    ): Boolean {
+        val file = cachedSnapshotFile ?: return false
+        if (cachedSnapshotHash == null) return false
+        val isFresh = (now - cachedSnapshotTime) < 60_000L
+        return file.exists() && cachedSnapshotDbName == dbName && isFresh
+    }
+
+    private fun getOrCreateCachedSnapshot(
+        provider: DatabaseSyncProvider,
+        dbName: String?,
+    ): Pair<File, String>? {
+        synchronized(snapshotCacheLock) {
+            val now = System.currentTimeMillis()
+            if (isSnapshotCacheValid(now, dbName)) {
+                return Pair(cachedSnapshotFile!!, cachedSnapshotHash!!)
+            }
+
+            clearSnapshotCache()
+            val file = provider.createSnapshot(dbName) ?: return null
+            if (!file.exists()) return null
+            val hash = computeFileSha256(file)
+            cachedSnapshotFile = file
+            cachedSnapshotHash = hash
+            cachedSnapshotDbName = dbName
+            cachedSnapshotTime = System.currentTimeMillis()
+            return Pair(file, hash)
+        }
+    }
+
     private fun handleSyncDownload(exchange: HttpExchange) {
         if (!exchange.requestMethod.equals("GET", ignoreCase = true)) {
             sendErrorResponse(exchange, 405, "Method Not Allowed")
@@ -912,33 +966,116 @@ class JvmEmbeddedApiServer(
         }
 
         val dbName = queryParams["db"]?.takeIf { it.isNotBlank() }
-        val snapshotFile = provider.createSnapshot(dbName)
-        if (snapshotFile == null || !snapshotFile.exists()) {
+        val snapshotPair = getOrCreateCachedSnapshot(provider, dbName)
+        if (snapshotPair == null) {
             sendErrorResponse(exchange, 500, "Failed to create database snapshot")
             return
         }
 
-        try {
-            val hashHex = computeFileSha256(snapshotFile)
+        val (snapshotFile, hashHex) = snapshotPair
+        val rangeHeader = exchange.requestHeaders.getFirst("Range")
+        val chunkIndex = queryParams["chunkIndex"]?.toIntOrNull()
+        val chunkSize = queryParams["chunkSize"]?.toLongOrNull()
 
+        if (rangeHeader != null || (chunkIndex != null && chunkSize != null)) {
+            servePartialContent(exchange, snapshotFile, hashHex, rangeHeader, chunkIndex, chunkSize)
+        } else {
+            serveFullContent(exchange, snapshotFile, hashHex)
+        }
+    }
+
+    private fun servePartialContent(
+        exchange: HttpExchange,
+        snapshotFile: File,
+        hashHex: String,
+        rangeHeader: String?,
+        chunkIndex: Int?,
+        chunkSize: Long?,
+    ) {
+        val totalLength = snapshotFile.length()
+        val (start, end) = parseContentRange(rangeHeader, chunkIndex, chunkSize, totalLength)
+
+        if (start > end || start >= totalLength) {
             val headers = exchange.responseHeaders
-            headers.set("Content-Type", "application/x-sqlite3")
-            headers.set("Content-Disposition", "attachment; filename=\"${snapshotFile.name}\"")
-            headers.set("X-Omnix-Database-Hash", hashHex)
-            headers.set("X-Omnix-App-Version", AppInfo.APP_VERSION)
-            exchange.sendResponseHeaders(200, snapshotFile.length())
+            headers.set("Content-Range", "bytes */$totalLength")
+            exchange.sendResponseHeaders(416, -1)
+            exchange.close()
+            return
+        }
 
-            streamFileToResponse(snapshotFile, exchange)
-            OmnixLogger.i(
-                "JvmEmbeddedApiServer",
-                "Database snapshot (${snapshotFile.length()} bytes) streamed successfully to ${exchange.remoteAddress}",
-            )
-        } finally {
-            try {
-                snapshotFile.delete()
-            } catch (e: Exception) {
-                OmnixLogger.w("JvmEmbeddedApiServer", "Failed to delete temp snapshot file: ${e.message}")
+        val contentLength = end - start + 1
+        val headers = exchange.responseHeaders
+        headers.set("Content-Type", "application/x-sqlite3")
+        headers.set("Content-Disposition", "attachment; filename=\"${snapshotFile.name}\"")
+        headers.set("Content-Range", "bytes $start-$end/$totalLength")
+        headers.set("Accept-Ranges", "bytes")
+        headers.set("X-Omnix-Database-Hash", hashHex)
+        headers.set("X-Omnix-App-Version", AppInfo.APP_VERSION)
+        exchange.sendResponseHeaders(206, contentLength)
+
+        streamFileRangeToResponse(snapshotFile, exchange, start, contentLength)
+    }
+
+    private fun parseContentRange(
+        rangeHeader: String?,
+        chunkIndex: Int?,
+        chunkSize: Long?,
+        totalLength: Long,
+    ): Pair<Long, Long> {
+        return if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+            val rangeStr = rangeHeader.removePrefix("bytes=").trim()
+            val parts = rangeStr.split("-")
+            val s = parts[0].toLongOrNull() ?: 0L
+            val e = parts.getOrNull(1)?.takeIf { it.isNotBlank() }?.toLongOrNull() ?: (totalLength - 1)
+            s to minOf(e, totalLength - 1)
+        } else if (chunkIndex != null && chunkSize != null) {
+            val s = chunkIndex * chunkSize
+            val e = minOf(s + chunkSize - 1, totalLength - 1)
+            s to e
+        } else {
+            0L to (totalLength - 1)
+        }
+    }
+
+    private fun serveFullContent(
+        exchange: HttpExchange,
+        snapshotFile: File,
+        hashHex: String,
+    ) {
+        val headers = exchange.responseHeaders
+        headers.set("Content-Type", "application/x-sqlite3")
+        headers.set("Content-Disposition", "attachment; filename=\"${snapshotFile.name}\"")
+        headers.set("Accept-Ranges", "bytes")
+        headers.set("X-Omnix-Database-Hash", hashHex)
+        headers.set("X-Omnix-App-Version", AppInfo.APP_VERSION)
+        exchange.sendResponseHeaders(200, snapshotFile.length())
+
+        streamFileToResponse(snapshotFile, exchange)
+        OmnixLogger.i(
+            "JvmEmbeddedApiServer",
+            "Database snapshot (${snapshotFile.length()} bytes) streamed successfully to ${exchange.remoteAddress}",
+        )
+    }
+
+    private fun streamFileRangeToResponse(
+        file: File,
+        exchange: HttpExchange,
+        start: Long,
+        length: Long,
+    ) {
+        java.io.RandomAccessFile(file, "r").use { raf ->
+            raf.seek(start)
+            val os = java.io.BufferedOutputStream(exchange.responseBody, 262144)
+            val buf = ByteArray(262144)
+            var remaining = length
+            while (remaining > 0) {
+                val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                val read = raf.read(buf, 0, toRead)
+                if (read <= 0) break
+                os.write(buf, 0, read)
+                remaining -= read
             }
+            os.flush()
         }
     }
 

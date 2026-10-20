@@ -135,6 +135,31 @@ class MobileSyncIntegrationTest {
         }
 
     @Test
+    fun testDownloadSnapshotToSink_chunkedStreamingAndIntegrity() =
+        runBlocking {
+            val token = server.generateSyncToken(300)
+            val config =
+                SyncConnectionConfig(
+                    host = "127.0.0.1",
+                    port = serverPort,
+                    token = token,
+                    databaseName = "test_sync.db",
+                )
+
+            val sink = PlatformDatabaseRestorer.openStagingSink()
+            var progressReported = false
+            val result =
+                syncClient.downloadSnapshotToSink(config, sink) { bytes, total ->
+                    if (bytes > 0) progressReported = true
+                }
+
+            assertTrue(result.isSuccess, "downloadSnapshotToSink should succeed: ${result.exceptionOrNull()?.message}")
+            assertTrue(progressReported, "Progress updates should have been reported")
+            assertTrue(tempRestoredFile.exists(), "Restored target file must exist")
+            assertEquals(sampleData.size.toLong(), tempRestoredFile.length())
+        }
+
+    @Test
     fun testApplyDatabaseSnapshotRejectsInvalidSqliteFile() {
         val invalidBytes = "This is not a valid SQLite database file".encodeToByteArray()
         val result = PlatformDatabaseRestorer.applyDatabaseSnapshot(invalidBytes)

@@ -53,6 +53,24 @@ class OmnixApplication : Application() {
         _driver = null
     }
 
+    /**
+     * Resets the database driver, terminates the active Koin container, and restarts the
+     * application process cleanly. Essential after replacing the master SQLite database via sync.
+     */
+    fun restartApp() {
+        closeDatabase()
+        try {
+            org.koin.core.context.stopKoin()
+        } catch (_: Exception) {}
+        val intent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+        if (intent != null) {
+            startActivity(intent)
+            Runtime.getRuntime().exit(0)
+        }
+    }
+
     val database: OmnixDatabase
         get() = OmnixDatabase(driver)
 
@@ -64,15 +82,15 @@ class OmnixApplication : Application() {
         }
     }
 
-    val platformModule: Module by lazy {
-        module {
-            single<SqlDriver> { driver }
-            single { database }
-            single<Settings> {
-                SharedPreferencesSettings(
-                    applicationContext.getSharedPreferences("omnix_settings", MODE_PRIVATE),
-                )
+    val platformModule: Module
+        get() =
+            module {
+                single<SqlDriver> { driver }
+                single { database }
+                single<Settings> {
+                    SharedPreferencesSettings(
+                        applicationContext.getSharedPreferences("omnix_settings", MODE_PRIVATE),
+                    )
+                }
             }
-        }
-    }
 }
