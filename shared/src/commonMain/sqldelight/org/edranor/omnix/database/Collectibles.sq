@@ -292,8 +292,30 @@ CREATE TABLE condition_grade (
     category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE
 );
 
+CREATE TABLE inventory_lot (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    lot_type TEXT NOT NULL DEFAULT 'SET' CHECK (lot_type IN ('SET', 'AUCTION', 'DEALER', 'ESTATE', 'GIFT', 'OTHER')),
+    seller TEXT,
+    acquisition_date TEXT,
+    acquisition_date_num INTEGER CHECK (acquisition_date_num IS NULL OR (acquisition_date_num >= 10000101 AND acquisition_date_num <= 99991231)),
+    total_cost REAL NOT NULL DEFAULT 0.0 CHECK (total_cost >= 0),
+    cost_additional REAL DEFAULT 0.0 CHECK (cost_additional IS NULL OR cost_additional >= 0),
+    currency TEXT NOT NULL DEFAULT 'USD',
+    allocation_method TEXT NOT NULL DEFAULT 'CATALOG_RATIO' CHECK (allocation_method IN ('CATALOG_RATIO', 'EQUAL_SPLIT', 'MANUAL')),
+    catalog_set_id TEXT,
+    notes TEXT,
+    custom_attributes TEXT DEFAULT '{}' CHECK (custom_attributes IS NULL OR json_valid(custom_attributes)),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_inventory_lot_type ON inventory_lot(lot_type);
+CREATE INDEX idx_inventory_lot_acq_date ON inventory_lot(acquisition_date_num);
+
 CREATE TABLE inventory_item (
     id TEXT PRIMARY KEY,
+    lot_id TEXT REFERENCES inventory_lot(id) ON DELETE SET NULL,
     reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
     condition_id INTEGER REFERENCES condition_grade(id) ON DELETE SET NULL,
     status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT', 'FOR_SALE', 'DISPOSAL')),
@@ -314,6 +336,8 @@ CREATE TABLE inventory_item_location_quantity (
     quantity INTEGER DEFAULT 1 CHECK (quantity >= 1),
     PRIMARY KEY (inventory_item_id, location_id)
 );
+
+CREATE INDEX idx_inventory_item_lot ON inventory_item(lot_id);
 
 CREATE INDEX idx_inventory_item_reference_item ON inventory_item(reference_item_id);
 CREATE INDEX idx_inventory_item_status ON inventory_item(status);
@@ -478,6 +502,9 @@ JOIN location loc ON iilq.location_id = loc.id;
 CREATE VIEW inventory_item_view AS
 SELECT
     i.id,
+    i.lot_id,
+    lot.name AS lot_name,
+    lot.lot_type AS lot_type,
     i.reference_item_id,
     i.condition_id,
     i.status,
@@ -557,10 +584,39 @@ SELECT
         ''
     ) AS locations_string
 FROM inventory_item i
+LEFT JOIN inventory_lot lot ON i.lot_id = lot.id
 LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
 LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
 LEFT JOIN condition_grade cond ON i.condition_id = cond.id
 LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
+
+CREATE VIEW inventory_lot_view AS
+SELECT
+    lot.id,
+    lot.name,
+    lot.lot_type,
+    lot.seller,
+    lot.acquisition_date,
+    lot.acquisition_date_num,
+    lot.total_cost,
+    lot.cost_additional,
+    lot.currency,
+    lot.allocation_method,
+    lot.catalog_set_id,
+    CAST(NULL AS TEXT) AS catalog_set_name,
+    lot.notes,
+    lot.created_at,
+    COUNT(i.id) AS items_count,
+    COALESCE(SUM(CASE WHEN i.status = 'OWNED' THEN 1 ELSE 0 END), 0) AS owned_count,
+    COALESCE(SUM(CASE WHEN i.status = 'SOLD' THEN 1 ELSE 0 END), 0) AS sold_count,
+    COALESCE(SUM(CASE WHEN i.status = 'FOR_SALE' THEN 1 ELSE 0 END), 0) AS for_sale_count,
+    COALESCE(SUM(COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0)), 0.0) AS total_allocated_cost,
+    COALESCE(SUM(COALESCE(iif.sold_price, 0.0)), 0.0) AS total_realized_proceeds,
+    COALESCE(SUM(COALESCE(iif.current_value, 0.0)), 0.0) AS total_current_value
+FROM inventory_lot lot
+LEFT JOIN inventory_item i ON lot.id = i.lot_id
+LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
+GROUP BY lot.id;
 
 CREATE VIEW category_summary_view AS
 SELECT 
@@ -1438,6 +1494,94 @@ SET condition_id = ?, status = ?, custom_attributes = ?,
     acquisition_date = ?, acquisition_date_num = ?, acquired_from = ?,
     sold_date = ?, sold_date_num = ?, sold_to = ?, disposition_notes = ?
 WHERE id = ?;
+
+insertInventoryItemWithLot:
+INSERT INTO inventory_item (
+    id, lot_id, reference_item_id, condition_id, status, custom_attributes,
+    acquisition_date, acquisition_date_num, acquired_from,
+    sold_date, sold_date_num, sold_to, disposition_notes
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateInventoryItemLot:
+UPDATE inventory_item
+SET lot_id = :lotId
+WHERE id = :id;
+
+updateInventoryItemsLot:
+UPDATE inventory_item
+SET lot_id = :lotId
+WHERE id IN :ids;
+
+removeInventoryItemFromLot:
+UPDATE inventory_item
+SET lot_id = NULL
+WHERE id = :id;
+
+removeInventoryItemsFromLot:
+UPDATE inventory_item
+SET lot_id = NULL
+WHERE id IN :ids;
+
+clearInventoryItemLot:
+UPDATE inventory_item
+SET lot_id = NULL
+WHERE lot_id = :lotId;
+
+insertInventoryLot:
+INSERT INTO inventory_lot (
+    id, name, lot_type, seller, acquisition_date, acquisition_date_num,
+    total_cost, cost_additional, currency, allocation_method, catalog_set_id, notes
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateInventoryLot:
+UPDATE inventory_lot
+SET
+    name = :name,
+    lot_type = :lotType,
+    seller = :seller,
+    acquisition_date = :acquisitionDate,
+    acquisition_date_num = :acquisitionDateNum,
+    total_cost = :totalCost,
+    cost_additional = :costAdditional,
+    currency = :currency,
+    allocation_method = :allocationMethod,
+    catalog_set_id = :catalogSetId,
+    notes = :notes,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = :id;
+
+deleteInventoryLot:
+DELETE FROM inventory_lot
+WHERE id = :id;
+
+getInventoryLotById:
+SELECT *
+FROM inventory_lot_view
+WHERE id = :id;
+
+getAllInventoryLots:
+SELECT *
+FROM inventory_lot_view
+ORDER BY acquisition_date_num DESC, name ASC;
+
+getInventoryLotsByType:
+SELECT *
+FROM inventory_lot_view
+WHERE lot_type = :lotType
+ORDER BY acquisition_date_num DESC, name ASC;
+
+getInventoryItemsByLotId:
+SELECT *
+FROM inventory_item_view
+WHERE lot_id = :lotId
+ORDER BY id ASC;
+
+countItemsInLot:
+SELECT COUNT(*)
+FROM inventory_item
+WHERE lot_id = :lotId;
 
 insertInventoryItemFinancial:
 INSERT OR REPLACE INTO inventory_item_financial (

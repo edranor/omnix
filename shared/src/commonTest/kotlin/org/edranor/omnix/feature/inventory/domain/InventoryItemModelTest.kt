@@ -89,6 +89,7 @@ class InventoryItemModelTest {
         val dbEntity =
             org.edranor.omnix.database.Inventory_item(
                 id = "item1",
+                lot_id = null,
                 reference_item_id = "ref1",
                 condition_id = 2L,
                 status = null,
@@ -120,6 +121,7 @@ class InventoryItemModelTest {
         val dbEntity =
             org.edranor.omnix.database.Inventory_item(
                 id = "item2",
+                lot_id = "lot_test",
                 reference_item_id = null,
                 condition_id = null,
                 status = "WANTED",
@@ -141,6 +143,7 @@ class InventoryItemModelTest {
 
         val model = dbEntity.toDomainModel(locationQuantities)
 
+        assertEquals("lot_test", model.lotId)
         assertEquals(InventoryStatus.WANTED, model.status)
         assertEquals(null, model.purchasePrice)
         assertEquals(null, model.acquisitionDate)
@@ -206,6 +209,9 @@ class InventoryItemModelTest {
         val itemView =
             org.edranor.omnix.database.Inventory_item_view(
                 id = "item-view-1",
+                lot_id = "lot-1",
+                lot_name = "Auction 42",
+                lot_type = "AUCTION",
                 reference_item_id = "ref-100",
                 condition_id = 4L,
                 status = "OWNED",
@@ -260,6 +266,9 @@ class InventoryItemModelTest {
 
         val domain = itemView.toDomainModel()
         assertEquals("item-view-1", domain.id)
+        assertEquals("lot-1", domain.lotId)
+        assertEquals("Auction 42", domain.lotName)
+        assertEquals("AUCTION", domain.lotType)
         assertEquals("ref-100", domain.referenceItemId)
         assertEquals(4L, domain.conditionId)
         assertEquals(InventoryStatus.OWNED, domain.status)

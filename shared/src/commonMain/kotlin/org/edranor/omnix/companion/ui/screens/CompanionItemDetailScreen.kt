@@ -152,6 +152,9 @@ fun CompanionItemDetailScreen(
         mutableStateOf<String?>(null)
     }
 
+    val inventoryCopies by inventoryRepository?.getInventoryItemsForReferenceItem(item.id)?.collectAsState(emptyList())
+        ?: remember { mutableStateOf(emptyList()) }
+
     var showAcquireDialog by remember { mutableStateOf(false) }
     var showDispositionDialog by remember { mutableStateOf(false) }
 
@@ -428,6 +431,10 @@ fun CompanionItemDetailScreen(
                                 AttributeRow(label = "Acquired From", value = it)
                             }
 
+                            inventoryCopies.firstOrNull { it.lotName != null }?.let { lotCopy ->
+                                AttributeRow(label = "Lot / Set", value = lotCopy.lotName ?: "")
+                            }
+
                             val acqDate = primary?.acquisitionDate
                             acqDate?.takeIf { it.isNotBlank() }?.let {
                                 AttributeRow(label = "Acquired Date", value = it)
@@ -444,6 +451,10 @@ fun CompanionItemDetailScreen(
                             val location = primary?.locationName
                             location?.takeIf { it.isNotBlank() }?.let {
                                 AttributeRow(label = "Location", value = it)
+                            }
+
+                            inventoryCopies.firstOrNull { it.lotName != null }?.let { lotCopy ->
+                                AttributeRow(label = "Lot / Set", value = lotCopy.lotName ?: "")
                             }
 
                             OutlinedButton(
@@ -565,6 +576,10 @@ fun CompanionItemDetailScreen(
                             val location = primary?.locationName
                             location?.takeIf { it.isNotBlank() }?.let {
                                 AttributeRow(label = "Location", value = it)
+                            }
+
+                            inventoryCopies.firstOrNull { it.lotName != null }?.let { lotCopy ->
+                                AttributeRow(label = "Lot / Set", value = lotCopy.lotName ?: "")
                             }
 
                             Button(

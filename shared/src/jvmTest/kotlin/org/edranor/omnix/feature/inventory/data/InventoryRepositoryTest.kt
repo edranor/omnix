@@ -33,8 +33,11 @@ import org.edranor.omnix.feature.catalog.domain.CatalogCodeParser
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryLotModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.inventory.domain.LotAllocationMethod
+import org.edranor.omnix.feature.inventory.domain.LotType
 import org.edranor.omnix.feature.referencedata.domain.LocationSeed
 import org.junit.After
 import org.junit.Before
@@ -1696,5 +1699,248 @@ class InventoryRepositoryTest {
             repoWithBus.insertInventoryItem(item)
 
             assertEquals("ref_bus_test", eventReceived)
+        }
+
+    @Test
+    fun testInsertAndRetrieveInventoryLot() =
+        runTest {
+            val lot =
+                InventoryLotModel(
+                    id = "lot_auction_1",
+                    name = "Spink Lot 101 - Cape Triangles",
+                    lotType = LotType.AUCTION,
+                    seller = "Spink & Son",
+                    acquisitionDate = "2024-05-15",
+                    acquisitionDateNum = 20240515L,
+                    totalCost = 500.0,
+                    costAdditional = 100.0,
+                    currency = "GBP",
+                    allocationMethod = LotAllocationMethod.CATALOG_RATIO,
+                    notes = "Purchased at London Auction",
+                )
+            repository.insertInventoryLot(lot)
+
+            val retrieved = repository.getInventoryLotById("lot_auction_1").first()
+            assertNotNull(retrieved)
+            assertEquals("lot_auction_1", retrieved.id)
+            assertEquals("Spink Lot 101 - Cape Triangles", retrieved.name)
+            assertEquals(LotType.AUCTION, retrieved.lotType)
+            assertEquals("Spink & Son", retrieved.seller)
+            assertEquals("2024-05-15", retrieved.acquisitionDate)
+            assertEquals(20240515L, retrieved.acquisitionDateNum)
+            assertEquals(500.0, retrieved.totalCost)
+            assertEquals(100.0, retrieved.costAdditional)
+            assertEquals("GBP", retrieved.currency)
+            assertEquals(LotAllocationMethod.CATALOG_RATIO, retrieved.allocationMethod)
+            assertEquals("Purchased at London Auction", retrieved.notes)
+            assertEquals(0L, retrieved.itemsCount)
+
+            val allLots = repository.getAllInventoryLots().first()
+            assertTrue(allLots.any { it.id == "lot_auction_1" })
+
+            val auctionLots = repository.getInventoryLotsByType(LotType.AUCTION).first()
+            assertTrue(auctionLots.any { it.id == "lot_auction_1" })
+
+            val setLots = repository.getInventoryLotsByType(LotType.SET).first()
+            assertTrue(setLots.none { it.id == "lot_auction_1" })
+        }
+
+    @Test
+    fun testUpdateInventoryLot() =
+        runTest {
+            val lot =
+                InventoryLotModel(
+                    id = "lot_update_1",
+                    name = "Initial Lot",
+                    lotType = LotType.DEALER,
+                    seller = "Initial Seller",
+                    totalCost = 100.0,
+                )
+            repository.insertInventoryLot(lot)
+
+            val updated =
+                lot.copy(
+                    name = "Updated Lot Name",
+                    seller = "New Dealer",
+                    totalCost = 150.0,
+                    costAdditional = 15.0,
+                    notes = "Updated note",
+                )
+            repository.updateInventoryLot(updated)
+
+            val retrieved = repository.getInventoryLotById("lot_update_1").first()
+            assertNotNull(retrieved)
+            assertEquals("Updated Lot Name", retrieved.name)
+            assertEquals("New Dealer", retrieved.seller)
+            assertEquals(150.0, retrieved.totalCost)
+            assertEquals(15.0, retrieved.costAdditional)
+            assertEquals("Updated note", retrieved.notes)
+        }
+
+    @Test
+    fun testAssignItemsToLotAndRetrieve() =
+        runTest {
+            val lot =
+                InventoryLotModel(
+                    id = "lot_assign_1",
+                    name = "Dealer Packet 50",
+                    lotType = LotType.DEALER,
+                    totalCost = 250.0,
+                )
+            repository.insertInventoryLot(lot)
+
+            val item1 =
+                InventoryItemModel(
+                    id = "inv_assign_1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    financialDetails = FinancialDetails(purchasePrice = 125.0),
+                )
+            val item2 =
+                InventoryItemModel(
+                    id = "inv_assign_2",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    financialDetails = FinancialDetails(purchasePrice = 125.0),
+                )
+            repository.insertInventoryItems(listOf(item1, item2))
+
+            repository.assignItemsToLot("lot_assign_1", listOf("inv_assign_1", "inv_assign_2"))
+
+            val itemsInLot = repository.getInventoryItemsByLotId("lot_assign_1").first()
+            assertEquals(2, itemsInLot.size)
+            assertTrue(itemsInLot.all { it.lotId == "lot_assign_1" })
+            assertTrue(itemsInLot.all { it.lotName == "Dealer Packet 50" })
+            assertTrue(itemsInLot.all { it.lotType == "DEALER" })
+
+            val retrievedLot = repository.getInventoryLotById("lot_assign_1").first()
+            assertNotNull(retrievedLot)
+            assertEquals(2L, retrievedLot.itemsCount)
+            assertEquals(2L, retrievedLot.ownedCount)
+            assertEquals(250.0, retrievedLot.totalAllocatedCost)
+        }
+
+    @Test
+    fun testRemoveItemsFromLot() =
+        runTest {
+            val lot =
+                InventoryLotModel(
+                    id = "lot_remove_1",
+                    name = "Mixed Lot",
+                    lotType = LotType.OTHER,
+                    totalCost = 100.0,
+                )
+            repository.insertInventoryLot(lot)
+
+            val item1 =
+                InventoryItemModel(
+                    id = "inv_rem_1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    lotId = "lot_remove_1",
+                )
+            val item2 =
+                InventoryItemModel(
+                    id = "inv_rem_2",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    lotId = "lot_remove_1",
+                )
+            repository.insertInventoryItems(listOf(item1, item2))
+
+            val initialItems = repository.getInventoryItemsByLotId("lot_remove_1").first()
+            assertEquals(2, initialItems.size)
+
+            repository.removeItemsFromLot(listOf("inv_rem_1"))
+
+            val remainingItems = repository.getInventoryItemsByLotId("lot_remove_1").first()
+            assertEquals(1, remainingItems.size)
+            assertEquals("inv_rem_2", remainingItems[0].id)
+
+            val unassignedItem = repository.getInventoryItemById("inv_rem_1").first()
+            assertNotNull(unassignedItem)
+            assertNull(unassignedItem.lotId)
+
+            val lotSummary = repository.getInventoryLotById("lot_remove_1").first()
+            assertNotNull(lotSummary)
+            assertEquals(1L, lotSummary.itemsCount)
+        }
+
+    @Test
+    fun testDeleteInventoryLot_NullifiesLotIdOnItems() =
+        runTest {
+            val lot =
+                InventoryLotModel(
+                    id = "lot_del_1",
+                    name = "Temporary Lot",
+                    lotType = LotType.SET,
+                    totalCost = 50.0,
+                )
+            repository.insertInventoryLot(lot)
+
+            val item =
+                InventoryItemModel(
+                    id = "inv_del_item_1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    lotId = "lot_del_1",
+                )
+            repository.insertInventoryItem(item)
+
+            val beforeDelete = repository.getInventoryItemById("inv_del_item_1").first()
+            assertNotNull(beforeDelete)
+            assertEquals("lot_del_1", beforeDelete.lotId)
+            assertEquals("Temporary Lot", beforeDelete.lotName)
+
+            repository.deleteInventoryLot("lot_del_1")
+
+            val afterDeleteLot = repository.getInventoryLotById("lot_del_1").first()
+            assertNull(afterDeleteLot)
+
+            val afterDeleteItem = repository.getInventoryItemById("inv_del_item_1").first()
+            assertNotNull(afterDeleteItem)
+            assertNull(afterDeleteItem.lotId)
+            assertNull(afterDeleteItem.lotName)
+        }
+
+    @Test
+    fun testInsertInventoryItemWithDirectLot() =
+        runTest {
+            val lot =
+                InventoryLotModel(
+                    id = "lot_direct_1",
+                    name = "Direct Set Acquisition",
+                    lotType = LotType.SET,
+                    seller = "Collector Friend",
+                    totalCost = 80.0,
+                )
+            repository.insertInventoryLot(lot)
+
+            val item =
+                InventoryItemModel(
+                    id = "inv_direct_item_1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    lotId = "lot_direct_1",
+                )
+            repository.insertInventoryItem(item)
+
+            val retrieved = repository.getInventoryItemById("inv_direct_item_1").first()
+            assertNotNull(retrieved)
+            assertEquals("lot_direct_1", retrieved.lotId)
+            assertEquals("Direct Set Acquisition", retrieved.lotName)
+            assertEquals("SET", retrieved.lotType)
         }
 }

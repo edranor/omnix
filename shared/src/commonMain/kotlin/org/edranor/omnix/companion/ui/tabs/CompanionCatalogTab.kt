@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
@@ -56,6 +58,7 @@ import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,6 +66,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,6 +78,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,19 +89,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import org.edranor.omnix.companion.domain.CompanionOwnershipInfo
 import org.edranor.omnix.companion.domain.CompanionOwnershipStatus
 import org.edranor.omnix.companion.domain.resolveOwnershipInfo
+import org.edranor.omnix.companion.ui.dialogs.CompanionAcquireLotDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionCountryPickerDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionSearchBuilderDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionSectionPickerDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionSetPickerDialog
+import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.presentation.CatalogIntent
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
+import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.feature.inventory.domain.LotAllocationItemInput
+import org.edranor.omnix.feature.inventory.domain.LotType
+import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
+import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.theme.Dimens
 import org.koin.compose.getKoin
 
@@ -104,6 +124,9 @@ import org.koin.compose.getKoin
  * @param viewModel Injected [CatalogViewModel] providing items and query filtering.
  * @param onSelectItem Callback invoked when a user taps a reference item card.
  * @param referenceItemsRepository Repository to query real-time inventory ownership.
+ * @param inventoryRepository Optional repository for inventory and lot transactions.
+ * @param collectibleSetRepository Optional repository for collectible set details.
+ * @param conditionsRepository Optional repository for reference conditions.
  * @param modifier Composable layout modifier.
  */
 @Composable
@@ -111,6 +134,9 @@ fun CompanionCatalogTab(
     viewModel: CatalogViewModel,
     onSelectItem: (ReferenceItemModel) -> Unit,
     referenceItemsRepository: ReferenceItemsRepository? = getKoin().getOrNull(),
+    inventoryRepository: InventoryRepository? = getKoin().getOrNull(),
+    collectibleSetRepository: CollectibleSetRepository? = getKoin().getOrNull(),
+    conditionsRepository: ConditionsRepository? = getKoin().getOrNull(),
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
@@ -118,11 +144,20 @@ fun CompanionCatalogTab(
     val items = state.items ?: emptyList()
     val totalItems = state.totalItems
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var conditions by remember { mutableStateOf<List<ConditionModel>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        conditions = conditionsRepository?.getAllConditions()?.firstOrNull() ?: emptyList()
+    }
 
     var showCountryPicker by remember { mutableStateOf(false) }
     var showSectionPicker by remember { mutableStateOf(false) }
     var showSetPicker by remember { mutableStateOf(false) }
     var showSearchBuilder by remember { mutableStateOf(false) }
+    var showAcquireSetDialog by remember { mutableStateOf(false) }
+    var setItemsToAcquire by remember { mutableStateOf<List<LotAllocationItemInput>>(emptyList()) }
 
     val sectionResolutionEngine = remember { SectionResolutionEngine() }
     val sectionsForResolution =
@@ -556,6 +591,73 @@ fun CompanionCatalogTab(
             }
         }
 
+        if (selectedSet != null && items.isNotEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = selectedSet.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "${items.size} items in set",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                val memberItems = collectibleSetRepository?.getSetItems(selectedSet.id)?.firstOrNull()
+                                val inputs =
+                                    if (!memberItems.isNullOrEmpty()) {
+                                        memberItems.map { mi ->
+                                            LotAllocationItemInput(
+                                                id = mi.referenceItemId,
+                                                title = mi.title,
+                                                catalogCode = mi.catalogCode,
+                                                catalogPrice = mi.catalogPrice,
+                                                faceValue = mi.faceValueNum,
+                                            )
+                                        }
+                                    } else {
+                                        items.map { itm ->
+                                            LotAllocationItemInput(
+                                                id = itm.id,
+                                                title = itm.title,
+                                                catalogCode = itm.catalogCode,
+                                                catalogPrice = null,
+                                                faceValue = itm.faceValueNum,
+                                            )
+                                        }
+                                    }
+                                setItemsToAcquire = inputs
+                                showAcquireSetDialog = true
+                            }
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Acquire Set", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
         // Catalog items list
@@ -662,6 +764,53 @@ fun CompanionCatalogTab(
                 fetchMatchCount = { query -> viewModel.getMatchCount(query) },
             )
         }
+
+        if (showAcquireSetDialog && setItemsToAcquire.isNotEmpty()) {
+            CompanionAcquireLotDialog(
+                items = setItemsToAcquire,
+                initialLotName = selectedSet?.name ?: "Set",
+                initialLotType = LotType.SET,
+                catalogSetId = selectedSet?.id,
+                conditions = conditions,
+                onConfirm = { lot, itemAllocations, conditionId ->
+                    scope.launch {
+                        inventoryRepository?.insertInventoryLot(lot)
+                        val newItems: List<InventoryItemModel> =
+                            itemAllocations.map { alloc ->
+                                InventoryItemModel(
+                                    id = generateUuidString(),
+                                    lotId = lot.id,
+                                    referenceItemId = alloc.itemId,
+                                    status = InventoryStatus.OWNED,
+                                    conditionId = conditionId,
+                                    customAttributes = "{}",
+                                    acquisitionDate = lot.acquisitionDate,
+                                    acquisitionDateNum = lot.acquisitionDateNum,
+                                    acquiredFrom = lot.seller,
+                                    financialDetails =
+                                        FinancialDetails(
+                                            currency = lot.currency,
+                                            purchasePrice = alloc.allocatedPurchasePrice,
+                                            costAdditional = alloc.allocatedAdditionalCost,
+                                        ),
+                                )
+                            }
+                        inventoryRepository?.insertInventoryItems(newItems)
+                        showAcquireSetDialog = false
+                        snackbarHostState.showSnackbar(
+                            message = "Acquired \"${lot.name}\" (${newItems.size} items added to collection)",
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                },
+                onDismiss = { showAcquireSetDialog = false },
+            )
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
     }
 }
 

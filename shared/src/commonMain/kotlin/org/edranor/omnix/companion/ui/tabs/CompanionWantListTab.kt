@@ -23,6 +23,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,12 +40,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Undo
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,11 +65,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,13 +87,19 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import org.edranor.omnix.companion.ui.dialogs.CompanionAcquireItemDialog
+import org.edranor.omnix.companion.ui.dialogs.CompanionAcquireLotDialog
+import org.edranor.omnix.companion.ui.dialogs.CompanionDisposeLotDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionDispositionDialog
+import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.feature.inventory.domain.LotAllocationItemInput
+import org.edranor.omnix.feature.inventory.domain.LotDispositionItemInput
+import org.edranor.omnix.feature.inventory.domain.LotType
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
 import org.edranor.omnix.feature.inventory.ui.components.applyStatusFilter
@@ -141,6 +155,14 @@ fun CompanionWantListTab(
 
     var acquiringItem by remember { mutableStateOf<InventoryItemDetailsModel?>(null) }
     var disposingItem by remember { mutableStateOf<InventoryItemDetailsModel?>(null) }
+    var isSelectionMode by remember { mutableStateOf(false) }
+    val selectedItemIds = remember { mutableStateListOf<String>() }
+    var showAcquireLotDialog by remember { mutableStateOf(false) }
+    var showDisposeLotDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(filterMode) {
+        selectedItemIds.clear()
+    }
 
     LaunchedEffect(filterMode, localSearchQuery) {
         val status =
@@ -322,6 +344,84 @@ fun CompanionWantListTab(
                     onClick = { filterMode = WantListFilterMode.ALL },
                     label = { Text("All ($totalCount)", maxLines = 1) },
                 )
+
+                FilterChip(
+                    selected = isSelectionMode,
+                    onClick = {
+                        isSelectionMode = !isSelectionMode
+                        if (!isSelectionMode) selectedItemIds.clear()
+                    },
+                    label = { Text(if (isSelectionMode) "Done" else "Select") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Checklist,
+                            contentDescription = "Lot selection mode",
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                )
+            }
+
+            if (isSelectionMode) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "${selectedItemIds.size} selected",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            TextButton(
+                                onClick = {
+                                    val currentItems = rawItems ?: emptyList()
+                                    if (selectedItemIds.size == currentItems.size) {
+                                        selectedItemIds.clear()
+                                    } else {
+                                        selectedItemIds.clear()
+                                        currentItems.forEach { selectedItemIds.add(it.inventoryItem.id) }
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    if (selectedItemIds.size == (rawItems?.size ?: 0) && selectedItemIds.isNotEmpty()) "Clear" else "Select All",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
+
+                        if (filterMode == WantListFilterMode.WANTED && selectedItemIds.isNotEmpty()) {
+                            Button(
+                                onClick = { showAcquireLotDialog = true },
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Acquire Lot", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                        } else if ((filterMode == WantListFilterMode.OWNED || filterMode == WantListFilterMode.DISPOSAL) && selectedItemIds.isNotEmpty()) {
+                            Button(
+                                onClick = { showDisposeLotDialog = true },
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Sell Lot", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(Dimens.paddingSmall))
@@ -370,6 +470,15 @@ fun CompanionWantListTab(
                         CompanionWantListCard(
                             item = item,
                             viewModel = viewModel,
+                            isSelectionMode = isSelectionMode,
+                            isSelected = item.inventoryItem.id in selectedItemIds,
+                            onToggleSelect = {
+                                if (item.inventoryItem.id in selectedItemIds) {
+                                    selectedItemIds.remove(item.inventoryItem.id)
+                                } else {
+                                    selectedItemIds.add(item.inventoryItem.id)
+                                }
+                            },
                             onClick = {
                                 item.referenceItem?.let { onSelectItem(it) }
                             },
@@ -648,6 +757,110 @@ fun CompanionWantListTab(
             onDismiss = { disposingItem = null },
         )
     }
+
+    if (showAcquireLotDialog && selectedItemIds.isNotEmpty()) {
+        val selectedItems = rawItems?.filter { it.inventoryItem.id in selectedItemIds } ?: emptyList()
+        val allocationInputs =
+            selectedItems.map { itm ->
+                LotAllocationItemInput(
+                    id = itm.inventoryItem.id,
+                    title = itm.referenceItem?.title,
+                    catalogCode = itm.referenceItem?.catalogCode,
+                    catalogPrice = itm.currentValue,
+                    faceValue = itm.referenceItem?.faceValueNum,
+                )
+            }
+        CompanionAcquireLotDialog(
+            items = allocationInputs,
+            initialLotName = "Lot ${getCurrentIsoDate()}",
+            initialLotType = LotType.DEALER,
+            conditions = conditions,
+            onConfirm = { lot, itemAllocations, conditionId ->
+                scope.launch {
+                    inventoryRepository?.insertInventoryLot(lot)
+                    itemAllocations.forEach { alloc ->
+                        val existing = inventoryRepository?.getInventoryItemById(alloc.itemId)?.firstOrNull()
+                        if (existing != null) {
+                            inventoryRepository?.updateInventoryItem(
+                                existing.copy(
+                                    lotId = lot.id,
+                                    status = InventoryStatus.OWNED,
+                                    conditionId = conditionId ?: existing.conditionId,
+                                    acquisitionDate = lot.acquisitionDate,
+                                    acquisitionDateNum = lot.acquisitionDateNum,
+                                    acquiredFrom = lot.seller,
+                                    financialDetails =
+                                        (existing.financialDetails ?: FinancialDetails()).copy(
+                                            purchasePrice = alloc.allocatedPurchasePrice,
+                                            costAdditional = alloc.allocatedAdditionalCost,
+                                        ),
+                                ),
+                            )
+                        }
+                    }
+                    selectedItemIds.clear()
+                    isSelectionMode = false
+                    showAcquireLotDialog = false
+                    viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                    snackbarHostState.showSnackbar(
+                        message = "Acquired lot \"${lot.name}\" (${itemAllocations.size} items added to collection)",
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            },
+            onDismiss = { showAcquireLotDialog = false },
+        )
+    }
+
+    if (showDisposeLotDialog && selectedItemIds.isNotEmpty()) {
+        val selectedItems = rawItems?.filter { it.inventoryItem.id in selectedItemIds } ?: emptyList()
+        val dispositionInputs =
+            selectedItems.map { itm ->
+                LotDispositionItemInput(
+                    id = itm.inventoryItem.id,
+                    title = itm.referenceItem?.title,
+                    catalogCode = itm.referenceItem?.catalogCode,
+                    costBasis = itm.purchasePrice ?: 0.0,
+                    currentValuation = itm.currentValue,
+                )
+            }
+        CompanionDisposeLotDialog(
+            items = dispositionInputs,
+            onConfirm = { totalProceeds, buyer, soldDate, notes, summary ->
+                scope.launch {
+                    summary.items.forEach { result ->
+                        val existing = inventoryRepository?.getInventoryItemById(result.itemId)?.firstOrNull()
+                        if (existing != null) {
+                            inventoryRepository?.updateInventoryItem(
+                                existing.copy(
+                                    status = InventoryStatus.SOLD,
+                                    soldDate = soldDate,
+                                    soldDateNum = soldDate?.let { parseDateToNum(it) },
+                                    soldTo = buyer,
+                                    dispositionNotes = notes,
+                                    financialDetails =
+                                        (existing.financialDetails ?: FinancialDetails()).copy(
+                                            soldPrice = result.allocatedSoldPrice,
+                                            realizedGainLoss = result.realizedGainLoss,
+                                        ),
+                                ),
+                            )
+                        }
+                    }
+                    selectedItemIds.clear()
+                    isSelectionMode = false
+                    showDisposeLotDialog = false
+                    viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                    val sign = if (summary.netRealizedGainLoss >= 0) "+" else ""
+                    snackbarHostState.showSnackbar(
+                        message = "Sold lot of ${summary.items.size} items for $$totalProceeds (Net: $sign$${summary.netRealizedGainLoss})",
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            },
+            onDismiss = { showDisposeLotDialog = false },
+        )
+    }
 }
 
 /**
@@ -665,6 +878,9 @@ private fun CompanionWantListCard(
     onMarkSold: () -> Unit,
     onMoveToWanted: () -> Unit,
     onRevertSold: () -> Unit,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
 ) {
     val ref = item.referenceItem
     val isWanted = item.inventoryItem.status == InventoryStatus.WANTED
@@ -673,15 +889,43 @@ private fun CompanionWantListCard(
     val isSold = item.inventoryItem.status == InventoryStatus.SOLD
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(enabled = ref != null, onClick = onClick),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(
+                    enabled = true,
+                    onClick = if (isSelectionMode) onToggleSelect else onClick,
+                ),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        colors =
+            CardDefaults.cardColors(
+                containerColor =
+                    if (isSelectionMode && isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    },
+            ),
+        border =
+            if (isSelectionMode && isSelected) {
+                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                null
+            },
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (isSelectionMode) {
+                Icon(
+                    imageVector = if (isSelected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                    contentDescription = if (isSelected) "Selected" else "Unselected",
+                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp).clickable { onToggleSelect() },
+                )
+            }
             // Specimen / Reference thumbnail
             if (ref != null) {
                 Surface(
@@ -959,6 +1203,7 @@ private fun CompanionWantListCard(
                 // Key facts: 2-column wrapped rows to ensure legible mobile rendering without text squashing
                 val facts =
                     buildList {
+                        item.inventoryItem.lotName?.takeIf { it.isNotBlank() }?.let { add("LOT" to it) }
                         item.conditionName?.takeIf { it.isNotBlank() }?.let { add("CONDITION" to it) }
                         item.purchasePrice?.let { add("PAID" to "$$it") }
                         item.currentValue?.let { add("VALUE" to "$$it") }

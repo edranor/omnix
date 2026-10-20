@@ -174,6 +174,9 @@ class InventoryMapperTest {
         val view =
             org.edranor.omnix.database.Inventory_item_view(
                 id = "inv-view-1",
+                lot_id = null,
+                lot_name = null,
+                lot_type = null,
                 reference_item_id = "ref-1",
                 condition_id = null,
                 status = "OWNED",
@@ -275,6 +278,7 @@ class InventoryMapperTest {
         val item =
             org.edranor.omnix.database.Inventory_item(
                 id = "inv-direct-lifecycle",
+                lot_id = null,
                 reference_item_id = "ref-1",
                 condition_id = null,
                 status = "SOLD",
@@ -298,5 +302,79 @@ class InventoryMapperTest {
         assertEquals("Bob", model.soldTo)
         assertEquals("Cash transaction", model.dispositionNotes)
         assertNull(model.financialDetails)
+    }
+
+    @Test
+    fun testInventoryLot_toDomainModel() {
+        val lot =
+            org.edranor.omnix.database.Inventory_lot(
+                id = "lot_1",
+                name = "Harmer Auction 123",
+                lot_type = "AUCTION",
+                seller = "Harmer Auctions",
+                acquisition_date = "2024-05-10",
+                acquisition_date_num = 20240510L,
+                total_cost = 150.0,
+                cost_additional = 25.0,
+                currency = "GBP",
+                allocation_method = "EQUAL_SPLIT",
+                catalog_set_id = "set_1",
+                notes = "Nice lot",
+                custom_attributes = "{}",
+                created_at = "2024-05-10 12:00:00",
+                updated_at = "2024-05-10 12:00:00",
+            )
+        val domain = lot.toDomainModel()
+        assertEquals("lot_1", domain.id)
+        assertEquals("Harmer Auction 123", domain.name)
+        assertEquals(org.edranor.omnix.feature.inventory.domain.LotType.AUCTION, domain.lotType)
+        assertEquals("Harmer Auctions", domain.seller)
+        assertEquals("2024-05-10", domain.acquisitionDate)
+        assertEquals(20240510L, domain.acquisitionDateNum)
+        assertEquals(150.0, domain.totalCost)
+        assertEquals(25.0, domain.costAdditional)
+        assertEquals("GBP", domain.currency)
+        assertEquals(org.edranor.omnix.feature.inventory.domain.LotAllocationMethod.EQUAL_SPLIT, domain.allocationMethod)
+        assertEquals("set_1", domain.catalogSetId)
+        assertEquals("Nice lot", domain.notes)
+    }
+
+    @Test
+    fun testInventoryLotView_toDomainModel() {
+        val view =
+            org.edranor.omnix.database.Inventory_lot_view(
+                id = "lot_view_1",
+                name = "Dealer Parcel",
+                lot_type = "DEALER",
+                seller = "Stamp Dealer Co",
+                acquisition_date = "2024-06-01",
+                acquisition_date_num = 20240601L,
+                total_cost = 200.0,
+                cost_additional = 10.0,
+                currency = "USD",
+                allocation_method = "CATALOG_RATIO",
+                catalog_set_id = null,
+                catalog_set_name = null,
+                notes = "Good condition",
+                created_at = "2024-06-01 10:00:00",
+                items_count = 5L,
+                owned_count = 3L,
+                sold_count = 2L,
+                for_sale_count = 0L,
+                total_allocated_cost = 210.0,
+                total_realized_proceeds = 300.0,
+                total_current_value = 150.0,
+            )
+        val domain = view.toDomainModel()
+        assertEquals("lot_view_1", domain.id)
+        assertEquals("Dealer Parcel", domain.name)
+        assertEquals(org.edranor.omnix.feature.inventory.domain.LotType.DEALER, domain.lotType)
+        assertEquals(5L, domain.itemsCount)
+        assertEquals(3L, domain.ownedCount)
+        assertEquals(2L, domain.soldCount)
+        assertEquals(0L, domain.forSaleCount)
+        assertEquals(210.0, domain.totalAllocatedCost)
+        assertEquals(300.0, domain.totalRealizedProceeds)
+        assertEquals(150.0, domain.totalCurrentValue)
     }
 }

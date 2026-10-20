@@ -20,12 +20,17 @@ package org.edranor.omnix.feature.inventory.data
 import org.edranor.omnix.database.GetInventorySummaryForReferenceItem
 import org.edranor.omnix.database.Inventory_item
 import org.edranor.omnix.database.Inventory_item_view
+import org.edranor.omnix.database.Inventory_lot
+import org.edranor.omnix.database.Inventory_lot_view
 import org.edranor.omnix.feature.inventory.domain.CertificationDetails
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryLotModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
+import org.edranor.omnix.feature.inventory.domain.LotAllocationMethod
+import org.edranor.omnix.feature.inventory.domain.LotType
 import org.edranor.omnix.feature.inventory.domain.parseLocationsString
 
 /**
@@ -98,6 +103,7 @@ fun GetInventorySummaryForReferenceItem.toDomainModel(): InventorySummaryModel {
 fun Inventory_item.toDomainModel(locationQuantities: List<InventoryItemLocationQuantityModel> = emptyList()): InventoryItemModel {
     return InventoryItemModel(
         id = this.id,
+        lotId = this.lot_id,
         referenceItemId = this.reference_item_id,
         conditionId = this.condition_id,
         status = runCatching { InventoryStatus.valueOf(this.status ?: "OWNED") }.getOrDefault(InventoryStatus.OWNED),
@@ -160,6 +166,9 @@ fun Inventory_item_view.toDomainModel(): InventoryItemModel {
 
     return InventoryItemModel(
         id = this.id,
+        lotId = this.lot_id,
+        lotName = this.lot_name,
+        lotType = this.lot_type,
         referenceItemId = this.reference_item_id,
         conditionId = this.condition_id,
         status = runCatching { InventoryStatus.valueOf(this.status ?: "OWNED") }.getOrDefault(InventoryStatus.OWNED),
@@ -179,5 +188,55 @@ fun Inventory_item_view.toDomainModel(): InventoryItemModel {
         dispositionNotes = this.disposition_notes,
         financialDetails = financials,
         certification = cert,
+    )
+}
+
+/**
+ * Converts a database Inventory_lot entity to a domain InventoryLotModel.
+ */
+fun Inventory_lot.toDomainModel(): InventoryLotModel {
+    return InventoryLotModel(
+        id = this.id,
+        name = this.name,
+        lotType = LotType.fromString(this.lot_type),
+        seller = this.seller,
+        acquisitionDate = this.acquisition_date,
+        acquisitionDateNum = this.acquisition_date_num,
+        totalCost = this.total_cost,
+        costAdditional = this.cost_additional,
+        currency = this.currency,
+        allocationMethod = LotAllocationMethod.fromString(this.allocation_method),
+        catalogSetId = this.catalog_set_id,
+        notes = this.notes,
+        createdAt = this.created_at,
+    )
+}
+
+/**
+ * Converts a database Inventory_lot_view projection entity to a domain InventoryLotModel.
+ */
+fun Inventory_lot_view.toDomainModel(): InventoryLotModel {
+    return InventoryLotModel(
+        id = this.id,
+        name = this.name,
+        lotType = LotType.fromString(this.lot_type),
+        seller = this.seller,
+        acquisitionDate = this.acquisition_date,
+        acquisitionDateNum = this.acquisition_date_num,
+        totalCost = this.total_cost,
+        costAdditional = this.cost_additional,
+        currency = this.currency,
+        allocationMethod = LotAllocationMethod.fromString(this.allocation_method),
+        catalogSetId = this.catalog_set_id,
+        catalogSetName = this.catalog_set_name,
+        notes = this.notes,
+        createdAt = this.created_at,
+        itemsCount = this.items_count,
+        ownedCount = this.owned_count,
+        soldCount = this.sold_count,
+        forSaleCount = this.for_sale_count,
+        totalAllocatedCost = this.total_allocated_cost,
+        totalRealizedProceeds = this.total_realized_proceeds,
+        totalCurrentValue = this.total_current_value,
     )
 }

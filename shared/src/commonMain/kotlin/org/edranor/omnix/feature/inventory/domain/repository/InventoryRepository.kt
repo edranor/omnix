@@ -20,7 +20,9 @@ package org.edranor.omnix.feature.inventory.domain.repository
 import kotlinx.coroutines.flow.Flow
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryLotModel
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.inventory.domain.LotType
 
 /**
  * Domain interface for managing inventory items and locations.
@@ -340,4 +342,74 @@ interface InventoryRepository {
      * @return Flow emitting map of [org.edranor.omnix.feature.inventory.domain.InventoryStatus] to item count.
      */
     fun getInventoryStatusCounts(categoryId: String?): Flow<Map<org.edranor.omnix.feature.inventory.domain.InventoryStatus, Long>>
+
+    /**
+     * Observes an inventory lot by its unique ID.
+     *
+     * @param id The lot ID.
+     * @return Flow emitting [InventoryLotModel] or null if not found.
+     */
+    fun getInventoryLotById(id: String): Flow<InventoryLotModel?>
+
+    /**
+     * Observes all inventory lots.
+     *
+     * @return Flow emitting list of [InventoryLotModel].
+     */
+    fun getAllInventoryLots(): Flow<List<InventoryLotModel>>
+
+    /**
+     * Observes inventory lots filtered by lot type.
+     *
+     * @param type The [LotType] filter.
+     * @return Flow emitting list of [InventoryLotModel].
+     */
+    fun getInventoryLotsByType(type: LotType): Flow<List<InventoryLotModel>>
+
+    /**
+     * Observes all inventory items assigned to a specific lot.
+     *
+     * @param lotId The lot ID.
+     * @return Flow emitting list of [InventoryItemModel].
+     */
+    fun getInventoryItemsByLotId(lotId: String): Flow<List<InventoryItemModel>>
+
+    /**
+     * Inserts a new inventory lot.
+     *
+     * @param lot The [InventoryLotModel] to persist.
+     */
+    suspend fun insertInventoryLot(lot: InventoryLotModel)
+
+    /**
+     * Updates an existing inventory lot.
+     *
+     * @param lot The [InventoryLotModel] with updated values.
+     */
+    suspend fun updateInventoryLot(lot: InventoryLotModel)
+
+    /**
+     * Deletes an inventory lot. Associated items have their lot ID set to null.
+     *
+     * @param lotId The ID of the lot to delete.
+     */
+    suspend fun deleteInventoryLot(lotId: String)
+
+    /**
+     * Assigns one or more inventory items to an inventory lot.
+     *
+     * @param lotId The destination lot ID.
+     * @param itemIds List of inventory item IDs to assign.
+     */
+    suspend fun assignItemsToLot(
+        lotId: String,
+        itemIds: List<String>,
+    )
+
+    /**
+     * Removes one or more inventory items from their assigned lot.
+     *
+     * @param itemIds List of inventory item IDs to unassign.
+     */
+    suspend fun removeItemsFromLot(itemIds: List<String>)
 }

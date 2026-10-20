@@ -35,14 +35,16 @@ import org.edranor.omnix.domain.query.QueryParser
 import org.edranor.omnix.feature.catalog.data.DynamicQueryBuilder
 import org.edranor.omnix.feature.inventory.domain.InventoryItemImageModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryLotModel
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.inventory.domain.LotType
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.util.sha256
 import org.edranor.omnix.feature.catalog.data.toDomainModel as toReferenceItemDomainModel
 
 typealias InventoryRepository = org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class InventoryRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -102,20 +104,38 @@ class InventoryRepositoryImpl(
             items.chunked(500).forEach { chunk ->
                 queries.transaction {
                     chunk.forEach { item ->
-                        queries.insertInventoryItem(
-                            id = item.id,
-                            reference_item_id = item.referenceItemId,
-                            condition_id = item.conditionId,
-                            status = item.status.name,
-                            custom_attributes = item.customAttributes,
-                            acquisition_date = item.acquisitionDate,
-                            acquisition_date_num = item.acquisitionDateNum,
-                            acquired_from = item.acquiredFrom,
-                            sold_date = item.soldDate,
-                            sold_date_num = item.soldDateNum,
-                            sold_to = item.soldTo,
-                            disposition_notes = item.dispositionNotes,
-                        )
+                        if (item.lotId != null) {
+                            queries.insertInventoryItemWithLot(
+                                id = item.id,
+                                lot_id = item.lotId,
+                                reference_item_id = item.referenceItemId,
+                                condition_id = item.conditionId,
+                                status = item.status.name,
+                                custom_attributes = item.customAttributes,
+                                acquisition_date = item.acquisitionDate,
+                                acquisition_date_num = item.acquisitionDateNum,
+                                acquired_from = item.acquiredFrom,
+                                sold_date = item.soldDate,
+                                sold_date_num = item.soldDateNum,
+                                sold_to = item.soldTo,
+                                disposition_notes = item.dispositionNotes,
+                            )
+                        } else {
+                            queries.insertInventoryItem(
+                                id = item.id,
+                                reference_item_id = item.referenceItemId,
+                                condition_id = item.conditionId,
+                                status = item.status.name,
+                                custom_attributes = item.customAttributes,
+                                acquisition_date = item.acquisitionDate,
+                                acquisition_date_num = item.acquisitionDateNum,
+                                acquired_from = item.acquiredFrom,
+                                sold_date = item.soldDate,
+                                sold_date_num = item.soldDateNum,
+                                sold_to = item.soldTo,
+                                disposition_notes = item.dispositionNotes,
+                            )
+                        }
 
                         if (item.financialDetails != null) {
                             val fin = item.financialDetails
@@ -185,6 +205,10 @@ class InventoryRepositoryImpl(
                     sold_date_num = item.soldDateNum,
                     sold_to = item.soldTo,
                     disposition_notes = item.dispositionNotes,
+                )
+                queries.updateInventoryItemLot(
+                    lotId = item.lotId,
+                    id = item.id,
                 )
 
                 if (item.financialDetails != null) {
@@ -804,6 +828,106 @@ class InventoryRepositoryImpl(
                     if (status != null) status to row.item_count else null
                 }.toMap()
             }
+    }
+
+    override fun getInventoryLotById(id: String): Flow<InventoryLotModel?> {
+        return queries.getInventoryLotById(id)
+            .asFlow()
+            .mapToOneOrNull(dispatcher)
+            .map { it?.toDomainModel() }
+    }
+
+    override fun getAllInventoryLots(): Flow<List<InventoryLotModel>> {
+        return queries.getAllInventoryLots()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    override fun getInventoryLotsByType(type: LotType): Flow<List<InventoryLotModel>> {
+        return queries.getInventoryLotsByType(type.name)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    override fun getInventoryItemsByLotId(lotId: String): Flow<List<InventoryItemModel>> {
+        return queries.getInventoryItemsByLotId(lotId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    override suspend fun insertInventoryLot(lot: InventoryLotModel) {
+        withContext(dispatcher) {
+            queries.insertInventoryLot(
+                id = lot.id,
+                name = lot.name,
+                lot_type = lot.lotType.name,
+                seller = lot.seller,
+                acquisition_date = lot.acquisitionDate,
+                acquisition_date_num = lot.acquisitionDateNum,
+                total_cost = lot.totalCost,
+                cost_additional = lot.costAdditional,
+                currency = lot.currency,
+                allocation_method = lot.allocationMethod.name,
+                catalog_set_id = lot.catalogSetId,
+                notes = lot.notes,
+            )
+        }
+    }
+
+    override suspend fun updateInventoryLot(lot: InventoryLotModel) {
+        withContext(dispatcher) {
+            queries.updateInventoryLot(
+                id = lot.id,
+                name = lot.name,
+                lotType = lot.lotType.name,
+                seller = lot.seller,
+                acquisitionDate = lot.acquisitionDate,
+                acquisitionDateNum = lot.acquisitionDateNum,
+                totalCost = lot.totalCost,
+                costAdditional = lot.costAdditional,
+                currency = lot.currency,
+                allocationMethod = lot.allocationMethod.name,
+                catalogSetId = lot.catalogSetId,
+                notes = lot.notes,
+            )
+        }
+    }
+
+    override suspend fun deleteInventoryLot(lotId: String) {
+        withContext(dispatcher) {
+            queries.transaction {
+                queries.clearInventoryItemLot(lotId)
+                queries.deleteInventoryLot(lotId)
+            }
+        }
+    }
+
+    override suspend fun assignItemsToLot(
+        lotId: String,
+        itemIds: List<String>,
+    ) {
+        if (itemIds.isEmpty()) return
+        withContext(dispatcher) {
+            queries.transaction {
+                itemIds.chunked(500).forEach { chunk ->
+                    queries.updateInventoryItemsLot(lotId = lotId, ids = chunk)
+                }
+            }
+        }
+    }
+
+    override suspend fun removeItemsFromLot(itemIds: List<String>) {
+        if (itemIds.isEmpty()) return
+        withContext(dispatcher) {
+            queries.transaction {
+                itemIds.chunked(500).forEach { chunk ->
+                    queries.removeInventoryItemsFromLot(ids = chunk)
+                }
+            }
+        }
     }
 }
 

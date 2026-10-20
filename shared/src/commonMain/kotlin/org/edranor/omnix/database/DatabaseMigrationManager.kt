@@ -58,8 +58,45 @@ class DatabaseMigrationManager {
         ensureTypographyColumnsExist(driver)
         ensureReportDefinitionOutputFormatConstraint(driver)
         ensureInventoryItemStatusConstraint(driver)
+        ensureInventoryLotSchemaExists(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
+    }
+
+    private fun ensureInventoryLotSchemaExists(driver: SqlDriver) {
+        val statements =
+            listOf(
+                """
+                CREATE TABLE IF NOT EXISTS inventory_lot (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+                    lot_type TEXT NOT NULL DEFAULT 'SET' CHECK (lot_type IN ('SET', 'AUCTION', 'DEALER', 'ESTATE', 'GIFT', 'OTHER')),
+                    seller TEXT,
+                    acquisition_date TEXT,
+                    acquisition_date_num INTEGER CHECK (acquisition_date_num IS NULL OR (acquisition_date_num >= 10000101 AND acquisition_date_num <= 99991231)),
+                    total_cost REAL NOT NULL DEFAULT 0.0 CHECK (total_cost >= 0),
+                    cost_additional REAL DEFAULT 0.0 CHECK (cost_additional IS NULL OR cost_additional >= 0),
+                    currency TEXT NOT NULL DEFAULT 'USD',
+                    allocation_method TEXT NOT NULL DEFAULT 'CATALOG_RATIO' CHECK (allocation_method IN ('CATALOG_RATIO', 'EQUAL_SPLIT', 'MANUAL')),
+                    catalog_set_id TEXT,
+                    notes TEXT,
+                    custom_attributes TEXT DEFAULT '{}' CHECK (custom_attributes IS NULL OR json_valid(custom_attributes)),
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                "CREATE INDEX IF NOT EXISTS idx_inventory_lot_type ON inventory_lot(lot_type);",
+                "CREATE INDEX IF NOT EXISTS idx_inventory_lot_acq_date ON inventory_lot(acquisition_date_num);",
+                "ALTER TABLE inventory_item ADD COLUMN lot_id TEXT REFERENCES inventory_lot(id) ON DELETE SET NULL;",
+                "CREATE INDEX IF NOT EXISTS idx_inventory_item_lot ON inventory_item(lot_id);",
+            )
+        for (sql in statements) {
+            try {
+                driver.execute(null, sql, 0)
+            } catch (_: Exception) {
+                // Table, column or index already exists
+            }
+        }
     }
 
     private fun ensureTypographyColumnsExist(driver: SqlDriver) {
