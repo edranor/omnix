@@ -19,13 +19,18 @@ package org.edranor.omnix.feature.catalog.domain.usecase
 
 import kotlinx.coroutines.flow.firstOrNull
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.core.utils.getCurrentIsoDate
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.presentation.BulkAddToInventoryOptions
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryLotModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.feature.inventory.domain.LotAllocationItemInput
+import org.edranor.omnix.feature.inventory.domain.LotValuationEngine
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 
 /**
@@ -54,48 +59,161 @@ class BulkInventoryOperationsUseCase(
         val allItems = repository.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, categoryId).firstOrNull() ?: emptyList()
         if (allItems.isEmpty()) return 0
 
+        val lot = if (options.isLumpSumLot) createLumpSumLot(options).also { inventoryRepository.insertInventoryLot(it) } else null
+        val allocations = lot?.let { computeAllocations(it, allItems, options) }
+
         val inventoryItems =
             allItems.map { refItem ->
-                val hasFinancials =
+                buildInventoryItem(refItem, lot, allocations?.get(refItem.id), options)
+            }
+        inventoryRepository.insertInventoryItems(inventoryItems)
+        return inventoryItems.size
+    }
+
+    private fun createLumpSumLot(options: BulkAddToInventoryOptions): InventoryLotModel {
+        val acqDate = options.acquisitionDate?.takeIf { it.isNotBlank() }
+        return InventoryLotModel(
+            id = generateUuidString(),
+            name = options.lotName?.takeIf { it.isNotBlank() } ?: "Bulk Lot ${getCurrentIsoDate()}",
+            lotType = options.lotType,
+            seller = options.acquiredFrom?.takeIf { it.isNotBlank() },
+            acquisitionDate = acqDate,
+            acquisitionDateNum = parseDateToNum(acqDate),
+            totalCost = options.purchasePrice ?: 0.0,
+            costAdditional = options.additionalCost ?: 0.0,
+            currency = "USD",
+            allocationMethod = options.allocationMethod,
+        )
+    }
+
+    private fun computeAllocations(
+        lot: InventoryLotModel,
+        allItems: List<ReferenceItemModel>,
+        options: BulkAddToInventoryOptions,
+    ): Map<String, org.edranor.omnix.feature.inventory.domain.LotAllocationResult> {
+        val inputItems =
+            allItems.map { refItem ->
+                val catPrice =
+                    refItem.details["CatalogPrice"]?.toDoubleOrNull()
+                        ?: refItem.details["Price"]?.toDoubleOrNull()
+                LotAllocationItemInput(
+                    id = refItem.id,
+                    title = refItem.title,
+                    catalogCode = refItem.catalogCode,
+                    catalogPrice = catPrice,
+                    faceValue = refItem.faceValueNum,
+                )
+            }
+        return LotValuationEngine.allocateAcquisitionCost(
+            totalCost = lot.totalCost ?: 0.0,
+            costAdditional = lot.costAdditional ?: 0.0,
+            items = inputItems,
+            method = options.allocationMethod,
+        ).associateBy { it.itemId }
+    }
+
+    private fun buildInventoryItem(
+        refItem: ReferenceItemModel,
+        lot: InventoryLotModel?,
+        alloc: org.edranor.omnix.feature.inventory.domain.LotAllocationResult?,
+        options: BulkAddToInventoryOptions,
+    ): InventoryItemModel {
+        val financialDetails =
+            if (alloc != null) {
+                FinancialDetails(
+                    purchasePrice = alloc.allocatedPurchasePrice,
+                    costAdditional = alloc.allocatedAdditionalCost,
+                    currentValue = options.currentValue,
+                )
+            } else {
+                val hasFinancials = listOf(options.purchasePrice, options.currentValue).any { it != null }
+                if (hasFinancials) {
+                    FinancialDetails(purchasePrice = options.purchasePrice, currentValue = options.currentValue)
+                } else {
+                    null
+                }
+            }
+
+        val acqDate = options.acquisitionDate?.takeIf { it.isNotBlank() }
+        val acqFrom = options.acquiredFrom?.takeIf { it.isNotBlank() }
+
+        return InventoryItemModel(
+            id = "inv_" + generateUuidString(),
+            lotId = lot?.id,
+            referenceItemId = refItem.id,
+            conditionId = options.conditionId,
+            status = options.status,
+            customAttributes = "{}",
+            locationQuantities =
+                if (!options.locationId.isNullOrBlank()) {
                     listOf(
-                        options.purchasePrice,
-                        options.currentValue,
-                    ).any { it != null }
-                val financialDetails =
-                    if (hasFinancials) {
-                        FinancialDetails(
-                            purchasePrice = options.purchasePrice,
-                            currentValue = options.currentValue,
-                        )
-                    } else {
-                        null
-                    }
+                        InventoryItemLocationQuantityModel(
+                            locationId = options.locationId,
+                            locationName = null,
+                            quantity = options.quantity.coerceAtLeast(1),
+                        ),
+                    )
+                } else {
+                    emptyList()
+                },
+            acquisitionDate = acqDate,
+            acquisitionDateNum = parseDateToNum(acqDate),
+            acquiredFrom = acqFrom,
+            financialDetails = financialDetails,
+        )
+    }
 
-                val acqDate = options.acquisitionDate?.takeIf { it.isNotBlank() }
-                val acqFrom = options.acquiredFrom?.takeIf { it.isNotBlank() }
-
+    /**
+     * Directly acquires a set or multi-item lot, persisting the [InventoryLotModel] and batch-inserting
+     * inventory items with pro-rata allocated purchase prices and additional costs.
+     *
+     * @param lot Domain entity representing the parent set/lot acquisition.
+     * @param itemAllocations Calculated cost basis allocations for each item.
+     * @param conditionId Optional condition grade assigned across all items.
+     * @param locationId Optional storage location identifier.
+     * @param status Inventory status (defaults to [InventoryStatus.OWNED]).
+     * @param quantity Quantity per item (default 1).
+     * @return Number of physical inventory items created.
+     */
+    suspend fun bulkAcquireSet(
+        lot: InventoryLotModel,
+        itemAllocations: List<org.edranor.omnix.feature.inventory.domain.LotAllocationResult>,
+        conditionId: Long? = null,
+        locationId: String? = null,
+        status: InventoryStatus = InventoryStatus.OWNED,
+        quantity: Int = 1,
+    ): Int {
+        inventoryRepository.insertInventoryLot(lot)
+        val inventoryItems =
+            itemAllocations.map { alloc ->
                 InventoryItemModel(
                     id = "inv_" + generateUuidString(),
-                    referenceItemId = refItem.id,
-                    conditionId = options.conditionId,
-                    status = options.status,
+                    lotId = lot.id,
+                    referenceItemId = alloc.itemId,
+                    conditionId = conditionId,
+                    status = status,
                     customAttributes = "{}",
                     locationQuantities =
-                        if (!options.locationId.isNullOrBlank()) {
+                        if (!locationId.isNullOrBlank()) {
                             listOf(
                                 InventoryItemLocationQuantityModel(
-                                    locationId = options.locationId,
+                                    locationId = locationId,
                                     locationName = null,
-                                    quantity = options.quantity.coerceAtLeast(1),
+                                    quantity = quantity.coerceAtLeast(1),
                                 ),
                             )
                         } else {
                             emptyList()
                         },
-                    acquisitionDate = acqDate,
-                    acquisitionDateNum = parseDateToNum(acqDate),
-                    acquiredFrom = acqFrom,
-                    financialDetails = financialDetails,
+                    acquisitionDate = lot.acquisitionDate,
+                    acquisitionDateNum = lot.acquisitionDateNum,
+                    acquiredFrom = lot.seller,
+                    financialDetails =
+                        FinancialDetails(
+                            currency = lot.currency,
+                            purchasePrice = alloc.allocatedPurchasePrice,
+                            costAdditional = alloc.allocatedAdditionalCost,
+                        ),
                 )
             }
         inventoryRepository.insertInventoryItems(inventoryItems)

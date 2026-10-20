@@ -24,15 +24,20 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
@@ -49,11 +54,21 @@ import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetReposit
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
+import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
+import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryLotModel
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.inventory.domain.LotAllocationResult
+import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
@@ -111,6 +126,8 @@ data class SetsViewState(
  * @param catalogSectionRepository Optional repository for catalog sections.
  * @param sectionResolutionEngine Engine for resolving sections for collectible sets.
  * @param countryGroupRepository Optional repository for country groups.
+ * @param inventoryRepository Optional repository for physical inventory items and lots.
+ * @param conditionsRepository Optional repository for condition grades.
  * @param defaultDispatcher Coroutine dispatcher for background queries.
  */
 @Suppress("LargeClass")
@@ -125,12 +142,25 @@ class SetsViewModel(
     private val catalogSectionRepository: CatalogSectionRepository? = null,
     private val sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     private val countryGroupRepository: CountryGroupRepository? = null,
+    private val inventoryRepository: InventoryRepository? = null,
+    private val conditionsRepository: ConditionsRepository? = null,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     /**
      * User actions supported by [SetsViewModel].
      */
     sealed interface Intent {
+        /** Acquire a set or lot with pro-rata cost basis allocation. */
+        data class AcquireSet(
+            val lot: InventoryLotModel,
+            val itemAllocations: List<LotAllocationResult>,
+            val locationId: String?,
+            val conditionId: Long?,
+            val quantity: Int = 1,
+            val onSuccess: (String) -> Unit = {},
+            val onError: (String) -> Unit = {},
+        ) : Intent
+
         /** Select category to filter sets by, or null for all categories. */
         data class SelectCategory(val categoryId: String?) : Intent
 
@@ -242,6 +272,31 @@ class SetsViewModel(
 
     private val _state = MutableStateFlow(SetsViewState())
     val state: StateFlow<SetsViewState> = _state.asStateFlow()
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val locations: Flow<List<LocationModel>> =
+        _state.map { it.selectedCategoryId }.distinctUntilChanged().flatMapLatest { catId ->
+            if (catId.isNullOrBlank()) {
+                inventoryRepository?.getAllLocationViews() ?: flowOf(emptyList())
+            } else {
+                inventoryRepository?.getLocationViewsByCategoryId(catId) ?: flowOf(emptyList())
+            }
+        }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val conditions: Flow<List<ConditionModel>> =
+        _state.map { it.selectedCategoryId }.distinctUntilChanged().flatMapLatest { catId ->
+            conditionsRepository?.getAllConditions(-1, 0)?.map { list ->
+                if (catId.isNullOrBlank()) list else list.filter { it.categoryId == null || it.categoryId == catId }
+            } ?: flowOf(emptyList())
+        }
+
+    /**
+     * Directly retrieves member items for a collectible set.
+     */
+    suspend fun getSetItemsDirect(setId: String): List<CollectibleSetItemModel> {
+        return setRepository.getSetItems(setId).firstOrNull() ?: emptyList()
+    }
 
     private var loadSetsJob: Job? = null
     private var observeSelectedSetJob: Job? = null
@@ -731,6 +786,85 @@ class SetsViewModel(
             is Intent.MergeSets -> mergeSets(intent.targetSetId, intent.sourceSetId, intent.preserveTargetMetadata)
             is Intent.ClearStatusMessage -> _state.update { it.copy(statusMessage = null) }
             is Intent.Refresh -> loadSets(_state.value.selectedCategoryId)
+            is Intent.AcquireSet -> {
+                acquireSet(
+                    lot = intent.lot,
+                    itemAllocations = intent.itemAllocations,
+                    locationId = intent.locationId,
+                    conditionId = intent.conditionId,
+                    quantity = intent.quantity,
+                    onSuccess = intent.onSuccess,
+                    onError = intent.onError,
+                )
+            }
+        }
+    }
+
+    /**
+     * Executes bulk set acquisition by inserting an [InventoryLotModel] and creating corresponding
+     * physical [InventoryItemModel] entries with pro-rata allocated costs and fees.
+     */
+    fun acquireSet(
+        lot: InventoryLotModel,
+        itemAllocations: List<LotAllocationResult>,
+        locationId: String?,
+        conditionId: Long?,
+        quantity: Int = 1,
+        onSuccess: (String) -> Unit = {},
+        onError: (String) -> Unit = {},
+    ) {
+        viewModelScope.launch(defaultDispatcher) {
+            val invRepo = inventoryRepository
+            if (invRepo == null) {
+                onError("Inventory repository is unavailable")
+                return@launch
+            }
+            try {
+                invRepo.insertInventoryLot(lot)
+                val newItems =
+                    itemAllocations.map { alloc ->
+                        InventoryItemModel(
+                            id = "inv_" + generateUuidString(),
+                            lotId = lot.id,
+                            referenceItemId = alloc.itemId,
+                            status = InventoryStatus.OWNED,
+                            conditionId = conditionId,
+                            customAttributes = "{}",
+                            locationQuantities =
+                                if (!locationId.isNullOrBlank()) {
+                                    listOf(
+                                        InventoryItemLocationQuantityModel(
+                                            locationId = locationId,
+                                            locationName = null,
+                                            quantity = quantity.coerceAtLeast(1),
+                                        ),
+                                    )
+                                } else {
+                                    emptyList()
+                                },
+                            acquisitionDate = lot.acquisitionDate,
+                            acquisitionDateNum = lot.acquisitionDateNum,
+                            acquiredFrom = lot.seller,
+                            financialDetails =
+                                FinancialDetails(
+                                    currency = lot.currency,
+                                    purchasePrice = alloc.allocatedPurchasePrice,
+                                    costAdditional = alloc.allocatedAdditionalCost,
+                                ),
+                        )
+                    }
+                invRepo.insertInventoryItems(newItems)
+                loadSets(_state.value.selectedCategoryId)
+                _state.value.selectedSet?.let { selSet ->
+                    if (selSet.id == lot.catalogSetId) {
+                        selectSet(selSet.id)
+                    }
+                }
+                onSuccess("Acquired \"${lot.name}\" (${newItems.size} items added to inventory)")
+            } catch (e: Exception) {
+                OmnixLogger.e("SetsViewModel", "Error acquiring set: ${e.message}", e)
+                onError(e.message ?: "Failed to acquire set")
+            }
         }
     }
 

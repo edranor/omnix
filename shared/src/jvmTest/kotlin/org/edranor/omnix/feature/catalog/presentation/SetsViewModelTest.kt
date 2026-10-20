@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.catalog.presentation
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -52,6 +53,8 @@ class SetsViewModelTest {
     private lateinit var referenceItemsRepository: org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
     private lateinit var currenciesRepository: org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
     private lateinit var catalogSectionRepository: org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
+    private lateinit var inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
+    private lateinit var conditionsRepository: org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
     private lateinit var viewModel: SetsViewModel
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -70,6 +73,8 @@ class SetsViewModelTest {
         referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
         currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database, testDispatcher)
         catalogSectionRepository = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database, testDispatcher)
+        inventoryRepository = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, dispatcher = testDispatcher, driver = driver)
+        conditionsRepository = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database, testDispatcher)
 
         database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
         database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
@@ -118,6 +123,8 @@ class SetsViewModelTest {
                 currenciesRepository = currenciesRepository,
                 catalogSectionRepository = catalogSectionRepository,
                 sectionResolutionEngine = org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine(),
+                inventoryRepository = inventoryRepository,
+                conditionsRepository = conditionsRepository,
                 defaultDispatcher = testDispatcher,
             )
     }
@@ -1130,5 +1137,150 @@ class SetsViewModelTest {
             assertEquals(1L, state.selectedSet?.memberItemsCount)
             assertEquals(1L, state.sets.find { it.set.id == "set_multi" }?.set?.memberItemsCount)
             assertEquals(1L, state.allSets.find { it.set.id == "set_multi" }?.set?.memberItemsCount)
+        }
+
+    @Test
+    fun testAcquireSet_createsLotAndInventoryItemsWithAllocatedCosts() =
+        runTest {
+            val set =
+                CollectibleSetModel(
+                    id = "set_acq_test",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Wilding Jubilee Set",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set, listOf("item_1", "item_2")))
+
+            val lot =
+                org.edranor.omnix.feature.inventory.domain.InventoryLotModel(
+                    id = "lot_acq_1",
+                    name = "Wilding Jubilee Set Acquisition",
+                    lotType = org.edranor.omnix.feature.inventory.domain.LotType.SET,
+                    seller = "Stanley Gibbons",
+                    totalCost = 80.0,
+                    costAdditional = 10.0,
+                    catalogSetId = "set_acq_test",
+                )
+            val allocations =
+                listOf(
+                    org.edranor.omnix.feature.inventory.domain.LotAllocationResult(
+                        itemId = "item_1",
+                        allocatedPurchasePrice = 40.0,
+                        allocatedAdditionalCost = 5.0,
+                        totalCostBasis = 45.0,
+                    ),
+                    org.edranor.omnix.feature.inventory.domain.LotAllocationResult(
+                        itemId = "item_2",
+                        allocatedPurchasePrice = 40.0,
+                        allocatedAdditionalCost = 5.0,
+                        totalCostBasis = 45.0,
+                    ),
+                )
+
+            var successMsg: String? = null
+            var errorMsg: String? = null
+
+            viewModel.onIntent(
+                SetsViewModel.Intent.AcquireSet(
+                    lot = lot,
+                    itemAllocations = allocations,
+                    locationId = "loc_album",
+                    conditionId = null,
+                    onSuccess = { successMsg = it },
+                    onError = { errorMsg = it },
+                ),
+            )
+
+            assertNull(errorMsg)
+            assertNotNull(successMsg)
+            assertTrue(successMsg?.contains("Acquired") == true)
+
+            // Verify lot exists in repository
+            val allLots = inventoryRepository.getAllInventoryLots().first()
+            assertEquals(1, allLots.size)
+            assertEquals("lot_acq_1", allLots[0].id)
+            assertEquals("Wilding Jubilee Set Acquisition", allLots[0].name)
+
+            // Verify inventory items exist and have allocated prices
+            val invItems = inventoryRepository.getAllInventoryItems().first()
+            assertEquals(2, invItems.size)
+            val item1Inv = invItems.first { it.referenceItemId == "item_1" }
+            val item2Inv = invItems.first { it.referenceItemId == "item_2" }
+            assertEquals(40.0, item1Inv.purchasePrice)
+            assertEquals(5.0, item1Inv.costAdditional)
+            assertEquals("lot_acq_1", item1Inv.lotId)
+            assertEquals(40.0, item2Inv.purchasePrice)
+            assertEquals(5.0, item2Inv.costAdditional)
+            assertEquals("lot_acq_1", item2Inv.lotId)
+
+            // Verify set completeness is 100%
+            val setRes = viewModel.state.value.sets.find { it.set.id == "set_acq_test" }
+            assertNotNull(setRes)
+            assertEquals(2, setRes.ownedItemsCount)
+            assertTrue(setRes.isComplete)
+        }
+
+    @Test
+    fun testAcquireSet_missingItemsOnly_allocatesAndCompletesSet() =
+        runTest {
+            val set =
+                CollectibleSetModel(
+                    id = "set_partial",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Wilding Partial Set",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set, listOf("item_1", "item_2")))
+
+            // Pre-own item_1
+            val preOwnedItem =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_pre_1",
+                    referenceItemId = "item_1",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                )
+            inventoryRepository.insertInventoryItem(preOwnedItem)
+            viewModel.onIntent(SetsViewModel.Intent.Refresh)
+
+            var partialRes = viewModel.state.value.sets.find { it.set.id == "set_partial" }
+            assertNotNull(partialRes)
+            assertEquals(1, partialRes.ownedItemsCount)
+            assertFalse(partialRes.isComplete)
+
+            // Acquire only the missing item_2
+            val lot =
+                org.edranor.omnix.feature.inventory.domain.InventoryLotModel(
+                    id = "lot_missing_item",
+                    name = "Acquiring missing item 2",
+                    lotType = org.edranor.omnix.feature.inventory.domain.LotType.SET,
+                    totalCost = 25.0,
+                    costAdditional = 2.0,
+                    catalogSetId = "set_partial",
+                )
+            val allocations =
+                listOf(
+                    org.edranor.omnix.feature.inventory.domain.LotAllocationResult(
+                        itemId = "item_2",
+                        allocatedPurchasePrice = 25.0,
+                        allocatedAdditionalCost = 2.0,
+                        totalCostBasis = 27.0,
+                    ),
+                )
+
+            viewModel.onIntent(
+                SetsViewModel.Intent.AcquireSet(
+                    lot = lot,
+                    itemAllocations = allocations,
+                    locationId = null,
+                    conditionId = null,
+                ),
+            )
+
+            val updatedRes = viewModel.state.value.sets.find { it.set.id == "set_partial" }
+            assertNotNull(updatedRes)
+            assertEquals(2, updatedRes.ownedItemsCount)
+            assertTrue(updatedRes.isComplete)
         }
 }

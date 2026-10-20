@@ -1,5 +1,6 @@
 package org.edranor.omnix.feature.catalog.ui.dialogs
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -302,6 +303,10 @@ fun BulkAddToInventoryDialog(
         var currentValueStr by remember { mutableStateOf("") }
         var acquiredFromStr by remember { mutableStateOf("") }
         var acquisitionDateStr by remember { mutableStateOf("") }
+        var isLumpSumLot by remember { mutableStateOf(false) }
+        var lotNameStr by remember { mutableStateOf("Acquisition Lot ${getCurrentIsoDate()}") }
+        var additionalCostStr by remember { mutableStateOf("") }
+        var allocationMethod by remember { mutableStateOf(org.edranor.omnix.feature.inventory.domain.LotAllocationMethod.CATALOG_RATIO) }
 
         val isLocationRequired = selectedStatus != InventoryStatus.WANTED
         val isLocationValid = !isLocationRequired || (!selectedLocationId.isNullOrBlank() && locations.isNotEmpty())
@@ -309,7 +314,8 @@ fun BulkAddToInventoryDialog(
         val isQuantityValid = parsedQuantity != null && parsedQuantity > 0
         val isPurchasePriceValid = purchasePriceStr.isBlank() || (purchasePriceStr.toDoubleOrNull()?.let { it >= 0.0 } == true)
         val isCurrentValueValid = currentValueStr.isBlank() || (currentValueStr.toDoubleOrNull()?.let { it >= 0.0 } == true)
-        val isFormValid = isLocationValid && isQuantityValid && isPurchasePriceValid && isCurrentValueValid
+        val isAdditionalCostValid = additionalCostStr.isBlank() || (additionalCostStr.toDoubleOrNull()?.let { it >= 0.0 } == true)
+        val isFormValid = isLocationValid && isQuantityValid && isPurchasePriceValid && isCurrentValueValid && isAdditionalCostValid
 
         val scrollState = rememberScrollState()
 
@@ -488,6 +494,77 @@ fun BulkAddToInventoryDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
+                    // Lot Grouping / Lump Sum Allocation
+                    if (totalCount > 1) {
+                        Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth().clickable { isLumpSumLot = !isLumpSumLot },
+                                ) {
+                                    Checkbox(checked = isLumpSumLot, onCheckedChange = { isLumpSumLot = it })
+                                    Spacer(Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            "Allocate as Single Lot / Lump Sum",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            "Distribute purchase price pro-rata across all $totalCount items",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+
+                                if (isLumpSumLot) {
+                                    OutlinedTextField(
+                                        value = lotNameStr,
+                                        onValueChange = { lotNameStr = it },
+                                        label = { Text("Lot / Set Name") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        FilterChip(
+                                            selected = allocationMethod == org.edranor.omnix.feature.inventory.domain.LotAllocationMethod.CATALOG_RATIO,
+                                            onClick = {
+                                                allocationMethod = org.edranor.omnix.feature.inventory.domain.LotAllocationMethod.CATALOG_RATIO
+                                            },
+                                            label = { Text("Catalog Ratio") },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        FilterChip(
+                                            selected = allocationMethod == org.edranor.omnix.feature.inventory.domain.LotAllocationMethod.EQUAL_SPLIT,
+                                            onClick = {
+                                                allocationMethod = org.edranor.omnix.feature.inventory.domain.LotAllocationMethod.EQUAL_SPLIT
+                                            },
+                                            label = { Text("Equal Split") },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = additionalCostStr,
+                                        onValueChange = { additionalCostStr = it },
+                                        label = { Text("Additional Fees / Shipping ($)") },
+                                        isError = !isAdditionalCostValid,
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     // Financials: Purchase Price & Current Value
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -496,7 +573,7 @@ fun BulkAddToInventoryDialog(
                         OutlinedTextField(
                             value = purchasePriceStr,
                             onValueChange = { purchasePriceStr = it },
-                            label = { Text("Purchase Price") },
+                            label = { Text(if (isLumpSumLot) "Total Lot Price ($)" else "Purchase Price") },
                             isError = !isPurchasePriceValid,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
@@ -548,6 +625,11 @@ fun BulkAddToInventoryDialog(
                                 currentValue = currentValueStr.toDoubleOrNull(),
                                 acquiredFrom = acquiredFromStr.takeIf { it.isNotBlank() },
                                 acquisitionDate = acquisitionDateStr.takeIf { it.isNotBlank() },
+                                isLumpSumLot = isLumpSumLot,
+                                lotName = lotNameStr.takeIf { it.isNotBlank() },
+                                lotType = org.edranor.omnix.feature.inventory.domain.LotType.SET,
+                                allocationMethod = allocationMethod,
+                                additionalCost = additionalCostStr.toDoubleOrNull(),
                             ),
                         )
                     },

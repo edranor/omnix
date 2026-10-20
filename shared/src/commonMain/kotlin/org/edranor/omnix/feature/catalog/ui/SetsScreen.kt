@@ -55,6 +55,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Inventory
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Public
@@ -73,6 +74,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,18 +87,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessResult
 import org.edranor.omnix.feature.catalog.presentation.SetsViewModel
 import org.edranor.omnix.feature.catalog.presentation.SetsViewState
 import org.edranor.omnix.feature.catalog.ui.components.SetsNavigationSidebar
+import org.edranor.omnix.feature.catalog.ui.dialogs.AcquireSetDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.AddItemsToSetDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.AddValuationDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.DiscoveryQueueDialog
@@ -135,6 +142,23 @@ fun SetsScreen(
     val state by viewModel.state.collectAsState()
     var editingSection by remember { mutableStateOf<CatalogSectionModel?>(null) }
     var setForMerging by remember { mutableStateOf<CollectibleSetModel?>(null) }
+    var setForAcquisition by remember { mutableStateOf<Pair<CollectibleSetModel, List<CollectibleSetItemModel>>?>(null) }
+    val locations by viewModel.locations.collectAsState(initial = emptyList())
+    val conditions by viewModel.conditions.collectAsState(initial = emptyList())
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
+    val onInitiateAcquireSet: (CollectibleSetModel, List<CollectibleSetItemModel>?) -> Unit = { set, preloadedItems ->
+        coroutineScope.launch {
+            val items = preloadedItems ?: viewModel.getSetItemsDirect(set.id)
+            if (items.isEmpty()) {
+                snackbarHostState.showSnackbar("Cannot acquire set: No member items in set.")
+            } else {
+                setForAcquisition = set to items
+            }
+        }
+    }
+
     val onLoadImageBlob: suspend (String) -> ByteArray? =
         remember(viewModel) {
             { id -> viewModel.loadImageBlob(id) }
@@ -154,6 +178,7 @@ fun SetsScreen(
 
     Scaffold(
         contentWindowInsets = org.edranor.omnix.theme.scaffoldFlushBottomInsets,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -304,6 +329,7 @@ fun SetsScreen(
                         onSearchQueryChange = { searchQuery = it },
                         onViewInCatalog = onViewInCatalog,
                         onViewInInventory = onViewInInventory,
+                        onAcquireSet = { set -> onInitiateAcquireSet(set, null) },
                         onSelectSet = { id -> viewModel.onIntent(SetsViewModel.Intent.SelectSet(id)) },
                         onEditSet = { set -> viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(set)) },
                         onMergeSet = { set -> setForMerging = set },
@@ -396,6 +422,35 @@ fun SetsScreen(
                     onLoadImageBlob = onLoadImageBlob,
                     onViewInCatalog = onViewInCatalog,
                     onViewInInventory = onViewInInventory,
+                    onAcquireSet = { set -> onInitiateAcquireSet(set, state.selectedSetItems) },
+                )
+            }
+
+            // Acquire Set Dialog
+            setForAcquisition?.let { (set, memberItems) ->
+                AcquireSetDialog(
+                    set = set,
+                    items = memberItems,
+                    locations = locations,
+                    conditions = conditions,
+                    onDismissRequest = { setForAcquisition = null },
+                    onConfirm = { lot, allocations, locId, condId ->
+                        viewModel.onIntent(
+                            SetsViewModel.Intent.AcquireSet(
+                                lot = lot,
+                                itemAllocations = allocations,
+                                locationId = locId,
+                                conditionId = condId,
+                                onSuccess = { msg ->
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                },
+                                onError = { err ->
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(err) }
+                                },
+                            ),
+                        )
+                        setForAcquisition = null
+                    },
                 )
             }
 
@@ -557,6 +612,7 @@ private fun SetCard(
     onManageMembers: (() -> Unit)? = null,
     onViewInCatalog: ((CollectibleSetModel) -> Unit)? = null,
     onViewInInventory: ((CollectibleSetModel) -> Unit)? = null,
+    onAcquireSet: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onMerge: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
@@ -660,6 +716,21 @@ private fun SetCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 InlineCompletenessMeter(result)
+
+                if (onAcquireSet != null) {
+                    TooltipIconButton(
+                        text = if (result.ownedItemsCount > 0 && !result.isComplete) "Acquire Missing Items" else "Acquire Set",
+                        onClick = onAcquireSet,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Layers,
+                            contentDescription = "Acquire Set",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
 
                 if (onManageMembers != null) {
                     TooltipIconButton(
@@ -993,6 +1064,7 @@ private fun SetsListContent(
     onSearchQueryChange: (String) -> Unit,
     onViewInCatalog: ((CollectibleSetModel) -> Unit)?,
     onViewInInventory: ((CollectibleSetModel) -> Unit)?,
+    onAcquireSet: ((CollectibleSetModel) -> Unit)? = null,
     onSelectSet: (String) -> Unit,
     onEditSet: (CollectibleSetModel) -> Unit,
     onMergeSet: (CollectibleSetModel) -> Unit,
@@ -1166,6 +1238,7 @@ private fun SetsListContent(
                                     onManageMembers = { onSelectSet(completenessResult.set.id) },
                                     onViewInCatalog = onViewInCatalog,
                                     onViewInInventory = onViewInInventory,
+                                    onAcquireSet = onAcquireSet?.let { cb -> { cb(completenessResult.set) } },
                                     onEdit = { onEditSet(completenessResult.set) },
                                     onMerge = { onMergeSet(completenessResult.set) },
                                     onDelete = { onDeleteSet(completenessResult.set) },
@@ -1196,6 +1269,7 @@ private fun SetsListContent(
                                             onManageMembers = { onSelectSet(completenessResult.set.id) },
                                             onViewInCatalog = onViewInCatalog,
                                             onViewInInventory = onViewInInventory,
+                                            onAcquireSet = onAcquireSet?.let { cb -> { cb(completenessResult.set) } },
                                             onEdit = { onEditSet(completenessResult.set) },
                                             onMerge = { onMergeSet(completenessResult.set) },
                                             onDelete = { onDeleteSet(completenessResult.set) },
@@ -1211,6 +1285,7 @@ private fun SetsListContent(
                                     onManageMembers = { onSelectSet(completenessResult.set.id) },
                                     onViewInCatalog = onViewInCatalog,
                                     onViewInInventory = onViewInInventory,
+                                    onAcquireSet = onAcquireSet?.let { cb -> { cb(completenessResult.set) } },
                                     onEdit = { onEditSet(completenessResult.set) },
                                     onMerge = { onMergeSet(completenessResult.set) },
                                     onDelete = { onDeleteSet(completenessResult.set) },
@@ -1249,6 +1324,7 @@ private fun SetsListContent(
                                             onManageMembers = { onSelectSet(completenessResult.set.id) },
                                             onViewInCatalog = onViewInCatalog,
                                             onViewInInventory = onViewInInventory,
+                                            onAcquireSet = onAcquireSet?.let { cb -> { cb(completenessResult.set) } },
                                             onEdit = { onEditSet(completenessResult.set) },
                                             onMerge = { onMergeSet(completenessResult.set) },
                                             onDelete = { onDeleteSet(completenessResult.set) },

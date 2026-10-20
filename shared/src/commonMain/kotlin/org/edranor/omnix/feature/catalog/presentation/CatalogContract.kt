@@ -42,10 +42,15 @@ data class CatalogScrollPosition(
  * @property quantity Quantity allocated per item (default 1).
  * @property conditionId Optional condition grade ID to assign.
  * @property status Inventory status (defaults to [InventoryStatus.OWNED]).
- * @property purchasePrice Optional purchase price per item.
+ * @property purchasePrice Optional purchase price per item (or total lump-sum price if [isLumpSumLot] is true).
  * @property currentValue Optional current estimated value per item.
  * @property acquiredFrom Optional source or vendor name.
  * @property acquisitionDate Optional acquisition date string (YYYY-MM-DD).
+ * @property isLumpSumLot Whether to group items into an acquisition lot with pro-rata cost distribution.
+ * @property lotName Optional name for the acquisition lot.
+ * @property lotType Classification of the acquisition lot (default [LotType.SET]).
+ * @property allocationMethod Method for distributing the lump-sum purchase price ([LotAllocationMethod.CATALOG_RATIO] or [LotAllocationMethod.EQUAL_SPLIT]).
+ * @property additionalCost Optional additional fees/shipping allocated across items.
  */
 data class BulkAddToInventoryOptions(
     val locationId: String?,
@@ -56,6 +61,11 @@ data class BulkAddToInventoryOptions(
     val currentValue: Double? = null,
     val acquiredFrom: String? = null,
     val acquisitionDate: String? = null,
+    val isLumpSumLot: Boolean = false,
+    val lotName: String? = null,
+    val lotType: org.edranor.omnix.feature.inventory.domain.LotType = org.edranor.omnix.feature.inventory.domain.LotType.SET,
+    val allocationMethod: org.edranor.omnix.feature.inventory.domain.LotAllocationMethod = org.edranor.omnix.feature.inventory.domain.LotAllocationMethod.CATALOG_RATIO,
+    val additionalCost: Double? = null,
 )
 
 /**

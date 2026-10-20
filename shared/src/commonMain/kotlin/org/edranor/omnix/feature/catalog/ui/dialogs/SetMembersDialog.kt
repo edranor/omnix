@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -99,6 +100,7 @@ internal fun SetMembersDialog(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onViewInCatalog: ((CollectibleSetModel) -> Unit)? = null,
     onViewInInventory: ((CollectibleSetModel) -> Unit)? = null,
+    onAcquireSet: ((CollectibleSetModel) -> Unit)? = null,
 ) {
     var lightboxItemIndex by remember { mutableStateOf<Int?>(null) }
     val memberReferenceItems = remember(items) { items.map { it.toReferenceItemModel() } }
@@ -364,6 +366,15 @@ internal fun SetMembersDialog(
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onAcquireSet != null && items.isNotEmpty()) {
+                    androidx.compose.material3.Button(onClick = {
+                        onAcquireSet(set)
+                    }) {
+                        Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (completeness.ownedItemsCount > 0 && !completeness.isComplete) "Acquire Missing" else "Acquire Set")
+                    }
+                }
                 if (onViewInCatalog != null) {
                     OutlinedButton(onClick = {
                         onViewInCatalog(set)

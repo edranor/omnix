@@ -26,16 +26,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -51,6 +55,7 @@ import org.edranor.omnix.theme.Dimens
  * @param parentSets Collectible sets that include this reference item.
  * @param parentSetAllocatedValues Map of set IDs to pro-rata valuation amounts allocated to this item.
  * @param onAddToSet Callback to launch the Add-To-Set dialog.
+ * @param onAcquireSet Optional callback to acquire a parent set.
  */
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
@@ -58,6 +63,7 @@ fun SetsTab(
     parentSets: List<CollectibleSetModel> = emptyList(),
     parentSetAllocatedValues: Map<String, Double> = emptyMap(),
     onAddToSet: (() -> Unit)? = null,
+    onAcquireSet: ((CollectibleSetModel) -> Unit)? = null,
 ) {
     if (parentSets.isEmpty()) {
         Box(
@@ -211,6 +217,21 @@ fun SetsTab(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             )
+                        }
+
+                        if (onAcquireSet != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                OutlinedButton(onClick = { onAcquireSet(set) }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Layers,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Acquire Set")
+                                }
+                            }
                         }
                     }
                 }
