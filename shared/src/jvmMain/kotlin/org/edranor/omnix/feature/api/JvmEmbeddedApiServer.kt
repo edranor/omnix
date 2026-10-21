@@ -240,6 +240,10 @@ class JvmEmbeddedApiServer(
                     handleCorsAndRoute(exchange) { handleSyncDownload(exchange) }
                 }
 
+                newServer.createContext("/api/sync/merge-deltas") { exchange ->
+                    handleCorsAndRoute(exchange) { handleSyncMergeDeltas(exchange) }
+                }
+
                 val executor =
                     Executors.newFixedThreadPool(4) { runnable ->
                         Thread(runnable, "Omnix-ApiServer-Worker").apply { isDaemon = true }
@@ -986,6 +990,77 @@ class JvmEmbeddedApiServer(
         } else {
             serveFullContent(exchange, snapshotFile, hashHex)
         }
+    }
+
+    private fun handleSyncMergeDeltas(exchange: HttpExchange) {
+        if (!exchange.requestMethod.equals("POST", ignoreCase = true)) {
+            sendErrorResponse(exchange, 405, "Method Not Allowed")
+            return
+        }
+
+        val bodyText = exchange.requestBody.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val payload =
+            try {
+                json.decodeFromString(org.edranor.omnix.feature.sync.domain.SyncDeltaPayload.serializer(), bodyText)
+            } catch (e: Exception) {
+                OmnixLogger.w("JvmEmbeddedApiServer", "Invalid sync delta JSON payload: ${e.message}")
+                val resp =
+                    org.edranor.omnix.feature.sync.domain.SyncDeltaResponse(
+                        success = false,
+                        mergedRecords = 0,
+                        message = "Invalid JSON: ${e.message}",
+                        errors = listOf(e.message ?: "Invalid JSON"),
+                    )
+                sendJsonResponse(
+                    exchange,
+                    400,
+                    json.encodeToString(org.edranor.omnix.feature.sync.domain.SyncDeltaResponse.serializer(), resp),
+                )
+                return
+            }
+
+        val token = payload.token ?: parseQueryParams(exchange.requestURI)["token"]
+        if (isSyncAuthRequired() && !validateSyncToken(token)) {
+            val resp =
+                org.edranor.omnix.feature.sync.domain.SyncDeltaResponse(
+                    success = false,
+                    mergedRecords = 0,
+                    message = "Unauthorized: Invalid or expired pairing token",
+                    errors = listOf("Unauthorized"),
+                )
+            sendJsonResponse(
+                exchange,
+                401,
+                json.encodeToString(org.edranor.omnix.feature.sync.domain.SyncDeltaResponse.serializer(), resp),
+            )
+            return
+        }
+
+        val provider = databaseSyncProvider
+        if (provider == null) {
+            val resp =
+                org.edranor.omnix.feature.sync.domain.SyncDeltaResponse(
+                    success = false,
+                    mergedRecords = 0,
+                    message = "Database sync provider not configured on server",
+                    errors = listOf("503 Service Unavailable"),
+                )
+            sendJsonResponse(
+                exchange,
+                503,
+                json.encodeToString(org.edranor.omnix.feature.sync.domain.SyncDeltaResponse.serializer(), resp),
+            )
+            return
+        }
+
+        val response = provider.mergeDeltas(payload)
+        clearSnapshotCache()
+        val statusCode = if (response.success) 200 else 500
+        sendJsonResponse(
+            exchange,
+            statusCode,
+            json.encodeToString(org.edranor.omnix.feature.sync.domain.SyncDeltaResponse.serializer(), response),
+        )
     }
 
     private fun servePartialContent(

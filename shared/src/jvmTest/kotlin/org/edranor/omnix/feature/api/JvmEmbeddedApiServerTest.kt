@@ -990,4 +990,160 @@ class JvmEmbeddedApiServerTest {
             testServer.stop()
         }
     }
+
+    @Test
+    fun testSyncMergeDeltasSuccess() {
+        val fakeSyncProvider =
+            object : DatabaseSyncProvider {
+                override fun getActiveDatabaseName(): String = "test.db"
+
+                override fun getDatabaseSizeBytes(databaseName: String?): Long = 100L
+
+                override fun createSnapshot(databaseName: String?): java.io.File? = null
+
+                override fun mergeDeltas(
+                    payload: org.edranor.omnix.feature.sync.domain.SyncDeltaPayload,
+                ): org.edranor.omnix.feature.sync.domain.SyncDeltaResponse {
+                    return org.edranor.omnix.feature.sync.domain.SyncDeltaResponse(
+                        success = true,
+                        mergedRecords = payload.inventoryAdditions.size,
+                        message = "Merged successfully",
+                    )
+                }
+            }
+
+        val testServer =
+            JvmEmbeddedApiServer(
+                activeItemTracker = activeItemTracker,
+                imageRepository = imageRepository,
+                databaseSyncProvider = fakeSyncProvider,
+            )
+        assertTrue(testServer.start(0))
+        val testPort = testServer.boundPort.value
+
+        try {
+            val token = testServer.generateSyncToken(300)
+            val jsonBody =
+                """
+                {
+                    "token": "$token",
+                    "deviceId": "iPad-Pro",
+                    "inventoryAdditions": [
+                        {
+                            "id": "inv_1",
+                            "status": "OWNED",
+                            "acquiredFrom": "Fair"
+                        }
+                    ]
+                }
+                """.trimIndent()
+
+            val req =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$testPort/api/sync/merge-deltas"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build()
+
+            val resp = client.send(req, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, resp.statusCode())
+            assertTrue(resp.body().contains("\"success\":true"))
+            assertTrue(resp.body().contains("\"mergedRecords\":1"))
+        } finally {
+            testServer.stop()
+        }
+    }
+
+    @Test
+    fun testSyncMergeDeltasUnauthorizedWhenTokenInvalid() {
+        val testServer =
+            JvmEmbeddedApiServer(
+                activeItemTracker = activeItemTracker,
+                imageRepository = imageRepository,
+                databaseSyncProvider =
+                    object : DatabaseSyncProvider {
+                        override fun getActiveDatabaseName(): String = "test.db"
+
+                        override fun getDatabaseSizeBytes(databaseName: String?): Long = 100L
+
+                        override fun createSnapshot(databaseName: String?): java.io.File? = null
+                    },
+            )
+        assertTrue(testServer.start(0))
+        val testPort = testServer.boundPort.value
+
+        try {
+            // Activate token auth
+            testServer.generateSyncToken(300)
+
+            val req =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$testPort/api/sync/merge-deltas"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("""{"token":"INVALID_TOKEN"}"""))
+                    .build()
+
+            val resp = client.send(req, HttpResponse.BodyHandlers.ofString())
+            assertEquals(401, resp.statusCode())
+        } finally {
+            testServer.stop()
+        }
+    }
+
+    @Test
+    fun testSyncMergeDeltasMethodNotAllowedOnGet() {
+        val testServer =
+            JvmEmbeddedApiServer(
+                activeItemTracker = activeItemTracker,
+                imageRepository = imageRepository,
+            )
+        assertTrue(testServer.start(0))
+        val testPort = testServer.boundPort.value
+
+        try {
+            val req =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$testPort/api/sync/merge-deltas"))
+                    .GET()
+                    .build()
+
+            val resp = client.send(req, HttpResponse.BodyHandlers.ofString())
+            assertEquals(405, resp.statusCode())
+        } finally {
+            testServer.stop()
+        }
+    }
+
+    @Test
+    fun testSyncMergeDeltasInvalidJsonReturns400() {
+        val testServer =
+            JvmEmbeddedApiServer(
+                activeItemTracker = activeItemTracker,
+                imageRepository = imageRepository,
+                databaseSyncProvider =
+                    object : DatabaseSyncProvider {
+                        override fun getActiveDatabaseName(): String = "test.db"
+
+                        override fun getDatabaseSizeBytes(databaseName: String?): Long = 100L
+
+                        override fun createSnapshot(databaseName: String?): java.io.File? = null
+                    },
+            )
+        assertTrue(testServer.start(0))
+        val testPort = testServer.boundPort.value
+
+        try {
+            val req =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$testPort/api/sync/merge-deltas"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{malformed json!!}"))
+                    .build()
+
+            val resp = client.send(req, HttpResponse.BodyHandlers.ofString())
+            assertEquals(400, resp.statusCode())
+        } finally {
+            testServer.stop()
+        }
+    }
 }

@@ -67,6 +67,16 @@ class MobileSyncIntegrationTest {
                     f.writeBytes(sampleData)
                     return f
                 }
+
+                override fun mergeDeltas(
+                    payload: org.edranor.omnix.feature.sync.domain.SyncDeltaPayload,
+                ): org.edranor.omnix.feature.sync.domain.SyncDeltaResponse {
+                    return org.edranor.omnix.feature.sync.domain.SyncDeltaResponse(
+                        success = true,
+                        mergedRecords = payload.inventoryAdditions.size,
+                        message = "Merged ${payload.inventoryAdditions.size} items",
+                    )
+                }
             }
 
         val activeItemTracker: ActiveItemTracker = DefaultActiveItemTracker()
@@ -191,4 +201,37 @@ class MobileSyncIntegrationTest {
         val result = PlatformDatabaseRestorer.applyDatabaseSnapshot(invalidBytes)
         kotlin.test.assertFalse(result, "PlatformDatabaseRestorer must reject non-SQLite binary payload")
     }
+
+    @Test
+    fun testEndToEndPushDeltasAndMerge() =
+        runBlocking {
+            val token = server.generateSyncToken(300)
+            val config =
+                SyncConnectionConfig(
+                    host = "127.0.0.1",
+                    port = serverPort,
+                    token = token,
+                )
+
+            val payload =
+                org.edranor.omnix.feature.sync.domain.SyncDeltaPayload(
+                    token = token,
+                    deviceId = "Integration-Test-Device",
+                    inventoryAdditions =
+                        listOf(
+                            org.edranor.omnix.feature.sync.domain.InventoryItemSyncDto(
+                                id = "inv_e2e_01",
+                                status = "OWNED",
+                                acquiredFrom = "Bourse Table 99",
+                            ),
+                        ),
+                )
+
+            val result = syncClient.pushDeltas(config, payload)
+            assertTrue(result.isSuccess, "pushDeltas should succeed: ${result.exceptionOrNull()?.message}")
+            val response = result.getOrNull()
+            assertNotNull(response)
+            assertTrue(response.success)
+            assertEquals(1, response.mergedRecords)
+        }
 }

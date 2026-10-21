@@ -28,6 +28,7 @@ class AppOrchestrator(
     private val userHomeDir: String = System.getProperty("user.home"),
 ) : org.edranor.omnix.feature.api.DatabaseSyncProvider {
     private var currentDriver: app.cash.sqldelight.db.SqlDriver? = null
+    private var currentDatabase: OmnixDatabase? = null
 
     /**
      * Returns the configured or default directory where Omnix database files are stored.
@@ -84,7 +85,9 @@ class AppOrchestrator(
         val driver = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
         org.edranor.omnix.database.DatabaseMigrationManager().migrateIfNeeded(driver)
         currentDriver = driver
-        return OmnixDatabase(driver)
+        val db = OmnixDatabase(driver)
+        currentDatabase = db
+        return db
     }
 
     private var currentApiServer: org.edranor.omnix.feature.api.ApiServer? = null
@@ -104,6 +107,7 @@ class AppOrchestrator(
         stopApiServer()
         currentDriver?.close()
         currentDriver = null
+        currentDatabase = null
     }
 
     private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository by lazy {
@@ -591,6 +595,20 @@ class AppOrchestrator(
         }
     }
 
+    override fun mergeDeltas(
+        payload: org.edranor.omnix.feature.sync.domain.SyncDeltaPayload,
+    ): org.edranor.omnix.feature.sync.domain.SyncDeltaResponse {
+        val db = currentDatabase ?: initDatabase()
+        val appEventBus: org.edranor.omnix.core.eventbus.AppEventBus? =
+            try {
+                org.koin.core.context.GlobalContext.getOrNull()?.getOrNull()
+            } catch (_: Exception) {
+                null
+            }
+        val engine = org.edranor.omnix.feature.sync.domain.SyncMergeEngine(db, appEventBus)
+        return engine.merge(payload)
+    }
+
     /**
      * Creates a Koin DI module providing desktop platform-specific dependencies.
      *
@@ -600,7 +618,10 @@ class AppOrchestrator(
     fun createPlatformModule(database: org.edranor.omnix.database.OmnixDatabase) =
         org.koin.dsl.module {
             single<app.cash.sqldelight.db.SqlDriver> { currentDriver!! }
-            single { database }
+            single {
+                currentDatabase = database
+                database
+            }
             single<com.russhwolf.settings.Settings> {
                 com.russhwolf.settings.PreferencesSettings(prefs)
             }

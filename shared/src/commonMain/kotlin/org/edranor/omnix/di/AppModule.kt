@@ -508,12 +508,16 @@ val repositoryModule =
                 eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
             )
         }
+        single<org.edranor.omnix.feature.sync.domain.SyncDeltaTracker> {
+            org.edranor.omnix.feature.sync.data.SqliteSyncDeltaTracker(get())
+        }
         factory<InventoryRepository> {
             org.edranor.omnix.feature.inventory.data.InventoryRepository(
                 get(),
                 driver = get(),
                 eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
                 appEventBus = getOrNull<org.edranor.omnix.core.eventbus.AppEventBus>(),
+                syncDeltaTracker = getOrNull<org.edranor.omnix.feature.sync.domain.SyncDeltaTracker>(),
             )
         }
         single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }

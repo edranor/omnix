@@ -45,4 +45,19 @@ interface DatabaseSyncProvider {
      * @return The temporary snapshot [File], or null if snapshotting failed.
      */
     fun createSnapshot(databaseName: String? = null): File?
+
+    /**
+     * Merges a mobile field delta payload into the database.
+     *
+     * @param payload Incoming field acquisition and delta records from mobile.
+     * @return [org.edranor.omnix.feature.sync.domain.SyncDeltaResponse] summarizing the outcome.
+     */
+    fun mergeDeltas(
+        payload: org.edranor.omnix.feature.sync.domain.SyncDeltaPayload,
+    ): org.edranor.omnix.feature.sync.domain.SyncDeltaResponse =
+        org.edranor.omnix.feature.sync.domain.SyncDeltaResponse(
+            success = false,
+            mergedRecords = 0,
+            message = "Delta merge not implemented by this sync provider",
+        )
 }

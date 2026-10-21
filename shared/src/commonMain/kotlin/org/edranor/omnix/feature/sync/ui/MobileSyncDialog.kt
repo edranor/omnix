@@ -76,15 +76,24 @@ import org.koin.compose.getKoin
  * @param onDismiss Callback invoked when closing the dialog.
  * @param apiServer Injected local API server instance.
  * @param settingsRepository Optional settings repository to persist permanent mobile sync keys.
+ * @param appEventBus Optional event bus to observe incoming sync merge notifications from mobile clients.
  */
 @Composable
 fun MobileSyncDialog(
     onDismiss: () -> Unit,
     apiServer: ApiServer? = getKoin().getOrNull(),
     settingsRepository: SettingsRepository? = getKoin().getOrNull(),
+    appEventBus: org.edranor.omnix.core.eventbus.AppEventBus? = getKoin().getOrNull(),
 ) {
     val clipboardManager = LocalClipboardManager.current
     var copiedToClipboard by remember { mutableStateOf(false) }
+    var lastMergeMessage by remember { mutableStateOf<String?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(appEventBus) {
+        appEventBus?.syncMergeEvents?.collect { event ->
+            lastMergeMessage = event.message
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -148,6 +157,33 @@ fun MobileSyncDialog(
                 val serverStatus = apiServer?.status?.collectAsState()?.value ?: ApiServerStatus.STOPPED
                 val boundPort = apiServer?.boundPort?.collectAsState()?.value ?: 8765
                 val lanIp = apiServer?.localIpAddress ?: "127.0.0.1"
+
+                if (lastMergeMessage != null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF2E7D32).copy(alpha = 0.15f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                tint = Color(0xFF2E7D32),
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = lastMergeMessage ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFF2E7D32),
+                            )
+                        }
+                    }
+                }
 
                 if (serverStatus != ApiServerStatus.RUNNING) {
                     // API Server Offline Warning

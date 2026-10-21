@@ -357,6 +357,17 @@ CREATE TABLE inventory_item_note (
 
 CREATE INDEX idx_inventory_item_note_item ON inventory_item_note(inventory_item_id, note_date_num DESC);
 
+CREATE TABLE sync_delta_log (
+    id TEXT PRIMARY KEY,
+    action_type TEXT NOT NULL CHECK (action_type IN ('INSERT', 'UPDATE', 'DELETE')),
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_sync_delta_log_created ON sync_delta_log(created_at);
+
 -- ==============================================================================
 -- 3. PRESENTATION LAYER (The Bolt-On Page Set Engine)
 -- ==============================================================================
@@ -3042,3 +3053,68 @@ SELECT
 FROM reference_item_image rii
 JOIN reference_item_view riv ON riv.id = rii.reference_item_id
 WHERE rii.image_hash IN :imageHashes;
+
+-- ==============================================================================
+-- SYNC DELTA JOURNAL QUERIES
+-- ==============================================================================
+
+insertSyncDelta:
+INSERT INTO sync_delta_log (id, action_type, entity_type, entity_id, payload, created_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+getAllSyncDeltas:
+SELECT * FROM sync_delta_log ORDER BY created_at ASC;
+
+countSyncDeltas:
+SELECT COUNT(*) FROM sync_delta_log;
+
+deleteSyncDeltasByIds:
+DELETE FROM sync_delta_log WHERE id IN :ids;
+
+clearAllSyncDeltas:
+DELETE FROM sync_delta_log;
+
+-- ==============================================================================
+-- NOTE UPSERT QUERIES
+-- ==============================================================================
+
+insertOrReplaceReferenceItemNote:
+INSERT OR REPLACE INTO reference_item_note (
+    id, reference_item_id, note_date, note_date_num, title, content
+) VALUES (?, ?, ?, ?, ?, ?);
+
+getReferenceItemNotes:
+SELECT * FROM reference_item_note WHERE reference_item_id = ? ORDER BY note_date_num DESC;
+
+insertOrReplaceInventoryItemNote:
+INSERT OR REPLACE INTO inventory_item_note (
+    id, inventory_item_id, note_date, note_date_num, title, content
+) VALUES (?, ?, ?, ?, ?, ?);
+
+getInventoryItemNotes:
+SELECT * FROM inventory_item_note WHERE inventory_item_id = ? ORDER BY note_date_num DESC;
+
+-- ==============================================================================
+-- INVENTORY & IMAGE UPSERT QUERIES FOR SYNC
+-- ==============================================================================
+
+insertOrReplaceInventoryItem:
+INSERT OR REPLACE INTO inventory_item (
+    id, reference_item_id, condition_id, status, custom_attributes,
+    acquisition_date, acquisition_date_num, acquired_from,
+    sold_date, sold_date_num, sold_to, disposition_notes
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertOrReplaceInventoryItemWithLot:
+INSERT OR REPLACE INTO inventory_item (
+    id, lot_id, reference_item_id, condition_id, status, custom_attributes,
+    acquisition_date, acquisition_date_num, acquired_from,
+    sold_date, sold_date_num, sold_to, disposition_notes
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertOrReplaceInventoryItemImage:
+INSERT OR REPLACE INTO inventory_item_image (id, inventory_item_id, image_hash, original_filename, caption, is_primary, sort_order)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+

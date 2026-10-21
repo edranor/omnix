@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Storage
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,21 +63,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
+import org.edranor.omnix.feature.sync.data.MobileSyncClient
+import org.edranor.omnix.feature.sync.domain.SyncConnectionConfig
+import org.edranor.omnix.feature.sync.domain.SyncDeltaTracker
 import org.edranor.omnix.feature.sync.ui.MobileSyncReceiverDialog
 import org.edranor.omnix.theme.Dimens
 import org.koin.compose.getKoin
 
 /**
- * Mobile sync dashboard tab displaying collection snapshot metrics and launching Wi-Fi pairing.
+ * Mobile sync dashboard tab displaying collection snapshot metrics, two-way sync, and Wi-Fi pairing.
  *
  * @param onDatabaseReloaded Callback invoked when a new database snapshot is downloaded and restored.
  * @param settingsRepository Multiplatform settings repository storing connection settings.
  * @param referenceItemsRepository Repository to query catalog count statistics.
  * @param inventoryRepository Repository to query inventory count statistics.
+ * @param syncDeltaTracker Tracker storing offline field acquisitions awaiting merge to desktop.
  * @param modifier Composable layout modifier.
  */
 @Composable
@@ -83,18 +91,25 @@ fun CompanionSyncTab(
     settingsRepository: SettingsRepository? = getKoin().getOrNull(),
     referenceItemsRepository: ReferenceItemsRepository? = getKoin().getOrNull(),
     inventoryRepository: InventoryRepository? = getKoin().getOrNull(),
+    syncDeltaTracker: SyncDeltaTracker? = getKoin().getOrNull(),
     modifier: Modifier = Modifier,
 ) {
+    val scope = rememberCoroutineScope()
     var showSyncDialog by remember { mutableStateOf(false) }
     var catalogCount by remember { mutableLongStateOf(0L) }
     var inventoryCount by remember { mutableLongStateOf(0L) }
+    var pendingDeltaCount by remember { mutableLongStateOf(0L) }
+    var isPushingDeltas by remember { mutableStateOf(false) }
+    var pushStatusMessage by remember { mutableStateOf<String?>(null) }
+    val syncClient = remember { MobileSyncClient() }
 
     val savedAddress by (settingsRepository?.syncDesktopAddress?.collectAsState() ?: remember { mutableStateOf("") })
+    val savedKey by (settingsRepository?.syncMobileKey?.collectAsState() ?: remember { mutableStateOf("") })
     val activeDbName by (settingsRepository?.activeDatabaseName?.collectAsState() ?: remember { mutableStateOf("omnix.db") })
     val lastSynced by (settingsRepository?.syncLastSyncedTimestamp?.collectAsState() ?: remember { mutableStateOf("") })
 
-    // Refresh collection counts
-    LaunchedEffect(referenceItemsRepository, inventoryRepository) {
+    // Refresh collection counts and pending deltas
+    LaunchedEffect(referenceItemsRepository, inventoryRepository, syncDeltaTracker) {
         try {
             catalogCount = referenceItemsRepository?.getReferenceItemsCount(null)?.firstOrNull() ?: 0L
         } catch (_: Exception) {
@@ -104,6 +119,11 @@ fun CompanionSyncTab(
             inventoryCount = inventoryRepository?.searchInventoryItemsCount("", null) ?: 0L
         } catch (_: Exception) {
             inventoryCount = 0L
+        }
+        try {
+            pendingDeltaCount = syncDeltaTracker?.getPendingCount() ?: 0L
+        } catch (_: Exception) {
+            pendingDeltaCount = 0L
         }
     }
 
@@ -287,6 +307,172 @@ fun CompanionSyncTab(
             }
         }
 
+        // Two-Way Sync / Field Acquisitions Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors =
+                CardDefaults.cardColors(
+                    containerColor =
+                        if (pendingDeltaCount > 0) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                        },
+                ),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color =
+                                if (pendingDeltaCount > 0) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CloudUpload,
+                                    contentDescription = null,
+                                    tint =
+                                        if (pendingDeltaCount > 0) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        Column {
+                            Text(
+                                text = "Field Acquisitions (Two-Way Sync)",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text =
+                                    if (pendingDeltaCount > 0) {
+                                        "$pendingDeltaCount offline acquisition(s) ready to push"
+                                    } else {
+                                        "All field purchases and updates are synced"
+                                    },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    if (pendingDeltaCount > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                        ) {
+                            Text(
+                                text = pendingDeltaCount.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+
+                if (pushStatusMessage != null) {
+                    Text(
+                        text = pushStatusMessage ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color =
+                            if (pushStatusMessage?.startsWith("Failed") == true || pushStatusMessage?.startsWith("Error") == true) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                Color(0xFF2E7D32)
+                            },
+                    )
+                }
+
+                if (pendingDeltaCount > 0) {
+                    Button(
+                        onClick = {
+                            if (savedAddress.isBlank()) {
+                                showSyncDialog = true
+                            } else {
+                                val config =
+                                    SyncConnectionConfig.parse(savedAddress)?.copy(
+                                        token = savedKey.ifBlank { null },
+                                    )
+                                if (config == null) {
+                                    showSyncDialog = true
+                                } else {
+                                    scope.launch {
+                                        isPushingDeltas = true
+                                        pushStatusMessage = "Pushing $pendingDeltaCount acquisition(s) to desktop..."
+                                        try {
+                                            val payload =
+                                                syncDeltaTracker?.buildPayload(
+                                                    deviceId = "Omnix Companion",
+                                                    token = config.token,
+                                                ) ?: org.edranor.omnix.feature.sync.domain.SyncDeltaPayload()
+                                            val result = syncClient.pushDeltas(config, payload)
+                                            if (result.isSuccess) {
+                                                val resp = result.getOrThrow()
+                                                syncDeltaTracker?.clearAllDeltas()
+                                                pendingDeltaCount = 0L
+                                                pushStatusMessage =
+                                                    "Successfully merged ${resp.mergedRecords} record(s) into desktop master."
+                                            } else {
+                                                pushStatusMessage =
+                                                    "Failed to push: ${result.exceptionOrNull()?.message}"
+                                            }
+                                        } catch (e: Exception) {
+                                            pushStatusMessage = "Error: ${e.message}"
+                                        } finally {
+                                            isPushingDeltas = false
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !isPushingDeltas,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        if (isPushingDeltas) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Merging into Desktop Master...")
+                        } else {
+                            Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "Push $pendingDeltaCount Field Acquisition(s) to Desktop",
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Primary Sync CTA
         Button(
             onClick = { showSyncDialog = true },
@@ -295,14 +481,22 @@ fun CompanionSyncTab(
         ) {
             Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(22.dp))
             Spacer(modifier = Modifier.width(10.dp))
-            Text("Scan QR & Sync with Desktop", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Scan QR & Pull Desktop Snapshot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
 
         // Data Safety Notice Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)),
+            colors =
+                CardDefaults.cardColors(
+                    containerColor =
+                        if (pendingDeltaCount > 0) {
+                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                        },
+                ),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -310,20 +504,25 @@ fun CompanionSyncTab(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.WarningAmber,
+                    imageVector = if (pendingDeltaCount > 0) Icons.Outlined.WarningAmber else Icons.Outlined.CheckCircle,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
+                    tint = if (pendingDeltaCount > 0) MaterialTheme.colorScheme.error else Color(0xFF2E7D32),
                     modifier = Modifier.size(20.dp),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Snapshot Overwrite Notice",
+                        text = if (pendingDeltaCount > 0) "Unmerged Field Changes" else "Snapshot Ready",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error,
+                        color = if (pendingDeltaCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Syncing downloads a full snapshot from your desktop and completely replaces this device's local database. Any acquisitions or want list changes recorded on this device will be overwritten by the desktop database.",
+                        text =
+                            if (pendingDeltaCount > 0) {
+                                "You have $pendingDeltaCount unmerged field acquisition(s). Push them to your desktop above before pulling a fresh snapshot to prevent overwriting your offline purchases."
+                            } else {
+                                "Pulling a database snapshot will download the complete desktop catalog and images to this device for full offline browsing."
+                            },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 18.sp,

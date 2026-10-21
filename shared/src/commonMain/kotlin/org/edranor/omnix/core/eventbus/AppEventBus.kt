@@ -82,7 +82,27 @@ interface AppEventBus {
      * Emits a visual similarity search results event.
      */
     fun notifyVisualSearchResults(payload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload)
+
+    /**
+     * Shared flow emitting mobile sync merge events.
+     */
+    val syncMergeEvents: SharedFlow<SyncMergeEvent>
+
+    /**
+     * Emits a mobile sync merge completion event.
+     */
+    fun notifySyncMerge(event: SyncMergeEvent)
 }
+
+/**
+ * Event notifying UI components that mobile field acquisitions have been merged into the master database.
+ */
+data class SyncMergeEvent(
+    val deviceId: String,
+    val mergedCount: Int,
+    val message: String,
+    val timestamp: String = "",
+)
 
 /**
  * Event containing structured AI stamp identification results and an optional preview image.
@@ -176,6 +196,23 @@ class DefaultAppEventBus : AppEventBus {
     override fun notifyVisualSearchResults(payload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload) {
         try {
             _visualSearchEvents.tryEmit(payload)
+        } catch (_: Throwable) {
+            // Ignore subscriber dispatch failures in unit test environments
+        }
+    }
+
+    private val _syncMergeEvents =
+        MutableSharedFlow<SyncMergeEvent>(
+            replay = 1,
+            extraBufferCapacity = 10,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
+
+    override val syncMergeEvents: SharedFlow<SyncMergeEvent> = _syncMergeEvents
+
+    override fun notifySyncMerge(event: SyncMergeEvent) {
+        try {
+            _syncMergeEvents.tryEmit(event)
         } catch (_: Throwable) {
             // Ignore subscriber dispatch failures in unit test environments
         }

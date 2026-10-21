@@ -39,6 +39,116 @@ data class SyncInfoResponse(
 )
 
 /**
+ * Synchronizable representation of an inventory item created or modified on mobile.
+ */
+@Serializable
+data class InventoryItemSyncDto(
+    val id: String,
+    val referenceItemId: String? = null,
+    val conditionId: Long? = null,
+    val status: String = "OWNED",
+    val acquisitionDate: String? = null,
+    val acquisitionDateNum: Long? = null,
+    val acquiredFrom: String? = null,
+    val customAttributes: String? = null,
+    val dispositionNotes: String? = null,
+    val createdAt: String? = null,
+)
+
+/**
+ * Synchronizable financial transaction details for an inventory item.
+ */
+@Serializable
+data class InventoryFinancialSyncDto(
+    val inventoryItemId: String,
+    val currency: String = "USD",
+    val purchasePrice: Double? = null,
+    val originalPurchasePrice: Double? = null,
+    val originalCurrency: String? = null,
+    val costAdditional: Double? = null,
+    val currentValue: Double? = null,
+    val soldPrice: Double? = null,
+)
+
+/**
+ * Synchronizable specimen photo association linking an inventory item to an image BLOB.
+ */
+@Serializable
+data class InventoryItemImageSyncDto(
+    val id: String,
+    val inventoryItemId: String,
+    val imageHash: String,
+    val originalFilename: String? = null,
+    val caption: String? = null,
+    val isPrimary: Long = 1L,
+    val sortOrder: Long = 0L,
+)
+
+/**
+ * Image binary data transported as a base64 encoded string.
+ */
+@Serializable
+data class SyncImageDto(
+    val hash: String,
+    val base64Data: String,
+)
+
+/**
+ * Synchronizable note attached to a reference item or an inventory item.
+ */
+@Serializable
+data class SyncNoteDto(
+    val id: String,
+    val referenceItemId: String? = null,
+    val inventoryItemId: String? = null,
+    val noteDate: String,
+    val noteDateNum: Long,
+    val title: String? = null,
+    val content: String,
+)
+
+/**
+ * Raw change log record from the mobile `sync_delta_log` journal.
+ */
+@Serializable
+data class SyncDeltaLogEntryDto(
+    val id: String,
+    val actionType: String,
+    val entityType: String,
+    val entityId: String,
+    val payload: String,
+    val createdAt: String? = null,
+)
+
+/**
+ * Request payload containing mobile field acquisitions, edits, and images to merge into desktop master.
+ */
+@Serializable
+data class SyncDeltaPayload(
+    val token: String? = null,
+    val deviceId: String = "",
+    val timestamp: String = "",
+    val inventoryAdditions: List<InventoryItemSyncDto> = emptyList(),
+    val inventoryUpdates: List<InventoryItemSyncDto> = emptyList(),
+    val financials: List<InventoryFinancialSyncDto> = emptyList(),
+    val itemImages: List<InventoryItemImageSyncDto> = emptyList(),
+    val newImages: List<SyncImageDto> = emptyList(),
+    val notes: List<SyncNoteDto> = emptyList(),
+    val rawDeltas: List<SyncDeltaLogEntryDto> = emptyList(),
+)
+
+/**
+ * Server response metadata returned by POST /api/sync/merge-deltas.
+ */
+@Serializable
+data class SyncDeltaResponse(
+    val success: Boolean,
+    val mergedRecords: Int = 0,
+    val message: String = "",
+    val errors: List<String> = emptyList(),
+)
+
+/**
  * Binary payload of a downloaded SQLite database snapshot.
  *
  * @property data Raw SQLite bytes.

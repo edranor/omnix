@@ -23,10 +23,14 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.onDownload
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
 import io.ktor.client.request.prepareGet
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import kotlinx.serialization.json.Json
@@ -34,6 +38,8 @@ import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.feature.sync.domain.DownloadedSnapshot
 import org.edranor.omnix.feature.sync.domain.PlatformSnapshotSink
 import org.edranor.omnix.feature.sync.domain.SyncConnectionConfig
+import org.edranor.omnix.feature.sync.domain.SyncDeltaPayload
+import org.edranor.omnix.feature.sync.domain.SyncDeltaResponse
 import org.edranor.omnix.feature.sync.domain.SyncInfoResponse
 import org.edranor.omnix.util.sha256
 import kotlin.time.Duration.Companion.milliseconds
@@ -292,6 +298,57 @@ class MobileSyncClient(
             )
         } catch (e: Exception) {
             OmnixLogger.e("MobileSyncClient", "Error downloading database snapshot: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Pushes mobile field acquisitions, image BLOBs, and updates to the desktop master server.
+     *
+     * @param config The connection configuration (host, port, token).
+     * @param payload Compiled field delta records and images.
+     * @return [Result] containing [SyncDeltaResponse] summarizing the merge results.
+     */
+    suspend fun pushDeltas(
+        config: SyncConnectionConfig,
+        payload: SyncDeltaPayload,
+    ): Result<SyncDeltaResponse> {
+        return try {
+            val url = "${config.baseUrl}/api/sync/merge-deltas"
+            val effectivePayload =
+                if (payload.token.isNullOrBlank() && !config.token.isNullOrBlank()) {
+                    payload.copy(token = config.token)
+                } else {
+                    payload
+                }
+
+            val response: HttpResponse =
+                client.post(url) {
+                    contentType(ContentType.Application.Json)
+                    setBody(json.encodeToString(SyncDeltaPayload.serializer(), effectivePayload))
+                }
+
+            val bodyText: String = response.body()
+            when (response.status) {
+                HttpStatusCode.OK -> {
+                    val result = json.decodeFromString(SyncDeltaResponse.serializer(), bodyText)
+                    Result.success(result)
+                }
+                HttpStatusCode.Unauthorized -> {
+                    Result.failure(IllegalStateException("Invalid or expired pairing token. Please rescan the QR code on desktop."))
+                }
+                else -> {
+                    val errorDetail =
+                        try {
+                            json.decodeFromString(SyncDeltaResponse.serializer(), bodyText).message
+                        } catch (_: Exception) {
+                            "HTTP ${response.status.value}: ${response.status.description}"
+                        }
+                    Result.failure(IllegalStateException(errorDetail))
+                }
+            }
+        } catch (e: Exception) {
+            OmnixLogger.e("MobileSyncClient", "Failed to push deltas to ${config.baseUrl}: ${e.message}", e)
             Result.failure(e)
         }
     }

@@ -88,4 +88,11 @@ object DatabaseSettingsEventBus : AppEventBus {
     override fun notifyVisualSearchResults(payload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload) {
         defaultInstance.notifyVisualSearchResults(payload)
     }
+
+    override val syncMergeEvents: SharedFlow<org.edranor.omnix.core.eventbus.SyncMergeEvent>
+        get() = defaultInstance.syncMergeEvents
+
+    override fun notifySyncMerge(event: org.edranor.omnix.core.eventbus.SyncMergeEvent) {
+        defaultInstance.notifySyncMerge(event)
+    }
 }

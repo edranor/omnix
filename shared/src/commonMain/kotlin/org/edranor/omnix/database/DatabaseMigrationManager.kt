@@ -61,6 +61,7 @@ class DatabaseMigrationManager {
         ensureInventoryItemTableIntegrity(driver)
         ensureInventoryItemStatusConstraint(driver)
         ensureInventoryLotSchemaExists(driver)
+        ensureSyncDeltaLogExists(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
     }
@@ -212,6 +213,30 @@ class DatabaseMigrationManager {
             }
         }
         recreateInventoryItemViews(driver)
+    }
+
+    private fun ensureSyncDeltaLogExists(driver: SqlDriver) {
+        val statements =
+            listOf(
+                """
+                CREATE TABLE IF NOT EXISTS sync_delta_log (
+                    id TEXT PRIMARY KEY,
+                    action_type TEXT NOT NULL CHECK (action_type IN ('INSERT', 'UPDATE', 'DELETE')),
+                    entity_type TEXT NOT NULL,
+                    entity_id TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                "CREATE INDEX IF NOT EXISTS idx_sync_delta_log_created ON sync_delta_log(created_at);",
+            )
+        for (sql in statements) {
+            try {
+                driver.execute(null, sql, 0)
+            } catch (_: Exception) {
+                // Table or index already exists
+            }
+        }
     }
 
     private fun ensureTypographyColumnsExist(driver: SqlDriver) {

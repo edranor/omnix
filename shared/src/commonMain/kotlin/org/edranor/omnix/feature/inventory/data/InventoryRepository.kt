@@ -51,6 +51,7 @@ class InventoryRepositoryImpl(
     private val driver: app.cash.sqldelight.db.SqlDriver? = null,
     private val eventBus: OmnixEventBus? = null,
     private val appEventBus: org.edranor.omnix.core.eventbus.AppEventBus? = null,
+    private val syncDeltaTracker: org.edranor.omnix.feature.sync.domain.SyncDeltaTracker? = null,
 ) : InventoryRepository {
     private val queries = database.collectiblesQueries
 
@@ -188,6 +189,7 @@ class InventoryRepositoryImpl(
             )
             appEventBus?.notifyReferenceItemUpdated(item.referenceItemId ?: "")
         }
+        syncDeltaTracker?.recordInventoryItems(items)
     }
 
     override suspend fun updateInventoryItem(item: InventoryItemModel) {
@@ -271,6 +273,7 @@ class InventoryRepositoryImpl(
             )
         }
         appEventBus?.notifyReferenceItemUpdated(item.referenceItemId ?: "")
+        syncDeltaTracker?.recordInventoryItem(item, isUpdate = true)
     }
 
     override suspend fun deleteInventoryItem(id: String) {
@@ -939,6 +942,7 @@ class InventoryRepositoryImpl(
  * @param driver Optional SQL driver connection.
  * @param eventBus Optional event bus for emitting domain events.
  * @param appEventBus Optional application event bus for UI synchronization.
+ * @param syncDeltaTracker Optional tracker for logging offline changes.
  * @return A new [InventoryRepository] implementation.
  */
 fun InventoryRepository(
@@ -947,4 +951,5 @@ fun InventoryRepository(
     driver: app.cash.sqldelight.db.SqlDriver? = null,
     eventBus: OmnixEventBus? = null,
     appEventBus: org.edranor.omnix.core.eventbus.AppEventBus? = null,
-): InventoryRepository = InventoryRepositoryImpl(database, dispatcher, driver, eventBus, appEventBus)
+    syncDeltaTracker: org.edranor.omnix.feature.sync.domain.SyncDeltaTracker? = null,
+): InventoryRepository = InventoryRepositoryImpl(database, dispatcher, driver, eventBus, appEventBus, syncDeltaTracker)
