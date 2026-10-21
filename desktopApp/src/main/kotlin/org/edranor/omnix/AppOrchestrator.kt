@@ -566,11 +566,13 @@ class AppOrchestrator(
 
         return if (targetName == activeName && currentDriver != null) {
             try {
+                currentDriver?.execute(null, "PRAGMA wal_checkpoint(PASSIVE);", 0)
                 val tempFile = File.createTempFile("omnix_sync_${targetName.removeSuffix(".db")}_", ".db")
                 tempFile.delete()
                 val sanitizedPath = tempFile.absolutePath.replace("'", "''")
                 currentDriver?.execute(null, "VACUUM INTO '$sanitizedPath';", 0)
                 if (tempFile.exists() && tempFile.length() > 0) {
+                    cleanSnapshotDeltas(tempFile)
                     tempFile
                 } else {
                     null
@@ -588,10 +590,25 @@ class AppOrchestrator(
             if (sourceFile.exists()) {
                 val tempFile = File.createTempFile("omnix_sync_${targetName.removeSuffix(".db")}_", ".db")
                 sourceFile.copyTo(tempFile, overwrite = true)
+                cleanSnapshotDeltas(tempFile)
                 tempFile
             } else {
                 null
             }
+        }
+    }
+
+    private fun cleanSnapshotDeltas(file: File) {
+        try {
+            val tempDriver = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver("jdbc:sqlite:${file.absolutePath}")
+            tempDriver.execute(null, "DELETE FROM sync_delta_log;", 0)
+            tempDriver.execute(null, "PRAGMA wal_checkpoint(PASSIVE);", 0)
+            tempDriver.close()
+        } catch (e: Exception) {
+            org.edranor.omnix.core.logging.OmnixLogger.w(
+                "AppOrchestrator",
+                "Could not clear sync_delta_log in snapshot: ${e.message}",
+            )
         }
     }
 
@@ -606,7 +623,19 @@ class AppOrchestrator(
                 null
             }
         val engine = org.edranor.omnix.feature.sync.domain.SyncMergeEngine(db, appEventBus)
-        return engine.merge(payload)
+        val response = engine.merge(payload)
+        if (response.success) {
+            try {
+                db.collectiblesQueries.clearAllSyncDeltas()
+                currentDriver?.execute(null, "PRAGMA wal_checkpoint(PASSIVE);", 0)
+            } catch (e: Exception) {
+                org.edranor.omnix.core.logging.OmnixLogger.w(
+                    "AppOrchestrator",
+                    "Failed to clear sync_delta_log or checkpoint after merge: ${e.message}",
+                )
+            }
+        }
+        return response
     }
 
     /**

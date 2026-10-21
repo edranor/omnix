@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.sync.data.MobileSyncClient
 import org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer
@@ -86,6 +88,7 @@ private enum class SyncStep {
  * @param syncClient Injected or default [MobileSyncClient] instance.
  * @param settingsRepository Multiplatform settings repository used to store desktop address.
  * @param onDatabaseReloaded Callback invoked after restoring and reloading the database.
+ * @param autoConnect Whether to automatically attempt connecting to the saved desktop address upon opening.
  */
 @Composable
 fun MobileSyncReceiverDialog(
@@ -93,6 +96,7 @@ fun MobileSyncReceiverDialog(
     syncClient: MobileSyncClient = remember { MobileSyncClient() },
     settingsRepository: SettingsRepository? = getKoin().getOrNull(),
     onDatabaseReloaded: () -> Unit = {},
+    autoConnect: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
 
@@ -101,6 +105,7 @@ fun MobileSyncReceiverDialog(
     var addressInput by remember { mutableStateOf(storedAddress) }
     var tokenInput by remember { mutableStateOf(storedKey) }
     var currentStep by remember { mutableStateOf(SyncStep.CONFIG) }
+    var isConnecting by remember { mutableStateOf(autoConnect && storedAddress.isNotBlank()) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var serverInfo by remember { mutableStateOf<SyncInfoResponse?>(null) }
 
@@ -118,6 +123,27 @@ fun MobileSyncReceiverDialog(
             parsed.copy(token = tokenInput.trim())
         } else {
             parsed
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (autoConnect && storedAddress.isNotBlank()) {
+            val config = parseConfig()
+            if (config != null) {
+                isConnecting = true
+                statusMessage = null
+                val result = syncClient.getSyncInfo(config)
+                isConnecting = false
+                if (result.isSuccess) {
+                    serverInfo = result.getOrNull()
+                    currentStep = SyncStep.READY_TO_DOWNLOAD
+                } else {
+                    statusMessage = result.exceptionOrNull()?.message ?: "Failed to connect to desktop server."
+                    currentStep = SyncStep.ERROR
+                }
+            } else {
+                isConnecting = false
+            }
         }
     }
 
@@ -181,209 +207,227 @@ fun MobileSyncReceiverDialog(
 
                 when (currentStep) {
                     SyncStep.CONFIG, SyncStep.ERROR -> {
-                        if (statusMessage != null && currentStep == SyncStep.ERROR) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.errorContainer,
+                        if (isConnecting) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
+                                CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                                Text(
+                                    text = "Connecting to desktop ($addressInput)...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                TextButton(onClick = { isConnecting = false }) {
+                                    Text("Cancel")
+                                }
+                            }
+                        } else {
+                            if (statusMessage != null && currentStep == SyncStep.ERROR) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.ErrorOutline,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        )
+                                        Text(
+                                            text = statusMessage ?: "",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (PlatformQrScanner.isSupported) {
+                                Button(
+                                    onClick = {
+                                        PlatformQrScanner.startScan(
+                                            onScanned = { rawCode ->
+                                                val parsed = SyncConnectionConfig.parse(rawCode)
+                                                if (parsed != null) {
+                                                    val cleanHostPort = "${parsed.host}:${parsed.port}"
+                                                    addressInput = cleanHostPort
+                                                    if (!parsed.token.isNullOrBlank()) {
+                                                        tokenInput = parsed.token
+                                                        settingsRepository?.updateSyncMobileKey(parsed.token)
+                                                    }
+                                                    settingsRepository?.updateSyncDesktopAddress(cleanHostPort)
+
+                                                    statusMessage = null
+                                                    scope.launch {
+                                                        val result = syncClient.getSyncInfo(parsed)
+                                                        if (result.isSuccess) {
+                                                            serverInfo = result.getOrNull()
+                                                            currentStep = SyncStep.READY_TO_DOWNLOAD
+                                                        } else {
+                                                            statusMessage =
+                                                                result.exceptionOrNull()?.message ?: "Failed to connect to desktop server."
+                                                            currentStep = SyncStep.ERROR
+                                                        }
+                                                    }
+                                                } else {
+                                                    addressInput = rawCode.trim()
+                                                }
+                                            },
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PhotoCamera,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Scan Desktop QR Code")
+                                }
+
                                 Row(
-                                    modifier = Modifier.padding(12.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.ErrorOutline,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    HorizontalDivider(
+                                        modifier = Modifier.weight(1f),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                                     )
                                     Text(
-                                        text = statusMessage ?: "",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                    )
-                                }
-                            }
-                        }
-
-                        if (PlatformQrScanner.isSupported) {
-                            Button(
-                                onClick = {
-                                    PlatformQrScanner.startScan(
-                                        onScanned = { rawCode ->
-                                            val parsed = SyncConnectionConfig.parse(rawCode)
-                                            if (parsed != null) {
-                                                val cleanHostPort = "${parsed.host}:${parsed.port}"
-                                                addressInput = cleanHostPort
-                                                if (!parsed.token.isNullOrBlank()) {
-                                                    tokenInput = parsed.token
-                                                    settingsRepository?.updateSyncMobileKey(parsed.token)
-                                                }
-                                                settingsRepository?.updateSyncDesktopAddress(cleanHostPort)
-
-                                                statusMessage = null
-                                                scope.launch {
-                                                    val result = syncClient.getSyncInfo(parsed)
-                                                    if (result.isSuccess) {
-                                                        serverInfo = result.getOrNull()
-                                                        currentStep = SyncStep.READY_TO_DOWNLOAD
-                                                    } else {
-                                                        statusMessage =
-                                                            result.exceptionOrNull()?.message ?: "Failed to connect to desktop server."
-                                                        currentStep = SyncStep.ERROR
-                                                    }
-                                                }
-                                            } else {
-                                                addressInput = rawCode.trim()
-                                            }
-                                        },
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.PhotoCamera,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Scan Desktop QR Code")
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                HorizontalDivider(
-                                    modifier = Modifier.weight(1f),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                )
-                                Text(
-                                    text = "OR ENTER MANUALLY",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                HorizontalDivider(
-                                    modifier = Modifier.weight(1f),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                )
-                            }
-                        }
-
-                        OutlinedTextField(
-                            value = addressInput,
-                            onValueChange = {
-                                addressInput = it
-                                val parsed = SyncConnectionConfig.parse(it)
-                                if (parsed?.token != null && tokenInput.isBlank()) {
-                                    tokenInput = parsed.token
-                                }
-                            },
-                            label = { Text("Desktop IP / Link (e.g. 192.168.1.100:8765)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            trailingIcon = {
-                                if (addressInput.isNotEmpty()) {
-                                    IconButton(onClick = { addressInput = "" }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Clear address",
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
-                            },
-                            supportingText = {
-                                if (storedAddress.isNotBlank() && addressInput == storedAddress) {
-                                    Text(
-                                        text = "Using saved desktop address",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            },
-                        )
-
-                        OutlinedTextField(
-                            value = tokenInput,
-                            onValueChange = { tokenInput = it },
-                            label = { Text("Pairing Token / Security Key (optional if in link)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            trailingIcon = {
-                                if (tokenInput.isNotEmpty()) {
-                                    IconButton(onClick = {
-                                        tokenInput = ""
-                                        settingsRepository?.updateSyncMobileKey("")
-                                    }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Clear token",
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
-                            },
-                            supportingText = {
-                                if (storedKey.isNotBlank() && tokenInput == storedKey) {
-                                    Text(
-                                        text = "Using saved security key",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                } else if (tokenInput.isNotBlank()) {
-                                    Text(
-                                        text = "Key will be saved on this device",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        text = "OR ENTER MANUALLY",
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
+                                    HorizontalDivider(
+                                        modifier = Modifier.weight(1f),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    )
                                 }
-                            },
-                        )
+                            }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            Button(
-                                onClick = {
-                                    val config = parseConfig()
-                                    if (config == null) {
-                                        statusMessage = "Please enter a valid IP address or pairing link."
-                                        currentStep = SyncStep.ERROR
-                                        return@Button
+                            OutlinedTextField(
+                                value = addressInput,
+                                onValueChange = {
+                                    addressInput = it
+                                    val parsed = SyncConnectionConfig.parse(it)
+                                    if (parsed?.token != null && tokenInput.isBlank()) {
+                                        tokenInput = parsed.token
                                     }
-
-                                    // Persist the desktop address for future sync sessions on mobile/iPad
-                                    val cleanAddressToStore =
-                                        if (addressInput.startsWith("omnix://sync/") ||
-                                            addressInput.startsWith("http://") ||
-                                            addressInput.startsWith("https://")
-                                        ) {
-                                            "${config.host}:${config.port}"
-                                        } else {
-                                            addressInput.trim()
-                                        }
-                                    settingsRepository?.updateSyncDesktopAddress(cleanAddressToStore)
-                                    if (tokenInput.isNotBlank()) {
-                                        settingsRepository?.updateSyncMobileKey(tokenInput.trim())
-                                    }
-
-                                    statusMessage = null
-                                    scope.launch {
-                                        val result = syncClient.getSyncInfo(config)
-                                        if (result.isSuccess) {
-                                            serverInfo = result.getOrNull()
-                                            currentStep = SyncStep.READY_TO_DOWNLOAD
-                                        } else {
-                                            statusMessage = result.exceptionOrNull()?.message ?: "Failed to connect to desktop server."
-                                            currentStep = SyncStep.ERROR
+                                },
+                                label = { Text("Desktop IP / Link (e.g. 192.168.1.100:8765)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                trailingIcon = {
+                                    if (addressInput.isNotEmpty()) {
+                                        IconButton(onClick = { addressInput = "" }) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Close,
+                                                contentDescription = "Clear address",
+                                                modifier = Modifier.size(18.dp),
+                                            )
                                         }
                                     }
                                 },
+                                supportingText = {
+                                    if (storedAddress.isNotBlank() && addressInput == storedAddress) {
+                                        Text(
+                                            text = "Using saved desktop address",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                },
+                            )
+
+                            OutlinedTextField(
+                                value = tokenInput,
+                                onValueChange = { tokenInput = it },
+                                label = { Text("Pairing Token / Security Key (optional if in link)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                trailingIcon = {
+                                    if (tokenInput.isNotEmpty()) {
+                                        IconButton(onClick = {
+                                            tokenInput = ""
+                                            settingsRepository?.updateSyncMobileKey("")
+                                        }) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Close,
+                                                contentDescription = "Clear token",
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
+                                },
+                                supportingText = {
+                                    if (storedKey.isNotBlank() && tokenInput == storedKey) {
+                                        Text(
+                                            text = "Using saved security key",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    } else if (tokenInput.isNotBlank()) {
+                                        Text(
+                                            text = "Key will be saved on this device",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                },
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
                             ) {
-                                Text("Connect to Desktop")
+                                Button(
+                                    onClick = {
+                                        val config = parseConfig()
+                                        if (config == null) {
+                                            statusMessage = "Please enter a valid IP address or pairing link."
+                                            currentStep = SyncStep.ERROR
+                                            return@Button
+                                        }
+
+                                        // Persist the desktop address for future sync sessions on mobile/iPad
+                                        val cleanAddressToStore =
+                                            if (addressInput.startsWith("omnix://sync/") ||
+                                                addressInput.startsWith("http://") ||
+                                                addressInput.startsWith("https://")
+                                            ) {
+                                                "${config.host}:${config.port}"
+                                            } else {
+                                                addressInput.trim()
+                                            }
+                                        settingsRepository?.updateSyncDesktopAddress(cleanAddressToStore)
+                                        if (tokenInput.isNotBlank()) {
+                                            settingsRepository?.updateSyncMobileKey(tokenInput.trim())
+                                        }
+
+                                        statusMessage = null
+                                        scope.launch {
+                                            val result = syncClient.getSyncInfo(config)
+                                            if (result.isSuccess) {
+                                                serverInfo = result.getOrNull()
+                                                currentStep = SyncStep.READY_TO_DOWNLOAD
+                                            } else {
+                                                statusMessage = result.exceptionOrNull()?.message ?: "Failed to connect to desktop server."
+                                                currentStep = SyncStep.ERROR
+                                            }
+                                        }
+                                    },
+                                ) {
+                                    Text("Connect to Desktop")
+                                }
                             }
                         }
                     }
@@ -460,6 +504,7 @@ fun MobileSyncReceiverDialog(
                                             }
 
                                         if (downloadResult.isSuccess) {
+                                            settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDate())
                                             currentStep = SyncStep.COMPLETE
                                         } else {
                                             statusMessage = downloadResult.exceptionOrNull()?.message ?: "Download failed."

@@ -34,13 +34,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -58,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,8 +107,10 @@ fun CompanionSyncTab(
 ) {
     val scope = rememberCoroutineScope()
     var showSyncDialog by remember { mutableStateOf(false) }
+    var autoConnectSync by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showUnmergedWarningDialog by remember { mutableStateOf(false) }
+    var refreshTrigger by remember { mutableIntStateOf(0) }
     var catalogCount by remember { mutableLongStateOf(0L) }
     var inventoryCount by remember { mutableLongStateOf(0L) }
     var pendingDeltaCount by remember { mutableLongStateOf(0L) }
@@ -122,7 +127,7 @@ fun CompanionSyncTab(
     var locationInput by remember { mutableStateOf(defaultAcquisitionLoc) }
 
     // Refresh collection counts and pending deltas
-    LaunchedEffect(referenceItemsRepository, inventoryRepository, syncDeltaTracker) {
+    LaunchedEffect(referenceItemsRepository, inventoryRepository, syncDeltaTracker, refreshTrigger) {
         try {
             catalogCount = referenceItemsRepository?.getReferenceItemsCount(null)?.firstOrNull() ?: 0L
         } catch (_: Exception) {
@@ -142,6 +147,7 @@ fun CompanionSyncTab(
 
     val pushDeltasAction: () -> Unit = {
         if (savedAddress.isBlank()) {
+            autoConnectSync = false
             showSyncDialog = true
         } else {
             val config =
@@ -149,6 +155,7 @@ fun CompanionSyncTab(
                     token = savedKey.ifBlank { null },
                 )
             if (config == null) {
+                autoConnectSync = false
                 showSyncDialog = true
             } else {
                 scope.launch {
@@ -165,6 +172,8 @@ fun CompanionSyncTab(
                             val resp = result.getOrThrow()
                             syncDeltaTracker?.clearAllDeltas()
                             pendingDeltaCount = 0L
+                            settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDate())
+                            refreshTrigger++
                             pushStatusMessage =
                                 "Successfully merged ${resp.mergedRecords} record(s) into desktop master."
                         } else {
@@ -183,9 +192,14 @@ fun CompanionSyncTab(
 
     if (showSyncDialog) {
         MobileSyncReceiverDialog(
-            onDismiss = { showSyncDialog = false },
+            onDismiss = {
+                showSyncDialog = false
+                refreshTrigger++
+            },
+            autoConnect = autoConnectSync,
             onDatabaseReloaded = {
                 settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDate())
+                refreshTrigger++
                 onDatabaseReloaded()
             },
         )
@@ -295,6 +309,7 @@ fun CompanionSyncTab(
         }
 
         // 2. Primary Desktop Sync Action Card (Compact)
+        val isPaired = savedAddress.isNotBlank()
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -309,9 +324,15 @@ fun CompanionSyncTab(
             ) {
                 Button(
                     onClick = {
-                        if (pendingDeltaCount > 0) {
-                            showUnmergedWarningDialog = true
+                        if (isPaired) {
+                            if (pendingDeltaCount > 0) {
+                                showUnmergedWarningDialog = true
+                            } else {
+                                autoConnectSync = true
+                                showSyncDialog = true
+                            }
                         } else {
+                            autoConnectSync = false
                             showSyncDialog = true
                         }
                     },
@@ -319,10 +340,14 @@ fun CompanionSyncTab(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     shape = RoundedCornerShape(12.dp),
                 ) {
-                    Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = if (isPaired) Icons.Outlined.Sync else Icons.Outlined.QrCodeScanner,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        "Scan QR to Sync with Desktop",
+                        text = if (isPaired) "Sync with Desktop" else "Pair with Desktop",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -332,19 +357,60 @@ fun CompanionSyncTab(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    if (savedAddress.isNotBlank()) {
+                    if (isPaired) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f, fill = false),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Computer,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = "Desktop: $savedAddress",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    autoConnectSync = false
+                                    showSyncDialog = true
+                                },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                modifier = Modifier.height(24.dp),
+                            ) {
+                                Text(
+                                    text = "Change",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    } else {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Computer,
+                                imageVector = Icons.Outlined.Info,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = "Paired with $savedAddress",
+                                text = "No desktop paired — tap above to scan QR or enter IP",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -352,20 +418,38 @@ fun CompanionSyncTab(
                     }
 
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Icon(
-                            imageVector = if (lastSynced.isNotBlank()) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = if (lastSynced.isNotBlank()) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = if (lastSynced.isNotBlank()) "Last synced: $lastSynced" else "Never synced from desktop",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Row(
+                            modifier = Modifier.weight(1f, fill = false),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (lastSynced.isNotBlank()) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = if (lastSynced.isNotBlank()) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = if (lastSynced.isNotBlank()) "Last synced: $lastSynced" else "Never synced from desktop",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(
+                            onClick = { showAboutDialog = true },
+                            modifier = Modifier.size(24.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = "Sync Info",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -669,14 +753,20 @@ fun CompanionSyncTab(
                 Button(
                     onClick = {
                         showUnmergedWarningDialog = false
+                        autoConnectSync = true
                         showSyncDialog = true
                     },
                 ) {
-                    Text("Pull Anyway")
+                    Text("Sync Anyway")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showUnmergedWarningDialog = false }) {
+                TextButton(
+                    onClick = {
+                        showUnmergedWarningDialog = false
+                        pushDeltasAction()
+                    },
+                ) {
                     Text("Cancel & Push First")
                 }
             },
