@@ -103,27 +103,43 @@ fun CurrencyEditor(
     onUpdateRatesOnline: () -> Unit = {},
     onClearRatesUpdateMessage: () -> Unit = {},
 ) {
+    val baseCurrency = currencies.firstOrNull { it.isBase }
+    val baseCode = baseCurrency?.code ?: "Base"
+
     val columns =
         listOf(
             CrudColumn<CurrencyModel>("Code", 1f) {
                 Text(it.code, fontWeight = FontWeight.Bold)
             },
-            CrudColumn<CurrencyModel>("Name", 2f) {
+            CrudColumn<CurrencyModel>("Name", 2.2f) {
                 Text(it.name)
             },
             CrudColumn<CurrencyModel>("Symbol", 1f) {
                 Text(it.symbol ?: "-")
             },
-            CrudColumn<CurrencyModel>("Rate to Base", 1.5f) {
-                Text(it.rateToBase.toString())
-            },
-            CrudColumn<CurrencyModel>("Base Currency", 1.5f) {
+            CrudColumn<CurrencyModel>("Rate to Base", 1.4f) {
                 if (it.isBase) {
                     Text(
                         "Base",
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
                     )
+                } else {
+                    Text(it.rateToBase.toString())
+                }
+            },
+            CrudColumn<CurrencyModel>("1 $baseCode =", 1.4f) {
+                if (it.isBase) {
+                    Text("-", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else if (it.rateToBase > 0) {
+                    val inverse = 1.0 / it.rateToBase
+                    val marketRate =
+                        if (inverse >= 100) {
+                            kotlin.math.round(inverse * 100.0) / 100.0
+                        } else {
+                            kotlin.math.round(inverse * 10000.0) / 10000.0
+                        }
+                    Text("$marketRate ${it.code}")
                 } else {
                     Text("-", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -170,6 +186,7 @@ fun CurrencyEditor(
                     CurrencyInspectorPane(
                         isAdding = isAdding,
                         editingCurrency = editingCurrency,
+                        baseCurrencyCode = baseCode,
                         onClose = {
                             onSetAdding(false)
                             onSetEditing(null)
@@ -230,6 +247,7 @@ fun CurrencyEditor(
 private fun CurrencyInspectorPane(
     isAdding: Boolean,
     editingCurrency: CurrencyModel?,
+    baseCurrencyCode: String,
     onClose: () -> Unit,
     onSave: (code: String, name: String, symbol: String?, rateToBase: Double, isBase: Boolean) -> Unit,
     onDelete: (() -> Unit)? = null,
@@ -298,13 +316,32 @@ private fun CurrencyInspectorPane(
                 placeholder = "e.g. $, €, £",
             )
 
-            DesktopFormField(
-                label = "Rate to Base Currency",
-                value = if (isBase) "1.0" else rateToBaseStr,
-                onValueChange = { if (!isBase) rateToBaseStr = it },
-                placeholder = "e.g. 1.25",
-                readOnly = isBase,
-            )
+            Column {
+                DesktopFormField(
+                    label = "Rate to Base Currency",
+                    value = if (isBase) "1.0" else rateToBaseStr,
+                    onValueChange = { if (!isBase) rateToBaseStr = it },
+                    placeholder = "e.g. 1.25",
+                    readOnly = isBase,
+                )
+                val parsedRate = rateToBaseStr.toDoubleOrNull()
+                if (!isBase && parsedRate != null && parsedRate > 0) {
+                    val inverse = 1.0 / parsedRate
+                    val marketRate =
+                        if (inverse >= 100) {
+                            kotlin.math.round(inverse * 100.0) / 100.0
+                        } else {
+                            kotlin.math.round(inverse * 10000.0) / 10000.0
+                        }
+                    val targetCode = code.ifBlank { "Foreign" }
+                    Text(
+                        text = "Market quote: 1 $baseCurrencyCode = $marketRate $targetCode",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                    )
+                }
+            }
 
             Row(
                 modifier =
