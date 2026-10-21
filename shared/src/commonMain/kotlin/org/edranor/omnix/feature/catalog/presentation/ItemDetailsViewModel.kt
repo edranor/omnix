@@ -540,6 +540,22 @@ class ItemDetailsViewModel(
     private fun loadItem(id: String) {
         activeItemJob?.cancel()
         activeItemId = id
+        _state.update { current ->
+            if (current.item?.id != id) {
+                current.copy(
+                    item = null,
+                    itemImages = emptyList(),
+                    majorVariants = emptyList(),
+                    minorVariants = emptyList(),
+                    overprintVariants = emptyList(),
+                    inventorySummary = emptyList(),
+                    priceHistory = emptyList(),
+                    notes = emptyList(),
+                )
+            } else {
+                current
+            }
+        }
         activeItemJob =
             viewModelScope.launch {
                 launch {

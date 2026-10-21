@@ -17,11 +17,15 @@
 
 package org.edranor.omnix.companion.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.OpenInFull
@@ -59,6 +63,7 @@ import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
+import org.edranor.omnix.ui.PlatformBackHandler
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -94,6 +99,8 @@ fun CompanionShell(
 
     // Ensure inventoryViewModel remains synchronized with catalogViewModel's active category
     val catalogState by catalogViewModel.state.collectAsState()
+    val inventoryItems by inventoryViewModel.items.collectAsState()
+
     LaunchedEffect(catalogState.activeCategoryId) {
         val catId = catalogState.activeCategoryId
         if (catId != null && inventoryViewModel.state.value.activeCategoryId != catId) {
@@ -101,17 +108,59 @@ fun CompanionShell(
         }
     }
 
+    PlatformBackHandler(enabled = itemBackStack.isNotEmpty()) {
+        itemBackStack.removeLastOrNull()
+        inventoryViewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+    }
+
     if (itemBackStack.isNotEmpty()) {
         val activeItem = itemBackStack.last()
+        val currentItemList: List<ReferenceItemModel> =
+            remember(currentDestination, catalogState.items, inventoryItems) {
+                when (currentDestination) {
+                    CompanionDestination.CATALOG -> catalogState.items ?: emptyList()
+                    CompanionDestination.WANT_LIST -> (inventoryItems ?: emptyList()).mapNotNull { it.referenceItem }
+                    else -> emptyList()
+                }
+            }
+        val currentIndex =
+            remember(currentItemList, activeItem.id) {
+                if (itemBackStack.size == 1) {
+                    currentItemList.indexOfFirst { it.id == activeItem.id }
+                } else {
+                    -1
+                }
+            }
+        val onNavigatePrev =
+            if (currentIndex > 0) {
+                {
+                    itemBackStack[itemBackStack.lastIndex] = currentItemList[currentIndex - 1]
+                }
+            } else {
+                null
+            }
+        val onNavigateNext =
+            if (currentIndex in 0 until (currentItemList.lastIndex)) {
+                {
+                    itemBackStack[itemBackStack.lastIndex] = currentItemList[currentIndex + 1]
+                }
+            } else {
+                null
+            }
+
         // Mobile-first touch detail inspection screen
-        CompanionItemDetailScreen(
-            item = activeItem,
-            onBack = {
-                itemBackStack.removeLastOrNull()
-                inventoryViewModel.processIntent(InventoryListViewModel.Intent.Refresh)
-            },
-            onSelectVariant = { variant -> itemBackStack.add(variant) },
-        )
+        androidx.compose.runtime.key(activeItem.id) {
+            CompanionItemDetailScreen(
+                item = activeItem,
+                onBack = {
+                    itemBackStack.removeLastOrNull()
+                    inventoryViewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                },
+                onSelectVariant = { variant -> itemBackStack.add(variant) },
+                onNavigatePrevious = onNavigatePrev,
+                onNavigateNext = onNavigateNext,
+            )
+        }
     } else {
         Scaffold(
             topBar = {
@@ -144,8 +193,9 @@ fun CompanionShell(
                                         modifier =
                                             Modifier
                                                 .size(6.dp)
-                                                .padding(end = 4.dp),
+                                                .background(Color(0xFF2E7D32), CircleShape),
                                     )
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = activeDbName.ifBlank { "omnix.db" },
                                         style = MaterialTheme.typography.labelSmall,

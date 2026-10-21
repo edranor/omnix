@@ -199,4 +199,29 @@ class ImageRepositoryTest {
             assertEquals(2, list.size)
             assertEquals(listOf("first.png", "second.png"), list.map { it.originalFilename })
         }
+
+    @Test
+    fun testGetImageBlobUsesMemoryCacheAndEvictsOnDelete() =
+        runTest {
+            val bytes = byteArrayOf(9, 8, 7, 6)
+            val imageId = imageRepository.insertImage("item1", bytes, "cached.png")
+
+            // First fetch caches the blob in ImageMemoryCache
+            val firstFetch = imageRepository.getImageBlob(imageId)
+            assertNotNull(firstFetch)
+            assertEquals(bytes.toList(), firstFetch.toList())
+
+            // Mutate SQLite directly behind the repository's back to prove it serves from memory cache
+            database.collectiblesQueries.deleteReferenceItemImage(imageId)
+
+            // The cached blob must still be available from memory
+            val cachedFetch = imageRepository.getImageBlob(imageId)
+            assertNotNull(cachedFetch, "Expected blob to be retrieved from memory cache")
+            assertEquals(bytes.toList(), cachedFetch.toList())
+
+            // Now deleting through repository explicitly purges the memory cache
+            imageRepository.deleteReferenceItemImage(imageId)
+            val purgedFetch = imageRepository.getImageBlob(imageId)
+            assertNull(purgedFetch, "Blob must be purged from memory cache on repository deletion")
+        }
 }

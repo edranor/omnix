@@ -49,6 +49,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +69,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.companion.domain.resolveOwnershipInfo
 import org.edranor.omnix.core.utils.decodeImageBitmap
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.VisualMatchResult
@@ -338,6 +340,7 @@ fun CompanionIdentifyTab(
                         items(items = matches, key = { it.itemId }) { match ->
                             CompanionVisualMatchCard(
                                 match = match,
+                                referenceItemsRepository = referenceItemsRepository,
                                 onClick = {
                                     scope.launch {
                                         val fullItem = referenceItemsRepository?.getReferenceItemById(match.itemId)?.firstOrNull()
@@ -361,8 +364,13 @@ fun CompanionIdentifyTab(
 @Composable
 private fun CompanionVisualMatchCard(
     match: VisualMatchResult,
+    referenceItemsRepository: ReferenceItemsRepository?,
     onClick: () -> Unit,
 ) {
+    val ownershipSummaries by referenceItemsRepository?.getInventorySummaryForReferenceItem(match.itemId)?.collectAsState(emptyList())
+        ?: remember { mutableStateOf(emptyList()) }
+    val ownershipInfo = remember(ownershipSummaries) { resolveOwnershipInfo(ownershipSummaries) }
+
     val pct = (match.similarityScore * 100).toInt().coerceIn(0, 100)
     val (chipBg, chipFg) =
         when {
@@ -396,18 +404,24 @@ private fun CompanionVisualMatchCard(
                         modifier = Modifier.weight(1f),
                     )
 
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = chipBg,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.padding(start = 8.dp),
                     ) {
-                        Text(
-                            text = "$pct% Match",
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                            fontWeight = FontWeight.Bold,
-                            color = chipFg,
-                        )
+                        CompanionOwnershipBadge(ownership = ownershipInfo)
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = chipBg,
+                        ) {
+                            Text(
+                                text = "$pct% Match",
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = chipFg,
+                            )
+                        }
                     }
                 }
 

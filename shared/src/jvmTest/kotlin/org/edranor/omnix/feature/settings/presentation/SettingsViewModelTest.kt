@@ -296,6 +296,39 @@ class SettingsViewModelTest {
             kotlin.test.assertEquals(1000, settingsRepository.largeReportThreshold.value)
         }
 
+    @org.junit.Test
+    fun testDefaultCurrencySetting() =
+        kotlinx.coroutines.test.runTest {
+            // Default currency initially empty (falls back to system locale)
+            kotlin.test.assertEquals("", viewModel.state.value.defaultCurrency)
+            kotlin.test.assertEquals("", settingsRepository.defaultCurrency.value)
+
+            // Update to explicit GBP
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultCurrency("GBP"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("GBP", viewModel.state.value.defaultCurrency)
+            kotlin.test.assertEquals("GBP", settingsRepository.defaultCurrency.value)
+            val baseGbp = database.collectiblesQueries.getAllCurrencyRates().executeAsList().firstOrNull { it.is_base == 1L }?.code
+            kotlin.test.assertEquals("GBP", baseGbp)
+
+            // Update to EUR
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultCurrency("EUR"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("EUR", viewModel.state.value.defaultCurrency)
+            kotlin.test.assertEquals("EUR", settingsRepository.defaultCurrency.value)
+            val baseEur = database.collectiblesQueries.getAllCurrencyRates().executeAsList().firstOrNull { it.is_base == 1L }?.code
+            kotlin.test.assertEquals("EUR", baseEur)
+
+            // Reset back to empty (system default)
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultCurrency(""))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("", viewModel.state.value.defaultCurrency)
+            kotlin.test.assertEquals("", settingsRepository.defaultCurrency.value)
+            val baseDefault = database.collectiblesQueries.getAllCurrencyRates().executeAsList().firstOrNull { it.is_base == 1L }?.code
+            val systemDefault = org.edranor.omnix.core.utils.getDefaultSystemCurrency()
+            kotlin.test.assertEquals(systemDefault, baseDefault)
+        }
+
     private class FakeApiServer : org.edranor.omnix.feature.api.ApiServer {
         private val _status =
             kotlinx.coroutines.flow.MutableStateFlow(org.edranor.omnix.feature.api.ApiServerStatus.STOPPED)

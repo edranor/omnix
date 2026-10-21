@@ -39,9 +39,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -58,6 +61,7 @@ import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -69,8 +73,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -94,19 +100,23 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.companion.domain.CompanionOwnershipInfo
 import org.edranor.omnix.companion.domain.CompanionOwnershipStatus
 import org.edranor.omnix.companion.domain.resolveOwnershipInfo
+import org.edranor.omnix.companion.ui.dialogs.CompanionAcquireItemDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionAcquireLotDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionCountryPickerDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionSearchBuilderDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionSectionPickerDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionSetPickerDialog
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.core.utils.getDefaultSystemCurrency
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
+import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.presentation.CatalogIntent
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
+import org.edranor.omnix.feature.catalog.ui.formatPrice
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
@@ -148,16 +158,20 @@ fun CompanionCatalogTab(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var conditions by remember { mutableStateOf<List<ConditionModel>>(emptyList()) }
+    val baseCurrency by (inventoryRepository?.getBaseCurrency()?.collectAsState(initial = null) ?: remember { mutableStateOf(null) })
+    val effectiveCurrency = remember(baseCurrency) { baseCurrency?.ifBlank { null } ?: getDefaultSystemCurrency() }
     LaunchedEffect(Unit) {
         conditions = conditionsRepository?.getAllConditions()?.firstOrNull() ?: emptyList()
     }
 
+    var showCategoryPicker by remember { mutableStateOf(false) }
     var showCountryPicker by remember { mutableStateOf(false) }
     var showSectionPicker by remember { mutableStateOf(false) }
     var showSetPicker by remember { mutableStateOf(false) }
     var showSearchBuilder by remember { mutableStateOf(false) }
     var showAcquireSetDialog by remember { mutableStateOf(false) }
     var setItemsToAcquire by remember { mutableStateOf<List<LotAllocationItemInput>>(emptyList()) }
+    var acquiringItem by remember { mutableStateOf<ReferenceItemModel?>(null) }
 
     val sectionResolutionEngine = remember { SectionResolutionEngine() }
     val sectionsForResolution =
@@ -254,7 +268,7 @@ fun CompanionCatalogTab(
         }
     val hasActiveFilters = activeFilterLabels.isNotEmpty()
 
-    var isFiltersExpanded by remember { mutableStateOf(!hasActiveFilters) }
+    var isFiltersExpanded by remember { mutableStateOf(true) }
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = Dimens.paddingMedium)) {
         // Accordion Header Bar
@@ -401,12 +415,43 @@ fun CompanionCatalogTab(
                     }
                 }
 
-                // Touch Filter Chips: Country, Section, Set, Missing Only
+                // Touch Filter Chips: Category, Country, Section, Set, Missing Only
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    // Category Filter Chip (shown when multi-category database)
+                    if (state.categories.size > 1) {
+                        val activeCategory = state.categories.find { it.id == state.activeCategoryId }
+                        FilterChip(
+                            selected = true,
+                            onClick = { showCategoryPicker = true },
+                            label = {
+                                Text(
+                                    text = activeCategory?.displayName ?: activeCategory?.name ?: "Category",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 110.dp),
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Layers,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.ArrowDropDown,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                        )
+                    }
+
                     // Country Filter Chip
                     val isCountryActive = selectedCountry != null
                     FilterChip(
@@ -429,14 +474,19 @@ fun CompanionCatalogTab(
                         },
                         trailingIcon = {
                             if (isCountryActive) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Clear country filter",
+                                Box(
                                     modifier =
-                                        Modifier.size(16.dp).clickable {
+                                        Modifier.size(24.dp).clickable {
                                             viewModel.processIntent(CatalogIntent.SelectCountry(null))
                                         },
-                                )
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "Clear country filter",
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             } else {
                                 Icon(
                                     imageVector = Icons.Outlined.ArrowDropDown,
@@ -469,14 +519,19 @@ fun CompanionCatalogTab(
                         },
                         trailingIcon = {
                             if (isSectionActive) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Clear section filter",
+                                Box(
                                     modifier =
-                                        Modifier.size(16.dp).clickable {
+                                        Modifier.size(24.dp).clickable {
                                             viewModel.processIntent(CatalogIntent.SelectSection(null))
                                         },
-                                )
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "Clear section filter",
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             } else {
                                 Icon(
                                     imageVector = Icons.Outlined.ArrowDropDown,
@@ -509,14 +564,19 @@ fun CompanionCatalogTab(
                         },
                         trailingIcon = {
                             if (isSetActive) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Clear set filter",
+                                Box(
                                     modifier =
-                                        Modifier.size(16.dp).clickable {
+                                        Modifier.size(24.dp).clickable {
                                             viewModel.processIntent(CatalogIntent.SelectSet(null))
                                         },
-                                )
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "Clear set filter",
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             } else {
                                 Icon(
                                     imageVector = Icons.Outlined.ArrowDropDown,
@@ -574,17 +634,44 @@ fun CompanionCatalogTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = if (totalItems == 1L) "1 item found" else "$totalItems items found",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = if (totalItems == 1L) "1 item found" else "$totalItems items found",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (isFiltered) {
+                            Text(
+                                text = "Reset Filters",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier =
+                                    Modifier.clickable {
+                                        viewModel.processIntent(CatalogIntent.SetSearchQuery(""))
+                                        viewModel.processIntent(CatalogIntent.SelectCountry(null))
+                                        viewModel.processIntent(CatalogIntent.SelectSection(null))
+                                        viewModel.processIntent(CatalogIntent.SelectSet(null))
+                                        viewModel.processIntent(CatalogIntent.SetFilterMissingFromCollection(false))
+                                    }.padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
                     state.categories.firstOrNull { it.id == state.activeCategoryId }?.let { cat ->
                         Text(
-                            text = cat.name,
+                            text = cat.displayName ?: cat.name,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
+                            modifier =
+                                if (state.categories.size > 1) {
+                                    Modifier.clickable { showCategoryPicker = true }.padding(horizontal = 4.dp, vertical = 2.dp)
+                                } else {
+                                    Modifier
+                                },
                         )
                     }
                 }
@@ -696,6 +783,32 @@ fun CompanionCatalogTab(
                         viewModel = viewModel,
                         referenceItemsRepository = referenceItemsRepository,
                         onClick = { onSelectItem(item) },
+                        onAddWanted = {
+                            scope.launch {
+                                val newId = "inv_" + generateUuidString()
+                                val newItem =
+                                    InventoryItemModel(
+                                        id = newId,
+                                        referenceItemId = item.id,
+                                        conditionId = null,
+                                        status = InventoryStatus.WANTED,
+                                        customAttributes = "{}",
+                                    )
+                                inventoryRepository?.insertInventoryItem(newItem)
+                                val result =
+                                    snackbarHostState.showSnackbar(
+                                        message = "Added \"${item.title}\" to Want List",
+                                        actionLabel = "Undo",
+                                        duration = SnackbarDuration.Short,
+                                    )
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    inventoryRepository?.deleteInventoryItem(newId)
+                                }
+                            }
+                        },
+                        onAcquire = {
+                            acquiringItem = item
+                        },
                     )
                 }
 
@@ -712,6 +825,54 @@ fun CompanionCatalogTab(
             }
         }
 
+        if (showCategoryPicker && state.categories.size > 1) {
+            AlertDialog(
+                onDismissRequest = { showCategoryPicker = false },
+                title = { Text("Select Category") },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    ) {
+                        state.categories.forEach { cat ->
+                            val isSelected = cat.id == state.activeCategoryId
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.processIntent(CatalogIntent.SetActiveCategory(cat.id))
+                                            showCategoryPicker = false
+                                        }
+                                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = cat.displayName ?: cat.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                )
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = "Selected",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showCategoryPicker = false }) {
+                        Text("Close")
+                    }
+                },
+            )
+        }
+
         if (showCountryPicker) {
             CompanionCountryPickerDialog(
                 countries = state.countries,
@@ -719,7 +880,6 @@ fun CompanionCatalogTab(
                 itemCounts = state.itemCountsByCountry,
                 onSelectCountry = { country ->
                     viewModel.processIntent(CatalogIntent.SelectCountry(country))
-                    isFiltersExpanded = false
                 },
                 onDismissRequest = { showCountryPicker = false },
             )
@@ -732,7 +892,6 @@ fun CompanionCatalogTab(
                 itemCounts = state.itemCountsBySection,
                 onSelectSection = { section ->
                     viewModel.processIntent(CatalogIntent.SelectSection(section))
-                    isFiltersExpanded = false
                 },
                 onDismissRequest = { showSectionPicker = false },
             )
@@ -744,7 +903,6 @@ fun CompanionCatalogTab(
                 selectedSetId = state.selectedSetId,
                 onSelectSet = { set ->
                     viewModel.processIntent(CatalogIntent.SelectSet(set))
-                    isFiltersExpanded = false
                 },
                 onDismissRequest = { showSetPicker = false },
                 activeCountryName = selectedCountry?.effectiveDisplayName,
@@ -758,7 +916,6 @@ fun CompanionCatalogTab(
                 dynamicDetails = state.dynamicDetails,
                 onApplyQuery = { query ->
                     viewModel.processIntent(CatalogIntent.SetSearchQuery(query))
-                    isFiltersExpanded = false
                 },
                 onDismiss = { showSearchBuilder = false },
                 fetchMatchCount = { query -> viewModel.getMatchCount(query) },
@@ -772,6 +929,7 @@ fun CompanionCatalogTab(
                 initialLotType = LotType.SET,
                 catalogSetId = selectedSet?.id,
                 conditions = conditions,
+                currency = effectiveCurrency,
                 onConfirm = { lot, itemAllocations, conditionId ->
                     scope.launch {
                         inventoryRepository?.insertInventoryLot(lot)
@@ -807,6 +965,48 @@ fun CompanionCatalogTab(
             )
         }
 
+        acquiringItem?.let { item ->
+            CompanionAcquireItemDialog(
+                itemTitle = item.title,
+                catalogCode = item.catalogCode,
+                conditions = conditions,
+                currency = effectiveCurrency,
+                onConfirm = { price, seller, date, conditionId ->
+                    scope.launch {
+                        val newId = "inv_" + generateUuidString()
+                        val newItem =
+                            InventoryItemModel(
+                                id = newId,
+                                referenceItemId = item.id,
+                                conditionId = conditionId,
+                                status = InventoryStatus.OWNED,
+                                customAttributes = "{}",
+                                acquisitionDate = date,
+                                acquisitionDateNum = date?.let { parseDateToNum(it) },
+                                acquiredFrom = seller,
+                                financialDetails =
+                                    FinancialDetails(
+                                        purchasePrice = price,
+                                        currency = effectiveCurrency,
+                                    ),
+                            )
+                        inventoryRepository?.insertInventoryItem(newItem)
+                        acquiringItem = null
+                        val result =
+                            snackbarHostState.showSnackbar(
+                                message = "Acquired \"${item.title}\"",
+                                actionLabel = "Undo",
+                                duration = SnackbarDuration.Short,
+                            )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            inventoryRepository?.deleteInventoryItem(newId)
+                        }
+                    }
+                },
+                onDismiss = { acquiringItem = null },
+            )
+        }
+
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -823,6 +1023,8 @@ private fun CompanionCatalogItemCard(
     viewModel: CatalogViewModel,
     referenceItemsRepository: ReferenceItemsRepository?,
     onClick: () -> Unit,
+    onAddWanted: () -> Unit,
+    onAcquire: () -> Unit,
 ) {
     var ownershipInfo by remember(item.id) {
         mutableStateOf(CompanionOwnershipInfo(status = CompanionOwnershipStatus.NOT_OWNED))
@@ -924,8 +1126,73 @@ private fun CompanionCatalogItemCard(
                     )
                 }
 
-                // Ownership badge
-                CompanionOwnershipBadge(ownership = ownershipInfo)
+                // Ownership badge and quick actions
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CompanionOwnershipBadge(ownership = ownershipInfo)
+
+                    when (ownershipInfo.status) {
+                        CompanionOwnershipStatus.NOT_OWNED -> {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                modifier = Modifier.clickable { onAddWanted() },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.StarBorder,
+                                        contentDescription = "Add to Want List",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = "+ Want",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                        }
+                        CompanionOwnershipStatus.WANTED -> {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.clickable { onAcquire() },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Add,
+                                        contentDescription = "Acquire",
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = "Acquire",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                            }
+                        }
+                        else -> {
+                            // Owned, For Sale, Sold: tapping the card views full specimen details
+                        }
+                    }
+                }
             }
         }
     }
@@ -973,7 +1240,7 @@ fun CompanionOwnershipBadge(
                 )
             }
             CompanionOwnershipStatus.SOLD -> {
-                val label = "Sold" + (ownership.soldPrice?.let { " • $$it" } ?: "")
+                val label = "Sold" + (ownership.soldPrice?.let { " • ${formatPrice(it, "$")}" } ?: "")
                 OwnershipBadgeStyle(
                     bgColor = Color(0xFF7B1FA2).copy(alpha = 0.15f),
                     textColor = Color(0xFF7B1FA2),

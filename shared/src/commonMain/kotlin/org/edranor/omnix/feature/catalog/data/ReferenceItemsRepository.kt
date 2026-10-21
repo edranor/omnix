@@ -38,6 +38,7 @@ import kotlinx.serialization.json.jsonObject
 import org.edranor.omnix.core.events.OmnixEvent
 import org.edranor.omnix.core.events.OmnixEventBus
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.core.utils.getCurrencySymbol
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.domain.query.QueryExpr
 import org.edranor.omnix.domain.query.QueryParser
@@ -916,6 +917,40 @@ class ReferenceItemsRepositoryImpl(
 
     override suspend fun reapplyFormattingRules(rules: List<TransformationRule>) {
         transformationRulesRepository.reapplyFormattingRules(rules)
+    }
+
+    override suspend fun setBaseCurrency(currencyCode: String) {
+        val clean = currencyCode.trim().uppercase()
+        if (clean.isBlank()) return
+        withContext(dispatcher) {
+            database.transaction {
+                queries.clearBaseCurrency()
+                val existing = queries.getCurrencyRateByCode(clean).executeAsOneOrNull()
+                if (existing != null) {
+                    queries.setBaseCurrency(clean)
+                } else {
+                    val symbol = getCurrencySymbol(clean)
+                    val name =
+                        when (clean) {
+                            "GBP" -> "British Pound"
+                            "EUR" -> "Euro"
+                            "USD" -> "US Dollar"
+                            "CAD" -> "Canadian Dollar"
+                            "AUD" -> "Australian Dollar"
+                            "CHF" -> "Swiss Franc"
+                            "JPY" -> "Japanese Yen"
+                            else -> clean
+                        }
+                    queries.insertCurrencyRate(
+                        code = clean,
+                        name = name,
+                        symbol = symbol,
+                        rate_to_base = 1.0,
+                        is_base = 1L,
+                    )
+                }
+            }
+        }
     }
 }
 

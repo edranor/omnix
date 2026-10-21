@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.core.events.OmnixEvent
 import org.edranor.omnix.core.events.OmnixEventBus
+import org.edranor.omnix.core.utils.ImageMemoryCache
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
@@ -69,9 +70,16 @@ class ImageRepositoryImpl(
     }
 
     override suspend fun getImageBlob(id: String): ByteArray? {
+        val cached = ImageMemoryCache.getBlob(id)
+        if (cached != null) return cached
+
         return withContext(dispatcher) {
             val blob = queries.getImageBlobById(id).executeAsOneOrNull()
-            if (blob?.isEmpty() == true) null else blob
+            val result = if (blob?.isEmpty() == true) null else blob
+            if (result != null) {
+                ImageMemoryCache.putBlob(id, result)
+            }
+            result
         }
     }
 
@@ -124,6 +132,10 @@ class ImageRepositoryImpl(
                 sort_order = sortOrder,
             )
         }
+        if (imageData != null && imageData.isNotEmpty()) {
+            ImageMemoryCache.putBlob(newId, imageData)
+            ImageMemoryCache.putBlob(hash, imageData)
+        }
         eventBus?.emit(OmnixEvent.ImageChanged(hash = hash, referenceItemId = itemId))
         return newId
     }
@@ -142,6 +154,11 @@ class ImageRepositoryImpl(
                 original_filename = originalFilename,
                 id = id,
             )
+            ImageMemoryCache.removeBlob(id)
+            if (bytes.isNotEmpty()) {
+                ImageMemoryCache.putBlob(id, bytes)
+                ImageMemoryCache.putBlob(hash, bytes)
+            }
             eventBus?.emit(OmnixEvent.ImageChanged(hash = hash, referenceItemId = id))
         }
     }
@@ -174,6 +191,7 @@ class ImageRepositoryImpl(
 
     override suspend fun deleteReferenceItemImage(id: String) =
         withContext(dispatcher) {
+            ImageMemoryCache.removeBlob(id)
             queries.deleteReferenceItemImage(id)
         }
 }

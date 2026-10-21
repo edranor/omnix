@@ -40,7 +40,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddCircle
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.FolderSpecial
@@ -51,6 +52,7 @@ import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,16 +84,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import org.edranor.omnix.companion.domain.CompanionOwnershipInfo
 import org.edranor.omnix.companion.domain.CompanionOwnershipStatus
 import org.edranor.omnix.companion.domain.resolveOwnershipInfo
 import org.edranor.omnix.companion.ui.dialogs.CompanionAcquireItemDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionDispositionDialog
 import org.edranor.omnix.companion.ui.tabs.CompanionOwnershipBadge
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.core.utils.getDefaultSystemCurrency
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
+import org.edranor.omnix.feature.catalog.ui.formatPrice
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
@@ -115,6 +120,8 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onBack Callback invoked when navigating back.
  * @param onSelectVariant Callback invoked when user selects a variant item.
  * @param modifier Composable layout modifier.
+ * @param onNavigatePrevious Optional callback to navigate to previous item in the active browse list.
+ * @param onNavigateNext Optional callback to navigate to next item in the active browse list.
  * @param viewModel Injected [ItemDetailsViewModel] providing rich metadata, variants, and images.
  * @param inventoryRepository Injected [InventoryRepository] for marking items acquired or modifying holdings.
  */
@@ -125,6 +132,8 @@ fun CompanionItemDetailScreen(
     onBack: () -> Unit,
     onSelectVariant: (ReferenceItemModel) -> Unit,
     modifier: Modifier = Modifier,
+    onNavigatePrevious: (() -> Unit)? = null,
+    onNavigateNext: (() -> Unit)? = null,
     viewModel: ItemDetailsViewModel = koinViewModel(),
     inventoryRepository: InventoryRepository? = getKoin().getOrNull(),
 ) {
@@ -139,16 +148,23 @@ fun CompanionItemDetailScreen(
     }
 
     val state by viewModel.state.collectAsState()
-    val activeItem = state.item ?: item
+    val baseCurrency by (inventoryRepository?.getBaseCurrency()?.collectAsState(initial = null) ?: remember { mutableStateOf(null) })
+    val effectiveCurrency = remember(baseCurrency) { baseCurrency?.ifBlank { null } ?: getDefaultSystemCurrency() }
+    val isLoadedTargetItem = state.item?.id == item.id
+    val activeItem = if (isLoadedTargetItem) state.item!! else item
 
     // Real-time ownership information computed from inventory summaries
     val ownershipInfo =
-        remember(state.inventorySummary) {
-            resolveOwnershipInfo(state.inventorySummary)
+        remember(state.inventorySummary, isLoadedTargetItem) {
+            if (isLoadedTargetItem) {
+                resolveOwnershipInfo(state.inventorySummary)
+            } else {
+                CompanionOwnershipInfo(status = CompanionOwnershipStatus.NOT_OWNED)
+            }
         }
 
     // Active image selection for carousel
-    var selectedImagePath by remember(activeItem.id) {
+    var selectedImagePath by remember(item.id) {
         mutableStateOf<String?>(null)
     }
 
@@ -159,19 +175,22 @@ fun CompanionItemDetailScreen(
     var showDispositionDialog by remember { mutableStateOf(false) }
 
     val allImages =
-        remember(activeItem.primaryImage, activeItem.images, state.itemImages) {
+        remember(activeItem.primaryImage, activeItem.images, state.itemImages, isLoadedTargetItem) {
             buildList {
                 activeItem.primaryImage?.let { add(it) }
                 addAll(activeItem.images)
-                state.itemImages.forEach { img ->
-                    add("db://image/${img.id}")
+                if (isLoadedTargetItem) {
+                    state.itemImages.forEach { img ->
+                        add("db://image/${img.id}")
+                    }
                 }
             }.distinct()
         }
 
     // Distinct variants list across major, minor, and overprint categories
     val variants =
-        remember(state.majorVariants, state.minorVariants, state.overprintVariants) {
+        remember(state.majorVariants, state.minorVariants, state.overprintVariants, isLoadedTargetItem) {
+            if (!isLoadedTargetItem) return@remember emptyList()
             val combined = mutableListOf<Pair<ReferenceItemModel, String>>()
             state.majorVariants.forEach { v -> combined.add(v to "Major") }
             state.minorVariants.forEach { v -> combined.add(v to "Minor") }
@@ -219,9 +238,25 @@ fun CompanionItemDetailScreen(
                     }
                 },
                 actions = {
+                    if (onNavigatePrevious != null) {
+                        IconButton(onClick = onNavigatePrevious) {
+                            Icon(
+                                imageVector = Icons.Outlined.ChevronLeft,
+                                contentDescription = "Previous Item",
+                            )
+                        }
+                    }
+                    if (onNavigateNext != null) {
+                        IconButton(onClick = onNavigateNext) {
+                            Icon(
+                                imageVector = Icons.Outlined.ChevronRight,
+                                contentDescription = "Next Item",
+                            )
+                        }
+                    }
                     CompanionOwnershipBadge(
                         ownership = ownershipInfo,
-                        modifier = Modifier.padding(end = 12.dp),
+                        modifier = Modifier.padding(end = 8.dp),
                     )
                 },
                 colors =
@@ -229,6 +264,185 @@ fun CompanionItemDetailScreen(
                         containerColor = MaterialTheme.colorScheme.surface,
                     ),
             )
+        },
+        bottomBar = {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp,
+                shadowElevation = 8.dp,
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when (ownershipInfo.status) {
+                        CompanionOwnershipStatus.NOT_OWNED -> {
+                            Button(
+                                onClick = { showAcquireDialog = true },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Outlined.AddCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Acquire", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        val newId = "inv_" + generateUuidString()
+                                        val newItem =
+                                            InventoryItemModel(
+                                                id = newId,
+                                                referenceItemId = activeItem.id,
+                                                conditionId = null,
+                                                status = InventoryStatus.WANTED,
+                                                customAttributes = "{}",
+                                            )
+                                        inventoryRepository?.insertInventoryItem(newItem)
+                                        viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Outlined.StarBorder, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Want List", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                        CompanionOwnershipStatus.WANTED -> {
+                            Button(
+                                onClick = { showAcquireDialog = true },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Outlined.AddCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Acquire", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        val wantedCopy = inventoryCopies.firstOrNull { it.status == InventoryStatus.WANTED }
+                                        if (wantedCopy != null) {
+                                            inventoryRepository?.deleteInventoryItem(wantedCopy.id)
+                                            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                colors =
+                                    ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error,
+                                    ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Remove Want", fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        CompanionOwnershipStatus.OWNED -> {
+                            Button(
+                                onClick = { showAcquireDialog = true },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Acquire Another", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    val target = inventoryCopies.firstOrNull { it.status == InventoryStatus.OWNED }
+                                    if (target != null) {
+                                        scope.launch {
+                                            inventoryRepository?.updateInventoryItemsStatus(
+                                                listOf(target.id),
+                                                InventoryStatus.FOR_SALE,
+                                            )
+                                            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Outlined.Sell, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("To Disposal", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                        CompanionOwnershipStatus.FOR_SALE -> {
+                            Button(
+                                onClick = { showDispositionDialog = true },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Record Sale", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    val target = inventoryCopies.firstOrNull { it.status == InventoryStatus.FOR_SALE }
+                                    if (target != null) {
+                                        scope.launch {
+                                            inventoryRepository?.updateInventoryItemsStatus(
+                                                listOf(target.id),
+                                                InventoryStatus.OWNED,
+                                            )
+                                            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Outlined.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Revert", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                        CompanionOwnershipStatus.SOLD -> {
+                            OutlinedButton(
+                                onClick = {
+                                    val target = inventoryCopies.firstOrNull { it.status == InventoryStatus.SOLD }
+                                    if (target != null) {
+                                        scope.launch {
+                                            inventoryRepository?.updateInventoryItemsStatus(
+                                                listOf(target.id),
+                                                InventoryStatus.OWNED,
+                                            )
+                                            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Outlined.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Revert Sale to Owned", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
         },
     ) { paddingValues ->
         Column(
@@ -423,16 +637,12 @@ fun CompanionItemDetailScreen(
 
                             val paid = primary?.purchasePrice ?: ownershipInfo.totalCost
                             paid?.let {
-                                AttributeRow(label = "Purchase Price", value = "$$it")
+                                AttributeRow(label = "Purchase Price", value = formatPrice(it, "$"))
                             }
 
                             val seller = primary?.acquiredFrom
                             seller?.takeIf { it.isNotBlank() }?.let {
                                 AttributeRow(label = "Acquired From", value = it)
-                            }
-
-                            inventoryCopies.firstOrNull { it.lotName != null }?.let { lotCopy ->
-                                AttributeRow(label = "Lot / Set", value = lotCopy.lotName ?: "")
                             }
 
                             val acqDate = primary?.acquisitionDate
@@ -444,8 +654,8 @@ fun CompanionItemDetailScreen(
                                 primary?.currentValue
                                     ?: state.priceHistory.firstOrNull()?.price
                             valuation?.let {
-                                val curr = state.priceHistory.firstOrNull()?.currency ?: "$"
-                                AttributeRow(label = "Catalog Valuation", value = "$curr $it")
+                                val curr = state.priceHistory.firstOrNull()?.currency?.ifBlank { null } ?: effectiveCurrency
+                                AttributeRow(label = "Catalog Valuation", value = formatPrice(it, curr))
                             }
 
                             val location = primary?.locationName
@@ -455,96 +665,6 @@ fun CompanionItemDetailScreen(
 
                             inventoryCopies.firstOrNull { it.lotName != null }?.let { lotCopy ->
                                 AttributeRow(label = "Lot / Set", value = lotCopy.lotName ?: "")
-                            }
-
-                            OutlinedButton(
-                                onClick = { showDispositionDialog = true },
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Payments,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Record Sale / Mark as Sold", fontWeight = FontWeight.Medium)
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        val newId = "inv_" + generateUuidString()
-                                        val newItem =
-                                            InventoryItemModel(
-                                                id = newId,
-                                                referenceItemId = activeItem.id,
-                                                conditionId = null,
-                                                status = InventoryStatus.OWNED,
-                                                customAttributes = "{}",
-                                            )
-                                        inventoryRepository?.insertInventoryItem(newItem)
-                                        viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Add Another Copy", fontWeight = FontWeight.Medium)
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        summaries.forEach { summary ->
-                                            inventoryRepository?.updateInventoryItemsStatus(
-                                                listOf(summary.id),
-                                                InventoryStatus.WANTED,
-                                            )
-                                        }
-                                        viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Undo,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Move to Want List (Reverse Acquired)", fontWeight = FontWeight.Medium)
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        summaries.forEach { summary ->
-                                            inventoryRepository?.updateInventoryItemsStatus(
-                                                listOf(summary.id),
-                                                InventoryStatus.FOR_SALE,
-                                            )
-                                        }
-                                        viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Sell,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Mark for Disposal (Plan to Sell)", fontWeight = FontWeight.Medium)
                             }
                         }
                         CompanionOwnershipStatus.FOR_SALE -> {
@@ -562,15 +682,15 @@ fun CompanionItemDetailScreen(
 
                             val paid = primary?.purchasePrice ?: ownershipInfo.totalCost
                             paid?.let {
-                                AttributeRow(label = "Purchase Price (Cost)", value = "$$it")
+                                AttributeRow(label = "Purchase Price (Cost)", value = formatPrice(it, effectiveCurrency))
                             }
 
                             val valuation =
                                 primary?.currentValue
                                     ?: state.priceHistory.firstOrNull()?.price
                             valuation?.let {
-                                val curr = state.priceHistory.firstOrNull()?.currency ?: "$"
-                                AttributeRow(label = "Catalog Valuation", value = "$curr $it")
+                                val curr = state.priceHistory.firstOrNull()?.currency?.ifBlank { null } ?: effectiveCurrency
+                                AttributeRow(label = "Catalog Valuation", value = formatPrice(it, curr))
                             }
 
                             val location = primary?.locationName
@@ -581,44 +701,6 @@ fun CompanionItemDetailScreen(
                             inventoryCopies.firstOrNull { it.lotName != null }?.let { lotCopy ->
                                 AttributeRow(label = "Lot / Set", value = lotCopy.lotName ?: "")
                             }
-
-                            Button(
-                                onClick = { showDispositionDialog = true },
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Payments,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Record Sale (Sold)", fontWeight = FontWeight.Bold)
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        forSaleSummaries.forEach { summary ->
-                                            inventoryRepository?.updateInventoryItemsStatus(
-                                                listOf(summary.id),
-                                                InventoryStatus.OWNED,
-                                            )
-                                        }
-                                        viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Undo,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Keep in Collection (Return to Owned)", fontWeight = FontWeight.Medium)
-                            }
                         }
                         CompanionOwnershipStatus.WANTED -> {
                             AttributeRow(label = "Status", value = "★ In Your Want List", isHighlight = true)
@@ -628,47 +710,7 @@ fun CompanionItemDetailScreen(
                                 AttributeRow(label = "Desired Condition", value = it)
                             }
                             state.priceHistory.firstOrNull()?.let { est ->
-                                AttributeRow(label = "Est. Catalog Value", value = "${est.currency} ${est.price}")
-                            }
-
-                            Button(
-                                onClick = { showAcquireDialog = true },
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Mark as Acquired (Owned)", fontWeight = FontWeight.Bold)
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        wantedSummaries.forEach { summary ->
-                                            inventoryRepository?.deleteInventoryItem(summary.id)
-                                        }
-                                        viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Remove from Want List",
-                                    color = MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.Medium,
-                                )
+                                AttributeRow(label = "Est. Catalog Value", value = formatPrice(est.price, est.currency))
                             }
                         }
                         CompanionOwnershipStatus.SOLD -> {
@@ -677,7 +719,7 @@ fun CompanionItemDetailScreen(
 
                             val soldPrice = soldSummary?.soldPrice ?: ownershipInfo.soldPrice
                             soldPrice?.let {
-                                AttributeRow(label = "Sold Price", value = "$$it")
+                                AttributeRow(label = "Sold Price", value = formatPrice(it, "$"))
                             }
 
                             val buyer = soldSummary?.soldTo ?: ownershipInfo.soldTo
@@ -692,108 +734,18 @@ fun CompanionItemDetailScreen(
 
                             val gainLoss = soldSummary?.realizedGainLoss
                             gainLoss?.let {
-                                val sign = if (it >= 0) "+" else ""
-                                AttributeRow(label = "Realized Gain/Loss", value = "$sign$$it", isHighlight = true)
+                                AttributeRow(label = "Realized Gain/Loss", value = formatPrice(it, "$"), isHighlight = true)
                             }
 
                             val notes = soldSummary?.dispositionNotes
                             notes?.takeIf { it.isNotBlank() }?.let {
                                 AttributeRow(label = "Disposition Notes", value = it)
                             }
-
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        soldSummary?.let { summary ->
-                                            val existing = inventoryRepository?.getInventoryItemById(summary.id)?.firstOrNull()
-                                            if (existing != null) {
-                                                inventoryRepository?.updateInventoryItem(
-                                                    existing.copy(
-                                                        status = InventoryStatus.OWNED,
-                                                        soldDate = null,
-                                                        soldDateNum = null,
-                                                        soldTo = null,
-                                                        dispositionNotes = null,
-                                                        financialDetails =
-                                                            existing.financialDetails?.copy(
-                                                                soldPrice = null,
-                                                                realizedGainLoss = null,
-                                                            ),
-                                                    ),
-                                                )
-                                            } else {
-                                                inventoryRepository?.updateInventoryItemsStatus(
-                                                    listOf(summary.id),
-                                                    InventoryStatus.OWNED,
-                                                )
-                                            }
-                                            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Undo,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Revert Sale (Move back to Owned)", fontWeight = FontWeight.Medium)
-                            }
                         }
                         CompanionOwnershipStatus.NOT_OWNED -> {
                             AttributeRow(label = "Status", value = "Not in Collection")
                             state.priceHistory.firstOrNull()?.let { est ->
-                                AttributeRow(label = "Est. Catalog Value", value = "${est.currency} ${est.price}")
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Button(
-                                    onClick = { showAcquireDialog = true },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.AddCircle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Mark Acquired", fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
-
-                                OutlinedButton(
-                                    onClick = {
-                                        scope.launch {
-                                            val newId = "inv_" + generateUuidString()
-                                            val newItem =
-                                                InventoryItemModel(
-                                                    id = newId,
-                                                    referenceItemId = activeItem.id,
-                                                    conditionId = null,
-                                                    status = InventoryStatus.WANTED,
-                                                    customAttributes = "{}",
-                                                )
-                                            inventoryRepository?.insertInventoryItem(newItem)
-                                            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem(activeItem.id))
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.StarBorder,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Want List", fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
+                                AttributeRow(label = "Est. Catalog Value", value = formatPrice(est.price, est.currency))
                             }
                         }
                     }
@@ -883,6 +835,7 @@ fun CompanionItemDetailScreen(
             itemTitle = activeItem.title,
             catalogCode = activeItem.catalogCode,
             conditions = state.conditions,
+            currency = effectiveCurrency,
             onConfirm = { price, seller, date, conditionId ->
                 scope.launch {
                     if (wantedSummary != null) {
@@ -897,6 +850,7 @@ fun CompanionItemDetailScreen(
                                     acquiredFrom = seller,
                                     financialDetails =
                                         (existing.financialDetails ?: FinancialDetails()).copy(
+                                            currency = effectiveCurrency,
                                             purchasePrice = price ?: existing.financialDetails?.purchasePrice,
                                         ),
                                 ),
@@ -918,7 +872,12 @@ fun CompanionItemDetailScreen(
                                 acquisitionDate = date,
                                 acquisitionDateNum = date?.let { parseDateToNum(it) },
                                 acquiredFrom = seller,
-                                financialDetails = if (price != null) FinancialDetails(purchasePrice = price) else null,
+                                financialDetails =
+                                    if (price != null) {
+                                        FinancialDetails(purchasePrice = price, currency = effectiveCurrency)
+                                    } else {
+                                        null
+                                    },
                                 customAttributes = "{}",
                             )
                         inventoryRepository?.insertInventoryItem(newItem)
@@ -938,6 +897,7 @@ fun CompanionItemDetailScreen(
             itemTitle = activeItem.title,
             catalogCode = activeItem.catalogCode,
             costBasis = primary?.purchasePrice ?: ownershipInfo.totalCost,
+            currency = effectiveCurrency,
             onConfirm = { soldPrice, buyer, soldDate, notes ->
                 scope.launch {
                     if (primary != null) {
@@ -954,6 +914,7 @@ fun CompanionItemDetailScreen(
                                     dispositionNotes = notes,
                                     financialDetails =
                                         (existing.financialDetails ?: FinancialDetails()).copy(
+                                            currency = effectiveCurrency,
                                             soldPrice = soldPrice,
                                             realizedGainLoss = gainLoss,
                                         ),

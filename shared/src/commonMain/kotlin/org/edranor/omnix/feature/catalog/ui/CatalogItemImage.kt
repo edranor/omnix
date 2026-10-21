@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -76,7 +77,10 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.edranor.omnix.core.utils.ImageMemoryCache
 import org.edranor.omnix.core.utils.decodeImageBitmap
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 
@@ -152,8 +156,36 @@ fun CatalogItemImage(
     colorFilter: ColorFilter? = null,
     placeholder: @Composable (() -> Unit)? = null,
 ) {
-    var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
-    var imageResource by remember(imagePath) { mutableStateOf<Any?>(null) }
+    val initialBlob =
+        remember(imagePath) {
+            if (imagePath?.startsWith("db://image/") == true) {
+                ImageMemoryCache.getBlob(imagePath.removePrefix("db://image/"))
+            } else {
+                null
+            }
+        }
+    var loadedBlob by remember(imagePath) { mutableStateOf(initialBlob) }
+    var imageResource by remember(imagePath) {
+        mutableStateOf<Any?>(
+            initialBlob ?: if (imagePath != null && !imagePath.startsWith("db://image/")) "file://$imagePath" else null,
+        )
+    }
+    var isBlobLoading by remember(imagePath) {
+        mutableStateOf(imagePath?.startsWith("db://image/") == true && initialBlob == null)
+    }
+    var loadFailed by remember(imagePath) { mutableStateOf(false) }
+
+    val cacheKey =
+        remember(imagePath, targetSize) {
+            if (imagePath != null) "${imagePath}_$targetSize" else null
+        }
+    var bitmap by remember(cacheKey) {
+        mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(cacheKey?.let { ImageMemoryCache.getBitmap(it) })
+    }
+    var isDecoding by remember(cacheKey, imageResource) {
+        mutableStateOf(imageResource is ByteArray && bitmap == null)
+    }
+
     var isDraggingOver by remember { mutableStateOf(false) }
     var showLightbox by remember { mutableStateOf(false) }
 
@@ -163,20 +195,69 @@ fun CatalogItemImage(
         onHoverChange?.invoke(isHovered)
     }
 
+    val hasImageContent = bitmap != null || imageResource != null
     val scale by animateFloatAsState(
-        targetValue = if (isHovered && enableHoverZoom && imageResource != null) 1.5f else 1.0f,
+        targetValue = if (isHovered && enableHoverZoom && hasImageContent) 1.5f else 1.0f,
         animationSpec = tween(durationMillis = 300),
     )
 
     LaunchedEffect(imagePath) {
         if (imagePath?.startsWith("db://image/") == true) {
             val id = imagePath.removePrefix("db://image/")
-            if (onLoadImageBlob != null) {
-                loadedBlob = onLoadImageBlob.invoke(id)
+            if (loadedBlob != null) {
+                isBlobLoading = false
                 imageResource = loadedBlob
+            } else if (onLoadImageBlob != null) {
+                isBlobLoading = true
+                loadFailed = false
+                try {
+                    val blob = onLoadImageBlob.invoke(id)
+                    loadedBlob = blob
+                    imageResource = blob
+                    if (blob != null) {
+                        ImageMemoryCache.putBlob(id, blob)
+                    } else {
+                        loadFailed = true
+                    }
+                } catch (e: Exception) {
+                    loadFailed = true
+                } finally {
+                    isBlobLoading = false
+                }
+            } else {
+                isBlobLoading = false
+                loadFailed = true
+            }
+        } else if (!imagePath.isNullOrBlank()) {
+            isBlobLoading = false
+            imageResource = "file://$imagePath"
+        } else {
+            isBlobLoading = false
+            imageResource = null
+        }
+    }
+
+    LaunchedEffect(imageResource, cacheKey, targetSize) {
+        val resource = imageResource
+        if (resource is ByteArray) {
+            if (bitmap == null) {
+                isDecoding = true
+                val decoded =
+                    withContext(Dispatchers.Default) {
+                        decodeImageBitmap(resource, targetSize = targetSize)
+                    }
+                if (decoded != null) {
+                    cacheKey?.let { ImageMemoryCache.putBitmap(it, decoded) }
+                    bitmap = decoded
+                } else {
+                    loadFailed = true
+                }
+                isDecoding = false
+            } else {
+                isDecoding = false
             }
         } else {
-            imageResource = imagePath?.let { "file://$it" }
+            isDecoding = false
         }
     }
 
@@ -210,7 +291,7 @@ fun CatalogItemImage(
             BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
 
-    val isClickable = onImageClick != null || onDoubleClick != null || (enableLightbox && imageResource != null)
+    val isClickable = onImageClick != null || onDoubleClick != null || (enableLightbox && (bitmap != null || imageResource != null))
     val clickModifier =
         if (isClickable) {
             if (onDoubleClick != null) {
@@ -221,7 +302,7 @@ fun CatalogItemImage(
                     onClick = {
                         if (onImageClick != null) {
                             onImageClick.invoke()
-                        } else if (enableLightbox && imageResource != null) {
+                        } else if (enableLightbox && (bitmap != null || imageResource != null)) {
                             showLightbox = true
                         }
                     },
@@ -233,7 +314,7 @@ fun CatalogItemImage(
                 ) {
                     if (onImageClick != null) {
                         onImageClick.invoke()
-                    } else if (enableLightbox && imageResource != null) {
+                    } else if (enableLightbox && (bitmap != null || imageResource != null)) {
                         showLightbox = true
                     }
                 }
@@ -248,18 +329,11 @@ fun CatalogItemImage(
             .then(clickModifier)
 
     val currentResource = imageResource
-    val bitmap =
-        remember(currentResource) {
-            if (currentResource is ByteArray) {
-                decodeImageBitmap(currentResource, targetSize = targetSize)
-            } else {
-                null
-            }
-        }
+    val currentBitmap = bitmap
     val bitmapRatio =
-        remember(bitmap) {
-            if (bitmap != null && bitmap.height > 0 && bitmap.width > 0) {
-                val ratio = bitmap.width.toFloat() / bitmap.height.toFloat()
+        remember(currentBitmap) {
+            if (currentBitmap != null && currentBitmap.height > 0 && currentBitmap.width > 0) {
+                val ratio = currentBitmap.width.toFloat() / currentBitmap.height.toFloat()
                 if (ratio > 0f && ratio.isFinite()) ratio else null
             } else {
                 null
@@ -291,27 +365,41 @@ fun CatalogItemImage(
         }
     }
 
+    val isPainterLoading = painterResource is io.kamel.core.Resource.Loading
+    val isResourcePending = isBlobLoading || isDecoding || isPainterLoading
+    val isCandidateForSpinner = !imagePath.isNullOrBlank() && !loadFailed
+    val showSpinner = isCandidateForSpinner && isResourcePending
+
     val imageContent =
         @Composable {
-            if (currentResource != null) {
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = "Item Image",
-                        contentScale = contentScale,
-                        alignment = alignment,
-                        colorFilter = colorFilter,
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else if (painterResource != null) {
-                    KamelImage(
-                        resource = painterResource,
-                        contentDescription = "Item Image",
-                        contentScale = contentScale,
-                        alignment = alignment,
-                        colorFilter = colorFilter,
-                        modifier = Modifier.fillMaxSize(),
+            if (currentBitmap != null) {
+                Image(
+                    bitmap = currentBitmap,
+                    contentDescription = "Item Image",
+                    contentScale = contentScale,
+                    alignment = alignment,
+                    colorFilter = colorFilter,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (painterResource is io.kamel.core.Resource.Success) {
+                KamelImage(
+                    resource = painterResource,
+                    contentDescription = "Item Image",
+                    contentScale = contentScale,
+                    alignment = alignment,
+                    colorFilter = colorFilter,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (showSpinner) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                     )
                 }
             } else {

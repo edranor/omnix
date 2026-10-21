@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.firstOrNull
+import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
@@ -89,6 +91,7 @@ fun CompanionSyncTab(
 
     val savedAddress by (settingsRepository?.syncDesktopAddress?.collectAsState() ?: remember { mutableStateOf("") })
     val activeDbName by (settingsRepository?.activeDatabaseName?.collectAsState() ?: remember { mutableStateOf("omnix.db") })
+    val lastSynced by (settingsRepository?.syncLastSyncedTimestamp?.collectAsState() ?: remember { mutableStateOf("") })
 
     // Refresh collection counts
     LaunchedEffect(referenceItemsRepository, inventoryRepository) {
@@ -108,6 +111,7 @@ fun CompanionSyncTab(
         MobileSyncReceiverDialog(
             onDismiss = { showSyncDialog = false },
             onDatabaseReloaded = {
+                settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDate())
                 onDatabaseReloaded()
             },
         )
@@ -240,24 +244,44 @@ fun CompanionSyncTab(
                     }
                 }
 
-                // Paired Desktop Host
-                if (savedAddress.isNotBlank()) {
+                // Last Synced & Paired Desktop Host
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Computer,
+                            imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (lastSynced.isNotBlank()) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = "Last paired with $savedAddress",
+                            text = if (lastSynced.isNotBlank()) "Last synced: $lastSynced" else "Never synced from desktop",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+
+                    if (savedAddress.isNotBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Computer,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "Paired with $savedAddress",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -272,6 +296,40 @@ fun CompanionSyncTab(
             Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(22.dp))
             Spacer(modifier = Modifier.width(10.dp))
             Text("Scan QR & Sync with Desktop", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+
+        // Data Safety Notice Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.WarningAmber,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Snapshot Overwrite Notice",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        text = "Syncing downloads a full snapshot from your desktop and completely replaces this device's local database. Any acquisitions or want list changes recorded on this device will be overwritten by the desktop database.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
         }
 
         // Educational Card on Offline Bourse Mobility

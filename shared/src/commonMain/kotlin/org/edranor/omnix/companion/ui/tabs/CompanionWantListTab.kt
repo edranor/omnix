@@ -18,7 +18,9 @@
 package org.edranor.omnix.companion.ui.tabs
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +52,7 @@ import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -57,10 +60,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -94,9 +100,11 @@ import org.edranor.omnix.companion.ui.dialogs.CompanionAcquireLotDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionDisposeLotDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionDispositionDialog
 import org.edranor.omnix.core.utils.getCurrentIsoDate
+import org.edranor.omnix.core.utils.getDefaultSystemCurrency
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
+import org.edranor.omnix.feature.catalog.ui.formatPrice
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
@@ -109,6 +117,7 @@ import org.edranor.omnix.feature.inventory.ui.components.applyStatusFilter
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.PlatformBackHandler
 import org.koin.compose.getKoin
 
 /**
@@ -132,6 +141,17 @@ enum class WantListFilterMode {
 }
 
 /**
+ * Sort options for Companion Want List and Inventory lookup.
+ */
+enum class WantListSortOption(val label: String, val query: String) {
+    DEFAULT("Default", ""),
+    CATALOG_CODE("Code (A-Z)", "catalog_code ASC"),
+    PRICE_DESC("Price: High to Low", "price DESC"),
+    YEAR_DESC("Year: Newest", "year DESC"),
+    YEAR_ASC("Year: Oldest", "year ASC"),
+}
+
+/**
  * Tab presenting the collector's Want List and owned inventory items for fast bourse lookup.
  *
  * @param viewModel Injected [InventoryListViewModel] providing inventory items.
@@ -151,6 +171,8 @@ fun CompanionWantListTab(
     var localSearchQuery by remember { mutableStateOf("") }
 
     val conditionsRepository: ConditionsRepository? = getKoin().getOrNull()
+    val baseCurrency by (inventoryRepository?.getBaseCurrency()?.collectAsState(initial = null) ?: remember { mutableStateOf(null) })
+    val effectiveCurrency = remember(baseCurrency) { baseCurrency?.ifBlank { null } ?: getDefaultSystemCurrency() }
     var conditions by remember { mutableStateOf<List<ConditionModel>>(emptyList()) }
     LaunchedEffect(Unit) {
         conditions = conditionsRepository?.getAllConditions()?.firstOrNull() ?: emptyList()
@@ -163,6 +185,14 @@ fun CompanionWantListTab(
     val selectedItemIds = remember { mutableStateListOf<String>() }
     var showAcquireLotDialog by remember { mutableStateOf(false) }
     var showDisposeLotDialog by remember { mutableStateOf(false) }
+    var showBulkRemoveConfirm by remember { mutableStateOf(false) }
+    var currentSort by remember { mutableStateOf(WantListSortOption.DEFAULT) }
+    var showSortMenu by remember { mutableStateOf(false) }
+
+    PlatformBackHandler(enabled = isSelectionMode) {
+        isSelectionMode = false
+        selectedItemIds.clear()
+    }
 
     LaunchedEffect(filterMode) {
         selectedItemIds.clear()
@@ -349,6 +379,39 @@ fun CompanionWantListTab(
                     label = { Text("All ($totalCount)", maxLines = 1) },
                 )
 
+                // Sort Order Chip
+                Box {
+                    FilterChip(
+                        selected = currentSort != WantListSortOption.DEFAULT,
+                        onClick = { showSortMenu = true },
+                        label = { Text(if (currentSort == WantListSortOption.DEFAULT) "Sort" else currentSort.label, maxLines = 1) },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.SwapVert, contentDescription = "Sort order", modifier = Modifier.size(16.dp))
+                        },
+                    )
+                    DropdownMenu(
+                        expanded = showSortMenu,
+                        onDismissRequest = { showSortMenu = false },
+                    ) {
+                        WantListSortOption.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option.label) },
+                                onClick = {
+                                    currentSort = option
+                                    showSortMenu = false
+                                    viewModel.processIntent(InventoryListViewModel.Intent.SetSortQuery(option.query))
+                                },
+                                leadingIcon =
+                                    if (currentSort == option) {
+                                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else {
+                                        null
+                                    },
+                            )
+                        }
+                    }
+                }
+
                 FilterChip(
                     selected = isSelectionMode,
                     onClick = {
@@ -367,6 +430,15 @@ fun CompanionWantListTab(
             }
 
             if (isSelectionMode) {
+                val selectedItems =
+                    remember(rawItems, selectedItemIds.toList()) {
+                        rawItems.filter { it.inventoryItem.id in selectedItemIds }
+                    }
+                val selectedTotalValue =
+                    remember(selectedItems) {
+                        selectedItems.mapNotNull { it.currentValue }.sum()
+                    }
+
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     shape = RoundedCornerShape(10.dp),
@@ -380,7 +452,12 @@ fun CompanionWantListTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "${selectedItemIds.size} selected",
+                                text =
+                                    if (selectedTotalValue > 0.0) {
+                                        "${selectedItemIds.size} sel • ${formatPrice(selectedTotalValue, effectiveCurrency)}"
+                                    } else {
+                                        "${selectedItemIds.size} selected"
+                                    },
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -404,14 +481,43 @@ fun CompanionWantListTab(
                         }
 
                         if (filterMode == WantListFilterMode.WANTED && selectedItemIds.isNotEmpty()) {
-                            Button(
-                                onClick = { showAcquireLotDialog = true },
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Acquire Lot", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                OutlinedButton(
+                                    onClick = { showBulkRemoveConfirm = true },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    colors =
+                                        ButtonDefaults.outlinedButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.error,
+                                        ),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        "Remove",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+
+                                Button(
+                                    onClick = { showAcquireLotDialog = true },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Acquire Lot", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                }
                             }
                         } else if ((filterMode == WantListFilterMode.OWNED || filterMode == WantListFilterMode.DISPOSAL) && selectedItemIds.isNotEmpty()) {
                             Button(
@@ -481,6 +587,19 @@ fun CompanionWantListTab(
                                     selectedItemIds.remove(item.inventoryItem.id)
                                 } else {
                                     selectedItemIds.add(item.inventoryItem.id)
+                                }
+                            },
+                            onLongClick = {
+                                if (!isSelectionMode) {
+                                    isSelectionMode = true
+                                    selectedItemIds.clear()
+                                    selectedItemIds.add(item.inventoryItem.id)
+                                } else {
+                                    if (item.inventoryItem.id in selectedItemIds) {
+                                        selectedItemIds.remove(item.inventoryItem.id)
+                                    } else {
+                                        selectedItemIds.add(item.inventoryItem.id)
+                                    }
                                 }
                             },
                             onClick = {
@@ -647,6 +766,7 @@ fun CompanionWantListTab(
             itemTitle = ref?.title ?: "Item",
             catalogCode = ref?.catalogCode,
             conditions = conditions,
+            currency = effectiveCurrency,
             onConfirm = { price, seller, date, conditionId ->
                 scope.launch {
                     val existing = inventoryRepository?.getInventoryItemById(target.inventoryItem.id)?.firstOrNull()
@@ -660,6 +780,7 @@ fun CompanionWantListTab(
                                 acquiredFrom = seller,
                                 financialDetails =
                                     (existing.financialDetails ?: FinancialDetails()).copy(
+                                        currency = effectiveCurrency,
                                         purchasePrice = price ?: existing.financialDetails?.purchasePrice,
                                     ),
                             ),
@@ -792,6 +913,46 @@ fun CompanionWantListTab(
         )
     }
 
+    if (showBulkRemoveConfirm && selectedItemIds.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { showBulkRemoveConfirm = false },
+            title = {
+                Text("Remove ${selectedItemIds.size} Items?")
+            },
+            text = {
+                Text("Are you sure you want to remove the ${selectedItemIds.size} selected items from your want list?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val idsToDelete = selectedItemIds.toList()
+                        showBulkRemoveConfirm = false
+                        selectedItemIds.clear()
+                        isSelectionMode = false
+                        scope.launch {
+                            idsToDelete.forEach { id ->
+                                inventoryRepository?.deleteInventoryItem(id)
+                            }
+                            viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                            snackbarHostState.showSnackbar(
+                                message = "Removed ${idsToDelete.size} items from Want List",
+                                duration = SnackbarDuration.Short,
+                            )
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text("Remove All", color = MaterialTheme.colorScheme.onError)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkRemoveConfirm = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
     if (showAcquireLotDialog && selectedItemIds.isNotEmpty()) {
         val selectedItems = rawItems.filter { it.inventoryItem.id in selectedItemIds }
         val allocationInputs =
@@ -809,6 +970,7 @@ fun CompanionWantListTab(
             initialLotName = "Lot ${getCurrentIsoDate()}",
             initialLotType = LotType.DEALER,
             conditions = conditions,
+            currency = effectiveCurrency,
             onConfirm = { lot, itemAllocations, conditionId ->
                 scope.launch {
                     inventoryRepository?.insertInventoryLot(lot)
@@ -860,6 +1022,7 @@ fun CompanionWantListTab(
             }
         CompanionDisposeLotDialog(
             items = dispositionInputs,
+            currency = effectiveCurrency,
             onConfirm = { totalProceeds, buyer, soldDate, notes, summary ->
                 scope.launch {
                     summary.items.forEach { result ->
@@ -874,6 +1037,7 @@ fun CompanionWantListTab(
                                     dispositionNotes = notes,
                                     financialDetails =
                                         (existing.financialDetails ?: FinancialDetails()).copy(
+                                            currency = effectiveCurrency,
                                             soldPrice = result.allocatedSoldPrice,
                                             realizedGainLoss = result.realizedGainLoss,
                                         ),
@@ -885,9 +1049,10 @@ fun CompanionWantListTab(
                     isSelectionMode = false
                     showDisposeLotDialog = false
                     viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
-                    val sign = if (summary.netRealizedGainLoss >= 0) "+" else ""
+                    val formattedTotal = formatPrice(totalProceeds, effectiveCurrency)
+                    val formattedNet = formatPrice(summary.netRealizedGainLoss, effectiveCurrency)
                     snackbarHostState.showSnackbar(
-                        message = "Sold lot of ${summary.items.size} items for $$totalProceeds (Net: $sign$${summary.netRealizedGainLoss})",
+                        message = "Sold lot of ${summary.items.size} items for $formattedTotal (Net: $formattedNet)",
                         duration = SnackbarDuration.Short,
                     )
                 }
@@ -900,6 +1065,7 @@ fun CompanionWantListTab(
 /**
  * Mobile touch card displaying specimen image, condition, pricing, location, and status for an inventory copy.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CompanionWantListCard(
     item: InventoryItemDetailsModel,
@@ -915,6 +1081,7 @@ private fun CompanionWantListCard(
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onToggleSelect: () -> Unit = {},
+    onLongClick: () -> Unit = {},
 ) {
     val ref = item.referenceItem
     val isWanted = item.inventoryItem.status == InventoryStatus.WANTED
@@ -926,9 +1093,9 @@ private fun CompanionWantListCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(
-                    enabled = true,
+                .combinedClickable(
                     onClick = if (isSelectionMode) onToggleSelect else onClick,
+                    onLongClick = onLongClick,
                 ),
         shape = RoundedCornerShape(14.dp),
         colors =
@@ -981,225 +1148,15 @@ private fun CompanionWantListCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                // Header: Title and Status Badge
-                Row(
+                // Header: Title with full row width (no squashing)
+                Text(
+                    text = ref?.title ?: ("Item #" + item.inventoryItem.id.take(8)),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = ref?.title ?: ("Item #" + item.inventoryItem.id.take(8)),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-
-                    // Status / Action buttons
-                    when {
-                        isWanted -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(start = 8.dp),
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                                    modifier = Modifier.clickable(onClick = onRemoveWanted),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Remove from Want List",
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                        Text(
-                                            text = "Remove",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.error,
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    modifier = Modifier.clickable(onClick = onMarkAcquired),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Add,
-                                            contentDescription = "Acquire",
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                        Text(
-                                            text = "Acquire",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        isOwned -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(start = 8.dp),
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFFE65100).copy(alpha = 0.12f),
-                                    modifier = Modifier.clickable(onClick = onMarkDisposal),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Sell,
-                                            contentDescription = "Mark for Disposal",
-                                            tint = Color(0xFFE65100),
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                        Text(
-                                            text = "Disposal",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFE65100),
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF2E7D32).copy(alpha = 0.12f),
-                                    modifier = Modifier.clickable(onClick = onMoveToWanted),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        Text(
-                                            text = "✓ OWNED",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF2E7D32),
-                                        )
-                                        Icon(
-                                            imageVector = Icons.Outlined.Undo,
-                                            contentDescription = "Move back to Want List",
-                                            tint = Color(0xFF2E7D32),
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        isDisposal -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(start = 8.dp),
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF7B1FA2).copy(alpha = 0.12f),
-                                    modifier = Modifier.clickable(onClick = onMarkSold),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Payments,
-                                            contentDescription = "Record Sale",
-                                            tint = Color(0xFF7B1FA2),
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                        Text(
-                                            text = "Sell",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF7B1FA2),
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFFE65100).copy(alpha = 0.12f),
-                                    modifier = Modifier.clickable(onClick = onRevertDisposal),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        Text(
-                                            text = "DISPOSAL",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFE65100),
-                                        )
-                                        Icon(
-                                            imageVector = Icons.Outlined.Undo,
-                                            contentDescription = "Keep in Collection",
-                                            tint = Color(0xFFE65100),
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        isSold -> {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFF7B1FA2).copy(alpha = 0.15f),
-                                modifier =
-                                    Modifier
-                                        .padding(start = 8.dp)
-                                        .clickable(onClick = onRevertSold),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = "✓ SOLD",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF7B1FA2),
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Outlined.Undo,
-                                        contentDescription = "Revert sale back to Owned",
-                                        tint = Color(0xFF7B1FA2),
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                )
 
                 // Subtitle: Catalog Code, Country, Year
                 Row(
@@ -1239,9 +1196,9 @@ private fun CompanionWantListCard(
                     buildList {
                         item.inventoryItem.lotName?.takeIf { it.isNotBlank() }?.let { add("LOT" to it) }
                         item.conditionName?.takeIf { it.isNotBlank() }?.let { add("CONDITION" to it) }
-                        item.purchasePrice?.let { add("PAID" to "$$it") }
-                        item.currentValue?.let { add("VALUE" to "$$it") }
-                        item.inventoryItem.soldPrice?.let { add("SOLD" to "$$it") }
+                        item.purchasePrice?.let { add("PAID" to formatPrice(it, "$")) }
+                        item.currentValue?.let { add("VALUE" to formatPrice(it, "$")) }
+                        item.inventoryItem.soldPrice?.let { add("SOLD" to formatPrice(it, "$")) }
                         item.inventoryItem.soldTo?.takeIf { it.isNotBlank() }?.let { add("BUYER" to it) }
                         item.inventoryItem.soldDate?.takeIf { it.isNotBlank() }?.let { add("DATE" to it) }
                         item.locationSummaries?.takeIf { it.isNotBlank() }?.let { add("LOCATION" to it) }
@@ -1272,6 +1229,210 @@ private fun CompanionWantListCard(
                             }
                             if (rowFacts.size == 1) {
                                 Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+
+                // Bottom Row: Status / Action buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when {
+                        isWanted -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                                    modifier = Modifier.clickable(onClick = onRemoveWanted),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Remove from Want List",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = "Remove",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.clickable(onClick = onMarkAcquired),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Add,
+                                            contentDescription = "Acquire",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = "Acquire",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        isOwned -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFE65100).copy(alpha = 0.12f),
+                                    modifier = Modifier.clickable(onClick = onMarkDisposal),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Sell,
+                                            contentDescription = "Mark for Disposal",
+                                            tint = Color(0xFFE65100),
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = "Disposal",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFE65100),
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFF2E7D32).copy(alpha = 0.12f),
+                                    modifier = Modifier.clickable(onClick = onMoveToWanted),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Text(
+                                            text = "✓ OWNED",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF2E7D32),
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Outlined.Undo,
+                                            contentDescription = "Move back to Want List",
+                                            tint = Color(0xFF2E7D32),
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        isDisposal -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFF7B1FA2).copy(alpha = 0.12f),
+                                    modifier = Modifier.clickable(onClick = onMarkSold),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Payments,
+                                            contentDescription = "Record Sale",
+                                            tint = Color(0xFF7B1FA2),
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = "Sell",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF7B1FA2),
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFE65100).copy(alpha = 0.12f),
+                                    modifier = Modifier.clickable(onClick = onRevertDisposal),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Text(
+                                            text = "DISPOSAL",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFE65100),
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Outlined.Undo,
+                                            contentDescription = "Keep in Collection",
+                                            tint = Color(0xFFE65100),
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        isSold -> {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFF7B1FA2).copy(alpha = 0.15f),
+                                modifier = Modifier.clickable(onClick = onRevertSold),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = "✓ SOLD",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF7B1FA2),
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.Undo,
+                                        contentDescription = "Revert sale back to Owned",
+                                        tint = Color(0xFF7B1FA2),
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
                             }
                         }
                     }

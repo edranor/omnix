@@ -27,6 +27,12 @@ interface SettingsRepository {
     /** Observable state of the UI font scaling factor. */
     val fontScaleMultiplier: StateFlow<Float>
 
+    /** Observable state of the configured default currency code (e.g. "GBP", "USD", "EUR", or empty for system locale). */
+    val defaultCurrency: StateFlow<String>
+
+    /** Updates the default currency code. */
+    fun updateDefaultCurrency(currency: String)
+
     /** Observable state of the currently active database filename. */
     val activeDatabaseName: StateFlow<String>
 
@@ -266,6 +272,12 @@ interface SettingsRepository {
 
     /** Updates the stored persistent security key / token for mobile Wi-Fi synchronization. */
     fun updateSyncMobileKey(key: String)
+
+    /** Observable state of the timestamp of the last successful mobile sync snapshot download. */
+    val syncLastSyncedTimestamp: StateFlow<String>
+
+    /** Updates the timestamp of the last successful mobile sync snapshot download. */
+    fun updateSyncLastSyncedTimestamp(timestamp: String)
 
     /** Observable state determining if a confirmation warning is shown before running large reports. */
     val largeReportWarningEnabled: StateFlow<Boolean>

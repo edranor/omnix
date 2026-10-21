@@ -74,7 +74,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.core.utils.getCurrencySymbol
 import org.edranor.omnix.core.utils.getCurrentIsoDate
+import org.edranor.omnix.core.utils.getDefaultSystemCurrency
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.inventory.domain.InventoryLotModel
 import org.edranor.omnix.feature.inventory.domain.LotAllocationItemInput
@@ -98,9 +100,12 @@ fun CompanionAcquireLotDialog(
     initialLotType: LotType = LotType.SET,
     catalogSetId: String? = null,
     conditions: List<ConditionModel> = emptyList(),
+    currency: String = "",
     onConfirm: (lot: InventoryLotModel, itemAllocations: List<LotAllocationResult>, conditionId: Long?) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val resolvedCurrency = remember(currency) { currency.trim().ifEmpty { getDefaultSystemCurrency() } }
+    val currencySymbol = remember(resolvedCurrency) { getCurrencySymbol(resolvedCurrency) }
     var lotNameStr by remember { mutableStateOf(initialLotName.ifBlank { "Lot ${getCurrentIsoDate()}" }) }
     var selectedLotType by remember { mutableStateOf(initialLotType) }
     var sellerStr by remember { mutableStateOf("") }
@@ -224,7 +229,7 @@ fun CompanionAcquireLotDialog(
                         OutlinedTextField(
                             value = priceStr,
                             onValueChange = { priceStr = it },
-                            label = { Text("Total Cost ($)") },
+                            label = { Text("Total Cost ($currencySymbol)") },
                             placeholder = { Text("0.00") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -234,7 +239,7 @@ fun CompanionAcquireLotDialog(
                         OutlinedTextField(
                             value = additionalCostStr,
                             onValueChange = { additionalCostStr = it },
-                            label = { Text("Fees / Shipping ($)") },
+                            label = { Text("Fees / Shipping ($currencySymbol)") },
                             placeholder = { Text("0.00") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -372,7 +377,7 @@ fun CompanionAcquireLotDialog(
                                                 modifier = Modifier.weight(1f),
                                             )
                                             Text(
-                                                text = "$${alloc?.totalCostBasis ?: 0.0}",
+                                                text = "$currencySymbol${alloc?.totalCostBasis ?: 0.0}",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.primary,
@@ -393,7 +398,7 @@ fun CompanionAcquireLotDialog(
                                     ) {
                                         Text("Total Cost Basis", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                         Text(
-                                            text = "$${totalPriceNum + additionalCostNum}",
+                                            text = "$currencySymbol${totalPriceNum + additionalCostNum}",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary,
@@ -446,7 +451,7 @@ fun CompanionAcquireLotDialog(
                                         acquisitionDateNum = cleanDate?.let { parseDateToNum(it) },
                                         totalCost = totalPriceNum,
                                         costAdditional = additionalCostNum,
-                                        currency = "USD",
+                                        currency = resolvedCurrency,
                                         allocationMethod = allocationMethod,
                                         catalogSetId = catalogSetId,
                                         notes = cleanNotes,
@@ -475,9 +480,12 @@ fun CompanionAcquireLotDialog(
 @Composable
 fun CompanionDisposeLotDialog(
     items: List<LotDispositionItemInput>,
+    currency: String = "",
     onConfirm: (totalProceeds: Double, buyer: String?, soldDate: String?, notes: String?, summary: LotDispositionSummary) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val resolvedCurrency = remember(currency) { currency.trim().ifEmpty { getDefaultSystemCurrency() } }
+    val currencySymbol = remember(resolvedCurrency) { getCurrencySymbol(resolvedCurrency) }
     var proceedsStr by remember { mutableStateOf("") }
     var buyerStr by remember { mutableStateOf("") }
     var soldDateStr by remember { mutableStateOf(getCurrentIsoDate()) }
@@ -554,7 +562,7 @@ fun CompanionDisposeLotDialog(
                     OutlinedTextField(
                         value = proceedsStr,
                         onValueChange = { proceedsStr = it },
-                        label = { Text("Total Sale Proceeds ($)") },
+                        label = { Text("Total Sale Proceeds ($currencySymbol)") },
                         placeholder = { Text("0.00") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -632,7 +640,7 @@ fun CompanionDisposeLotDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    "$${summary.totalCostBasis}",
+                                    "$currencySymbol${summary.totalCostBasis}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -644,7 +652,7 @@ fun CompanionDisposeLotDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    "$${summary.totalRealizedProceeds}",
+                                    "$currencySymbol${summary.totalRealizedProceeds}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -658,7 +666,7 @@ fun CompanionDisposeLotDialog(
                                 val sign = if (isGain) "+" else ""
                                 val pct = summary.percentageGainLoss?.let { " ($sign$it%)" } ?: ""
                                 Text(
-                                    text = "$sign$${summary.netRealizedGainLoss}$pct",
+                                    text = "$sign$currencySymbol${summary.netRealizedGainLoss}$pct",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = gainColor,
@@ -713,13 +721,13 @@ fun CompanionDisposeLotDialog(
                                             )
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 Text(
-                                                    text = "Sold: $${res?.allocatedSoldPrice ?: 0.0}",
+                                                    text = "Sold: $currencySymbol${res?.allocatedSoldPrice ?: 0.0}",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     fontWeight = FontWeight.SemiBold,
                                                 )
                                                 val sign = if (itemGain) "+" else ""
                                                 Text(
-                                                    text = "$sign$${res?.realizedGainLoss ?: 0.0}",
+                                                    text = "$sign$currencySymbol${res?.realizedGainLoss ?: 0.0}",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = itemGainColor,
                                                 )

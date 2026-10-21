@@ -1583,4 +1583,60 @@ class ItemDetailsViewModelTest {
             assertEquals("Definitives", updatedState.item?.sectionName)
             assertEquals("Definitives Collection", updatedState.item?.sectionDisplayName)
         }
+
+    @Test
+    fun testLoadItem_clearsPreviousItemStateImmediately_whenSwitchingItems() =
+        runTest {
+            val item1 =
+                ReferenceItemModel(
+                    id = "item_reset_1",
+                    categoryId = CategoryId("cat_test"),
+                    title = "Item Reset 1",
+                )
+            val item2 =
+                ReferenceItemModel(
+                    id = "item_reset_2",
+                    categoryId = CategoryId("cat_test"),
+                    title = "Item Reset 2",
+                )
+            referenceItemsRepository.insertReferenceItem(item1)
+            referenceItemsRepository.insertReferenceItem(item2)
+            imageRepository.insertImage(
+                itemId = "item_reset_1",
+                imageData = byteArrayOf(1, 2, 3),
+                originalFilename = "img1.png",
+                imageId = "img_reset_1",
+                isPrimary = true,
+                isAltImage = 0,
+                sortOrder = 0,
+            )
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_reset_1"))
+            advanceUntilIdle()
+
+            assertEquals("item_reset_1", viewModel.state.value.item?.id)
+            assertEquals(1, viewModel.state.value.itemImages.size)
+
+            val emittedStates = mutableListOf<ItemDetailsViewState>()
+            val collectJob =
+                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    viewModel.state.collect { emittedStates.add(it) }
+                }
+
+            // Trigger loading of item 2
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_reset_2"))
+            advanceUntilIdle()
+
+            // Verify that at least one emitted state cleared item and itemImages before loading item 2
+            val intermediateClearedState =
+                emittedStates.firstOrNull { it.item == null && it.itemImages.isEmpty() }
+            assertNotNull(
+                intermediateClearedState,
+                "Expected an intermediate state where previous item and images are cleared immediately",
+            )
+
+            // Final state should be item 2
+            assertEquals("item_reset_2", viewModel.state.value.item?.id)
+            collectJob.cancel()
+        }
 }

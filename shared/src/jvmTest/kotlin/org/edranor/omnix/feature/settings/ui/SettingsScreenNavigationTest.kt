@@ -240,4 +240,27 @@ class SettingsScreenNavigationTest {
         composeTestRule.onNodeWithText("Warn on Large Reports").assertExists()
         composeTestRule.onNodeWithText("Large Report Item Threshold").assertExists()
     }
+
+    @Test
+    fun testSettingsScreen_selectFinancialCategory_showsFinancialTabContent() {
+        composeTestRule.setContent {
+            MaterialTheme {
+                SettingsScreen(
+                    onBack = {},
+                    viewModel = settingsViewModel,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Financial category item in navigation drawer
+        composeTestRule.onAllNodesWithText("Financial")[0].assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Financial")[0].performClick()
+        composeTestRule.waitForIdle()
+
+        // Displays Financial tab content
+        composeTestRule.onNodeWithText("Currency Preferences").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Default Currency").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Multi-Currency & Exchange Rates").assertIsDisplayed()
+    }
 }

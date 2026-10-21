@@ -26,8 +26,28 @@ actual fun decodeImageBitmap(
     targetSize: Int?,
 ): ImageBitmap? {
     return try {
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        bitmap?.asImageBitmap()
+        if (targetSize != null && targetSize > 0) {
+            val boundsOptions =
+                BitmapFactory.Options().apply {
+                    inJustDecodeBounds = true
+                }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, boundsOptions)
+            val maxDim = maxOf(boundsOptions.outWidth, boundsOptions.outHeight)
+            var sampleSize = 1
+            while (maxDim / (sampleSize * 2) >= targetSize) {
+                sampleSize *= 2
+            }
+            val decodeOptions =
+                BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                }
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions)
+            bitmap?.asImageBitmap()
+        } else {
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            bitmap?.asImageBitmap()
+        }
     } catch (e: Exception) {
         null
     }

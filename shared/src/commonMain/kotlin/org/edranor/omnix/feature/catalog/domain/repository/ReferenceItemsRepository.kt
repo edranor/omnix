@@ -518,4 +518,11 @@ interface ReferenceItemsRepository {
      * @param rules List of [TransformationRule] to re-execute.
      */
     suspend fun reapplyFormattingRules(rules: List<org.edranor.omnix.feature.catalog.domain.TransformationRule> = emptyList())
+
+    /**
+     * Designates the base currency in the database.
+     *
+     * @param currencyCode 3-letter currency code (e.g. "GBP", "USD").
+     */
+    suspend fun setBaseCurrency(currencyCode: String)
 }

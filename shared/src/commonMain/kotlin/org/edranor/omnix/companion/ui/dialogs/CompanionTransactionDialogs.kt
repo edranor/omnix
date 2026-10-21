@@ -66,7 +66,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.edranor.omnix.core.utils.getCurrencySymbol
 import org.edranor.omnix.core.utils.getCurrentIsoDate
+import org.edranor.omnix.core.utils.getDefaultSystemCurrency
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import kotlin.math.roundToInt
 
@@ -80,6 +82,7 @@ import kotlin.math.roundToInt
  * @param initialDate Optional prefilled acquisition date (defaults to current date).
  * @param initialConditionId Optional prefilled condition grade identifier.
  * @param conditions Available condition grades.
+ * @param currency ISO currency code for price display and transaction recording.
  * @param onConfirm Callback invoked when the user confirms with entered details.
  * @param onDismiss Callback invoked to close the dialog.
  */
@@ -93,9 +96,12 @@ fun CompanionAcquireItemDialog(
     initialDate: String? = null,
     initialConditionId: Long? = null,
     conditions: List<ConditionModel> = emptyList(),
+    currency: String = "",
     onConfirm: (price: Double?, seller: String?, date: String?, conditionId: Long?) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val resolvedCurrency = remember(currency) { currency.trim().ifEmpty { getDefaultSystemCurrency() } }
+    val currencySymbol = remember(resolvedCurrency) { getCurrencySymbol(resolvedCurrency) }
     var priceStr by remember { mutableStateOf(initialPrice?.toString() ?: "") }
     var sellerStr by remember { mutableStateOf(initialSeller ?: "") }
     var dateStr by remember { mutableStateOf(initialDate ?: getCurrentIsoDate()) }
@@ -168,7 +174,7 @@ fun CompanionAcquireItemDialog(
                     OutlinedTextField(
                         value = priceStr,
                         onValueChange = { priceStr = it },
-                        label = { Text("Purchase Price ($)") },
+                        label = { Text("Purchase Price ($currencySymbol)") },
                         placeholder = { Text("0.00") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -293,6 +299,7 @@ fun CompanionAcquireItemDialog(
  * @param initialBuyer Optional prefilled buyer/recipient name.
  * @param initialSoldDate Optional prefilled sale date (defaults to current date).
  * @param initialNotes Optional prefilled disposition notes.
+ * @param currency ISO currency code for price display and transaction recording.
  * @param onConfirm Callback invoked when the user confirms with entered details.
  * @param onDismiss Callback invoked to close the dialog.
  */
@@ -305,9 +312,12 @@ fun CompanionDispositionDialog(
     initialBuyer: String? = null,
     initialSoldDate: String? = null,
     initialNotes: String? = null,
+    currency: String = "",
     onConfirm: (soldPrice: Double?, buyer: String?, soldDate: String?, notes: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val resolvedCurrency = remember(currency) { currency.trim().ifEmpty { getDefaultSystemCurrency() } }
+    val currencySymbol = remember(resolvedCurrency) { getCurrencySymbol(resolvedCurrency) }
     var soldPriceStr by remember { mutableStateOf(initialSoldPrice?.toString() ?: "") }
     var buyerStr by remember { mutableStateOf(initialBuyer ?: "") }
     var soldDateStr by remember { mutableStateOf(initialSoldDate ?: getCurrentIsoDate()) }
@@ -389,7 +399,7 @@ fun CompanionDispositionDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Cost Basis: $$costBasis",
+                                    text = "Cost Basis: $currencySymbol$costBasis",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -397,7 +407,7 @@ fun CompanionDispositionDialog(
                                     val isGain = gainLoss >= 0
                                     val sign = if (isGain) "+" else ""
                                     Text(
-                                        text = "Gain/Loss: $sign$$gainLoss",
+                                        text = "Gain/Loss: $sign$currencySymbol$gainLoss",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isGain) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
@@ -413,7 +423,7 @@ fun CompanionDispositionDialog(
                     OutlinedTextField(
                         value = soldPriceStr,
                         onValueChange = { soldPriceStr = it },
-                        label = { Text("Sold Price ($)") },
+                        label = { Text("Sold Price ($currencySymbol)") },
                         placeholder = { Text("0.00") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

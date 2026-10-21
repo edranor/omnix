@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.logging.OmnixLogger
+import org.edranor.omnix.core.utils.getDefaultSystemCurrency
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -36,6 +37,7 @@ import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
  */
 data class SettingsViewState(
     val fontScaleMultiplier: Float = 1.0f,
+    val defaultCurrency: String = "",
     val isMigrating: Boolean = false,
     val migrationProgress: Float = 0f,
     val showMigrationCompleteDialog: Boolean = false,
@@ -96,6 +98,9 @@ class SettingsViewModel(
      */
     sealed interface Intent {
         data class UpdateFontScaleMultiplier(val scale: Float) : Intent
+
+        /** Updates the default currency code preference (or empty string for system locale default). */
+        data class UpdateDefaultCurrency(val currency: String) : Intent
 
         data class UpdateDefaultBackupLocation(val path: String) : Intent
 
@@ -200,6 +205,13 @@ class SettingsViewModel(
             settingsRepository.fontScaleMultiplier.collect {
                     v ->
                 _state.update { it.copy(fontScaleMultiplier = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.defaultCurrency.collect { v ->
+                _state.update { it.copy(defaultCurrency = v) }
+                val effectiveCode = v.trim().ifEmpty { getDefaultSystemCurrency() }
+                repository.setBaseCurrency(effectiveCode)
             }
         }
         viewModelScope.launch(dispatcher) {
@@ -366,6 +378,13 @@ class SettingsViewModel(
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.UpdateFontScaleMultiplier -> settingsRepository.updateFontScaleMultiplier(intent.scale)
+            is Intent.UpdateDefaultCurrency -> {
+                settingsRepository.updateDefaultCurrency(intent.currency)
+                val effectiveCode = intent.currency.trim().ifEmpty { getDefaultSystemCurrency() }
+                viewModelScope.launch(dispatcher) {
+                    repository.setBaseCurrency(effectiveCode)
+                }
+            }
             is Intent.UpdateDefaultBackupLocation -> settingsRepository.updateDefaultBackupLocation(intent.path)
             is Intent.UpdateBackupOnExit -> settingsRepository.updateBackupOnExit(intent.enabled)
             is Intent.UpdateDefaultLayoutsLocation -> settingsRepository.updateDefaultLayoutsLocation(intent.path)

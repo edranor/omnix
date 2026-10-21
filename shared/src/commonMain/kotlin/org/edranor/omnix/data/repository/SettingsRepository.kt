@@ -39,6 +39,15 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
     private val _fontScaleMultiplier = MutableStateFlow(getSetting("font_scale_multiplier", "1.0").toFloatOrNull() ?: 1.0f)
     override val fontScaleMultiplier: StateFlow<Float> = _fontScaleMultiplier.asStateFlow()
 
+    private val _defaultCurrency = MutableStateFlow(getSetting("default_currency", ""))
+    override val defaultCurrency: StateFlow<String> = _defaultCurrency.asStateFlow()
+
+    override fun updateDefaultCurrency(currency: String) {
+        val clean = currency.trim().uppercase()
+        upsertSetting("default_currency", clean)
+        _defaultCurrency.value = clean
+    }
+
     private val _activeDatabaseName = MutableStateFlow(getSetting("active_database_name", "omnix.db"))
     override val activeDatabaseName: StateFlow<String> = _activeDatabaseName.asStateFlow()
 
@@ -372,6 +381,15 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         val clean = key.trim()
         upsertSetting("sync_mobile_key", clean)
         _syncMobileKey.value = clean
+    }
+
+    private val _syncLastSyncedTimestamp = MutableStateFlow(getSetting("sync_last_synced_timestamp", ""))
+    override val syncLastSyncedTimestamp: StateFlow<String> = _syncLastSyncedTimestamp.asStateFlow()
+
+    override fun updateSyncLastSyncedTimestamp(timestamp: String) {
+        val clean = timestamp.trim()
+        upsertSetting("sync_last_synced_timestamp", clean)
+        _syncLastSyncedTimestamp.value = clean
     }
 
     private val _largeReportWarningEnabled = MutableStateFlow(getSetting("large_report_warning_enabled", "true").toBoolean())

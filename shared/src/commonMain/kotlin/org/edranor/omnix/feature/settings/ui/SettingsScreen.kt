@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
@@ -82,6 +83,7 @@ import org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewMod
 import org.edranor.omnix.feature.catalog.ui.TransformationRulesContent
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsApisTab
+import org.edranor.omnix.feature.settings.ui.tabs.SettingsFinancialTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsGeneralTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsLocationsTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsReportTriggersTab
@@ -162,6 +164,14 @@ fun SettingsScreen(
                         title = "General",
                         subtitle = "Application preferences, display scaling, backup behavior, and shortcuts",
                         icon = Icons.Outlined.Settings,
+                    ),
+                )
+                add(
+                    SettingsCategory(
+                        id = "financial",
+                        title = "Financial",
+                        subtitle = "Default currency, valuations, and localized financial preferences",
+                        icon = Icons.Outlined.Payments,
                     ),
                 )
                 if (onSelectDirectory != null) {
@@ -400,6 +410,14 @@ fun SettingsScreen(
                                 },
                                 onGenerateSyncMobileKey = {
                                     viewModel.processIntent(SettingsViewModel.Intent.GenerateSyncMobileKey)
+                                },
+                            )
+                        }
+                        "financial" -> {
+                            SettingsFinancialTab(
+                                state = state,
+                                onUpdateDefaultCurrency = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultCurrency(it))
                                 },
                             )
                         }

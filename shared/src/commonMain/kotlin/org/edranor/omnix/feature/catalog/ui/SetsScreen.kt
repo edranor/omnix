@@ -95,6 +95,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.utils.getDefaultSystemCurrency
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
@@ -1520,7 +1521,7 @@ private fun CountryHeader(
 
 internal fun formatPrice(
     price: Double,
-    currency: String,
+    currency: String = "",
 ): String {
     val totalCents = kotlin.math.round(price * 100.0).toLong()
     val isNeg = totalCents < 0
@@ -1529,8 +1530,10 @@ internal fun formatPrice(
     val cents = absTotalCents % 100
     val centsStr = if (cents < 10) "0$cents" else "$cents"
     val sign = if (isNeg) "-" else ""
+    val resolvedCurrency = currency.trim().ifEmpty { getDefaultSystemCurrency() }
+    val cleanCurrency = resolvedCurrency.uppercase()
     val sym =
-        when (currency.trim().uppercase()) {
+        when (cleanCurrency) {
             "GBP" -> "£"
             "USD" -> "$"
             "EUR" -> "€"
@@ -1540,7 +1543,16 @@ internal fun formatPrice(
             "CHF" -> "Fr"
             "NZD" -> "$"
             "ZAR" -> "R"
+            "$" -> "$"
+            "£" -> "£"
+            "€" -> "€"
+            "¥" -> "¥"
             else -> ""
         }
-    return "$currency $sym$sign$whole.$centsStr"
+    return when {
+        cleanCurrency in listOf("$", "£", "€", "¥") -> "$sign$cleanCurrency$whole.$centsStr"
+        cleanCurrency.isBlank() -> "$sign$whole.$centsStr"
+        sym.isNotBlank() -> "$cleanCurrency $sym$sign$whole.$centsStr"
+        else -> "$cleanCurrency $sign$whole.$centsStr"
+    }
 }
