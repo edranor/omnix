@@ -58,7 +58,7 @@ class MobileSyncClient(
     private val json = Json { ignoreUnknownKeys = true }
 
     companion object {
-        const val DEFAULT_CHUNK_SIZE = 16 * 1024 * 1024L
+        const val DEFAULT_CHUNK_SIZE = 4 * 1024 * 1024L
     }
 
     /**
@@ -98,7 +98,7 @@ class MobileSyncClient(
      *
      * @param config The connection configuration.
      * @param sink Target streaming sink receiving data and applying the database.
-     * @param chunkSize Size of each chunk in bytes (defaults to 16MB).
+     * @param chunkSize Size of each chunk in bytes (defaults to 4MB).
      * @param onProgress Callback invoked periodically with downloaded bytes and total bytes (if known).
      * @return [Result] containing [Unit] on success.
      */
