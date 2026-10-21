@@ -218,4 +218,47 @@ class CurrenciesRepositoryTest {
             val gbp = repository.getCurrencyByCode("GBP").first()
             assertEquals(1.0, gbp?.rateToBase)
         }
+
+    @Test
+    fun testRenameCurrency_successAndDeletesOld() =
+        runTest {
+            repository.upsertCurrency(CurrencyModel(code = "GBP", name = "British Pound", rateToBase = 1.0, isBase = true))
+            repository.upsertCurrency(CurrencyModel(code = "USX", name = "US Dollar Typo", rateToBase = 0.75, isBase = false))
+
+            val original = repository.getCurrencyByCode("USX").first()
+            assertNotNull(original)
+
+            // Rename USX -> USD
+            repository.upsertCurrency(
+                CurrencyModel(code = "USD", name = "US Dollar", rateToBase = 0.75, isBase = false),
+                oldCode = "USX",
+            )
+
+            val old = repository.getCurrencyByCode("USX").first()
+            assertNull(old)
+
+            val renamed = repository.getCurrencyByCode("USD").first()
+            assertNotNull(renamed)
+            assertEquals("USD", renamed.code)
+            assertEquals("US Dollar", renamed.name)
+            assertEquals(0.75, renamed.rateToBase)
+        }
+
+    @Test
+    fun testRenameCurrency_conflictThrowsException() =
+        runTest {
+            repository.upsertCurrency(CurrencyModel(code = "GBP", name = "British Pound", rateToBase = 1.0, isBase = true))
+            repository.upsertCurrency(CurrencyModel(code = "USD", name = "US Dollar", rateToBase = 0.75, isBase = false))
+            repository.upsertCurrency(CurrencyModel(code = "USX", name = "Typo", rateToBase = 0.75, isBase = false))
+
+            try {
+                repository.upsertCurrency(
+                    CurrencyModel(code = "USD", name = "Rename To Existing", rateToBase = 0.75, isBase = false),
+                    oldCode = "USX",
+                )
+                kotlin.test.fail("Expected exception when renaming to existing code")
+            } catch (e: Exception) {
+                assertTrue(e.message?.contains("already exists") == true)
+            }
+        }
 }

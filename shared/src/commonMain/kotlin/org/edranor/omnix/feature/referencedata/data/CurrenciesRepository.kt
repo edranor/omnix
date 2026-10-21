@@ -38,6 +38,7 @@ typealias CurrenciesRepository = org.edranor.omnix.feature.referencedata.domain.
 class CurrenciesRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
 ) : CurrenciesRepository {
     private val queries = database.collectiblesQueries
 
@@ -55,34 +56,74 @@ class CurrenciesRepositoryImpl(
             .map { it?.toDomainModel() }
     }
 
-    override suspend fun upsertCurrency(currency: CurrencyModel) {
+    override suspend fun upsertCurrency(
+        currency: CurrencyModel,
+        oldCode: String?,
+    ) {
         withContext(dispatcher) {
-            val upperCode = currency.code.trim().uppercase()
+            val upperNewCode = currency.code.trim().uppercase()
+            val upperOldCode = oldCode?.trim()?.uppercase()
+
             queries.transaction {
-                val existing = queries.getCurrencyRateByCode(upperCode).executeAsOneOrNull()
-                if (existing?.is_base == 1L && !currency.isBase) {
-                    val otherBaseExists = queries.getAllCurrencyRates().executeAsList().any { it.code != upperCode && it.is_base == 1L }
-                    check(otherBaseExists) {
-                        "Cannot unset base currency $upperCode. Designate another currency as base first."
+                if (upperOldCode != null && upperOldCode != upperNewCode) {
+                    val oldRecord = queries.getCurrencyRateByCode(upperOldCode).executeAsOneOrNull()
+                    checkNotNull(oldRecord) { "Currency $upperOldCode not found" }
+
+                    val targetExisting = queries.getCurrencyRateByCode(upperNewCode).executeAsOneOrNull()
+                    check(targetExisting == null) { "Currency code $upperNewCode already exists" }
+
+                    val shouldBeBase = currency.isBase || (oldRecord.is_base == 1L)
+                    if (shouldBeBase) {
+                        queries.clearBaseCurrency()
                     }
-                }
-                if (currency.isBase) {
-                    queries.clearBaseCurrency()
+
                     queries.insertCurrencyRate(
-                        code = upperCode,
+                        code = upperNewCode,
                         name = currency.name.trim(),
                         symbol = currency.symbol?.trim()?.takeIf { it.isNotBlank() },
-                        rate_to_base = 1.0,
-                        is_base = 1L,
+                        rate_to_base = if (shouldBeBase) 1.0 else currency.rateToBase,
+                        is_base = if (shouldBeBase) 1L else 0L,
                     )
+
+                    queries.updateInventoryFinancialCurrency(currency = upperNewCode, currency_ = upperOldCode)
+                    queries.updateInventoryFinancialOriginalCurrency(original_currency = upperNewCode, original_currency_ = upperOldCode)
+                    queries.updateReferenceItemPriceHistoryCurrency(currency = upperNewCode, currency_ = upperOldCode)
+                    queries.updateInventoryItemValuationHistoryCurrency(currency = upperNewCode, currency_ = upperOldCode)
+                    queries.updatePortfolioSnapshotCurrency(currency = upperNewCode, currency_ = upperOldCode)
+                    queries.updateCollectibleSetValuationCurrency(currency = upperNewCode, currency_ = upperOldCode)
+
+                    queries.deleteCurrencyRate(upperOldCode)
+
+                    if (settingsRepository?.defaultCurrency?.value == upperOldCode) {
+                        settingsRepository.updateDefaultCurrency(upperNewCode)
+                    }
                 } else {
-                    queries.insertCurrencyRate(
-                        code = upperCode,
-                        name = currency.name.trim(),
-                        symbol = currency.symbol?.trim()?.takeIf { it.isNotBlank() },
-                        rate_to_base = currency.rateToBase,
-                        is_base = 0L,
-                    )
+                    val existing = queries.getCurrencyRateByCode(upperNewCode).executeAsOneOrNull()
+                    if (existing?.is_base == 1L && !currency.isBase) {
+                        val otherBaseExists =
+                            queries.getAllCurrencyRates().executeAsList().any { it.code != upperNewCode && it.is_base == 1L }
+                        check(otherBaseExists) {
+                            "Cannot unset base currency $upperNewCode. Designate another currency as base first."
+                        }
+                    }
+                    if (currency.isBase) {
+                        queries.clearBaseCurrency()
+                        queries.insertCurrencyRate(
+                            code = upperNewCode,
+                            name = currency.name.trim(),
+                            symbol = currency.symbol?.trim()?.takeIf { it.isNotBlank() },
+                            rate_to_base = 1.0,
+                            is_base = 1L,
+                        )
+                    } else {
+                        queries.insertCurrencyRate(
+                            code = upperNewCode,
+                            name = currency.name.trim(),
+                            symbol = currency.symbol?.trim()?.takeIf { it.isNotBlank() },
+                            rate_to_base = currency.rateToBase,
+                            is_base = 0L,
+                        )
+                    }
                 }
             }
         }
@@ -160,4 +201,5 @@ fun Currency_rate.toDomainModel(): CurrencyModel =
 fun CurrenciesRepository(
     database: OmnixDatabase,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
-): CurrenciesRepository = CurrenciesRepositoryImpl(database, dispatcher)
+    settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
+): CurrenciesRepository = CurrenciesRepositoryImpl(database, dispatcher, settingsRepository)

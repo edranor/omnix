@@ -537,7 +537,10 @@ val repositoryModule =
         single<DatabaseSettingsRepository> { org.edranor.omnix.data.repository.DatabaseSettingsRepository(get()) }
         factory<ConditionsRepository> { org.edranor.omnix.feature.referencedata.data.ConditionsRepository(get()) }
         factory<org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository> {
-            org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(get())
+            org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(
+                database = get(),
+                settingsRepository = get(),
+            )
         }
         single { org.edranor.omnix.feature.referencedata.data.QuickJsExchangeRateParser() }
         single { org.edranor.omnix.feature.referencedata.data.ExchangeRateService(get(), get()) }

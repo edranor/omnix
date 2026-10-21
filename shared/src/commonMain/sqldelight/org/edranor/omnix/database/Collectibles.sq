@@ -1657,6 +1657,24 @@ UPDATE currency_rate SET is_base = 0;
 setBaseCurrency:
 UPDATE currency_rate SET is_base = 1, rate_to_base = 1.0 WHERE code = ?;
 
+updateInventoryFinancialCurrency:
+UPDATE inventory_item_financial SET currency = ? WHERE currency = ?;
+
+updateInventoryFinancialOriginalCurrency:
+UPDATE inventory_item_financial SET original_currency = ? WHERE original_currency = ?;
+
+updateReferenceItemPriceHistoryCurrency:
+UPDATE reference_item_price_history SET currency = ? WHERE currency = ?;
+
+updateInventoryItemValuationHistoryCurrency:
+UPDATE inventory_item_valuation_history SET currency = ? WHERE currency = ?;
+
+updatePortfolioSnapshotCurrency:
+UPDATE portfolio_snapshot SET currency = ? WHERE currency = ?;
+
+updateCollectibleSetValuationCurrency:
+UPDATE collectible_set_valuation SET currency = ? WHERE currency = ?;
+
 countInventoryItemsUsingCurrency:
 SELECT COUNT(*) FROM inventory_item_financial WHERE currency = ? OR original_currency = ?;
 

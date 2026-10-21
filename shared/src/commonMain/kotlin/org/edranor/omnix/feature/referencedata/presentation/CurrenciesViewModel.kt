@@ -233,10 +233,12 @@ class CurrenciesViewModel(
         }
 
         val editing = _state.value.editingCurrency
-        if (editing?.isBase == true && editing.code == trimmedCode && !intent.isBase) {
+        if (editing?.isBase == true && !intent.isBase) {
             _state.update { reduce(it, Action.SetAppError("Cannot unset base currency. Designate another currency as base instead.")) }
             return
         }
+
+        val oldCode = editing?.code
 
         viewModelScope.launch(defaultDispatcher) {
             try {
@@ -245,9 +247,10 @@ class CurrenciesViewModel(
                         code = trimmedCode,
                         name = trimmedName,
                         symbol = intent.symbol?.trim()?.takeIf { it.isNotBlank() },
-                        rateToBase = if (intent.isBase) 1.0 else intent.rateToBase,
-                        isBase = intent.isBase,
+                        rateToBase = if (intent.isBase || (editing?.isBase == true)) 1.0 else intent.rateToBase,
+                        isBase = intent.isBase || (editing?.isBase == true),
                     ),
+                    oldCode = oldCode,
                 )
                 _state.update {
                     reduce(

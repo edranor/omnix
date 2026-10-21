@@ -35,10 +35,15 @@ interface CurrenciesRepository {
     fun getCurrencyByCode(code: String): Flow<CurrencyModel?>
 
     /**
-     * Inserts or updates a currency rate. If [CurrencyModel.isBase] is true, clears any existing base
-     * currency, sets this currency as base, and fixes rateToBase to 1.0.
+     * Inserts or updates a currency rate. If [oldCode] is provided and differs from [currency.code],
+     * renames the currency, cascading the update across all referencing database records.
+     * If [CurrencyModel.isBase] is true, clears any existing base currency, sets this currency as base,
+     * and fixes rateToBase to 1.0.
      */
-    suspend fun upsertCurrency(currency: CurrencyModel)
+    suspend fun upsertCurrency(
+        currency: CurrencyModel,
+        oldCode: String? = null,
+    )
 
     /**
      * Deletes a currency by its code. Fails if the currency is designated as base currency

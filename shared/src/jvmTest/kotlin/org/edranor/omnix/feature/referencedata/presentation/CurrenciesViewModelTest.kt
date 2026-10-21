@@ -222,6 +222,44 @@ class CurrenciesViewModelTest {
         }
 
     @Test
+    fun testEditCurrencyCodeRenaming() =
+        runTest {
+            repository.upsertCurrency(
+                CurrencyModel(code = "GBP", name = "Pound", rateToBase = 1.0, isBase = true),
+            )
+            repository.upsertCurrency(
+                CurrencyModel(code = "USX", name = "Dollar Typo", rateToBase = 0.75, isBase = false),
+            )
+            val usx = viewModel.currencies.first().find { it.code == "USX" }
+            assertNotNull(usx)
+
+            viewModel.processIntent(CurrenciesViewModel.Intent.SetEditingCurrency(usx))
+            assertEquals(usx, viewModel.state.value.editingCurrency)
+
+            // Rename code USX -> USD
+            viewModel.processIntent(
+                CurrenciesViewModel.Intent.SaveCurrency(
+                    code = "USD",
+                    name = "US Dollar",
+                    symbol = "$",
+                    rateToBase = 0.75,
+                    isBase = false,
+                ),
+            )
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.editingCurrency)
+            assertNull(viewModel.state.value.appError)
+
+            val currencies = viewModel.currencies.first()
+            assertNull(currencies.find { it.code == "USX" })
+            val usd = currencies.find { it.code == "USD" }
+            assertNotNull(usd)
+            assertEquals("USD", usd.code)
+            assertEquals("US Dollar", usd.name)
+        }
+
+    @Test
     fun testDeleteCurrencySuccess() =
         runTest {
             viewModel.processIntent(

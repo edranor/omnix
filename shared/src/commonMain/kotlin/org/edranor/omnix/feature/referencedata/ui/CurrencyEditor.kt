@@ -296,9 +296,8 @@ private fun CurrencyInspectorPane(
             DesktopFormField(
                 label = "Currency Code (ISO)",
                 value = code,
-                onValueChange = { if (isAdding) code = it.take(3).uppercase() },
+                onValueChange = { code = it.take(3).uppercase() },
                 placeholder = "e.g. USD, EUR, GBP",
-                readOnly = !isAdding,
                 focusRequester = focusRequester,
             )
 
