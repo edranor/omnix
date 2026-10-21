@@ -82,6 +82,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import org.edranor.omnix.companion.domain.CompanionOwnershipInfo
@@ -92,12 +94,14 @@ import org.edranor.omnix.companion.ui.dialogs.CompanionDispositionDialog
 import org.edranor.omnix.companion.ui.tabs.CompanionOwnershipBadge
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.core.utils.getDefaultSystemCurrency
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
 import org.edranor.omnix.feature.catalog.ui.formatPrice
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
+import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
@@ -124,6 +128,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onNavigateNext Optional callback to navigate to next item in the active browse list.
  * @param viewModel Injected [ItemDetailsViewModel] providing rich metadata, variants, and images.
  * @param inventoryRepository Injected [InventoryRepository] for marking items acquired or modifying holdings.
+ * @param settingsRepository Optional repository for device and acquisition settings.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -136,6 +141,7 @@ fun CompanionItemDetailScreen(
     onNavigateNext: (() -> Unit)? = null,
     viewModel: ItemDetailsViewModel = koinViewModel(),
     inventoryRepository: InventoryRepository? = getKoin().getOrNull(),
+    settingsRepository: SettingsRepository? = getKoin().getOrNull(),
 ) {
     val scope = rememberCoroutineScope()
 
@@ -148,6 +154,8 @@ fun CompanionItemDetailScreen(
     }
 
     val state by viewModel.state.collectAsState()
+    val availableLocations by (inventoryRepository?.getAllLocationViews() ?: emptyFlow()).collectAsState(emptyList())
+    val defaultLocationName by (settingsRepository?.defaultAcquisitionLocation ?: MutableStateFlow(SettingsRepository.DEFAULT_ACQUISITION_LOCATION)).collectAsState()
     val baseCurrency by (inventoryRepository?.getBaseCurrency()?.collectAsState(initial = null) ?: remember { mutableStateOf(null) })
     val effectiveCurrency = remember(baseCurrency) { baseCurrency?.ifBlank { null } ?: getDefaultSystemCurrency() }
     val isLoadedTargetItem = state.item?.id == item.id
@@ -835,9 +843,27 @@ fun CompanionItemDetailScreen(
             itemTitle = activeItem.title,
             catalogCode = activeItem.catalogCode,
             conditions = state.conditions,
+            locations = availableLocations,
+            initialLocationName = defaultLocationName,
             currency = effectiveCurrency,
-            onConfirm = { price, seller, date, conditionId ->
+            onConfirm = { price, seller, date, conditionId, locationName ->
                 scope.launch {
+                    val locQuantities =
+                        if (!locationName.isNullOrBlank() && !locationName.equals("None", ignoreCase = true)) {
+                            val locId = inventoryRepository?.ensureLocationExists(name = locationName, type = "Storage")
+                            locId?.let {
+                                listOf(
+                                    InventoryItemLocationQuantityModel(
+                                        locationId = it,
+                                        locationName = locationName,
+                                        quantity = 1,
+                                    ),
+                                )
+                            } ?: emptyList()
+                        } else {
+                            emptyList()
+                        }
+
                     if (wantedSummary != null) {
                         val existing = inventoryRepository?.getInventoryItemById(wantedSummary.id)?.firstOrNull()
                         if (existing != null) {
@@ -848,6 +874,7 @@ fun CompanionItemDetailScreen(
                                     acquisitionDate = date,
                                     acquisitionDateNum = date?.let { parseDateToNum(it) },
                                     acquiredFrom = seller,
+                                    locationQuantities = if (locQuantities.isNotEmpty()) locQuantities else existing.locationQuantities,
                                     financialDetails =
                                         (existing.financialDetails ?: FinancialDetails()).copy(
                                             currency = effectiveCurrency,
@@ -872,6 +899,7 @@ fun CompanionItemDetailScreen(
                                 acquisitionDate = date,
                                 acquisitionDateNum = date?.let { parseDateToNum(it) },
                                 acquiredFrom = seller,
+                                locationQuantities = locQuantities,
                                 financialDetails =
                                     if (price != null) {
                                         FinancialDetails(purchasePrice = price, currency = effectiveCurrency)

@@ -149,6 +149,16 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _defaultExportLocation.value = path
     }
 
+    private val _defaultAcquisitionLocation =
+        MutableStateFlow(getSetting("default_acquisition_location", SettingsRepository.DEFAULT_ACQUISITION_LOCATION))
+    override val defaultAcquisitionLocation: StateFlow<String> = _defaultAcquisitionLocation.asStateFlow()
+
+    override fun updateDefaultAcquisitionLocation(locationName: String) {
+        val clean = locationName.trim().ifEmpty { SettingsRepository.DEFAULT_ACQUISITION_LOCATION }
+        upsertSetting("default_acquisition_location", clean)
+        _defaultAcquisitionLocation.value = clean
+    }
+
     private val _referenceDataLocation = MutableStateFlow(getSetting("reference_data_location", ""))
     override val referenceDataLocation: StateFlow<String> = _referenceDataLocation.asStateFlow()
 

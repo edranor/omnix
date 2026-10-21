@@ -39,14 +39,18 @@ import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -62,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.getCurrentIsoDate
@@ -107,6 +112,9 @@ fun CompanionSyncTab(
     val savedKey by (settingsRepository?.syncMobileKey?.collectAsState() ?: remember { mutableStateOf("") })
     val activeDbName by (settingsRepository?.activeDatabaseName?.collectAsState() ?: remember { mutableStateOf("omnix.db") })
     val lastSynced by (settingsRepository?.syncLastSyncedTimestamp?.collectAsState() ?: remember { mutableStateOf("") })
+    val defaultAcquisitionLoc by (settingsRepository?.defaultAcquisitionLocation ?: MutableStateFlow(SettingsRepository.DEFAULT_ACQUISITION_LOCATION)).collectAsState()
+    var showLocationDialog by remember { mutableStateOf(false) }
+    var locationInput by remember { mutableStateOf(defaultAcquisitionLoc) }
 
     // Refresh collection counts and pending deltas
     LaunchedEffect(referenceItemsRepository, inventoryRepository, syncDeltaTracker) {
@@ -406,6 +414,35 @@ fun CompanionSyncTab(
                     )
                 }
 
+                // Field Intake Location Setting
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Default Intake Location",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = defaultAcquisitionLoc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            locationInput = defaultAcquisitionLoc
+                            showLocationDialog = true
+                        },
+                    ) {
+                        Text("Change")
+                    }
+                }
+
                 if (pendingDeltaCount > 0) {
                     Button(
                         onClick = {
@@ -566,5 +603,44 @@ fun CompanionSyncTab(
                 )
             }
         }
+    }
+
+    if (showLocationDialog) {
+        AlertDialog(
+            onDismissRequest = { showLocationDialog = false },
+            title = { Text("Default Intake Location") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "New items acquired in the field will be allocated to this location by default (e.g. 'New Acquisitions', 'Acquisitions Stockbook', 'Show Box').",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = locationInput,
+                        onValueChange = { locationInput = it },
+                        label = { Text("Location Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val clean = locationInput.trim().ifEmpty { SettingsRepository.DEFAULT_ACQUISITION_LOCATION }
+                        settingsRepository?.updateDefaultAcquisitionLocation(clean)
+                        showLocationDialog = false
+                    },
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLocationDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }

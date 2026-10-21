@@ -79,6 +79,7 @@ import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.core.utils.getDefaultSystemCurrency
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.inventory.domain.InventoryLotModel
+import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.LotAllocationItemInput
 import org.edranor.omnix.feature.inventory.domain.LotAllocationMethod
 import org.edranor.omnix.feature.inventory.domain.LotAllocationResult
@@ -100,8 +101,15 @@ fun CompanionAcquireLotDialog(
     initialLotType: LotType = LotType.SET,
     catalogSetId: String? = null,
     conditions: List<ConditionModel> = emptyList(),
+    locations: List<LocationModel> = emptyList(),
+    initialLocationName: String? = null,
     currency: String = "",
-    onConfirm: (lot: InventoryLotModel, itemAllocations: List<LotAllocationResult>, conditionId: Long?) -> Unit,
+    onConfirm: (
+        lot: InventoryLotModel,
+        itemAllocations: List<LotAllocationResult>,
+        conditionId: Long?,
+        locationName: String?,
+    ) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val resolvedCurrency = remember(currency) { currency.trim().ifEmpty { getDefaultSystemCurrency() } }
@@ -115,6 +123,8 @@ fun CompanionAcquireLotDialog(
     var allocationMethod by remember { mutableStateOf(LotAllocationMethod.CATALOG_RATIO) }
     var selectedConditionId by remember { mutableStateOf<Long?>(null) }
     var conditionDropdownExpanded by remember { mutableStateOf(false) }
+    var locationStr by remember { mutableStateOf(initialLocationName ?: "New Acquisitions") }
+    var locationDropdownExpanded by remember { mutableStateOf(false) }
     var notesStr by remember { mutableStateOf("") }
     var showBreakdown by remember { mutableStateOf(true) }
 
@@ -409,6 +419,57 @@ fun CompanionAcquireLotDialog(
                         }
                     }
 
+                    // Storage Location Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = locationDropdownExpanded,
+                        onExpandedChange = { locationDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = locationStr,
+                            onValueChange = { locationStr = it },
+                            label = { Text("Storage Location") },
+                            placeholder = { Text("e.g. New Acquisitions") },
+                            singleLine = true,
+                            trailingIcon = {
+                                if (locations.isNotEmpty()) {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationDropdownExpanded)
+                                }
+                            },
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        )
+
+                        if (locations.isNotEmpty()) {
+                            ExposedDropdownMenu(
+                                expanded = locationDropdownExpanded,
+                                onDismissRequest = { locationDropdownExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("New Acquisitions (Default)") },
+                                    onClick = {
+                                        locationStr = "New Acquisitions"
+                                        locationDropdownExpanded = false
+                                    },
+                                )
+                                locations.forEach { loc ->
+                                    DropdownMenuItem(
+                                        text = { Text("${loc.name} (${loc.type})") },
+                                        onClick = {
+                                            locationStr = loc.name
+                                            locationDropdownExpanded = false
+                                        },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("None / Unassigned") },
+                                    onClick = {
+                                        locationStr = ""
+                                        locationDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
                     // Notes
                     OutlinedTextField(
                         value = notesStr,
@@ -440,6 +501,7 @@ fun CompanionAcquireLotDialog(
                                 val cleanSeller = sellerStr.trim().takeIf { it.isNotBlank() }
                                 val cleanDate = dateStr.trim().takeIf { it.isNotBlank() }
                                 val cleanNotes = notesStr.trim().takeIf { it.isNotBlank() }
+                                val cleanLocation = locationStr.trim().takeIf { it.isNotBlank() }
 
                                 val lot =
                                     InventoryLotModel(
@@ -457,7 +519,7 @@ fun CompanionAcquireLotDialog(
                                         notes = cleanNotes,
                                     )
 
-                                onConfirm(lot, allocations, selectedConditionId)
+                                onConfirm(lot, allocations, selectedConditionId, cleanLocation)
                             },
                             modifier = Modifier.weight(1.3f),
                             shape = RoundedCornerShape(10.dp),

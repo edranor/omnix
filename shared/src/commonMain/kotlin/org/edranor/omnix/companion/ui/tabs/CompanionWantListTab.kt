@@ -93,6 +93,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import org.edranor.omnix.companion.ui.dialogs.CompanionAcquireItemDialog
@@ -101,12 +103,14 @@ import org.edranor.omnix.companion.ui.dialogs.CompanionDisposeLotDialog
 import org.edranor.omnix.companion.ui.dialogs.CompanionDispositionDialog
 import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.core.utils.getDefaultSystemCurrency
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
 import org.edranor.omnix.feature.catalog.ui.formatPrice
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
+import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LotAllocationItemInput
 import org.edranor.omnix.feature.inventory.domain.LotDispositionItemInput
@@ -157,6 +161,7 @@ enum class WantListSortOption(val label: String, val query: String) {
  * @param viewModel Injected [InventoryListViewModel] providing inventory items.
  * @param onSelectItem Callback invoked to view reference item details.
  * @param inventoryRepository Injected [InventoryRepository] for marking items acquired directly from cards.
+ * @param settingsRepository Optional repository for device and acquisition settings.
  * @param modifier Composable layout modifier.
  */
 @Composable
@@ -164,6 +169,7 @@ fun CompanionWantListTab(
     viewModel: InventoryListViewModel,
     onSelectItem: (ReferenceItemModel) -> Unit,
     inventoryRepository: InventoryRepository? = getKoin().getOrNull(),
+    settingsRepository: SettingsRepository? = getKoin().getOrNull(),
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -171,6 +177,8 @@ fun CompanionWantListTab(
     var localSearchQuery by remember { mutableStateOf("") }
 
     val conditionsRepository: ConditionsRepository? = getKoin().getOrNull()
+    val availableLocations by (inventoryRepository?.getAllLocationViews() ?: emptyFlow()).collectAsState(emptyList())
+    val defaultLocationName by (settingsRepository?.defaultAcquisitionLocation ?: MutableStateFlow(SettingsRepository.DEFAULT_ACQUISITION_LOCATION)).collectAsState()
     val baseCurrency by (inventoryRepository?.getBaseCurrency()?.collectAsState(initial = null) ?: remember { mutableStateOf(null) })
     val effectiveCurrency = remember(baseCurrency) { baseCurrency?.ifBlank { null } ?: getDefaultSystemCurrency() }
     var conditions by remember { mutableStateOf<List<ConditionModel>>(emptyList()) }
@@ -766,9 +774,27 @@ fun CompanionWantListTab(
             itemTitle = ref?.title ?: "Item",
             catalogCode = ref?.catalogCode,
             conditions = conditions,
+            locations = availableLocations,
+            initialLocationName = defaultLocationName,
             currency = effectiveCurrency,
-            onConfirm = { price, seller, date, conditionId ->
+            onConfirm = { price, seller, date, conditionId, locationName ->
                 scope.launch {
+                    val locQuantities =
+                        if (!locationName.isNullOrBlank() && !locationName.equals("None", ignoreCase = true)) {
+                            val locId = inventoryRepository?.ensureLocationExists(name = locationName, type = "Storage")
+                            locId?.let {
+                                listOf(
+                                    InventoryItemLocationQuantityModel(
+                                        locationId = it,
+                                        locationName = locationName,
+                                        quantity = 1,
+                                    ),
+                                )
+                            } ?: emptyList()
+                        } else {
+                            emptyList()
+                        }
+
                     val existing = inventoryRepository?.getInventoryItemById(target.inventoryItem.id)?.firstOrNull()
                     if (existing != null) {
                         inventoryRepository?.updateInventoryItem(
@@ -778,6 +804,7 @@ fun CompanionWantListTab(
                                 acquisitionDate = date,
                                 acquisitionDateNum = date?.let { parseDateToNum(it) },
                                 acquiredFrom = seller,
+                                locationQuantities = if (locQuantities.isNotEmpty()) locQuantities else existing.locationQuantities,
                                 financialDetails =
                                     (existing.financialDetails ?: FinancialDetails()).copy(
                                         currency = effectiveCurrency,
@@ -970,9 +997,27 @@ fun CompanionWantListTab(
             initialLotName = "Lot ${getCurrentIsoDate()}",
             initialLotType = LotType.DEALER,
             conditions = conditions,
+            locations = availableLocations,
+            initialLocationName = defaultLocationName,
             currency = effectiveCurrency,
-            onConfirm = { lot, itemAllocations, conditionId ->
+            onConfirm = { lot, itemAllocations, conditionId, locationName ->
                 scope.launch {
+                    val locQuantities =
+                        if (!locationName.isNullOrBlank() && !locationName.equals("None", ignoreCase = true)) {
+                            val locId = inventoryRepository?.ensureLocationExists(name = locationName, type = "Storage")
+                            locId?.let {
+                                listOf(
+                                    InventoryItemLocationQuantityModel(
+                                        locationId = it,
+                                        locationName = locationName,
+                                        quantity = 1,
+                                    ),
+                                )
+                            } ?: emptyList()
+                        } else {
+                            emptyList()
+                        }
+
                     inventoryRepository?.insertInventoryLot(lot)
                     itemAllocations.forEach { alloc ->
                         val existing = inventoryRepository?.getInventoryItemById(alloc.itemId)?.firstOrNull()
@@ -985,6 +1030,7 @@ fun CompanionWantListTab(
                                     acquisitionDate = lot.acquisitionDate,
                                     acquisitionDateNum = lot.acquisitionDateNum,
                                     acquiredFrom = lot.seller,
+                                    locationQuantities = if (locQuantities.isNotEmpty()) locQuantities else existing.locationQuantities,
                                     financialDetails =
                                         (existing.financialDetails ?: FinancialDetails()).copy(
                                             purchasePrice = alloc.allocatedPurchasePrice,

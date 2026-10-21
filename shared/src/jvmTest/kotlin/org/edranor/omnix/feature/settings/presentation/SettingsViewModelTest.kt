@@ -365,6 +365,16 @@ class SettingsViewModelTest {
             kotlin.test.assertEquals("", viewModel.state.value.exchangeRatesCustomScript)
         }
 
+    @org.junit.Test
+    fun testDefaultAcquisitionLocation() =
+        kotlinx.coroutines.test.runTest {
+            kotlin.test.assertEquals("New Acquisitions", settingsRepository.defaultAcquisitionLocation.value)
+            settingsRepository.updateDefaultAcquisitionLocation("Diecast Shelf 1")
+            kotlin.test.assertEquals("Diecast Shelf 1", settingsRepository.defaultAcquisitionLocation.value)
+            settingsRepository.updateDefaultAcquisitionLocation("   ")
+            kotlin.test.assertEquals("New Acquisitions", settingsRepository.defaultAcquisitionLocation.value)
+        }
+
     private class FakeApiServer : org.edranor.omnix.feature.api.ApiServer {
         private val _status =
             kotlinx.coroutines.flow.MutableStateFlow(org.edranor.omnix.feature.api.ApiServerStatus.STOPPED)

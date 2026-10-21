@@ -57,7 +57,14 @@ interface SettingsRepository {
     companion object {
         const val DEFAULT_EXCHANGE_RATES_PRIMARY_URL = "https://open.er-api.com/v6/latest/{base}"
         const val DEFAULT_EXCHANGE_RATES_SECONDARY_URL = "https://api.frankfurter.dev/v1/latest?base={base}"
+        const val DEFAULT_ACQUISITION_LOCATION = "New Acquisitions"
     }
+
+    /** Observable state of the default storage location name for newly acquired items (e.g. "New Acquisitions"). */
+    val defaultAcquisitionLocation: StateFlow<String>
+
+    /** Updates the default storage location name for newly acquired items. */
+    fun updateDefaultAcquisitionLocation(locationName: String)
 
     /** Observable state of the currently active database filename. */
     val activeDatabaseName: StateFlow<String>

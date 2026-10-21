@@ -94,6 +94,18 @@ data class SyncImageDto(
 )
 
 /**
+ * Synchronizable location quantity mapping for an inventory item.
+ */
+@Serializable
+data class InventoryItemLocationSyncDto(
+    val inventoryItemId: String,
+    val locationId: String,
+    val locationName: String? = null,
+    val locationType: String? = null,
+    val quantity: Long = 1L,
+)
+
+/**
  * Synchronizable note attached to a reference item or an inventory item.
  */
 @Serializable
@@ -131,6 +143,7 @@ data class SyncDeltaPayload(
     val inventoryAdditions: List<InventoryItemSyncDto> = emptyList(),
     val inventoryUpdates: List<InventoryItemSyncDto> = emptyList(),
     val financials: List<InventoryFinancialSyncDto> = emptyList(),
+    val locations: List<InventoryItemLocationSyncDto> = emptyList(),
     val itemImages: List<InventoryItemImageSyncDto> = emptyList(),
     val newImages: List<SyncImageDto> = emptyList(),
     val notes: List<SyncNoteDto> = emptyList(),

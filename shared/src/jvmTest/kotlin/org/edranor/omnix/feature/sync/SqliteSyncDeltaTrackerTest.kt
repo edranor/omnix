@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.sync
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
+import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.sync.data.SqliteSyncDeltaTracker
@@ -112,5 +113,36 @@ class SqliteSyncDeltaTrackerTest {
         assertTrue(emptyPayload.inventoryAdditions.isEmpty())
         assertTrue(emptyPayload.itemImages.isEmpty())
         assertTrue(emptyPayload.notes.isEmpty())
+    }
+
+    @Test
+    fun testRecordInventoryItemWithLocation() {
+        val item =
+            InventoryItemModel(
+                id = "inv_loc_1",
+                referenceItemId = "ref_1",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                locationQuantities =
+                    listOf(
+                        InventoryItemLocationQuantityModel(
+                            locationId = "loc_acq_box",
+                            locationName = "New Acquisitions",
+                            quantity = 1,
+                        ),
+                    ),
+            )
+
+        tracker.recordInventoryItem(item, isUpdate = false)
+        assertEquals(1L, tracker.getPendingCount())
+
+        val payload = tracker.buildPayload(deviceId = "Tablet", token = null)
+        assertEquals(1, payload.locations.size)
+        val loc = payload.locations.first()
+        assertEquals("inv_loc_1", loc.inventoryItemId)
+        assertEquals("loc_acq_box", loc.locationId)
+        assertEquals("New Acquisitions", loc.locationName)
+        assertEquals(1L, loc.quantity)
     }
 }

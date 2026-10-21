@@ -69,11 +69,12 @@ import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.core.utils.getCurrencySymbol
 import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.core.utils.getDefaultSystemCurrency
+import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import kotlin.math.roundToInt
 
 /**
- * Mobile-first acquisition entry dialog for recording purchase details (price, seller, date, condition).
+ * Mobile-first acquisition entry dialog for recording purchase details (price, seller, date, condition, location).
  *
  * @param itemTitle Display title of the collectible.
  * @param catalogCode Optional catalog reference code.
@@ -82,6 +83,8 @@ import kotlin.math.roundToInt
  * @param initialDate Optional prefilled acquisition date (defaults to current date).
  * @param initialConditionId Optional prefilled condition grade identifier.
  * @param conditions Available condition grades.
+ * @param locations Available storage locations.
+ * @param initialLocationName Optional prefilled storage location name (defaults to "New Acquisitions").
  * @param currency ISO currency code for price display and transaction recording.
  * @param onConfirm Callback invoked when the user confirms with entered details.
  * @param onDismiss Callback invoked to close the dialog.
@@ -96,8 +99,10 @@ fun CompanionAcquireItemDialog(
     initialDate: String? = null,
     initialConditionId: Long? = null,
     conditions: List<ConditionModel> = emptyList(),
+    locations: List<LocationModel> = emptyList(),
+    initialLocationName: String? = null,
     currency: String = "",
-    onConfirm: (price: Double?, seller: String?, date: String?, conditionId: Long?) -> Unit,
+    onConfirm: (price: Double?, seller: String?, date: String?, conditionId: Long?, locationName: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val resolvedCurrency = remember(currency) { currency.trim().ifEmpty { getDefaultSystemCurrency() } }
@@ -107,6 +112,8 @@ fun CompanionAcquireItemDialog(
     var dateStr by remember { mutableStateOf(initialDate ?: getCurrentIsoDate()) }
     var selectedConditionId by remember { mutableStateOf(initialConditionId) }
     var conditionDropdownExpanded by remember { mutableStateOf(false) }
+    var locationStr by remember { mutableStateOf(initialLocationName ?: "New Acquisitions") }
+    var locationDropdownExpanded by remember { mutableStateOf(false) }
 
     val selectedCondition =
         remember(selectedConditionId, conditions) {
@@ -249,6 +256,57 @@ fun CompanionAcquireItemDialog(
                         }
                     }
 
+                    // Storage Location Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = locationDropdownExpanded,
+                        onExpandedChange = { locationDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = locationStr,
+                            onValueChange = { locationStr = it },
+                            label = { Text("Storage Location") },
+                            placeholder = { Text("e.g. New Acquisitions") },
+                            singleLine = true,
+                            trailingIcon = {
+                                if (locations.isNotEmpty()) {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationDropdownExpanded)
+                                }
+                            },
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        )
+
+                        if (locations.isNotEmpty()) {
+                            ExposedDropdownMenu(
+                                expanded = locationDropdownExpanded,
+                                onDismissRequest = { locationDropdownExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("New Acquisitions (Default)") },
+                                    onClick = {
+                                        locationStr = "New Acquisitions"
+                                        locationDropdownExpanded = false
+                                    },
+                                )
+                                locations.forEach { loc ->
+                                    DropdownMenuItem(
+                                        text = { Text("${loc.name} (${loc.type})") },
+                                        onClick = {
+                                            locationStr = loc.name
+                                            locationDropdownExpanded = false
+                                        },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("None / Unassigned") },
+                                    onClick = {
+                                        locationStr = ""
+                                        locationDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(4.dp))
 
                     // Action Buttons
@@ -269,7 +327,8 @@ fun CompanionAcquireItemDialog(
                                 val cleanPrice = priceStr.trim().toDoubleOrNull()
                                 val cleanSeller = sellerStr.trim().takeIf { it.isNotBlank() }
                                 val cleanDate = dateStr.trim().takeIf { it.isNotBlank() }
-                                onConfirm(cleanPrice, cleanSeller, cleanDate, selectedConditionId)
+                                val cleanLoc = locationStr.trim().takeIf { it.isNotBlank() }
+                                onConfirm(cleanPrice, cleanSeller, cleanDate, selectedConditionId, cleanLoc)
                             },
                             modifier = Modifier.weight(1.2f),
                             shape = RoundedCornerShape(10.dp),

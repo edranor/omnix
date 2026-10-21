@@ -28,6 +28,7 @@ import org.edranor.omnix.database.Sync_delta_log
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.sync.domain.InventoryFinancialSyncDto
 import org.edranor.omnix.feature.sync.domain.InventoryItemImageSyncDto
+import org.edranor.omnix.feature.sync.domain.InventoryItemLocationSyncDto
 import org.edranor.omnix.feature.sync.domain.InventoryItemSyncDto
 import org.edranor.omnix.feature.sync.domain.SyncDeltaLogEntryDto
 import org.edranor.omnix.feature.sync.domain.SyncDeltaPayload
@@ -39,6 +40,7 @@ import org.edranor.omnix.feature.sync.domain.SyncNoteDto
 private data class ItemWithFinancialDelta(
     val item: InventoryItemSyncDto,
     val financial: InventoryFinancialSyncDto? = null,
+    val locations: List<InventoryItemLocationSyncDto> = emptyList(),
 )
 
 @Serializable
@@ -90,7 +92,17 @@ class SqliteSyncDeltaTracker(
                     )
                 }
 
-            val payloadStr = json.encodeToString(ItemWithFinancialDelta(syncItem, financialDto))
+            val locationDtos =
+                item.locationQuantities.map { loc ->
+                    InventoryItemLocationSyncDto(
+                        inventoryItemId = item.id,
+                        locationId = loc.locationId,
+                        locationName = loc.locationName,
+                        quantity = loc.quantity.toLong(),
+                    )
+                }
+
+            val payloadStr = json.encodeToString(ItemWithFinancialDelta(syncItem, financialDto, locationDtos))
             val action = if (isUpdate) "UPDATE" else "INSERT"
 
             database.collectiblesQueries.insertSyncDelta(
@@ -198,6 +210,7 @@ class SqliteSyncDeltaTracker(
         val additions = mutableListOf<InventoryItemSyncDto>()
         val updates = mutableListOf<InventoryItemSyncDto>()
         val financials = mutableListOf<InventoryFinancialSyncDto>()
+        val locations = mutableListOf<InventoryItemLocationSyncDto>()
         val itemImages = mutableListOf<InventoryItemImageSyncDto>()
         val newImages = mutableListOf<SyncImageDto>()
         val notes = mutableListOf<SyncNoteDto>()
@@ -216,7 +229,7 @@ class SqliteSyncDeltaTracker(
                         createdAt = log.created_at,
                     ),
                 )
-                parseDeltaLogEntry(log, additions, updates, financials, itemImages, newImages, notes)
+                parseDeltaLogEntry(log, additions, updates, financials, locations, itemImages, newImages, notes)
             }
         } catch (e: Exception) {
             OmnixLogger.e("SqliteSyncDeltaTracker", "Error reading sync deltas: ${e.message}", e)
@@ -229,6 +242,7 @@ class SqliteSyncDeltaTracker(
             inventoryAdditions = additions,
             inventoryUpdates = updates,
             financials = financials,
+            locations = locations,
             itemImages = itemImages,
             newImages = newImages,
             notes = notes,
@@ -242,12 +256,13 @@ class SqliteSyncDeltaTracker(
         additions: MutableList<InventoryItemSyncDto>,
         updates: MutableList<InventoryItemSyncDto>,
         financials: MutableList<InventoryFinancialSyncDto>,
+        locations: MutableList<InventoryItemLocationSyncDto>,
         itemImages: MutableList<InventoryItemImageSyncDto>,
         newImages: MutableList<SyncImageDto>,
         notes: MutableList<SyncNoteDto>,
     ) {
         when (log.entity_type) {
-            "inventory_item" -> parseInventoryDelta(log, additions, updates, financials)
+            "inventory_item" -> parseInventoryDelta(log, additions, updates, financials, locations)
             "inventory_item_image" -> parseImageDelta(log, itemImages, newImages)
             "note" -> parseNoteDelta(log, notes)
         }
@@ -258,6 +273,7 @@ class SqliteSyncDeltaTracker(
         additions: MutableList<InventoryItemSyncDto>,
         updates: MutableList<InventoryItemSyncDto>,
         financials: MutableList<InventoryFinancialSyncDto>,
+        locations: MutableList<InventoryItemLocationSyncDto>,
     ) {
         try {
             val data = json.decodeFromString(ItemWithFinancialDelta.serializer(), log.payload)
@@ -267,6 +283,7 @@ class SqliteSyncDeltaTracker(
                 additions.add(data.item)
             }
             data.financial?.let { financials.add(it) }
+            locations.addAll(data.locations)
         } catch (e: Exception) {
             OmnixLogger.w("SqliteSyncDeltaTracker", "Could not decode inventory delta: ${e.message}")
         }

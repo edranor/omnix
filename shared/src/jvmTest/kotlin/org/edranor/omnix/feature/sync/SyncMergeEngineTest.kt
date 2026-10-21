@@ -22,6 +22,7 @@ import org.edranor.omnix.core.eventbus.DefaultAppEventBus
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.sync.domain.InventoryFinancialSyncDto
 import org.edranor.omnix.feature.sync.domain.InventoryItemImageSyncDto
+import org.edranor.omnix.feature.sync.domain.InventoryItemLocationSyncDto
 import org.edranor.omnix.feature.sync.domain.InventoryItemSyncDto
 import org.edranor.omnix.feature.sync.domain.SyncDeltaPayload
 import org.edranor.omnix.feature.sync.domain.SyncImageDto
@@ -241,5 +242,41 @@ class SyncMergeEngineTest {
         assertNotNull(item)
         assertEquals("OWNED", item.status)
         assertEquals("Bourse Dealer", item.acquired_from)
+    }
+
+    @Test
+    fun testMergeInventoryItemWithLocation() {
+        val payload =
+            SyncDeltaPayload(
+                deviceId = "Phone-01",
+                timestamp = "2026-10-21T15:00:00Z",
+                inventoryAdditions =
+                    listOf(
+                        InventoryItemSyncDto(
+                            id = "inv_loc_test_01",
+                            referenceItemId = "ref_test_101",
+                            status = "OWNED",
+                        ),
+                    ),
+                locations =
+                    listOf(
+                        InventoryItemLocationSyncDto(
+                            inventoryItemId = "inv_loc_test_01",
+                            locationId = "loc_acq_01",
+                            locationName = "New Acquisitions",
+                            locationType = "Storage",
+                            quantity = 1L,
+                        ),
+                    ),
+            )
+
+        val response = engine.merge(payload)
+        assertTrue(response.success)
+        assertEquals(2, response.mergedRecords)
+
+        val locs = database.collectiblesQueries.getLocationsForInventoryItem("inv_loc_test_01").executeAsList()
+        assertEquals(1, locs.size)
+        assertEquals("New Acquisitions", locs.first().name)
+        assertEquals(1L, locs.first().quantity)
     }
 }

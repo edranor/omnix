@@ -50,6 +50,7 @@ class SyncMergeEngine(
                 mergedCount += mergeImages(payload.newImages)
                 mergedCount += mergeInventoryItems(payload.inventoryAdditions + payload.inventoryUpdates, affectedRefIds)
                 mergedCount += mergeFinancials(payload.financials)
+                mergedCount += mergeLocations(payload.locations)
                 mergedCount += mergeItemImages(payload.itemImages)
                 mergedCount += mergeNotes(payload.notes, affectedRefIds)
             }
@@ -233,5 +234,45 @@ class SyncMergeEngine(
             )
             OmnixLogger.i("SyncMergeEngine", "Auto-provisioned missing currency: $code")
         }
+    }
+
+    private fun mergeLocations(locations: List<InventoryItemLocationSyncDto>): Int {
+        var count = 0
+        for (loc in locations) {
+            if (loc.inventoryItemId.isNotBlank()) {
+                val targetLocationId = ensureLocationExists(loc.locationId, loc.locationName, loc.locationType)
+                database.collectiblesQueries.insertOrUpdateLocationQuantity(
+                    inventory_item_id = loc.inventoryItemId,
+                    location_id = targetLocationId,
+                    quantity = loc.quantity.coerceAtLeast(1L),
+                )
+                count++
+            }
+        }
+        return count
+    }
+
+    private fun ensureLocationExists(
+        id: String,
+        name: String?,
+        type: String?,
+    ): String {
+        val existing = database.collectiblesQueries.getLocationById(id).executeAsOneOrNull()
+        if (existing != null) return existing.id
+
+        val effectiveName = name?.trim()?.ifBlank { null } ?: "New Acquisitions"
+        val existingByName = database.collectiblesQueries.getLocationByName(effectiveName).executeAsOneOrNull()
+        if (existingByName != null) return existingByName.id
+
+        val effectiveType = type?.trim()?.ifBlank { null } ?: "Storage"
+        val finalId = id.ifBlank { "loc_${effectiveName.hashCode().toUInt()}_global" }
+        database.collectiblesQueries.insertOrIgnoreLocation(
+            id = finalId,
+            category_id = null,
+            parent_location_id = null,
+            type = effectiveType,
+            name = effectiveName,
+        )
+        return finalId
     }
 }
