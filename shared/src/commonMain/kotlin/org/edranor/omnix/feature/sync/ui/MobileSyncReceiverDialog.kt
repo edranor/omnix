@@ -66,7 +66,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.edranor.omnix.core.utils.getCurrentIsoDate
+import org.edranor.omnix.core.utils.getCurrentIsoDateTime
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.sync.data.MobileSyncClient
 import org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer
@@ -168,7 +168,7 @@ fun MobileSyncReceiverDialog(
                         }
 
                     if (downloadResult.isSuccess) {
-                        settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDate())
+                        settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDateTime())
                         currentStep = SyncStep.COMPLETE
                     } else {
                         statusMessage = downloadResult.exceptionOrNull()?.message ?: "Download failed."
@@ -248,7 +248,7 @@ fun MobileSyncReceiverDialog(
                         }
                         Column {
                             Text(
-                                text = "Sync with Desktop",
+                                text = "Pull from Desktop",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -555,7 +555,7 @@ fun MobileSyncReceiverDialog(
                                         startDownload(config)
                                     },
                                 ) {
-                                    Text("Download")
+                                    Text("Pull")
                                 }
                             }
                         }

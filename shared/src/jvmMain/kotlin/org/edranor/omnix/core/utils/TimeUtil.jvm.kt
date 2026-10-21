@@ -35,3 +35,13 @@ actual fun getCurrentIsoDate(): String {
     val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
     return formatter.format(Date())
 }
+
+/**
+ * Returns the current system date and time formatted in (YYYY-MM-DD HH:mm).
+ *
+ * @return Current date and time string.
+ */
+actual fun getCurrentIsoDateTime(): String {
+    val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+    return formatter.format(Date())
+}

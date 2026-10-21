@@ -281,7 +281,7 @@ fun MobileSyncDialog(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Connect iPad to the same Wi-Fi, open Omnix, and select 'Sync with Desktop'.",
+                            text = "Connect iPad to the same Wi-Fi, open Omnix, and select 'Pull from Desktop'.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

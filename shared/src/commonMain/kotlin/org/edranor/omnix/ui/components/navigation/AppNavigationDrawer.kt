@@ -743,7 +743,7 @@ fun AppNavigationDrawer(
                                         },
                                         label = {
                                             Text(
-                                                text = if (supportsLocalApiServer) "Sync to Mobile..." else "Sync with Desktop...",
+                                                text = if (supportsLocalApiServer) "Sync to Mobile..." else "Pull from Desktop...",
                                                 style = MaterialTheme.typography.labelLarge,
                                             )
                                         },

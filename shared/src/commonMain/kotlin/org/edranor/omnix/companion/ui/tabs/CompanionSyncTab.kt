@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Edit
@@ -41,7 +42,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -75,7 +75,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
-import org.edranor.omnix.core.utils.getCurrentIsoDate
+import org.edranor.omnix.core.utils.getCurrentIsoDateTime
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
@@ -172,7 +172,7 @@ fun CompanionSyncTab(
                             val resp = result.getOrThrow()
                             syncDeltaTracker?.clearAllDeltas()
                             pendingDeltaCount = 0L
-                            settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDate())
+                            settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDateTime())
                             refreshTrigger++
                             pushStatusMessage =
                                 "Successfully merged ${resp.mergedRecords} record(s) into desktop master."
@@ -198,7 +198,7 @@ fun CompanionSyncTab(
             },
             autoConnect = autoConnectSync,
             onDatabaseReloaded = {
-                settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDate())
+                settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDateTime())
                 refreshTrigger++
                 onDatabaseReloaded()
             },
@@ -341,13 +341,13 @@ fun CompanionSyncTab(
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Icon(
-                        imageVector = if (isPaired) Icons.Outlined.Sync else Icons.Outlined.QrCodeScanner,
+                        imageVector = if (isPaired) Icons.Outlined.CloudDownload else Icons.Outlined.QrCodeScanner,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isPaired) "Sync with Desktop" else "Pair with Desktop",
+                        text = if (isPaired) "Pull from Desktop" else "Pair with Desktop",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -757,7 +757,7 @@ fun CompanionSyncTab(
                         showSyncDialog = true
                     },
                 ) {
-                    Text("Sync Anyway")
+                    Text("Pull Anyway")
                 }
             },
             dismissButton = {

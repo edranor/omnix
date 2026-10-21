@@ -30,7 +30,18 @@ class TimeUtilTest {
         assertTrue(timestamp.isNotEmpty(), "Timestamp should not be empty")
         assertTrue(
             timestamp.contains("-") || timestamp.contains(":") || timestamp.length >= 8,
-            "Timestamp should contain recognizable time/date characters or be of sufficient length: \$timestamp",
+            "Timestamp should contain recognizable time/date characters or be of sufficient length: $timestamp",
+        )
+    }
+
+    @Test
+    fun testGetCurrentIsoDateTime() {
+        val dateTime = getCurrentIsoDateTime()
+        assertTrue(dateTime.isNotEmpty(), "DateTime should not be empty")
+        // Format should be YYYY-MM-DD HH:mm (16 characters, contains '-' and ':')
+        assertTrue(
+            dateTime.matches(Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}""")),
+            "DateTime should match 'YYYY-MM-DD HH:mm', got: $dateTime",
         )
     }
 }

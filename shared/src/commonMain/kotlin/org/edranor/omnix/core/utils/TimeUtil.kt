@@ -28,3 +28,8 @@ expect fun getFormattedTimestamp(): String
  * Returns the current date formatted as an ISO-8601 date string (YYYY-MM-DD).
  */
 expect fun getCurrentIsoDate(): String
+
+/**
+ * Returns the current date and time formatted as (YYYY-MM-DD HH:mm).
+ */
+expect fun getCurrentIsoDateTime(): String

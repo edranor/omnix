@@ -40,3 +40,16 @@ actual fun getCurrentIsoDate(): String {
         }
     return formatter.stringFromDate(NSDate())
 }
+
+/**
+ * Returns the current system date and time formatted in (YYYY-MM-DD HH:mm).
+ *
+ * @return Current date and time string.
+ */
+actual fun getCurrentIsoDateTime(): String {
+    val formatter =
+        NSDateFormatter().apply {
+            dateFormat = "yyyy-MM-dd HH:mm"
+        }
+    return formatter.stringFromDate(NSDate())
+}
