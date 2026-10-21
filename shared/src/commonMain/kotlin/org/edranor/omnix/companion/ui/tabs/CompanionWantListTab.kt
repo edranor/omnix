@@ -39,6 +39,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Checklist
@@ -50,7 +51,9 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Undo
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -155,6 +158,7 @@ fun CompanionWantListTab(
 
     var acquiringItem by remember { mutableStateOf<InventoryItemDetailsModel?>(null) }
     var disposingItem by remember { mutableStateOf<InventoryItemDetailsModel?>(null) }
+    var itemToRemove by remember { mutableStateOf<InventoryItemDetailsModel?>(null) }
     var isSelectionMode by remember { mutableStateOf(false) }
     val selectedItemIds = remember { mutableStateListOf<String>() }
     var showAcquireLotDialog by remember { mutableStateOf(false) }
@@ -486,21 +490,7 @@ fun CompanionWantListTab(
                                 acquiringItem = item
                             },
                             onRemoveWanted = {
-                                scope.launch {
-                                    val existing = inventoryRepository?.getInventoryItemById(item.inventoryItem.id)?.firstOrNull()
-                                    inventoryRepository?.deleteInventoryItem(item.inventoryItem.id)
-                                    viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
-                                    val result =
-                                        snackbarHostState.showSnackbar(
-                                            message = "Removed \"${item.referenceItem?.title ?: "Item"}\" from Want List",
-                                            actionLabel = "Undo",
-                                            duration = SnackbarDuration.Short,
-                                        )
-                                    if (result == SnackbarResult.ActionPerformed && existing != null) {
-                                        inventoryRepository?.insertInventoryItem(existing)
-                                        viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
-                                    }
-                                }
+                                itemToRemove = item
                             },
                             onMarkDisposal = {
                                 scope.launch {
@@ -758,6 +748,50 @@ fun CompanionWantListTab(
         )
     }
 
+    itemToRemove?.let { target ->
+        val itemTitle = target.referenceItem?.title ?: target.referenceItem?.catalogCode ?: "this item"
+        AlertDialog(
+            onDismissRequest = { itemToRemove = null },
+            title = {
+                Text("Remove from Want List")
+            },
+            text = {
+                Text("Are you sure you want to remove \"$itemTitle\" from your want list?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val toDelete = target
+                        itemToRemove = null
+                        scope.launch {
+                            val existing = inventoryRepository?.getInventoryItemById(toDelete.inventoryItem.id)?.firstOrNull()
+                            inventoryRepository?.deleteInventoryItem(toDelete.inventoryItem.id)
+                            viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                            val result =
+                                snackbarHostState.showSnackbar(
+                                    message = "Removed \"${toDelete.referenceItem?.title ?: "Item"}\" from Want List",
+                                    actionLabel = "Undo",
+                                    duration = SnackbarDuration.Short,
+                                )
+                            if (result == SnackbarResult.ActionPerformed && existing != null) {
+                                inventoryRepository?.insertInventoryItem(existing)
+                                viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text("Remove", color = MaterialTheme.colorScheme.onError)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { itemToRemove = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
     if (showAcquireLotDialog && selectedItemIds.isNotEmpty()) {
         val selectedItems = rawItems.filter { it.inventoryItem.id in selectedItemIds }
         val allocationInputs =
@@ -1006,13 +1040,13 @@ private fun CompanionWantListCard(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.Check,
-                                            contentDescription = "Mark as Acquired",
+                                            imageVector = Icons.Outlined.Add,
+                                            contentDescription = "Acquire",
                                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(12.dp),
                                         )
                                         Text(
-                                            text = "Acquired",
+                                            text = "Acquire",
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
