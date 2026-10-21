@@ -621,17 +621,28 @@ class InventoryRepositoryImpl(
         withContext(dispatcher) {
             val trimmedName = name.trim()
             require(trimmedName.isNotBlank()) { "Location name cannot be blank" }
+            val resolvedCatId =
+                categoryId?.let { raw ->
+                    queries.getCategorySummaryById(raw).executeAsOneOrNull()?.id
+                        ?: queries.getCategoryByCodeOrName(raw).executeAsOneOrNull()?.id
+                        ?: raw
+                }
             val existing =
-                if (categoryId != null) {
-                    queries.getLocationByNameAndCategory(trimmedName, categoryId).executeAsOneOrNull()
+                if (resolvedCatId != null) {
+                    queries.getLocationByNameAndCategory(trimmedName, resolvedCatId).executeAsOneOrNull()
+                        ?: (
+                            categoryId.takeIf { it != resolvedCatId }?.let { raw ->
+                                queries.getLocationByNameAndCategory(trimmedName, raw).executeAsOneOrNull()
+                            }
+                        )
                 } else {
                     queries.getLocationByName(trimmedName).executeAsOneOrNull()
                 }
             if (existing != null) return@withContext existing.id
-            val finalId = id ?: "loc_${trimmedName.hashCode().toUInt()}_${categoryId ?: "global"}"
+            val finalId = id ?: "loc_${trimmedName.hashCode().toUInt()}_${resolvedCatId ?: "global"}"
             queries.insertOrIgnoreLocation(
                 id = finalId,
-                category_id = categoryId,
+                category_id = resolvedCatId,
                 parent_location_id = parentLocationId,
                 type = type.trim().ifBlank { "Box" },
                 name = trimmedName,
@@ -653,6 +664,11 @@ class InventoryRepositoryImpl(
         val existing =
             if (resolvedCatId != null) {
                 queries.getLocationByNameAndCategory(trimmedName, resolvedCatId).executeAsOneOrNull()
+                    ?: (
+                        categoryId.takeIf { it != resolvedCatId }?.let { raw ->
+                            queries.getLocationByNameAndCategory(trimmedName, raw).executeAsOneOrNull()
+                        }
+                    )
             } else {
                 queries.getLocationByName(trimmedName).executeAsOneOrNull()
             }
@@ -679,6 +695,11 @@ class InventoryRepositoryImpl(
                     val existing =
                         if (resolvedCatId != null) {
                             queries.getLocationByNameAndCategory(trimmedName, resolvedCatId).executeAsOneOrNull()
+                                ?: (
+                                    rawTargetCat.takeIf { it != resolvedCatId }?.let { raw ->
+                                        queries.getLocationByNameAndCategory(trimmedName, raw).executeAsOneOrNull()
+                                    }
+                                )
                         } else {
                             queries.getLocationByName(trimmedName).executeAsOneOrNull()
                         }

@@ -1802,6 +1802,11 @@ insertOrIgnoreLocation:
 INSERT OR IGNORE INTO location (id, category_id, parent_location_id, type, name)
 VALUES (?, ?, ?, ?, ?);
 
+normalizeLocationCategoryId:
+UPDATE location
+SET category_id = :newCategoryId
+WHERE category_id = :categoryCode OR category_id = :categoryName;
+
 
 
 -- inventory_item_location_quantity queries

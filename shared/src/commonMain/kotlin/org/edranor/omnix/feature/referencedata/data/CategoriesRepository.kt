@@ -117,6 +117,7 @@ class CategoriesRepositoryImpl(
         queries.insertCategory(newId, code, name, schemaToInsert, inventorySchemaToInsert, finalCatalogId)
 
         insertDefaultConditions(newId, code)
+        queries.normalizeLocationCategoryId(newId, code, name)
 
         return newId
     }
@@ -224,6 +225,7 @@ class CategoriesRepositoryImpl(
             displayName?.takeIf { it.isNotBlank() },
         )
         insertDefaultConditions(newId, finalCode)
+        queries.normalizeLocationCategoryId(newId, finalCode, name)
     }
 
     override fun updateCategory(

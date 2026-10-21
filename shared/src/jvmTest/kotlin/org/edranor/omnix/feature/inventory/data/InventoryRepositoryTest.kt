@@ -1060,6 +1060,23 @@ class InventoryRepositoryTest {
         }
 
     @Test
+    fun testEnsureLocationExists_resolvesCategoryCodeToUuid() =
+        runTest {
+            val catUuid = "uuid-cat-stamps-999"
+            database.collectiblesQueries.insertCategory(catUuid, "stamps", "Stamps", "[]", "[]", null)
+
+            val locId = repository.ensureLocationExists(name = "Stockbook Alpha", categoryId = "stamps")
+            val loc = repository.getLocationByNameAndCategory("Stockbook Alpha", catUuid)
+            assertNotNull(loc)
+            assertEquals(locId, loc.id)
+            assertEquals(catUuid, loc.categoryId)
+
+            val locByCode = repository.getLocationByNameAndCategory("Stockbook Alpha", "stamps")
+            assertNotNull(locByCode)
+            assertEquals(catUuid, locByCode.categoryId)
+        }
+
+    @Test
     fun testInsertAndRetrieveInventoryItemImage() =
         runTest {
             database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)

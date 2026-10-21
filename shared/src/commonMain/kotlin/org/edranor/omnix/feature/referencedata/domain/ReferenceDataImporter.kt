@@ -82,12 +82,12 @@ class ReferenceDataImporter(
                             overrides.categories
                                 .filter { it.code.equals(category, ignoreCase = true) || it.name.equals(category, ignoreCase = true) }
                                 .flatMap { cat ->
-                                    val catId = cat.code ?: cat.name.lowercase()
+                                    val catId = resolveCategoryUuidOrCode(cat.code, cat.name)
                                     cat.locations.map { loc -> loc.copy(categoryId = loc.categoryId ?: catId) }
                                 }
                         } else {
                             overrides.categories.flatMap { cat ->
-                                val catId = cat.code ?: cat.name.lowercase()
+                                val catId = resolveCategoryUuidOrCode(cat.code, cat.name)
                                 cat.locations.map { loc -> loc.copy(categoryId = loc.categoryId ?: catId) }
                             }
                         }
@@ -119,8 +119,14 @@ class ReferenceDataImporter(
         }
 
         // Seed categories
+        val categoryIdMap = mutableMapOf<String, String>()
         overrides.categories.forEach { cat ->
-            categoriesRepository?.ensureCategoryExists(cat.code ?: cat.name.lowercase(), cat.name, cat.defaultCatalog)
+            val code = cat.code ?: cat.name.lowercase()
+            val createdId = categoriesRepository?.ensureCategoryExists(code, cat.name, cat.defaultCatalog)
+            if (createdId != null) {
+                categoryIdMap[code.lowercase()] = createdId
+                categoryIdMap[cat.name.lowercase()] = createdId
+            }
         }
 
         // Seed locations
@@ -128,8 +134,19 @@ class ReferenceDataImporter(
             (
                 overrides.locations +
                     overrides.categories.flatMap { cat ->
-                        val catId = cat.code ?: cat.name.lowercase()
-                        cat.locations.map { loc -> loc.copy(categoryId = loc.categoryId ?: catId) }
+                        val code = cat.code ?: cat.name.lowercase()
+                        val catId =
+                            categoryIdMap[code.lowercase()]
+                                ?: categoryIdMap[cat.name.lowercase()]
+                                ?: resolveCategoryUuidOrCode(cat.code, cat.name)
+                        cat.locations.map { loc ->
+                            val resolvedLocCatId =
+                                loc.categoryId?.let { explicitCat ->
+                                    categoryIdMap[explicitCat.lowercase()]
+                                        ?: resolveCategoryUuidOrCode(explicitCat, explicitCat)
+                                } ?: catId
+                            loc.copy(categoryId = resolvedLocCatId)
+                        }
                     }
             )
                 .filter { it.name.isNotBlank() }
@@ -202,6 +219,16 @@ class ReferenceDataImporter(
                 ),
             )
         }
+    }
+
+    private fun resolveCategoryUuidOrCode(
+        code: String?,
+        name: String?,
+    ): String? {
+        val catModel =
+            code?.let { categoriesRepository?.getCategoryByCodeOrName(it) }
+                ?: name?.let { categoriesRepository?.getCategoryByCodeOrName(it) }
+        return catModel?.id ?: code ?: name?.lowercase()
     }
 
     /**

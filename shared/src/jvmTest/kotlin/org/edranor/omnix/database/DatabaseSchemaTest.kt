@@ -476,4 +476,38 @@ class DatabaseSchemaTest {
             ).value
         assertEquals(5000L, busyTimeout)
     }
+
+    @Test
+    fun testLocationCategoryIdsNormalizedToCategoryUuid() {
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(driver)
+
+        val catUuid = "uuid-stamps-1234"
+        driver.execute(
+            null,
+            "INSERT INTO category_schema (id, code, name) VALUES ('$catUuid', 'stamps', 'Stamps');",
+            0,
+        )
+
+        // Temporarily disable foreign keys to simulate legacy pre-existing data with code instead of UUID
+        driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+        driver.execute(
+            null,
+            "INSERT INTO location (id, category_id, type, name) VALUES ('loc_test', 'stamps', 'Album', 'Album 1');",
+            0,
+        )
+        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+
+        manager.migrateIfNeeded(driver)
+
+        val updatedCatId =
+            driver.executeQuery(
+                null,
+                "SELECT category_id FROM location WHERE id = 'loc_test';",
+                { cursor -> app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getString(0) else null) },
+                0,
+            ).value
+
+        assertEquals(catUuid, updatedCatId)
+    }
 }

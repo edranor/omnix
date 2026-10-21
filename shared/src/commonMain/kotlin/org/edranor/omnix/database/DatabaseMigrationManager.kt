@@ -62,6 +62,7 @@ class DatabaseMigrationManager {
         ensureInventoryItemStatusConstraint(driver)
         ensureInventoryLotSchemaExists(driver)
         ensureSyncDeltaLogExists(driver)
+        ensureLocationCategoryIdsNormalized(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
     }
@@ -235,6 +236,51 @@ class DatabaseMigrationManager {
                 driver.execute(null, sql, 0)
             } catch (_: Exception) {
                 // Table or index already exists
+            }
+        }
+    }
+
+    private fun ensureLocationCategoryIdsNormalized(driver: SqlDriver) {
+        val hasLocationTable =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='location';",
+                    mapper = { cursor -> QueryResult.Value(cursor.next().value) },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (_: Exception) {
+                false
+            }
+
+        if (hasLocationTable) {
+            try {
+                driver.execute(
+                    null,
+                    """
+                    UPDATE location
+                    SET category_id = (
+                        SELECT cs.id 
+                        FROM category_schema cs 
+                        WHERE cs.code = location.category_id 
+                           OR cs.name = location.category_id 
+                           OR cs.display_name = location.category_id 
+                        LIMIT 1
+                    )
+                    WHERE category_id IS NOT NULL 
+                      AND EXISTS (
+                        SELECT 1 
+                        FROM category_schema cs 
+                        WHERE cs.code = location.category_id 
+                           OR cs.name = location.category_id 
+                           OR cs.display_name = location.category_id
+                      );
+                    """.trimIndent(),
+                    0,
+                )
+            } catch (e: Exception) {
+                OmnixLogger.w("DatabaseMigrationManager", "Failed to normalize location category_id: ${e.message}")
             }
         }
     }

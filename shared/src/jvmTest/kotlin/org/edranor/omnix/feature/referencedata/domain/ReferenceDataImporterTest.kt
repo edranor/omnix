@@ -41,6 +41,7 @@ class ReferenceDataImporterTest {
     private lateinit var database: OmnixDatabase
     private lateinit var inventoryRepository: InventoryRepository
     private lateinit var publishersRepository: org.edranor.omnix.feature.catalog.data.PublishersRepository
+    private lateinit var categoriesRepository: org.edranor.omnix.feature.referencedata.data.CategoriesRepository
     private lateinit var countriesRepository: CountriesRepository
     private lateinit var countryGroupRepository: CountryGroupRepository
     private lateinit var importer: ReferenceDataImporter
@@ -56,6 +57,13 @@ class ReferenceDataImporterTest {
         database = OmnixDatabase(driver)
         inventoryRepository = InventoryRepository(database, testDispatcher)
         publishersRepository = org.edranor.omnix.feature.catalog.data.PublishersRepository(database)
+        categoriesRepository =
+            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                database,
+                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                null,
+                testDispatcher,
+            )
         val currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database, testDispatcher)
         val certificationServicesRepository =
             org.edranor.omnix.feature.referencedata.data.CertificationServicesRepositoryImpl(database, testDispatcher)
@@ -65,6 +73,7 @@ class ReferenceDataImporterTest {
             ReferenceDataImporter(
                 inventoryRepository = inventoryRepository,
                 publishersRepository = publishersRepository,
+                categoriesRepository = categoriesRepository,
                 currenciesRepository = currenciesRepository,
                 certificationServicesRepository = certificationServicesRepository,
                 countriesRepository = countriesRepository,
@@ -295,5 +304,34 @@ class ReferenceDataImporterTest {
             assertEquals(2, created.memberCountryIds.size)
             assertTrue(created.memberCountryIds.contains("co_gb"))
             assertTrue(created.memberCountryIds.contains("co_bm"))
+        }
+
+    @Test
+    fun testImportReferenceData_resolvesCategoryUuidForLocations() =
+        runTest {
+            val overrides =
+                ReferenceDataOverrides(
+                    categories =
+                        listOf(
+                            CategorySeed(
+                                code = "stamps",
+                                name = "Stamps",
+                                locations =
+                                    listOf(
+                                        LocationSeed(name = "Album Alpha", type = "Album"),
+                                    ),
+                            ),
+                        ),
+                )
+
+            importer.importReferenceData(overrides)
+
+            val cat = categoriesRepository.getCategoryByCodeOrName("stamps")
+            kotlin.test.assertNotNull(cat)
+
+            val locations = inventoryRepository.getAllLocations().first()
+            val album = locations.find { it.name == "Album Alpha" }
+            kotlin.test.assertNotNull(album)
+            assertEquals(cat.id, album.categoryId)
         }
 }
