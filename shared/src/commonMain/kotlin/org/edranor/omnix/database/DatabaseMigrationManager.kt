@@ -63,6 +63,7 @@ class DatabaseMigrationManager {
         ensureInventoryLotSchemaExists(driver)
         ensureSyncDeltaLogExists(driver)
         ensureLocationCategoryIdsNormalized(driver)
+        ensureAutoUuidTriggersExist(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
     }
@@ -281,6 +282,70 @@ class DatabaseMigrationManager {
                 )
             } catch (e: Exception) {
                 OmnixLogger.w("DatabaseMigrationManager", "Failed to normalize location category_id: ${e.message}")
+            }
+        }
+    }
+
+    private fun ensureAutoUuidTriggersExist(driver: SqlDriver) {
+        val tablesWithPrefixes =
+            listOf(
+                "location" to "loc_",
+                "inventory_lot" to "lot_",
+                "inventory_item" to "",
+                "inventory_item_note" to "",
+                "category_schema" to "",
+                "reference_item" to "",
+                "publisher" to "",
+                "country" to "co_",
+                "country_group" to "grp_",
+                "theme" to "",
+                "collectible_set" to "set_",
+                "catalog_section" to "",
+                "report_definition" to "",
+                "printable_page" to "page_",
+                "page_element" to "el_",
+                "page_set" to "pageset_",
+                "pricing_source" to "",
+            )
+
+        val uuidExpr =
+            "lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || " +
+                "substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1, 1) || " +
+                "substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))"
+
+        for ((table, prefix) in tablesWithPrefixes) {
+            val hasTable =
+                try {
+                    driver.executeQuery(
+                        identifier = null,
+                        sql = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='$table';",
+                        mapper = { cursor -> QueryResult.Value(cursor.next().value) },
+                        parameters = 0,
+                        binders = null,
+                    ).value
+                } catch (_: Exception) {
+                    false
+                }
+
+            if (hasTable) {
+                val prefixSql = if (prefix.isNotEmpty()) "'$prefix' || " else ""
+                val sql =
+                    """
+                    CREATE TRIGGER IF NOT EXISTS trg_${table}_auto_uuid
+                    AFTER INSERT ON $table
+                    FOR EACH ROW
+                    WHEN NEW.id IS NULL OR NEW.id = ''
+                    BEGIN
+                        UPDATE $table
+                        SET id = $prefixSql$uuidExpr
+                        WHERE rowid = NEW.rowid;
+                    END;
+                    """.trimIndent()
+                try {
+                    driver.execute(null, sql, 0)
+                } catch (e: Exception) {
+                    OmnixLogger.w("DatabaseMigrationManager", "Failed to create auto-UUID trigger for $table: ${e.message}")
+                }
             }
         }
     }

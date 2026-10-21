@@ -510,4 +510,106 @@ class DatabaseSchemaTest {
 
         assertEquals(catUuid, updatedCatId)
     }
+
+    @Test
+    fun testAutoUuidTriggerGeneratesIdWhenOmitted() {
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(driver)
+
+        // Insert into location with omitted ID
+        driver.execute(
+            null,
+            "INSERT INTO location (name, type) VALUES ('Trigger Shelf', 'Shelf');",
+            0,
+        )
+
+        val locRow =
+            driver.executeQuery(
+                null,
+                "SELECT id, name FROM location WHERE name = 'Trigger Shelf';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(
+                        if (cursor.next().value) cursor.getString(0) to cursor.getString(1) else null,
+                    )
+                },
+                0,
+            ).value
+
+        kotlin.test.assertNotNull(locRow)
+        assertTrue(locRow.first!!.startsWith("loc_"))
+        assertEquals("Trigger Shelf", locRow.second)
+
+        // Insert into inventory_lot with omitted ID
+        driver.execute(
+            null,
+            "INSERT INTO inventory_lot (name, total_cost) VALUES ('Trigger Lot', 75.0);",
+            0,
+        )
+
+        val lotId =
+            driver.executeQuery(
+                null,
+                "SELECT id FROM inventory_lot WHERE name = 'Trigger Lot';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(
+                        if (cursor.next().value) cursor.getString(0) else null,
+                    )
+                },
+                0,
+            ).value
+
+        kotlin.test.assertNotNull(lotId)
+        assertTrue(lotId.startsWith("lot_"))
+
+        // Insert into inventory_item with omitted ID
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item (status) VALUES ('OWNED');",
+            0,
+        )
+
+        val itemId =
+            driver.executeQuery(
+                null,
+                "SELECT id FROM inventory_item LIMIT 1;",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(
+                        if (cursor.next().value) cursor.getString(0) else null,
+                    )
+                },
+                0,
+            ).value
+
+        kotlin.test.assertNotNull(itemId)
+        // UUID v4 format: 8-4-4-4-12 hex characters
+        val uuidRegex = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+        assertTrue(itemId.matches(uuidRegex))
+    }
+
+    @Test
+    fun testAutoUuidTriggerPreservesExplicitId() {
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(driver)
+
+        // Insert with explicit ID
+        driver.execute(
+            null,
+            "INSERT INTO location (id, name, type) VALUES ('custom_loc_42', 'Explicit Shelf', 'Shelf');",
+            0,
+        )
+
+        val locId =
+            driver.executeQuery(
+                null,
+                "SELECT id FROM location WHERE name = 'Explicit Shelf';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(
+                        if (cursor.next().value) cursor.getString(0) else null,
+                    )
+                },
+                0,
+            ).value
+
+        assertEquals("custom_loc_42", locId)
+    }
 }
