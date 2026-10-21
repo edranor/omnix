@@ -42,6 +42,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CurrenciesViewModelTest {
+    private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var database: OmnixDatabase
     private lateinit var repository: CurrenciesRepository
     private lateinit var driver: JdbcSqliteDriver
@@ -49,7 +50,6 @@ class CurrenciesViewModelTest {
 
     @Before
     fun setup() {
-        val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
         driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
@@ -306,5 +306,57 @@ class CurrenciesViewModelTest {
 
             viewModel.processIntent(CurrenciesViewModel.Intent.CancelDeleteCurrency)
             assertNull(viewModel.state.value.deletingCurrency)
+        }
+
+    @Test
+    fun testUpdateRatesOnline() =
+        runTest {
+            val settings = com.russhwolf.settings.MapSettings()
+            val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(settings)
+            val service = org.edranor.omnix.feature.referencedata.data.ExchangeRateService(settingsRepo)
+
+            repository.upsertCurrency(CurrencyModel(code = "GBP", name = "Pound", rateToBase = 1.0, isBase = true))
+            repository.upsertCurrency(CurrencyModel(code = "EUR", name = "Euro", rateToBase = 1.15, isBase = false))
+            repository.upsertCurrency(CurrencyModel(code = "USD", name = "Dollar", rateToBase = 1.25, isBase = false))
+
+            val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+            val port = server.address.port
+            server.createContext("/latest/GBP") { exchange ->
+                val json = """{"rates": {"EUR": 1.185, "USD": 1.310}}"""
+                val bytes = json.toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.write(bytes)
+                exchange.close()
+            }
+            server.start()
+
+            try {
+                settingsRepo.updateExchangeRatesPrimaryUrl("http://127.0.0.1:$port/latest/{base}")
+                val vmWithService =
+                    CurrenciesViewModel(
+                        repository = repository,
+                        defaultDispatcher = testDispatcher,
+                        exchangeRateService = service,
+                    )
+
+                vmWithService.processIntent(CurrenciesViewModel.Intent.UpdateRatesOnline)
+                var attempts = 0
+                while (vmWithService.state.value.isUpdatingRates && attempts < 100) {
+                    java.lang.Thread.sleep(20)
+                    attempts++
+                }
+
+                assertTrue(vmWithService.state.value.ratesUpdateMessage?.contains("Updated 2 exchange rates") == true)
+                val eur = repository.getCurrencyByCode("EUR").first()
+                assertEquals(1.185, eur?.rateToBase)
+                val usd = repository.getCurrencyByCode("USD").first()
+                assertEquals(1.310, usd?.rateToBase)
+
+                vmWithService.processIntent(CurrenciesViewModel.Intent.ClearRatesUpdateMessage)
+                assertNull(vmWithService.state.value.ratesUpdateMessage)
+            } finally {
+                server.stop(0)
+            }
         }
 }

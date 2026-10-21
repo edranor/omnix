@@ -329,6 +329,42 @@ class SettingsViewModelTest {
             kotlin.test.assertEquals(systemDefault, baseDefault)
         }
 
+    @org.junit.Test
+    fun testExchangeRatesSettings() =
+        kotlinx.coroutines.test.runTest {
+            kotlin.test.assertEquals(
+                SettingsRepository.DEFAULT_EXCHANGE_RATES_PRIMARY_URL,
+                viewModel.state.value.exchangeRatesPrimaryUrl,
+            )
+            kotlin.test.assertEquals(
+                SettingsRepository.DEFAULT_EXCHANGE_RATES_SECONDARY_URL,
+                viewModel.state.value.exchangeRatesSecondaryUrl,
+            )
+            kotlin.test.assertEquals("", viewModel.state.value.exchangeRatesCustomScript)
+
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateExchangeRatesPrimaryUrl("https://myapi.com/{base}"))
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateExchangeRatesSecondaryUrl("https://backup.com/{base}"))
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateExchangeRatesCustomScript("function parseExchangeRates() {}"))
+            advanceUntilIdle()
+
+            kotlin.test.assertEquals("https://myapi.com/{base}", viewModel.state.value.exchangeRatesPrimaryUrl)
+            kotlin.test.assertEquals("https://backup.com/{base}", viewModel.state.value.exchangeRatesSecondaryUrl)
+            kotlin.test.assertEquals("function parseExchangeRates() {}", viewModel.state.value.exchangeRatesCustomScript)
+
+            viewModel.processIntent(SettingsViewModel.Intent.ResetExchangeRatesSettings)
+            advanceUntilIdle()
+
+            kotlin.test.assertEquals(
+                SettingsRepository.DEFAULT_EXCHANGE_RATES_PRIMARY_URL,
+                viewModel.state.value.exchangeRatesPrimaryUrl,
+            )
+            kotlin.test.assertEquals(
+                SettingsRepository.DEFAULT_EXCHANGE_RATES_SECONDARY_URL,
+                viewModel.state.value.exchangeRatesSecondaryUrl,
+            )
+            kotlin.test.assertEquals("", viewModel.state.value.exchangeRatesCustomScript)
+        }
+
     private class FakeApiServer : org.edranor.omnix.feature.api.ApiServer {
         private val _status =
             kotlinx.coroutines.flow.MutableStateFlow(org.edranor.omnix.feature.api.ApiServerStatus.STOPPED)

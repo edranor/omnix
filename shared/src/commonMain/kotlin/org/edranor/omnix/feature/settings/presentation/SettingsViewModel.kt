@@ -71,6 +71,12 @@ data class SettingsViewState(
     val overrideReportTemplateTheme: Boolean = false,
     val availableReportThemes: List<org.edranor.omnix.feature.reports.domain.dsl.ReportTheme> = org.edranor.omnix.feature.reports.domain.dsl.ReportTheme.BUILT_IN_THEMES,
     val themesDirectoryPath: String = "",
+    val exchangeRatesPrimaryUrl: String = SettingsRepository.DEFAULT_EXCHANGE_RATES_PRIMARY_URL,
+    val exchangeRatesSecondaryUrl: String = SettingsRepository.DEFAULT_EXCHANGE_RATES_SECONDARY_URL,
+    val exchangeRatesCustomScript: String = "",
+    val isTestingRatesScript: Boolean = false,
+    val ratesScriptTestResult: String? = null,
+    val ratesScriptTestError: String? = null,
 )
 
 /**
@@ -83,6 +89,7 @@ data class SettingsViewState(
  * @param apiServer Local API server, optional.
  * @param reportPresentationManager Manager for resolving and listing report themes.
  * @param externalToolsLauncher Launcher for system file and folder operations.
+ * @param exchangeRateService Service for testing and resolving exchange rate sources, optional.
  */
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
@@ -92,6 +99,7 @@ class SettingsViewModel(
     private val apiServer: org.edranor.omnix.feature.api.ApiServer? = null,
     private val reportPresentationManager: org.edranor.omnix.feature.reports.domain.dsl.ReportPresentationManager = org.edranor.omnix.feature.reports.domain.dsl.ReportPresentationManager(),
     private val externalToolsLauncher: org.edranor.omnix.core.utils.ExternalToolsLauncher = org.edranor.omnix.core.utils.ExternalToolsLauncher(),
+    private val exchangeRateService: org.edranor.omnix.feature.referencedata.data.ExchangeRateService? = null,
 ) : ViewModel() {
     /**
      * User intents for updating settings values or running migration actions.
@@ -101,6 +109,24 @@ class SettingsViewModel(
 
         /** Updates the default currency code preference (or empty string for system locale default). */
         data class UpdateDefaultCurrency(val currency: String) : Intent
+
+        /** Updates primary online exchange rates API URL. */
+        data class UpdateExchangeRatesPrimaryUrl(val url: String) : Intent
+
+        /** Updates secondary / fallback online exchange rates API URL. */
+        data class UpdateExchangeRatesSecondaryUrl(val url: String) : Intent
+
+        /** Updates custom JavaScript parser script for exchange rates. */
+        data class UpdateExchangeRatesCustomScript(val script: String) : Intent
+
+        /** Resets exchange rates URLs and script to built-in defaults. */
+        data object ResetExchangeRatesSettings : Intent
+
+        /** Tests the exchange rate URL and script. */
+        data object TestExchangeRatesScript : Intent
+
+        /** Clears test result or error message. */
+        data object ClearRatesScriptTestResult : Intent
 
         data class UpdateDefaultBackupLocation(val path: String) : Intent
 
@@ -212,6 +238,21 @@ class SettingsViewModel(
                 _state.update { it.copy(defaultCurrency = v) }
                 val effectiveCode = v.trim().ifEmpty { getDefaultSystemCurrency() }
                 repository.setBaseCurrency(effectiveCode)
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.exchangeRatesPrimaryUrl.collect { u ->
+                _state.update { it.copy(exchangeRatesPrimaryUrl = u) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.exchangeRatesSecondaryUrl.collect { u ->
+                _state.update { it.copy(exchangeRatesSecondaryUrl = u) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.exchangeRatesCustomScript.collect { s ->
+                _state.update { it.copy(exchangeRatesCustomScript = s) }
             }
         }
         viewModelScope.launch(dispatcher) {
@@ -385,6 +426,12 @@ class SettingsViewModel(
                     repository.setBaseCurrency(effectiveCode)
                 }
             }
+            is Intent.UpdateExchangeRatesPrimaryUrl -> settingsRepository.updateExchangeRatesPrimaryUrl(intent.url)
+            is Intent.UpdateExchangeRatesSecondaryUrl -> settingsRepository.updateExchangeRatesSecondaryUrl(intent.url)
+            is Intent.UpdateExchangeRatesCustomScript -> settingsRepository.updateExchangeRatesCustomScript(intent.script)
+            is Intent.ResetExchangeRatesSettings -> settingsRepository.resetExchangeRatesSettings()
+            is Intent.TestExchangeRatesScript -> testExchangeRatesScript()
+            is Intent.ClearRatesScriptTestResult -> _state.update { it.copy(ratesScriptTestResult = null, ratesScriptTestError = null) }
             is Intent.UpdateDefaultBackupLocation -> settingsRepository.updateDefaultBackupLocation(intent.path)
             is Intent.UpdateBackupOnExit -> settingsRepository.updateBackupOnExit(intent.enabled)
             is Intent.UpdateDefaultLayoutsLocation -> settingsRepository.updateDefaultLayoutsLocation(intent.path)
@@ -479,6 +526,48 @@ class SettingsViewModel(
 
     private fun updateState(action: Action) {
         _state.update { reduce(it, action) }
+    }
+
+    private fun testExchangeRatesScript() {
+        if (exchangeRateService == null) return
+        viewModelScope.launch(dispatcher) {
+            _state.update { it.copy(isTestingRatesScript = true, ratesScriptTestResult = null, ratesScriptTestError = null) }
+            try {
+                val effectiveCode = _state.value.defaultCurrency.trim().ifEmpty { getDefaultSystemCurrency() }
+                val url = _state.value.exchangeRatesPrimaryUrl
+                val script =
+                    _state.value.exchangeRatesCustomScript.ifBlank {
+                        org.edranor.omnix.feature.referencedata.data.DefaultExchangeRateScript.loadDefaultScript()
+                    }
+                val res = exchangeRateService.testScript(url, effectiveCode, script)
+                if (res.isSuccess) {
+                    val map = res.getOrThrow()
+                    val sample = map.entries.take(8).joinToString(", ") { "${it.key}: ${it.value}" }
+                    _state.update {
+                        it.copy(
+                            isTestingRatesScript = false,
+                            ratesScriptTestResult = "Extracted ${map.size} exchange rates against $effectiveCode.\n\nSample:\n$sample",
+                        )
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            isTestingRatesScript = false,
+                            ratesScriptTestError = res.exceptionOrNull()?.message ?: "Unknown test error",
+                        )
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        isTestingRatesScript = false,
+                        ratesScriptTestError = e.message ?: "Unknown test error",
+                    )
+                }
+            }
+        }
     }
 
     private fun reapplyFormattingRules() {

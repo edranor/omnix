@@ -419,6 +419,24 @@ fun SettingsScreen(
                                 onUpdateDefaultCurrency = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultCurrency(it))
                                 },
+                                onUpdateExchangeRatesPrimaryUrl = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateExchangeRatesPrimaryUrl(it))
+                                },
+                                onUpdateExchangeRatesSecondaryUrl = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateExchangeRatesSecondaryUrl(it))
+                                },
+                                onUpdateExchangeRatesCustomScript = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateExchangeRatesCustomScript(it))
+                                },
+                                onResetExchangeRatesSettings = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.ResetExchangeRatesSettings)
+                                },
+                                onTestExchangeRatesScript = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.TestExchangeRatesScript)
+                                },
+                                onClearRatesScriptTestResult = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.ClearRatesScriptTestResult)
+                                },
                             )
                         }
                         "reports" -> {

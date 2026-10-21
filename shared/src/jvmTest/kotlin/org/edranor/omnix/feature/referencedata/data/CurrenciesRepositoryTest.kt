@@ -192,4 +192,30 @@ class CurrenciesRepositoryTest {
                 }
             assertTrue(exception.message?.contains("Cannot unset base currency USD") == true)
         }
+
+    @Test
+    fun testUpdateExchangeRates_updatesNonBaseCurrenciesOnly() =
+        runTest {
+            repository.upsertCurrency(CurrencyModel(code = "GBP", name = "British Pound", rateToBase = 1.0, isBase = true))
+            repository.upsertCurrency(CurrencyModel(code = "USD", name = "US Dollar", rateToBase = 1.25, isBase = false))
+            repository.upsertCurrency(CurrencyModel(code = "EUR", name = "Euro", rateToBase = 1.15, isBase = false))
+
+            val updatedCount =
+                repository.updateExchangeRates(
+                    mapOf(
+                        "USD" to 1.305,
+                        "EUR" to 1.182,
+                        "GBP" to 999.0,
+                        "JPY" to 195.0,
+                    ),
+                )
+
+            assertEquals(2, updatedCount)
+            val usd = repository.getCurrencyByCode("USD").first()
+            assertEquals(1.305, usd?.rateToBase)
+            val eur = repository.getCurrencyByCode("EUR").first()
+            assertEquals(1.182, eur?.rateToBase)
+            val gbp = repository.getCurrencyByCode("GBP").first()
+            assertEquals(1.0, gbp?.rateToBase)
+        }
 }

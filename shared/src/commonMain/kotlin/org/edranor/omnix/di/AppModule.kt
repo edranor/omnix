@@ -212,7 +212,7 @@ val appModule =
         factory { SectionsViewModel(get(), get(), get(), getOrNull()) }
         factory { CountryGroupsViewModel(get(), get()) }
         factory { ThemesViewModel(get()) }
-        factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull()) }
+        factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull(), exchangeRateService = getOrNull()) }
 
         factory {
             org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel(
@@ -394,7 +394,10 @@ val appModule =
             )
         }
         factory {
-            org.edranor.omnix.feature.referencedata.presentation.CurrenciesViewModel(get())
+            org.edranor.omnix.feature.referencedata.presentation.CurrenciesViewModel(
+                repository = get(),
+                exchangeRateService = getOrNull(),
+            )
         }
         factory {
             org.edranor.omnix.feature.referencedata.presentation.CertificationServicesViewModel(get(), getOrNull())
@@ -536,6 +539,8 @@ val repositoryModule =
         factory<org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository> {
             org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(get())
         }
+        single { org.edranor.omnix.feature.referencedata.data.QuickJsExchangeRateParser() }
+        single { org.edranor.omnix.feature.referencedata.data.ExchangeRateService(get(), get()) }
         factory<org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository> {
             org.edranor.omnix.feature.referencedata.data.CertificationServicesRepositoryImpl(get())
         }

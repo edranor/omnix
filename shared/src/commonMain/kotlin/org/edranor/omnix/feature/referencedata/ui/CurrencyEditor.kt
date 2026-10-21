@@ -20,16 +20,26 @@ package org.edranor.omnix.feature.referencedata.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
@@ -60,6 +71,8 @@ import org.edranor.omnix.ui.components.DesktopInspectorHeader
  * @param deletingCurrency The currency currently being deleted, or null if none.
  * @param isAdding Whether the user is currently adding a new currency.
  * @param appError An optional error message to display in an alert dialog.
+ * @param isUpdatingRates Whether online rate updating is in progress.
+ * @param ratesUpdateMessage Notification message after updating exchange rates.
  * @param onSetAdding Callback to toggle the adding state.
  * @param onSetEditing Callback to set or clear the currently editing currency.
  * @param onAttemptDelete Callback to initiate deletion of a currency.
@@ -67,6 +80,8 @@ import org.edranor.omnix.ui.components.DesktopInspectorHeader
  * @param onCancelDelete Callback to cancel the deletion of a currency.
  * @param onSave Callback to save a currency.
  * @param onClearError Callback to dismiss the error dialog.
+ * @param onUpdateRatesOnline Callback to trigger online exchange rate fetch.
+ * @param onClearRatesUpdateMessage Callback to dismiss the rates update notification.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -76,6 +91,8 @@ fun CurrencyEditor(
     deletingCurrency: CurrencyModel?,
     isAdding: Boolean,
     appError: String?,
+    isUpdatingRates: Boolean = false,
+    ratesUpdateMessage: String? = null,
     onSetAdding: (Boolean) -> Unit,
     onSetEditing: (CurrencyModel?) -> Unit,
     onAttemptDelete: (CurrencyModel) -> Unit,
@@ -83,6 +100,8 @@ fun CurrencyEditor(
     onCancelDelete: () -> Unit,
     onSave: (code: String, name: String, symbol: String?, rateToBase: Double, isBase: Boolean) -> Unit,
     onClearError: () -> Unit,
+    onUpdateRatesOnline: () -> Unit = {},
+    onClearRatesUpdateMessage: () -> Unit = {},
 ) {
     val columns =
         listOf(
@@ -120,6 +139,31 @@ fun CurrencyEditor(
         onDeleteClick = { onAttemptDelete(it) },
         selectedItem = editingCurrency,
         onRowClick = { onSetEditing(it) },
+        headerContent = {
+            OutlinedButton(
+                onClick = onUpdateRatesOnline,
+                enabled = !isUpdatingRates,
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                if (isUpdatingRates) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Updating...")
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.CloudDownload,
+                        contentDescription = "Update Rates Online",
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Update Rates")
+                }
+            }
+        },
         inspectorContent =
             if (isAdding || editingCurrency != null) {
                 {
@@ -153,6 +197,17 @@ fun CurrencyEditor(
                     },
                     dismissButton = {
                         TextButton(onClick = onCancelDelete) { Text("Cancel") }
+                    },
+                )
+            }
+
+            if (ratesUpdateMessage != null) {
+                AlertDialog(
+                    onDismissRequest = onClearRatesUpdateMessage,
+                    title = { Text("Exchange Rates") },
+                    text = { Text(ratesUpdateMessage) },
+                    confirmButton = {
+                        TextButton(onClick = onClearRatesUpdateMessage) { Text("OK") }
                     },
                 )
             }

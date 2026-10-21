@@ -1646,6 +1646,11 @@ UPDATE currency_rate
 SET name = ?, symbol = ?, rate_to_base = ?, is_base = ?, updated_at = CURRENT_TIMESTAMP
 WHERE code = ?;
 
+updateCurrencyRateToBase:
+UPDATE currency_rate
+SET rate_to_base = ?, updated_at = CURRENT_TIMESTAMP
+WHERE code = ? AND is_base = 0;
+
 clearBaseCurrency:
 UPDATE currency_rate SET is_base = 0;
 

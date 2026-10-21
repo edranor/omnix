@@ -122,6 +122,23 @@ class CurrenciesRepositoryImpl(
             }
         }
     }
+
+    override suspend fun updateExchangeRates(rates: Map<String, Double>): Int {
+        return withContext(dispatcher) {
+            queries.transactionWithResult {
+                var updatedCount = 0
+                for ((code, rate) in rates) {
+                    val upperCode = code.trim().uppercase()
+                    val existing = queries.getCurrencyRateByCode(upperCode).executeAsOneOrNull()
+                    if (existing != null && existing.is_base == 0L) {
+                        queries.updateCurrencyRateToBase(rate, upperCode)
+                        updatedCount++
+                    }
+                }
+                updatedCount
+            }
+        }
+    }
 }
 
 /**

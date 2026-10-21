@@ -48,6 +48,42 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _defaultCurrency.value = clean
     }
 
+    private val _exchangeRatesPrimaryUrl =
+        MutableStateFlow(getSetting("exchange_rates_primary_url", SettingsRepository.DEFAULT_EXCHANGE_RATES_PRIMARY_URL))
+    override val exchangeRatesPrimaryUrl: StateFlow<String> = _exchangeRatesPrimaryUrl.asStateFlow()
+
+    override fun updateExchangeRatesPrimaryUrl(url: String) {
+        val clean = url.trim()
+        upsertSetting("exchange_rates_primary_url", clean)
+        _exchangeRatesPrimaryUrl.value = clean
+    }
+
+    private val _exchangeRatesSecondaryUrl =
+        MutableStateFlow(getSetting("exchange_rates_secondary_url", SettingsRepository.DEFAULT_EXCHANGE_RATES_SECONDARY_URL))
+    override val exchangeRatesSecondaryUrl: StateFlow<String> = _exchangeRatesSecondaryUrl.asStateFlow()
+
+    override fun updateExchangeRatesSecondaryUrl(url: String) {
+        val clean = url.trim()
+        upsertSetting("exchange_rates_secondary_url", clean)
+        _exchangeRatesSecondaryUrl.value = clean
+    }
+
+    private val _exchangeRatesCustomScript =
+        MutableStateFlow(getSetting("exchange_rates_custom_script", ""))
+    override val exchangeRatesCustomScript: StateFlow<String> = _exchangeRatesCustomScript.asStateFlow()
+
+    override fun updateExchangeRatesCustomScript(script: String) {
+        val clean = script.trim()
+        upsertSetting("exchange_rates_custom_script", clean)
+        _exchangeRatesCustomScript.value = clean
+    }
+
+    override fun resetExchangeRatesSettings() {
+        updateExchangeRatesPrimaryUrl(SettingsRepository.DEFAULT_EXCHANGE_RATES_PRIMARY_URL)
+        updateExchangeRatesSecondaryUrl(SettingsRepository.DEFAULT_EXCHANGE_RATES_SECONDARY_URL)
+        updateExchangeRatesCustomScript("")
+    }
+
     private val _activeDatabaseName = MutableStateFlow(getSetting("active_database_name", "omnix.db"))
     override val activeDatabaseName: StateFlow<String> = _activeDatabaseName.asStateFlow()
 

@@ -50,4 +50,12 @@ interface CurrenciesRepository {
      * Sets the specified currency as the base currency and adjusts other currencies to non-base.
      */
     suspend fun setBaseCurrency(code: String)
+
+    /**
+     * Batch updates exchange rates for existing non-base currencies against the base currency.
+     *
+     * @param rates Map of currency code to rate relative to base currency.
+     * @return Number of currencies updated in the database.
+     */
+    suspend fun updateExchangeRates(rates: Map<String, Double>): Int
 }

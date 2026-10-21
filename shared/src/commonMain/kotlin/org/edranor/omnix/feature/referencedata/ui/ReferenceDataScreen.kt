@@ -524,6 +524,8 @@ fun ReferenceDataScreen(
                             deletingCurrency = state.deletingCurrency,
                             isAdding = state.isAddingCurrency,
                             appError = state.appError,
+                            isUpdatingRates = state.isUpdatingRates,
+                            ratesUpdateMessage = state.ratesUpdateMessage,
                             onSetAdding = { vm.processIntent(CurrenciesViewModel.Intent.SetAddingCurrency(it)) },
                             onSetEditing = { vm.processIntent(CurrenciesViewModel.Intent.SetEditingCurrency(it)) },
                             onAttemptDelete = { vm.processIntent(CurrenciesViewModel.Intent.AttemptDeleteCurrency(it)) },
@@ -533,6 +535,8 @@ fun ReferenceDataScreen(
                                 vm.processIntent(CurrenciesViewModel.Intent.SaveCurrency(code, name, symbol, rateToBase, isBase))
                             },
                             onClearError = { vm.processIntent(CurrenciesViewModel.Intent.ClearError) },
+                            onUpdateRatesOnline = { vm.processIntent(CurrenciesViewModel.Intent.UpdateRatesOnline) },
+                            onClearRatesUpdateMessage = { vm.processIntent(CurrenciesViewModel.Intent.ClearRatesUpdateMessage) },
                         )
                     }
                     ReferenceDataTable.LOCATIONS -> {

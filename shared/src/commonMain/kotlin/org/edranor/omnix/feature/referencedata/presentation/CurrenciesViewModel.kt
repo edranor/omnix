@@ -26,8 +26,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.referencedata.data.ExchangeRateService
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 
@@ -38,12 +40,16 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepos
  * @property editingCurrency Currency model currently being edited, or null.
  * @property deletingCurrency Currency model pending deletion, or null.
  * @property isAddingCurrency Whether the add currency dialog is visible.
+ * @property isUpdatingRates Whether online rate updating is in progress.
+ * @property ratesUpdateMessage Notification message after updating exchange rates.
  */
 data class CurrenciesViewState(
     val appError: String? = null,
     val editingCurrency: CurrencyModel? = null,
     val deletingCurrency: CurrencyModel? = null,
     val isAddingCurrency: Boolean = false,
+    val isUpdatingRates: Boolean = false,
+    val ratesUpdateMessage: String? = null,
 )
 
 /**
@@ -51,10 +57,12 @@ data class CurrenciesViewState(
  *
  * @param repository Repository for currency rates.
  * @param defaultDispatcher Coroutine dispatcher for background tasks.
+ * @param exchangeRateService Service for fetching online exchange rates and parsing with QuickJS.
  */
 class CurrenciesViewModel(
     private val repository: CurrenciesRepository,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val exchangeRateService: ExchangeRateService? = null,
 ) : ViewModel() {
     /**
      * User intents supported by [CurrenciesViewModel].
@@ -77,6 +85,12 @@ class CurrenciesViewModel(
 
         /** Cancels the pending currency deletion. */
         data object CancelDeleteCurrency : Intent
+
+        /** Triggers updating exchange rates online using ExchangeRateService. */
+        data object UpdateRatesOnline : Intent
+
+        /** Clears the rates update notification message. */
+        data object ClearRatesUpdateMessage : Intent
 
         /** Saves or updates a currency rate. */
         data class SaveCurrency(
@@ -124,6 +138,47 @@ class CurrenciesViewModel(
             is Intent.CancelDeleteCurrency -> _state.update { reduce(it, Action.SetDeletingCurrency(null)) }
             is Intent.ConfirmDeleteCurrency -> confirmDelete()
             is Intent.SaveCurrency -> saveCurrency(intent)
+            is Intent.UpdateRatesOnline -> updateRatesOnline()
+            is Intent.ClearRatesUpdateMessage -> _state.update { it.copy(ratesUpdateMessage = null) }
+        }
+    }
+
+    private fun updateRatesOnline() {
+        if (exchangeRateService == null) return
+        viewModelScope.launch(defaultDispatcher) {
+            _state.update { it.copy(isUpdatingRates = true, ratesUpdateMessage = null) }
+            try {
+                val allCurrencies = repository.getAllCurrencies().first()
+                val baseCurrency = allCurrencies.firstOrNull { it.isBase }?.code ?: "USD"
+                val result = exchangeRateService.fetchRates(baseCurrency)
+                if (result.isSuccess) {
+                    val fetchResult = result.getOrThrow()
+                    val count = repository.updateExchangeRates(fetchResult.rates)
+                    val fallbackNote = if (fetchResult.isFallback) " (via fallback source)" else ""
+                    _state.update {
+                        it.copy(
+                            isUpdatingRates = false,
+                            ratesUpdateMessage = "Updated $count exchange rates against $baseCurrency$fallbackNote",
+                        )
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            isUpdatingRates = false,
+                            appError = result.exceptionOrNull()?.message ?: "Failed to update exchange rates",
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        isUpdatingRates = false,
+                        appError = e.message ?: "Failed to update exchange rates",
+                    )
+                }
+            }
         }
     }
 

@@ -33,6 +33,32 @@ interface SettingsRepository {
     /** Updates the default currency code. */
     fun updateDefaultCurrency(currency: String)
 
+    /** Observable state of the primary online exchange rates API URL. */
+    val exchangeRatesPrimaryUrl: StateFlow<String>
+
+    /** Updates the primary online exchange rates API URL. */
+    fun updateExchangeRatesPrimaryUrl(url: String)
+
+    /** Observable state of the secondary/fallback online exchange rates API URL. */
+    val exchangeRatesSecondaryUrl: StateFlow<String>
+
+    /** Updates the secondary/fallback online exchange rates API URL. */
+    fun updateExchangeRatesSecondaryUrl(url: String)
+
+    /** Observable state of custom JavaScript exchange rate parser script (empty string indicates using built-in default). */
+    val exchangeRatesCustomScript: StateFlow<String>
+
+    /** Updates the custom JavaScript exchange rate parser script. */
+    fun updateExchangeRatesCustomScript(script: String)
+
+    /** Resets exchange rates URLs and custom script to defaults. */
+    fun resetExchangeRatesSettings()
+
+    companion object {
+        const val DEFAULT_EXCHANGE_RATES_PRIMARY_URL = "https://open.er-api.com/v6/latest/{base}"
+        const val DEFAULT_EXCHANGE_RATES_SECONDARY_URL = "https://api.frankfurter.dev/v1/latest?base={base}"
+    }
+
     /** Observable state of the currently active database filename. */
     val activeDatabaseName: StateFlow<String>
 
