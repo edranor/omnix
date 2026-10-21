@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -42,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,11 +63,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.sync.data.MobileSyncClient
 import org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer
+import org.edranor.omnix.feature.sync.domain.PlatformSnapshotSink
 import org.edranor.omnix.feature.sync.domain.SyncConnectionConfig
 import org.edranor.omnix.feature.sync.domain.SyncInfoResponse
 import org.edranor.omnix.theme.Dimens
@@ -103,6 +109,7 @@ fun MobileSyncReceiverDialog(
     val storedAddress = remember { settingsRepository?.syncDesktopAddress?.value ?: "" }
     val storedKey = remember { settingsRepository?.syncMobileKey?.value ?: "" }
     var addressInput by remember { mutableStateOf(storedAddress) }
+    var addressError by remember { mutableStateOf<String?>(null) }
     var tokenInput by remember { mutableStateOf(storedKey) }
     var currentStep by remember { mutableStateOf(SyncStep.CONFIG) }
     var isConnecting by remember { mutableStateOf(autoConnect && storedAddress.isNotBlank()) }
@@ -113,6 +120,17 @@ fun MobileSyncReceiverDialog(
     var totalBytesToDownload by remember { mutableLongStateOf(0L) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var isOpeningDatabase by remember { mutableStateOf(false) }
+
+    var currentSink by remember { mutableStateOf<PlatformSnapshotSink?>(null) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
+
+    val handleDismiss: () -> Unit = {
+        downloadJob?.cancel()
+        currentSink?.abort()
+        currentSink = null
+        downloadJob = null
+        onDismiss()
+    }
 
     // Keep mobile display awake and prevent screensaver while downloading or restoring
     PlatformKeepScreenOn(enabled = currentStep == SyncStep.DOWNLOADING || currentStep == SyncStep.APPLYING)
@@ -126,6 +144,48 @@ fun MobileSyncReceiverDialog(
         }
     }
 
+    fun startDownload(config: SyncConnectionConfig) {
+        currentStep = SyncStep.DOWNLOADING
+        bytesDownloaded = 0L
+        totalBytesToDownload = serverInfo?.databaseSizeBytes ?: 0L
+        downloadProgress = 0f
+
+        downloadJob =
+            scope.launch {
+                try {
+                    val sink = PlatformDatabaseRestorer.openStagingSink()
+                    currentSink = sink
+                    val downloadResult =
+                        syncClient.downloadSnapshotToSink(config, sink) { downloaded, total ->
+                            bytesDownloaded = downloaded
+                            totalBytesToDownload = if (total > 0L) total else totalBytesToDownload
+                            downloadProgress =
+                                if (totalBytesToDownload > 0L) {
+                                    (downloaded.toFloat() / totalBytesToDownload.toFloat()).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                }
+                        }
+
+                    if (downloadResult.isSuccess) {
+                        settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDate())
+                        currentStep = SyncStep.COMPLETE
+                    } else {
+                        statusMessage = downloadResult.exceptionOrNull()?.message ?: "Download failed."
+                        currentStep = SyncStep.ERROR
+                    }
+                } catch (_: CancellationException) {
+                    currentSink?.abort()
+                } catch (e: Exception) {
+                    statusMessage = e.message ?: "Download failed."
+                    currentStep = SyncStep.ERROR
+                } finally {
+                    currentSink = null
+                    downloadJob = null
+                }
+            }
+    }
+
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (autoConnect && storedAddress.isNotBlank()) {
             val config = parseConfig()
@@ -136,7 +196,7 @@ fun MobileSyncReceiverDialog(
                 isConnecting = false
                 if (result.isSuccess) {
                     serverInfo = result.getOrNull()
-                    currentStep = SyncStep.READY_TO_DOWNLOAD
+                    startDownload(config)
                 } else {
                     statusMessage = result.exceptionOrNull()?.message ?: "Failed to connect to desktop server."
                     currentStep = SyncStep.ERROR
@@ -148,7 +208,7 @@ fun MobileSyncReceiverDialog(
     }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = handleDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
@@ -200,13 +260,13 @@ fun MobileSyncReceiverDialog(
                         }
                     }
 
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = handleDismiss) {
                         Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
                     }
                 }
 
                 when (currentStep) {
-                    SyncStep.CONFIG, SyncStep.ERROR -> {
+                    SyncStep.CONFIG -> {
                         if (isConnecting) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
@@ -219,36 +279,19 @@ fun MobileSyncReceiverDialog(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                TextButton(onClick = { isConnecting = false }) {
+                                TextButton(
+                                    onClick = {
+                                        if (autoConnect) {
+                                            handleDismiss()
+                                        } else {
+                                            isConnecting = false
+                                        }
+                                    },
+                                ) {
                                     Text("Cancel")
                                 }
                             }
                         } else {
-                            if (statusMessage != null && currentStep == SyncStep.ERROR) {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.errorContainer,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.ErrorOutline,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                                        )
-                                        Text(
-                                            text = statusMessage ?: "",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onErrorContainer,
-                                        )
-                                    }
-                                }
-                            }
-
                             if (PlatformQrScanner.isSupported) {
                                 Button(
                                     onClick = {
@@ -258,15 +301,18 @@ fun MobileSyncReceiverDialog(
                                                 if (parsed != null) {
                                                     val cleanHostPort = "${parsed.host}:${parsed.port}"
                                                     addressInput = cleanHostPort
+                                                    addressError = null
                                                     if (!parsed.token.isNullOrBlank()) {
                                                         tokenInput = parsed.token
                                                         settingsRepository?.updateSyncMobileKey(parsed.token)
                                                     }
                                                     settingsRepository?.updateSyncDesktopAddress(cleanHostPort)
 
+                                                    isConnecting = true
                                                     statusMessage = null
                                                     scope.launch {
                                                         val result = syncClient.getSyncInfo(parsed)
+                                                        isConnecting = false
                                                         if (result.isSuccess) {
                                                             serverInfo = result.getOrNull()
                                                             currentStep = SyncStep.READY_TO_DOWNLOAD
@@ -318,6 +364,7 @@ fun MobileSyncReceiverDialog(
                                 value = addressInput,
                                 onValueChange = {
                                     addressInput = it
+                                    addressError = null
                                     val parsed = SyncConnectionConfig.parse(it)
                                     if (parsed?.token != null && tokenInput.isBlank()) {
                                         tokenInput = parsed.token
@@ -326,9 +373,13 @@ fun MobileSyncReceiverDialog(
                                 label = { Text("Desktop IP / Link (e.g. 192.168.1.100:8765)") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
+                                isError = addressError != null,
                                 trailingIcon = {
                                     if (addressInput.isNotEmpty()) {
-                                        IconButton(onClick = { addressInput = "" }) {
+                                        IconButton(onClick = {
+                                            addressInput = ""
+                                            addressError = null
+                                        }) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Close,
                                                 contentDescription = "Clear address",
@@ -338,7 +389,13 @@ fun MobileSyncReceiverDialog(
                                     }
                                 },
                                 supportingText = {
-                                    if (storedAddress.isNotBlank() && addressInput == storedAddress) {
+                                    if (addressError != null) {
+                                        Text(
+                                            text = addressError!!,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    } else if (storedAddress.isNotBlank() && addressInput == storedAddress) {
                                         Text(
                                             text = "Using saved desktop address",
                                             style = MaterialTheme.typography.bodySmall,
@@ -387,14 +444,19 @@ fun MobileSyncReceiverDialog(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
+                                OutlinedButton(
+                                    onClick = handleDismiss,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Cancel")
+                                }
                                 Button(
                                     onClick = {
                                         val config = parseConfig()
                                         if (config == null) {
-                                            statusMessage = "Please enter a valid IP address or pairing link."
-                                            currentStep = SyncStep.ERROR
+                                            addressError = "Please enter a valid IP address or pairing link."
                                             return@Button
                                         }
 
@@ -413,9 +475,11 @@ fun MobileSyncReceiverDialog(
                                             settingsRepository?.updateSyncMobileKey(tokenInput.trim())
                                         }
 
+                                        isConnecting = true
                                         statusMessage = null
                                         scope.launch {
                                             val result = syncClient.getSyncInfo(config)
+                                            isConnecting = false
                                             if (result.isSuccess) {
                                                 serverInfo = result.getOrNull()
                                                 currentStep = SyncStep.READY_TO_DOWNLOAD
@@ -425,6 +489,7 @@ fun MobileSyncReceiverDialog(
                                             }
                                         }
                                     },
+                                    modifier = Modifier.weight(2f),
                                 ) {
                                     Text("Connect to Desktop")
                                 }
@@ -472,49 +537,26 @@ fun MobileSyncReceiverDialog(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Button(
-                                onClick = { currentStep = SyncStep.CONFIG },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text("Back")
+                            TextButton(onClick = { currentStep = SyncStep.CONFIG }) {
+                                Text("Change IP")
                             }
 
-                            Button(
-                                onClick = {
-                                    val config = parseConfig() ?: return@Button
-                                    currentStep = SyncStep.DOWNLOADING
-                                    bytesDownloaded = 0L
-                                    totalBytesToDownload = serverInfo?.databaseSizeBytes ?: 0L
-                                    downloadProgress = 0f
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = handleDismiss) {
+                                    Text("Cancel")
+                                }
 
-                                    scope.launch {
-                                        val sink = PlatformDatabaseRestorer.openStagingSink()
-                                        val downloadResult =
-                                            syncClient.downloadSnapshotToSink(config, sink) { downloaded, total ->
-                                                bytesDownloaded = downloaded
-                                                totalBytesToDownload = if (total > 0L) total else totalBytesToDownload
-                                                downloadProgress =
-                                                    if (totalBytesToDownload > 0L) {
-                                                        (downloaded.toFloat() / totalBytesToDownload.toFloat()).coerceIn(0f, 1f)
-                                                    } else {
-                                                        0f
-                                                    }
-                                            }
-
-                                        if (downloadResult.isSuccess) {
-                                            settingsRepository?.updateSyncLastSyncedTimestamp(getCurrentIsoDate())
-                                            currentStep = SyncStep.COMPLETE
-                                        } else {
-                                            statusMessage = downloadResult.exceptionOrNull()?.message ?: "Download failed."
-                                            currentStep = SyncStep.ERROR
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.weight(2f),
-                            ) {
-                                Text("Download")
+                                Button(
+                                    onClick = {
+                                        val config = parseConfig() ?: return@Button
+                                        startDownload(config)
+                                    },
+                                ) {
+                                    Text("Download")
+                                }
                             }
                         }
                     }
@@ -552,6 +594,11 @@ fun MobileSyncReceiverDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            }
+
+                            Spacer(modifier = Modifier.height(4.dp))
+                            TextButton(onClick = handleDismiss) {
+                                Text("Cancel")
                             }
                         }
                     }
@@ -598,7 +645,7 @@ fun MobileSyncReceiverDialog(
                                     Text(
                                         text = "Successfully updated database (${formatOneDecimal(
                                             sizeMb,
-                                        )} MB). Tap Open Collection to load your collection.",
+                                        )} MB). Tap Open Database to load your collection.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     )
@@ -632,6 +679,95 @@ fun MobileSyncReceiverDialog(
                                 Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Open Database")
+                            }
+                        }
+                    }
+
+                    SyncStep.ERROR -> {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Sync / Connection Failed",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                    )
+                                    Text(
+                                        text = statusMessage ?: "An error occurred while communicating with the desktop server.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                    )
+                                    if (addressInput.isNotBlank()) {
+                                        Text(
+                                            text = "Target: $addressInput. Ensure Omnix Desktop is running and on the same Wi-Fi.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = handleDismiss,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Cancel")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    statusMessage = null
+                                    currentStep = SyncStep.CONFIG
+                                },
+                                modifier = Modifier.weight(1.3f),
+                            ) {
+                                Text("Change IP")
+                            }
+                            Button(
+                                onClick = {
+                                    val config = parseConfig()
+                                    if (config != null) {
+                                        isConnecting = true
+                                        statusMessage = null
+                                        scope.launch {
+                                            val result = syncClient.getSyncInfo(config)
+                                            isConnecting = false
+                                            if (result.isSuccess) {
+                                                serverInfo = result.getOrNull()
+                                                startDownload(config)
+                                            } else {
+                                                statusMessage = result.exceptionOrNull()?.message ?: "Failed to connect to desktop server."
+                                                currentStep = SyncStep.ERROR
+                                            }
+                                        }
+                                    } else {
+                                        currentStep = SyncStep.CONFIG
+                                    }
+                                },
+                                modifier = Modifier.weight(1.2f),
+                            ) {
+                                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Retry")
                             }
                         }
                     }
