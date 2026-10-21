@@ -50,7 +50,12 @@ function parseExchangeRates(responseText, baseCurrency) {
                 code = code.substring(3);
             }
             if (code.length === 3) {
-                result[code] = val;
+                var rateToBase = 1.0 / val;
+                if (rateToBase >= 0.0001) {
+                    result[code] = Math.round(rateToBase * 1000000) / 1000000;
+                } else {
+                    result[code] = rateToBase;
+                }
             }
         }
     }

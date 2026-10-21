@@ -111,8 +111,8 @@ class ExchangeRateServiceTest {
             val fetchResult = result.getOrThrow()
             assertFalse(fetchResult.isFallback)
             assertEquals("http://127.0.0.1:$port/api/primary/latest/GBP", fetchResult.sourceUrl)
-            assertEquals(1.305, fetchResult.rates["USD"])
-            assertEquals(1.182, fetchResult.rates["EUR"])
+            assertEquals(0.766284, fetchResult.rates["USD"]!!, 0.000001)
+            assertEquals(0.846024, fetchResult.rates["EUR"]!!, 0.000001)
             assertEquals(1.0, fetchResult.rates["GBP"])
         }
 
@@ -126,8 +126,8 @@ class ExchangeRateServiceTest {
             assertTrue(result.isSuccess)
             val fetchResult = result.getOrThrow()
             assertTrue(fetchResult.isFallback)
-            assertEquals(1.310, fetchResult.rates["USD"])
-            assertEquals(1.185, fetchResult.rates["EUR"])
+            assertEquals(0.763359, fetchResult.rates["USD"]!!, 0.000001)
+            assertEquals(0.843882, fetchResult.rates["EUR"]!!, 0.000001)
         }
 
     @Test
@@ -138,6 +138,6 @@ class ExchangeRateServiceTest {
             val result = service.testScript(url, "GBP", script)
             assertTrue(result.isSuccess)
             val rates = result.getOrThrow()
-            assertEquals(1.305, rates["USD"])
+            assertEquals(0.766284, rates["USD"]!!, 0.000001)
         }
 }

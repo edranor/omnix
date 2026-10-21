@@ -48,9 +48,9 @@ class QuickJsExchangeRateParserTest {
             assertTrue(result.isSuccess)
             val rates = result.getOrThrow()
             assertEquals(1.0, rates["GBP"])
-            assertEquals(1.305, rates["USD"])
-            assertEquals(1.182, rates["EUR"])
-            assertEquals(1.785, rates["CAD"])
+            assertEquals(0.766284, rates["USD"]!!, 0.000001)
+            assertEquals(0.846024, rates["EUR"]!!, 0.000001)
+            assertEquals(0.560224, rates["CAD"]!!, 0.000001)
         }
 
     @Test
@@ -74,9 +74,9 @@ class QuickJsExchangeRateParserTest {
             assertTrue(result.isSuccess)
             val rates = result.getOrThrow()
             assertEquals(1.0, rates["GBP"])
-            assertEquals(1.182, rates["EUR"])
-            assertEquals(1.305, rates["USD"])
-            assertEquals(195.42, rates["JPY"])
+            assertEquals(0.846024, rates["EUR"]!!, 0.000001)
+            assertEquals(0.766284, rates["USD"]!!, 0.000001)
+            assertEquals(0.005117, rates["JPY"]!!, 0.000001)
         }
 
     @Test
@@ -98,8 +98,8 @@ class QuickJsExchangeRateParserTest {
             assertTrue(result.isSuccess)
             val rates = result.getOrThrow()
             assertEquals(1.0, rates["USD"])
-            assertEquals(0.92, rates["EUR"])
-            assertEquals(0.77, rates["GBP"])
+            assertEquals(1.086957, rates["EUR"]!!, 0.000001)
+            assertEquals(1.298701, rates["GBP"]!!, 0.000001)
         }
 
     @Test
@@ -125,6 +125,21 @@ class QuickJsExchangeRateParserTest {
             val rates = result.getOrThrow()
             assertEquals(1.0, rates["USD"])
             assertEquals(2.10, rates["EUR"]!!, 0.001)
+        }
+
+    @Test
+    fun testParseInvertsQuotesToRateToBase() =
+        runTest {
+            // When base is GBP, 1 GBP = 1.19 EUR and 1.33 USD
+            val json = """{"base": "GBP", "rates": {"EUR": 1.19, "USD": 1.33}}"""
+            val result = parser.parse(json, "GBP", defaultScript)
+            assertTrue(result.isSuccess)
+            val rates = result.getOrThrow()
+            assertEquals(1.0, rates["GBP"])
+            // 1 EUR = 1 / 1.19 ≈ 0.840336 GBP (rate to base)
+            assertEquals(0.840336, rates["EUR"]!!, 0.000001)
+            // 1 USD = 1 / 1.33 ≈ 0.75188 GBP (rate to base)
+            assertEquals(0.751880, rates["USD"]!!, 0.000001)
         }
 
     @Test

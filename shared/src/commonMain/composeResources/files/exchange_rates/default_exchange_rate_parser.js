@@ -50,7 +50,14 @@ function parseExchangeRates(responseText, baseCurrency) {
                 code = code.substring(3);
             }
             if (code.length === 3) {
-                result[code] = val;
+                // Public endpoints return foreign currency units per 1 unit of base currency (e.g., 1 GBP = 1.33 USD).
+                // Omnix rateToBase is the conversion multiplier to base (i.e., 1 USD = (1 / 1.33) ≈ 0.75188 GBP).
+                var rateToBase = 1.0 / val;
+                if (rateToBase >= 0.0001) {
+                    result[code] = Math.round(rateToBase * 1000000) / 1000000;
+                } else {
+                    result[code] = rateToBase;
+                }
             }
         }
     }

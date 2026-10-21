@@ -349,9 +349,9 @@ class CurrenciesViewModelTest {
 
                 assertTrue(vmWithService.state.value.ratesUpdateMessage?.contains("Updated 2 exchange rates") == true)
                 val eur = repository.getCurrencyByCode("EUR").first()
-                assertEquals(1.185, eur?.rateToBase)
+                assertEquals(0.843882, eur?.rateToBase)
                 val usd = repository.getCurrencyByCode("USD").first()
-                assertEquals(1.310, usd?.rateToBase)
+                assertEquals(0.763359, usd?.rateToBase)
 
                 vmWithService.processIntent(CurrenciesViewModel.Intent.ClearRatesUpdateMessage)
                 assertNull(vmWithService.state.value.ratesUpdateMessage)
