@@ -43,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
@@ -53,6 +54,7 @@ import org.edranor.omnix.ui.components.DesktopInspectorHeader
  * Editor component for viewing, creating, updating, and deleting physical inventory locations.
  *
  * @param locations The list of location models to display.
+ * @param availableCategories The list of categories available for assignment.
  * @param onAdd Callback invoked when creating a new location.
  * @param onEdit Callback invoked when updating an existing location.
  * @param onDelete Callback invoked when deleting a location.
@@ -60,6 +62,7 @@ import org.edranor.omnix.ui.components.DesktopInspectorHeader
 @Composable
 fun LocationEditor(
     locations: List<LocationModel>,
+    availableCategories: List<CategoryModel> = emptyList(),
     onAdd: (name: String, type: String, parentId: String?, categoryId: String?) -> Unit,
     onEdit: (id: String, name: String, type: String, parentId: String?, categoryId: String?) -> Unit,
     onDelete: (id: String) -> Unit,
@@ -117,6 +120,7 @@ fun LocationEditor(
                     LocationInspectorPane(
                         initialLocation = currentLocToEdit,
                         availableLocations = availableParents,
+                        availableCategories = availableCategories,
                         onClose = {
                             showAddInspector = false
                             locationToEdit = null
@@ -170,6 +174,7 @@ private val LOCATION_TYPE_PRESETS = listOf("Album", "Page", "Binder", "Stockbook
  *
  * @param initialLocation The existing location being edited, or null when adding a new one.
  * @param availableLocations Candidate locations that can serve as the parent location.
+ * @param availableCategories Candidate categories that can be associated with the location.
  * @param onClose Callback invoked when closing without saving.
  * @param onSave Callback invoked when saving location changes.
  * @param onDelete Callback invoked when deleting the location.
@@ -179,6 +184,7 @@ private val LOCATION_TYPE_PRESETS = listOf("Album", "Page", "Binder", "Stockbook
 fun LocationInspectorPane(
     initialLocation: LocationModel?,
     availableLocations: List<LocationModel> = emptyList(),
+    availableCategories: List<CategoryModel> = emptyList(),
     onClose: () -> Unit,
     onSave: (name: String, type: String, parentLocationId: String?, categoryId: String?) -> Unit,
     onDelete: (() -> Unit)? = null,
@@ -187,9 +193,10 @@ fun LocationInspectorPane(
     var name by remember(initialLocation) { mutableStateOf(initialLocation?.name ?: "") }
     var type by remember(initialLocation) { mutableStateOf(initialLocation?.type ?: "Album") }
     var parentLocationId by remember(initialLocation) { mutableStateOf(initialLocation?.parentLocationId) }
-    var categoryId by remember(initialLocation) { mutableStateOf(initialLocation?.categoryId ?: "") }
+    var categoryId by remember(initialLocation) { mutableStateOf(initialLocation?.categoryId) }
     var parentDropdownExpanded by remember { mutableStateOf(false) }
     var typeDropdownExpanded by remember { mutableStateOf(false) }
+    var categoryDropdownExpanded by remember { mutableStateOf(false) }
 
     val focusRequester = remember { FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(initialLocation) {
@@ -200,8 +207,14 @@ fun LocationInspectorPane(
     val selectedParent = availableLocations.find { it.id == parentLocationId }
     val parentDisplayText = selectedParent?.let { it.fullPath ?: it.name } ?: "None (Top Level)"
 
+    val selectedCategory = availableCategories.find { it.id == categoryId }
+    val categoryDisplayText =
+        selectedCategory?.name
+            ?: initialLocation?.categoryName
+            ?: (categoryId?.takeIf { it.isNotBlank() } ?: "None (Global)")
+
     val saveAction = {
-        onSave(name.trim(), type.trim(), parentLocationId, categoryId.trim().ifBlank { null })
+        onSave(name.trim(), type.trim(), parentLocationId, categoryId?.trim()?.ifBlank { null })
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -269,12 +282,29 @@ fun LocationInspectorPane(
                 }
             }
 
-            DesktopFormField(
-                label = "Category ID (optional)",
-                value = categoryId,
-                onValueChange = { categoryId = it },
-                placeholder = "e.g. stamps, coins",
-            )
+            DesktopDropdownField(
+                label = "Category",
+                value = categoryDisplayText,
+                expanded = categoryDropdownExpanded,
+                onExpandedChange = { categoryDropdownExpanded = it },
+            ) {
+                DropdownMenuItem(
+                    text = { Text("None (Global)") },
+                    onClick = {
+                        categoryId = null
+                        categoryDropdownExpanded = false
+                    },
+                )
+                availableCategories.forEach { cat ->
+                    DropdownMenuItem(
+                        text = { Text(cat.name) },
+                        onClick = {
+                            categoryId = cat.id
+                            categoryDropdownExpanded = false
+                        },
+                    )
+                }
+            }
         }
 
         DesktopInspectorFooter(
@@ -292,6 +322,7 @@ fun LocationInspectorPane(
  *
  * @param initialLocation The existing location being edited, or null when adding a new one.
  * @param availableLocations Candidate locations that can serve as the parent location.
+ * @param availableCategories Candidate categories that can be associated with the location.
  * @param onDismiss Callback invoked when dismissing the dialog without saving.
  * @param onSave Callback invoked when saving location changes.
  */
@@ -299,6 +330,7 @@ fun LocationInspectorPane(
 fun LocationDialog(
     initialLocation: LocationModel?,
     availableLocations: List<LocationModel> = emptyList(),
+    availableCategories: List<CategoryModel> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (name: String, type: String, parentLocationId: String?, categoryId: String?) -> Unit,
 ) {
@@ -311,6 +343,7 @@ fun LocationDialog(
             LocationInspectorPane(
                 initialLocation = initialLocation,
                 availableLocations = availableLocations,
+                availableCategories = availableCategories,
                 onClose = onDismiss,
                 onSave = onSave,
             )

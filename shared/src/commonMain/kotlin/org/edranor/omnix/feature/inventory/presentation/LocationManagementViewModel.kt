@@ -28,23 +28,29 @@ import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 
 /**
  * UI state for physical inventory location management.
  *
  * @property locations Complete hierarchy of configured inventory storage locations.
+ * @property categories Available categories for assigning to locations.
  */
 data class LocationManagementViewState(
     val locations: List<LocationModel> = emptyList(),
+    val categories: List<CategoryModel> = emptyList(),
 )
 
 /**
  * ViewModel managing physical storage locations (creating, editing, and deleting storage containers and binders).
  *
  * @param inventoryRepository Repository for managing location records in the database.
+ * @param categoriesRepository Optional repository for loading categories.
  */
 class LocationManagementViewModel(
     private val inventoryRepository: InventoryRepository,
+    private val categoriesRepository: CategoriesRepository? = null,
 ) : ViewModel() {
     /**
      * User intents supported by [LocationManagementViewModel].
@@ -80,6 +86,9 @@ class LocationManagementViewModel(
 
         /** Updates the list of locations in state. */
         data class UpdateLocations(val locations: List<LocationModel>) : Action
+
+        /** Updates the list of categories in state. */
+        data class UpdateCategories(val categories: List<CategoryModel>) : Action
     }
 
     private val _state = MutableStateFlow(LocationManagementViewState())
@@ -93,6 +102,13 @@ class LocationManagementViewModel(
         viewModelScope.launch {
             inventoryRepository.getAllLocationViews().collect {
                 updateState(Action.UpdateLocations(it))
+            }
+        }
+        if (categoriesRepository != null) {
+            viewModelScope.launch {
+                categoriesRepository.getAllCategories().collect {
+                    updateState(Action.UpdateCategories(it))
+                }
             }
         }
     }
@@ -117,6 +133,7 @@ class LocationManagementViewModel(
         return when (action) {
             is Action.None -> state
             is Action.UpdateLocations -> state.copy(locations = action.locations)
+            is Action.UpdateCategories -> state.copy(categories = action.categories)
         }
     }
 

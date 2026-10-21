@@ -271,7 +271,12 @@ val appModule =
                 itemNotesRepository = getOrNull(),
             )
         }
-        factory { org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel(get()) }
+        factory {
+            org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel(
+                inventoryRepository = get(),
+                categoriesRepository = getOrNull(),
+            )
+        }
         factory { org.edranor.omnix.exporter.InventoryExporter() }
         factory {
             org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel(

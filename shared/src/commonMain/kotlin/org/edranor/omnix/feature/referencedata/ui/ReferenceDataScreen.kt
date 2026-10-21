@@ -545,6 +545,7 @@ fun ReferenceDataScreen(
                         val locations = state.locations
                         org.edranor.omnix.feature.inventory.ui.LocationEditor(
                             locations = locations,
+                            availableCategories = state.categories,
                             onAdd = {
                                     name,
                                     type,

@@ -29,7 +29,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.inventory.data.InventoryRepository
+import org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -41,6 +43,7 @@ class LocationManagementViewModelTest {
     private lateinit var database: OmnixDatabase
     private lateinit var driver: JdbcSqliteDriver
     private lateinit var repository: InventoryRepository
+    private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var viewModel: LocationManagementViewModel
 
     @Before
@@ -54,7 +57,8 @@ class LocationManagementViewModelTest {
         database = OmnixDatabase(driver)
 
         repository = InventoryRepository(database, testDispatcher)
-        viewModel = LocationManagementViewModel(repository)
+        categoriesRepository = CategoriesRepository(database, CategoryGradingDefaultsManager(null), null, testDispatcher)
+        viewModel = LocationManagementViewModel(repository, categoriesRepository)
     }
 
     @After
@@ -199,4 +203,52 @@ class LocationManagementViewModelTest {
         val pocketDescendants = org.edranor.omnix.feature.inventory.ui.getDescendantLocationIds("loc_pocket", all)
         assertTrue(pocketDescendants.isEmpty())
     }
+
+    @Test
+    fun testCategoriesLoadedIntoState() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            advanceUntilIdle()
+
+            val categories = viewModel.state.value.categories
+            assertTrue(categories.any { it.id == catId && it.name == "Stamps" })
+        }
+
+    @Test
+    fun testAddAndUpdateLocationWithCategory() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            advanceUntilIdle()
+
+            viewModel.processIntent(
+                LocationManagementViewModel.Intent.AddLocation(
+                    name = "Stamp Album",
+                    type = "Album",
+                    parentLocationId = null,
+                    categoryId = catId,
+                ),
+            )
+            advanceUntilIdle()
+
+            val locations = viewModel.state.value.locations
+            assertEquals(1, locations.size)
+            assertEquals("Stamp Album", locations[0].name)
+            assertEquals(catId, locations[0].categoryId)
+
+            // Update to global (null category)
+            viewModel.processIntent(
+                LocationManagementViewModel.Intent.UpdateLocation(
+                    id = locations[0].id,
+                    name = "Global Album",
+                    type = "Album",
+                    parentLocationId = null,
+                    categoryId = null,
+                ),
+            )
+            advanceUntilIdle()
+
+            val updated = viewModel.state.value.locations[0]
+            assertEquals("Global Album", updated.name)
+            assertEquals(null, updated.categoryId)
+        }
 }
