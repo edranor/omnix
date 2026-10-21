@@ -1,6 +1,10 @@
 {
   "locations": [
     {
+      "name": "New Acquisitions",
+      "type": "Box"
+    },
+    {
       "name": "Main Box",
       "type": "Box"
     },

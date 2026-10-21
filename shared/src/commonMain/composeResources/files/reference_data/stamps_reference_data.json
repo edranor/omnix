@@ -7,6 +7,10 @@
       "defaultCatalog": "SG",
       "locations": [
         {
+          "name": "Acquisitions Stockbook",
+          "type": "Stockbook"
+        },
+        {
           "name": "Stamp Album 1",
           "type": "Album"
         },
@@ -22,6 +26,10 @@
     }
   ],
   "locations": [
+    {
+      "name": "Acquisitions Stockbook",
+      "type": "Stockbook"
+    },
     {
       "name": "Stamp Album 1",
       "type": "Album"

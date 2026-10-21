@@ -38,6 +38,10 @@
             "defaultCatalog": "Sg",
             "locations": [
                 {
+                    "name": "Acquisitions Stockbook",
+                    "type": "Stockbook"
+                },
+                {
                     "name": "Album 1",
                     "type": "Album"
                 },
