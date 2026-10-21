@@ -36,7 +36,9 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Computer
-import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -44,8 +46,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -101,6 +103,8 @@ fun CompanionSyncTab(
 ) {
     val scope = rememberCoroutineScope()
     var showSyncDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
+    var showUnmergedWarningDialog by remember { mutableStateOf(false) }
     var catalogCount by remember { mutableLongStateOf(0L) }
     var inventoryCount by remember { mutableLongStateOf(0L) }
     var pendingDeltaCount by remember { mutableLongStateOf(0L) }
@@ -135,6 +139,47 @@ fun CompanionSyncTab(
         }
     }
 
+    val pushDeltasAction: () -> Unit = {
+        if (savedAddress.isBlank()) {
+            showSyncDialog = true
+        } else {
+            val config =
+                SyncConnectionConfig.parse(savedAddress)?.copy(
+                    token = savedKey.ifBlank { null },
+                )
+            if (config == null) {
+                showSyncDialog = true
+            } else {
+                scope.launch {
+                    isPushingDeltas = true
+                    pushStatusMessage = "Pushing $pendingDeltaCount acquisition(s) to desktop..."
+                    try {
+                        val payload =
+                            syncDeltaTracker?.buildPayload(
+                                deviceId = "Omnix Companion",
+                                token = config.token,
+                            ) ?: org.edranor.omnix.feature.sync.domain.SyncDeltaPayload()
+                        val result = syncClient.pushDeltas(config, payload)
+                        if (result.isSuccess) {
+                            val resp = result.getOrThrow()
+                            syncDeltaTracker?.clearAllDeltas()
+                            pendingDeltaCount = 0L
+                            pushStatusMessage =
+                                "Successfully merged ${resp.mergedRecords} record(s) into desktop master."
+                        } else {
+                            pushStatusMessage =
+                                "Failed to push: ${result.exceptionOrNull()?.message}"
+                        }
+                    } catch (e: Exception) {
+                        pushStatusMessage = "Error: ${e.message}"
+                    } finally {
+                        isPushingDeltas = false
+                    }
+                }
+            }
+        }
+    }
+
     if (showSyncDialog) {
         MobileSyncReceiverDialog(
             onDismiss = { showSyncDialog = false },
@@ -153,7 +198,7 @@ fun CompanionSyncTab(
                 .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
     ) {
-        // Active Snapshot Status Card
+        // 1. Active Snapshot Status Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -161,7 +206,7 @@ fun CompanionSyncTab(
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -170,12 +215,12 @@ fun CompanionSyncTab(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(38.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -200,27 +245,43 @@ fun CompanionSyncTab(
                         }
                     }
 
-                    // Status Pill
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF2E7D32).copy(alpha = 0.15f),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF2E7D32).copy(alpha = 0.15f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CheckCircle,
+                                    contentDescription = null,
+                                    tint = Color(0xFF2E7D32),
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Text(
+                                    text = "Offline Ready",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF2E7D32),
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { showAboutDialog = true },
+                            modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
-                                contentDescription = null,
-                                tint = Color(0xFF2E7D32),
-                                modifier = Modifier.size(12.dp),
-                            )
-                            Text(
-                                text = "Offline Ready",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2E7D32),
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = "About Offline Sync",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
@@ -228,7 +289,7 @@ fun CompanionSyncTab(
 
                 // Collection Stats Row
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Surface(
@@ -272,7 +333,7 @@ fun CompanionSyncTab(
                     }
                 }
 
-                // Last Synced & Paired Desktop Host
+                // Connection Metadata
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -315,77 +376,54 @@ fun CompanionSyncTab(
             }
         }
 
-        // Two-Way Sync / Field Acquisitions Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors =
-                CardDefaults.cardColors(
-                    containerColor =
-                        if (pendingDeltaCount > 0) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                        },
-                ),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        // 2. Field Acquisitions Section (Two-Way Sync)
+        if (pendingDeltaCount > 0) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color =
-                                if (pendingDeltaCount > 0) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                },
-                            modifier = Modifier.size(32.dp),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.CloudUpload,
-                                    contentDescription = null,
-                                    tint =
-                                        if (pendingDeltaCount > 0) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    modifier = Modifier.size(18.dp),
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CloudUpload,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = "Pending Field Acquisitions",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "$pendingDeltaCount acquisition(s) ready to push",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
-                        Column {
-                            Text(
-                                text = "Field Acquisitions (Two-Way Sync)",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text =
-                                    if (pendingDeltaCount > 0) {
-                                        "$pendingDeltaCount offline acquisition(s) ready to push"
-                                    } else {
-                                        "All field purchases and updates are synced"
-                                    },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
 
-                    if (pendingDeltaCount > 0) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.primary,
@@ -399,92 +437,22 @@ fun CompanionSyncTab(
                             )
                         }
                     }
-                }
 
-                if (pushStatusMessage != null) {
-                    Text(
-                        text = pushStatusMessage ?: "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color =
-                            if (pushStatusMessage?.startsWith("Failed") == true || pushStatusMessage?.startsWith("Error") == true) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                Color(0xFF2E7D32)
-                            },
-                    )
-                }
-
-                // Field Intake Location Setting
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    if (pushStatusMessage != null) {
                         Text(
-                            text = "Default Intake Location",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = defaultAcquisitionLoc,
+                            text = pushStatusMessage ?: "",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color =
+                                if (pushStatusMessage?.startsWith("Failed") == true || pushStatusMessage?.startsWith("Error") == true) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    Color(0xFF2E7D32)
+                                },
                         )
                     }
-                    TextButton(
-                        onClick = {
-                            locationInput = defaultAcquisitionLoc
-                            showLocationDialog = true
-                        },
-                    ) {
-                        Text("Change")
-                    }
-                }
 
-                if (pendingDeltaCount > 0) {
                     Button(
-                        onClick = {
-                            if (savedAddress.isBlank()) {
-                                showSyncDialog = true
-                            } else {
-                                val config =
-                                    SyncConnectionConfig.parse(savedAddress)?.copy(
-                                        token = savedKey.ifBlank { null },
-                                    )
-                                if (config == null) {
-                                    showSyncDialog = true
-                                } else {
-                                    scope.launch {
-                                        isPushingDeltas = true
-                                        pushStatusMessage = "Pushing $pendingDeltaCount acquisition(s) to desktop..."
-                                        try {
-                                            val payload =
-                                                syncDeltaTracker?.buildPayload(
-                                                    deviceId = "Omnix Companion",
-                                                    token = config.token,
-                                                ) ?: org.edranor.omnix.feature.sync.domain.SyncDeltaPayload()
-                                            val result = syncClient.pushDeltas(config, payload)
-                                            if (result.isSuccess) {
-                                                val resp = result.getOrThrow()
-                                                syncDeltaTracker?.clearAllDeltas()
-                                                pendingDeltaCount = 0L
-                                                pushStatusMessage =
-                                                    "Successfully merged ${resp.mergedRecords} record(s) into desktop master."
-                                            } else {
-                                                pushStatusMessage =
-                                                    "Failed to push: ${result.exceptionOrNull()?.message}"
-                                            }
-                                        } catch (e: Exception) {
-                                            pushStatusMessage = "Error: ${e.message}"
-                                        } finally {
-                                            isPushingDeltas = false
-                                        }
-                                    }
-                                }
-                            }
-                        },
+                        onClick = pushDeltasAction,
                         enabled = !isPushingDeltas,
                         modifier = Modifier.fillMaxWidth().height(44.dp),
                         shape = RoundedCornerShape(12.dp),
@@ -508,103 +476,172 @@ fun CompanionSyncTab(
                     }
                 }
             }
-        }
-
-        // Primary Sync CTA
-        Button(
-            onClick = { showSyncDialog = true },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(14.dp),
-        ) {
-            Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(22.dp))
-            Spacer(modifier = Modifier.width(10.dp))
-            Text("Scan QR & Pull Desktop Snapshot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        }
-
-        // Data Safety Notice Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors =
-                CardDefaults.cardColors(
-                    containerColor =
-                        if (pendingDeltaCount > 0) {
-                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-                        },
-                ),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
             ) {
-                Icon(
-                    imageVector = if (pendingDeltaCount > 0) Icons.Outlined.WarningAmber else Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = if (pendingDeltaCount > 0) MaterialTheme.colorScheme.error else Color(0xFF2E7D32),
-                    modifier = Modifier.size(20.dp),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = if (pendingDeltaCount > 0) "Unmerged Field Changes" else "Snapshot Ready",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (pendingDeltaCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = Color(0xFF2E7D32),
+                        modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text =
-                            if (pendingDeltaCount > 0) {
-                                "You have $pendingDeltaCount unmerged field acquisition(s). Push them to your desktop above before pulling a fresh snapshot to prevent overwriting your offline purchases."
-                            } else {
-                                "Pulling a database snapshot will download the complete desktop catalog and images to this device for full offline browsing."
-                            },
+                        text = "Field acquisitions are up to date",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 18.sp,
                     )
                 }
             }
         }
 
-        // Educational Card on Offline Bourse Mobility
+        // 3. Desktop Snapshot Sync Card (Pull)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.CloudDownload,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = "Desktop Snapshot Sync",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "Download full catalog and want lists from desktop",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (pendingDeltaCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.WarningAmber,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "Push pending changes above first to prevent overwriting new acquisitions.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        if (pendingDeltaCount > 0) {
+                            showUnmergedWarningDialog = true
+                        } else {
+                            showSyncDialog = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        "Scan QR & Pull Desktop Snapshot",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        // 4. Default Intake Location Preference Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Inventory2,
+                        imageVector = Icons.Outlined.Place,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(22.dp),
                     )
-                    Text(
-                        text = "Built for Offline Bourses",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Column {
+                        Text(
+                            text = "Default Intake Location",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = defaultAcquisitionLoc,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
-
-                Text(
-                    text = "Omnix Companion keeps your full collection and want list stored locally in SQLite on this device, including all reference thumbnails. Before heading to a bourse or show, sync with your desktop over Wi-Fi. You can then search, check ownership, and visually match specimens completely offline without needing cellular coverage.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 20.sp,
-                )
+                TextButton(
+                    onClick = {
+                        locationInput = defaultAcquisitionLoc
+                        showLocationDialog = true
+                    },
+                ) {
+                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Change")
+                }
             }
         }
     }
 
+    // Dialog: Location Editor
     if (showLocationDialog) {
         AlertDialog(
             onDismissRequest = { showLocationDialog = false },
@@ -639,6 +676,72 @@ fun CompanionSyncTab(
             dismissButton = {
                 TextButton(onClick = { showLocationDialog = false }) {
                     Text("Cancel")
+                }
+            },
+        )
+    }
+
+    // Dialog: About Offline Mobility
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp),
+                )
+            },
+            title = { Text("Built for Offline Bourses") },
+            text = {
+                Text(
+                    text = "Omnix Companion keeps your full collection and want list stored locally in SQLite on this device, including reference thumbnails.\n\nBefore heading to a bourse or show, sync with your desktop over Wi-Fi. You can then search, check ownership, and visually match specimens completely offline without needing cellular coverage.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    lineHeight = 20.sp,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showAboutDialog = false }) {
+                    Text("Got it")
+                }
+            },
+        )
+    }
+
+    // Dialog: Warning before Pulling over Unmerged Deltas
+    if (showUnmergedWarningDialog) {
+        AlertDialog(
+            onDismissRequest = { showUnmergedWarningDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.WarningAmber,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(28.dp),
+                )
+            },
+            title = { Text("Unmerged Field Changes") },
+            text = {
+                Text(
+                    text = "You have $pendingDeltaCount unmerged field acquisition(s). Pulling a desktop snapshot will download a fresh database and overwrite these offline purchases.\n\nWe recommend pushing your changes to the desktop first.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    lineHeight = 20.sp,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showUnmergedWarningDialog = false
+                        showSyncDialog = true
+                    },
+                ) {
+                    Text("Pull Anyway")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUnmergedWarningDialog = false }) {
+                    Text("Cancel & Push First")
                 }
             },
         )
