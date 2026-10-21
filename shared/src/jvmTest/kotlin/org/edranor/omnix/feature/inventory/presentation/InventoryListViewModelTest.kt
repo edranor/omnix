@@ -1122,4 +1122,117 @@ class InventoryListViewModelTest {
             assertEquals(catCoins, updatedCat)
             assertEquals(catCoins, settingsRepository.lastActiveCategoryId.value, "Changing category should update settingsRepository")
         }
+
+    @Test
+    fun testAcquireItemsAsLot_updatesItemsToOwnedWithLotAllocations() =
+        runTest {
+            categoriesRepository.addCategory(code = "stamps", name = "Stamps", schemaDefinition = null)
+            val catStamps = categoriesRepository.getAllCategories().first().first().id
+
+            database.collectiblesQueries.insertLocation(
+                id = "loc_shelf_1",
+                category_id = catStamps,
+                parent_location_id = null,
+                type = "SHELF",
+                name = "Shelf 1",
+            )
+            database.collectiblesQueries.insertCondition(
+                code = "VF",
+                description = "Very Fine",
+                category_id = catStamps,
+            )
+            val condId = database.collectiblesQueries.getAllConditions(limit = 10L, offset = 0L).executeAsList().first().id
+
+            referenceItemsRepository.insertReferenceItem(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_lot_1",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(catStamps),
+                    catalogCode = "ST-1",
+                    title = "Stamp 1",
+                ),
+            )
+            referenceItemsRepository.insertReferenceItem(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_lot_2",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(catStamps),
+                    catalogCode = "ST-2",
+                    title = "Stamp 2",
+                ),
+            )
+
+            val item1 =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_lot_1",
+                    referenceItemId = "ref_lot_1",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED,
+                    customAttributes = "{}",
+                )
+            val item2 =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_lot_2",
+                    referenceItemId = "ref_lot_2",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED,
+                    customAttributes = "{}",
+                )
+            inventoryRepository.insertInventoryItem(item1)
+            inventoryRepository.insertInventoryItem(item2)
+
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            val lot =
+                org.edranor.omnix.feature.inventory.domain.InventoryLotModel(
+                    id = "lot_test_1",
+                    name = "Auction Lot 42",
+                    lotType = org.edranor.omnix.feature.inventory.domain.LotType.AUCTION,
+                    seller = "Great Auctions",
+                    acquisitionDate = "2026-10-21",
+                    totalCost = 100.0,
+                    costAdditional = 10.0,
+                )
+
+            val allocations =
+                listOf(
+                    org.edranor.omnix.feature.inventory.domain.LotAllocationResult(
+                        itemId = "inv_lot_1",
+                        allocatedPurchasePrice = 60.0,
+                        allocatedAdditionalCost = 6.0,
+                        totalCostBasis = 66.0,
+                    ),
+                    org.edranor.omnix.feature.inventory.domain.LotAllocationResult(
+                        itemId = "inv_lot_2",
+                        allocatedPurchasePrice = 40.0,
+                        allocatedAdditionalCost = 4.0,
+                        totalCostBasis = 44.0,
+                    ),
+                )
+
+            viewModel.acquireItemsAsLot(
+                lot = lot,
+                itemAllocations = allocations,
+                conditionId = condId,
+                locationId = "loc_shelf_1",
+            )
+            advanceUntilIdle()
+
+            // Verify items updated to OWNED with lot details
+            val updated1 = inventoryRepository.getInventoryItemById("inv_lot_1").first()
+            val updated2 = inventoryRepository.getInventoryItemById("inv_lot_2").first()
+
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED, updated1?.status)
+            assertEquals("lot_test_1", updated1?.lotId)
+            assertEquals(condId, updated1?.conditionId)
+            assertEquals("Great Auctions", updated1?.acquiredFrom)
+            assertEquals("2026-10-21", updated1?.acquisitionDate)
+            assertEquals(60.0, updated1?.financialDetails?.purchasePrice)
+            assertEquals(6.0, updated1?.financialDetails?.costAdditional)
+            assertEquals("loc_shelf_1", updated1?.locationQuantities?.firstOrNull()?.locationId)
+
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED, updated2?.status)
+            assertEquals("lot_test_1", updated2?.lotId)
+            assertEquals(40.0, updated2?.financialDetails?.purchasePrice)
+            assertEquals(4.0, updated2?.financialDetails?.costAdditional)
+        }
 }

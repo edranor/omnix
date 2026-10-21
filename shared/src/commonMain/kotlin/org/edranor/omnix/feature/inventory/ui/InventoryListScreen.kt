@@ -169,7 +169,13 @@ fun InventoryListScreen(
         }
 
     val locations by viewModel.locations.collectAsState()
+    val conditions by viewModel.conditions.collectAsState()
+    val selectedSet =
+        remember(collectibleSets, viewState.selectedSetId) {
+            collectibleSets.find { it.id == viewState.selectedSetId }
+        }
 
+    var showAcquireLotDialog by remember { mutableStateOf(false) }
     var showBulkStatusDialog by remember { mutableStateOf(false) }
     var showBulkTransferLocationDialog by remember { mutableStateOf(false) }
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
@@ -238,6 +244,10 @@ fun InventoryListScreen(
         onShowBulkTransferLocationDialogChange = { showBulkTransferLocationDialog = it },
         showBulkDeleteDialog = showBulkDeleteDialog,
         onShowBulkDeleteDialogChange = { showBulkDeleteDialog = it },
+        showAcquireLotDialog = showAcquireLotDialog,
+        onShowAcquireLotDialogChange = { showAcquireLotDialog = it },
+        selectedSet = selectedSet,
+        conditions = conditions,
     )
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -343,6 +353,7 @@ fun InventoryListScreen(
                         showSettingsPanel = false
                         showSchemaEditor = false
                     },
+                    onShowAcquireLot = { showAcquireLotDialog = true },
                     onShowBulkStatus = { showBulkStatusDialog = true },
                     onShowBulkTransferLocation = { showBulkTransferLocationDialog = true },
                     onBulkAddToPageSet = {

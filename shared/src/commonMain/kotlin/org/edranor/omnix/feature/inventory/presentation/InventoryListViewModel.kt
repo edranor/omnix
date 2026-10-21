@@ -49,14 +49,20 @@ import org.edranor.omnix.feature.catalog.presentation.isCountryScopeField
 import org.edranor.omnix.feature.catalog.presentation.isSectionScopeField
 import org.edranor.omnix.feature.catalog.presentation.isSetScopeField
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
+import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
+import org.edranor.omnix.feature.inventory.domain.InventoryLotModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.inventory.domain.LotAllocationResult
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
 import org.edranor.omnix.ui.components.removeCountryFilter
@@ -159,6 +165,7 @@ data class InventoryListViewState(
  * @param countryGroupRepository Optional repository for querying country groups.
  * @param appEventBus Event bus for database and reference item updates.
  * @param themeRepository Optional repository for querying themes and thematic metrics.
+ * @param conditionsRepository Optional repository for querying item conditions.
  */
 @Suppress("TooManyFunctions", "LargeClass")
 class InventoryListViewModel(
@@ -184,6 +191,7 @@ class InventoryListViewModel(
     private val appEventBus: org.edranor.omnix.core.eventbus.AppEventBus =
         org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
     private val themeRepository: ThemeRepository? = null,
+    private val conditionsRepository: ConditionsRepository? = null,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
@@ -224,6 +232,11 @@ class InventoryListViewModel(
                 }
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val conditions: StateFlow<List<ConditionModel>> =
+        conditionsRepository?.getAllConditions()
+            ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+            ?: MutableStateFlow(emptyList())
 
     private val pageSize = 50L
 
@@ -801,6 +814,16 @@ class InventoryListViewModel(
             val onError: ((String) -> Unit)? = null,
         ) : Intent
 
+        /** Acquires matching inventory items in bulk as a lot. */
+        data class AcquireItemsAsLot(
+            val lot: InventoryLotModel,
+            val itemAllocations: List<LotAllocationResult>,
+            val conditionId: Long? = null,
+            val locationId: String? = null,
+            val onSuccess: (() -> Unit)? = null,
+            val onError: ((String) -> Unit)? = null,
+        ) : Intent
+
         /** Executes a custom tool on an individual reference item. */
         data class ExecuteTool(val tool: CustomTool, val item: ReferenceItemModel) : Intent
 
@@ -1016,6 +1039,15 @@ class InventoryListViewModel(
             is Intent.DeleteAllMatchingItems -> deleteAllMatchingItems(intent.onSuccess, intent.onError)
             is Intent.BulkUpdateStatus -> bulkUpdateStatus(intent.status, intent.onSuccess, intent.onError)
             is Intent.BulkUpdateLocation -> bulkUpdateLocation(intent.locationId, intent.onSuccess, intent.onError)
+            is Intent.AcquireItemsAsLot ->
+                acquireItemsAsLot(
+                    lot = intent.lot,
+                    itemAllocations = intent.itemAllocations,
+                    conditionId = intent.conditionId,
+                    locationId = intent.locationId,
+                    onSuccess = intent.onSuccess,
+                    onError = intent.onError,
+                )
             is Intent.ExecuteTool -> executeTool(intent.tool, intent.item)
             is Intent.ExecuteToolOnMultiple -> executeToolOnMultiple(intent.tool, intent.items)
             is Intent.SetSidebarVisible -> {
@@ -1349,6 +1381,66 @@ class InventoryListViewModel(
                 throw e
             } catch (e: Exception) {
                 onError?.invoke(e.message ?: "Failed to transfer location")
+            }
+        }
+    }
+
+    /**
+     * Acquires inventory items in bulk as a lump-sum lot, allocating pro-rata costs, updating
+     * status to OWNED, assigning lot ID, condition, location, and acquisition details.
+     */
+    fun acquireItemsAsLot(
+        lot: InventoryLotModel,
+        itemAllocations: List<LotAllocationResult>,
+        conditionId: Long? = null,
+        locationId: String? = null,
+        onSuccess: (() -> Unit)? = null,
+        onError: ((String) -> Unit)? = null,
+    ) {
+        viewModelScope.launch {
+            try {
+                repository.insertInventoryLot(lot)
+                itemAllocations.forEach { alloc ->
+                    val existing = repository.getInventoryItemById(alloc.itemId).firstOrNull()
+                    if (existing != null) {
+                        val currentQty = existing.locationQuantities.sumOf { it.quantity }.coerceAtLeast(1)
+                        val updatedLocQuantities =
+                            if (!locationId.isNullOrBlank()) {
+                                listOf(
+                                    InventoryItemLocationQuantityModel(
+                                        locationId = locationId,
+                                        locationName = null,
+                                        quantity = currentQty,
+                                    ),
+                                )
+                            } else {
+                                existing.locationQuantities
+                            }
+                        repository.updateInventoryItem(
+                            existing.copy(
+                                lotId = lot.id,
+                                status = InventoryStatus.OWNED,
+                                conditionId = conditionId ?: existing.conditionId,
+                                acquisitionDate = lot.acquisitionDate,
+                                acquisitionDateNum = lot.acquisitionDateNum,
+                                acquiredFrom = lot.seller,
+                                locationQuantities = updatedLocQuantities,
+                                financialDetails =
+                                    (existing.financialDetails ?: FinancialDetails()).copy(
+                                        purchasePrice = alloc.allocatedPurchasePrice,
+                                        costAdditional = alloc.allocatedAdditionalCost,
+                                    ),
+                            ),
+                        )
+                    }
+                }
+                _state.update { it.copy(refreshTrigger = it.refreshTrigger + 1) }
+                _uiEvents.emit("Acquired lot \"${lot.name}\" (${itemAllocations.size} items added to collection)")
+                onSuccess?.invoke()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError?.invoke(e.message ?: "Failed to acquire lot")
             }
         }
     }

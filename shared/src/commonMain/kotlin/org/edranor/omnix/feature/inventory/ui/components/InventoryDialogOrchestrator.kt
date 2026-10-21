@@ -59,6 +59,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.ui.AddToPageSetDialog
 import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
@@ -70,6 +71,8 @@ import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
 import org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog
+import org.edranor.omnix.feature.inventory.ui.dialogs.AcquireInventoryLotDialog
+import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.ui.components.dialogKeyboardShortcuts
 import org.edranor.omnix.ui.components.removeCascadingFilters
 
@@ -118,6 +121,10 @@ fun InventoryDialogOrchestrator(
     onShowBulkTransferLocationDialogChange: (Boolean) -> Unit,
     showBulkDeleteDialog: Boolean,
     onShowBulkDeleteDialogChange: (Boolean) -> Unit,
+    showAcquireLotDialog: Boolean = false,
+    onShowAcquireLotDialogChange: (Boolean) -> Unit = {},
+    selectedSet: CollectibleSetModel? = null,
+    conditions: List<ConditionModel> = emptyList(),
 ) {
     if (showSaveDatasetDialog) {
         SaveDatasetDialog(
@@ -573,5 +580,40 @@ fun InventoryDialogOrchestrator(
                 }
             },
         )
+    }
+
+    if (showAcquireLotDialog) {
+        var matchingItemsForLot by remember { mutableStateOf<List<InventoryItemDetailsModel>?>(null) }
+
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            val items = viewModel.getAllMatchingItems()
+            matchingItemsForLot = items
+            if (items.isEmpty()) {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("No matching items found in the current view to acquire.")
+                }
+                onShowAcquireLotDialogChange(false)
+            }
+        }
+
+        val items = matchingItemsForLot
+        if (items != null && items.isNotEmpty()) {
+            AcquireInventoryLotDialog(
+                items = items,
+                selectedSet = selectedSet,
+                locations = locations,
+                conditions = conditions,
+                onDismissRequest = { onShowAcquireLotDialogChange(false) },
+                onConfirm = { lot, itemAllocations, locationId, conditionId ->
+                    onShowAcquireLotDialogChange(false)
+                    viewModel.acquireItemsAsLot(
+                        lot = lot,
+                        itemAllocations = itemAllocations,
+                        conditionId = conditionId,
+                        locationId = locationId,
+                    )
+                },
+            )
+        }
     }
 }

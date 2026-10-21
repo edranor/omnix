@@ -294,6 +294,7 @@ val appModule =
                 countryGroupRepository = getOrNull(),
                 appEventBus = get(),
                 themeRepository = getOrNull(),
+                conditionsRepository = getOrNull(),
             )
         }
         factory {

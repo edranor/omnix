@@ -399,4 +399,53 @@ class InventoryTopAppBarTest {
         composeTestRule.waitForIdle()
         assertEquals(org.edranor.omnix.ui.components.table.LayoutMode.GALLERY, selectedMode)
     }
+
+    @Test
+    fun testInventoryTopAppBar_displaysPurchaseAsLot_andTriggersCallback() {
+        var acquireLotClicked = false
+        val sampleSet = CollectibleSetModel(id = "set-1", categoryId = "cat-1", name = "1935 Silver Jubilee")
+
+        composeTestRule.setContent {
+            InventoryTopAppBar(
+                categories = listOf(CategoryModel(id = "cat-1", name = "Stamps")),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                totalCount = 5L,
+                customTools = emptyList(),
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onShowManageDatasets = {},
+                onShowSaveDataset = {},
+                onToggleSearchBar = {},
+                onToggleSortBar = {},
+                onToggleSettingsPanel = {},
+                onSetLayoutMode = {},
+                onShowAcquireLot = { acquireLotClicked = true },
+                onShowBulkStatus = {},
+                onShowBulkTransferLocation = {},
+                onBulkAddToPageSet = {},
+                onExecuteBulkTool = {},
+                onShowBulkDelete = {},
+                collectibleSets = listOf(sampleSet),
+                selectedSetId = "set-1",
+            )
+        }
+
+        // Open More Options menu
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify "Purchase Set as Lot..." is displayed when a set is selected
+        composeTestRule.onNodeWithText("Purchase Set as Lot...").assertIsDisplayed()
+
+        // Click it
+        composeTestRule.onNodeWithText("Purchase Set as Lot...").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(acquireLotClicked)
+    }
 }

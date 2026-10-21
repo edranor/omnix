@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DisplaySettings
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Place
@@ -104,6 +105,7 @@ fun InventoryTopAppBar(
     onToggleSettingsPanel: () -> Unit,
     layoutMode: LayoutMode = LayoutMode.TABLE,
     onSetLayoutMode: (LayoutMode) -> Unit,
+    onShowAcquireLot: () -> Unit = {},
     onShowBulkStatus: () -> Unit,
     onShowBulkTransferLocation: () -> Unit,
     onBulkAddToPageSet: () -> Unit,
@@ -311,6 +313,16 @@ fun InventoryTopAppBar(
                     onDismissRequest = { showMoreActionsMenu = false },
                 ) {
                     if (totalCount > 0) {
+                        val acquireLotLabel =
+                            if (selectedSetId != null) "Purchase Set as Lot..." else "Purchase as Lot..."
+                        DropdownMenuItem(
+                            text = { Text(acquireLotLabel) },
+                            leadingIcon = { Icon(Icons.Outlined.Layers, contentDescription = null) },
+                            onClick = {
+                                showMoreActionsMenu = false
+                                onShowAcquireLot()
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text("Bulk Change Status...") },
                             leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null) },
