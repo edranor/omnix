@@ -514,7 +514,7 @@ fun MobileSyncReceiverDialog(
                                 },
                                 modifier = Modifier.weight(2f),
                             ) {
-                                Text("Download Collection")
+                                Text("Download")
                             }
                         }
                     }
