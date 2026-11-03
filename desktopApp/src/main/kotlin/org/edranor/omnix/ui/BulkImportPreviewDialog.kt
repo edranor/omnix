@@ -140,13 +140,15 @@ fun BulkImportPreviewDialog(
     onDismiss: (Boolean) -> Unit,
 ) {
     val importFiles = remember { files.map { ImportFile(it) } }
-    val autoDetectedRights = remember(files) {
-        val samplePaths = files.take(30).map { it.absolutePath.lowercase() }
-        val hasThirdParty = samplePaths.any { path ->
-            path.contains("colnect") || path.contains("numista") || path.contains("web") || path.contains("scrape") || path.contains("catalog")
+    val autoDetectedRights =
+        remember(files) {
+            val samplePaths = files.take(30).map { it.absolutePath.lowercase() }
+            val hasThirdParty =
+                samplePaths.any { path ->
+                    path.contains("colnect") || path.contains("numista") || path.contains("web") || path.contains("scrape") || path.contains("catalog")
+                }
+            if (hasThirdParty) ImageRightsStatus.THIRD_PARTY_RESTRICTED else ImageRightsStatus.OWNED
         }
-        if (hasThirdParty) ImageRightsStatus.THIRD_PARTY_RESTRICTED else ImageRightsStatus.OWNED
-    }
     var selectedRightsStatus by remember(files) { mutableStateOf(autoDetectedRights) }
     var isProcessing by remember { mutableStateOf(false) }
     var isFinished by remember { mutableStateOf(false) }
@@ -278,14 +280,15 @@ fun BulkImportPreviewDialog(
 
                 if (!isProcessing && !isFinished) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                shape = MaterialTheme.shapes.small,
-                            )
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                    shape = MaterialTheme.shapes.small,
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
                         Text(
                             text = "Batch Image Rights / Provenance:",
@@ -398,12 +401,13 @@ fun BulkImportPreviewDialog(
                                             continue
                                         }
 
-                                        val result = useCase.processImageWithResult(
-                                            fileName = importFile.file.name,
-                                            imageData = bytes,
-                                            conflictResolution = conflictResolution,
-                                            rightsStatus = selectedRightsStatus,
-                                        )
+                                        val result =
+                                            useCase.processImageWithResult(
+                                                fileName = importFile.file.name,
+                                                imageData = bytes,
+                                                conflictResolution = conflictResolution,
+                                                rightsStatus = selectedRightsStatus,
+                                            )
                                         when (result.outcome) {
                                             ImageImportOutcome.IMPORTED -> {
                                                 importFile.status = ImportStatus.IMPORTED

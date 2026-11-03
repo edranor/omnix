@@ -69,8 +69,16 @@ class OcfImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
             driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('USD', 'US Dollar', '$', 1.3, 0);", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('USD', 'US Dollar', '$', 1.3, 0);",
+                0,
+            )
             val database = OmnixDatabase(driver)
             val sectionRepo = CatalogSectionRepository(database)
             val referenceItemsRepository = ReferenceItemsRepository(database, driver)
@@ -102,7 +110,10 @@ class OcfImporterTest {
             assertEquals(20, items.size)
 
             // Test Item 1: Canada 1 Cent (Sold item with order and buyer attributes)
-            val canadaCoin = items.firstOrNull { it.displayTitle.contains("Canada", ignoreCase = true) && it.displayTitle.contains("1 Cent", ignoreCase = true) }
+            val canadaCoin =
+                items.firstOrNull {
+                    it.displayTitle.contains("Canada", ignoreCase = true) && it.displayTitle.contains("1 Cent", ignoreCase = true)
+                }
             assertNotNull(canadaCoin, "Canada 1 Cent must be in imported items")
             assertNull(canadaCoin.title, "Redundant standard title should be null")
             assertEquals("Canada", canadaCoin.countryName)
@@ -129,7 +140,10 @@ class OcfImporterTest {
             assertEquals("CA", canadaCoin.countryCode)
 
             // Test Item 2: Denmark 1 Krone (Active item for sale)
-            val denmarkCoin = items.firstOrNull { it.displayTitle.contains("Denmark", ignoreCase = true) && it.displayTitle.contains("1 Krone", ignoreCase = true) }
+            val denmarkCoin =
+                items.firstOrNull {
+                    it.displayTitle.contains("Denmark", ignoreCase = true) && it.displayTitle.contains("1 Krone", ignoreCase = true)
+                }
             assertNotNull(denmarkCoin, "Denmark 1 Krone must be in imported items")
             assertNull(denmarkCoin.title, "Redundant standard title should be null")
             assertEquals("Denmark", denmarkCoin.countryName)
@@ -240,43 +254,52 @@ class OcfImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
             driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('USD', 'US Dollar', '$', 1.3, 0);", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('USD', 'US Dollar', '$', 1.3, 0);",
+                0,
+            )
             val database = OmnixDatabase(driver)
             val jsonImporter = createJsonImporter(database, driver)
             val importer = OcfQuickJsImporter(jsonImporter)
 
-            val payload = """
-            {
-                "source": "Drupal Export",
-                "items": [
-                    {
-                        "sku": "\t34570",
-                        "title": "JAPAN ONE SEN NICE CIRC",
-                        "year": null,
-                        "description_clean": "ISSUED BETWEEN 1916  1938"
-                    },
-                    {
-                        "sku": "1048",
-                        "title": "GEORGE 6TH THREEPENCE 1938 ABFINE",
-                        "year": 193,
-                        "description_clean": null
-                    },
-                    {
-                        "sku": "2749",
-                        "title": "THAILAND HALF PAI 18?? CIRC",
-                        "year": 18,
-                        "description_clean": "SOME VERDIGRIS AND NICKS BUT INTERESTING DATES EITHER 1874 76 82"
-                    },
-                    {
-                        "sku": "28627",
-                        "title": "ELIZ SHILLING 1954S CIRC",
-                        "year": 16954,
-                        "description_clean": "SCOTTISH TYPE"
-                    }
-                ]
-            }
-            """.trimIndent()
+            val payload =
+                """
+                {
+                    "source": "Drupal Export",
+                    "items": [
+                        {
+                            "sku": "\t34570",
+                            "title": "JAPAN ONE SEN NICE CIRC",
+                            "year": null,
+                            "description_clean": "ISSUED BETWEEN 1916  1938"
+                        },
+                        {
+                            "sku": "1048",
+                            "title": "GEORGE 6TH THREEPENCE 1938 ABFINE",
+                            "year": 193,
+                            "description_clean": null
+                        },
+                        {
+                            "sku": "2749",
+                            "title": "THAILAND HALF PAI 18?? CIRC",
+                            "year": 18,
+                            "description_clean": "SOME VERDIGRIS AND NICKS BUT INTERESTING DATES EITHER 1874 76 82"
+                        },
+                        {
+                            "sku": "28627",
+                            "title": "ELIZ SHILLING 1954S CIRC",
+                            "year": 16954,
+                            "description_clean": "SCOTTISH TYPE"
+                        }
+                    ]
+                }
+                """.trimIndent()
 
             val result = importer.importOcf(payload, "year_inference_test.json")
             assertEquals(4, result.importedCount, "Should import all 4 items without DB error")
@@ -306,36 +329,45 @@ class OcfImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
             driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('USD', 'US Dollar', '$', 1.3, 0);", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('USD', 'US Dollar', '$', 1.3, 0);",
+                0,
+            )
             val database = OmnixDatabase(driver)
             val jsonImporter = createJsonImporter(database, driver)
             val importer = OcfQuickJsImporter(jsonImporter)
 
-            val payload = """
-            {
-                "source": "Coins Test",
-                "category": "Coins",
-                "conditions": [
-                    { "code": "UNC", "name": "Uncirculated" },
-                    { "code": "VF", "name": "Very Fine" }
-                ],
-                "items": [
-                    {
-                        "sku": "coin_1",
-                        "title": "Valid VF Coin",
-                        "condition_grade": "VF",
-                        "inventory": { "condition_grade": "VF", "status": "FOR_SALE" }
-                    },
-                    {
-                        "sku": "coin_2",
-                        "title": "Bogus Grade Coin",
-                        "condition_grade": "PENNY",
-                        "inventory": { "condition_grade": "1977", "status": "FOR_SALE" }
-                    }
-                ]
-            }
-            """.trimIndent()
+            val payload =
+                """
+                {
+                    "source": "Coins Test",
+                    "category": "Coins",
+                    "conditions": [
+                        { "code": "UNC", "name": "Uncirculated" },
+                        { "code": "VF", "name": "Very Fine" }
+                    ],
+                    "items": [
+                        {
+                            "sku": "coin_1",
+                            "title": "Valid VF Coin",
+                            "condition_grade": "VF",
+                            "inventory": { "condition_grade": "VF", "status": "FOR_SALE" }
+                        },
+                        {
+                            "sku": "coin_2",
+                            "title": "Bogus Grade Coin",
+                            "condition_grade": "PENNY",
+                            "inventory": { "condition_grade": "1977", "status": "FOR_SALE" }
+                        }
+                    ]
+                }
+                """.trimIndent()
 
             val result = importer.importOcf(payload, "unmatched_conditions_test.json")
             assertEquals(2, result.importedCount)
@@ -364,32 +396,41 @@ class OcfImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
             driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('USD', 'US Dollar', '$', 1.3, 0);", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('USD', 'US Dollar', '$', 1.3, 0);",
+                0,
+            )
             val database = OmnixDatabase(driver)
             val jsonImporter = createJsonImporter(database, driver)
             val importer = OcfQuickJsImporter(jsonImporter)
 
             // Step 1: Import initial batch with custom condition scale (MNH, MH, UNUSED)
-            val payload1 = """
-            {
-                "source": "Stamp Exporter",
-                "category": "Stamps",
-                "conditions": [
-                    { "code": "MNH", "name": "Mint Never Hinged" },
-                    { "code": "MH", "name": "Mint Hinged" },
-                    { "code": "UNUSED", "name": "Unused Stamp" }
-                ],
-                "items": [
-                    {
-                        "sku": "s1",
-                        "title": "Penny Black",
-                        "condition_grade": "MNH",
-                        "inventory": { "condition_grade": "MNH", "status": "OWNED" }
-                    }
-                ]
-            }
-            """.trimIndent()
+            val payload1 =
+                """
+                {
+                    "source": "Stamp Exporter",
+                    "category": "Stamps",
+                    "conditions": [
+                        { "code": "MNH", "name": "Mint Never Hinged" },
+                        { "code": "MH", "name": "Mint Hinged" },
+                        { "code": "UNUSED", "name": "Unused Stamp" }
+                    ],
+                    "items": [
+                        {
+                            "sku": "s1",
+                            "title": "Penny Black",
+                            "condition_grade": "MNH",
+                            "inventory": { "condition_grade": "MNH", "status": "OWNED" }
+                        }
+                    ]
+                }
+                """.trimIndent()
 
             importer.importOcf(payload1, "stamps_1.json")
 
@@ -404,24 +445,25 @@ class OcfImporterTest {
             // Step 2: Now import an updated OCF feed that defines (MNH, CTO) but drops MH and UNUSED
             // Because MNH is in use by s1, MNH must stay.
             // MH and UNUSED have 0 items referencing them, so they should be safely pruned!
-            val payload2 = """
-            {
-                "source": "Stamp Exporter",
-                "category": "Stamps",
-                "conditions": [
-                    { "code": "MNH", "name": "Mint Never Hinged Updated" },
-                    { "code": "CTO", "name": "Cancelled To Order" }
-                ],
-                "items": [
-                    {
-                        "sku": "s2",
-                        "title": "Two Penny Blue",
-                        "condition_grade": "CTO",
-                        "inventory": { "condition_grade": "CTO", "status": "FOR_SALE" }
-                    }
-                ]
-            }
-            """.trimIndent()
+            val payload2 =
+                """
+                {
+                    "source": "Stamp Exporter",
+                    "category": "Stamps",
+                    "conditions": [
+                        { "code": "MNH", "name": "Mint Never Hinged Updated" },
+                        { "code": "CTO", "name": "Cancelled To Order" }
+                    ],
+                    "items": [
+                        {
+                            "sku": "s2",
+                            "title": "Two Penny Blue",
+                            "condition_grade": "CTO",
+                            "inventory": { "condition_grade": "CTO", "status": "FOR_SALE" }
+                        }
+                    ]
+                }
+                """.trimIndent()
 
             importer.importOcf(payload2, "stamps_2.json")
 
@@ -438,12 +480,17 @@ class OcfImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
             driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
             val database = OmnixDatabase(driver)
             val referenceItemsRepository = ReferenceItemsRepository(database, driver)
             val jsonImporter = createJsonImporter(database, driver)
 
-            val ocfPayload = """
+            val ocfPayload =
+                """
                 {
                     "source": "Coins on a Budget Drupal 7",
                     "category": "Coins",
@@ -485,7 +532,7 @@ class OcfImporterTest {
                         }
                     ]
                 }
-            """.trimIndent()
+                """.trimIndent()
 
             val importer = OcfQuickJsImporter(jsonImporter)
             val result = importer.importOcf(ocfPayload, "test_denom.json")
@@ -526,8 +573,16 @@ class OcfImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
             driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('USD', 'US Dollar', '$', 1.3, 0);", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('USD', 'US Dollar', '$', 1.3, 0);",
+                0,
+            )
             val database = OmnixDatabase(driver)
             val sectionRepo = CatalogSectionRepository(database)
             val referenceItemsRepository = ReferenceItemsRepository(database, driver)
@@ -541,34 +596,35 @@ class OcfImporterTest {
             val jsonImporter = createJsonImporter(database, driver, sectionRepo, setRepo, inventoryRepo)
             val importer = OcfQuickJsImporter(jsonImporter)
 
-            val payload = """
-            {
-                "source": "Drupal Export",
-                "items": [
-                    {
-                        "sku": "11824",
-                        "title": "GB 1965 YEAR SET VFPLUS",
-                        "country": "COIN SETS / CASED ITEMS",
-                        "year": 1965,
-                        "inventory": { "status": "FOR_SALE", "sell_price": 15.0 }
-                    },
-                    {
-                        "sku": "36688",
-                        "title": "ELIZ 1964S SHILLINGS X 20 EFPLUS",
-                        "country": "BULK LOTS",
-                        "year": 1964,
-                        "inventory": { "status": "FOR_SALE", "sell_price": 25.0 }
-                    },
-                    {
-                        "sku": "99999",
-                        "title": "WORLD MIXED COINS 1KG ACCUMULATION",
-                        "country": "BULK COLLECTIONS",
-                        "year": null,
-                        "inventory": { "status": "FOR_SALE", "sell_price": 30.0 }
-                    }
-                ]
-            }
-            """.trimIndent()
+            val payload =
+                """
+                {
+                    "source": "Drupal Export",
+                    "items": [
+                        {
+                            "sku": "11824",
+                            "title": "GB 1965 YEAR SET VFPLUS",
+                            "country": "COIN SETS / CASED ITEMS",
+                            "year": 1965,
+                            "inventory": { "status": "FOR_SALE", "sell_price": 15.0 }
+                        },
+                        {
+                            "sku": "36688",
+                            "title": "ELIZ 1964S SHILLINGS X 20 EFPLUS",
+                            "country": "BULK LOTS",
+                            "year": 1964,
+                            "inventory": { "status": "FOR_SALE", "sell_price": 25.0 }
+                        },
+                        {
+                            "sku": "99999",
+                            "title": "WORLD MIXED COINS 1KG ACCUMULATION",
+                            "country": "BULK COLLECTIONS",
+                            "year": null,
+                            "inventory": { "status": "FOR_SALE", "sell_price": 30.0 }
+                        }
+                    ]
+                }
+                """.trimIndent()
 
             val result = importer.importOcf(payload, "pseudo_country_test.json")
             assertEquals(3, result.importedCount, "Should import all 3 items")
@@ -640,14 +696,19 @@ class OcfImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
             driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-            driver.execute(null, "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
             val database = OmnixDatabase(driver)
             val referenceItemsRepository = ReferenceItemsRepository(database, driver)
             val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, kotlinx.coroutines.Dispatchers.IO)
             val jsonImporter = createJsonImporter(database, driver, inventoryRepository = inventoryRepo)
             val importer = OcfQuickJsImporter(jsonImporter)
 
-            val payload = """
+            val payload =
+                """
                 {
                   "source": "Coins on a Budget",
                   "items": [
@@ -684,7 +745,7 @@ class OcfImporterTest {
                     }
                   ]
                 }
-            """.trimIndent()
+                """.trimIndent()
 
             val result = importer.importOcf(payload, "sold_item_test.json")
             assertEquals(2, result.importedCount, "Both items must be imported into reference catalog")
@@ -716,7 +777,8 @@ class OcfImporterTest {
             val jsonImporter = createJsonImporter(database, driver)
             val importer = OcfQuickJsImporter(jsonImporter)
 
-            val payload = """
+            val payload =
+                """
                 {
                   "source": "Coins on a Budget",
                   "category": "Coins",
@@ -741,7 +803,7 @@ class OcfImporterTest {
                     }
                   ]
                 }
-            """.trimIndent()
+                """.trimIndent()
 
             val result = importer.importOcf(payload, "fractions_test.json")
             assertEquals(3, result.importedCount)

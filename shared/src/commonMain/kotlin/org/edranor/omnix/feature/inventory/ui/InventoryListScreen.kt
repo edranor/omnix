@@ -161,10 +161,12 @@ fun InventoryListScreen(
     var bulkAddToPageSetReferenceItemIds by remember { mutableStateOf<List<String>?>(null) }
     var showBulkPublishStorefrontDialog by remember { mutableStateOf(false) }
     var bulkPublishCandidates by remember { mutableStateOf<List<InventoryItemDetailsModel>?>(null) }
-    val resolvedSettingsRepo = settingsRepository
-        ?: org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.domain.repository.SettingsRepository>()
-    val resolvedBulkPublishUseCase = bulkPublishUseCase
-        ?: org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.feature.storefront.domain.BulkPublishStorefrontUseCase>()
+    val resolvedSettingsRepo =
+        settingsRepository
+            ?: org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.domain.repository.SettingsRepository>()
+    val resolvedBulkPublishUseCase =
+        bulkPublishUseCase
+            ?: org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.feature.storefront.domain.BulkPublishStorefrontUseCase>()
     val isStorefrontEnabled = resolvedSettingsRepo?.isStorefrontEnabled?.collectAsState()?.value ?: false
 
     var editingInventoryItem by remember { mutableStateOf<InventoryItemDetailsModel?>(null) }
@@ -383,15 +385,18 @@ fun InventoryListScreen(
                     onShowAcquireLot = { showAcquireLotDialog = true },
                     onShowBulkStatus = { showBulkStatusDialog = true },
                     onShowBulkTransferLocation = { showBulkTransferLocationDialog = true },
-                    onShowBulkPublishStorefront = if (isStorefrontEnabled) {
-                        {
-                            coroutineScope.launch {
-                                val matching = viewModel.getAllMatchingItems()
-                                bulkPublishCandidates = matching
-                                showBulkPublishStorefrontDialog = true
+                    onShowBulkPublishStorefront =
+                        if (isStorefrontEnabled) {
+                            {
+                                coroutineScope.launch {
+                                    val matching = viewModel.getAllMatchingItems()
+                                    bulkPublishCandidates = matching
+                                    showBulkPublishStorefrontDialog = true
+                                }
                             }
-                        }
-                    } else null,
+                        } else {
+                            null
+                        },
                     onBulkAddToPageSet = {
                         coroutineScope.launch {
                             val matchingItems = viewModel.getAllMatchingItems()
@@ -718,14 +723,17 @@ fun InventoryListScreen(
                                             referenceItemIdForPageSet = refId
                                         }
                                     },
-                                    onPublishToStorefront = if (isStorefrontEnabled) {
-                                        { id ->
-                                            currentItems.find { it.id == id }?.let { item ->
-                                                bulkPublishCandidates = listOf(item)
-                                                showBulkPublishStorefrontDialog = true
+                                    onPublishToStorefront =
+                                        if (isStorefrontEnabled) {
+                                            { id ->
+                                                currentItems.find { it.id == id }?.let { item ->
+                                                    bulkPublishCandidates = listOf(item)
+                                                    showBulkPublishStorefrontDialog = true
+                                                }
                                             }
-                                        }
-                                    } else null,
+                                        } else {
+                                            null
+                                        },
                                     onExecuteTool = { tool, refItem -> viewModel.executeTool(tool, refItem) },
                                     autoFocus = !showSearchBar,
                                 )

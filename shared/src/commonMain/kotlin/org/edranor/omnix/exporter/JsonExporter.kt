@@ -52,6 +52,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * @property sections Optional list of catalog section taxonomy definitions.
  * @property sets Optional list of collectible set definitions and member links.
  */
+
 /**
  * Header metadata defining aggregate totals and export provenance for integrity checks and progress estimation.
  */
@@ -369,9 +370,11 @@ class JsonExporter(
             }
 
         val referencedCountryIds =
-            (items.mapNotNull { it.countryId?.value } +
-                (exportSets?.mapNotNull { it.countryId } ?: emptyList()) +
-                (exportSections?.mapNotNull { it.countryId } ?: emptyList())).toSet()
+            (
+                items.mapNotNull { it.countryId?.value } +
+                    (exportSets?.mapNotNull { it.countryId } ?: emptyList()) +
+                    (exportSections?.mapNotNull { it.countryId } ?: emptyList())
+            ).toSet()
         val allCountries = countriesRepository.getAllCountries().firstOrNull() ?: emptyList()
         val exportCountries =
             allCountries.filter { it.id in referencedCountryIds }.map {

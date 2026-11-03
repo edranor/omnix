@@ -159,12 +159,13 @@ data class ReferenceItemModel(
 
     // Dynamic accessors to abstract the sparse JSON from the UI layer
     val displayTitle: String
-        get() = title?.takeIf { it.isNotBlank() }
-            ?: listOfNotNull(
-                displayCountry?.takeIf { it.isNotBlank() },
-                displayFaceValue.takeIf { it.isNotBlank() && it != "Unknown" } ?: faceValue?.takeIf { it.isNotBlank() },
-                (issueYear?.toString() ?: issueDate)?.takeIf { it.isNotBlank() },
-            ).joinToString(" ").ifBlank { "Untitled Collectible" }
+        get() =
+            title?.takeIf { it.isNotBlank() }
+                ?: listOfNotNull(
+                    displayCountry?.takeIf { it.isNotBlank() },
+                    displayFaceValue.takeIf { it.isNotBlank() && it != "Unknown" } ?: faceValue?.takeIf { it.isNotBlank() },
+                    (issueYear?.toString() ?: issueDate)?.takeIf { it.isNotBlank() },
+                ).joinToString(" ").ifBlank { "" }
 
     val displayCountry: String?
         get() = countryShortName?.takeIf { it.isNotBlank() } ?: countryName

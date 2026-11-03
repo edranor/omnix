@@ -586,7 +586,10 @@ val repositoryModule =
                 inventoryRepository = get(),
                 settingsRepository = get(),
                 database = get(),
-                coroutineScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default),
+                coroutineScope =
+                    kotlinx.coroutines.CoroutineScope(
+                        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default,
+                    ),
             )
         }
         single {

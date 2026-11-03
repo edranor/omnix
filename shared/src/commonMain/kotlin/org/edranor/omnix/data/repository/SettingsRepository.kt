@@ -497,9 +497,10 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
     private val _storefrontApiToken = MutableStateFlow(getSetting("storefront.api_token", ""))
     override val storefrontApiToken: StateFlow<String> = _storefrontApiToken.asStateFlow()
 
-    private val _isStorefrontEnabled = MutableStateFlow(
-        _storefrontUrl.value.isNotBlank() && _storefrontApiToken.value.isNotBlank()
-    )
+    private val _isStorefrontEnabled =
+        MutableStateFlow(
+            _storefrontUrl.value.isNotBlank() && _storefrontApiToken.value.isNotBlank(),
+        )
     override val isStorefrontEnabled: StateFlow<Boolean> = _isStorefrontEnabled.asStateFlow()
 
     private fun recomputeStorefrontEnabled() {

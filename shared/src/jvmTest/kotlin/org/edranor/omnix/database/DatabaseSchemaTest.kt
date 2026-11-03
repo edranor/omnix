@@ -832,33 +832,35 @@ class DatabaseSchemaTest {
             val migrationManager = DatabaseMigrationManager()
             migrationManager.ensureImageTableRightsStatusExists(customDriver)
 
-            val hasRightsStatus = customDriver.executeQuery(
-                identifier = null,
-                sql = "PRAGMA table_info(images);",
-                mapper = { cursor ->
-                    var found = false
-                    while (cursor.next().value) {
-                        if (cursor.getString(1)?.equals("rights_status", ignoreCase = true) == true) {
-                            found = true
-                            break
+            val hasRightsStatus =
+                customDriver.executeQuery(
+                    identifier = null,
+                    sql = "PRAGMA table_info(images);",
+                    mapper = { cursor ->
+                        var found = false
+                        while (cursor.next().value) {
+                            if (cursor.getString(1)?.equals("rights_status", ignoreCase = true) == true) {
+                                found = true
+                                break
+                            }
                         }
-                    }
-                    QueryResult.Value(found)
-                },
-                parameters = 0,
-                binders = null,
-            ).value
+                        QueryResult.Value(found)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
             assertTrue(hasRightsStatus, "rights_status column should have been added to images table")
 
-            val rightsStatus = customDriver.executeQuery(
-                identifier = null,
-                sql = "SELECT rights_status FROM images WHERE hash = 'legacy_hash_1';",
-                mapper = { cursor ->
-                    if (cursor.next().value) QueryResult.Value(cursor.getString(0)) else QueryResult.Value(null)
-                },
-                parameters = 0,
-                binders = null,
-            ).value
+            val rightsStatus =
+                customDriver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT rights_status FROM images WHERE hash = 'legacy_hash_1';",
+                    mapper = { cursor ->
+                        if (cursor.next().value) QueryResult.Value(cursor.getString(0)) else QueryResult.Value(null)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
             assertEquals("OWNED", rightsStatus)
         } finally {
             customDriver.close()

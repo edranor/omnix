@@ -142,7 +142,10 @@ class ImageRepositoryImpl(
         return newId
     }
 
-    override suspend fun updateImageRightsStatus(imageHash: String, rightsStatus: ImageRightsStatus) {
+    override suspend fun updateImageRightsStatus(
+        imageHash: String,
+        rightsStatus: ImageRightsStatus,
+    ) {
         withContext(dispatcher) {
             queries.updateImageRightsStatus(rightsStatus = rightsStatus.code, hash = imageHash)
         }

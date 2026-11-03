@@ -1643,7 +1643,10 @@ class CatalogViewModel(
         onError: ((String) -> Unit)? = null,
     ) = processIntent(CatalogIntent.DeleteReferenceItem(id, onError))
 
-    private fun handleRemoveItemFromSet(setId: String, referenceItemId: String) {
+    private fun handleRemoveItemFromSet(
+        setId: String,
+        referenceItemId: String,
+    ) {
         viewModelScope.launch {
             try {
                 setRepository?.removeItemFromSet(setId, referenceItemId)
@@ -1655,7 +1658,10 @@ class CatalogViewModel(
         }
     }
 
-    private fun handleAddItemToSet(setId: String, referenceItemId: String) {
+    private fun handleAddItemToSet(
+        setId: String,
+        referenceItemId: String,
+    ) {
         viewModelScope.launch {
             try {
                 setRepository?.addItemToSet(setId, referenceItemId)
@@ -1667,7 +1673,10 @@ class CatalogViewModel(
         }
     }
 
-    private fun handleRemoveItemFromTheme(themeId: String, referenceItemId: String) {
+    private fun handleRemoveItemFromTheme(
+        themeId: String,
+        referenceItemId: String,
+    ) {
         viewModelScope.launch {
             try {
                 themeRepository?.removeItemFromTheme(themeId, referenceItemId)
@@ -1679,7 +1688,10 @@ class CatalogViewModel(
         }
     }
 
-    private fun handleAddItemToTheme(themeId: String, referenceItemId: String) {
+    private fun handleAddItemToTheme(
+        themeId: String,
+        referenceItemId: String,
+    ) {
         viewModelScope.launch {
             try {
                 themeRepository?.addItemsToTheme(themeId, listOf(referenceItemId))
@@ -1692,20 +1704,28 @@ class CatalogViewModel(
     }
 
     /** Removes a reference item from a collectible set. */
-    fun removeItemFromSet(setId: String, referenceItemId: String) =
-        processIntent(CatalogIntent.RemoveItemFromSet(setId, referenceItemId))
+    fun removeItemFromSet(
+        setId: String,
+        referenceItemId: String,
+    ) = processIntent(CatalogIntent.RemoveItemFromSet(setId, referenceItemId))
 
     /** Adds a reference item to a collectible set. */
-    fun addItemToSet(setId: String, referenceItemId: String) =
-        processIntent(CatalogIntent.AddItemToSet(setId, referenceItemId))
+    fun addItemToSet(
+        setId: String,
+        referenceItemId: String,
+    ) = processIntent(CatalogIntent.AddItemToSet(setId, referenceItemId))
 
     /** Removes a reference item from a theme. */
-    fun removeItemFromTheme(themeId: String, referenceItemId: String) =
-        processIntent(CatalogIntent.RemoveItemFromTheme(themeId, referenceItemId))
+    fun removeItemFromTheme(
+        themeId: String,
+        referenceItemId: String,
+    ) = processIntent(CatalogIntent.RemoveItemFromTheme(themeId, referenceItemId))
 
     /** Adds a reference item to a theme. */
-    fun addItemToTheme(themeId: String, referenceItemId: String) =
-        processIntent(CatalogIntent.AddItemToTheme(themeId, referenceItemId))
+    fun addItemToTheme(
+        themeId: String,
+        referenceItemId: String,
+    ) = processIntent(CatalogIntent.AddItemToTheme(themeId, referenceItemId))
 
     /** Retrieves json keys present in items that are not in the active category schema. */
     suspend fun getOrphanKeys(): List<String> = categorySchemaUseCases.getOrphanKeys(_state.value.activeCategoryId)

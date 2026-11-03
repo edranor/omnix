@@ -344,11 +344,12 @@ class BulkImageImportUseCaseTest {
     fun `test processImageWithResult propagates ImageRightsStatus to images table`() =
         runBlocking {
             val bytes = byteArrayOf(10, 20, 30)
-            val result = useCase.processImageWithResult(
-                fileName = "Colnect-12345-restricted.jpg",
-                imageData = bytes,
-                rightsStatus = ImageRightsStatus.THIRD_PARTY_RESTRICTED,
-            )
+            val result =
+                useCase.processImageWithResult(
+                    fileName = "Colnect-12345-restricted.jpg",
+                    imageData = bytes,
+                    rightsStatus = ImageRightsStatus.THIRD_PARTY_RESTRICTED,
+                )
             assertEquals(ImageImportOutcome.IMPORTED, result.outcome)
 
             val hash = bytes.sha256()

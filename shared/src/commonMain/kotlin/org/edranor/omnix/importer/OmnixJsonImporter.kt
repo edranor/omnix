@@ -73,18 +73,22 @@ class OmnixJsonImporter(
     private val jsonParser = AppJson
     private var cachedConditions: MutableList<org.edranor.omnix.feature.referencedata.domain.ConditionModel>? = null
 
-    private suspend fun resolveConditionId(grade: String?, categoryId: String?): Long? {
+    private suspend fun resolveConditionId(
+        grade: String?,
+        categoryId: String?,
+    ): Long? {
         if (grade.isNullOrBlank() || conditionsRepository == null) return null
         if (cachedConditions == null) {
             cachedConditions = conditionsRepository.getAllConditions(limit = 1000L).firstOrNull()?.toMutableList() ?: mutableListOf()
         }
         val cleanGrade = grade.trim()
-        val match = cachedConditions?.find {
-            (it.categoryId == null || it.categoryId == categoryId) &&
-                (it.code.equals(cleanGrade, ignoreCase = true) || it.description?.equals(cleanGrade, ignoreCase = true) == true)
-        } ?: cachedConditions?.find {
-            it.code.equals(cleanGrade, ignoreCase = true) || it.description?.equals(cleanGrade, ignoreCase = true) == true
-        }
+        val match =
+            cachedConditions?.find {
+                (it.categoryId == null || it.categoryId == categoryId) &&
+                    (it.code.equals(cleanGrade, ignoreCase = true) || it.description?.equals(cleanGrade, ignoreCase = true) == true)
+            } ?: cachedConditions?.find {
+                it.code.equals(cleanGrade, ignoreCase = true) || it.description?.equals(cleanGrade, ignoreCase = true) == true
+            }
         return match?.id
     }
 
@@ -306,19 +310,43 @@ class OmnixJsonImporter(
         for ((cId, meta) in countryMetaMap) {
             val existingPublishers = countriesRepository.getCountryDefaultPublishers(cId)
             val (cName, cCode) = meta
-            val isBritish = cName.equals("Great Britain", ignoreCase = true) ||
-                cName.equals("United Kingdom", ignoreCase = true) ||
-                cName.equals("UK", ignoreCase = true) ||
-                cName.equals("England", ignoreCase = true) ||
-                cCode?.equals("GB", ignoreCase = true) == true
+            val isBritish =
+                cName.equals("Great Britain", ignoreCase = true) ||
+                    cName.equals("United Kingdom", ignoreCase = true) ||
+                    cName.equals("UK", ignoreCase = true) ||
+                    cName.equals("England", ignoreCase = true) ||
+                    cCode?.equals("GB", ignoreCase = true) == true
 
             val currentPubId = existingPublishers[targetCatId]
-            val (defaultPubCode, defaultPubName) = when {
-                targetCatCode.contains("coin") -> if (isBritish) Pair("SPINK", "Spink Standard Catalogue of British Coins") else Pair("KM", "Krause-Mishler Standard Catalog of World Coins")
-                targetCatCode.contains("banknote") || targetCatCode.contains("note") -> Pair("P", "Pick Standard Catalog of World Paper Money")
-                targetCatCode.contains("stamp") -> if (isBritish) Pair("SG", "Stanley Gibbons") else Pair("Sn", "Scott")
-                else -> if (isBritish) Pair("SPINK", "Spink Standard Catalogue of British Coins") else Pair("KM", "Krause-Mishler Standard Catalog of World Coins")
-            }
+            val (defaultPubCode, defaultPubName) =
+                when {
+                    targetCatCode.contains(
+                        "coin",
+                    ) ->
+                        if (isBritish) {
+                            Pair(
+                                "SPINK",
+                                "Spink Standard Catalogue of British Coins",
+                            )
+                        } else {
+                            Pair("KM", "Krause-Mishler Standard Catalog of World Coins")
+                        }
+                    targetCatCode.contains("banknote") || targetCatCode.contains("note") ->
+                        Pair(
+                            "P",
+                            "Pick Standard Catalog of World Paper Money",
+                        )
+                    targetCatCode.contains("stamp") -> if (isBritish) Pair("SG", "Stanley Gibbons") else Pair("Sn", "Scott")
+                    else ->
+                        if (isBritish) {
+                            Pair(
+                                "SPINK",
+                                "Spink Standard Catalogue of British Coins",
+                            )
+                        } else {
+                            Pair("KM", "Krause-Mishler Standard Catalog of World Coins")
+                        }
+                }
 
             val expectedPubId = publishersRepository.getOrCreatePublisher(defaultPubCode, defaultPubName, true)
             if (currentPubId == null || (isBritish && targetCatCode.contains("coin") && currentPubId != expectedPubId)) {
@@ -349,12 +377,13 @@ class OmnixJsonImporter(
         }
 
         if (!exportData.conditions.isNullOrEmpty() && conditionsRepository != null) {
-            val conditionsByCategory = exportData.conditions.groupBy { cond ->
-                cond.categoryId?.let { cid ->
-                    categoriesRepository.getCategoryById(cid)?.id
-                        ?: categoriesRepository.getCategoryByCodeOrName(cid)?.id
-                } ?: targetCatId
-            }
+            val conditionsByCategory =
+                exportData.conditions.groupBy { cond ->
+                    cond.categoryId?.let { cid ->
+                        categoriesRepository.getCategoryById(cid)?.id
+                            ?: categoriesRepository.getCategoryByCodeOrName(cid)?.id
+                    } ?: targetCatId
+                }
 
             for ((catId, condList) in conditionsByCategory) {
                 try {
@@ -419,11 +448,12 @@ class OmnixJsonImporter(
                     }
                     val loc = exportItem.inventoryItem?.location?.trim()
                     if (!loc.isNullOrBlank() && !preResolvedLocations.containsKey(loc)) {
-                        val locId = inventoryRepository.ensureLocationExists(
-                            name = loc,
-                            categoryId = targetCatId,
-                            type = "Box",
-                        )
+                        val locId =
+                            inventoryRepository.ensureLocationExists(
+                                name = loc,
+                                categoryId = targetCatId,
+                                type = "Box",
+                            )
                         preResolvedLocations[loc] = locId
                     }
                 }
@@ -431,316 +461,335 @@ class OmnixJsonImporter(
 
             referenceItemsRepository.transaction {
                 for (exportItem in chunk) {
-                try {
-                    var categoryIdToUse: String? = null
-                    exportItem.exportCategory?.let { exportCategory ->
-                        val categoryModel = exportCategory.category
-                        exportCategory.defaultCatalog?.let { pub ->
-                            publishersRepository.upsertPublisher(pub)
+                    try {
+                        var categoryIdToUse: String? = null
+                        exportItem.exportCategory?.let { exportCategory ->
+                            val categoryModel = exportCategory.category
+                            exportCategory.defaultCatalog?.let { pub ->
+                                publishersRepository.upsertPublisher(pub)
+                            }
+                            categoriesRepository.upsertCategory(categoryModel)
+                            val existing =
+                                categoryModel.code?.let { categoriesRepository.getCategoryByCodeOrName(it) }
+                                    ?: categoriesRepository.getCategoryByCodeOrName(categoryModel.name)
+                            categoryIdToUse = existing?.id ?: categoryModel.id
                         }
-                        categoriesRepository.upsertCategory(categoryModel)
-                        val existing =
-                            categoryModel.code?.let { categoriesRepository.getCategoryByCodeOrName(it) }
-                                ?: categoriesRepository.getCategoryByCodeOrName(categoryModel.name)
-                        categoryIdToUse = existing?.id ?: categoryModel.id
-                    }
 
-                    if (categoryIdToUse == null) {
-                        categoryIdToUse = getFallbackCategoryId()
-                    }
+                        if (categoryIdToUse == null) {
+                            categoryIdToUse = getFallbackCategoryId()
+                        }
 
-                    var countryIdToUse: String? = exportItem.item.countryId?.value
-                    val rawCountry = exportItem.country
-                    val rawCountryName = rawCountry?.name ?: exportItem.item.countryName
+                        var countryIdToUse: String? = exportItem.item.countryId?.value
+                        val rawCountry = exportItem.country
+                        val rawCountryName = rawCountry?.name ?: exportItem.item.countryName
 
-                    if (isPseudoCountry(rawCountryName)) {
-                        countryIdToUse = null
-                    } else if (rawCountry != null) {
-                        countryIdToUse =
-                            countriesRepository.getOrCreateCountry(
-                                rawCountry.name,
-                                rawCountry.code,
-                                rawCountry.displayName,
-                                rawCountry.id,
-                            )
-                    } else if (!exportItem.item.countryName.isNullOrBlank()) {
-                        countryIdToUse =
-                            countriesRepository.getOrCreateCountry(
-                                exportItem.item.countryName,
-                                exportItem.item.countryCode,
-                                exportItem.item.countryShortName,
-                                exportItem.item.countryId?.value,
-                            )
-                    }
+                        if (isPseudoCountry(rawCountryName)) {
+                            countryIdToUse = null
+                        } else if (rawCountry != null) {
+                            countryIdToUse =
+                                countriesRepository.getOrCreateCountry(
+                                    rawCountry.name,
+                                    rawCountry.code,
+                                    rawCountry.displayName,
+                                    rawCountry.id,
+                                )
+                        } else if (!exportItem.item.countryName.isNullOrBlank()) {
+                            countryIdToUse =
+                                countriesRepository.getOrCreateCountry(
+                                    exportItem.item.countryName,
+                                    exportItem.item.countryCode,
+                                    exportItem.item.countryShortName,
+                                    exportItem.item.countryId?.value,
+                                )
+                        }
 
-                    var finalDenominationId: String? = exportItem.item.denominationId?.value
-                    var finalFaceValue: String? =
-                        exportItem.item.faceValue?.let { org.edranor.omnix.domain.utils.FractionalMath.replaceFractionsWithUnicode(it) }
-                    var finalFaceValueNum: Double? = exportItem.item.faceValueNum
+                        var finalDenominationId: String? = exportItem.item.denominationId?.value
+                        var finalFaceValue: String? =
+                            exportItem.item.faceValue?.let { org.edranor.omnix.domain.utils.FractionalMath.replaceFractionsWithUnicode(it) }
+                        var finalFaceValueNum: Double? = exportItem.item.faceValueNum
 
-                    exportItem.denomination?.let { denominationModel ->
-                        val isColnect = exportItem.item.sourceId?.value == "src_colnect" || exportItem.source?.id == "src_colnect"
-                        val countryId = countryIdToUse
-                        if (countryId != null) {
-                            if (isColnect) {
-                                val rule =
-                                    countriesRepository.getDenominationImportRule(
-                                        categoryIdToUse,
-                                        countryId,
-                                        denominationModel.name,
-                                    )
-                                if (rule != null) {
-                                    finalDenominationId = rule.targetDenominationId
-
-                                    if (finalFaceValue != null) {
-                                        val parsedValue = org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(finalFaceValue)
-                                        if (parsedValue != null) {
-                                            val newVal = parsedValue * rule.valueMultiplier
-                                            finalFaceValue =
-                                                if (rule.asFraction) {
-                                                    org.edranor.omnix.domain.utils.FractionalMath.formatFraction(newVal)
-                                                } else {
-                                                    newVal.toString()
-                                                }
-                                        }
-                                    }
-                                } else {
-                                    finalDenominationId =
-                                        countriesRepository.getOrCreateDenomination(
+                        exportItem.denomination?.let { denominationModel ->
+                            val isColnect = exportItem.item.sourceId?.value == "src_colnect" || exportItem.source?.id == "src_colnect"
+                            val countryId = countryIdToUse
+                            if (countryId != null) {
+                                if (isColnect) {
+                                    val rule =
+                                        countriesRepository.getDenominationImportRule(
+                                            categoryIdToUse,
                                             countryId,
                                             denominationModel.name,
-                                            denominationModel.symbol?.takeIf { it.isNotBlank() } ?: denominationModel.name,
                                         )
-                                }
-                            } else {
-                                countriesRepository.upsertDenomination(denominationModel.copy(countryId = countryId))
-                                finalDenominationId = denominationModel.id
-                            }
-                        }
-                    }
+                                    if (rule != null) {
+                                        finalDenominationId = rule.targetDenominationId
 
-                    if (finalFaceValueNum == null && finalFaceValue != null) {
-                        val denom = finalDenominationId?.let { countriesRepository.getDenominationById(it) }
-                        finalFaceValueNum =
-                            org.edranor.omnix.feature.catalog.domain.FaceValueFormatter.parseFaceValueNum(
-                                faceValue = finalFaceValue,
-                                denominationSymbol = denom?.symbol,
-                                denominationDisplayName = denom?.displayName,
-                                denominationName = denom?.name,
-                                baseMultiplier = denom?.baseMultiplier ?: 1.0,
-                            )
-                    }
-
-                    var sourceIdToUse = exportItem.item.sourceId?.value ?: "src_omnix"
-                    if (exportItem.source != null) {
-                        val dataSourceModel = exportItem.source
-                        dataSourcesRepository.addDataSource(
-                            id = dataSourceModel.id,
-                            name = dataSourceModel.name,
-                            code = dataSourceModel.code,
-                        )
-                        sourceIdToUse = dataSourceModel.id
-                    } else {
-                        dataSourcesRepository.addDataSource(
-                            id = sourceIdToUse,
-                            name = if (sourceIdToUse == "src_omnix") "Omnix Native" else sourceIdToUse,
-                            code = if (sourceIdToUse == "src_omnix") "omnix" else sourceIdToUse,
-                        )
-                    }
-
-                    val schema =
-                        schemaCache.getOrPut(categoryIdToUse) {
-                            val cat = categoriesRepository.getCategoryById(categoryIdToUse)
-                            val schemaStr = cat?.schemaDefinition
-                            if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
-                                try {
-                                    jsonParser.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(
-                                        schemaStr,
-                                    )
-                                } catch (e: Exception) {
-                                    emptyList()
-                                }
-                            } else {
-                                emptyList()
-                            }
-                        }
-
-                    val detailsJsonObject =
-                        kotlinx.serialization.json.JsonObject(
-                            exportItem.item.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
-                        )
-                    val transformedDetails =
-                        org.edranor.omnix.feature.catalog.domain.CalculatedFieldTransformer.applyRules(
-                            sourceId = sourceIdToUse,
-                            categoryName = exportItem.item.categoryName,
-                            details = detailsJsonObject,
-                            rules = transformationRules,
-                        )
-                    val finalDetailsJson =
-                        org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
-                            transformedDetails,
-                            schema,
-                        )
-
-                    val existingId = resolveExistingReferenceItemId(exportItem, sourceIdToUse)
-
-                    val safeTitle = exportItem.item.title?.trim()?.takeIf { it.isNotBlank() }
-                    val safeYear = exportItem.item.issueYear?.takeIf { it in 1000L..9999L }
-                    val safeIssueDate = exportItem.item.issueDate?.trim()?.ifBlank { null } ?: safeYear?.toString()
-                    val safeDateNum = exportItem.item.issueDateNum?.takeIf { it in 10000101L..99991231L }
-                        ?: safeYear?.let { it * 10000L + 101L }
-                    val safeFaceValueNum = exportItem.item.faceValueNum?.takeIf { it >= 0 }
-
-                    val itemToInsert =
-                        exportItem.item.copy(
-                            id = existingId ?: exportItem.item.id,
-                            categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(categoryIdToUse),
-                            countryId = countryIdToUse?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) },
-                            dataSourceId = org.edranor.omnix.feature.catalog.domain.DataSourceId(sourceIdToUse),
-                            denominationId = finalDenominationId?.let { org.edranor.omnix.feature.catalog.domain.DenominationId(it) },
-                            title = safeTitle,
-                            issueYear = safeYear,
-                            issueDate = safeIssueDate,
-                            issueDateNum = safeDateNum,
-                            faceValue = finalFaceValue,
-                            faceValueNum = finalFaceValueNum?.takeIf { it >= 0 } ?: safeFaceValueNum,
-                            details =
-                                finalDetailsJson.mapValues {
-                                    val v = it.value
-                                    if (v is kotlinx.serialization.json.JsonPrimitive) {
-                                        v.content
+                                        if (finalFaceValue != null) {
+                                            val parsedValue = org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(finalFaceValue)
+                                            if (parsedValue != null) {
+                                                val newVal = parsedValue * rule.valueMultiplier
+                                                finalFaceValue =
+                                                    if (rule.asFraction) {
+                                                        org.edranor.omnix.domain.utils.FractionalMath.formatFraction(newVal)
+                                                    } else {
+                                                        newVal.toString()
+                                                    }
+                                            }
+                                        }
                                     } else {
-                                        v.toString().replace("\"", "")
+                                        finalDenominationId =
+                                            countriesRepository.getOrCreateDenomination(
+                                                countryId,
+                                                denominationModel.name,
+                                                denominationModel.symbol?.takeIf { it.isNotBlank() } ?: denominationModel.name,
+                                            )
                                     }
-                                },
-                        )
-
-                    referenceItemsRepository.insertReferenceItem(itemToInsert)
-
-                    for (catalog in exportItem.item.allCatalogs) {
-                        val canonicalCode = allOverrides.firstNotNullOfOrNull { it.catalogAliases[catalog.code] } ?: catalog.code
-                        val pubOverride = allOverrides.firstNotNullOfOrNull { ov -> ov.publishers.find { it.code == canonicalCode } }
-                        val pubName = pubOverride?.name ?: catalog.name
-                        val isPricing = pubOverride?.isPricingCatalog ?: true
-                        val catId = publishersRepository.getOrCreatePublisher(canonicalCode, pubName, isPricing)
-                        referenceItemsRepository.insertPublisherCode(itemToInsert.id, catId, catalog.value)
-                    }
-
-                    exportItem.images?.forEachIndexed { index, img ->
-                        val bytes = Base64.decode(img.base64Data)
-                        val existingImages = imageRepository?.getImagesListForReferenceItem(itemToInsert.id) ?: emptyList()
-                        val hasPrimary = existingImages.any { it.isPrimary == 1L }
-                        val shouldBePrimary = img.isPrimary || (!hasPrimary && index == 0)
-
-                        imageRepository?.insertImage(
-                            itemId = itemToInsert.id,
-                            imageData = bytes,
-                            imageId = img.id,
-                            isPrimary = shouldBePrimary,
-                        )
-                    }
-
-                    if (exportItem.inventoryItem != null && inventoryRepository != null) {
-                        try {
-                            val invExport = exportItem.inventoryItem
-                            val finExport = exportItem.financial
-                            val invId = "inv_${itemToInsert.id}"
-
-                            val status = try {
-                                org.edranor.omnix.feature.inventory.domain.InventoryStatus.valueOf(invExport.status.trim().uppercase())
-                            } catch (_: Exception) {
-                                org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                                } else {
+                                    countriesRepository.upsertDenomination(denominationModel.copy(countryId = countryId))
+                                    finalDenominationId = denominationModel.id
+                                }
                             }
+                        }
 
-                            val cleanGrade = invExport.conditionGrade?.trim()
-                            val conditionId = if (!cleanGrade.isNullOrBlank()) {
-                                cachedConditions?.find {
-                                    (it.categoryId == null || it.categoryId == categoryIdToUse) &&
-                                        (it.code.equals(cleanGrade, ignoreCase = true) || it.description?.equals(cleanGrade, ignoreCase = true) == true)
-                                }?.id ?: cachedConditions?.find {
-                                    it.code.equals(cleanGrade, ignoreCase = true) || it.description?.equals(cleanGrade, ignoreCase = true) == true
-                                }?.id
-                            } else null
-
-                            val customAttrsJson = if (!invExport.customAttributes.isNullOrEmpty()) {
-                                kotlinx.serialization.json.JsonObject(
-                                    invExport.customAttributes.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }
-                                ).toString()
-                            } else {
-                                "{}"
-                            }
-
-                            val askingPrice = finExport?.askingPrice
-                            val soldPrice = finExport?.soldPrice
-                            val currency = finExport?.currency?.ifBlank { null } ?: "GBP"
-
-                            val finDetails = if (askingPrice != null || soldPrice != null || finExport?.purchasePrice != null) {
-                                org.edranor.omnix.feature.inventory.domain.FinancialDetails(
-                                    purchasePrice = finExport?.purchasePrice,
-                                    currentValue = askingPrice,
-                                    soldPrice = soldPrice,
-                                    currency = currency,
+                        if (finalFaceValueNum == null && finalFaceValue != null) {
+                            val denom = finalDenominationId?.let { countriesRepository.getDenominationById(it) }
+                            finalFaceValueNum =
+                                org.edranor.omnix.feature.catalog.domain.FaceValueFormatter.parseFaceValueNum(
+                                    faceValue = finalFaceValue,
+                                    denominationSymbol = denom?.symbol,
+                                    denominationDisplayName = denom?.displayName,
+                                    denominationName = denom?.name,
+                                    baseMultiplier = denom?.baseMultiplier ?: 1.0,
                                 )
-                            } else null
+                        }
 
-                            val locQuantities = if (!invExport.location.isNullOrBlank()) {
-                                val locName = invExport.location.trim()
-                                val locId = preResolvedLocations[locName]
-                                if (locId != null) {
-                                    listOf(
-                                        org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel(
-                                            locationId = locId,
-                                            locationName = locName,
-                                            quantity = if (invExport.quantity > 0) invExport.quantity.toInt() else 1,
-                                        ),
-                                    )
+                        var sourceIdToUse = exportItem.item.sourceId?.value ?: "src_omnix"
+                        if (exportItem.source != null) {
+                            val dataSourceModel = exportItem.source
+                            dataSourcesRepository.addDataSource(
+                                id = dataSourceModel.id,
+                                name = dataSourceModel.name,
+                                code = dataSourceModel.code,
+                            )
+                            sourceIdToUse = dataSourceModel.id
+                        } else {
+                            dataSourcesRepository.addDataSource(
+                                id = sourceIdToUse,
+                                name = if (sourceIdToUse == "src_omnix") "Omnix Native" else sourceIdToUse,
+                                code = if (sourceIdToUse == "src_omnix") "omnix" else sourceIdToUse,
+                            )
+                        }
+
+                        val schema =
+                            schemaCache.getOrPut(categoryIdToUse) {
+                                val cat = categoriesRepository.getCategoryById(categoryIdToUse)
+                                val schemaStr = cat?.schemaDefinition
+                                if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
+                                    try {
+                                        jsonParser.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(
+                                            schemaStr,
+                                        )
+                                    } catch (e: Exception) {
+                                        emptyList()
+                                    }
                                 } else {
                                     emptyList()
                                 }
-                            } else {
-                                emptyList()
                             }
 
-                            val invModel = org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
-                                id = invId,
-                                referenceItemId = itemToInsert.id,
-                                conditionId = conditionId,
-                                status = status,
-                                locationQuantities = locQuantities,
-                                customAttributes = customAttrsJson,
-                                acquisitionDate = invExport.acquisitionDate,
-                                acquisitionDateNum = invExport.acquisitionDate?.replace("-", "")?.toLongOrNull(),
-                                acquiredFrom = invExport.acquiredFrom,
-                                soldDate = invExport.soldDate,
-                                soldDateNum = invExport.soldDate?.replace("-", "")?.toLongOrNull(),
-                                soldTo = invExport.soldTo,
-                                dispositionNotes = invExport.dispositionNotes,
-                                financialDetails = finDetails,
+                        val detailsJsonObject =
+                            kotlinx.serialization.json.JsonObject(
+                                exportItem.item.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
+                            )
+                        val transformedDetails =
+                            org.edranor.omnix.feature.catalog.domain.CalculatedFieldTransformer.applyRules(
+                                sourceId = sourceIdToUse,
+                                categoryName = exportItem.item.categoryName,
+                                details = detailsJsonObject,
+                                rules = transformationRules,
+                            )
+                        val finalDetailsJson =
+                            org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
+                                transformedDetails,
+                                schema,
                             )
 
-                            chunkInventoryItems.add(invModel)
-                        } catch (invEx: Exception) {
-                            OmnixLogger.w("OmnixJsonImporter", "Failed to build inventory record for '${itemToInsert.id}': ${invEx.message}")
-                        }
-                    }
+                        val existingId = resolveExistingReferenceItemId(exportItem, sourceIdToUse)
 
-                    importedCount++
-                } catch (e: Exception) {
-                    OmnixLogger.e("OmnixJsonImporter", "Failed to insert item '${exportItem.item.title}': ${e.message}", e)
-                    errors.add("Failed to insert item '${exportItem.item.title}': ${e.message}")
+                        val safeTitle = exportItem.item.title?.trim()?.takeIf { it.isNotBlank() }
+                        val safeYear = exportItem.item.issueYear?.takeIf { it in 1000L..9999L }
+                        val safeIssueDate = exportItem.item.issueDate?.trim()?.ifBlank { null } ?: safeYear?.toString()
+                        val safeDateNum =
+                            exportItem.item.issueDateNum?.takeIf { it in 10000101L..99991231L }
+                                ?: safeYear?.let { it * 10000L + 101L }
+                        val safeFaceValueNum = exportItem.item.faceValueNum?.takeIf { it >= 0 }
+
+                        val itemToInsert =
+                            exportItem.item.copy(
+                                id = existingId ?: exportItem.item.id,
+                                categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(categoryIdToUse),
+                                countryId = countryIdToUse?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) },
+                                dataSourceId = org.edranor.omnix.feature.catalog.domain.DataSourceId(sourceIdToUse),
+                                denominationId = finalDenominationId?.let { org.edranor.omnix.feature.catalog.domain.DenominationId(it) },
+                                title = safeTitle,
+                                issueYear = safeYear,
+                                issueDate = safeIssueDate,
+                                issueDateNum = safeDateNum,
+                                faceValue = finalFaceValue,
+                                faceValueNum = finalFaceValueNum?.takeIf { it >= 0 } ?: safeFaceValueNum,
+                                details =
+                                    finalDetailsJson.mapValues {
+                                        val v = it.value
+                                        if (v is kotlinx.serialization.json.JsonPrimitive) {
+                                            v.content
+                                        } else {
+                                            v.toString().replace("\"", "")
+                                        }
+                                    },
+                            )
+
+                        referenceItemsRepository.insertReferenceItem(itemToInsert)
+
+                        for (catalog in exportItem.item.allCatalogs) {
+                            val canonicalCode = allOverrides.firstNotNullOfOrNull { it.catalogAliases[catalog.code] } ?: catalog.code
+                            val pubOverride = allOverrides.firstNotNullOfOrNull { ov -> ov.publishers.find { it.code == canonicalCode } }
+                            val pubName = pubOverride?.name ?: catalog.name
+                            val isPricing = pubOverride?.isPricingCatalog ?: true
+                            val catId = publishersRepository.getOrCreatePublisher(canonicalCode, pubName, isPricing)
+                            referenceItemsRepository.insertPublisherCode(itemToInsert.id, catId, catalog.value)
+                        }
+
+                        exportItem.images?.forEachIndexed { index, img ->
+                            val bytes = Base64.decode(img.base64Data)
+                            val existingImages = imageRepository?.getImagesListForReferenceItem(itemToInsert.id) ?: emptyList()
+                            val hasPrimary = existingImages.any { it.isPrimary == 1L }
+                            val shouldBePrimary = img.isPrimary || (!hasPrimary && index == 0)
+
+                            imageRepository?.insertImage(
+                                itemId = itemToInsert.id,
+                                imageData = bytes,
+                                imageId = img.id,
+                                isPrimary = shouldBePrimary,
+                            )
+                        }
+
+                        if (exportItem.inventoryItem != null && inventoryRepository != null) {
+                            try {
+                                val invExport = exportItem.inventoryItem
+                                val finExport = exportItem.financial
+                                val invId = "inv_${itemToInsert.id}"
+
+                                val status =
+                                    try {
+                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.valueOf(
+                                            invExport.status.trim().uppercase(),
+                                        )
+                                    } catch (_: Exception) {
+                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                                    }
+
+                                val cleanGrade = invExport.conditionGrade?.trim()
+                                val conditionId =
+                                    if (!cleanGrade.isNullOrBlank()) {
+                                        cachedConditions?.find {
+                                            (it.categoryId == null || it.categoryId == categoryIdToUse) &&
+                                                (it.code.equals(cleanGrade, ignoreCase = true) || it.description?.equals(cleanGrade, ignoreCase = true) == true)
+                                        }?.id ?: cachedConditions?.find {
+                                            it.code.equals(cleanGrade, ignoreCase = true) || it.description?.equals(cleanGrade, ignoreCase = true) == true
+                                        }?.id
+                                    } else {
+                                        null
+                                    }
+
+                                val customAttrsJson =
+                                    if (!invExport.customAttributes.isNullOrEmpty()) {
+                                        kotlinx.serialization.json.JsonObject(
+                                            invExport.customAttributes.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
+                                        ).toString()
+                                    } else {
+                                        "{}"
+                                    }
+
+                                val askingPrice = finExport?.askingPrice
+                                val soldPrice = finExport?.soldPrice
+                                val currency = finExport?.currency?.ifBlank { null } ?: "GBP"
+
+                                val finDetails =
+                                    if (askingPrice != null || soldPrice != null || finExport?.purchasePrice != null) {
+                                        org.edranor.omnix.feature.inventory.domain.FinancialDetails(
+                                            purchasePrice = finExport?.purchasePrice,
+                                            currentValue = askingPrice,
+                                            soldPrice = soldPrice,
+                                            currency = currency,
+                                        )
+                                    } else {
+                                        null
+                                    }
+
+                                val locQuantities =
+                                    if (!invExport.location.isNullOrBlank()) {
+                                        val locName = invExport.location.trim()
+                                        val locId = preResolvedLocations[locName]
+                                        if (locId != null) {
+                                            listOf(
+                                                org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel(
+                                                    locationId = locId,
+                                                    locationName = locName,
+                                                    quantity = if (invExport.quantity > 0) invExport.quantity.toInt() else 1,
+                                                ),
+                                            )
+                                        } else {
+                                            emptyList()
+                                        }
+                                    } else {
+                                        emptyList()
+                                    }
+
+                                val invModel =
+                                    org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                                        id = invId,
+                                        referenceItemId = itemToInsert.id,
+                                        conditionId = conditionId,
+                                        status = status,
+                                        locationQuantities = locQuantities,
+                                        customAttributes = customAttrsJson,
+                                        acquisitionDate = invExport.acquisitionDate,
+                                        acquisitionDateNum = invExport.acquisitionDate?.replace("-", "")?.toLongOrNull(),
+                                        acquiredFrom = invExport.acquiredFrom,
+                                        soldDate = invExport.soldDate,
+                                        soldDateNum = invExport.soldDate?.replace("-", "")?.toLongOrNull(),
+                                        soldTo = invExport.soldTo,
+                                        dispositionNotes = invExport.dispositionNotes,
+                                        financialDetails = finDetails,
+                                    )
+
+                                chunkInventoryItems.add(invModel)
+                            } catch (invEx: Exception) {
+                                OmnixLogger.w(
+                                    "OmnixJsonImporter",
+                                    "Failed to build inventory record for '${itemToInsert.id}': ${invEx.message}",
+                                )
+                            }
+                        }
+
+                        importedCount++
+                    } catch (e: Exception) {
+                        OmnixLogger.e("OmnixJsonImporter", "Failed to insert item '${exportItem.item.title}': ${e.message}", e)
+                        errors.add("Failed to insert item '${exportItem.item.title}': ${e.message}")
+                    }
                 }
             }
-        }
 
-        if (chunkInventoryItems.isNotEmpty() && inventoryRepository != null) {
-            try {
-                inventoryRepository.upsertInventoryItems(chunkInventoryItems)
-            } catch (invEx: Exception) {
-                OmnixLogger.w("OmnixJsonImporter", "Failed to insert batch of ${chunkInventoryItems.size} inventory records: ${invEx.message}")
+            if (chunkInventoryItems.isNotEmpty() && inventoryRepository != null) {
+                try {
+                    inventoryRepository.upsertInventoryItems(chunkInventoryItems)
+                } catch (invEx: Exception) {
+                    OmnixLogger.w(
+                        "OmnixJsonImporter",
+                        "Failed to insert batch of ${chunkInventoryItems.size} inventory records: ${invEx.message}",
+                    )
+                }
             }
+            onProgress?.invoke(importedCount, totalItems, "Importing items...")
         }
-        onProgress?.invoke(importedCount, totalItems, "Importing items...")
-    }
 
         var importedDatasetsCount = 0
         exportData.datasets?.forEach { ds ->

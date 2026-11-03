@@ -126,7 +126,9 @@ fun InventoryAllocationDialog(
     var certNumberStr by remember { mutableStateOf("") }
     var certGradeStr by remember { mutableStateOf("") }
     var certUrlStr by remember { mutableStateOf("") }
-    var quantityStr by remember { mutableStateOf(if (initialStatus == InventoryStatus.SOLD || initialStatus == InventoryStatus.TRADED) "0" else "1") }
+    var quantityStr by remember {
+        mutableStateOf(if (initialStatus == InventoryStatus.SOLD || initialStatus == InventoryStatus.TRADED) "0" else "1")
+    }
     var selectedLocationId by remember { mutableStateOf<String?>(null) }
 
     val dynamicValues = remember { mutableStateMapOf<String, String>() }

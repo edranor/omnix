@@ -140,7 +140,14 @@ class CountriesViewModel(
             is Intent.AttemptDeleteCountry -> attemptDeleteCountry(intent.country)
             is Intent.ConfirmDeleteCountry -> confirmDeleteCountry()
             is Intent.CancelDeleteCountry -> cancelDeleteCountry()
-            is Intent.SaveCountry -> saveCountry(intent.name, intent.code, intent.displayName, intent.defaultCatalogs, intent.defaultChannel)
+            is Intent.SaveCountry ->
+                saveCountry(
+                    intent.name,
+                    intent.code,
+                    intent.displayName,
+                    intent.defaultCatalogs,
+                    intent.defaultChannel,
+                )
         }
     }
 

@@ -351,7 +351,14 @@ fun DesktopFormField(
                         keyboardOptions = keyboardOptions,
                         textStyle =
                             MaterialTheme.typography.bodyMedium.copy(
-                                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                color =
+                                    if (enabled) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                            alpha = 0.6f,
+                                        )
+                                    },
                             ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         modifier = textFieldModifier,
@@ -490,7 +497,14 @@ fun DesktopFormField(
                         keyboardOptions = keyboardOptions,
                         textStyle =
                             MaterialTheme.typography.bodyMedium.copy(
-                                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                color =
+                                    if (enabled) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                            alpha = 0.6f,
+                                        )
+                                    },
                             ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         modifier = textFieldModifier,

@@ -17,8 +17,6 @@
 
 package org.edranor.omnix.ui
 
-import org.edranor.omnix.ImportProgressState
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.DEFAULT_DATABASE_NAME
+import org.edranor.omnix.ImportProgressState
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.dialogKeyboardShortcuts
 import org.edranor.omnix.ui.components.pageUpDownScroll
@@ -460,9 +459,7 @@ fun DeleteDataFileDialog(
  * @param progress Live progress state including file metrics, item counts, and status description.
  */
 @Composable
-fun ImportProgressDialog(
-    progress: ImportProgressState,
-) {
+fun ImportProgressDialog(progress: ImportProgressState) {
     Dialog(
         onDismissRequest = {},
         properties =
@@ -506,11 +503,12 @@ fun ImportProgressDialog(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = if (progress.totalFiles > 1) {
-                                "Processing file ${progress.currentFileIndex} of ${progress.totalFiles}"
-                            } else {
-                                "Importing catalog data"
-                            },
+                            text =
+                                if (progress.totalFiles > 1) {
+                                    "Processing file ${progress.currentFileIndex} of ${progress.totalFiles}"
+                                } else {
+                                    "Importing catalog data"
+                                },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -531,13 +529,14 @@ fun ImportProgressDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 val hasItemProgress = progress.itemsTotal > 0
-                val progressFraction = if (hasItemProgress) {
-                    (progress.itemsProcessed.toFloat() / progress.itemsTotal.toFloat()).coerceIn(0f, 1f)
-                } else if (progress.totalFiles > 1 && progress.currentFileIndex > 0) {
-                    (progress.currentFileIndex.toFloat() / progress.totalFiles.toFloat()).coerceIn(0f, 1f)
-                } else {
-                    null
-                }
+                val progressFraction =
+                    if (hasItemProgress) {
+                        (progress.itemsProcessed.toFloat() / progress.itemsTotal.toFloat()).coerceIn(0f, 1f)
+                    } else if (progress.totalFiles > 1 && progress.currentFileIndex > 0) {
+                        (progress.currentFileIndex.toFloat() / progress.totalFiles.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        null
+                    }
 
                 if (progressFraction != null && hasItemProgress) {
                     LinearProgressIndicator(

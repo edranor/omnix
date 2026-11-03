@@ -17,8 +17,6 @@
 
 package org.edranor.omnix.feature.storefront
 
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
@@ -40,79 +38,86 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StorefrontPayloadBuilderTest {
-
     @Test
     fun testBuildListingPayloadFullMapping() {
-        val detailsMap = mapOf(
-            "metal" to "Gold (.917)",
-            "weightGrams" to "7.988",
-            "diameterMm" to "22.05",
-        )
+        val detailsMap =
+            mapOf(
+                "metal" to "Gold (.917)",
+                "weightGrams" to "7.988",
+                "diameterMm" to "22.05",
+            )
 
-        val refItem = ReferenceItemModel(
-            id = "ref_101",
-            categoryId = CategoryId("cat_coins"),
-            countryId = CountryId("c_gb"),
-            countryName = "Great Britain",
-            countryShortName = "GB",
-            title = "1902 Edward VII Sovereign",
-            issueYear = 1902,
-            faceValue = "1 Sovereign",
-            dataSourceId = DataSourceId("COLNECT"),
-            dataSourceItemId = "149823",
-            dataSourceCode = "COLNECT",
-            allCatalogs = listOf(
-                CatalogReference(code = "KM", name = "Krause Mishler", value = "805"),
-                CatalogReference(code = "Spink", name = "Spink Coins of England", value = "3969"),
-            ),
-            primaryImage = "catalog_stock_image_hash_do_not_use",
-            details = detailsMap,
-        )
+        val refItem =
+            ReferenceItemModel(
+                id = "ref_101",
+                categoryId = CategoryId("cat_coins"),
+                countryId = CountryId("c_gb"),
+                countryName = "Great Britain",
+                countryShortName = "GB",
+                title = "1902 Edward VII Sovereign",
+                issueYear = 1902,
+                faceValue = "1 Sovereign",
+                dataSourceId = DataSourceId("COLNECT"),
+                dataSourceItemId = "149823",
+                dataSourceCode = "COLNECT",
+                allCatalogs =
+                    listOf(
+                        CatalogReference(code = "KM", name = "Krause Mishler", value = "805"),
+                        CatalogReference(code = "Spink", name = "Spink Coins of England", value = "3969"),
+                    ),
+                primaryImage = "catalog_stock_image_hash_do_not_use",
+                details = detailsMap,
+            )
 
-        val invItem = InventoryItemModel(
-            id = "inv_202",
-            referenceItemId = "ref_101",
-            conditionId = 1L,
-            conditionCode = "PF62",
-            conditionName = "Proof 62",
-            status = InventoryStatus.FOR_SALE,
-            customAttributes = "{}",
-            primaryImage = "catalog_stock_image_hash_do_not_use",
-            inventoryImages = listOf("actual_photo_hash_1", "actual_photo_hash_2"),
-            financialDetails = FinancialDetails(
-                purchasePrice = 400.0,
+        val invItem =
+            InventoryItemModel(
+                id = "inv_202",
+                referenceItemId = "ref_101",
+                conditionId = 1L,
+                conditionCode = "PF62",
+                conditionName = "Proof 62",
+                status = InventoryStatus.FOR_SALE,
+                customAttributes = "{}",
+                primaryImage = "catalog_stock_image_hash_do_not_use",
+                inventoryImages = listOf("actual_photo_hash_1", "actual_photo_hash_2"),
+                financialDetails =
+                    FinancialDetails(
+                        purchasePrice = 400.0,
+                        currency = "GBP",
+                    ),
+                certification =
+                    CertificationDetails(
+                        service = "PCGS",
+                        certNumber = "45891203",
+                        grade = "PR62",
+                        url = "https://www.pcgs.com/cert/45891203",
+                    ),
+            )
+
+        val storefrontListing =
+            InventoryItemStorefrontModel(
+                inventoryItemId = "inv_202",
+                targetChannel = StorefrontTargetChannel.EBAY,
+                askingPrice = 485.0,
                 currency = "GBP",
-            ),
-            certification = CertificationDetails(
-                service = "PCGS",
-                certNumber = "45891203",
-                grade = "PR62",
-                url = "https://www.pcgs.com/cert/45891203",
-            ),
-        )
+                allowBestOffer = true,
+                autoAcceptPrice = 465.0,
+                minimumOfferPrice = 440.0,
+                listingTitleOverride = "1902 Great Britain Edward VII Gold Sovereign Matte Proof",
+                sellerNotes = "Crisp edge milling. Slab is scratch-free.",
+            )
 
-        val storefrontListing = InventoryItemStorefrontModel(
-            inventoryItemId = "inv_202",
-            targetChannel = StorefrontTargetChannel.EBAY,
-            askingPrice = 485.0,
-            currency = "GBP",
-            allowBestOffer = true,
-            autoAcceptPrice = 465.0,
-            minimumOfferPrice = 440.0,
-            listingTitleOverride = "1902 Great Britain Edward VII Gold Sovereign Matte Proof",
-            sellerNotes = "Crisp edge milling. Slab is scratch-free.",
-        )
-
-        val payload = StorefrontPayloadBuilder.buildListingPayload(
-            referenceItem = refItem,
-            inventoryItem = invItem,
-            storefrontListing = storefrontListing,
-            inventoryItemImageHashes = listOf("actual_photo_hash_1", "actual_photo_hash_2"),
-            categoryCode = "COINS",
-            sectionName = "Milled Gold",
-            setName = "1902 Proof Set",
-            themeName = "Coronations",
-        )
+        val payload =
+            StorefrontPayloadBuilder.buildListingPayload(
+                referenceItem = refItem,
+                inventoryItem = invItem,
+                storefrontListing = storefrontListing,
+                inventoryItemImageHashes = listOf("actual_photo_hash_1", "actual_photo_hash_2"),
+                categoryCode = "COINS",
+                sectionName = "Milled Gold",
+                setName = "1902 Proof Set",
+                themeName = "Coronations",
+            )
 
         assertEquals("inv_202", payload.inventoryItemId)
         assertEquals("ebay", payload.targetChannel)
@@ -156,46 +161,51 @@ class StorefrontPayloadBuilderTest {
 
     @Test
     fun testSensitivePurchaserAttributesAreFilteredFromPayload() {
-        val refItem = ReferenceItemModel(
-            id = "ref_101",
-            categoryId = CategoryId("cat_coins"),
-            countryId = null,
-            title = "Test Coin",
-            details = mapOf(
-                "metal" to "Silver",
-                "Buyer" to "John Doe",
-                "Email" to "johndoe@example.com",
-                "Sold To" to "John Doe (Order #123)",
-                "Sold Date" to "2021-04-12",
-                "Sold Price" to "25.00 GBP",
-                "Order Id" to "123",
-                "Drupal NID" to "7060",
-                "Status" to "SOLD",
-                "SKU" to "7060",
-                "Notes" to "Nice collectible specimen",
-            ),
-        )
+        val refItem =
+            ReferenceItemModel(
+                id = "ref_101",
+                categoryId = CategoryId("cat_coins"),
+                countryId = null,
+                title = "Test Coin",
+                details =
+                    mapOf(
+                        "metal" to "Silver",
+                        "Buyer" to "John Doe",
+                        "Email" to "johndoe@example.com",
+                        "Sold To" to "John Doe (Order #123)",
+                        "Sold Date" to "2021-04-12",
+                        "Sold Price" to "25.00 GBP",
+                        "Order Id" to "123",
+                        "Drupal NID" to "7060",
+                        "Status" to "SOLD",
+                        "SKU" to "7060",
+                        "Notes" to "Nice collectible specimen",
+                    ),
+            )
 
-        val invItem = InventoryItemModel(
-            id = "inv_202",
-            referenceItemId = "ref_101",
-            conditionId = null,
-            status = InventoryStatus.FOR_SALE,
-            customAttributes = "{}",
-        )
+        val invItem =
+            InventoryItemModel(
+                id = "inv_202",
+                referenceItemId = "ref_101",
+                conditionId = null,
+                status = InventoryStatus.FOR_SALE,
+                customAttributes = "{}",
+            )
 
-        val storefrontListing = InventoryItemStorefrontModel(
-            inventoryItemId = "inv_202",
-            targetChannel = StorefrontTargetChannel.DIRECT,
-            askingPrice = 25.0,
-        )
+        val storefrontListing =
+            InventoryItemStorefrontModel(
+                inventoryItemId = "inv_202",
+                targetChannel = StorefrontTargetChannel.DIRECT,
+                askingPrice = 25.0,
+            )
 
-        val payload = StorefrontPayloadBuilder.buildListingPayload(
-            referenceItem = refItem,
-            inventoryItem = invItem,
-            storefrontListing = storefrontListing,
-            inventoryItemImageHashes = emptyList(),
-        )
+        val payload =
+            StorefrontPayloadBuilder.buildListingPayload(
+                referenceItem = refItem,
+                inventoryItem = invItem,
+                storefrontListing = storefrontListing,
+                inventoryItemImageHashes = emptyList(),
+            )
 
         // Allowed public attributes are kept
         assertEquals("Silver", payload.item.attributes["metal"])
@@ -215,36 +225,40 @@ class StorefrontPayloadBuilderTest {
 
     @Test
     fun testImageHygieneGuardrailExclusivelyUsesInventoryItemImages() {
-        val refItem = ReferenceItemModel(
-            id = "ref_101",
-            categoryId = CategoryId("cat_coins"),
-            countryId = null,
-            title = "Penny Black",
-            primaryImage = "reference_stock_image_hash_do_not_use",
-        )
+        val refItem =
+            ReferenceItemModel(
+                id = "ref_101",
+                categoryId = CategoryId("cat_coins"),
+                countryId = null,
+                title = "Penny Black",
+                primaryImage = "reference_stock_image_hash_do_not_use",
+            )
 
-        val invItem = InventoryItemModel(
-            id = "inv_202",
-            referenceItemId = "ref_101",
-            conditionId = null,
-            status = InventoryStatus.FOR_SALE,
-            customAttributes = "{}",
-            primaryImage = "reference_stock_image_hash_do_not_use",
-            inventoryImages = listOf("actual_physical_specimen_hash_A", "actual_physical_specimen_hash_B"),
-        )
+        val invItem =
+            InventoryItemModel(
+                id = "inv_202",
+                referenceItemId = "ref_101",
+                conditionId = null,
+                status = InventoryStatus.FOR_SALE,
+                customAttributes = "{}",
+                primaryImage = "reference_stock_image_hash_do_not_use",
+                inventoryImages = listOf("actual_physical_specimen_hash_A", "actual_physical_specimen_hash_B"),
+            )
 
-        val storefrontListing = InventoryItemStorefrontModel(
-            inventoryItemId = "inv_202",
-            targetChannel = StorefrontTargetChannel.DIRECT,
-            askingPrice = 250.0,
-        )
+        val storefrontListing =
+            InventoryItemStorefrontModel(
+                inventoryItemId = "inv_202",
+                targetChannel = StorefrontTargetChannel.DIRECT,
+                askingPrice = 250.0,
+            )
 
-        val payload = StorefrontPayloadBuilder.buildListingPayload(
-            referenceItem = refItem,
-            inventoryItem = invItem,
-            storefrontListing = storefrontListing,
-            inventoryItemImageHashes = listOf("actual_physical_specimen_hash_A", "actual_physical_specimen_hash_B"),
-        )
+        val payload =
+            StorefrontPayloadBuilder.buildListingPayload(
+                referenceItem = refItem,
+                inventoryItem = invItem,
+                storefrontListing = storefrontListing,
+                inventoryItemImageHashes = listOf("actual_physical_specimen_hash_A", "actual_physical_specimen_hash_B"),
+            )
 
         // Strict guardrail check:
         assertEquals("direct", payload.targetChannel)

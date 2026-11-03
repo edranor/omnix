@@ -59,12 +59,16 @@ class StorefrontApiClient(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun getHealth(baseUrl: String, token: String): Result<HealthResponse> {
+    suspend fun getHealth(
+        baseUrl: String,
+        token: String,
+    ): Result<HealthResponse> {
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/health"
-            val response: HttpResponse = client.get(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-            }
+            val response: HttpResponse =
+                client.get(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
             if (response.status == HttpStatusCode.OK) {
                 val bodyText: String = response.body()
                 Result.success(json.decodeFromString(HealthResponse.serializer(), bodyText))
@@ -77,18 +81,24 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun getCapabilities(baseUrl: String, token: String): Result<List<StoreCapabilities>> {
+    suspend fun getCapabilities(
+        baseUrl: String,
+        token: String,
+    ): Result<List<StoreCapabilities>> {
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/adapters/capabilities"
-            val response: HttpResponse = client.get(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-            }
+            val response: HttpResponse =
+                client.get(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
             if (response.status == HttpStatusCode.OK) {
                 val bodyText: String = response.body()
                 val list = json.decodeFromString(ListSerializer(StoreCapabilities.serializer()), bodyText)
                 Result.success(list)
             } else {
-                Result.failure(IllegalStateException("Failed to get capabilities. HTTP ${response.status.value}: ${response.status.description}"))
+                Result.failure(
+                    IllegalStateException("Failed to get capabilities. HTTP ${response.status.value}: ${response.status.description}"),
+                )
             }
         } catch (e: Exception) {
             OmnixLogger.e("StorefrontApiClient", "Get capabilities failed: ${e.message}", e)
@@ -96,16 +106,21 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun checkImages(baseUrl: String, token: String, hashes: List<String>): Result<List<String>> {
+    suspend fun checkImages(
+        baseUrl: String,
+        token: String,
+        hashes: List<String>,
+    ): Result<List<String>> {
         if (hashes.isEmpty()) return Result.success(emptyList())
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/images/check"
             val reqPayload = json.encodeToString(ImagesCheckRequest.serializer(), ImagesCheckRequest(hashes))
-            val response: HttpResponse = client.post(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-                contentType(ContentType.Application.Json)
-                setBody(reqPayload)
-            }
+            val response: HttpResponse =
+                client.post(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    contentType(ContentType.Application.Json)
+                    setBody(reqPayload)
+                }
             if (response.status == HttpStatusCode.OK) {
                 val bodyText: String = response.body()
                 val resp = json.decodeFromString(ImagesCheckResponse.serializer(), bodyText)
@@ -119,15 +134,28 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun uploadImage(baseUrl: String, token: String, hash: String, bytes: ByteArray, mimeType: String): Result<Unit> {
+    suspend fun uploadImage(
+        baseUrl: String,
+        token: String,
+        hash: String,
+        bytes: ByteArray,
+        mimeType: String,
+    ): Result<Unit> {
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/images"
-            val response: HttpResponse = client.post(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-                header("X-Image-Hash", hash)
-                contentType(try { ContentType.parse(mimeType) } catch (_: Exception) { ContentType.Application.OctetStream })
-                setBody(bytes)
-            }
+            val response: HttpResponse =
+                client.post(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    header("X-Image-Hash", hash)
+                    contentType(
+                        try {
+                            ContentType.parse(mimeType)
+                        } catch (_: Exception) {
+                            ContentType.Application.OctetStream
+                        },
+                    )
+                    setBody(bytes)
+                }
             if (response.status == HttpStatusCode.OK || response.status == HttpStatusCode.Created) {
                 Result.success(Unit)
             } else {
@@ -139,12 +167,16 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun getStorefrontConfig(baseUrl: String, token: String): Result<StorefrontConfigPayload> {
+    suspend fun getStorefrontConfig(
+        baseUrl: String,
+        token: String,
+    ): Result<StorefrontConfigPayload> {
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/storefront"
-            val response: HttpResponse = client.get(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-            }
+            val response: HttpResponse =
+                client.get(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
             if (response.status == HttpStatusCode.OK) {
                 val bodyText: String = response.body()
                 Result.success(json.decodeFromString(StorefrontConfigPayload.serializer(), bodyText))
@@ -157,15 +189,20 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun updateStorefrontConfig(baseUrl: String, token: String, config: StorefrontConfigPayload): Result<Unit> {
+    suspend fun updateStorefrontConfig(
+        baseUrl: String,
+        token: String,
+        config: StorefrontConfigPayload,
+    ): Result<Unit> {
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/storefront"
             val bodyPayload = json.encodeToString(StorefrontConfigPayload.serializer(), config)
-            val response: HttpResponse = client.put(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-                contentType(ContentType.Application.Json)
-                setBody(bodyPayload)
-            }
+            val response: HttpResponse =
+                client.put(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    contentType(ContentType.Application.Json)
+                    setBody(bodyPayload)
+                }
             if (response.status == HttpStatusCode.OK || response.status == HttpStatusCode.NoContent) {
                 Result.success(Unit)
             } else {
@@ -177,20 +214,27 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun publishListing(baseUrl: String, token: String, payload: ListingPayload): Result<ListingResponse> {
+    suspend fun publishListing(
+        baseUrl: String,
+        token: String,
+        payload: ListingPayload,
+    ): Result<ListingResponse> {
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/listings"
             val bodyPayload = json.encodeToString(ListingPayload.serializer(), payload)
-            val response: HttpResponse = client.post(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-                contentType(ContentType.Application.Json)
-                setBody(bodyPayload)
-            }
+            val response: HttpResponse =
+                client.post(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    contentType(ContentType.Application.Json)
+                    setBody(bodyPayload)
+                }
             if (response.status == HttpStatusCode.OK || response.status == HttpStatusCode.Created) {
                 val bodyText: String = response.body()
                 Result.success(json.decodeFromString(ListingResponse.serializer(), bodyText))
             } else {
-                Result.failure(IllegalStateException("Publish listing failed with HTTP ${response.status.value}: ${response.body<String>()}"))
+                Result.failure(
+                    IllegalStateException("Publish listing failed with HTTP ${response.status.value}: ${response.body<String>()}"),
+                )
             }
         } catch (e: Exception) {
             OmnixLogger.e("StorefrontApiClient", "Publish listing failed: ${e.message}", e)
@@ -198,7 +242,11 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun publishListingsBatch(baseUrl: String, token: String, payloads: List<ListingPayload>): Result<BatchListingResponse> {
+    suspend fun publishListingsBatch(
+        baseUrl: String,
+        token: String,
+        payloads: List<ListingPayload>,
+    ): Result<BatchListingResponse> {
         if (payloads.isEmpty()) {
             return Result.success(BatchListingResponse(total = 0, successful = 0, failed = 0))
         }
@@ -206,11 +254,12 @@ class StorefrontApiClient(
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/listings/batch"
             val req = BatchListingRequest(listings = payloads)
             val bodyPayload = json.encodeToString(BatchListingRequest.serializer(), req)
-            val response: HttpResponse = client.post(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-                contentType(ContentType.Application.Json)
-                setBody(bodyPayload)
-            }
+            val response: HttpResponse =
+                client.post(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    contentType(ContentType.Application.Json)
+                    setBody(bodyPayload)
+                }
             if (response.status == HttpStatusCode.OK || response.status == HttpStatusCode.Created) {
                 val bodyText: String = response.body()
                 Result.success(json.decodeFromString(BatchListingResponse.serializer(), bodyText))
@@ -223,20 +272,28 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun updateListing(baseUrl: String, token: String, remoteId: String, payload: ListingPayload): Result<ListingResponse> {
+    suspend fun updateListing(
+        baseUrl: String,
+        token: String,
+        remoteId: String,
+        payload: ListingPayload,
+    ): Result<ListingResponse> {
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/listings/$remoteId"
             val bodyPayload = json.encodeToString(ListingPayload.serializer(), payload)
-            val response: HttpResponse = client.put(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-                contentType(ContentType.Application.Json)
-                setBody(bodyPayload)
-            }
+            val response: HttpResponse =
+                client.put(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    contentType(ContentType.Application.Json)
+                    setBody(bodyPayload)
+                }
             if (response.status == HttpStatusCode.OK) {
                 val bodyText: String = response.body()
                 Result.success(json.decodeFromString(ListingResponse.serializer(), bodyText))
             } else {
-                Result.failure(IllegalStateException("Update listing failed with HTTP ${response.status.value}: ${response.body<String>()}"))
+                Result.failure(
+                    IllegalStateException("Update listing failed with HTTP ${response.status.value}: ${response.body<String>()}"),
+                )
             }
         } catch (e: Exception) {
             OmnixLogger.e("StorefrontApiClient", "Update listing failed: ${e.message}", e)
@@ -244,21 +301,32 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun getListings(baseUrl: String, token: String, status: String? = null): Result<List<org.edranor.omnix.feature.storefront.domain.StorefrontRemoteListing>> {
+    suspend fun getListings(
+        baseUrl: String,
+        token: String,
+        status: String? = null,
+    ): Result<List<org.edranor.omnix.feature.storefront.domain.StorefrontRemoteListing>> {
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/listings"
-            val response: HttpResponse = client.get(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-                if (!status.isNullOrBlank()) {
-                    parameter("status", status)
+            val response: HttpResponse =
+                client.get(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    if (!status.isNullOrBlank()) {
+                        parameter("status", status)
+                    }
                 }
-            }
             if (response.status == HttpStatusCode.OK) {
                 val bodyText: String = response.body()
-                val resp = json.decodeFromString(org.edranor.omnix.feature.storefront.domain.StorefrontRemoteListingsResponse.serializer(), bodyText)
+                val resp =
+                    json.decodeFromString(
+                        org.edranor.omnix.feature.storefront.domain.StorefrontRemoteListingsResponse.serializer(),
+                        bodyText,
+                    )
                 Result.success(resp.listings)
             } else {
-                Result.failure(IllegalStateException("Fetch listings failed with HTTP ${response.status.value}: ${response.body<String>()}"))
+                Result.failure(
+                    IllegalStateException("Fetch listings failed with HTTP ${response.status.value}: ${response.body<String>()}"),
+                )
             }
         } catch (e: Exception) {
             OmnixLogger.e("StorefrontApiClient", "Fetch listings failed: ${e.message}", e)
@@ -266,15 +334,21 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun endListing(baseUrl: String, token: String, remoteId: String, purge: Boolean = false): Result<Unit> {
+    suspend fun endListing(
+        baseUrl: String,
+        token: String,
+        remoteId: String,
+        purge: Boolean = false,
+    ): Result<Unit> {
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/listings/$remoteId"
-            val response: HttpResponse = client.delete(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-                if (purge) {
-                    parameter("purge", "true")
+            val response: HttpResponse =
+                client.delete(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    if (purge) {
+                        parameter("purge", "true")
+                    }
                 }
-            }
             if (response.status == HttpStatusCode.OK || response.status == HttpStatusCode.NoContent) {
                 Result.success(Unit)
             } else {
@@ -286,15 +360,20 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun pullUpdates(baseUrl: String, token: String, sinceCursor: String?): Result<SyncUpdatesResponse> {
+    suspend fun pullUpdates(
+        baseUrl: String,
+        token: String,
+        sinceCursor: String?,
+    ): Result<SyncUpdatesResponse> {
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/sync/updates"
-            val response: HttpResponse = client.get(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-                if (!sinceCursor.isNullOrBlank()) {
-                    parameter("since", sinceCursor)
+            val response: HttpResponse =
+                client.get(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    if (!sinceCursor.isNullOrBlank()) {
+                        parameter("since", sinceCursor)
+                    }
                 }
-            }
             if (response.status == HttpStatusCode.OK) {
                 val bodyText: String = response.body()
                 Result.success(json.decodeFromString(SyncUpdatesResponse.serializer(), bodyText))
@@ -307,15 +386,20 @@ class StorefrontApiClient(
         }
     }
 
-    suspend fun ackUpdates(baseUrl: String, token: String, cursor: String): Result<Unit> {
+    suspend fun ackUpdates(
+        baseUrl: String,
+        token: String,
+        cursor: String,
+    ): Result<Unit> {
         return try {
             val url = "${normalizeBaseUrl(baseUrl)}/api/v1/sync/ack"
             val reqPayload = json.encodeToString(SyncAckRequest.serializer(), SyncAckRequest(cursor))
-            val response: HttpResponse = client.post(url) {
-                header(HttpHeaders.Authorization, "Bearer $token")
-                contentType(ContentType.Application.Json)
-                setBody(reqPayload)
-            }
+            val response: HttpResponse =
+                client.post(url) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    contentType(ContentType.Application.Json)
+                    setBody(reqPayload)
+                }
             if (response.status == HttpStatusCode.OK || response.status == HttpStatusCode.NoContent) {
                 Result.success(Unit)
             } else {

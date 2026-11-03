@@ -267,7 +267,10 @@ class DatabaseMigrationManager {
             }
 
         if (tableSql.contains("SHOWCASE", ignoreCase = true) && tableSql.contains("CHECK", ignoreCase = true)) {
-            OmnixLogger.i("DatabaseMigrationManager", "Migrating inventory_item_storefront to remove legacy target_channel CHECK constraint...")
+            OmnixLogger.i(
+                "DatabaseMigrationManager",
+                "Migrating inventory_item_storefront to remove legacy target_channel CHECK constraint...",
+            )
             try {
                 driver.execute(null, "ALTER TABLE inventory_item_storefront RENAME TO inventory_item_storefront_old;", 0)
                 driver.execute(
@@ -452,10 +455,11 @@ class DatabaseMigrationManager {
     }
 
     fun ensureImageTableIndexesExist(driver: SqlDriver) {
-        val statements = listOf(
-            "CREATE INDEX IF NOT EXISTS idx_reference_item_image_ref ON reference_item_image(reference_item_id);",
-            "CREATE INDEX IF NOT EXISTS idx_inventory_item_image_item ON inventory_item_image(inventory_item_id);",
-        )
+        val statements =
+            listOf(
+                "CREATE INDEX IF NOT EXISTS idx_reference_item_image_ref ON reference_item_image(reference_item_id);",
+                "CREATE INDEX IF NOT EXISTS idx_inventory_item_image_item ON inventory_item_image(inventory_item_id);",
+            )
         for (sql in statements) {
             try {
                 driver.execute(null, sql, 0)

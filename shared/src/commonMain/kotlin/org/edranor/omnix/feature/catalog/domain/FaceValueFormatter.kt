@@ -41,10 +41,11 @@ object FaceValueFormatter {
     // Matches whole shillings with suffix s, e.g. 2s, 10s
     private val WHOLE_SHILLING_REGEX = Regex("""^(\d+)[sS]$""")
 
-    private val PRE_DECIMAL_DENOM_NAME_REGEX = Regex(
-        """^(?:Sixpence|Threepence|Penny|Pennies|Halfpenny|Farthing|Shilling|Florin|Crown|Double Florin|Groat|Fourpence)$""",
-        RegexOption.IGNORE_CASE
-    )
+    private val PRE_DECIMAL_DENOM_NAME_REGEX =
+        Regex(
+            """^(?:Sixpence|Threepence|Penny|Pennies|Halfpenny|Farthing|Shilling|Florin|Crown|Double Florin|Groat|Fourpence)$""",
+            RegexOption.IGNORE_CASE,
+        )
 
     fun formatDisplayFaceValue(
         faceValue: String?,

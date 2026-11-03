@@ -37,7 +37,6 @@ class StorefrontRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : StorefrontRepository {
-
     override fun getStorefrontListing(inventoryItemId: String): Flow<InventoryItemStorefrontModel?> {
         return database.storefrontQueries
             .getStorefrontListingByInventoryItemId(inventoryItemId)
@@ -132,18 +131,20 @@ class StorefrontRepositoryImpl(
     }
 
     private fun Inventory_item_storefront.toDomainModel(): InventoryItemStorefrontModel {
-        val (parsedChannel, customName) = when (val upper = target_channel.uppercase()) {
-            "DIRECT", "SHOWCASE" -> StorefrontTargetChannel.DIRECT to null
-            "EBAY" -> StorefrontTargetChannel.EBAY to null
-            "COLNECT" -> StorefrontTargetChannel.COLNECT to null
-            else -> StorefrontTargetChannel.DIRECT to upper
-        }
+        val (parsedChannel, customName) =
+            when (val upper = target_channel.uppercase()) {
+                "DIRECT", "SHOWCASE" -> StorefrontTargetChannel.DIRECT to null
+                "EBAY" -> StorefrontTargetChannel.EBAY to null
+                "COLNECT" -> StorefrontTargetChannel.COLNECT to null
+                else -> StorefrontTargetChannel.DIRECT to upper
+            }
 
-        val parsedStatus = try {
-            StorefrontListingStatus.valueOf(listing_status.uppercase())
-        } catch (_: Exception) {
-            StorefrontListingStatus.DRAFT
-        }
+        val parsedStatus =
+            try {
+                StorefrontListingStatus.valueOf(listing_status.uppercase())
+            } catch (_: Exception) {
+                StorefrontListingStatus.DRAFT
+            }
 
         return InventoryItemStorefrontModel(
             inventoryItemId = inventory_item_id,

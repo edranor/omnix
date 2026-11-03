@@ -142,16 +142,19 @@ class DynamicQueryBuilder(
                 val upperOp = expr.operator.uppercase()
                 val isStatusCol = column.contains("status", ignoreCase = true)
                 val colExpr = if (isStatusCol) "$column COLLATE NOCASE" else column
-                val finalValue = if (isStatusCol && value is List<*>) {
-                    value.map { item ->
-                        if (item is String) {
-                            val upper = item.trim().uppercase()
-                            if (upper == "DISPOSAL") "FOR_SALE" else upper
-                        } else item
+                val finalValue =
+                    if (isStatusCol && value is List<*>) {
+                        value.map { item ->
+                            if (item is String) {
+                                val upper = item.trim().uppercase()
+                                if (upper == "DISPOSAL") "FOR_SALE" else upper
+                            } else {
+                                item
+                            }
+                        }
+                    } else {
+                        value
                     }
-                } else {
-                    value
-                }
                 if (upperOp == "NOT IN" && finalValue is List<*>) {
                     if (finalValue.isEmpty()) {
                         sql.append("1=1")
@@ -936,12 +939,13 @@ class DynamicQueryBuilder(
         val sqlOperator = if (operator == ":") "=" else operator
         val isStatusCol = column.contains("status", ignoreCase = true)
         val colExpr = if (isStatusCol) "$column COLLATE NOCASE" else column
-        val finalVal = if (isStatusCol && value is String) {
-            val upper = value.trim().uppercase()
-            if (upper == "DISPOSAL") "FOR_SALE" else upper
-        } else {
-            value
-        }
+        val finalVal =
+            if (isStatusCol && value is String) {
+                val upper = value.trim().uppercase()
+                if (upper == "DISPOSAL") "FOR_SALE" else upper
+            } else {
+                value
+            }
         if (sqlOperator == "!=" || sqlOperator == "<>") {
             sql.append("(").append(colExpr).append(" ").append(sqlOperator).append(" ? OR ").append(column).append(" IS NULL)")
         } else {

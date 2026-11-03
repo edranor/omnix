@@ -247,8 +247,9 @@ fun FrameWindowScope.DesktopApp(
                             bulkImportFiles = null
                             if (refreshNeeded) {
                                 org.edranor.omnix.core.utils.ImageMemoryCache.clear()
-                                val appEventBus = org.koin.core.context.GlobalContext.getOrNull()
-                                    ?.getOrNull<org.edranor.omnix.core.eventbus.AppEventBus>()
+                                val appEventBus =
+                                    org.koin.core.context.GlobalContext.getOrNull()
+                                        ?.getOrNull<org.edranor.omnix.core.eventbus.AppEventBus>()
                                 appEventBus?.notifyReferenceItemUpdated("")
                             }
                         },

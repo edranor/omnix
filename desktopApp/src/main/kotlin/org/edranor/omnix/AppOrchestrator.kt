@@ -82,13 +82,15 @@ class AppOrchestrator(
         val dbFile = File(dbDir, dbName)
 
         currentDriver?.close()
-        val connectionProperties = java.util.Properties().apply {
-            put("busy_timeout", "30000")
-        }
-        val driver = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(
-            url = "jdbc:sqlite:${dbFile.absolutePath}",
-            properties = connectionProperties,
-        )
+        val connectionProperties =
+            java.util.Properties().apply {
+                put("busy_timeout", "30000")
+            }
+        val driver =
+            app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(
+                url = "jdbc:sqlite:${dbFile.absolutePath}",
+                properties = connectionProperties,
+            )
         org.edranor.omnix.database.DatabaseMigrationManager().migrateIfNeeded(driver)
         currentDriver = driver
         val db = OmnixDatabase(driver)

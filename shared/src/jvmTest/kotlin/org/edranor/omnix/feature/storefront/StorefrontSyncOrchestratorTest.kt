@@ -73,198 +73,215 @@ class StorefrontSyncOrchestratorTest {
     }
 
     @Test
-    fun testReconcileItemSoldTransitionsInventoryAndFinancials() = runTest(testDispatcher) {
-        // 1. Seed Reference Item & Inventory Item in FOR_SALE status
-        database.collectiblesQueries.insertReferenceItem(
-            id = "ref_sov_1902",
-            category_id = null,
-            country_id = null,
-            title = "1902 Sovereign",
-            issue_year = 1902L,
-            issue_date = null,
-            issue_date_num = null,
-            face_value = "1 Sovereign",
-            face_value_num = 1.0,
-            denomination_id = null,
-            data_source_id = null,
-            data_source_item_id = null,
-            details = "{}",
-        )
+    fun testReconcileItemSoldTransitionsInventoryAndFinancials() =
+        runTest(testDispatcher) {
+            // 1. Seed Reference Item & Inventory Item in FOR_SALE status
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_sov_1902",
+                category_id = null,
+                country_id = null,
+                title = "1902 Sovereign",
+                issue_year = 1902L,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "1 Sovereign",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
 
-        val invItem = InventoryItemModel(
-            id = "inv_sov_01",
-            referenceItemId = "ref_sov_1902",
-            conditionId = null,
-            status = InventoryStatus.FOR_SALE,
-            customAttributes = "{}",
-            financialDetails = FinancialDetails(
-                purchasePrice = 380.0,
-                currency = "GBP",
-            ),
-        )
-        inventoryRepository.insertInventoryItem(invItem)
+            val invItem =
+                InventoryItemModel(
+                    id = "inv_sov_01",
+                    referenceItemId = "ref_sov_1902",
+                    conditionId = null,
+                    status = InventoryStatus.FOR_SALE,
+                    customAttributes = "{}",
+                    financialDetails =
+                        FinancialDetails(
+                            purchasePrice = 380.0,
+                            currency = "GBP",
+                        ),
+                )
+            inventoryRepository.insertInventoryItem(invItem)
 
-        // Seed Storefront listing
-        val listing = InventoryItemStorefrontModel(
-            inventoryItemId = "inv_sov_01",
-            storefrontListingId = "lst_01J9TEST",
-            targetChannel = StorefrontTargetChannel.EBAY,
-            externalListingId = "123456789012",
-            listingStatus = StorefrontListingStatus.ACTIVE,
-            askingPrice = 485.0,
-            currency = "GBP",
-        )
-        storefrontRepository.saveStorefrontListing(listing)
+            // Seed Storefront listing
+            val listing =
+                InventoryItemStorefrontModel(
+                    inventoryItemId = "inv_sov_01",
+                    storefrontListingId = "lst_01J9TEST",
+                    targetChannel = StorefrontTargetChannel.EBAY,
+                    externalListingId = "123456789012",
+                    listingStatus = StorefrontListingStatus.ACTIVE,
+                    askingPrice = 485.0,
+                    currency = "GBP",
+                )
+            storefrontRepository.saveStorefrontListing(listing)
 
-        val orchestrator = StorefrontSyncOrchestrator(
-            apiClient = StorefrontApiClient(),
-            storefrontRepository = storefrontRepository,
-            inventoryRepository = inventoryRepository,
-            settingsRepository = settingsRepository,
-            database = database,
-            coroutineScope = testScope,
-            dispatcher = testDispatcher,
-        )
+            val orchestrator =
+                StorefrontSyncOrchestrator(
+                    apiClient = StorefrontApiClient(),
+                    storefrontRepository = storefrontRepository,
+                    inventoryRepository = inventoryRepository,
+                    settingsRepository = settingsRepository,
+                    database = database,
+                    coroutineScope = testScope,
+                    dispatcher = testDispatcher,
+                )
 
-        // 2. Dispatch ITEM_SOLD sync event
-        val soldEvent = SyncEvent(
-            eventId = "evt_01J90042",
-            timestamp = "2026-10-30T14:22:10Z",
-            type = "ITEM_SOLD",
-            inventoryItemId = "inv_sov_01",
-            channel = "ebay",
-            externalListingId = "123456789012",
-            saleDetails = SaleDetails(
-                soldPrice = 470.0,
-                currency = "GBP",
-                buyerHandle = "numis_collector_uk",
-                externalOrderId = "22-98765-43210",
-                notes = "Sold via Best Offer",
-            ),
-        )
+            // 2. Dispatch ITEM_SOLD sync event
+            val soldEvent =
+                SyncEvent(
+                    eventId = "evt_01J90042",
+                    timestamp = "2026-10-30T14:22:10Z",
+                    type = "ITEM_SOLD",
+                    inventoryItemId = "inv_sov_01",
+                    channel = "ebay",
+                    externalListingId = "123456789012",
+                    saleDetails =
+                        SaleDetails(
+                            soldPrice = 470.0,
+                            currency = "GBP",
+                            buyerHandle = "numis_collector_uk",
+                            externalOrderId = "22-98765-43210",
+                            notes = "Sold via Best Offer",
+                        ),
+                )
 
-        orchestrator.reconcileEvent(soldEvent)
+            orchestrator.reconcileEvent(soldEvent)
 
-        // 3. Verify local inventory item transitioned to SOLD with sales details
-        val updatedItem = inventoryRepository.getInventoryItemById("inv_sov_01").first()
-        assertNotNull(updatedItem)
-        assertEquals(InventoryStatus.SOLD, updatedItem.status)
-        assertEquals("2026-10-30", updatedItem.soldDate)
-        assertEquals(20261030L, updatedItem.soldDateNum)
-        assertEquals("numis_collector_uk", updatedItem.soldTo)
+            // 3. Verify local inventory item transitioned to SOLD with sales details
+            val updatedItem = inventoryRepository.getInventoryItemById("inv_sov_01").first()
+            assertNotNull(updatedItem)
+            assertEquals(InventoryStatus.SOLD, updatedItem.status)
+            assertEquals("2026-10-30", updatedItem.soldDate)
+            assertEquals(20261030L, updatedItem.soldDateNum)
+            assertEquals("numis_collector_uk", updatedItem.soldTo)
 
-        assertNotNull(updatedItem.financialDetails)
-        assertEquals(470.0, updatedItem.financialDetails!!.soldPrice)
-        assertEquals("GBP", updatedItem.financialDetails!!.currency)
+            assertNotNull(updatedItem.financialDetails)
+            assertEquals(470.0, updatedItem.financialDetails!!.soldPrice)
+            assertEquals("GBP", updatedItem.financialDetails!!.currency)
 
-        // 4. Verify storefront listing status updated to SOLD
-        val updatedListing = storefrontRepository.getStorefrontListing("inv_sov_01").first()
-        assertNotNull(updatedListing)
-        assertEquals(StorefrontListingStatus.SOLD, updatedListing.listingStatus)
-        assertEquals("2026-10-30T14:22:10Z", updatedListing.lastSyncedAt)
-    }
-
-    @Test
-    fun testReconcileInquiryReceivedAppendsItemNote() = runTest(testDispatcher) {
-        database.collectiblesQueries.insertReferenceItem(
-            id = "ref_sov_1902",
-            category_id = null,
-            country_id = null,
-            title = "1902 Sovereign",
-            issue_year = 1902L,
-            issue_date = null,
-            issue_date_num = null,
-            face_value = "1 Sovereign",
-            face_value_num = 1.0,
-            denomination_id = null,
-            data_source_id = null,
-            data_source_item_id = null,
-            details = "{}",
-        )
-        val invItem = InventoryItemModel(
-            id = "inv_sov_02",
-            referenceItemId = "ref_sov_1902",
-            conditionId = null,
-            status = InventoryStatus.FOR_SALE,
-            customAttributes = "{}",
-        )
-        inventoryRepository.insertInventoryItem(invItem)
-
-        val orchestrator = StorefrontSyncOrchestrator(
-            apiClient = StorefrontApiClient(),
-            storefrontRepository = storefrontRepository,
-            inventoryRepository = inventoryRepository,
-            settingsRepository = settingsRepository,
-            database = database,
-            coroutineScope = testScope,
-            dispatcher = testDispatcher,
-        )
-
-        val inquiryEvent = SyncEvent(
-            eventId = "evt_01J90045",
-            timestamp = "2026-10-30T15:05:00Z",
-            type = "INQUIRY_RECEIVED",
-            inventoryItemId = "inv_sov_02",
-            channel = "showcase",
-            inquiryDetails = InquiryDetails(
-                senderName = "Arthur Pendelton",
-                senderEmail = "arthur@example.co.uk",
-                message = "Would you accept £450 cash at the London Coin Fair?",
-            ),
-        )
-
-        orchestrator.reconcileEvent(inquiryEvent)
-
-        val notes = database.itemNotesQueries.getNotesForInventoryItem("inv_sov_02").executeAsList()
-        assertEquals(1, notes.size)
-        val note = notes.first()
-        assertEquals("Storefront Inquiry: Arthur Pendelton", note.title)
-        assertTrue(note.content.contains("arthur@example.co.uk"))
-        assertTrue(note.content.contains("Would you accept £450 cash"))
-    }
+            // 4. Verify storefront listing status updated to SOLD
+            val updatedListing = storefrontRepository.getStorefrontListing("inv_sov_01").first()
+            assertNotNull(updatedListing)
+            assertEquals(StorefrontListingStatus.SOLD, updatedListing.listingStatus)
+            assertEquals("2026-10-30T14:22:10Z", updatedListing.lastSyncedAt)
+        }
 
     @Test
-    fun testReconcileListingErrorUpdatesStorefrontStatus() = runTest(testDispatcher) {
-        val invItem = InventoryItemModel(
-            id = "inv_err_01",
-            referenceItemId = null,
-            conditionId = null,
-            status = InventoryStatus.FOR_SALE,
-            customAttributes = "{}",
-        )
-        inventoryRepository.insertInventoryItem(invItem)
+    fun testReconcileInquiryReceivedAppendsItemNote() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_sov_1902",
+                category_id = null,
+                country_id = null,
+                title = "1902 Sovereign",
+                issue_year = 1902L,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "1 Sovereign",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            val invItem =
+                InventoryItemModel(
+                    id = "inv_sov_02",
+                    referenceItemId = "ref_sov_1902",
+                    conditionId = null,
+                    status = InventoryStatus.FOR_SALE,
+                    customAttributes = "{}",
+                )
+            inventoryRepository.insertInventoryItem(invItem)
 
-        val listing = InventoryItemStorefrontModel(
-            inventoryItemId = "inv_err_01",
-            storefrontListingId = "lst_01J9ERR",
-            targetChannel = StorefrontTargetChannel.EBAY,
-            listingStatus = StorefrontListingStatus.ACTIVE,
-        )
-        storefrontRepository.saveStorefrontListing(listing)
+            val orchestrator =
+                StorefrontSyncOrchestrator(
+                    apiClient = StorefrontApiClient(),
+                    storefrontRepository = storefrontRepository,
+                    inventoryRepository = inventoryRepository,
+                    settingsRepository = settingsRepository,
+                    database = database,
+                    coroutineScope = testScope,
+                    dispatcher = testDispatcher,
+                )
 
-        val orchestrator = StorefrontSyncOrchestrator(
-            apiClient = StorefrontApiClient(),
-            storefrontRepository = storefrontRepository,
-            inventoryRepository = inventoryRepository,
-            settingsRepository = settingsRepository,
-            database = database,
-            coroutineScope = testScope,
-            dispatcher = testDispatcher,
-        )
+            val inquiryEvent =
+                SyncEvent(
+                    eventId = "evt_01J90045",
+                    timestamp = "2026-10-30T15:05:00Z",
+                    type = "INQUIRY_RECEIVED",
+                    inventoryItemId = "inv_sov_02",
+                    channel = "showcase",
+                    inquiryDetails =
+                        InquiryDetails(
+                            senderName = "Arthur Pendelton",
+                            senderEmail = "arthur@example.co.uk",
+                            message = "Would you accept £450 cash at the London Coin Fair?",
+                        ),
+                )
 
-        val errorEvent = SyncEvent(
-            eventId = "evt_01J90099",
-            timestamp = "2026-10-30T16:00:00Z",
-            type = "LISTING_ERROR",
-            inventoryItemId = "inv_err_01",
-            error = "eBay error 21919188: User-defined policy error",
-        )
+            orchestrator.reconcileEvent(inquiryEvent)
 
-        orchestrator.reconcileEvent(errorEvent)
+            val notes = database.itemNotesQueries.getNotesForInventoryItem("inv_sov_02").executeAsList()
+            assertEquals(1, notes.size)
+            val note = notes.first()
+            assertEquals("Storefront Inquiry: Arthur Pendelton", note.title)
+            assertTrue(note.content.contains("arthur@example.co.uk"))
+            assertTrue(note.content.contains("Would you accept £450 cash"))
+        }
 
-        val updatedListing = storefrontRepository.getStorefrontListing("inv_err_01").first()
-        assertNotNull(updatedListing)
-        assertEquals(StorefrontListingStatus.ERROR, updatedListing.listingStatus)
-        assertEquals("eBay error 21919188: User-defined policy error", updatedListing.lastErrorMessage)
-    }
+    @Test
+    fun testReconcileListingErrorUpdatesStorefrontStatus() =
+        runTest(testDispatcher) {
+            val invItem =
+                InventoryItemModel(
+                    id = "inv_err_01",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.FOR_SALE,
+                    customAttributes = "{}",
+                )
+            inventoryRepository.insertInventoryItem(invItem)
+
+            val listing =
+                InventoryItemStorefrontModel(
+                    inventoryItemId = "inv_err_01",
+                    storefrontListingId = "lst_01J9ERR",
+                    targetChannel = StorefrontTargetChannel.EBAY,
+                    listingStatus = StorefrontListingStatus.ACTIVE,
+                )
+            storefrontRepository.saveStorefrontListing(listing)
+
+            val orchestrator =
+                StorefrontSyncOrchestrator(
+                    apiClient = StorefrontApiClient(),
+                    storefrontRepository = storefrontRepository,
+                    inventoryRepository = inventoryRepository,
+                    settingsRepository = settingsRepository,
+                    database = database,
+                    coroutineScope = testScope,
+                    dispatcher = testDispatcher,
+                )
+
+            val errorEvent =
+                SyncEvent(
+                    eventId = "evt_01J90099",
+                    timestamp = "2026-10-30T16:00:00Z",
+                    type = "LISTING_ERROR",
+                    inventoryItemId = "inv_err_01",
+                    error = "eBay error 21919188: User-defined policy error",
+                )
+
+            orchestrator.reconcileEvent(errorEvent)
+
+            val updatedListing = storefrontRepository.getStorefrontListing("inv_err_01").first()
+            assertNotNull(updatedListing)
+            assertEquals(StorefrontListingStatus.ERROR, updatedListing.listingStatus)
+            assertEquals("eBay error 21919188: User-defined policy error", updatedListing.lastErrorMessage)
+        }
 }

@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -56,8 +58,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -74,8 +74,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.storefront.data.StorefrontApiClient
-import org.edranor.omnix.feature.storefront.domain.StoreCapabilities
-import org.edranor.omnix.feature.storefront.domain.StorefrontAboutPage
 import org.edranor.omnix.feature.storefront.domain.StorefrontBranding
 import org.edranor.omnix.feature.storefront.domain.StorefrontConfigPayload
 import org.edranor.omnix.feature.storefront.domain.StorefrontContactPage
@@ -114,8 +112,9 @@ fun SettingsStorefrontTab(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val resolvedDb = database
-        ?: org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.database.OmnixDatabase>()
+    val resolvedDb =
+        database
+            ?: org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.database.OmnixDatabase>()
 
     val currentUrl by settingsRepository.storefrontUrl.collectAsState()
     val currentToken by settingsRepository.storefrontApiToken.collectAsState()
@@ -240,13 +239,14 @@ fun SettingsStorefrontTab(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                val intervalOptions = listOf(
-                    0 to "Manual Only (Off)",
-                    5 to "Every 5 mins",
-                    15 to "Every 15 mins (Recommended)",
-                    30 to "Every 30 mins",
-                    60 to "Every 60 mins",
-                )
+                val intervalOptions =
+                    listOf(
+                        0 to "Manual Only (Off)",
+                        5 to "Every 5 mins",
+                        15 to "Every 15 mins (Recommended)",
+                        30 to "Every 30 mins",
+                        60 to "Every 60 mins",
+                    )
                 val currentOptionLabel = intervalOptions.find { it.first == currentInterval }?.second ?: "Every 15 mins (Recommended)"
                 var intervalDropdownExpanded by remember { mutableStateOf(false) }
 
@@ -329,13 +329,21 @@ fun SettingsStorefrontTab(
                 if (connectionTestStatus != null) {
                     val isSuccess = connectionTestSuccess == true
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                color = if (isSuccess) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(8.dp),
-                            )
-                            .padding(Dimens.paddingMedium),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    color =
+                                        if (isSuccess) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(
+                                                alpha = 0.4f,
+                                            )
+                                        } else {
+                                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
+                                        },
+                                    shape = RoundedCornerShape(8.dp),
+                                )
+                                .padding(Dimens.paddingMedium),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -624,26 +632,30 @@ fun SettingsStorefrontTab(
                             isPublishingConfig = true
                             publishConfigStatus = null
                             scope.launch {
-                                val payload = StorefrontConfigPayload(
-                                    branding = StorefrontBranding(
-                                        storeName = storeName,
-                                        tagline = tagline,
-                                        logoImageHash = logoImageHash.ifBlank { null },
-                                        heroBannerImageHash = heroBannerImageHash.ifBlank { null },
-                                        themePreset = themePreset,
-                                        accentColorHex = accentColorHex,
-                                    ),
-                                    contactPage = StorefrontContactPage(
-                                        bodyMarkdown = contactMarkdown,
-                                        publicEmail = publicEmail.ifBlank { null },
-                                        locationSummary = locationSummary.ifBlank { null },
-                                        enableGeneralInquiryForm = enableGeneralInquiry,
-                                    ),
-                                    termsPage = StorefrontTermsPage(
-                                        termsMarkdown = termsMarkdown,
-                                        requireTermsAcknowledgementOnInquiry = requireTermsAck,
-                                    ),
-                                )
+                                val payload =
+                                    StorefrontConfigPayload(
+                                        branding =
+                                            StorefrontBranding(
+                                                storeName = storeName,
+                                                tagline = tagline,
+                                                logoImageHash = logoImageHash.ifBlank { null },
+                                                heroBannerImageHash = heroBannerImageHash.ifBlank { null },
+                                                themePreset = themePreset,
+                                                accentColorHex = accentColorHex,
+                                            ),
+                                        contactPage =
+                                            StorefrontContactPage(
+                                                bodyMarkdown = contactMarkdown,
+                                                publicEmail = publicEmail.ifBlank { null },
+                                                locationSummary = locationSummary.ifBlank { null },
+                                                enableGeneralInquiryForm = enableGeneralInquiry,
+                                            ),
+                                        termsPage =
+                                            StorefrontTermsPage(
+                                                termsMarkdown = termsMarkdown,
+                                                requireTermsAcknowledgementOnInquiry = requireTermsAck,
+                                            ),
+                                    )
                                 val res = apiClient.updateStorefrontConfig(urlInput, tokenInput, payload)
                                 if (res.isSuccess) {
                                     publishConfigSuccess = true
@@ -717,23 +729,31 @@ fun SettingsStorefrontTab(
                                 isAuditingListings = false
                                 if (res.isSuccess) {
                                     val allListings = res.getOrNull() ?: emptyList()
-                                    val orphans = allListings.filter { listing ->
-                                        val invId = listing.inventoryItemId
-                                        if (invId == null) {
-                                            true
-                                        } else {
-                                            val localItem = resolvedDb?.collectiblesQueries?.getInventoryItemById(invId)?.executeAsOneOrNull()
-                                            val localStorefront = resolvedDb?.storefrontQueries?.getStorefrontListingByStorefrontId(listing.storefrontListingId)?.executeAsOneOrNull()
-                                            localItem == null && localStorefront == null
+                                    val orphans =
+                                        allListings.filter { listing ->
+                                            val invId = listing.inventoryItemId
+                                            if (invId == null) {
+                                                true
+                                            } else {
+                                                val localItem =
+                                                    resolvedDb?.collectiblesQueries?.getInventoryItemById(
+                                                        invId,
+                                                    )?.executeAsOneOrNull()
+                                                val localStorefront =
+                                                    resolvedDb?.storefrontQueries?.getStorefrontListingByStorefrontId(
+                                                        listing.storefrontListingId,
+                                                    )?.executeAsOneOrNull()
+                                                localItem == null && localStorefront == null
+                                            }
                                         }
-                                    }
                                     orphanedListings = orphans
                                     showAuditDialog = true
-                                    auditStatusMessage = if (orphans.isEmpty()) {
-                                        "Audit complete: all ${allListings.size} remote listing(s) match items in your local catalog."
-                                    } else {
-                                        "Audit complete: found ${orphans.size} orphaned / sample listing(s) out of ${allListings.size} total."
-                                    }
+                                    auditStatusMessage =
+                                        if (orphans.isEmpty()) {
+                                            "Audit complete: all ${allListings.size} remote listing(s) match items in your local catalog."
+                                        } else {
+                                            "Audit complete: found ${orphans.size} orphaned / sample listing(s) out of ${allListings.size} total."
+                                        }
                                 } else {
                                     auditStatusMessage = "Audit failed: ${res.exceptionOrNull()?.message}"
                                 }
@@ -801,9 +821,10 @@ fun SettingsStorefrontTab(
                         )
 
                         LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(260.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(260.dp),
                             verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                         ) {
                             items(orphans, key = { it.storefrontListingId }) { listing ->
@@ -813,9 +834,10 @@ fun SettingsStorefrontTab(
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(Dimens.paddingSmall),
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(Dimens.paddingSmall),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
@@ -839,12 +861,13 @@ fun SettingsStorefrontTab(
                                         TextButton(
                                             onClick = {
                                                 scope.launch {
-                                                    val res = apiClient.endListing(
-                                                        baseUrl = urlInput,
-                                                        token = tokenInput,
-                                                        remoteId = listing.storefrontListingId,
-                                                        purge = true,
-                                                    )
+                                                    val res =
+                                                        apiClient.endListing(
+                                                            baseUrl = urlInput,
+                                                            token = tokenInput,
+                                                            remoteId = listing.storefrontListingId,
+                                                            purge = true,
+                                                        )
                                                     if (res.isSuccess) {
                                                         orphanedListings = orphans.filterNot { it.storefrontListingId == listing.storefrontListingId }
                                                     }
@@ -889,10 +912,11 @@ fun SettingsStorefrontTab(
                             }
                         },
                         enabled = !isPurgingOrphans,
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
-                        ),
+                        colors =
+                            androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError,
+                            ),
                     ) {
                         if (isPurgingOrphans) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.onError)
@@ -927,11 +951,19 @@ private fun ChannelBadge(
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = if (isConfigured) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.border(
-            width = 1.dp,
-            color = if (isConfigured) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-            shape = RoundedCornerShape(8.dp),
-        ),
+        modifier =
+            Modifier.border(
+                width = 1.dp,
+                color =
+                    if (isConfigured) {
+                        MaterialTheme.colorScheme.outlineVariant
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(
+                            alpha = 0.3f,
+                        )
+                    },
+                shape = RoundedCornerShape(8.dp),
+            ),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
@@ -940,7 +972,14 @@ private fun ChannelBadge(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isConfigured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                tint =
+                    if (isConfigured) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                            alpha = 0.4f,
+                        )
+                    },
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(Dimens.paddingSmall))
@@ -949,12 +988,26 @@ private fun ChannelBadge(
                     text = title,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (isConfigured) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    color =
+                        if (isConfigured) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(
+                                alpha = 0.5f,
+                            )
+                        },
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isConfigured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    color =
+                        if (isConfigured) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                alpha = 0.5f,
+                            )
+                        },
                 )
             }
         }

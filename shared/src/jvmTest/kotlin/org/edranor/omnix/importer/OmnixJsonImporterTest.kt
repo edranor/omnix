@@ -919,15 +919,20 @@ class OmnixJsonImporterTest {
         runTest {
             val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
             val conditionsRepo = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database)
-            val jsonImporter = OmnixJsonImporter(
-                categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
-                countriesRepository = CountriesRepository(database),
-                publishersRepository = PublishersRepository(database),
-                referenceItemsRepository = referenceItemsRepository,
-                dataSourcesRepository = DataSourcesRepository(database),
-                inventoryRepository = invRepo,
-                conditionsRepository = conditionsRepo,
-            )
+            val jsonImporter =
+                OmnixJsonImporter(
+                    categoriesRepository =
+                        CategoriesRepository(
+                            database,
+                            org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                        ),
+                    countriesRepository = CountriesRepository(database),
+                    publishersRepository = PublishersRepository(database),
+                    referenceItemsRepository = referenceItemsRepository,
+                    dataSourcesRepository = DataSourcesRepository(database),
+                    inventoryRepository = invRepo,
+                    conditionsRepository = conditionsRepo,
+                )
 
             val json =
                 """

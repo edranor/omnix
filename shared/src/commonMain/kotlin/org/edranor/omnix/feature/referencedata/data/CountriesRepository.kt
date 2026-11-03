@@ -112,11 +112,12 @@ class CountriesRepositoryImpl(
             }
 
         val defaultsToSeed = mutableMapOf<String, String>()
-        val isBritish = name.equals("Great Britain", ignoreCase = true) ||
-            name.equals("United Kingdom", ignoreCase = true) ||
-            name.equals("UK", ignoreCase = true) ||
-            name.equals("England", ignoreCase = true) ||
-            finalCode?.equals("GB", ignoreCase = true) == true
+        val isBritish =
+            name.equals("Great Britain", ignoreCase = true) ||
+                name.equals("United Kingdom", ignoreCase = true) ||
+                name.equals("UK", ignoreCase = true) ||
+                name.equals("England", ignoreCase = true) ||
+                finalCode?.equals("GB", ignoreCase = true) == true
 
         if (isBritish) {
             defaultsToSeed["coins"] = "SPINK"
@@ -157,14 +158,15 @@ class CountriesRepositoryImpl(
 
         val pubOverride = getOverrides().publishers.find { it.code.equals(pubCode, true) }
         val pubId = "cat_${pubCode.hashCode().toUInt()}"
-        val pubName = pubOverride?.name ?: when (pubCode.uppercase()) {
-            "SPINK" -> "Spink Standard Catalogue of British Coins"
-            "KM" -> "Krause-Mishler Standard Catalog of World Coins"
-            "P" -> "Pick Standard Catalog of World Paper Money"
-            "SG" -> "Stanley Gibbons"
-            "SN" -> "Scott"
-            else -> pubCode
-        }
+        val pubName =
+            pubOverride?.name ?: when (pubCode.uppercase()) {
+                "SPINK" -> "Spink Standard Catalogue of British Coins"
+                "KM" -> "Krause-Mishler Standard Catalog of World Coins"
+                "P" -> "Pick Standard Catalog of World Paper Money"
+                "SG" -> "Stanley Gibbons"
+                "SN" -> "Scott"
+                else -> pubCode
+            }
         val isPricing =
             when {
                 pubOverride != null -> if (pubOverride.isPricingCatalog) 1L else 0L
@@ -414,7 +416,10 @@ class CountriesRepositoryImpl(
  * Checks if a country name or code matches international embargoed / sanctioned jurisdictions
  * (e.g. Iran, Cuba, North Korea, Syria, Sudan) where marketplace listing (eBay) is restricted.
  */
-fun isRestrictedCountryJurisdiction(name: String?, code: String?): Boolean {
+fun isRestrictedCountryJurisdiction(
+    name: String?,
+    code: String?,
+): Boolean {
     val lower = name?.trim()?.lowercase() ?: ""
     val restrictedNames = listOf("iran", "cuba", "north korea", "syria", "sudan")
     val restrictedCodes = setOf("IR", "CU", "KP", "SY", "SD")
@@ -425,7 +430,11 @@ fun isRestrictedCountryJurisdiction(name: String?, code: String?): Boolean {
  * Resolves the default sales channel for a country. Returns "DIRECT" for sanctioned jurisdictions,
  * and "EBAY" for standard unrestricted countries.
  */
-fun resolveDefaultCountryChannel(name: String, code: String?, explicitChannel: String? = null): String {
+fun resolveDefaultCountryChannel(
+    name: String,
+    code: String?,
+    explicitChannel: String? = null,
+): String {
     if (!explicitChannel.isNullOrBlank()) return explicitChannel
     return if (isRestrictedCountryJurisdiction(name, code)) "DIRECT" else "EBAY"
 }

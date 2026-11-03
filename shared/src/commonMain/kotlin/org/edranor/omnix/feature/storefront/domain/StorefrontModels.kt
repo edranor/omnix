@@ -294,11 +294,19 @@ data class HealthResponse(
 )
 
 enum class StorefrontListingStatus {
-    DRAFT, ACTIVE, RESERVED, SOLD, ENDED, ERROR
+    DRAFT,
+    ACTIVE,
+    RESERVED,
+    SOLD,
+    ENDED,
+    ERROR,
 }
 
 enum class StorefrontTargetChannel {
-    DIRECT, EBAY, COLNECT,
+    DIRECT,
+    EBAY,
+    COLNECT,
+
     @Deprecated("Use DIRECT instead", ReplaceWith("DIRECT"))
     SHOWCASE,
 }
@@ -340,17 +348,18 @@ fun isCoinOnABudget(
     dataSourceId: String? = null,
     details: Map<String, String> = emptyMap(),
 ): Boolean {
-    val candidates = listOfNotNull(
-        sourceCode,
-        sourceName,
-        sourceRef,
-        dataSourceId,
-        details["source"],
-        details["Data Source"],
-        details["data_source"],
-        details["publisher"],
-        details["Publisher"],
-    )
+    val candidates =
+        listOfNotNull(
+            sourceCode,
+            sourceName,
+            sourceRef,
+            dataSourceId,
+            details["source"],
+            details["Data Source"],
+            details["data_source"],
+            details["publisher"],
+            details["Publisher"],
+        )
     return candidates.any {
         it.contains("coinonabudget", ignoreCase = true) ||
             it.contains("coinsonabudget", ignoreCase = true) ||

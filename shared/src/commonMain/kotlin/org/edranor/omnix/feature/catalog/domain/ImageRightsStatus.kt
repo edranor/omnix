@@ -28,13 +28,15 @@ enum class ImageRightsStatus(val code: String, val displayName: String) {
     THIRD_PARTY_RESTRICTED("THIRD_PARTY_RESTRICTED", "Third-Party Copyrighted"),
 
     /** The image is confirmed public domain. */
-    PUBLIC_DOMAIN("PUBLIC_DOMAIN", "Public Domain");
+    PUBLIC_DOMAIN("PUBLIC_DOMAIN", "Public Domain"),
+    ;
 
     companion object {
-        fun fromCode(code: String?): ImageRightsStatus = when (code?.uppercase()) {
-            "THIRD_PARTY_RESTRICTED", "RESTRICTED", "COPYRIGHTED" -> THIRD_PARTY_RESTRICTED
-            "PUBLIC_DOMAIN" -> PUBLIC_DOMAIN
-            else -> OWNED
-        }
+        fun fromCode(code: String?): ImageRightsStatus =
+            when (code?.uppercase()) {
+                "THIRD_PARTY_RESTRICTED", "RESTRICTED", "COPYRIGHTED" -> THIRD_PARTY_RESTRICTED
+                "PUBLIC_DOMAIN" -> PUBLIC_DOMAIN
+                else -> OWNED
+            }
     }
 }

@@ -69,17 +69,18 @@ class SalesChannelRegistry(
                 try {
                     val caps = json.decodeFromString(ListSerializer(StoreCapabilities.serializer()), cachedJson)
                     if (caps.isNotEmpty()) {
-                        val apiChannels = caps.map { cap ->
-                            val rawId = cap.adapterId.uppercase()
-                            val capId = if (rawId == "SHOWCASE") "DIRECT" else rawId
-                            SalesChannelModel(
-                                id = capId,
-                                displayName = if (rawId == "SHOWCASE" && cap.displayName.isBlank()) "Direct (Contact Seller)" else cap.displayName,
-                                description = "Storefront adapter (${cap.adapterId})",
-                                isConfigured = cap.isConfigured,
-                                sanctionsCompliant = capId == "DIRECT",
-                            )
-                        }
+                        val apiChannels =
+                            caps.map { cap ->
+                                val rawId = cap.adapterId.uppercase()
+                                val capId = if (rawId == "SHOWCASE") "DIRECT" else rawId
+                                SalesChannelModel(
+                                    id = capId,
+                                    displayName = if (rawId == "SHOWCASE" && cap.displayName.isBlank()) "Direct (Contact Seller)" else cap.displayName,
+                                    description = "Storefront adapter (${cap.adapterId})",
+                                    isConfigured = cap.isConfigured,
+                                    sanctionsCompliant = capId == "DIRECT",
+                                )
+                            }
                         _channels.value = apiChannels
                         return apiChannels
                     }
@@ -104,8 +105,9 @@ class SalesChannelRegistry(
 
     private fun loadFromReferenceDataFile(): List<SalesChannelModel>? {
         return try {
-            val dir = referenceDataDirProvider?.invoke()
-                ?: settingsRepository.referenceDataLocation.value.ifBlank { launcher.getReferenceDataDir() }
+            val dir =
+                referenceDataDirProvider?.invoke()
+                    ?: settingsRepository.referenceDataLocation.value.ifBlank { launcher.getReferenceDataDir() }
             val fileContent = launcher.readTextFile(dir, "sales_channels.json")
             if (!fileContent.isNullOrBlank()) {
                 json.decodeFromString(ListSerializer(SalesChannelModel.serializer()), fileContent)
@@ -120,9 +122,10 @@ class SalesChannelRegistry(
 
     private fun loadBundledDefaults(): List<SalesChannelModel> {
         return try {
-            val raw = runBlocking {
-                Res.readBytes("files/reference_data/sales_channels.json").decodeToString()
-            }
+            val raw =
+                runBlocking {
+                    Res.readBytes("files/reference_data/sales_channels.json").decodeToString()
+                }
             json.decodeFromString(ListSerializer(SalesChannelModel.serializer()), raw)
         } catch (e: Exception) {
             OmnixLogger.e("SalesChannelRegistry", "Failed loading bundled sales_channels.json: ${e.message}", e)

@@ -117,66 +117,75 @@ fun CountryEditor(
     ) -> Unit,
     onClearError: () -> Unit,
 ) {
-    val columns = buildList {
-        add(
-            CrudColumn<CountryModel>("Name", 2f) {
-                Text(it.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        )
-        add(
-            CrudColumn<CountryModel>("Code", 1f) {
-                it.code?.takeIf { c -> c.isNotBlank() }?.let { c ->
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                    ) {
-                        Text(
-                            text = c,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                } ?: Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
-            }
-        )
-        add(
-            CrudColumn<CountryModel>("Display Name", 1f) {
-                Text(
-                    text = it.displayName?.takeIf { d -> d.isNotBlank() } ?: "—",
-                    color =
-                        if (it.displayName.isNullOrBlank()) {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+    val columns =
+        buildList {
+            add(
+                CrudColumn<CountryModel>("Name", 2f) {
+                    Text(it.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+            )
+            add(
+                CrudColumn<CountryModel>("Code", 1f) {
+                    it.code?.takeIf { c -> c.isNotBlank() }?.let { c ->
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                        ) {
+                            Text(
+                                text = c,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    } ?: Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                },
+            )
+            add(
+                CrudColumn<CountryModel>("Display Name", 1f) {
+                    Text(
+                        text = it.displayName?.takeIf { d -> d.isNotBlank() } ?: "—",
+                        color =
+                            if (it.displayName.isNullOrBlank()) {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+            )
+            if (isStorefrontEnabled) {
+                add(
+                    CrudColumn<CountryModel>("Default Channel", 1f) { item ->
+                        val isDirect = item.defaultChannel.equals("DIRECT", ignoreCase = true)
+                        val label =
+                            availableChannels.find { it.id.equals(item.defaultChannel, ignoreCase = true) }?.displayName
+                                ?: if (isDirect) "Direct" else item.defaultChannel
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color =
+                                if (isDirect) {
+                                    MaterialTheme.colorScheme.tertiaryContainer.copy(
+                                        alpha = 0.5f,
+                                    )
+                                } else {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                },
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDirect) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    },
                 )
             }
-        )
-        if (isStorefrontEnabled) {
-            add(
-                CrudColumn<CountryModel>("Default Channel", 1f) { item ->
-                    val isDirect = item.defaultChannel.equals("DIRECT", ignoreCase = true)
-                    val label = availableChannels.find { it.id.equals(item.defaultChannel, ignoreCase = true) }?.displayName
-                        ?: if (isDirect) "Direct" else item.defaultChannel
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = if (isDirect) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isDirect) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-            )
         }
-    }
 
     CrudListEditor(
         title = "Countries",

@@ -37,6 +37,7 @@ import org.edranor.omnix.feature.storefront.domain.repository.StorefrontReposito
 
 sealed interface BulkPublishChannelMode {
     data object CountryDefault : BulkPublishChannelMode
+
     data class Override(
         val targetChannel: StorefrontTargetChannel,
         val customChannelName: String? = null,
@@ -107,131 +108,141 @@ class BulkPublishStorefrontUseCase(
         items: List<InventoryItemDetailsModel>,
         channelMode: BulkPublishChannelMode,
         keepRestrictedDirect: Boolean = true,
-    ): BulkPublishPlan = withContext(dispatcher) {
-        val eligible = mutableListOf<BulkPublishItemCandidate>()
-        val skipped = mutableListOf<BulkPublishItemCandidate>()
+    ): BulkPublishPlan =
+        withContext(dispatcher) {
+            val eligible = mutableListOf<BulkPublishItemCandidate>()
+            val skipped = mutableListOf<BulkPublishItemCandidate>()
 
-        val countries = countriesRepository.getAllCountries(10000, 0).firstOrNull() ?: emptyList()
-        val countryMap = countries.associateBy { it.id }
+            val countries = countriesRepository.getAllCountries(10000, 0).firstOrNull() ?: emptyList()
+            val countryMap = countries.associateBy { it.id }
 
-        for (itemDetails in items) {
-            val inv = itemDetails.inventoryItem
-            val ref = itemDetails.referenceItem
+            for (itemDetails in items) {
+                val inv = itemDetails.inventoryItem
+                val ref = itemDetails.referenceItem
 
-            if (ref == null) {
-                // Cannot publish without catalog definition
-                continue
-            }
-
-            val country = ref.countryId?.let { countryMap[it.value] }
-                ?: countries.find { it.name.equals(ref.countryName, ignoreCase = true) }
-
-            val isRestricted = isRestrictedCountryJurisdiction(country?.name ?: ref.countryName, country?.code)
-
-            val (resolvedChannel, customName) = when (channelMode) {
-                is BulkPublishChannelMode.CountryDefault -> {
-                    val defaultStr = country?.defaultChannel ?: if (isRestricted) "DIRECT" else "EBAY"
-                    when (defaultStr.uppercase()) {
-                        "DIRECT", "SHOWCASE" -> StorefrontTargetChannel.DIRECT to null
-                        "COLNECT" -> StorefrontTargetChannel.COLNECT to null
-                        "EBAY" -> StorefrontTargetChannel.EBAY to null
-                        else -> StorefrontTargetChannel.DIRECT to defaultStr.uppercase()
-                    }
+                if (ref == null) {
+                    // Cannot publish without catalog definition
+                    continue
                 }
-                is BulkPublishChannelMode.Override -> {
-                    if (channelMode.targetChannel == StorefrontTargetChannel.EBAY && isRestricted && keepRestrictedDirect) {
-                        StorefrontTargetChannel.DIRECT to null
+
+                val country =
+                    ref.countryId?.let { countryMap[it.value] }
+                        ?: countries.find { it.name.equals(ref.countryName, ignoreCase = true) }
+
+                val isRestricted = isRestrictedCountryJurisdiction(country?.name ?: ref.countryName, country?.code)
+
+                val (resolvedChannel, customName) =
+                    when (channelMode) {
+                        is BulkPublishChannelMode.CountryDefault -> {
+                            val defaultStr = country?.defaultChannel ?: if (isRestricted) "DIRECT" else "EBAY"
+                            when (defaultStr.uppercase()) {
+                                "DIRECT", "SHOWCASE" -> StorefrontTargetChannel.DIRECT to null
+                                "COLNECT" -> StorefrontTargetChannel.COLNECT to null
+                                "EBAY" -> StorefrontTargetChannel.EBAY to null
+                                else -> StorefrontTargetChannel.DIRECT to defaultStr.uppercase()
+                            }
+                        }
+                        is BulkPublishChannelMode.Override -> {
+                            if (channelMode.targetChannel == StorefrontTargetChannel.EBAY && isRestricted && keepRestrictedDirect) {
+                                StorefrontTargetChannel.DIRECT to null
+                            } else {
+                                channelMode.targetChannel to channelMode.customChannelName
+                            }
+                        }
+                    }
+
+                val specimenPhotoHashes =
+                    database.collectiblesQueries.getImagesForInventoryItem(inv.id)
+                        .executeAsList()
+                        .mapNotNull { it.image_hash }
+
+                val catalogPhotoHashes =
+                    if (specimenPhotoHashes.isEmpty()) {
+                        database.collectiblesQueries.getImagesForReferenceItem(ref.id)
+                            .executeAsList()
+                            .mapNotNull { it.image_hash }
                     } else {
-                        channelMode.targetChannel to channelMode.customChannelName
+                        emptyList()
                     }
+
+                val effectivePhotoHashes = if (specimenPhotoHashes.isNotEmpty()) specimenPhotoHashes else catalogPhotoHashes
+                val hasOnlyCatalogImages = specimenPhotoHashes.isEmpty() && catalogPhotoHashes.isNotEmpty()
+                val rightsRows =
+                    if (effectivePhotoHashes.isNotEmpty()) {
+                        database.collectiblesQueries.getImageRightsStatusesByHashes(effectivePhotoHashes).executeAsList()
+                    } else {
+                        emptyList()
+                    }
+                val hasCopyrightRestrictedImages = rightsRows.any { it.rights_status == "THIRD_PARTY_RESTRICTED" }
+                val isCoinBudget =
+                    isCoinOnABudget(
+                        sourceCode = ref.sourceCode,
+                        sourceName = ref.sourceFullName,
+                        sourceRef = ref.sourceRef,
+                        dataSourceId = ref.dataSourceId?.toString(),
+                        details = ref.details,
+                    )
+
+                val price =
+                    inv.financialDetails?.currentValue
+                        ?: inv.financialDetails?.purchasePrice
+                        ?: inv.financialDetails?.soldPrice
+                val currency = inv.financialDetails?.currency?.ifBlank { "GBP" } ?: "GBP"
+
+                val isSold = inv.status == InventoryStatus.SOLD
+                val isWanted = inv.status == InventoryStatus.WANTED
+
+                val skipReason =
+                    when {
+                        isSold -> "Item is marked as SOLD"
+                        isWanted -> "Item is marked as WANTED"
+                        price == null || price <= 0.0 -> "Missing asking price"
+                        effectivePhotoHashes.isEmpty() -> "No photos attached (neither specimen nor catalog)"
+                        else -> null
+                    }
+
+                val candidate =
+                    BulkPublishItemCandidate(
+                        inventoryItem = inv,
+                        referenceItem = ref,
+                        country = country,
+                        resolvedChannel = resolvedChannel,
+                        resolvedChannelCustomName = customName,
+                        isRestrictedJurisdiction = isRestricted,
+                        askingPrice = price,
+                        currency = currency,
+                        photoHashes = effectivePhotoHashes,
+                        isEligible = skipReason == null,
+                        skipReason = skipReason,
+                        hasOnlyCatalogImages = hasOnlyCatalogImages,
+                        isCoinOnABudget = isCoinBudget,
+                        hasCopyrightRestrictedImages = hasCopyrightRestrictedImages,
+                    )
+
+                if (candidate.isEligible) {
+                    eligible.add(candidate)
+                } else {
+                    skipped.add(candidate)
                 }
             }
 
-            val specimenPhotoHashes = database.collectiblesQueries.getImagesForInventoryItem(inv.id)
-                .executeAsList()
-                .mapNotNull { it.image_hash }
+            val channelCounts = eligible.groupingBy { it.effectiveChannel }.eachCount()
+            val restrictedCandidates = eligible.filter { it.isRestrictedJurisdiction }
+            val restrictedNames = restrictedCandidates.mapNotNull { it.country?.name ?: it.referenceItem.countryName }.distinct()
+            val catalogOnlyCount = eligible.count { it.hasOnlyCatalogImages }
+            val copyrightRestrictedCount = eligible.count { it.hasCopyrightRestrictedImages }
 
-            val catalogPhotoHashes = if (specimenPhotoHashes.isEmpty()) {
-                database.collectiblesQueries.getImagesForReferenceItem(ref.id)
-                    .executeAsList()
-                    .mapNotNull { it.image_hash }
-            } else {
-                emptyList()
-            }
-
-            val effectivePhotoHashes = if (specimenPhotoHashes.isNotEmpty()) specimenPhotoHashes else catalogPhotoHashes
-            val hasOnlyCatalogImages = specimenPhotoHashes.isEmpty() && catalogPhotoHashes.isNotEmpty()
-            val rightsRows = if (effectivePhotoHashes.isNotEmpty()) {
-                database.collectiblesQueries.getImageRightsStatusesByHashes(effectivePhotoHashes).executeAsList()
-            } else {
-                emptyList()
-            }
-            val hasCopyrightRestrictedImages = rightsRows.any { it.rights_status == "THIRD_PARTY_RESTRICTED" }
-            val isCoinBudget = isCoinOnABudget(
-                sourceCode = ref.sourceCode,
-                sourceName = ref.sourceFullName,
-                sourceRef = ref.sourceRef,
-                dataSourceId = ref.dataSourceId?.toString(),
-                details = ref.details,
+            BulkPublishPlan(
+                totalSelected = items.size,
+                eligibleItems = eligible,
+                skippedItems = skipped,
+                channelCounts = channelCounts,
+                restrictedCountryCount = restrictedCandidates.size,
+                restrictedCountryNames = restrictedNames,
+                catalogOnlyImageCount = catalogOnlyCount,
+                copyrightRestrictedImageCount = copyrightRestrictedCount,
             )
-
-            val price = inv.financialDetails?.currentValue
-                ?: inv.financialDetails?.purchasePrice
-                ?: inv.financialDetails?.soldPrice
-            val currency = inv.financialDetails?.currency?.ifBlank { "GBP" } ?: "GBP"
-
-            val isSold = inv.status == InventoryStatus.SOLD
-            val isWanted = inv.status == InventoryStatus.WANTED
-
-            val skipReason = when {
-                isSold -> "Item is marked as SOLD"
-                isWanted -> "Item is marked as WANTED"
-                price == null || price <= 0.0 -> "Missing asking price"
-                effectivePhotoHashes.isEmpty() -> "No photos attached (neither specimen nor catalog)"
-                else -> null
-            }
-
-            val candidate = BulkPublishItemCandidate(
-                inventoryItem = inv,
-                referenceItem = ref,
-                country = country,
-                resolvedChannel = resolvedChannel,
-                resolvedChannelCustomName = customName,
-                isRestrictedJurisdiction = isRestricted,
-                askingPrice = price,
-                currency = currency,
-                photoHashes = effectivePhotoHashes,
-                isEligible = skipReason == null,
-                skipReason = skipReason,
-                hasOnlyCatalogImages = hasOnlyCatalogImages,
-                isCoinOnABudget = isCoinBudget,
-                hasCopyrightRestrictedImages = hasCopyrightRestrictedImages,
-            )
-
-            if (candidate.isEligible) {
-                eligible.add(candidate)
-            } else {
-                skipped.add(candidate)
-            }
         }
-
-        val channelCounts = eligible.groupingBy { it.effectiveChannel }.eachCount()
-        val restrictedCandidates = eligible.filter { it.isRestrictedJurisdiction }
-        val restrictedNames = restrictedCandidates.mapNotNull { it.country?.name ?: it.referenceItem.countryName }.distinct()
-        val catalogOnlyCount = eligible.count { it.hasOnlyCatalogImages }
-        val copyrightRestrictedCount = eligible.count { it.hasCopyrightRestrictedImages }
-
-        BulkPublishPlan(
-            totalSelected = items.size,
-            eligibleItems = eligible,
-            skippedItems = skipped,
-            channelCounts = channelCounts,
-            restrictedCountryCount = restrictedCandidates.size,
-            restrictedCountryNames = restrictedNames,
-            catalogOnlyImageCount = catalogOnlyCount,
-            copyrightRestrictedImageCount = copyrightRestrictedCount,
-        )
-    }
 
     /**
      * Executes bulk publishing of all eligible candidates, reporting progress via callback.
@@ -241,167 +252,173 @@ class BulkPublishStorefrontUseCase(
     suspend fun executePublish(
         candidates: List<BulkPublishItemCandidate>,
         onProgress: (BulkPublishProgress) -> Unit,
-    ): BulkPublishResult = withContext(dispatcher) {
-        val baseUrl = settingsRepository.storefrontUrl.value
-        val token = settingsRepository.storefrontApiToken.value
+    ): BulkPublishResult =
+        withContext(dispatcher) {
+            val baseUrl = settingsRepository.storefrontUrl.value
+            val token = settingsRepository.storefrontApiToken.value
 
-        if (baseUrl.isBlank() || token.isBlank()) {
-            throw IllegalStateException("Storefront Base URL and API Token must be configured in Settings")
-        }
+            if (baseUrl.isBlank() || token.isBlank()) {
+                throw IllegalStateException("Storefront Base URL and API Token must be configured in Settings")
+            }
 
-        var successCount = 0
-        var failedCount = 0
-        val failures = mutableMapOf<String, String>()
-        val total = candidates.size
+            var successCount = 0
+            var failedCount = 0
+            val failures = mutableMapOf<String, String>()
+            val total = candidates.size
 
-        if (total == 0) {
-            return@withContext BulkPublishResult(0, 0, 0, emptyMap())
-        }
+            if (total == 0) {
+                return@withContext BulkPublishResult(0, 0, 0, emptyMap())
+            }
 
-        // 1. Upload missing images across all candidates first
-        val allPhotoHashes = candidates.flatMap { it.photoHashes }.distinct()
-        if (allPhotoHashes.isNotEmpty()) {
-            val checkRes = apiClient.checkImages(baseUrl, token, allPhotoHashes)
-            if (checkRes.isSuccess) {
-                val missingHashes = checkRes.getOrThrow()
-                for ((imgIndex, hash) in missingHashes.withIndex()) {
-                    onProgress(
-                        BulkPublishProgress(
-                            currentIndex = 0,
-                            totalCount = total,
-                            currentTitle = "Uploading image ${imgIndex + 1}/${missingHashes.size}...",
-                            successCount = 0,
-                            failedCount = 0,
+            // 1. Upload missing images across all candidates first
+            val allPhotoHashes = candidates.flatMap { it.photoHashes }.distinct()
+            if (allPhotoHashes.isNotEmpty()) {
+                val checkRes = apiClient.checkImages(baseUrl, token, allPhotoHashes)
+                if (checkRes.isSuccess) {
+                    val missingHashes = checkRes.getOrThrow()
+                    for ((imgIndex, hash) in missingHashes.withIndex()) {
+                        onProgress(
+                            BulkPublishProgress(
+                                currentIndex = 0,
+                                totalCount = total,
+                                currentTitle = "Uploading image ${imgIndex + 1}/${missingHashes.size}...",
+                                successCount = 0,
+                                failedCount = 0,
+                            ),
                         )
-                    )
-                    val imgBlob = database.collectiblesQueries.getImageBlobByHash(hash).executeAsOneOrNull()
-                    if (imgBlob != null) {
-                        apiClient.uploadImage(
-                            baseUrl = baseUrl,
-                            token = token,
-                            hash = hash,
-                            bytes = imgBlob,
-                            mimeType = "image/jpeg",
-                        )
+                        val imgBlob = database.collectiblesQueries.getImageBlobByHash(hash).executeAsOneOrNull()
+                        if (imgBlob != null) {
+                            apiClient.uploadImage(
+                                baseUrl = baseUrl,
+                                token = token,
+                                hash = hash,
+                                bytes = imgBlob,
+                                mimeType = "image/jpeg",
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        // 2. Build Listing Models & Payloads
-        val preparedListings = candidates.map { candidate ->
-            val listingModel = InventoryItemStorefrontModel(
-                inventoryItemId = candidate.inventoryItem.id,
-                targetChannel = candidate.resolvedChannel,
-                channelCustomName = candidate.resolvedChannelCustomName,
-                askingPrice = candidate.askingPrice,
-                currency = candidate.currency,
-                listingStatus = StorefrontListingStatus.ACTIVE,
-            )
-            val payload = StorefrontPayloadBuilder.buildListingPayload(
-                referenceItem = candidate.referenceItem,
-                inventoryItem = candidate.inventoryItem,
-                storefrontListing = listingModel,
-                inventoryItemImageHashes = candidate.photoHashes,
-                categoryCode = candidate.referenceItem.categoryCode,
-                sectionName = candidate.referenceItem.sectionName,
-            )
-            Triple(candidate, listingModel, payload)
-        }
-
-        // 3. Attempt Atomic Batch Publish
-        onProgress(
-            BulkPublishProgress(
-                currentIndex = 0,
-                totalCount = total,
-                currentTitle = "Committing $total listings to storefront...",
-                successCount = 0,
-                failedCount = 0,
-            )
-        )
-
-        val batchRes = apiClient.publishListingsBatch(baseUrl, token, preparedListings.map { it.third })
-        if (batchRes.isSuccess) {
-            val batchData = batchRes.getOrThrow()
-            val resultsByInvId = batchData.results.associateBy { it.inventoryItemId }
-            val errorsByInvId = batchData.errors.associate { (it.inventoryItemId ?: "") to it.error }
-
-            for ((index, item) in preparedListings.withIndex()) {
-                val (candidate, listingModel, _) = item
-                val invId = candidate.inventoryItem.id
-                val resItem = resultsByInvId[invId]
-                if (resItem != null) {
-                    val savedModel = listingModel.copy(
-                        storefrontListingId = resItem.storefrontListingId,
-                        showcaseUrl = resItem.showcaseUrl,
-                        externalListingId = resItem.channelResult?.externalListingId,
-                        externalListingUrl = resItem.channelResult?.externalUrl,
-                        listingStatus = StorefrontListingStatus.ACTIVE,
-                        lastSyncedAt = "Just now",
-                    )
-                    storefrontRepository.saveStorefrontListing(savedModel)
-                    successCount++
-                } else {
-                    val errorMsg = errorsByInvId[invId] ?: "Listing failed"
-                    failures[invId] = errorMsg
-                    failedCount++
+            // 2. Build Listing Models & Payloads
+            val preparedListings =
+                candidates.map { candidate ->
+                    val listingModel =
+                        InventoryItemStorefrontModel(
+                            inventoryItemId = candidate.inventoryItem.id,
+                            targetChannel = candidate.resolvedChannel,
+                            channelCustomName = candidate.resolvedChannelCustomName,
+                            askingPrice = candidate.askingPrice,
+                            currency = candidate.currency,
+                            listingStatus = StorefrontListingStatus.ACTIVE,
+                        )
+                    val payload =
+                        StorefrontPayloadBuilder.buildListingPayload(
+                            referenceItem = candidate.referenceItem,
+                            inventoryItem = candidate.inventoryItem,
+                            storefrontListing = listingModel,
+                            inventoryItemImageHashes = candidate.photoHashes,
+                            categoryCode = candidate.referenceItem.categoryCode,
+                            sectionName = candidate.referenceItem.sectionName,
+                        )
+                    Triple(candidate, listingModel, payload)
                 }
 
-                onProgress(
-                    BulkPublishProgress(
-                        currentIndex = index + 1,
-                        totalCount = total,
-                        currentTitle = candidate.referenceItem.title ?: "Specimen $invId",
-                        successCount = successCount,
-                        failedCount = failedCount,
-                    )
-                )
-            }
-        } else {
-            // Fallback to individual publish if server does not support batch endpoint
-            for ((index, item) in preparedListings.withIndex()) {
-                val (candidate, listingModel, payload) = item
-                val title = candidate.referenceItem.title ?: "Specimen ${candidate.inventoryItem.id}"
-                onProgress(
-                    BulkPublishProgress(
-                        currentIndex = index + 1,
-                        totalCount = total,
-                        currentTitle = title,
-                        successCount = successCount,
-                        failedCount = failedCount,
-                    )
-                )
-                try {
-                    val pubRes = apiClient.publishListing(baseUrl, token, payload)
-                    if (pubRes.isSuccess) {
-                        val resp = pubRes.getOrThrow()
-                        val savedModel = listingModel.copy(
-                            storefrontListingId = resp.storefrontListingId,
-                            showcaseUrl = resp.showcaseUrl,
-                            externalListingId = resp.channelResult?.externalListingId,
-                            externalListingUrl = resp.channelResult?.externalUrl,
-                            listingStatus = StorefrontListingStatus.ACTIVE,
-                            lastSyncedAt = "Just now",
-                        )
+            // 3. Attempt Atomic Batch Publish
+            onProgress(
+                BulkPublishProgress(
+                    currentIndex = 0,
+                    totalCount = total,
+                    currentTitle = "Committing $total listings to storefront...",
+                    successCount = 0,
+                    failedCount = 0,
+                ),
+            )
+
+            val batchRes = apiClient.publishListingsBatch(baseUrl, token, preparedListings.map { it.third })
+            if (batchRes.isSuccess) {
+                val batchData = batchRes.getOrThrow()
+                val resultsByInvId = batchData.results.associateBy { it.inventoryItemId }
+                val errorsByInvId = batchData.errors.associate { (it.inventoryItemId ?: "") to it.error }
+
+                for ((index, item) in preparedListings.withIndex()) {
+                    val (candidate, listingModel, _) = item
+                    val invId = candidate.inventoryItem.id
+                    val resItem = resultsByInvId[invId]
+                    if (resItem != null) {
+                        val savedModel =
+                            listingModel.copy(
+                                storefrontListingId = resItem.storefrontListingId,
+                                showcaseUrl = resItem.showcaseUrl,
+                                externalListingId = resItem.channelResult?.externalListingId,
+                                externalListingUrl = resItem.channelResult?.externalUrl,
+                                listingStatus = StorefrontListingStatus.ACTIVE,
+                                lastSyncedAt = "Just now",
+                            )
                         storefrontRepository.saveStorefrontListing(savedModel)
                         successCount++
                     } else {
-                        val errorMsg = pubRes.exceptionOrNull()?.message ?: "Publish failed"
-                        failures[candidate.inventoryItem.id] = errorMsg
+                        val errorMsg = errorsByInvId[invId] ?: "Listing failed"
+                        failures[invId] = errorMsg
                         failedCount++
                     }
-                } catch (e: Exception) {
-                    failures[candidate.inventoryItem.id] = e.message ?: "Unknown error"
-                    failedCount++
+
+                    onProgress(
+                        BulkPublishProgress(
+                            currentIndex = index + 1,
+                            totalCount = total,
+                            currentTitle = candidate.referenceItem.title ?: "Specimen $invId",
+                            successCount = successCount,
+                            failedCount = failedCount,
+                        ),
+                    )
+                }
+            } else {
+                // Fallback to individual publish if server does not support batch endpoint
+                for ((index, item) in preparedListings.withIndex()) {
+                    val (candidate, listingModel, payload) = item
+                    val title = candidate.referenceItem.title ?: "Specimen ${candidate.inventoryItem.id}"
+                    onProgress(
+                        BulkPublishProgress(
+                            currentIndex = index + 1,
+                            totalCount = total,
+                            currentTitle = title,
+                            successCount = successCount,
+                            failedCount = failedCount,
+                        ),
+                    )
+                    try {
+                        val pubRes = apiClient.publishListing(baseUrl, token, payload)
+                        if (pubRes.isSuccess) {
+                            val resp = pubRes.getOrThrow()
+                            val savedModel =
+                                listingModel.copy(
+                                    storefrontListingId = resp.storefrontListingId,
+                                    showcaseUrl = resp.showcaseUrl,
+                                    externalListingId = resp.channelResult?.externalListingId,
+                                    externalListingUrl = resp.channelResult?.externalUrl,
+                                    listingStatus = StorefrontListingStatus.ACTIVE,
+                                    lastSyncedAt = "Just now",
+                                )
+                            storefrontRepository.saveStorefrontListing(savedModel)
+                            successCount++
+                        } else {
+                            val errorMsg = pubRes.exceptionOrNull()?.message ?: "Publish failed"
+                            failures[candidate.inventoryItem.id] = errorMsg
+                            failedCount++
+                        }
+                    } catch (e: Exception) {
+                        failures[candidate.inventoryItem.id] = e.message ?: "Unknown error"
+                        failedCount++
+                    }
                 }
             }
-        }
 
-        BulkPublishResult(
-            totalProcessed = total,
-            successCount = successCount,
-            failedCount = failedCount,
-            failureReasons = failures,
-        )
-    }
+            BulkPublishResult(
+                totalProcessed = total,
+                successCount = successCount,
+                failedCount = failedCount,
+                failureReasons = failures,
+            )
+        }
 }

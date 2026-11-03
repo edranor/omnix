@@ -156,11 +156,12 @@ data class CollectibleSetItemModel(
         )
 
     val displayTitle: String
-        get() = title?.takeIf { it.isNotBlank() }
-            ?: listOfNotNull(
-                displayFaceValue ?: faceValue,
-                (issueYear?.toString() ?: issueDate)?.takeIf { it.isNotBlank() },
-            ).joinToString(" ").ifBlank { "Untitled Collectible" }
+        get() =
+            title?.takeIf { it.isNotBlank() }
+                ?: listOfNotNull(
+                    displayFaceValue ?: faceValue,
+                    (issueYear?.toString() ?: issueDate)?.takeIf { it.isNotBlank() },
+                ).joinToString(" ").ifBlank { "Untitled Collectible" }
 
     /**
      * Formats face value incorporating country denomination symbol and placement rules.
@@ -263,11 +264,12 @@ data class ReferenceItemCandidate(
         )
 
     val displayTitle: String
-        get() = title?.takeIf { it.isNotBlank() }
-            ?: listOfNotNull(
-                displayFaceValue ?: faceValue,
-                (issueYear?.toString() ?: issueDate)?.takeIf { it.isNotBlank() },
-            ).joinToString(" ").ifBlank { "Untitled Collectible" }
+        get() =
+            title?.takeIf { it.isNotBlank() }
+                ?: listOfNotNull(
+                    displayFaceValue ?: faceValue,
+                    (issueYear?.toString() ?: issueDate)?.takeIf { it.isNotBlank() },
+                ).joinToString(" ").ifBlank { "Untitled Collectible" }
 
     /**
      * Formats face value incorporating country denomination symbol and placement rules.

@@ -369,7 +369,7 @@ class CustomQuickJsImporterTest {
             assertEquals(120.0, item10s.faceValueNum)
 
             val itemHalfD = items.first { it.title == "Stamp 1/2d" }
-            assertEquals("1/2d", itemHalfD.faceValue)
+            assertEquals("½d", itemHalfD.faceValue)
             assertEquals(0.5, itemHalfD.faceValueNum)
 
             val itemPound = items.first { it.title == "Stamp £1" }

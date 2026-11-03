@@ -49,11 +49,12 @@ class SalesChannelRegistryTest {
 
     @Test
     fun testPriority3_bundledDefaultsReturnedWhenNoStorefrontOrFile() {
-        val registry = SalesChannelRegistry(
-            settingsRepository = settingsRepository,
-            launcher = launcher,
-            referenceDataDirProvider = { tempDir.absolutePath },
-        )
+        val registry =
+            SalesChannelRegistry(
+                settingsRepository = settingsRepository,
+                launcher = launcher,
+                referenceDataDirProvider = { tempDir.absolutePath },
+            )
 
         val channels = registry.getChannels()
         assertTrue(channels.isNotEmpty())
@@ -71,7 +72,8 @@ class SalesChannelRegistryTest {
 
     @Test
     fun testPriority2_externalFileOverridesBundledDefaults() {
-        val customJson = """
+        val customJson =
+            """
             [
               {
                 "id": "CUSTOM_DIRECT",
@@ -86,14 +88,15 @@ class SalesChannelRegistryTest {
                 "sanctionsCompliant": false
               }
             ]
-        """.trimIndent()
+            """.trimIndent()
         File(tempDir, "sales_channels.json").writeText(customJson)
 
-        val registry = SalesChannelRegistry(
-            settingsRepository = settingsRepository,
-            launcher = launcher,
-            referenceDataDirProvider = { tempDir.absolutePath },
-        )
+        val registry =
+            SalesChannelRegistry(
+                settingsRepository = settingsRepository,
+                launcher = launcher,
+                referenceDataDirProvider = { tempDir.absolutePath },
+            )
 
         val channels = registry.getChannels()
         assertEquals(2, channels.size)
@@ -108,7 +111,8 @@ class SalesChannelRegistryTest {
     @Test
     fun testPriority1_storefrontApiCapabilitiesOverrideExternalFileAndBundled() {
         // Prepare external file (Priority 2)
-        val customJson = """
+        val customJson =
+            """
             [
               {
                 "id": "ETSY",
@@ -117,13 +121,14 @@ class SalesChannelRegistryTest {
                 "sanctionsCompliant": false
               }
             ]
-        """.trimIndent()
+            """.trimIndent()
         File(tempDir, "sales_channels.json").writeText(customJson)
 
         // Enable Storefront and provide cached capabilities (Priority 1)
         settingsRepository.updateStorefrontUrl("https://store.example.com")
         settingsRepository.updateStorefrontApiToken("secret_token")
-        val apiCapabilitiesJson = """
+        val apiCapabilitiesJson =
+            """
             [
               {
                 "adapterId": "direct",
@@ -141,14 +146,15 @@ class SalesChannelRegistryTest {
                 "isConfigured": false
               }
             ]
-        """.trimIndent()
+            """.trimIndent()
         settingsRepository.updateStorefrontCapabilitiesCacheJson(apiCapabilitiesJson)
 
-        val registry = SalesChannelRegistry(
-            settingsRepository = settingsRepository,
-            launcher = launcher,
-            referenceDataDirProvider = { tempDir.absolutePath },
-        )
+        val registry =
+            SalesChannelRegistry(
+                settingsRepository = settingsRepository,
+                launcher = launcher,
+                referenceDataDirProvider = { tempDir.absolutePath },
+            )
 
         val channels = registry.getChannels()
         assertEquals(3, channels.size)
@@ -166,7 +172,8 @@ class SalesChannelRegistryTest {
         settingsRepository.updateStorefrontApiToken("")
         settingsRepository.updateStorefrontCapabilitiesCacheJson("""[{"adapterId":"ebay","displayName":"eBay Live","isConfigured":true}]""")
 
-        val customJson = """
+        val customJson =
+            """
             [
               {
                 "id": "OFFLINE_FALLBACK",
@@ -175,14 +182,15 @@ class SalesChannelRegistryTest {
                 "sanctionsCompliant": true
               }
             ]
-        """.trimIndent()
+            """.trimIndent()
         File(tempDir, "sales_channels.json").writeText(customJson)
 
-        val registry = SalesChannelRegistry(
-            settingsRepository = settingsRepository,
-            launcher = launcher,
-            referenceDataDirProvider = { tempDir.absolutePath },
-        )
+        val registry =
+            SalesChannelRegistry(
+                settingsRepository = settingsRepository,
+                launcher = launcher,
+                referenceDataDirProvider = { tempDir.absolutePath },
+            )
 
         val channels = registry.getChannels()
         assertEquals(1, channels.size)

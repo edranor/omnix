@@ -93,9 +93,10 @@ class BulkPublishStorefrontUseCaseTest {
         server.createContext("/api/v1/listings/batch") { exchange ->
             val body = exchange.requestBody.bufferedReader().readText()
             val invIds = Regex(""""inventoryItemId"\s*:\s*"([^"]+)"""").findAll(body).map { it.groupValues[1] }.toList()
-            val resultsJson = invIds.joinToString(",") { id ->
-                """{"storefrontListingId":"lst_mock_$id","inventoryItemId":"$id","status":"ACTIVE"}"""
-            }
+            val resultsJson =
+                invIds.joinToString(",") { id ->
+                    """{"storefrontListingId":"lst_mock_$id","inventoryItemId":"$id","status":"ACTIVE"}"""
+                }
             val resp = """{"total":${invIds.size},"successful":${invIds.size},"failed":0,"results":[$resultsJson],"errors":[]}"""
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(200, resp.toByteArray().size.toLong())
@@ -118,16 +119,17 @@ class BulkPublishStorefrontUseCaseTest {
 
         val apiClient = StorefrontApiClient(HttpClient())
 
-        useCase = BulkPublishStorefrontUseCase(
-            apiClient = apiClient,
-            storefrontRepository = storefrontRepository,
-            referenceItemsRepository = referenceRepository,
-            inventoryRepository = inventoryRepository,
-            countriesRepository = countriesRepository,
-            settingsRepository = settingsRepository,
-            database = database,
-            dispatcher = testDispatcher,
-        )
+        useCase =
+            BulkPublishStorefrontUseCase(
+                apiClient = apiClient,
+                storefrontRepository = storefrontRepository,
+                referenceItemsRepository = referenceRepository,
+                inventoryRepository = inventoryRepository,
+                countriesRepository = countriesRepository,
+                settingsRepository = settingsRepository,
+                database = database,
+                dispatcher = testDispatcher,
+            )
     }
 
     @After
@@ -162,248 +164,279 @@ class BulkPublishStorefrontUseCaseTest {
     }
 
     @Test
-    fun testPreparePlan_CountryDefaults_routesRestrictedToDirectAndOthersToEbay() = runTest(testDispatcher) {
-        val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
-        val cubaCountryId = countriesRepository.addCountry("Cuba", "CU", "Cuba", "DIRECT")
-        val iranCountryId = countriesRepository.addCountry("Iran", "IR", "Iran", "DIRECT")
+    fun testPreparePlan_CountryDefaults_routesRestrictedToDirectAndOthersToEbay() =
+        runTest(testDispatcher) {
+            val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
+            val cubaCountryId = countriesRepository.addCountry("Cuba", "CU", "Cuba", "DIRECT")
+            val iranCountryId = countriesRepository.addCountry("Iran", "IR", "Iran", "DIRECT")
 
-        val items = listOf(
-            createMockItemDetails("inv_uk_1", "ref_uk_1", "1949 Half Crown", ukCountryId, "Great Britain"),
-            createMockItemDetails("inv_cuba_1", "ref_cuba_1", "1915 20 Centavos", cubaCountryId, "Cuba"),
-            createMockItemDetails("inv_iran_1", "ref_iran_1", "1310 1 Rial", iranCountryId, "Iran"),
-        )
+            val items =
+                listOf(
+                    createMockItemDetails("inv_uk_1", "ref_uk_1", "1949 Half Crown", ukCountryId, "Great Britain"),
+                    createMockItemDetails("inv_cuba_1", "ref_cuba_1", "1915 20 Centavos", cubaCountryId, "Cuba"),
+                    createMockItemDetails("inv_iran_1", "ref_iran_1", "1310 1 Rial", iranCountryId, "Iran"),
+                )
 
-        val plan = useCase.preparePlan(items, BulkPublishChannelMode.CountryDefault)
+            val plan = useCase.preparePlan(items, BulkPublishChannelMode.CountryDefault)
 
-        assertEquals(3, plan.totalSelected)
-        assertEquals(3, plan.eligibleItems.size)
-        assertEquals(0, plan.skippedItems.size)
-        assertEquals(2, plan.restrictedCountryCount)
-        assertEquals(listOf("Cuba", "Iran"), plan.restrictedCountryNames)
+            assertEquals(3, plan.totalSelected)
+            assertEquals(3, plan.eligibleItems.size)
+            assertEquals(0, plan.skippedItems.size)
+            assertEquals(2, plan.restrictedCountryCount)
+            assertEquals(listOf("Cuba", "Iran"), plan.restrictedCountryNames)
 
-        val ukCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_uk_1" }!!
-        assertEquals(StorefrontTargetChannel.EBAY, ukCandidate.resolvedChannel)
-        assertFalse(ukCandidate.isRestrictedJurisdiction)
+            val ukCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_uk_1" }!!
+            assertEquals(StorefrontTargetChannel.EBAY, ukCandidate.resolvedChannel)
+            assertFalse(ukCandidate.isRestrictedJurisdiction)
 
-        val cubaCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_cuba_1" }!!
-        assertEquals(StorefrontTargetChannel.DIRECT, cubaCandidate.resolvedChannel)
-        assertTrue(cubaCandidate.isRestrictedJurisdiction)
+            val cubaCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_cuba_1" }!!
+            assertEquals(StorefrontTargetChannel.DIRECT, cubaCandidate.resolvedChannel)
+            assertTrue(cubaCandidate.isRestrictedJurisdiction)
 
-        val iranCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_iran_1" }!!
-        assertEquals(StorefrontTargetChannel.DIRECT, iranCandidate.resolvedChannel)
-        assertTrue(iranCandidate.isRestrictedJurisdiction)
+            val iranCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_iran_1" }!!
+            assertEquals(StorefrontTargetChannel.DIRECT, iranCandidate.resolvedChannel)
+            assertTrue(iranCandidate.isRestrictedJurisdiction)
 
-        assertEquals(1, plan.channelCounts["EBAY"])
-        assertEquals(2, plan.channelCounts["DIRECT"])
-    }
-
-    @Test
-    fun testPreparePlan_OverrideEbay_withKeepRestrictedDirect_protectsRestrictedCountries() = runTest(testDispatcher) {
-        val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
-        val cubaCountryId = countriesRepository.addCountry("Cuba", "CU", "Cuba", "DIRECT")
-
-        val items = listOf(
-            createMockItemDetails("inv_uk_1", "ref_uk_1", "1949 Half Crown", ukCountryId, "Great Britain"),
-            createMockItemDetails("inv_cuba_1", "ref_cuba_1", "1915 20 Centavos", cubaCountryId, "Cuba"),
-        )
-
-        // User overrides to EBAY, but keeps safeguard enabled
-        val plan = useCase.preparePlan(
-            items = items,
-            channelMode = BulkPublishChannelMode.Override(StorefrontTargetChannel.EBAY),
-            keepRestrictedDirect = true,
-        )
-
-        val ukCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_uk_1" }!!
-        assertEquals(StorefrontTargetChannel.EBAY, ukCandidate.resolvedChannel)
-
-        val cubaCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_cuba_1" }!!
-        assertEquals(StorefrontTargetChannel.DIRECT, cubaCandidate.resolvedChannel, "Cuba must stay DIRECT under safety clamp")
-    }
-
-    @Test
-    fun testPreparePlan_OverrideEbay_withoutKeepRestrictedDirect_forcesEbay() = runTest(testDispatcher) {
-        val cubaCountryId = countriesRepository.addCountry("Cuba", "CU", "Cuba", "DIRECT")
-
-        val items = listOf(
-            createMockItemDetails("inv_cuba_1", "ref_cuba_1", "1915 20 Centavos", cubaCountryId, "Cuba"),
-        )
-
-        // User overrides to EBAY and explicitly unchecks safeguard
-        val plan = useCase.preparePlan(
-            items = items,
-            channelMode = BulkPublishChannelMode.Override(StorefrontTargetChannel.EBAY),
-            keepRestrictedDirect = false,
-        )
-
-        val cubaCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_cuba_1" }!!
-        assertEquals(StorefrontTargetChannel.EBAY, cubaCandidate.resolvedChannel)
-    }
-
-    @Test
-    fun testPreparePlan_filtersSoldAndPricelessItems() = runTest(testDispatcher) {
-        val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
-
-        val validItem = createMockItemDetails("inv_1", "ref_1", "Coin 1", ukCountryId, "Great Britain")
-        val soldItem = createMockItemDetails(
-            "inv_2", "ref_2", "Coin 2", ukCountryId, "Great Britain",
-            status = InventoryStatus.SOLD,
-        )
-        val noPriceItem = createMockItemDetails(
-            "inv_3", "ref_3", "Coin 3", ukCountryId, "Great Britain",
-            price = 0.0,
-        )
-
-        val plan = useCase.preparePlan(listOf(validItem, soldItem, noPriceItem), BulkPublishChannelMode.CountryDefault)
-
-        assertEquals(3, plan.totalSelected)
-        assertEquals(1, plan.eligibleItems.size)
-        assertEquals(2, plan.skippedItems.size)
-        assertEquals("Item is marked as SOLD", plan.skippedItems.find { it.inventoryItem.id == "inv_2" }?.skipReason)
-        assertEquals("Missing asking price", plan.skippedItems.find { it.inventoryItem.id == "inv_3" }?.skipReason)
-    }
-
-    @Test
-    fun testExecutePublish_successUpdatesDatabaseRecord() = runTest(testDispatcher) {
-        val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
-        val item = createMockItemDetails("inv_pub_1", "ref_pub_1", "1935 Crown", ukCountryId, "Great Britain")
-
-        val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
-        assertEquals(1, plan.eligibleItems.size)
-
-        var lastProgress = 0 to 0
-        val result = useCase.executePublish(plan.eligibleItems) { progress ->
-            lastProgress = progress.currentIndex to progress.totalCount
+            assertEquals(1, plan.channelCounts["EBAY"])
+            assertEquals(2, plan.channelCounts["DIRECT"])
         }
 
-        assertEquals(1, result.successCount)
-        assertEquals(0, result.failedCount)
-        assertEquals(1 to 1, lastProgress)
+    @Test
+    fun testPreparePlan_OverrideEbay_withKeepRestrictedDirect_protectsRestrictedCountries() =
+        runTest(testDispatcher) {
+            val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
+            val cubaCountryId = countriesRepository.addCountry("Cuba", "CU", "Cuba", "DIRECT")
 
-        val storefrontRecord = storefrontRepository.getStorefrontListingSync("inv_pub_1")
-        assertEquals(StorefrontListingStatus.ACTIVE, storefrontRecord?.listingStatus)
-        assertEquals(StorefrontTargetChannel.EBAY, storefrontRecord?.targetChannel)
-    }
+            val items =
+                listOf(
+                    createMockItemDetails("inv_uk_1", "ref_uk_1", "1949 Half Crown", ukCountryId, "Great Britain"),
+                    createMockItemDetails("inv_cuba_1", "ref_cuba_1", "1915 20 Centavos", cubaCountryId, "Cuba"),
+                )
+
+            // User overrides to EBAY, but keeps safeguard enabled
+            val plan =
+                useCase.preparePlan(
+                    items = items,
+                    channelMode = BulkPublishChannelMode.Override(StorefrontTargetChannel.EBAY),
+                    keepRestrictedDirect = true,
+                )
+
+            val ukCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_uk_1" }!!
+            assertEquals(StorefrontTargetChannel.EBAY, ukCandidate.resolvedChannel)
+
+            val cubaCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_cuba_1" }!!
+            assertEquals(StorefrontTargetChannel.DIRECT, cubaCandidate.resolvedChannel, "Cuba must stay DIRECT under safety clamp")
+        }
 
     @Test
-    fun testPreparePlan_withOnlyCatalogImages_isEligibleAndFlagsCatalogOnly() = runTest(testDispatcher) {
-        val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
-        val item = createMockItemDetails(
-            invId = "inv_cat_only",
-            refId = "ref_cat_only",
-            title = "1935 Crown Catalog Only",
-            countryId = ukCountryId,
-            countryName = "Great Britain",
-            hasSpecimenImage = false,
-            hasCatalogImage = true,
-        )
+    fun testPreparePlan_OverrideEbay_withoutKeepRestrictedDirect_forcesEbay() =
+        runTest(testDispatcher) {
+            val cubaCountryId = countriesRepository.addCountry("Cuba", "CU", "Cuba", "DIRECT")
 
-        val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
+            val items =
+                listOf(
+                    createMockItemDetails("inv_cuba_1", "ref_cuba_1", "1915 20 Centavos", cubaCountryId, "Cuba"),
+                )
 
-        assertEquals(1, plan.eligibleItems.size)
-        assertEquals(0, plan.skippedItems.size)
-        assertEquals(1, plan.catalogOnlyImageCount)
+            // User overrides to EBAY and explicitly unchecks safeguard
+            val plan =
+                useCase.preparePlan(
+                    items = items,
+                    channelMode = BulkPublishChannelMode.Override(StorefrontTargetChannel.EBAY),
+                    keepRestrictedDirect = false,
+                )
 
-        val candidate = plan.eligibleItems.first()
-        assertTrue(candidate.isEligible)
-        assertTrue(candidate.hasOnlyCatalogImages)
-        assertFalse(candidate.hasCopyrightRestrictedImages)
-        assertEquals(0, plan.copyrightRestrictedImageCount)
-        assertEquals(listOf("cat_hash_ref_cat_only"), candidate.photoHashes)
-    }
+            val cubaCandidate = plan.eligibleItems.find { it.inventoryItem.id == "inv_cuba_1" }!!
+            assertEquals(StorefrontTargetChannel.EBAY, cubaCandidate.resolvedChannel)
+        }
 
     @Test
-    fun testPreparePlan_restrictedImagesTriggerCopyrightNotice() = runTest(testDispatcher) {
-        val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
-        val item = createMockItemDetails(
-            invId = "inv_restricted_img",
-            refId = "ref_restricted_img",
-            title = "Coin with Colnect Image",
-            countryId = ukCountryId,
-            countryName = "Great Britain",
-            hasSpecimenImage = false,
-            hasCatalogImage = true,
-        )
+    fun testPreparePlan_filtersSoldAndPricelessItems() =
+        runTest(testDispatcher) {
+            val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
 
-        database.collectiblesQueries.updateImageRightsStatus("THIRD_PARTY_RESTRICTED", "cat_hash_ref_restricted_img")
+            val validItem = createMockItemDetails("inv_1", "ref_1", "Coin 1", ukCountryId, "Great Britain")
+            val soldItem =
+                createMockItemDetails(
+                    "inv_2",
+                    "ref_2",
+                    "Coin 2",
+                    ukCountryId,
+                    "Great Britain",
+                    status = InventoryStatus.SOLD,
+                )
+            val noPriceItem =
+                createMockItemDetails(
+                    "inv_3",
+                    "ref_3",
+                    "Coin 3",
+                    ukCountryId,
+                    "Great Britain",
+                    price = 0.0,
+                )
 
-        val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
+            val plan = useCase.preparePlan(listOf(validItem, soldItem, noPriceItem), BulkPublishChannelMode.CountryDefault)
 
-        assertEquals(1, plan.eligibleItems.size)
-        assertEquals(1, plan.catalogOnlyImageCount)
-        assertEquals(1, plan.copyrightRestrictedImageCount)
-        assertTrue(plan.eligibleItems.first().hasCopyrightRestrictedImages)
-    }
-
-    @Test
-    fun testPreparePlan_withNoPhotosAtAll_isSkipped() = runTest(testDispatcher) {
-        val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
-        val item = createMockItemDetails(
-            invId = "inv_no_img",
-            refId = "ref_no_img",
-            title = "Coin without any image",
-            countryId = ukCountryId,
-            countryName = "Great Britain",
-            hasSpecimenImage = false,
-            hasCatalogImage = false,
-        )
-
-        val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
-
-        assertEquals(0, plan.eligibleItems.size)
-        assertEquals(1, plan.skippedItems.size)
-        assertEquals(
-            "No photos attached (neither specimen nor catalog)",
-            plan.skippedItems.first().skipReason,
-        )
-    }
+            assertEquals(3, plan.totalSelected)
+            assertEquals(1, plan.eligibleItems.size)
+            assertEquals(2, plan.skippedItems.size)
+            assertEquals("Item is marked as SOLD", plan.skippedItems.find { it.inventoryItem.id == "inv_2" }?.skipReason)
+            assertEquals("Missing asking price", plan.skippedItems.find { it.inventoryItem.id == "inv_3" }?.skipReason)
+        }
 
     @Test
-    fun testPreparePlan_withSpecimenImages_prioritizesSpecimenImages() = runTest(testDispatcher) {
-        val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
-        val item = createMockItemDetails(
-            invId = "inv_both_img",
-            refId = "ref_both_img",
-            title = "Coin with both specimen and catalog images",
-            countryId = ukCountryId,
-            countryName = "Great Britain",
-            hasSpecimenImage = true,
-            hasCatalogImage = true,
-        )
+    fun testExecutePublish_successUpdatesDatabaseRecord() =
+        runTest(testDispatcher) {
+            val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
+            val item = createMockItemDetails("inv_pub_1", "ref_pub_1", "1935 Crown", ukCountryId, "Great Britain")
 
-        val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
+            val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
+            assertEquals(1, plan.eligibleItems.size)
 
-        assertEquals(1, plan.eligibleItems.size)
-        val candidate = plan.eligibleItems.first()
-        assertFalse(candidate.hasOnlyCatalogImages)
-        assertEquals(listOf("hash_inv_both_img"), candidate.photoHashes)
-        assertEquals(0, plan.catalogOnlyImageCount)
-    }
+            var lastProgress = 0 to 0
+            val result =
+                useCase.executePublish(plan.eligibleItems) { progress ->
+                    lastProgress = progress.currentIndex to progress.totalCount
+                }
+
+            assertEquals(1, result.successCount)
+            assertEquals(0, result.failedCount)
+            assertEquals(1 to 1, lastProgress)
+
+            val storefrontRecord = storefrontRepository.getStorefrontListingSync("inv_pub_1")
+            assertEquals(StorefrontListingStatus.ACTIVE, storefrontRecord?.listingStatus)
+            assertEquals(StorefrontTargetChannel.EBAY, storefrontRecord?.targetChannel)
+        }
 
     @Test
-    fun testExecutePublish_withCatalogOnlyImages_successfullyPublishes() = runTest(testDispatcher) {
-        val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
-        val item = createMockItemDetails(
-            invId = "inv_pub_cat",
-            refId = "ref_pub_cat",
-            title = "1935 Crown Published via Catalog Image",
-            countryId = ukCountryId,
-            countryName = "Great Britain",
-            hasSpecimenImage = false,
-            hasCatalogImage = true,
-        )
+    fun testPreparePlan_withOnlyCatalogImages_isEligibleAndFlagsCatalogOnly() =
+        runTest(testDispatcher) {
+            val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
+            val item =
+                createMockItemDetails(
+                    invId = "inv_cat_only",
+                    refId = "ref_cat_only",
+                    title = "1935 Crown Catalog Only",
+                    countryId = ukCountryId,
+                    countryName = "Great Britain",
+                    hasSpecimenImage = false,
+                    hasCatalogImage = true,
+                )
 
-        val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
-        assertEquals(1, plan.eligibleItems.size)
-        assertTrue(plan.eligibleItems.first().hasOnlyCatalogImages)
+            val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
 
-        val result = useCase.executePublish(plan.eligibleItems) {}
-        assertEquals(1, result.successCount)
-        assertEquals(0, result.failedCount)
+            assertEquals(1, plan.eligibleItems.size)
+            assertEquals(0, plan.skippedItems.size)
+            assertEquals(1, plan.catalogOnlyImageCount)
 
-        val storefrontRecord = storefrontRepository.getStorefrontListingSync("inv_pub_cat")
-        assertEquals(StorefrontListingStatus.ACTIVE, storefrontRecord?.listingStatus)
-    }
+            val candidate = plan.eligibleItems.first()
+            assertTrue(candidate.isEligible)
+            assertTrue(candidate.hasOnlyCatalogImages)
+            assertFalse(candidate.hasCopyrightRestrictedImages)
+            assertEquals(0, plan.copyrightRestrictedImageCount)
+            assertEquals(listOf("cat_hash_ref_cat_only"), candidate.photoHashes)
+        }
+
+    @Test
+    fun testPreparePlan_restrictedImagesTriggerCopyrightNotice() =
+        runTest(testDispatcher) {
+            val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
+            val item =
+                createMockItemDetails(
+                    invId = "inv_restricted_img",
+                    refId = "ref_restricted_img",
+                    title = "Coin with Colnect Image",
+                    countryId = ukCountryId,
+                    countryName = "Great Britain",
+                    hasSpecimenImage = false,
+                    hasCatalogImage = true,
+                )
+
+            database.collectiblesQueries.updateImageRightsStatus("THIRD_PARTY_RESTRICTED", "cat_hash_ref_restricted_img")
+
+            val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
+
+            assertEquals(1, plan.eligibleItems.size)
+            assertEquals(1, plan.catalogOnlyImageCount)
+            assertEquals(1, plan.copyrightRestrictedImageCount)
+            assertTrue(plan.eligibleItems.first().hasCopyrightRestrictedImages)
+        }
+
+    @Test
+    fun testPreparePlan_withNoPhotosAtAll_isSkipped() =
+        runTest(testDispatcher) {
+            val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
+            val item =
+                createMockItemDetails(
+                    invId = "inv_no_img",
+                    refId = "ref_no_img",
+                    title = "Coin without any image",
+                    countryId = ukCountryId,
+                    countryName = "Great Britain",
+                    hasSpecimenImage = false,
+                    hasCatalogImage = false,
+                )
+
+            val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
+
+            assertEquals(0, plan.eligibleItems.size)
+            assertEquals(1, plan.skippedItems.size)
+            assertEquals(
+                "No photos attached (neither specimen nor catalog)",
+                plan.skippedItems.first().skipReason,
+            )
+        }
+
+    @Test
+    fun testPreparePlan_withSpecimenImages_prioritizesSpecimenImages() =
+        runTest(testDispatcher) {
+            val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
+            val item =
+                createMockItemDetails(
+                    invId = "inv_both_img",
+                    refId = "ref_both_img",
+                    title = "Coin with both specimen and catalog images",
+                    countryId = ukCountryId,
+                    countryName = "Great Britain",
+                    hasSpecimenImage = true,
+                    hasCatalogImage = true,
+                )
+
+            val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
+
+            assertEquals(1, plan.eligibleItems.size)
+            val candidate = plan.eligibleItems.first()
+            assertFalse(candidate.hasOnlyCatalogImages)
+            assertEquals(listOf("hash_inv_both_img"), candidate.photoHashes)
+            assertEquals(0, plan.catalogOnlyImageCount)
+        }
+
+    @Test
+    fun testExecutePublish_withCatalogOnlyImages_successfullyPublishes() =
+        runTest(testDispatcher) {
+            val ukCountryId = countriesRepository.addCountry("Great Britain", "GB", "Great Britain", "EBAY")
+            val item =
+                createMockItemDetails(
+                    invId = "inv_pub_cat",
+                    refId = "ref_pub_cat",
+                    title = "1935 Crown Published via Catalog Image",
+                    countryId = ukCountryId,
+                    countryName = "Great Britain",
+                    hasSpecimenImage = false,
+                    hasCatalogImage = true,
+                )
+
+            val plan = useCase.preparePlan(listOf(item), BulkPublishChannelMode.CountryDefault)
+            assertEquals(1, plan.eligibleItems.size)
+            assertTrue(plan.eligibleItems.first().hasOnlyCatalogImages)
+
+            val result = useCase.executePublish(plan.eligibleItems) {}
+            assertEquals(1, result.successCount)
+            assertEquals(0, result.failedCount)
+
+            val storefrontRecord = storefrontRepository.getStorefrontListingSync("inv_pub_cat")
+            assertEquals(StorefrontListingStatus.ACTIVE, storefrontRecord?.listingStatus)
+        }
 
     @Test
     fun testIsCoinOnABudget_detectsSourcesAccurately() {
@@ -442,26 +475,29 @@ class BulkPublishStorefrontUseCaseTest {
             details = "{}",
         )
 
-        val ref = ReferenceItemModel(
-            id = refId,
-            categoryId = CategoryId("cat_coins"),
-            countryId = CountryId(countryId),
-            countryName = countryName,
-            title = title,
-            dataSourceCode = sourceCode,
-        )
-        val inv = InventoryItemModel(
-            id = invId,
-            referenceItemId = refId,
-            conditionId = null,
-            status = status,
-            customAttributes = "{}",
-            financialDetails = FinancialDetails(
-                purchasePrice = price,
-                currentValue = price,
-                currency = "GBP",
-            ),
-        )
+        val ref =
+            ReferenceItemModel(
+                id = refId,
+                categoryId = CategoryId("cat_coins"),
+                countryId = CountryId(countryId),
+                countryName = countryName,
+                title = title,
+                dataSourceCode = sourceCode,
+            )
+        val inv =
+            InventoryItemModel(
+                id = invId,
+                referenceItemId = refId,
+                conditionId = null,
+                status = status,
+                customAttributes = "{}",
+                financialDetails =
+                    FinancialDetails(
+                        purchasePrice = price,
+                        currentValue = price,
+                        currency = "GBP",
+                    ),
+            )
         inventoryRepository.insertInventoryItem(inv)
 
         if (hasSpecimenImage) {

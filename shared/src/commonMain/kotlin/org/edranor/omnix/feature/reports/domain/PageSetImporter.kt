@@ -414,7 +414,9 @@ class PageSetImporter(
         if (!locator.title.isNullOrBlank()) {
             if (!existingItem.displayTitle.trim().equals(locator.title.trim(), ignoreCase = true) &&
                 existingItem.title?.trim()?.equals(locator.title.trim(), ignoreCase = true) != true
-            ) return null
+            ) {
+                return null
+            }
         }
         return existingItem.id
     }
