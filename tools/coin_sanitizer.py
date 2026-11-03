@@ -347,18 +347,18 @@ class CoinSanitizer:
     WORLD_CURRENCY_UNITS = (
         r"POISHA|CENTS?|CENTAVOS?|CENTIMES?|CENTIMOS?|DOLLARS?|FRANCS?|FRNCS?|FRABCS?|FRANK(?:EN)?|MARKS?|PFENNIG(?:E)?|"
         r"RENTENPFENNIG|KRONER?|KRONA|KRONEN|KROON|ORE|ÖRE|LIRA|LIRE|PES[EA]TAS?|ESCUDOS?|"
-        r"DINAR(?:A|S)?|DRACHMA(?:I|ES)?|PIASTRES?|ROUBLES?|RUBLES?|KOPE(?:CK|[CK])S?|GULDEN|GUILDER|"
-        r"RAPPEN|GROSZ(?:Y|E)?|KORUN[AUY]?|HALER(?:OV|OVY|[EUAI])?|HALERA|STOTINKI|STOTINKA|LE[UI]|BAN[I]?|LEVA|FORINT|FILLER|"
-        r"YEN|YUAN|JIAO|FEN|RUPEES?|RUPIAH|PAISA|ANNAS?|MILS?|MILLIM|FILS?|SOL(?:ES)?|RIALS?|"
+        r"DINAR(?:A|S)?|DRACH?MA(?:I|ES)?|PIASTRES?|ROUBLES?|RUBLES?|KOPE(?:CK|[CK])S?|GULDEN|GUILDER|"
+        r"RAPPEN|GRO[SZ]{1,2}[CY]?(?:Y|E)?|KORUN[AUY]?|HALER(?:OV|OVY|[EUAI])?|HALERA|STOTINKI|STOTINKA|LE[UI]|BAN[I]?|LEVA|FORINT|FILLER|"
+        r"YEN|YUAN|J[AI][AI]O|FEN|RUPEES?|RUPIAH|PAISA|ANNAS?|MILS?|MILLIM|FILS?|SOL(?:ES)?|RIALS?|"
         r"RIYALS?|DIRHAMS?|KURUSH|QIRSH|GHIRSH|PARA|SANTIM(?:I|S|U)?|SANTIMAT|SEN|SENE|LIPA|WON|BAHT|SATANG|"
         r"ZLOTY|RAND|REIS|REISS|R[EÉ]IS|REAL|REAIS|AUSTRAL(?:ES)?|SUCRES?|DONG|PESOS?|BOLIVIANOS?|BOLIANOS?|"
         r"CHHERTUM|CCHERTUM|NGULTRUM|LEK|LEK[EË]|QINDARK(?:A|E)?|"
-        r"GROSCHEN|SCHILLING(?:E|S)?|PAISE|REICHS?PFENNIG(?:E)?|AGOROT|LEPTA|PENNI[A]?|DRACHM(?:A|ES|AI)|"
-        r"ZLOTYCH|SENTI|CENTISIMI|CENTESIMI|DOUBLES?|KURU[SŞ]|HELLER|KOPE(?:CK|[CK])S?|MARKKA[A]?|KUNA|KORUNY|"
-        r"KOBO|NGWEE|AURAR|KRONOR|MILLIEMES?|DALASI|TAMBALA|SENITI|THEBE|BUTUT|"
+        r"GROSCHEN|SCHILLING(?:E|S)?|PAISE|REICHS?PFENNIG(?:E)?|AGOROT|LEPTA|PENNI[A]?|DRACH?M(?:A|ES|AI)|"
+        r"ZLOTYCH|SENTI|CENTISIMI|CENTESIMI|DOUBLES?|KURU[SŞ]|HELLER|KOPE(?:CK|[CK])S?|MARK?KA[A]?|KUNA|KORUNY|"
+        r"KOBO|NGWEE|AURAR|KRONOR|MILI?EMES?|DALASI|TAMBALA|SENITI|THEBE|BUTUT|"
         r"KWANZA[S]?|LWEI|KWACHA|KINA|TOEA|CEDI[S]?|PESEWA[S]?|LEONE[S]?|PICE|KREUZER|COLON(?:ES)?|"
         r"HALALA[S]?|BUTUTS?|BOL[IÍ]VAR(?:ES)?|BOLIVARS?|CRUZEIRO[S]?|CRUZIERO[S]?|CRUZADOS?\s*NOVOS?|CRUZADOS?|BAISA[S]?|AGORA|SHILINGI|SHILLINGI|"
-        r"SENGI[S]?|RINGG?ITT?|TOLAR(?:JEV|JA)?|PRUT(?:A|OT|AT)?|SHEQ(?:EL|ALIM)|CORDOBA[S]?|AVOS|LILANGENI|EMALANGENI|"
+        r"SENGI[S]?|RINGG?ITT?|TOLAR(?:JEV|JA|JV)?|PRUT(?:A|OT|AT)?|SHEQ(?:EL|ALIM)|CORDOBA[S]?|AVOS|LILANGENI|EMALANGENI|"
         r"NAIRA|CHIAO|CENT[EIÉ]SIMO[S]?|C[EÉ]NTIMO[S]?|CUARTILLO[S]?|HALER[A]?|HALIEROV|MILLIM[S]?|MILLIENE|GUARANI(?:ES)?|PYAS|"
         r"PATACA[S]?|MAKUTA|LIKUTA|PUL[S]?|CENTA[SIU]?|RUFIYAA|KOPIY(?:KA|OK)|LAT[ISU]?|DIRHEM|INTI[S]?|"
         r"PENG[OÖŐ]S?|PENGOE|EYRIR|RUPPIAH|DHINGLO[S]?|DINGLO[S]?|DOKDO[S]?|DOKDA[S]?|TRAMBIYO[S]?|TRAMBIYA[S]?|PAYALO[S]?|KORI[S]?|"
@@ -383,6 +383,8 @@ class CoinSanitizer:
         "FOUR HUNDRED": "400", "FOUR-HUNDRED": "400", "FOURHUNDRED": "400",
         "FIVE HUNDRED": "500", "FIVE-HUNDRED": "500", "FIVEHUNDRED": "500",
         "HUNDRED": "100", "HALF": "1/2", "QUARTER": "1/4",
+        "THIRD": "1/3", "FOURTH": "1/4", "FIFTH": "1/5", "TENTH": "1/10",
+        "TWELFTH": "1/12", "TWELTH": "1/12",
     }
 
     # Common typographical errors in titles/denominations
@@ -428,6 +430,15 @@ class CoinSanitizer:
         (r"(?i)\bbrasuil\b", (lambda m: "BRAZIL" if m.group(0).isupper() else "Brazil"), "Fixed 'brasuil' typo to Brazil"),
         (r"(?i)\b(?:austraia|aiustralia)\b", (lambda m: "AUSTRALIA" if m.group(0).isupper() else "Australia"), "Fixed Australia typo"),
         (r"(?i)\bcruzieros\b", (lambda m: "CRUZEIROS" if m.group(0).isupper() else "Cruzeiros"), "Fixed 'cruzieros' typo to Cruzeiros"),
+        (r"(?i)\bdracma(?:i|es)?\b", (lambda m: "DRACHMAI" if m.group(0).isupper() else "Drachmai"), "Fixed 'dracmai' typo to Drachmai"),
+        (r"(?i)\bdracma\b", (lambda m: "DRACHMA" if m.group(0).isupper() else "Drachma"), "Fixed 'dracma' typo to Drachma"),
+        (r"(?i)\bgrozs?c?y\b", (lambda m: "GROSZY" if m.group(0).isupper() else "Groszy"), "Fixed 'grozsy' typo to Groszy"),
+        (r"(?i)\bmiliemes?\b", (lambda m: "MILLIEMES" if m.group(0).isupper() else "Milliemes"), "Fixed 'miliemes' typo to Milliemes"),
+        (r"(?i)\bmarkaa\b", (lambda m: "MARKKAA" if m.group(0).isupper() else "Markkaa"), "Fixed 'markaa' typo to Markkaa"),
+        (r"(?i)\bjaio\b", (lambda m: "JIAO" if m.group(0).isupper() else "Jiao"), "Fixed 'jaio' typo to Jiao"),
+        (r"(?i)\btolarjv\b", (lambda m: "TOLARJEV" if m.group(0).isupper() else "Tolarjev"), "Fixed 'tolarjv' typo to Tolarjev"),
+        (r"(?i)\bnetherands\b", (lambda m: "NETHERLANDS" if m.group(0).isupper() else "Netherlands"), "Fixed 'netherands' typo to Netherlands"),
+        (r"(?i)\bmoroccco\b", (lambda m: "MOROCCO" if m.group(0).isupper() else "Morocco"), "Fixed 'moroccco' typo to Morocco"),
     ]
 
     @classmethod
@@ -500,6 +511,18 @@ class CoinSanitizer:
             u_low = u.lower()
             if u_low == "pesatas":
                 return "Pesetas"
+            elif u_low in ("drachma", "drachmai", "dracma", "dracmai", "drachmes", "drachme"):
+                return "Drachmai" if u_low in ("drachmai", "dracmai") else "Drachma"
+            elif u_low in ("grosz", "grosze", "groszy", "grozsy", "grozcy"):
+                return "Grosz" if u_low == "grosz" else "Groszy"
+            elif u_low in ("milliemes", "millieme", "miliemes", "milieme"):
+                return "Milliemes" if u_low.endswith("s") else "Millieme"
+            elif u_low in ("markka", "markkaa", "markaa"):
+                return "Markkaa" if u_low in ("markkaa", "markaa") else "Markka"
+            elif u_low in ("jiao", "jaio"):
+                return "Jiao"
+            elif u_low in ("tolarjev", "tolarja", "tolarjv", "tolar"):
+                return "Tolarjev" if u_low in ("tolarjev", "tolarjv") else "Tolar"
             elif u_low in ("reis", "réis", "reiss"):
                 return "Reis"
             elif u_low in ("pruta", "prutat", "prutot"):

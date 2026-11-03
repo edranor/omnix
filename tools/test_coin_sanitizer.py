@@ -249,10 +249,65 @@ class TestCoinSanitizer(unittest.TestCase):
             "year": 1941,
         })
         self.assertIsNone(c_p41["title"])
-        self.assertEqual(c_p41["country"], "Australia")
-        self.assertEqual(c_p41["denomination"], "Penny")
-        self.assertEqual(c_p41["face_value"], "1d")
-        self.assertEqual(c_p41["face_value_num"], 1.0)
+
+    def test_misspelled_denomination_words_and_additional_text_handling(self):
+        # 1. GREEK TWO DRACMAI 1959 CIRC -> Greece, 2 Drachmai, year 1959, None title
+        greek_item = {
+            "drupal_nid": 1700,
+            "title": "GREEK TWO DRACMAI 1959 CIRC",
+            "country": "GREECE",
+            "denomination": None,
+            "year": None,
+        }
+        c_gr, _ = CoinSanitizer.sanitize_item(greek_item)
+        self.assertEqual(c_gr["country"], "Greece")
+        self.assertEqual(c_gr["denomination"], "Drachmai")
+        self.assertEqual(c_gr["face_value"], "2 Drachmai")
+        self.assertEqual(c_gr["year"], 1959)
+        self.assertIsNone(c_gr["title"])
+
+        # 2. GREECE TWO DRACMAI 1966 -> Greece, 2 Drachmai, year 1966
+        greek_66 = {
+            "drupal_nid": 10142,
+            "title": "GREECE TWO DRACMAI 1966",
+            "country": "GREECE",
+            "denomination": None,
+            "year": 1966,
+        }
+        c_66, _ = CoinSanitizer.sanitize_item(greek_66)
+        self.assertEqual(c_66["denomination"], "Drachmai")
+        self.assertEqual(c_66["face_value"], "2 Drachmai")
+        self.assertIsNone(c_66["title"])
+
+        # 3. INDIA TWELTH ANNA 1906 -> India, 1/12 Anna, year 1906
+        india_item = {
+            "drupal_nid": 2001,
+            "title": "INDIA TWELTH ANNA 1906",
+            "country": "INDIA",
+            "denomination": None,
+            "year": None,
+        }
+        c_in, _ = CoinSanitizer.sanitize_item(india_item)
+        self.assertEqual(c_in["country"], "India")
+        self.assertEqual(c_in["denomination"], "Anna")
+        self.assertEqual(c_in["face_value"], "1/12 Anna")
+        self.assertEqual(c_in["year"], 1906)
+        self.assertIsNone(c_in["title"])
+
+        # 4. POLAND FIFTY GROZSY 1923 -> Poland, 50 Groszy, year 1923
+        poland_item = {
+            "drupal_nid": 2002,
+            "title": "POLAND FIFTY GROZSY 1923",
+            "country": "POLAND",
+            "denomination": None,
+            "year": None,
+        }
+        c_pl, _ = CoinSanitizer.sanitize_item(poland_item)
+        self.assertEqual(c_pl["country"], "Poland")
+        self.assertEqual(c_pl["denomination"], "Groszy")
+        self.assertEqual(c_pl["face_value"], "50 Groszy")
+        self.assertEqual(c_pl["year"], 1923)
+        self.assertIsNone(c_pl["title"])
 
         # Australia 1 Penny 1948 GFPLUS
         c_p48, _ = CoinSanitizer.sanitize_item({

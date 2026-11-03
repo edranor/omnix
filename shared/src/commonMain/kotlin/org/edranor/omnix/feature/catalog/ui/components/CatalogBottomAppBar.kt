@@ -1,6 +1,5 @@
 package org.edranor.omnix.feature.catalog.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,15 +19,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
@@ -207,8 +200,6 @@ fun CatalogBottomAppBar(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    StorefrontSyncPill(modifier = Modifier.padding(end = 12.dp))
-
                     val isScoped =
                         isThematicMode ||
                             listOf(
@@ -245,70 +236,4 @@ fun formatItemCount(value: Long): String {
     val digits = if (isNeg) s.substring(1) else s
     val formatted = digits.reversed().chunked(3).joinToString(",").reversed()
     return if (isNeg) "-$formatted" else formatted
-}
-
-@Composable
-fun StorefrontSyncPill(
-    modifier: Modifier = Modifier,
-) {
-    val koin = runCatching { org.koin.core.context.GlobalContext.getOrNull() }.getOrNull()
-    if (koin == null) return
-    val orchestrator = remember(koin) { runCatching { koin.get<org.edranor.omnix.feature.storefront.domain.StorefrontSyncOrchestrator>() }.getOrNull() }
-    val settingsRepository = remember(koin) { runCatching { koin.get<org.edranor.omnix.domain.repository.SettingsRepository>() }.getOrNull() }
-
-    if (orchestrator == null || settingsRepository == null) return
-
-    val storefrontUrl by settingsRepository.storefrontUrl.collectAsState()
-    if (storefrontUrl.isBlank()) return
-
-    val syncState by orchestrator.syncState.collectAsState()
-    val lastSyncedAt by settingsRepository.storefrontLastSyncedTimestamp.collectAsState()
-    val unreadInquiries by orchestrator.unreadInquiriesCount.collectAsState()
-    val recentSales by orchestrator.recentSalesCount.collectAsState()
-    val scope = rememberCoroutineScope()
-
-    val hasBadge = unreadInquiries > 0 || recentSales > 0
-    val text = when {
-        syncState is org.edranor.omnix.feature.storefront.domain.StorefrontSyncState.Syncing -> "Storefront: Syncing..."
-        unreadInquiries > 0 && recentSales > 0 -> "Storefront: $recentSales sold • $unreadInquiries inq"
-        unreadInquiries > 0 -> "Storefront: $unreadInquiries inq"
-        recentSales > 0 -> "Storefront: $recentSales sold"
-        lastSyncedAt.isNotBlank() -> "Storefront: Synced $lastSyncedAt"
-        else -> "Storefront: Ready"
-    }
-
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (hasBadge) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-        modifier = modifier.clickable {
-            scope.launch { orchestrator.syncNow() }
-        },
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-        ) {
-            if (syncState is org.edranor.omnix.feature.storefront.domain.StorefrontSyncState.Syncing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(10.dp),
-                    strokeWidth = 1.5.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Outlined.Sync,
-                    contentDescription = "Sync Now",
-                    modifier = Modifier.size(12.dp),
-                    tint = if (hasBadge) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                )
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (hasBadge) FontWeight.Bold else FontWeight.Medium,
-                color = if (hasBadge) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
 }
