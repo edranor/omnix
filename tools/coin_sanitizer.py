@@ -441,6 +441,30 @@ class CoinSanitizer:
         (r"(?i)\bmoroccco\b", (lambda m: "MOROCCO" if m.group(0).isupper() else "Morocco"), "Fixed 'moroccco' typo to Morocco"),
     ]
 
+    # Known commemorative and portrait themes to extract from titles
+    KNOWN_THEMES = [
+        (r"(?i)\b(?:ST\.?\s*)?PAULS?\s*CATHED[E]?RAL\b", "St. Paul's Cathedral"),
+        (r"(?i)\bWW\s*1\b|\bWORLD\s*WAR\s*(?:1|I)\b", "WW1 Outbreak"),
+        (r"(?i)\bSCOTTISH\b", "Scottish Shilling"),
+        (r"(?i)\bBRASS(?:\s*BIT|\s*COIN)?\b", "Brass 12-Sided"),
+        (r"(?i)\bEEC\b", "EEC Commemorative"),
+        (r"(?i)\b(?:SILVER\s*)?JUBIL[L]?EE(?:\s*X\s*6|\s*X6)?\b", "Silver Jubilee (x6)"),
+        (r"(?i)\bHALFPENCES\s*X\s*APPROX\s*\d+\b", "Bulk Lot (~200 Halfpennies)"),
+        (r"(?i)\bTEN\s*PENCES\s*X\s*\d+\b", "Bulk Lot (10 x 10p)"),
+        (r"(?i)\bWORLD\s*CUP\b", "World Cup"),
+        (r"(?i)\bBUN\s*HEAD\b|\bBUN\b(?!\s*PENNY)", "Bun Head"),
+    ]
+
+    # Redundant seller shorthand patterns that carry no catalog theme/subject
+    REDUNDANT_TITLE_PATTERNS = [
+        re.compile(r"^(?:ELIZ|eliz|QE\s*II|QE2|ELIZABETH\s*(?:II|2ND)?)(?:\s+(?:COIN[S]?|£|POUND[S]?|POUND\s+COIN|SHILL[I]?NGS?|NEW\s*PENCE|NEWPENCE|POSS|\d+))?$", re.IGNORECASE),
+        re.compile(r"^(?:POUND|POUND\s+COIN|COIN|COINS)$", re.IGNORECASE),
+        re.compile(r"^(?:ELIZ|eliz)\s+\d+$", re.IGNORECASE),
+        re.compile(r"^1\s+POUND\s+\d{4}$", re.IGNORECASE),
+        re.compile(r"^ISLE\s+OF\s+MAN\s+POUND\s+\d{4}$", re.IGNORECASE),
+        re.compile(r"^[\s?'\"()\-.,;:]+$"),
+    ]
+
     @classmethod
     def clean_text_hygiene(cls, text: str) -> str:
         """Decodes HTML entities, standardizes punctuation, and collapses whitespace."""
@@ -899,6 +923,30 @@ class CoinSanitizer:
         changes: List[str] = []
         clean = cls.clean_text_hygiene(raw_title)
 
+        # 0. Check if title is purely punctuation/noise
+        if not clean or re.match(r"^[\s?'\"()\-.,;:]+$", clean):
+            if raw_title.strip():
+                changes.append(f"Cleared meaningless punctuation title: '{raw_title}' -> ''")
+            return "", changes
+
+        # 1. Known commemorative / portrait themes
+        for pat, theme in cls.KNOWN_THEMES:
+            if re.search(pat, clean):
+                changes.append(f"Extracted commemorative theme '{theme}' from title: '{clean}'")
+                return theme, changes
+
+        # 2. Redundant seller shorthand patterns (e.g. ELIZ, eliz, ELIZ COIN, ELIZ POUND, POUND COIN, etc.)
+        for pat in cls.REDUNDANT_TITLE_PATTERNS:
+            if pat.match(clean):
+                changes.append(f"Stripped redundant seller shorthand title: '{clean}' -> ''")
+                return "", changes
+
+        # 3. Strip leading monarch / noise prefix if followed by distinguishing text
+        prefix_sub = re.sub(r"^(?:ELIZ|eliz|QE\s*II|QE2|ELIZABETH\s*(?:II|2ND)?|POUND)\s*[:.\-]?\s*", "", clean, flags=re.IGNORECASE).strip(" \t,-;")
+        if prefix_sub and prefix_sub != clean:
+            changes.append(f"Stripped monarch/denomination prefix from title: '{clean}' -> '{prefix_sub}'")
+            clean = prefix_sub
+
         # Standardize Brasil -> Brazil in titles
         if re.search(r"\bBRASIL\b", clean):
             clean = re.sub(r"\bBRASIL\b", "BRAZIL", clean)
@@ -1007,6 +1055,9 @@ class CoinSanitizer:
             if stripped:
                 changes.append(f"Stripped condition grade from title: '{clean}' -> '{stripped}'")
                 clean = stripped
+            else:
+                changes.append(f"Stripped pure condition grade title: '{clean}' -> ''")
+                clean = ""
 
         # Collapse any resulting double spaces
         clean = re.sub(r"\s+", " ", clean).strip(" \t,-;")
@@ -1327,7 +1378,7 @@ class CoinSanitizer:
         orig_title = str(item.get("title") or "")
         clean_title, title_changes = cls.sanitize_title(orig_title, country=clean_country or orig_country)
         if clean_title != orig_title:
-            cleaned["title"] = clean_title
+            cleaned["title"] = clean_title if clean_title else None
             changes.extend(title_changes)
 
         # Check country inference from title if missing, unknown, or generic/mismatched
@@ -1337,17 +1388,17 @@ class CoinSanitizer:
             is_pseudo_country
             or not c_check
             or c_check in ("unknown country", "unkown country", "unknown", "silver world coins", "world coins")
-            or (c_check in ("united states", "usa") and re.match(r"^(?:UGANDA|GEORGE)\b", clean_title, re.IGNORECASE))
-            or (c_check in ("indo china", "french indo china", "indochina") and re.match(r"^INDIA\b", clean_title, re.IGNORECASE))
-            or (c_check == "israel" and re.match(r"^(?:IRELAND|EIRE)\b", clean_title, re.IGNORECASE))
-            or (c_check in ("channel islands", "guernsey") and re.match(r"^JERSEY\b", clean_title, re.IGNORECASE))
-            or (c_check in ("channel islands", "jersey") and re.match(r"^GUERNSEY\b", clean_title, re.IGNORECASE))
-            or (c_check in ("malaya", "malaysia") and re.search(r"\b(?:British\s*Borneo|Brit\s*Borneo)\b", clean_title, re.IGNORECASE))
-            or (c_check in ("austria", "australia") and re.match(r"^(?:AUSTRALIA|AUSTRIA|AUSTRAIA|AIUSTRALIA|UNITED STATES)\b", clean_title, re.IGNORECASE))
+            or (c_check in ("united states", "usa") and re.match(r"^(?:UGANDA|GEORGE)\b", clean_title or orig_title, re.IGNORECASE))
+            or (c_check in ("indo china", "french indo china", "indochina") and re.match(r"^INDIA\b", clean_title or orig_title, re.IGNORECASE))
+            or (c_check == "israel" and re.match(r"^(?:IRELAND|EIRE)\b", clean_title or orig_title, re.IGNORECASE))
+            or (c_check in ("channel islands", "guernsey") and re.match(r"^JERSEY\b", clean_title or orig_title, re.IGNORECASE))
+            or (c_check in ("channel islands", "jersey") and re.match(r"^GUERNSEY\b", clean_title or orig_title, re.IGNORECASE))
+            or (c_check in ("malaya", "malaysia") and re.search(r"\b(?:British\s*Borneo|Brit\s*Borneo)\b", clean_title or orig_title, re.IGNORECASE))
+            or (c_check in ("austria", "australia") and re.match(r"^(?:AUSTRALIA|AUSTRIA|AUSTRAIA|AIUSTRALIA|UNITED STATES)\b", clean_title or orig_title, re.IGNORECASE))
         )
-        if needs_inference and clean_title:
+        if needs_inference and (orig_title or clean_title):
             for pat, inf_country in cls.COUNTRY_INFERENCE:
-                if re.search(pat, clean_title, re.IGNORECASE):
+                if (orig_title and re.search(pat, orig_title, re.IGNORECASE)) or (clean_title and re.search(pat, clean_title, re.IGNORECASE)):
                     if clean_country != inf_country:
                         country_changes.append(f"Inferred country '{inf_country}' from title (overriding '{clean_country or orig_country}')")
                         clean_country = inf_country
@@ -1363,7 +1414,7 @@ class CoinSanitizer:
                     cleaned["section_name"] = "Bulk Lots & Accumulations"
                     changes.append(f"Mapped pseudo-country '{orig_country}' to section 'Bulk Lots & Accumulations'")
                 cleaned["is_lot"] = True
-                qty_match = re.search(r"\b(?:X\s*(?:APPROX\s*)?|APPROX(?:IMATELY)?\s*|LOT\s*(?:OF\s*)?|OF\s*)(\d+)\b", clean_title, re.IGNORECASE)
+                qty_match = re.search(r"\b(?:X\s*(?:APPROX\s*)?|APPROX(?:IMATELY)?\s*|LOT\s*(?:OF\s*)?|OF\s*)(\d+)\b", clean_title or orig_title, re.IGNORECASE)
                 if qty_match:
                     cleaned["lot_count"] = int(qty_match.group(1))
                 changes.append(f"Flagged pseudo-country '{orig_country}' as commercial LOT")
@@ -1385,7 +1436,7 @@ class CoinSanitizer:
 
         # 3. Extract / Validate Year
         orig_year = item.get("issueYear") or item.get("issue_year") or item.get("year")
-        year, year_changes = cls.extract_year(clean_title, orig_year)
+        year, year_changes = cls.extract_year(clean_title or orig_title, orig_year)
         if year is not None and year != orig_year:
             cleaned["issueYear"] = year
             changes.extend(year_changes)
@@ -1396,7 +1447,7 @@ class CoinSanitizer:
 
         # 4. Clean Denomination & Face Value
         orig_denom = item.get("denominationName") or item.get("denomination_name") or item.get("denomination") or ""
-        canon_denom, fv, num_val, denom_changes = cls.sanitize_denomination(orig_denom, clean_title, country=clean_country or orig_country)
+        canon_denom, fv, num_val, denom_changes = cls.sanitize_denomination(orig_denom, clean_title or orig_title, country=clean_country or orig_country)
 
         if canon_denom and canon_denom != orig_denom:
             cleaned["denominationName"] = canon_denom
@@ -1493,16 +1544,24 @@ class CoinSanitizer:
                 changes.append("Sanitized details map text encoding")
 
         # 6. Title Canonicalization
-        # If the coin has valid Country, Face Value, and Year:
-        # Check if the title is purely standard (just Country + Denomination/FaceValue + Year)
-        # without special commemorative/portrait/variety notes.
+        # Check if the title is purely redundant seller shorthand or redundant with
+        # Country + Denomination/FaceValue + Year without special commemorative/portrait/variety notes.
+        curr_title = cleaned.get("title")
+        if curr_title:
+            for pat in cls.REDUNDANT_TITLE_PATTERNS:
+                if pat.match(curr_title):
+                    changes.append(f"Set redundant seller shorthand title to None: '{orig_title}'")
+                    cleaned["title"] = None
+                    curr_title = None
+                    break
+
         final_country = cleaned.get("countryName") or cleaned.get("country") or ""
         final_fv = cleaned.get("faceValue") or cleaned.get("face_value") or ""
         final_year = cleaned.get("issueYear") or cleaned.get("year")
 
-        if final_country and final_fv and final_year:
+        if curr_title and final_country and final_fv and final_year:
             # Test if removing standard components leaves extra distinguishing keywords
-            test_t = clean_title
+            test_t = curr_title
             # Strip country (including aliases/demonyms)
             country_pat = cls.COUNTRY_ALIASES.get(final_country.lower(), re.escape(final_country))
             test_t = re.sub(r"(?i)(?<!\w)(?:" + country_pat + r")(?!\w)", "", test_t)
@@ -1612,6 +1671,14 @@ class CoinSanitizer:
                 r"EDWARD\s*(?:VII|VIII|\d+th)?|"
                 r"VICTORIA|"
                 r"ELIZABETH\s*(?:II|2ND)?|"
+                r"ELIZ(?!\s*Terr)|"
+                r"QE\s*II|QE2|"
+                r"POUNDS?|£|"
+                r"COINS?|"
+                r"NEWPENCE|NEW\s*PENCE|"
+                r"SHILL[I]?NGS?|"
+                r"POSS|"
+                r"JUBIL[L]?EE|"
                 r"WILLIAM\s*(?:IV|\d+th)?|"
                 r"CHARLES\s*(?:III|II|I|\d+th)?|"
                 r"HCN\s*GJ|HCN|V\s*GJ|N\s*GJ|CS\s*GJ|GJ|"
@@ -1622,6 +1689,8 @@ class CoinSanitizer:
                 r"NICE\s*CIR(?:C)?|AV\s*CIR(?:C)?|CI\dRC)\b"
             )
             test_t = re.sub(noise, "", test_t, flags=re.IGNORECASE)
+            # Strip standalone numeric Drupal node IDs / lot codes (e.g. 28642, 31754, 8073)
+            test_t = re.sub(r"\b\d{4,6}\b", "", test_t)
             # Strip standalone single/two-letter mintmarks (e.g. H, A, D, S, BB, CC, Mo) - not hyphenated e.g. D-Day
             test_t = re.sub(r"(?<!-)\b(?:[A-HJ-NP-Z]{1,2}|Mo)\b(?!-)", "", test_t)
             test_t = re.sub(r"\(\s*\)|\[\s*\]", "", test_t)

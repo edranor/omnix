@@ -1947,6 +1947,65 @@ class TestCoinSanitizer(unittest.TestCase):
         self.assertEqual(c_cze.get("face_value") or c_cze.get("faceValue"), "1 Korun")
         self.assertIsNone(c_cze["title"], "Czech 20058 title should be None")
 
+    def test_eliz_redundant_titles_and_commemorative_themes(self):
+        """Validates that seller shorthand (ELIZ, eliz, ELIZ POUND, etc.) is nulled while commemoratives are extracted."""
+        # Redundant shorthand titles that must be set to None
+        redundant_cases = [
+            ("ELIZ", "2/6", 1964),
+            ("eliz", "50p", 2013),
+            ("ELIZ COIN", "£1", 1983),
+            ("ELIZ POUND", "£2", 2014),
+            ("ELIZ POUND COIN", "5/-", 2000),
+            ("POUND COIN", "5/-", 2001),
+            ("ELIZ £", "£2", 1986),
+            ("ELIZ SHILLNGS", "2/-", 1965),
+            ("ELIZ NEWPENCE", "5p", 1990),
+            ("ELIZ POSS", "2p", 1975),
+            ("ELIZ 196", "1/-", 1962),
+            ("ELIZ 28642", "2/6", 1956),
+            ("ELIZ 31754", "6d", 1961),
+            ("ELIZ 8073", "50p", 1973),
+            ("1 POUND 2004", "£1", 2004),
+            ("ISLE OF MAN POUND 2002", "£1", 2002),
+        ]
+        for title, fv, yr in redundant_cases:
+            item = {
+                "title": title,
+                "faceValue": fv,
+                "issueYear": yr,
+                "countryName": "Great Britain",
+            }
+            cleaned, changes = CoinSanitizer.sanitize_item(item)
+            self.assertIsNone(
+                cleaned["title"],
+                f"Expected title to be nulled for redundant shorthand '{title}', got '{cleaned.get('title')}'",
+            )
+            self.assertTrue(len(changes) > 0, f"Expected changes recorded for '{title}'")
+
+        # Commemorative and thematic titles that must be extracted/normalized
+        theme_cases = [
+            ("POUND . PAULS CATHEDERAL", "St. Paul's Cathedral"),
+            ("POUND WW1", "WW1 Outbreak"),
+            ("ELIZ SCOTTISH", "Scottish Shilling"),
+            ("ELIZ BRASS", "Brass 12-Sided"),
+            ("ELIZ EEC", "EEC Commemorative"),
+            ("ELIZ JUBILLEE X6", "Silver Jubilee (x6)"),
+            ("ELIZ TEN PENCES X 10", "Bulk Lot (10 x 10p)"),
+            ("ELIZ HALFPENCES X APPROX 200", "Bulk Lot (~200 Halfpennies)"),
+        ]
+        for raw_title, expected_theme in theme_cases:
+            item = {
+                "title": raw_title,
+                "countryName": "Great Britain",
+            }
+            cleaned, changes = CoinSanitizer.sanitize_item(item)
+            self.assertEqual(
+                cleaned["title"],
+                expected_theme,
+                f"Expected extracted theme '{expected_theme}' for '{raw_title}', got '{cleaned.get('title')}'",
+            )
+            self.assertTrue(len(changes) > 0, f"Expected changes recorded for '{raw_title}'")
+
 
 if __name__ == "__main__":
     unittest.main()
