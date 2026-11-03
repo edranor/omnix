@@ -1006,16 +1006,15 @@ internal fun buildCountrySectionNodes(
                 .orEmpty()
         val children =
             allChildren.filter { child ->
-                (itemCountsBySection[child.id] ?: 0L) > 0L || child.id == selectedSectionId || !child.countryId.isNullOrBlank()
+                (itemCountsBySection[child.id] ?: 0L) > 0L || child.id == selectedSectionId
             }
         val childrenCount = allChildren.sumOf { itemCountsBySection[it.id] ?: 0L }
         val totalCount = directCount + childrenCount
 
         val isRootSelected = root.id == selectedSectionId
         val hasSelectedChild = allChildren.any { it.id == selectedSectionId }
-        val isCountrySpecific = !root.countryId.isNullOrBlank()
 
-        if (totalCount > 0L || isRootSelected || hasSelectedChild || isCountrySpecific) {
+        if (totalCount > 0L || isRootSelected || hasSelectedChild) {
             SectionHierarchyNode(
                 section = root,
                 children = children,
