@@ -217,8 +217,9 @@ class CoinSanitizer:
         "uae": r"United\s*Arab(?:\s*Emirates)?(?!\s*Rep)|UAE|U\.A\.E\.",
         "east africa": r"East\s*Africa(?:n)?(?:\s*(?:&|and)\s*Uganda)?(?:\s*Protectorate)?",
         "east africa & uganda": r"East\s*Africa(?:n)?(?:\s*(?:&|and)\s*Uganda)?(?:\s*Protectorate)?",
-        "east germany": r"East\s*Germany|German\s*Democratic\s*Republic|GDR|DDR",
-        "german democratic republic": r"East\s*Germany|German\s*Democratic\s*Republic|GDR|DDR",
+        "east germany": r"East\s*German(?:y)?|German\s*Democratic\s*Republic|GDR|DDR",
+        "east german": r"East\s*German(?:y)?|German\s*Democratic\s*Republic|GDR|DDR",
+        "german democratic republic": r"East\s*German(?:y)?|German\s*Democratic\s*Republic|GDR|DDR",
         "dominica": r"Dominica(?!\s*n)",
         "dominican republic": r"Dominican(?:\s*Rep(?:ublic|\.)?)?",
         "czech socialist republic": r"Czech(?:\s*Socialist)?(?:\s*Rep(?:ublic)?)?|Czechoslovakia|Czechoslovakian",
@@ -262,7 +263,7 @@ class CoinSanitizer:
         (r"\b(?:Czech\s*Slovak\s*Federal\s*Republic)\b", "Czech Slovak Fed Rep"),
         (r"\b(?:Dominica(?!\s*n))\b", "Dominica"),
         (r"\b(?:Dominican(?:\s*Rep(?:ublic|\.)?)?)\b", "Dominican Republic"),
-        (r"\b(?:East\s*Germany|German\s*Democratic\s*Republic|GDR|DDR)\b", "East Germany"),
+        (r"\b(?:East\s*German(?:y)?|German\s*Democratic\s*Republic|GDR|DDR)\b", "East Germany"),
         (r"\b(?:East\s*Africa(?:n)?(?:\s*(?:&|and)\s*Uganda)?(?:\s*Protectorate)?)\b", "East Africa"),
         (r"\b(?:East India\s*(?:Co\.?)?)\b", "India"),
         (r"\b(?:Egypt|Egyptian)\b", "Egypt"),
@@ -353,7 +354,7 @@ class CoinSanitizer:
         r"RIYALS?|DIRHAMS?|KURUSH|QIRSH|GHIRSH|PARA|SANTIM(?:I|S|U)?|SANTIMAT|SEN|SENE|LIPA|WON|BAHT|SATANG|"
         r"ZLOTY|RAND|REIS|REISS|R[EÉ]IS|REAL|REAIS|AUSTRAL(?:ES)?|SUCRES?|DONG|PESOS?|BOLIVIANOS?|BOLIANOS?|"
         r"CHHERTUM|CCHERTUM|NGULTRUM|LEK|LEK[EË]|QINDARK(?:A|E)?|"
-        r"GROSCHEN|SCHILLING(?:E|S)?|PAISE|REICHS?PFENNIG(?:E)?|AGOROT|LEPTA|PENNI[A]?|DRACH?M(?:A|ES|AI)|"
+        r"GROSCHEN|SCHILLING(?:E|S)?|PAISE|PFENNIG(?:E|S)?|RENTENPFENNIG|REICHS?PFENNIG(?:E|S)?|AGOROT|LEPTA|PENNI[A]?|DRACH?M(?:A|ES|AI)|"
         r"ZLOTYCH|SENTI|CENTISIMI|CENTESIMI|DOUBLES?|KURU[SŞ]|HELLER|KOPE(?:CK|[CK])S?|MARK?KA[A]?|KUNA|KORUNY|"
         r"KOBO|NGWEE|AURAR|KRONOR|MILI?EMES?|DALASI|TAMBALA|SENITI|THEBE|BUTUT|"
         r"KWANZA[S]?|LWEI|KWACHA|KINA|TOEA|CEDI[S]?|PESEWA[S]?|LEONE[S]?|PICE|KREUZER|COLON(?:ES)?|"
@@ -683,6 +684,12 @@ class CoinSanitizer:
                 return "Cruzados" if u_low in ("cruzados", "cruzados novos", "cruzieros") else "Cruzado"
             elif u_low in ("schilling", "schillinge", "schillings"):
                 return "Schilling" if u_low == "schilling" else "Schillings"
+            elif u_low in ("pfennig", "pfennige", "pfennigs"):
+                return "Pfennig"
+            elif u_low in ("reichspfennig", "reichspfennige", "reichspfennigs"):
+                return "Reichspfennig"
+            elif u_low in ("rentenpfennig", "rentenpfennige", "rentenpfennigs"):
+                return "Rentenpfennig"
             return u
 
         # Check numeric and fractional patterns e.g. "1/2 Dinar", "2 1/2 Guilders", "1000 Reis", "50 Cents"
@@ -1646,7 +1653,7 @@ class CoinSanitizer:
                 r"PENNIES|REIS|REISS|FEN|SENGI[S]?|PRUT(?:A|OT|AT)?|DIME|DIMES|NICKEL|NICKELS|SILVER|"
                 r"PES[EA]TAS?|KOPE(?:CK|[CK])S?|LIRA|LIRE|ESCUDOS?|RUPIAH|LEONES?|"
                 r"BAISA|MILLIEMES?|DIRHAMS?|DRACHMA(?:I|ES)?|KORUN[AUY]?|HALER(?:OV|OVY|[EUAI])?|HALERA|"
-                r"HALIEROV|PFENNIG(?:E)?|RENTENPFENNIG|REICHS?PFENNIG(?:E)?|"
+                r"HALIEROV|PFENNIG(?:E|S)?|RENTENPFENNIG|REICHS?PFENNIG(?:E|S)?|"
                 r"KRONER?|KRONA|KRONEN|KROON|ORE|ÖRE|DINAR(?:A|S)?|ROUBLES?|RUBLES?|"
                 r"GULDEN|GUILDER|RAPPEN|FORINT|FILLER|YEN|YUAN|JIAO|RUPEES?|"
                 r"PAISA|ANNAS?|MILS?|FILS?|SOL(?:ES)?|RIALS?|RIYALS?|HALALA[S]?|GHIRSH|QIRSH|SANTIM(?:I)?|"

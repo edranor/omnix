@@ -2006,6 +2006,41 @@ class TestCoinSanitizer(unittest.TestCase):
             )
             self.assertTrue(len(changes) > 0, f"Expected changes recorded for '{raw_title}'")
 
+    def test_east_german_demonym_and_pfennigs(self):
+        # 1. Pure "EAST GERMAN" title with country and denomination
+        item1 = {
+            "title": "EAST GERMAN",
+            "country": "East Germany",
+            "faceValue": "1 Mark",
+            "year": 1977,
+        }
+        c1, _ = CoinSanitizer.sanitize_item(item1)
+        self.assertIsNone(c1["title"], f"Expected EAST GERMAN title to be nulled, got {c1['title']}")
+        self.assertEqual(c1.get("country") or c1.get("countryName"), "East Germany")
+
+        # 2. "EAST GERMAN TEN PFENNIGS 1968A"
+        item2 = {
+            "title": "EAST GERMAN TEN PFENNIGS 1968A",
+            "country": "East Germany",
+            "year": 1968,
+        }
+        c2, changes = CoinSanitizer.sanitize_item(item2)
+        self.assertIsNone(c2["title"], f"Expected title to be nulled, got {c2['title']}")
+        self.assertEqual(c2.get("faceValue") or c2.get("face_value"), "10 Pfennig")
+        self.assertEqual(c2.get("denomination") or c2.get("denominationName"), "Pfennig")
+        self.assertEqual(c2.get("faceValueNum") or c2.get("face_value_num"), 10.0)
+        self.assertEqual(c2.get("issueYear") or c2.get("year"), 1968)
+
+        # 3. Country inference from "EAST GERMAN TEN PFENNIGS 1973A" without country
+        item3 = {
+            "title": "EAST GERMAN TEN PFENNIGS 1973A",
+        }
+        c3, _ = CoinSanitizer.sanitize_item(item3)
+        self.assertEqual(c3.get("country") or c3.get("countryName"), "East Germany")
+        self.assertEqual(c3.get("faceValue") or c3.get("face_value"), "10 Pfennig")
+        self.assertEqual(c3.get("issueYear") or c3.get("year"), 1973)
+        self.assertIsNone(c3["title"])
+
 
 if __name__ == "__main__":
     unittest.main()
