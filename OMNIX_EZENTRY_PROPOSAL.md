@@ -18,7 +18,9 @@ In historical catalog systems (such as legacy Drupal taxonomies), free-form user
 4. **Publishing Friction:** Manually recreating catalog items before listing physical inventory items for sale in Omnix Storefronts.
 
 ### The EZEntry Mission
-**EZEntry** is a streamlined, rapid intake module that makes cataloging and listing collectibles as simple and bulletproof as possible. It enforces a strict **"Hierarchy of Truth"** so that every physical inventory item is linked to an authoritative reference entry before being published to commercial sales channels:
+**EZEntry** is a streamlined, rapid intake module that makes cataloging and listing collectibles as simple and bulletproof as possible. It enforces a strict **"Hierarchy of Truth"** so that every physical inventory item is linked to an authoritative reference entry before being published to commercial sales channels.
+
+Crucially, EZEntry recognizes a fundamental reality of human data entry: **where free-text fields exist, users will inevitably enter unstructured shorthand or garbage.** Rather than fighting the user with aggressive blocking error dialogs, EZEntry pairs every input with a **live, reactive Storefront Gallery Card preview ("showing the user the effects of their folly")**. As fields are populated, the user watches their card render in real time—instantly seeing how unstructured shorthand degrades their listing, while clean structured data snaps into prestigious, authoritative card typography.
 
 ```mermaid
 flowchart TD
@@ -135,7 +137,60 @@ Once the reference item is established, the user completes the physical inventor
 
 ---
 
-## 4. Hardware & Media Intake Support
+## 4. Real-Time Storefront Card Preview: "Showing the Effects of Folly"
+
+A core architectural tenet of EZEntry is acknowledging user behavior: **when given free-text fields, users will inevitably find a way to enter unstructured shorthand or garbage.** Rigid blocking dialogs create user resentment, whereas quiet backend data truncation leaves sellers surprised later when buyers view their store.
+
+EZEntry solves this with **instant, self-correcting visual feedback**. Alongside the data entry form, a **live Storefront Gallery Card** renders in real time as the user types.
+
+```
++------------------------------------------+------------------------------+
+| EZEntry Form                             | Live Storefront Card Preview |
++------------------------------------------+------------------------------+
+| Quick Paste:   [ 1953 Eliz 2/- Brass   ] | +--------------------------+ |
+|                                          | | [COINS]  [UNC]           | |
+| Country:       [ Great Britain         ] | |                          | |
+| Denomination:  [ 2/-                   ] | |      [Specimen Image]    | |
+| Inscription:   [ TWO SHILLINGS         ] | |                          | |
+| Year:          [ 1953                  ] | | GREAT BRITAIN            | |
+| Commem/Theme:  [ Brass 12-Sided        ] | | TWO SHILLINGS            | |
+| Condition:     [ Uncirculated          ] | | 1953                     | |
+| Price:         [ 4.50            ] GBP | | [Brass 12-Sided]         | |
+|                                          | | ------------------------ | |
+|                                          | | £4.50                    | |
+|                                          | +--------------------------+ |
++------------------------------------------+------------------------------+
+```
+
+### The Psychology of Visual Cause-and-Effect
+1. **The Garbage Entry (Self-Correcting Friction):**
+   - If the user types `GREEK TWO DRACMAI 1959 CIRC` into a generic title field without populating structured fields:
+     - **Line 1:** `GREECE`
+     - **Line 2:** *(Blank / Missing Denomination)*
+     - **Line 3:** `1959`
+     - **Pill Bar:** An awkward, repetitive pill `[ GREEK TWO DRACMAI 1959 CIRC ]` is forced to the bottom of the card.
+   - The user doesn't need an error dialog—their own eyes immediately tell them: *"That card looks unbalanced and sloppy."*
+2. **The Clean Entry (Instant Aesthetic Reward):**
+   - The moment the denomination is populated (`2 Drachmai`) and the title is normalized:
+     - The card snaps into crisp, authoritative 3-line card typography:
+       - **Line 1:** `GREECE`
+       - **Line 2:** `2 DRACHMAI`
+       - **Line 3:** `1959`
+     - The redundant pill disappears completely.
+     - The listing instantly looks like a professional museum auction lot.
+
+### Interactive Preview Features in EZEntry:
+- **Exact Storefront Typography:** Uses the exact design system tokens from Omnix Storefront (JetBrains Mono / serif numismatic denominations, `h-5` pill sizing, price rule divider).
+- **Live Sanitizer Assist ("Quick Parse"):** As the user types into the top quick-paste box (or pastes from an invoice), `CoinSanitizer` runs on every keystroke, splitting tokens into Country, Face Value, Year, and genuine Commemorative notes, showing the card assemble itself in fractions of a second.
+- **Multi-Channel Preview Switcher:** A segmented toggle above the preview card lets the seller switch between:
+  - **Gallery Card:** Standard grid storefront card.
+  - **List Card:** Compact horizontal row layout.
+  - **Marketplace Snippet:** eBay 80-character title counter with truncation warnings.
+- **Ghost Outlines for Missing Essentials:** If vital listing elements are missing (e.g. face value or photo), subtle dashed placeholder lines appear (`[Select Face Value]`, `[Drop Obverse Photo]`), nudging completion without blocking progress.
+
+---
+
+## 5. Hardware & Media Intake Support
 
 High-velocity sellers cannot afford to fiddle with file dialogs for every coin. EZEntry supports three optimized image intake pipelines:
 
@@ -170,24 +225,27 @@ flowchart TD
 
 ---
 
-## 5. Built-in Data Quality Guardrails
+## 6. Built-in Data Quality Guardrails
 
 EZEntry locks in data cleanliness by enforcing the following rules prior to saving:
 
 | Rule | Implementation | Prevented Issue |
 | :--- | :--- | :--- |
+| **Live WYSIWYG Card Feedback** | Real-time Storefront Gallery Card rendering alongside form. | Shows the user the "effects of folly" instantly, motivating clean structured entry without blocking modal errors. |
 | **Strict Country Resolution** | Dropdown mapped to canonical names with fuzzy alias matcher. | Prevents typos like `SLOAKIA`, `SANMARINO`, `Unkown Country`. |
-| **Standardized Denominations** | Input validated by `_extract_world_denomination`. | Prevents irregular notations (`1/4dol`, `50c`, `pence20`). |
+| **Standardized Denominations** | Input validated by `_extract_world_denomination`. | Prevents irregular notations (`1/4dol`, `50c`, `pence20`, `dracmai`). |
 | **Redundant Title Nulling** | `clean_redundant_title` runs before database insert. | If the title only contains Country + Denom + Year, it is set to `null` to avoid redundant storefront noise. |
+| **Additional Text Validity Judge** | Residual word analysis strips country demonyms, denomination words, and dates. | Prevents repeating full coin headers in commemorative pill (`GREEK TWO DRACMAI 1959`). |
 | **Dual Calendar Verification** | Star dates (`1975 (*78)`), BE dates (`2520`), AH dates (`1397`). | Ensures Gregorian search year is stored correctly while historical calendar markings are preserved in metadata. |
 | **Price Sanity Check** | Positive decimal check with localized currency formatting. | Eliminates zero-price or formatted typo errors on storefront listings. |
 
 ---
 
-## 6. Implementation Roadmap
+## 7. Implementation Roadmap
 
 ### Phase 1: Core EZEntry Dialog & Local Catalog Linkage
 - Build `EZEntryDialog.kt` in `shared/src/commonMain/kotlin/org/edranor/omnix/feature/inventory/ui/`.
+- Build reactive `StorefrontCardPreview.kt` displaying the live 3-line card typography, image stage, pills, and price divider alongside the form.
 - Wire fast search against `DynamicQueryBuilder`.
 - Implement inventory details input (Price, Grade chips, Sticky location).
 - Implement clipboard paste (Ctrl+V) and drag-and-drop image dropzone.
