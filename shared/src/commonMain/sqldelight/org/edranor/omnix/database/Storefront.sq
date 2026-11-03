@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS inventory_item_storefront (
     external_listing_url TEXT,
     showcase_url TEXT,
     listing_status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (listing_status IN ('DRAFT', 'ACTIVE', 'RESERVED', 'SOLD', 'ENDED', 'ERROR')),
+    sku TEXT,
     asking_price REAL CHECK (asking_price IS NULL OR asking_price >= 0),
     currency TEXT NOT NULL DEFAULT 'GBP',
     allow_best_offer INTEGER NOT NULL DEFAULT 0 CHECK (allow_best_offer IN (0, 1)),
@@ -21,6 +22,7 @@ CREATE TABLE IF NOT EXISTS inventory_item_storefront (
 
 CREATE INDEX IF NOT EXISTS idx_storefront_status ON inventory_item_storefront(listing_status);
 CREATE INDEX IF NOT EXISTS idx_storefront_ext_id ON inventory_item_storefront(external_listing_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_storefront_sku ON inventory_item_storefront(sku);
 
 getStorefrontListingByInventoryItemId:
 SELECT * FROM inventory_item_storefront WHERE inventory_item_id = :inventoryItemId;
@@ -30,6 +32,14 @@ SELECT * FROM inventory_item_storefront WHERE storefront_listing_id = :storefron
 
 getStorefrontListingByExternalId:
 SELECT * FROM inventory_item_storefront WHERE external_listing_id = :externalListingId;
+
+getStorefrontListingBySku:
+SELECT * FROM inventory_item_storefront WHERE sku = :sku;
+
+getMaxSkuNumber:
+SELECT MAX(CAST(SUBSTR(sku, INSTR(sku, '-') + 1) AS INTEGER))
+FROM inventory_item_storefront
+WHERE sku LIKE '%-%';
 
 getAllStorefrontListings:
 SELECT * FROM inventory_item_storefront ORDER BY updated_at DESC;
@@ -46,6 +56,7 @@ INSERT OR REPLACE INTO inventory_item_storefront (
     external_listing_url,
     showcase_url,
     listing_status,
+    sku,
     asking_price,
     currency,
     allow_best_offer,
@@ -65,6 +76,7 @@ INSERT OR REPLACE INTO inventory_item_storefront (
     :external_listing_url,
     :showcase_url,
     :listing_status,
+    :sku,
     :asking_price,
     :currency,
     :allow_best_offer,
@@ -93,6 +105,7 @@ SET storefront_listing_id = :storefront_listing_id,
     external_listing_url = :external_listing_url,
     showcase_url = :showcase_url,
     listing_status = :listing_status,
+    sku = COALESCE(:sku, sku),
     last_error_message = :last_error_message,
     last_synced_at = :last_synced_at,
     updated_at = CURRENT_TIMESTAMP

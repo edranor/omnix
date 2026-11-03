@@ -154,6 +154,8 @@ data class ListingItemDetails(
     val theme: String? = null,
     val issueYear: Long? = null,
     val faceValue: String? = null,
+    val faceValueInscription: String? = null,
+    val sku: String? = null,
     val conditionCode: String? = null,
     val conditionName: String? = null,
     val certification: ListingCertification? = null,
@@ -170,6 +172,7 @@ data class ListingPayload(
     val targetChannel: String,
     val pricing: ListingPricing,
     val item: ListingItemDetails,
+    val sku: String? = null,
 )
 
 @Serializable
@@ -320,6 +323,7 @@ data class InventoryItemStorefrontModel(
     val externalListingUrl: String? = null,
     val showcaseUrl: String? = null,
     val listingStatus: StorefrontListingStatus = StorefrontListingStatus.DRAFT,
+    val sku: String? = null,
     val askingPrice: Double? = null,
     val currency: String = "GBP",
     val allowBestOffer: Boolean = false,
@@ -366,4 +370,25 @@ fun isCoinOnABudget(
             it.contains("coin on a budget", ignoreCase = true) ||
             it.contains("coins on a budget", ignoreCase = true)
     }
+}
+
+/**
+ * Resolves a 4-letter category prefix for SKU generation (e.g. COIN, NOTE, STMP, CARD).
+ */
+fun resolveCategoryPrefix(categoryCode: String? = null, categoryName: String? = null): String {
+    val norm = (categoryCode ?: categoryName ?: "ITEM").trim().uppercase()
+    return when {
+        norm.startsWith("COIN") -> "COIN"
+        norm.startsWith("BANK") || norm.startsWith("NOTE") -> "NOTE"
+        norm.startsWith("STAMP") || norm.startsWith("STMP") -> "STMP"
+        norm.startsWith("CARD") || norm.contains("CIGAR") -> "CARD"
+        else -> norm.filter { it.isLetter() }.take(4).padEnd(4, 'X')
+    }
+}
+
+/**
+ * Formats a clean category SKU with a sequential numeric ID (e.g. COIN-10001).
+ */
+fun generateSku(categoryPrefix: String, number: Long): String {
+    return "$categoryPrefix-$number"
 }

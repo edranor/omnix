@@ -44,9 +44,14 @@ interface StorefrontRepository {
         externalUrl: String?,
         showcaseUrl: String?,
         status: StorefrontListingStatus,
+        sku: String? = null,
         errorMessage: String? = null,
         syncedAt: String? = null,
     )
 
     suspend fun deleteStorefrontListing(inventoryItemId: String)
+
+    suspend fun getNextSku(categoryPrefix: String): String
+
+    fun getStorefrontListingBySku(sku: String): InventoryItemStorefrontModel?
 }

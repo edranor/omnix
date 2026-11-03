@@ -105,6 +105,7 @@ class StorefrontPayloadBuilderTest {
                 minimumOfferPrice = 440.0,
                 listingTitleOverride = "1902 Great Britain Edward VII Gold Sovereign Matte Proof",
                 sellerNotes = "Crisp edge milling. Slab is scratch-free.",
+                sku = "COIN-10001",
             )
 
         val payload =
@@ -138,6 +139,8 @@ class StorefrontPayloadBuilderTest {
         assertEquals("Coronations", payload.item.theme)
         assertEquals(1902L, payload.item.issueYear)
         assertEquals("1 Sovereign", payload.item.faceValue)
+        assertEquals("COIN-10001", payload.item.sku)
+        assertEquals("COIN-10001", payload.sku)
         assertEquals("PF62", payload.item.conditionCode)
         assertEquals("Proof 62", payload.item.conditionName)
         assertEquals("Crisp edge milling. Slab is scratch-free.", payload.item.sellerNotes)

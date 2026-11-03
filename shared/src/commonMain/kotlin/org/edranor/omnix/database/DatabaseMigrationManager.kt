@@ -351,6 +351,7 @@ class DatabaseMigrationManager {
                 """.trimIndent(),
                 "CREATE INDEX IF NOT EXISTS idx_storefront_status ON inventory_item_storefront(listing_status);",
                 "CREATE INDEX IF NOT EXISTS idx_storefront_ext_id ON inventory_item_storefront(external_listing_id);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_storefront_sku ON inventory_item_storefront(sku);",
             )
         for (sql in statements) {
             try {
@@ -358,6 +359,12 @@ class DatabaseMigrationManager {
             } catch (_: Exception) {
                 // Table or index already exists
             }
+        }
+
+        try {
+            driver.execute(null, "ALTER TABLE inventory_item_storefront ADD COLUMN sku TEXT;", 0)
+        } catch (_: Exception) {
+            // Column already exists
         }
     }
 

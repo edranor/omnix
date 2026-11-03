@@ -153,6 +153,7 @@ object StorefrontPayloadBuilder {
             theme = themeName,
             issueYear = referenceItem.issueYear?.toLong(),
             faceValue = referenceItem.faceValue,
+            sku = storefrontListing.sku,
             conditionCode = inventoryItem.conditionCode,
             conditionName = inventoryItem.conditionName,
             certification = certification,
@@ -176,6 +177,7 @@ object StorefrontPayloadBuilder {
             targetChannel = channelStr,
             pricing = pricing,
             item = itemDetails,
+            sku = storefrontListing.sku,
         )
     }
 }

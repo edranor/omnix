@@ -70,6 +70,7 @@ class StorefrontRepositoryImpl(
                 external_listing_url = listing.externalListingUrl,
                 showcase_url = listing.showcaseUrl,
                 listing_status = listing.listingStatus.name,
+                sku = listing.sku,
                 asking_price = listing.askingPrice,
                 currency = listing.currency,
                 allow_best_offer = if (listing.allowBestOffer) 1L else 0L,
@@ -107,6 +108,7 @@ class StorefrontRepositoryImpl(
         externalUrl: String?,
         showcaseUrl: String?,
         status: StorefrontListingStatus,
+        sku: String?,
         errorMessage: String?,
         syncedAt: String?,
     ) {
@@ -117,6 +119,7 @@ class StorefrontRepositoryImpl(
                 external_listing_url = externalUrl,
                 showcase_url = showcaseUrl,
                 listing_status = status.name,
+                sku = sku,
                 last_error_message = errorMessage,
                 last_synced_at = syncedAt,
                 inventory_item_id = inventoryItemId,
@@ -128,6 +131,18 @@ class StorefrontRepositoryImpl(
         withContext(dispatcher) {
             database.storefrontQueries.deleteStorefrontListing(inventoryItemId)
         }
+    }
+
+    override suspend fun getNextSku(categoryPrefix: String): String {
+        return withContext(dispatcher) {
+            val maxNum = database.storefrontQueries.getMaxSkuNumber().executeAsOneOrNull()?.MAX ?: 10000L
+            val nextNum = maxOf(maxNum, 10000L) + 1L
+            "$categoryPrefix-$nextNum"
+        }
+    }
+
+    override fun getStorefrontListingBySku(sku: String): InventoryItemStorefrontModel? {
+        return database.storefrontQueries.getStorefrontListingBySku(sku).executeAsOneOrNull()?.toDomainModel()
     }
 
     private fun Inventory_item_storefront.toDomainModel(): InventoryItemStorefrontModel {
@@ -155,6 +170,7 @@ class StorefrontRepositoryImpl(
             externalListingUrl = external_listing_url,
             showcaseUrl = showcase_url,
             listingStatus = parsedStatus,
+            sku = sku,
             askingPrice = asking_price,
             currency = currency,
             allowBestOffer = allow_best_offer == 1L,
