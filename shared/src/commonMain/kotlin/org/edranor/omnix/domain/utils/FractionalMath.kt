@@ -130,13 +130,52 @@ object FractionalMath {
 
         val fractionString =
             when (fractionPart) {
-                25 -> "¼"
-                50 -> "½"
-                75 -> "¾"
+                25 -> "1/4"
+                50 -> "1/2"
+                75 -> "3/4"
                 else -> return value.toString().removeSuffix(".0")
             }
 
         return if (intPart > 0) "$intPart $fractionString" else fractionString
+    }
+
+    /**
+     * Replaces ASCII fractions (1/2, 1/4, 3/4, etc.) with their standard Unicode equivalents.
+     * E.g. "1/2d" -> "½d", "1/2 Farthing" -> "½ Farthing", "2 1/2 Cents" -> "2½ Cents".
+     */
+    fun replaceFractionsWithUnicode(text: String): String {
+        return text
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*1/2\b"""), "$1½")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*1/4\b"""), "$1¼")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*3/4\b"""), "$1¾")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*1/3\b"""), "$1⅓")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*2/3\b"""), "$1⅔")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*1/5\b"""), "$1⅕")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*2/5\b"""), "$1⅖")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*3/5\b"""), "$1⅗")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*4/5\b"""), "$1⅘")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*1/6\b"""), "$1⅙")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*5/6\b"""), "$1⅚")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*1/8\b"""), "$1⅛")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*3/8\b"""), "$1⅜")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*5/8\b"""), "$1⅝")
+            .replace(Regex("""\b(\d+)\s*[-\s]\s*7/8\b"""), "$1⅞")
+            .replace(Regex("""\b1/2\b|1/2(?=[a-zA-Z])"""), "½")
+            .replace(Regex("""\b5/10\b|5/10(?=[a-zA-Z])"""), "½")
+            .replace(Regex("""\b1/4\b|1/4(?=[a-zA-Z])"""), "¼")
+            .replace(Regex("""\b3/4\b|3/4(?=[a-zA-Z])"""), "¾")
+            .replace(Regex("""\b1/3\b|1/3(?=[a-zA-Z])"""), "⅓")
+            .replace(Regex("""\b2/3\b|2/3(?=[a-zA-Z])"""), "⅔")
+            .replace(Regex("""\b1/5\b|1/5(?=[a-zA-Z])"""), "⅕")
+            .replace(Regex("""\b2/5\b|2/5(?=[a-zA-Z])"""), "⅖")
+            .replace(Regex("""\b3/5\b|3/5(?=[a-zA-Z])"""), "⅗")
+            .replace(Regex("""\b4/5\b|4/5(?=[a-zA-Z])"""), "⅘")
+            .replace(Regex("""\b1/6\b|1/6(?=[a-zA-Z])"""), "⅙")
+            .replace(Regex("""\b5/6\b|5/6(?=[a-zA-Z])"""), "⅚")
+            .replace(Regex("""\b1/8\b|1/8(?=[a-zA-Z])"""), "⅛")
+            .replace(Regex("""\b3/8\b|3/8(?=[a-zA-Z])"""), "⅜")
+            .replace(Regex("""\b5/8\b|5/8(?=[a-zA-Z])"""), "⅝")
+            .replace(Regex("""\b7/8\b|7/8(?=[a-zA-Z])"""), "⅞")
     }
 
     /**

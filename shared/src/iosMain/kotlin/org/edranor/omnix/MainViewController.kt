@@ -352,6 +352,7 @@ fun processImportedCsv(
             savedDatasetsRepository = koin.getOrNull(),
             collectibleSetRepository = koin.getOrNull(),
             catalogSectionRepository = koin.getOrNull(),
+            conditionsRepository = koin.getOrNull(),
         )
     val customScriptRepo = koin.get<org.edranor.omnix.importer.CustomScriptRepository>()
     val script = customScriptId?.let { customScriptRepo.getScriptById(it) }
@@ -363,7 +364,12 @@ fun processImportedCsv(
                 val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.scriptContent)
                 result = jsImporter.importCsv(content, fileName)
             } else if (fileName.endsWith(".json", ignoreCase = true)) {
-                result = jsonImporter.importJson(content)
+                if (org.edranor.omnix.importer.OcfQuickJsImporter.isOcfFormat(content)) {
+                    val ocfImporter = org.edranor.omnix.importer.OcfQuickJsImporter(jsonImporter)
+                    result = ocfImporter.importOcf(content, fileName)
+                } else {
+                    result = jsonImporter.importJson(content)
+                }
             } else if (org.edranor.omnix.importer.OmnixCsvImporter.isOmnixFormat(content)) {
                 val csvImporter =
                     org.edranor.omnix.importer.OmnixCsvImporter(

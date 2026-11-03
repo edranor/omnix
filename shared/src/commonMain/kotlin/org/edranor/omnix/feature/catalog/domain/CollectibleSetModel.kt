@@ -120,7 +120,7 @@ data class CollectibleSetItemModel(
     val setId: String,
     val referenceItemId: String,
     val sequenceOrder: Long = 0,
-    val title: String,
+    val title: String? = null,
     val issueYear: Long? = null,
     val issueDate: String? = null,
     val issueDateNum: Long? = null,
@@ -154,6 +154,13 @@ data class CollectibleSetItemModel(
             primaryImage = primaryImage,
             images = (listOfNotNull(primaryImage) + images).distinct(),
         )
+
+    val displayTitle: String
+        get() = title?.takeIf { it.isNotBlank() }
+            ?: listOfNotNull(
+                displayFaceValue ?: faceValue,
+                (issueYear?.toString() ?: issueDate)?.takeIf { it.isNotBlank() },
+            ).joinToString(" ").ifBlank { "Untitled Collectible" }
 
     /**
      * Formats face value incorporating country denomination symbol and placement rules.
@@ -226,7 +233,7 @@ data class CollectibleSetValuationModel(
 @Serializable
 data class ReferenceItemCandidate(
     val id: String,
-    val title: String,
+    val title: String? = null,
     val issueYear: Long? = null,
     val issueDate: String? = null,
     val faceValue: String? = null,
@@ -254,6 +261,13 @@ data class ReferenceItemCandidate(
             primaryImage = primaryImage,
             images = (listOfNotNull(primaryImage) + images).distinct(),
         )
+
+    val displayTitle: String
+        get() = title?.takeIf { it.isNotBlank() }
+            ?: listOfNotNull(
+                displayFaceValue ?: faceValue,
+                (issueYear?.toString() ?: issueDate)?.takeIf { it.isNotBlank() },
+            ).joinToString(" ").ifBlank { "Untitled Collectible" }
 
     /**
      * Formats face value incorporating country denomination symbol and placement rules.
@@ -285,7 +299,7 @@ val CollectibleSetItemComparator =
         val dateCmp = (item1.issueDateNum ?: Long.MAX_VALUE).compareTo(item2.issueDateNum ?: Long.MAX_VALUE)
         if (dateCmp != 0) return@Comparator dateCmp
 
-        item1.title.compareTo(item2.title, ignoreCase = true)
+        (item1.title ?: "").compareTo(item2.title ?: "", ignoreCase = true)
     }
 
 /**
@@ -300,7 +314,7 @@ val ReferenceItemCandidateComparator =
         val dateCmp = (item1.issueDate ?: "").compareTo(item2.issueDate ?: "")
         if (dateCmp != 0) return@Comparator dateCmp
 
-        item1.title.compareTo(item2.title, ignoreCase = true)
+        (item1.title ?: "").compareTo(item2.title ?: "", ignoreCase = true)
     }
 
 /**

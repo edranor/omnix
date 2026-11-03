@@ -254,6 +254,28 @@ class InventoryListViewModelTest {
         }
 
     @Test
+    fun testInventoryListViewModel_refreshesOnReferenceItemEvent() =
+        runTest {
+            val testAppEventBus = org.edranor.omnix.core.eventbus.DefaultAppEventBus()
+            val viewModel =
+                InventoryListViewModel(
+                    inventoryRepository,
+                    categoriesRepository,
+                    referenceItemsRepository,
+                    settingsRepository,
+                    coreSchemaManager,
+                    appEventBus = testAppEventBus,
+                )
+            advanceUntilIdle()
+            val initialTrigger = viewModel.state.value.refreshTrigger
+
+            testAppEventBus.notifyReferenceItemUpdated("")
+            advanceUntilIdle()
+
+            assertEquals(initialTrigger + 1, viewModel.state.value.refreshTrigger)
+        }
+
+    @Test
     fun testInventoryListViewModel_activeDatabaseNameAndDatabaseTotalItems() =
         runTest {
             val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())

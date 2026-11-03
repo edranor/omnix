@@ -52,17 +52,78 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * @property sections Optional list of catalog section taxonomy definitions.
  * @property sets Optional list of collectible set definitions and member links.
  */
+/**
+ * Header metadata defining aggregate totals and export provenance for integrity checks and progress estimation.
+ */
+@Serializable
+data class ExportHeaderModel(
+    val source: String? = null,
+    val category: String? = null,
+    val version: String? = null,
+    val exportedAt: String? = null,
+    val totalItems: Int? = null,
+    val activeItems: Int? = null,
+    val soldItems: Int? = null,
+    val countriesCount: Int? = null,
+    val sectionsCount: Int? = null,
+    val setsCount: Int? = null,
+    val conditionsCount: Int? = null,
+)
+
+/**
+ * Serialized representation of a country reference entity embedded in JSON exports.
+ */
+@Serializable
+data class ExportCountryModel(
+    val id: String? = null,
+    val name: String,
+    val code: String? = null,
+    val displayName: String? = null,
+    val shortName: String? = null,
+)
+
+/**
+ * Serialized representation of the complete Omnix export payload.
+ *
+ * @property source Origin identifier (e.g., "Omnix", "Colnect").
+ * @property version Format specification version.
+ * @property dbSchemaVersion Target schema version of the producing instance.
+ * @property categoryName Canonical name of the exported collectible category.
+ * @property header Aggregate metadata and totals for fast progress and validation.
+ * @property totalItems Declared total count of items in the export.
+ * @property systemSettings Optional map of application settings to restore on import.
+ * @property countries Optional list of country reference data definitions.
+ * @property items Ordered collection of exported items.
+ * @property datasets Optional list of saved dataset queries.
+ * @property sections Optional list of catalog section taxonomy definitions.
+ * @property sets Optional list of collectible set definitions and member links.
+ */
 @Serializable
 data class OmnixExportData(
     val source: String = "Omnix",
     val version: String = "1.0",
     val dbSchemaVersion: Long,
     val categoryName: String,
+    val header: ExportHeaderModel? = null,
+    val totalItems: Int? = null,
     val systemSettings: Map<String, String>? = null,
+    val countries: List<ExportCountryModel>? = null,
     val items: List<OmnixExportItem> = emptyList(),
     val datasets: List<SavedDatasetExportModel>? = null,
     val sections: List<CatalogSectionModel>? = null,
     val sets: List<ExportCollectibleSetModel>? = null,
+    val conditions: List<ExportConditionModel>? = null,
+)
+
+/**
+ * Serialized representation of a condition grade embedded in JSON exports.
+ */
+@Serializable
+data class ExportConditionModel(
+    val code: String,
+    val name: String? = null,
+    val description: String? = null,
+    val categoryId: String? = null,
 )
 
 /**
@@ -136,6 +197,34 @@ data class ExportImageModel(
 )
 
 /**
+ * Serialized representation of physical inventory specimen metadata.
+ */
+@Serializable
+data class ExportInventoryItemModel(
+    val status: String = "OWNED",
+    val conditionGrade: String? = null,
+    val location: String? = null,
+    val quantity: Long = 1,
+    val acquisitionDate: String? = null,
+    val acquiredFrom: String? = null,
+    val soldDate: String? = null,
+    val soldTo: String? = null,
+    val dispositionNotes: String? = null,
+    val customAttributes: Map<String, String>? = null,
+)
+
+/**
+ * Serialized financial tracking metadata associated with an inventory specimen.
+ */
+@Serializable
+data class ExportFinancialModel(
+    val purchasePrice: Double? = null,
+    val askingPrice: Double? = null,
+    val soldPrice: Double? = null,
+    val currency: String = "USD",
+)
+
+/**
  * Enriched catalog item bundle packaged for JSON export.
  *
  * @property item The base collectible reference item model.
@@ -144,6 +233,8 @@ data class ExportImageModel(
  * @property denomination Linked denomination reference data.
  * @property source Linked origin data source.
  * @property images Optional list of embedded Base-64 image records.
+ * @property inventoryItem Optional physical inventory specimen metadata.
+ * @property financial Optional financial details for the inventory specimen.
  */
 @Serializable
 data class OmnixExportItem(
@@ -153,6 +244,8 @@ data class OmnixExportItem(
     val denomination: DenominationModel? = null,
     val source: DataSourceModel? = null,
     val images: List<ExportImageModel>? = null,
+    val inventoryItem: ExportInventoryItemModel? = null,
+    val financial: ExportFinancialModel? = null,
 )
 
 /**
@@ -275,11 +368,39 @@ class JsonExporter(
                 null
             }
 
+        val referencedCountryIds =
+            (items.mapNotNull { it.countryId?.value } +
+                (exportSets?.mapNotNull { it.countryId } ?: emptyList()) +
+                (exportSections?.mapNotNull { it.countryId } ?: emptyList())).toSet()
+        val allCountries = countriesRepository.getAllCountries().firstOrNull() ?: emptyList()
+        val exportCountries =
+            allCountries.filter { it.id in referencedCountryIds }.map {
+                ExportCountryModel(
+                    id = it.id,
+                    name = it.name,
+                    code = it.code,
+                    displayName = it.displayName,
+                    shortName = it.shortName,
+                )
+            }.takeIf { it.isNotEmpty() }
+
         val exportData =
             OmnixExportData(
                 dbSchemaVersion = org.edranor.omnix.database.OmnixDatabase.Schema.version,
                 categoryName = categoryName,
+                header =
+                    ExportHeaderModel(
+                        source = "Omnix",
+                        category = categoryName,
+                        version = "1.0",
+                        totalItems = exportItems.size,
+                        countriesCount = exportCountries?.size ?: 0,
+                        sectionsCount = exportSections?.size ?: 0,
+                        setsCount = exportSets?.size ?: 0,
+                    ),
+                totalItems = exportItems.size,
                 systemSettings = if (settingsMap.isNotEmpty()) settingsMap else null,
+                countries = exportCountries,
                 items = exportItems,
                 datasets = exportDatasets,
                 sections = exportSections,

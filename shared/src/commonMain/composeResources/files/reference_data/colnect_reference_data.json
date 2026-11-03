@@ -95,7 +95,36 @@
             "name": "United Kingdom of Great Britain & Northern Ireland",
             "code": "GB",
             "displayName": "Great Britain",
-            "defaultCatalogs": null
+            "defaultCatalogs": null,
+            "defaultChannel": "EBAY"
+        },
+        {
+            "name": "Iran",
+            "code": "IR",
+            "displayName": "Iran",
+            "defaultCatalogs": null,
+            "defaultChannel": "DIRECT"
+        },
+        {
+            "name": "Cuba",
+            "code": "CU",
+            "displayName": "Cuba",
+            "defaultCatalogs": null,
+            "defaultChannel": "DIRECT"
+        },
+        {
+            "name": "North Korea",
+            "code": "KP",
+            "displayName": "North Korea",
+            "defaultCatalogs": null,
+            "defaultChannel": "DIRECT"
+        },
+        {
+            "name": "Syria",
+            "code": "SY",
+            "displayName": "Syria",
+            "defaultCatalogs": null,
+            "defaultChannel": "DIRECT"
         }
     ],
     "denominations": [

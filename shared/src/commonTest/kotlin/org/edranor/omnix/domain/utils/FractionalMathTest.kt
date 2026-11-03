@@ -76,13 +76,27 @@ class FractionalMathTest {
 
     @Test
     fun testFormatFraction() {
-        assertEquals("1 ½", FractionalMath.formatFraction(1.5))
-        assertEquals("¼", FractionalMath.formatFraction(0.25))
-        assertEquals("2 ¾", FractionalMath.formatFraction(2.75))
+        assertEquals("1 1/2", FractionalMath.formatFraction(1.5))
+        assertEquals("1/4", FractionalMath.formatFraction(0.25))
+        assertEquals("2 3/4", FractionalMath.formatFraction(2.75))
 
         // Values that don't match exactly 25, 50, 75
         assertEquals("1.33", FractionalMath.formatFraction(1.33))
         assertEquals("2", FractionalMath.formatFraction(2.0))
         assertEquals("0.1", FractionalMath.formatFraction(0.1))
+    }
+
+    @Test
+    fun testReplaceFractionsWithUnicode() {
+        assertEquals("½d", FractionalMath.replaceFractionsWithUnicode("1/2d"))
+        assertEquals("½ Farthing", FractionalMath.replaceFractionsWithUnicode("1/2 Farthing"))
+        assertEquals("¼ Farthing", FractionalMath.replaceFractionsWithUnicode("1/4 Farthing"))
+        assertEquals("⅓ Farthing", FractionalMath.replaceFractionsWithUnicode("1/3 Farthing"))
+        assertEquals("½p", FractionalMath.replaceFractionsWithUnicode("1/2p"))
+        assertEquals("½ Rupee", FractionalMath.replaceFractionsWithUnicode("1/2 Rupee"))
+        assertEquals("2½ Cents", FractionalMath.replaceFractionsWithUnicode("2 1/2 Cents"))
+        assertEquals("2½ Escudos", FractionalMath.replaceFractionsWithUnicode("2 1/2 Escudos"))
+        assertEquals("2/6", FractionalMath.replaceFractionsWithUnicode("2/6"))
+        assertEquals("1/-", FractionalMath.replaceFractionsWithUnicode("1/-"))
     }
 }

@@ -150,10 +150,14 @@ fun PageSetListScreen(
     val pages by editorViewModel.pages.collectAsState()
     val editorMessage by editorViewModel.message.collectAsState()
 
+    val initialEffectiveId =
+        initialPageSetId?.takeIf { it.isNotBlank() }
+            ?: viewModel.settingsRepository.lastSelectedPageSetId.value.takeIf { it.isNotBlank() }
+
     var selectedItem by remember {
-        mutableStateOf<SelectedTreeItem?>(initialPageSetId?.let { SelectedTreeItem.PageSetItem(it) })
+        mutableStateOf<SelectedTreeItem?>(initialEffectiveId?.let { SelectedTreeItem.PageSetItem(it) })
     }
-    var previousPageSetId by remember { mutableStateOf<String?>(initialPageSetId) }
+    var previousPageSetId by remember { mutableStateOf<String?>(initialEffectiveId) }
     var pendingCreatedPageSetId by remember { mutableStateOf<String?>(null) }
     val expandedPageSets = remember { mutableStateMapOf<String, Boolean>() }
     var searchQuery by remember { mutableStateOf("") }
@@ -191,9 +195,10 @@ fun PageSetListScreen(
                     (createdId != null && activePageSetId == createdId)
             val isSelectionInvalid = activePageSetId == null || pageSets.none { it.id == activePageSetId }
             if (!isCreatingOrAwaitingSave && isSelectionInvalid) {
+                val lastId = viewModel.settingsRepository.lastSelectedPageSetId.value
                 val fallbackId =
                     initialPageSetId?.takeIf { id -> pageSets.any { it.id == id } }
-                        ?: pageSets.firstOrNull()?.id
+                        ?: lastId.takeIf { id -> id.isNotBlank() && pageSets.any { it.id == id } }
                 if (fallbackId != null) {
                     selectedItem = SelectedTreeItem.PageSetItem(fallbackId)
                     expandedPageSets[fallbackId] = true
@@ -279,6 +284,7 @@ fun PageSetListScreen(
                         if (activePageSetId == idToDelete) {
                             val nextId = pageSets.firstOrNull { it.id != idToDelete }?.id
                             selectedItem = nextId?.let { SelectedTreeItem.PageSetItem(it) }
+                            viewModel.settingsRepository.updateLastSelectedPageSetId(nextId ?: "")
                         }
                     }
                 }) {

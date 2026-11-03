@@ -412,7 +412,9 @@ class PageSetImporter(
             if (existingItem.dataSourceItemId != locator.dataSourceItemId) return null
         }
         if (!locator.title.isNullOrBlank()) {
-            if (!existingItem.title.trim().equals(locator.title.trim(), ignoreCase = true)) return null
+            if (!existingItem.displayTitle.trim().equals(locator.title.trim(), ignoreCase = true) &&
+                existingItem.title?.trim()?.equals(locator.title.trim(), ignoreCase = true) != true
+            ) return null
         }
         return existingItem.id
     }

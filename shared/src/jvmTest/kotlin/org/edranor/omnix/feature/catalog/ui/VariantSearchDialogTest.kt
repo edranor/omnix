@@ -88,7 +88,7 @@ class VariantSearchDialogTest {
                 onSearch = { query ->
                     // Simulate an async search delay
                     delay(10)
-                    dummyItems.filter { it.title.contains(query, ignoreCase = true) }
+                    dummyItems.filter { it.displayTitle.contains(query, ignoreCase = true) }
                 },
                 onItemSelected = { id, ref ->
                     selectedSourceId = id

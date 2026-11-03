@@ -117,7 +117,7 @@ fun ItemDetailsHeader(
             val titleText =
                 if (item != null) {
                     val code = item.catalogCode?.trim()?.takeIf { it.isNotEmpty() }
-                    val title = item.title.trim().takeIf { it.isNotEmpty() }
+                    val title = item.displayTitle.trim().takeIf { it.isNotEmpty() }
                     when {
                         code != null && title != null -> "$code - $title"
                         title != null -> title
@@ -327,7 +327,7 @@ private fun ItemDetailsMoreMenu(
                             tracker?.setActiveItem(
                                 ActiveItemInfo(
                                     id = item.id,
-                                    title = item.title,
+                                    title = item.displayTitle,
                                     catalogCode = item.catalogCode,
                                     categoryId = item.categoryId?.value,
                                 ),

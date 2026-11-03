@@ -50,6 +50,15 @@ interface ConditionsRepository {
     )
 
     /**
+     * Adds a new condition grade or updates an existing one if matching code and category exist.
+     */
+    fun addOrUpdateCondition(
+        code: String,
+        description: String?,
+        categoryId: String?,
+    )
+
+    /**
      * Updates an existing condition grade.
      *
      * @param id Condition record ID.

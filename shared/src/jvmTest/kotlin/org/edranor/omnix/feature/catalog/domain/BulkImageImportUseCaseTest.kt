@@ -22,6 +22,7 @@ package org.edranor.omnix.feature.catalog.domain
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.runBlocking
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.util.sha256
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -92,10 +93,50 @@ class BulkImageImportUseCaseTest {
         }
 
     @Test
-    fun `test invalid filename format returns error`() =
+    fun `test unmatched filename returns error`() =
         runBlocking {
-            val result = useCase.processImage("invalid_name.jpg", byteArrayOf())
-            assertEquals("Invalid filename format (no hyphens)", result)
+            val result = useCase.processImage("unmatched_coin.jpg", byteArrayOf())
+            assertEquals("No matching item found for 'unmatched_coin.jpg'", result)
+        }
+
+    @Test
+    fun `test direct catalog image filename matches from item details`() =
+        runBlocking {
+            // Reference item with explicit image filename in details
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ITEM-OCF",
+                category_id = "CAT-1",
+                country_id = null,
+                title = "Canada 1 Cent 1935",
+                issue_year = 1935L,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "1 Cent",
+                face_value_num = null,
+                denomination_id = null,
+                data_source_id = "DS-1",
+                data_source_item_id = "19",
+                details = """{"Images": "CANADA  1 CENT 1935  .jpg"}""",
+            )
+
+            val result = useCase.processImage("CANADA  1 CENT 1935  .jpg", byteArrayOf(10, 20, 30))
+            assertNull(result, "Should successfully import matched image: $result")
+
+            val images = database.collectiblesQueries.getImagesForReferenceItem("ITEM-OCF").executeAsList()
+            assertEquals(1, images.size)
+            assertEquals("CANADA  1 CENT 1935  ", images[0].original_filename)
+            assertEquals(1L, images[0].is_primary)
+        }
+
+    @Test
+    fun `test direct SKU match without datasource prefix`() =
+        runBlocking {
+            val result = useCase.processImage("12345.jpg", byteArrayOf(7, 8, 9))
+            assertNull(result, "Should match ITEM-1 whose data_source_item_id is 12345: $result")
+
+            val images = database.collectiblesQueries.getImagesForReferenceItem("ITEM-1").executeAsList()
+            assertEquals(1, images.size)
+            assertEquals("12345", images[0].original_filename)
         }
 
     @Test
@@ -286,10 +327,6 @@ class BulkImageImportUseCaseTest {
     @Test
     fun `test processImageWithResult returns FAILED on format errors or unknown sources`() =
         runBlocking {
-            val invalidNameResult = useCase.processImageWithResult("no_hyphen.jpg", byteArrayOf(1))
-            assertEquals(ImageImportOutcome.FAILED, invalidNameResult.outcome)
-            assertEquals("Invalid filename format (no hyphens)", invalidNameResult.message)
-
             val noExtResult = useCase.processImageWithResult("Colnect-12345", byteArrayOf(1))
             assertEquals(ImageImportOutcome.FAILED, noExtResult.outcome)
             assertEquals("Invalid filename format (no extension)", noExtResult.message)
@@ -297,5 +334,25 @@ class BulkImageImportUseCaseTest {
             val unknownSourceResult = useCase.processImageWithResult("UnknownSource-12345-front.jpg", byteArrayOf(1))
             assertEquals(ImageImportOutcome.FAILED, unknownSourceResult.outcome)
             assertEquals("Data source 'UnknownSource' not found", unknownSourceResult.message)
+
+            val unmatchedResult = useCase.processImageWithResult("no_match_item.jpg", byteArrayOf(1))
+            assertEquals(ImageImportOutcome.UNMATCHED_REF, unmatchedResult.outcome)
+            assertEquals("No matching item found for 'no_match_item.jpg'", unmatchedResult.message)
+        }
+
+    @Test
+    fun `test processImageWithResult propagates ImageRightsStatus to images table`() =
+        runBlocking {
+            val bytes = byteArrayOf(10, 20, 30)
+            val result = useCase.processImageWithResult(
+                fileName = "Colnect-12345-restricted.jpg",
+                imageData = bytes,
+                rightsStatus = ImageRightsStatus.THIRD_PARTY_RESTRICTED,
+            )
+            assertEquals(ImageImportOutcome.IMPORTED, result.outcome)
+
+            val hash = bytes.sha256()
+            val rightsInDb = database.collectiblesQueries.getImageRightsStatusByHash(hash).executeAsOne()
+            assertEquals("THIRD_PARTY_RESTRICTED", rightsInDb)
         }
 }

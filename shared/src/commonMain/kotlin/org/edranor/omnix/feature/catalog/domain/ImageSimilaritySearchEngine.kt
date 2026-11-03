@@ -55,7 +55,7 @@ internal data class TextMatchInfo(
 data class VisualMatchResult(
     val itemId: String,
     val imageHash: String,
-    val title: String,
+    val title: String? = null,
     val catalogCode: String?,
     val issueYear: Long?,
     val countryName: String?,

@@ -193,6 +193,7 @@ val appModule =
                 countryGroupRepository = getOrNull(),
                 inventoryRepository = getOrNull(),
                 conditionsRepository = getOrNull(),
+                settingsRepository = getOrNull(),
             )
         }
         factory { org.edranor.omnix.feature.catalog.presentation.CategorySchemaViewModel(get()) }
@@ -205,7 +206,7 @@ val appModule =
         factory { org.edranor.omnix.feature.referencedata.presentation.ImportOverridesViewModel(get()) }
         factory { ConditionsViewModel(get(), get()) }
         factory { org.edranor.omnix.feature.referencedata.presentation.SchemaEditorViewModel(get()) }
-        factory { CountriesViewModel(get(), get(), get()) }
+        factory { CountriesViewModel(get(), get(), get(), getOrNull(), getOrNull()) }
         // DataSourcesViewModel and DenominationsViewModel take non-nullable params — use get()
         factory { DataSourcesViewModel(get()) }
         factory { DenominationsViewModel(get(), get(), get()) }
@@ -573,6 +574,32 @@ val repositoryModule =
         single<org.edranor.omnix.core.utils.TemplateManager> { org.edranor.omnix.core.utils.DefaultTemplateManager(get()) }
         single<org.edranor.omnix.core.utils.PlatformProcessLauncher> { org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher(get()) }
         single { org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(get(), get()) }
+        single { org.edranor.omnix.feature.storefront.data.StorefrontApiClient() }
+        single { org.edranor.omnix.feature.storefront.domain.SalesChannelRegistry(get(), get()) }
+        single<org.edranor.omnix.feature.storefront.domain.repository.StorefrontRepository> {
+            org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(get())
+        }
+        single {
+            org.edranor.omnix.feature.storefront.domain.StorefrontSyncOrchestrator(
+                apiClient = get(),
+                storefrontRepository = get(),
+                inventoryRepository = get(),
+                settingsRepository = get(),
+                database = get(),
+                coroutineScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default),
+            )
+        }
+        single {
+            org.edranor.omnix.feature.storefront.domain.BulkPublishStorefrontUseCase(
+                apiClient = get(),
+                storefrontRepository = get(),
+                referenceItemsRepository = get(),
+                inventoryRepository = get(),
+                countriesRepository = get(),
+                settingsRepository = get(),
+                database = get(),
+            )
+        }
         single<org.edranor.omnix.core.events.OmnixEventBus> { org.edranor.omnix.core.events.DefaultOmnixEventBus() }
         single<org.edranor.omnix.core.eventbus.AppEventBus> { org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance }
         single {

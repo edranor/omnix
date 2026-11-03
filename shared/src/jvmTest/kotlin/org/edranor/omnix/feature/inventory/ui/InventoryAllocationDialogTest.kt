@@ -1028,4 +1028,62 @@ class InventoryAllocationDialogTest {
             composeTestRule.onAllNodesWithText("ref_uid_test_12345").assertCountEquals(0)
             composeTestRule.onAllNodesWithText("inv_uid_67890").assertCountEquals(0)
         }
+
+    @Test
+    fun testInventoryAllocationDialog_soldItem_showsZeroQuantityAndNoneLocation() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_sold_test", "SLD", "Sold Cat", "[]", "[]", null)
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_sold_item",
+                    categoryId = CategoryId("cat_sold_test"),
+                    title = "Sold Test Coin",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            database.collectiblesQueries.insertLocation("loc_storage_1", "cat_sold_test", null, "BOX", "Vault Box 1")
+
+            val itemId = "inv_sold_1"
+            database.collectiblesQueries.insertInventoryItem(
+                id = itemId,
+                reference_item_id = "ref_sold_item",
+                condition_id = null,
+                status = "SOLD",
+                custom_attributes = "{}",
+                acquisition_date = "2023-01-01",
+                acquisition_date_num = 20230101L,
+                acquired_from = "Estate",
+                sold_date = "2023-06-01",
+                sold_date_num = 20230601L,
+                sold_to = "Buyer (Order #123)",
+                disposition_notes = "Order #123",
+            )
+            // Notice: no location quantity inserted for this sold item!
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_sold_item"))
+            viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(itemId))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_sold_item",
+                        inventoryItemId = itemId,
+                        initialStatus = InventoryStatus.SOLD,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+            advanceUntilIdle()
+
+            // Verify location shows "None"
+            composeTestRule.onNodeWithText("None").assertIsDisplayed()
+
+            // Verify quantity is "0" (not misleading "1")
+            composeTestRule.onNodeWithText("0").assertIsDisplayed()
+
+            // Save should be enabled because location is optional for SOLD items
+            composeTestRule.onNodeWithText("Save").assertIsEnabled()
+        }
 }

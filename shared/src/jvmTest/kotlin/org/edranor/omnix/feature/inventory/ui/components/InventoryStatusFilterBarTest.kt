@@ -82,6 +82,7 @@ class InventoryStatusFilterBarTest {
         composeTestRule.onNodeWithText("All").assertIsDisplayed()
         composeTestRule.onNodeWithText("Owned").assertIsDisplayed()
         composeTestRule.onNodeWithText("Wanted").assertIsDisplayed()
+        composeTestRule.onNodeWithText("For Sale").assertIsDisplayed()
         composeTestRule.onNodeWithText("Sold").assertIsDisplayed()
         composeTestRule.onNodeWithText("Traded").assertIsDisplayed()
         composeTestRule.onNodeWithText("In Transit").assertIsDisplayed()

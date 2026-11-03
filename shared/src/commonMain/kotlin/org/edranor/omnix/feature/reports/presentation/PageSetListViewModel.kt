@@ -94,7 +94,7 @@ typealias AlbumListViewState = PageSetListViewState
  */
 class PageSetListViewModel(
     private val pageSetRepository: PageSetRepository,
-    private val settingsRepository: SettingsRepository,
+    val settingsRepository: SettingsRepository,
     private val pageSetExporter: PageSetExporter? = null,
     private val pageSetImporter: PageSetImporter? = null,
     private val countriesRepository: CountriesRepository? = null,

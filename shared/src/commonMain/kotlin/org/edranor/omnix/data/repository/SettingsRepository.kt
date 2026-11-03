@@ -102,6 +102,8 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _lastSelectedSectionId.value = getSetting(getDbKey("last_selected_section_id"), "")
         _lastCatalogSidebarMode.value = getSetting(getDbKey("last_catalog_sidebar_mode"), "")
         _lastSelectedThemeId.value = getSetting(getDbKey("last_selected_theme_id"), "")
+        _lastSelectedCollectibleSetId.value = getSetting(getDbKey("last_selected_collectible_set_id"), "")
+        _lastSelectedCatalogSetId.value = getSetting(getDbKey("last_selected_catalog_set_id"), "")
     }
 
     override fun updateFontScaleMultiplier(scale: Float) {
@@ -393,6 +395,24 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _lastSelectedThemeId.value = id
     }
 
+    private val _lastSelectedCollectibleSetId =
+        MutableStateFlow(getSetting(getDbKey("last_selected_collectible_set_id"), ""))
+    override val lastSelectedCollectibleSetId: StateFlow<String> = _lastSelectedCollectibleSetId.asStateFlow()
+
+    override fun updateLastSelectedCollectibleSetId(id: String) {
+        upsertSetting(getDbKey("last_selected_collectible_set_id"), id)
+        _lastSelectedCollectibleSetId.value = id
+    }
+
+    private val _lastSelectedCatalogSetId =
+        MutableStateFlow(getSetting(getDbKey("last_selected_catalog_set_id"), ""))
+    override val lastSelectedCatalogSetId: StateFlow<String> = _lastSelectedCatalogSetId.asStateFlow()
+
+    override fun updateLastSelectedCatalogSetId(id: String) {
+        upsertSetting(getDbKey("last_selected_catalog_set_id"), id)
+        _lastSelectedCatalogSetId.value = id
+    }
+
     private val _navigationShortcutsMode =
         MutableStateFlow(
             try {
@@ -469,6 +489,70 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
     override fun updateOverrideReportTemplateTheme(override: Boolean) {
         upsertSetting("override_report_template_theme", override.toString())
         _overrideReportTemplateTheme.value = override
+    }
+
+    private val _storefrontUrl = MutableStateFlow(getSetting("storefront.url", ""))
+    override val storefrontUrl: StateFlow<String> = _storefrontUrl.asStateFlow()
+
+    private val _storefrontApiToken = MutableStateFlow(getSetting("storefront.api_token", ""))
+    override val storefrontApiToken: StateFlow<String> = _storefrontApiToken.asStateFlow()
+
+    private val _isStorefrontEnabled = MutableStateFlow(
+        _storefrontUrl.value.isNotBlank() && _storefrontApiToken.value.isNotBlank()
+    )
+    override val isStorefrontEnabled: StateFlow<Boolean> = _isStorefrontEnabled.asStateFlow()
+
+    private fun recomputeStorefrontEnabled() {
+        _isStorefrontEnabled.value = _storefrontUrl.value.isNotBlank() && _storefrontApiToken.value.isNotBlank()
+    }
+
+    override fun updateStorefrontUrl(url: String) {
+        val clean = url.trim().removeSuffix("/")
+        upsertSetting("storefront.url", clean)
+        _storefrontUrl.value = clean
+        recomputeStorefrontEnabled()
+    }
+
+    override fun updateStorefrontApiToken(token: String) {
+        val clean = token.trim()
+        upsertSetting("storefront.api_token", clean)
+        _storefrontApiToken.value = clean
+        recomputeStorefrontEnabled()
+    }
+
+    private val _storefrontSyncIntervalMinutes = MutableStateFlow(getSetting("storefront.sync_interval_minutes", "15").toIntOrNull() ?: 15)
+    override val storefrontSyncIntervalMinutes: StateFlow<Int> = _storefrontSyncIntervalMinutes.asStateFlow()
+
+    override fun updateStorefrontSyncIntervalMinutes(interval: Int) {
+        upsertSetting("storefront.sync_interval_minutes", interval.toString())
+        _storefrontSyncIntervalMinutes.value = interval
+    }
+
+    private val _storefrontLastSyncCursor = MutableStateFlow(getSetting("storefront.last_sync_cursor", ""))
+    override val storefrontLastSyncCursor: StateFlow<String> = _storefrontLastSyncCursor.asStateFlow()
+
+    override fun updateStorefrontLastSyncCursor(cursor: String) {
+        val clean = cursor.trim()
+        upsertSetting("storefront.last_sync_cursor", clean)
+        _storefrontLastSyncCursor.value = clean
+    }
+
+    private val _storefrontCapabilitiesCacheJson = MutableStateFlow(getSetting("storefront.capabilities_cache_json", ""))
+    override val storefrontCapabilitiesCacheJson: StateFlow<String> = _storefrontCapabilitiesCacheJson.asStateFlow()
+
+    override fun updateStorefrontCapabilitiesCacheJson(json: String) {
+        val clean = json.trim()
+        upsertSetting("storefront.capabilities_cache_json", clean)
+        _storefrontCapabilitiesCacheJson.value = clean
+    }
+
+    private val _storefrontLastSyncedTimestamp = MutableStateFlow(getSetting("storefront.last_synced_timestamp", ""))
+    override val storefrontLastSyncedTimestamp: StateFlow<String> = _storefrontLastSyncedTimestamp.asStateFlow()
+
+    override fun updateStorefrontLastSyncedTimestamp(timestamp: String) {
+        val clean = timestamp.trim()
+        upsertSetting("storefront.last_synced_timestamp", clean)
+        _storefrontLastSyncedTimestamp.value = clean
     }
 }
 

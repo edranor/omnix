@@ -33,6 +33,7 @@ data class CountryModel(
     val name: String,
     val code: String? = null,
     val displayName: String? = null,
+    val defaultChannel: String = "EBAY",
 ) {
     val effectiveDisplayName: String
         get() = displayName?.takeIf { it.isNotBlank() } ?: name

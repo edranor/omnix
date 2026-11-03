@@ -29,6 +29,7 @@ import org.edranor.omnix.core.events.OmnixEventBus
 import org.edranor.omnix.core.utils.ImageMemoryCache
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.ImageRightsStatus
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.util.sha256
@@ -112,12 +113,13 @@ class ImageRepositoryImpl(
         isPrimary: Boolean,
         isAltImage: Long,
         sortOrder: Long,
+        rightsStatus: ImageRightsStatus,
     ): String {
         val newId = imageId ?: generateUuidString()
         val bytes = imageData ?: ByteArray(0)
         val hash = bytes.sha256()
         queries.transaction {
-            queries.insertImageBlob(hash, bytes)
+            queries.insertImageBlobWithRights(hash, bytes, rightsStatus.code)
             if (isPrimary) {
                 queries.clearReferenceItemPrimaryImages(itemId)
             }
@@ -138,6 +140,19 @@ class ImageRepositoryImpl(
         }
         eventBus?.emit(OmnixEvent.ImageChanged(hash = hash, referenceItemId = itemId))
         return newId
+    }
+
+    override suspend fun updateImageRightsStatus(imageHash: String, rightsStatus: ImageRightsStatus) {
+        withContext(dispatcher) {
+            queries.updateImageRightsStatus(rightsStatus = rightsStatus.code, hash = imageHash)
+        }
+    }
+
+    override suspend fun getImageRightsStatus(imageHash: String): ImageRightsStatus {
+        return withContext(dispatcher) {
+            val code = queries.getImageRightsStatusByHash(imageHash).executeAsOneOrNull()
+            ImageRightsStatus.fromCode(code)
+        }
     }
 
     override suspend fun updateReferenceItemImage(

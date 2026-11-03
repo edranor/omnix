@@ -1,0 +1,102 @@
+CREATE TABLE IF NOT EXISTS inventory_item_storefront (
+    inventory_item_id TEXT PRIMARY KEY REFERENCES inventory_item(id) ON DELETE CASCADE,
+    storefront_listing_id TEXT,
+    target_channel TEXT NOT NULL DEFAULT 'DIRECT',
+    external_listing_id TEXT,
+    external_listing_url TEXT,
+    showcase_url TEXT,
+    listing_status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (listing_status IN ('DRAFT', 'ACTIVE', 'RESERVED', 'SOLD', 'ENDED', 'ERROR')),
+    asking_price REAL CHECK (asking_price IS NULL OR asking_price >= 0),
+    currency TEXT NOT NULL DEFAULT 'GBP',
+    allow_best_offer INTEGER NOT NULL DEFAULT 0 CHECK (allow_best_offer IN (0, 1)),
+    auto_accept_price REAL,
+    minimum_offer_price REAL,
+    listing_title_override TEXT,
+    seller_notes TEXT,
+    last_error_message TEXT,
+    last_synced_at TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_storefront_status ON inventory_item_storefront(listing_status);
+CREATE INDEX IF NOT EXISTS idx_storefront_ext_id ON inventory_item_storefront(external_listing_id);
+
+getStorefrontListingByInventoryItemId:
+SELECT * FROM inventory_item_storefront WHERE inventory_item_id = :inventoryItemId;
+
+getStorefrontListingByStorefrontId:
+SELECT * FROM inventory_item_storefront WHERE storefront_listing_id = :storefrontListingId;
+
+getStorefrontListingByExternalId:
+SELECT * FROM inventory_item_storefront WHERE external_listing_id = :externalListingId;
+
+getAllStorefrontListings:
+SELECT * FROM inventory_item_storefront ORDER BY updated_at DESC;
+
+getAllActiveStorefrontListings:
+SELECT * FROM inventory_item_storefront WHERE listing_status = 'ACTIVE' ORDER BY updated_at DESC;
+
+insertOrReplaceStorefrontListing:
+INSERT OR REPLACE INTO inventory_item_storefront (
+    inventory_item_id,
+    storefront_listing_id,
+    target_channel,
+    external_listing_id,
+    external_listing_url,
+    showcase_url,
+    listing_status,
+    asking_price,
+    currency,
+    allow_best_offer,
+    auto_accept_price,
+    minimum_offer_price,
+    listing_title_override,
+    seller_notes,
+    last_error_message,
+    last_synced_at,
+    created_at,
+    updated_at
+) VALUES (
+    :inventory_item_id,
+    :storefront_listing_id,
+    :target_channel,
+    :external_listing_id,
+    :external_listing_url,
+    :showcase_url,
+    :listing_status,
+    :asking_price,
+    :currency,
+    :allow_best_offer,
+    :auto_accept_price,
+    :minimum_offer_price,
+    :listing_title_override,
+    :seller_notes,
+    :last_error_message,
+    :last_synced_at,
+    COALESCE(:created_at, CURRENT_TIMESTAMP),
+    CURRENT_TIMESTAMP
+);
+
+updateStorefrontListingStatus:
+UPDATE inventory_item_storefront
+SET listing_status = :listing_status,
+    last_error_message = :last_error_message,
+    last_synced_at = :last_synced_at,
+    updated_at = CURRENT_TIMESTAMP
+WHERE inventory_item_id = :inventory_item_id;
+
+updateStorefrontListingRemoteDetails:
+UPDATE inventory_item_storefront
+SET storefront_listing_id = :storefront_listing_id,
+    external_listing_id = :external_listing_id,
+    external_listing_url = :external_listing_url,
+    showcase_url = :showcase_url,
+    listing_status = :listing_status,
+    last_error_message = :last_error_message,
+    last_synced_at = :last_synced_at,
+    updated_at = CURRENT_TIMESTAMP
+WHERE inventory_item_id = :inventory_item_id;
+
+deleteStorefrontListing:
+DELETE FROM inventory_item_storefront WHERE inventory_item_id = :inventoryItemId;

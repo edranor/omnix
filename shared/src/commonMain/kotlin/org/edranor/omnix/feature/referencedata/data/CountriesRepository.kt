@@ -78,6 +78,7 @@ class CountriesRepositoryImpl(
         code: String?,
         displayName: String?,
         id: String?,
+        defaultChannel: String?,
     ): String {
         val override =
             getOverrides().countries.find {
@@ -86,6 +87,7 @@ class CountriesRepositoryImpl(
             }
         val finalCode = override?.code ?: code
         val finalDisplayName = override?.effectiveDisplayName ?: displayName
+        val finalDefaultChannel = override?.defaultChannel ?: defaultChannel ?: resolveDefaultCountryChannel(name, finalCode)
 
         val existing =
             queries.getCountryByName(name).executeAsOneOrNull()
@@ -95,19 +97,38 @@ class CountriesRepositoryImpl(
             if (existing != null) {
                 val shouldUpdateCode = finalCode != null && existing.code != finalCode
                 val shouldUpdateDisplayName = finalDisplayName != null && existing.display_name != finalDisplayName
-                if (shouldUpdateCode || shouldUpdateDisplayName) {
+                val shouldUpdateChannel = defaultChannel != null && existing.default_channel != defaultChannel
+                if (shouldUpdateCode || shouldUpdateDisplayName || shouldUpdateChannel) {
                     val newCode = if (shouldUpdateCode) finalCode else existing.code
                     val newDisplayName = if (shouldUpdateDisplayName) finalDisplayName else existing.display_name
-                    queries.updateCountry(name, newCode, newDisplayName, existing.id)
+                    val newChannel = if (shouldUpdateChannel) finalDefaultChannel else existing.default_channel
+                    queries.updateCountry(name, newCode, newDisplayName, newChannel, existing.id)
                 }
                 existing.id
             } else {
                 val newId = id ?: "co_${name.hashCode().toUInt()}"
-                queries.insertCountry(newId, name, finalCode, finalDisplayName)
+                queries.insertCountryWithChannel(newId, name, finalCode, finalDisplayName, finalDefaultChannel)
                 newId
             }
 
-        override?.defaultCatalogs?.let { seedCountryDefaultCatalogs(countryId, it) }
+        val defaultsToSeed = mutableMapOf<String, String>()
+        val isBritish = name.equals("Great Britain", ignoreCase = true) ||
+            name.equals("United Kingdom", ignoreCase = true) ||
+            name.equals("UK", ignoreCase = true) ||
+            name.equals("England", ignoreCase = true) ||
+            finalCode?.equals("GB", ignoreCase = true) == true
+
+        if (isBritish) {
+            defaultsToSeed["coins"] = "SPINK"
+            defaultsToSeed["stamps"] = "SG"
+            defaultsToSeed["banknotes"] = "P"
+        } else {
+            defaultsToSeed["coins"] = "KM"
+            defaultsToSeed["banknotes"] = "P"
+            defaultsToSeed["stamps"] = "Sn"
+        }
+        override?.defaultCatalogs?.let { defaultsToSeed.putAll(it) }
+        seedCountryDefaultCatalogs(countryId, defaultsToSeed)
 
         return countryId
     }
@@ -134,15 +155,23 @@ class CountriesRepositoryImpl(
     private fun resolveOrInsertPublisher(pubCode: String): String? {
         queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()?.let { return it.id }
 
-        val pubId = "cat_${pubCode.hashCode().toUInt()}"
         val pubOverride = getOverrides().publishers.find { it.code.equals(pubCode, true) }
+        val pubId = "cat_${pubCode.hashCode().toUInt()}"
+        val pubName = pubOverride?.name ?: when (pubCode.uppercase()) {
+            "SPINK" -> "Spink Standard Catalogue of British Coins"
+            "KM" -> "Krause-Mishler Standard Catalog of World Coins"
+            "P" -> "Pick Standard Catalog of World Paper Money"
+            "SG" -> "Stanley Gibbons"
+            "SN" -> "Scott"
+            else -> pubCode
+        }
         val isPricing =
             when {
                 pubOverride != null -> if (pubOverride.isPricingCatalog) 1L else 0L
                 pubCode.equals("Col", ignoreCase = true) || pubCode.equals("Colnect", ignoreCase = true) -> 0L
                 else -> 1L
             }
-        queries.insertPublisher(pubId, pubCode, pubCode, isPricing)
+        queries.insertPublisher(pubId, pubCode, pubName, isPricing)
         return queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()?.id
     }
 
@@ -160,9 +189,11 @@ class CountriesRepositoryImpl(
         name: String,
         code: String?,
         displayName: String?,
+        defaultChannel: String?,
     ): String {
         val newId = "co_${name.hashCode().toUInt()}"
-        queries.insertCountry(newId, name, code, displayName)
+        val channel = resolveDefaultCountryChannel(name, code, defaultChannel)
+        queries.insertCountryWithChannel(newId, name, code, displayName, channel)
         return newId
     }
 
@@ -171,8 +202,11 @@ class CountriesRepositoryImpl(
         name: String,
         code: String?,
         displayName: String?,
+        defaultChannel: String?,
     ) {
-        queries.updateCountry(name, code, displayName, id)
+        val existing = queries.getCountryById(id).executeAsOneOrNull()
+        val channel = defaultChannel ?: existing?.default_channel ?: resolveDefaultCountryChannel(name, code)
+        queries.updateCountry(name, code, displayName, channel, id)
     }
 
     override fun deleteCountry(id: String) {
@@ -374,6 +408,26 @@ class CountriesRepositoryImpl(
             denomination.baseMultiplier,
         )
     }
+}
+
+/**
+ * Checks if a country name or code matches international embargoed / sanctioned jurisdictions
+ * (e.g. Iran, Cuba, North Korea, Syria, Sudan) where marketplace listing (eBay) is restricted.
+ */
+fun isRestrictedCountryJurisdiction(name: String?, code: String?): Boolean {
+    val lower = name?.trim()?.lowercase() ?: ""
+    val restrictedNames = listOf("iran", "cuba", "north korea", "syria", "sudan")
+    val restrictedCodes = setOf("IR", "CU", "KP", "SY", "SD")
+    return restrictedNames.any { lower.contains(it) } || (code != null && code.trim().uppercase() in restrictedCodes)
+}
+
+/**
+ * Resolves the default sales channel for a country. Returns "DIRECT" for sanctioned jurisdictions,
+ * and "EBAY" for standard unrestricted countries.
+ */
+fun resolveDefaultCountryChannel(name: String, code: String?, explicitChannel: String? = null): String {
+    if (!explicitChannel.isNullOrBlank()) return explicitChannel
+    return if (isRestrictedCountryJurisdiction(name, code)) "DIRECT" else "EBAY"
 }
 
 /**

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.DropdownMenuItem
@@ -108,6 +109,7 @@ fun InventoryTopAppBar(
     onShowAcquireLot: () -> Unit = {},
     onShowBulkStatus: () -> Unit,
     onShowBulkTransferLocation: () -> Unit,
+    onShowBulkPublishStorefront: (() -> Unit)? = null,
     onBulkAddToPageSet: () -> Unit,
     onExecuteBulkTool: (CustomTool) -> Unit,
     onShowBulkDelete: () -> Unit,
@@ -287,6 +289,18 @@ fun InventoryTopAppBar(
                         .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
             )
 
+            if (onShowBulkPublishStorefront != null) {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                    tooltip = { PlainTooltip { Text("Publish to Storefront") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = onShowBulkPublishStorefront) {
+                        Icon(Icons.Outlined.Storefront, contentDescription = "Publish to Storefront")
+                    }
+                }
+            }
+
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
                 tooltip = { PlainTooltip { Text("Switch to Catalog") } },
@@ -339,6 +353,16 @@ fun InventoryTopAppBar(
                                 onShowBulkTransferLocation()
                             },
                         )
+                        if (onShowBulkPublishStorefront != null) {
+                            DropdownMenuItem(
+                                text = { Text("Bulk Publish to Storefront...") },
+                                leadingIcon = { Icon(Icons.Outlined.Storefront, contentDescription = null) },
+                                onClick = {
+                                    showMoreActionsMenu = false
+                                    onShowBulkPublishStorefront()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Bulk Add to Page Set...") },
                             leadingIcon = { Icon(Icons.Outlined.CollectionsBookmark, contentDescription = null) },

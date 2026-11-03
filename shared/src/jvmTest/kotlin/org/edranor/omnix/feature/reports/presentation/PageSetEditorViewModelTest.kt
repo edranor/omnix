@@ -729,4 +729,15 @@ class PageSetEditorViewModelTest {
             val page2Elements = pageSetRepository.getElementsForPage(page2.id)
             assertEquals(2, page2Elements.count { it.elementType == PageElementType.ITEM })
         }
+
+    @Test
+    fun testLoadPageSet_updatesLastSelectedPageSetIdInSettingsRepository() =
+        runTest(testDispatcher) {
+            assertEquals("", settingsRepository.lastSelectedPageSetId.value)
+
+            viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet("ps_test"))
+            advanceUntilIdle()
+
+            assertEquals("ps_test", settingsRepository.lastSelectedPageSetId.value)
+        }
 }

@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +76,7 @@ sealed interface UnifiedGalleryImage {
     val originalFilename: String? get() = null
     val sourceCode: String? get() = null
     val sourceRef: String? get() = null
+    val isCopyrightRestricted: Boolean get() = false
     val displayCaption: String?
         get() = ImageExportUtils.resolveDisplayCaption(caption, originalFilename)
 
@@ -87,10 +89,12 @@ sealed interface UnifiedGalleryImage {
         override val isPrimary: Boolean,
         override val sourceCode: String? = null,
         override val sourceRef: String? = null,
+        val isRestricted: Boolean = false,
     ) : UnifiedGalleryImage {
         override val isOwned: Boolean get() = false
         override val provenanceBadge: String get() = "Cat."
         override val originalFilename: String? get() = model?.originalFilename
+        override val isCopyrightRestricted: Boolean get() = isRestricted || sourceCode?.uppercase() == "COLNECT"
     }
 
     /** Wrapper for inventory owned copy images. */
@@ -347,6 +351,21 @@ fun ImagesTab(
                                             Text(
                                                 text = "Primary",
                                                 style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+
+                                    if (img.isCopyrightRestricted) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                        ) {
+                                            Text(
+                                                text = "© Restricted",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                             )
                                         }

@@ -2105,4 +2105,141 @@ class CatalogViewModelTest {
 
             assertEquals("(Train) AND missing:true", vm.getEffectiveSearchQuery())
         }
+
+    @Test
+    fun testSelectSet_persistsLastSelectedCatalogSetId_andRestoresOnInitialization() =
+        runTest(testDispatcher) {
+            val setRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database, testDispatcher)
+            val testSet =
+                org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
+                    id = "set_catalog_1",
+                    categoryId = "cat_stamps",
+                    name = "Wilding Issues",
+                )
+            setRepo.saveSet(testSet)
+
+            val vm1 =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    setRepository = setRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            advanceUntilIdle()
+
+            assertEquals("", settingsRepository.lastSelectedCatalogSetId.value)
+
+            // Select set filter
+            vm1.selectSet(testSet)
+            advanceUntilIdle()
+            assertEquals("set_catalog_1", settingsRepository.lastSelectedCatalogSetId.value)
+            assertEquals("set_catalog_1", vm1.state.value.selectedSetId)
+
+            // Recreate ViewModel with the same settingsRepository and setRepo
+            val vm2 =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    setRepository = setRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            advanceUntilIdle()
+
+            assertEquals("set_catalog_1", vm2.state.value.selectedSetId)
+
+            // Deselect set filter
+            vm2.selectSet(null)
+            advanceUntilIdle()
+            assertEquals("", settingsRepository.lastSelectedCatalogSetId.value)
+            assertNull(vm2.state.value.selectedSetId)
+        }
+
+    @Test
+    fun testRemoveItemFromSet_and_addItemToSet() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "stamp_1",
+                data_source_id = "src1",
+                data_source_item_id = "s1",
+                category_id = "cat_stamps",
+                country_id = null,
+                title = "Coronation Stamp 1",
+                issue_year = 1953,
+                issue_date = "1953-06-02",
+                issue_date_num = 19530602L,
+                face_value = "2.5d",
+                face_value_num = 2.5,
+                denomination_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "stamp_2",
+                data_source_id = "src1",
+                data_source_item_id = "s2",
+                category_id = "cat_stamps",
+                country_id = null,
+                title = "Coronation Stamp 2",
+                issue_year = 1953,
+                issue_date = "1953-06-02",
+                issue_date_num = 19530602L,
+                face_value = "4d",
+                face_value_num = 4.0,
+                denomination_id = null,
+                details = "{}",
+            )
+
+            val setRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database, testDispatcher)
+            val testSet =
+                org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
+                    id = "set_remove_test_1",
+                    categoryId = "cat_stamps",
+                    name = "Coronation 1953",
+                )
+            setRepo.saveSet(testSet)
+            setRepo.addItemToSet("set_remove_test_1", "stamp_1")
+            setRepo.addItemToSet("set_remove_test_1", "stamp_2")
+
+            val vm =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    setRepository = setRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            advanceUntilIdle()
+
+            val initialItems = setRepo.getSetItems("set_remove_test_1").first()
+            assertEquals(2, initialItems.size)
+
+            // Remove stamp_1 via CatalogIntent
+            vm.processIntent(CatalogIntent.RemoveItemFromSet("set_remove_test_1", "stamp_1"))
+            advanceUntilIdle()
+
+            val afterRemoveItems = setRepo.getSetItems("set_remove_test_1").first()
+            assertEquals(1, afterRemoveItems.size)
+            assertEquals("stamp_2", afterRemoveItems[0].referenceItemId)
+
+            // Add stamp_1 back via CatalogIntent
+            vm.processIntent(CatalogIntent.AddItemToSet("set_remove_test_1", "stamp_1"))
+            advanceUntilIdle()
+
+            val afterAddBackItems = setRepo.getSetItems("set_remove_test_1").first()
+            assertEquals(2, afterAddBackItems.size)
+            assertTrue(afterAddBackItems.any { it.referenceItemId == "stamp_1" })
+        }
 }

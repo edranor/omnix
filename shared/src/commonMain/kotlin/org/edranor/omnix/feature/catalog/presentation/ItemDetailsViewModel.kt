@@ -159,6 +159,9 @@ class ItemDetailsViewModel(
         /** Removes the reference item from the specified theme. */
         data class RemoveTheme(val themeId: String) : Intent
 
+        /** Removes the reference item from the specified collectible set. */
+        data class RemoveSet(val setId: String) : Intent
+
         /** Creates or assigns the reference item to a theme by name with optional parent. */
         data class AddTheme(val name: String, val parentThemeId: String? = null) : Intent
 
@@ -176,7 +179,7 @@ class ItemDetailsViewModel(
         data object NavigateToPrevious : Intent
 
         data class UpdateItemDetails(
-            val title: String,
+            val title: String? = null,
             val issueDate: String?,
             val faceValue: String?,
             val denominationText: String? = null,
@@ -350,6 +353,7 @@ class ItemDetailsViewModel(
             is Intent.SaveNote -> saveNote(intent.note)
             is Intent.DeleteNote -> deleteNote(intent.noteId)
             is Intent.RemoveTheme -> removeThemeFromItem(intent.themeId)
+            is Intent.RemoveSet -> removeSetFromItem(intent.setId)
             is Intent.AddTheme -> addThemeToItem(intent.name, intent.parentThemeId)
         }
     }
@@ -572,7 +576,7 @@ class ItemDetailsViewModel(
                                 activeItemTracker?.setActiveItem(
                                     ActiveItemInfo(
                                         id = item.id,
-                                        title = item.title,
+                                        title = item.displayTitle,
                                         catalogCode = item.catalogCode,
                                         categoryId = item.categoryId?.value,
                                     ),
@@ -685,6 +689,15 @@ class ItemDetailsViewModel(
                     }
                 }
             }
+    }
+
+    /** Removes the reference item from a collectible set. */
+    fun removeSetFromItem(setId: String) {
+        val currentId = activeItemId ?: _state.value.item?.id ?: return
+        viewModelScope.launch {
+            setRepository?.removeItemFromSet(setId, currentId)
+            appEventBus.notifyReferenceItemUpdated(currentId)
+        }
     }
 
     /** Removes the reference item from a theme. */

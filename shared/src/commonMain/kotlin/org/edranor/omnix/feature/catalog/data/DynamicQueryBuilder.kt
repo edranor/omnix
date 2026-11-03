@@ -140,30 +140,42 @@ class DynamicQueryBuilder(
 
                 val value = expr.value
                 val upperOp = expr.operator.uppercase()
-                if (upperOp == "NOT IN" && value is List<*>) {
-                    if (value.isEmpty()) {
+                val isStatusCol = column.contains("status", ignoreCase = true)
+                val colExpr = if (isStatusCol) "$column COLLATE NOCASE" else column
+                val finalValue = if (isStatusCol && value is List<*>) {
+                    value.map { item ->
+                        if (item is String) {
+                            val upper = item.trim().uppercase()
+                            if (upper == "DISPOSAL") "FOR_SALE" else upper
+                        } else item
+                    }
+                } else {
+                    value
+                }
+                if (upperOp == "NOT IN" && finalValue is List<*>) {
+                    if (finalValue.isEmpty()) {
                         sql.append("1=1")
                     } else {
-                        sql.append("(").append(column).append(" NOT IN (")
-                        sql.append(value.joinToString(", ") { "?" })
-                        binds.addAll(value.filterNotNull())
+                        sql.append("(").append(colExpr).append(" NOT IN (")
+                        sql.append(finalValue.joinToString(", ") { "?" })
+                        binds.addAll(finalValue.filterNotNull())
                         sql.append(") OR ").append(column).append(" IS NULL)")
                     }
-                } else if (upperOp == "IN" && value is List<*>) {
-                    sql.append(column).append(" IN (")
-                    if (value.isEmpty()) {
+                } else if (upperOp == "IN" && finalValue is List<*>) {
+                    sql.append(colExpr).append(" IN (")
+                    if (finalValue.isEmpty()) {
                         sql.append("NULL")
                     } else {
-                        sql.append(value.joinToString(", ") { "?" })
-                        binds.addAll(value.filterNotNull())
+                        sql.append(finalValue.joinToString(", ") { "?" })
+                        binds.addAll(finalValue.filterNotNull())
                     }
                     sql.append(")")
                 } else if (upperOp in PATTERN_OPERATORS) {
-                    appendPatternCondition(column, upperOp, value)
+                    appendPatternCondition(column, upperOp, finalValue)
                 } else if (upperOp == "IS NULL" || upperOp == "IS NOT NULL") {
                     sql.append(column).append(" ").append(upperOp)
                 } else {
-                    appendStandardCondition(column, expr.operator, value)
+                    appendStandardCondition(column, expr.operator, finalValue)
                 }
             }
             is QueryExpr.TextSearch -> {
@@ -922,12 +934,20 @@ class DynamicQueryBuilder(
         value: Any,
     ) {
         val sqlOperator = if (operator == ":") "=" else operator
-        if (sqlOperator == "!=" || sqlOperator == "<>") {
-            sql.append("(").append(column).append(" ").append(sqlOperator).append(" ? OR ").append(column).append(" IS NULL)")
+        val isStatusCol = column.contains("status", ignoreCase = true)
+        val colExpr = if (isStatusCol) "$column COLLATE NOCASE" else column
+        val finalVal = if (isStatusCol && value is String) {
+            val upper = value.trim().uppercase()
+            if (upper == "DISPOSAL") "FOR_SALE" else upper
         } else {
-            sql.append(column).append(" ").append(sqlOperator).append(" ?")
+            value
         }
-        binds.add(value)
+        if (sqlOperator == "!=" || sqlOperator == "<>") {
+            sql.append("(").append(colExpr).append(" ").append(sqlOperator).append(" ? OR ").append(column).append(" IS NULL)")
+        } else {
+            sql.append(colExpr).append(" ").append(sqlOperator).append(" ?")
+        }
+        binds.add(finalVal)
     }
 
     /**
@@ -998,7 +1018,7 @@ class DynamicQueryBuilder(
         val registeredField = QueryColumnRegistry.resolveField(normalizedField)
         if (registeredField != null) {
             if (!isInventoryQuery && registeredField.scope == QueryFieldScope.INVENTORY) {
-                return "(SELECT ${registeredField.sqlExpression} FROM inventory_item_view WHERE reference_item_id = id LIMIT 1)"
+                return "(SELECT inv.${registeredField.sqlExpression} FROM inventory_item_view inv WHERE inv.reference_item_id = reference_item_view.id LIMIT 1)"
             }
             return registeredField.sqlExpression
         }

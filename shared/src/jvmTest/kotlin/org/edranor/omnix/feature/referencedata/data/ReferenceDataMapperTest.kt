@@ -122,6 +122,7 @@ class ReferenceDataMapperTest {
                 name = "Germany",
                 code = "DE",
                 display_name = "GER",
+                default_channel = "EBAY",
                 created_at = "2026-01-01",
             )
         val model = country.toDomainModel()
@@ -129,6 +130,7 @@ class ReferenceDataMapperTest {
         assertEquals("Germany", model.name)
         assertEquals("DE", model.code)
         assertEquals("GER", model.displayName)
+        assertEquals("EBAY", model.defaultChannel)
 
         val summary =
             Country_summary_view(

@@ -42,12 +42,63 @@
       "isPricingCatalog": true
     },
     {
+      "code": "SPINK",
+      "name": "Spink Standard Catalogue of British Coins",
+      "isPricingCatalog": true
+    },
+    {
       "code": "WCC",
       "name": "World Coin Catalog",
       "isPricingCatalog": true
     }
   ],
+  "countries": [
+    {
+      "name": "Great Britain",
+      "code": "GB",
+      "displayName": "Great Britain",
+      "defaultCatalogs": {
+        "coins": "SPINK"
+      },
+      "defaultChannel": "EBAY"
+    },
+    {
+      "name": "United Kingdom",
+      "code": "GB",
+      "displayName": "Great Britain",
+      "defaultCatalogs": {
+        "coins": "SPINK"
+      },
+      "defaultChannel": "EBAY"
+    },
+    {
+      "name": "Iran",
+      "code": "IR",
+      "displayName": "Iran",
+      "defaultChannel": "DIRECT"
+    },
+    {
+      "name": "Cuba",
+      "code": "CU",
+      "displayName": "Cuba",
+      "defaultChannel": "DIRECT"
+    },
+    {
+      "name": "North Korea",
+      "code": "KP",
+      "displayName": "North Korea",
+      "defaultChannel": "DIRECT"
+    },
+    {
+      "name": "Syria",
+      "code": "SY",
+      "displayName": "Syria",
+      "defaultChannel": "DIRECT"
+    }
+  ],
   "catalogAliases": {
-    "Krause": "KM"
+    "Krause": "KM",
+    "Spink": "SPINK",
+    "S": "SPINK"
   }
 }

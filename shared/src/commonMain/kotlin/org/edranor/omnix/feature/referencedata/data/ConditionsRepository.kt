@@ -71,6 +71,24 @@ class ConditionsRepositoryImpl(
         queries.insertCondition(code, description, categoryId)
     }
 
+    override fun addOrUpdateCondition(
+        code: String,
+        description: String?,
+        categoryId: String?,
+    ) {
+        val existing =
+            queries.getAllConditions(1000, 0).executeAsList().find {
+                it.category_id == categoryId && it.code.equals(code, ignoreCase = true)
+            }
+        if (existing != null) {
+            if (!description.isNullOrBlank() && existing.description != description) {
+                queries.updateCondition(existing.code, description, categoryId, existing.id)
+            }
+        } else {
+            queries.insertCondition(code, description, categoryId)
+        }
+    }
+
     /**
      * Updates an existing condition in the database.
      *

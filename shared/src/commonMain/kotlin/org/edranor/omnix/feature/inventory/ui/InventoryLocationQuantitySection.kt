@@ -47,6 +47,7 @@ import org.edranor.omnix.ui.components.DesktopFormField
  * @param quantityStr Current quantity text string.
  * @param onQuantityChange Callback invoked when the quantity text changes.
  * @param isQuantityValid Whether the entered quantity is valid.
+ * @param isQuantityEnabled Whether the quantity field should be enabled for user input.
  */
 @Composable
 fun InventoryLocationQuantitySection(
@@ -58,6 +59,7 @@ fun InventoryLocationQuantitySection(
     quantityStr: String,
     onQuantityChange: (String) -> Unit,
     isQuantityValid: Boolean,
+    isQuantityEnabled: Boolean = true,
 ) {
     var locationExpanded by remember { mutableStateOf(false) }
 
@@ -67,7 +69,8 @@ fun InventoryLocationQuantitySection(
         verticalAlignment = Alignment.Top,
     ) {
         val selectedLocationName =
-            locations.find { it.id == selectedLocationId }?.let { it.fullPath ?: it.name } ?: "Select Location"
+            locations.find { it.id == selectedLocationId }?.let { it.fullPath ?: it.name }
+                ?: if (isLocationRequired) "Select Location" else "None"
         DesktopDropdownField(
             label = if (isLocationRequired) "Location *" else "Location (Optional)",
             value = selectedLocationName,
@@ -103,6 +106,7 @@ fun InventoryLocationQuantitySection(
             errorMessage = if (!isQuantityValid) "Quantity must be greater than 0" else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f),
+            enabled = isQuantityEnabled,
         )
     }
 }

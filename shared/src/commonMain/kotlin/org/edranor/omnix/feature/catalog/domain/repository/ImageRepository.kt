@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.catalog.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import org.edranor.omnix.feature.catalog.domain.ImageRightsStatus
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 
 /**
@@ -112,7 +113,27 @@ interface ImageRepository {
         isPrimary: Boolean = true,
         isAltImage: Long = 0L,
         sortOrder: Long = 0,
+        rightsStatus: ImageRightsStatus = ImageRightsStatus.OWNED,
     ): String
+
+    /**
+     * Updates the copyright provenance / rights status for an image by its SHA-256 hash.
+     *
+     * @param imageHash The SHA-256 hash of the image.
+     * @param rightsStatus The new rights status.
+     */
+    suspend fun updateImageRightsStatus(
+        imageHash: String,
+        rightsStatus: ImageRightsStatus,
+    )
+
+    /**
+     * Gets the copyright provenance / rights status for an image by its SHA-256 hash.
+     *
+     * @param imageHash The SHA-256 hash of the image.
+     * @return The [ImageRightsStatus], defaulting to [ImageRightsStatus.OWNED] if not found.
+     */
+    suspend fun getImageRightsStatus(imageHash: String): ImageRightsStatus
 
     /**
      * Updates an existing reference item image's filename and binary content.

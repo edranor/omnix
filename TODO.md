@@ -1,10 +1,9 @@
 # Omnix Roadmap & TODO List
 
-## Active / Prospective Roadmap (Ranked by Priority)
-
-- [ ] **Mobile Sync Engine**: Evaluate lightweight peer-to-peer / local network sync between desktop workspace databases and mobile clients (see `MOBILE_SYNC_PROPOSAL.md`).
-
 ## Completed Milestones
+
+- [x] **Peer-to-Peer Mobile Sync Engine & Wi-Fi Pairing**: Zero-configuration local Wi-Fi sync between Desktop and iOS/iPadOS/Android mobile companions. Powered by transactional delta logging (`sync_delta_log`, `SqliteSyncDeltaTracker`), dynamic mDNS discovery / QR code pairing via embedded Ktor HTTP server, last-write-wins bidirectional conflict resolution (`SyncMergeEngine`), and compact single-action sync cards with real-time progress indicators.
+- [x] **Omnix Catalog Format (OCF) & Storefront Catalog Ingestion**: High-performance 2-stage QuickJS import pipeline for flat e-commerce catalog feeds (such as Drupal/Ubercart, WooCommerce, and Shopify exports). Includes standalone CLI adapter (`tools/ocf_to_omnix.js`), embedded in-process script (`OcfScript.kt`), format autodetection (`OcfQuickJsImporter`), and full dual-layer persistence into both catalog reference items (`reference_item`, monarch sections, sets) and physical inventory holdings (`inventory_item`, `inventory_item_financial` with `FOR_SALE` / `SOLD`, condition grades, and asking/sold prices).
 
 - [x] **Multi-Page Overflow Handling, Group by Size & Continuation Page Inheritance**: Intelligent multi-page auto-pagination across populate, auto-layout, and layout hint adjustments. Automatically detects printable page capacity and distributes overflowing items onto subsequent continuation pages (or creates new pages in sequence). Continuation pages inherit full catalog selection context, page dimensions, spacing offsets, typography, item footers, and header/footer metadata while appending `(continued)` to section headers (`sectionTitle`) and titles, clearing introductory paragraphs to maximize stamp area, and migrating concluding section summaries (`sectionSummary`) to the final continuation page with reserved vertical clearance. Includes "Group by Size" preset and engine clustering items by physical dimensions into uniform rows, interactive visual overflow boundaries, and a responsive preview loading indicator when switching pages.
 - [x] **Page-Level Metadata Toggles, Layout Hints & Preview Enhancements**: Migrated `show_catalog_code` and `show_issue_year` from page set level to page level with automatic centering of single footer items below stamp mounts, introduced flexible album and page layout hints (`NxM`, `N1,N2`, `NxM, Remainder`), preserved section intro spacing in PDF output, and added interactive Progress Mode and Hide Stamp Photos controls directly to the page preview dialog.

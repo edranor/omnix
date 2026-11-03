@@ -49,6 +49,7 @@ interface CountriesRepository {
         code: String? = null,
         displayName: String? = null,
         id: String? = null,
+        defaultChannel: String? = null,
     ): String
 
     /**
@@ -69,12 +70,14 @@ interface CountriesRepository {
      * @param name Country name.
      * @param code Optional country code.
      * @param displayName Optional display name.
+     * @param defaultChannel Optional default channel (e.g. EBAY, DIRECT).
      * @return Created country ID.
      */
     fun addCountry(
         name: String,
         code: String?,
         displayName: String?,
+        defaultChannel: String? = null,
     ): String
 
     /**
@@ -84,12 +87,14 @@ interface CountriesRepository {
      * @param name Updated name.
      * @param code Updated code.
      * @param displayName Updated display name.
+     * @param defaultChannel Optional default channel (e.g. EBAY, DIRECT).
      */
     fun updateCountry(
         id: String,
         name: String,
         code: String?,
         displayName: String?,
+        defaultChannel: String? = null,
     )
 
     /**

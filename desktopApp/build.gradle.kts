@@ -32,10 +32,15 @@ compose.desktop {
         mainClass = "org.edranor.omnix.MainKt"
         jvmArgs("-Dapple.awt.application.name=Omnix")
 
+        buildTypes.release.proguard {
+            isEnabled.set(false)
+        }
+
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Pkg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
-            packageName = "org.edranor.omnix"
+            packageName = "Omnix"
             packageVersion = "0.9.0"
+            description = "Omnix Stamp Collection Manager"
 
             modules(
                 "java.sql",
@@ -48,12 +53,15 @@ compose.desktop {
             )
 
             macOS {
+                bundleID = "org.edranor.omnix"
+                dockName = "Omnix"
                 // Placeholder only: jpackage rejects MAJOR = 0 on macOS.
                 // Use `./gradlew :desktopApp:packageMacBeta` to produce a DMG with the real version.
                 packageVersion = "1.0.0"
                 iconFile.set(project.file("src/main/resources/icons/icon.icns"))
             }
             linux {
+                packageName = "omnix"
                 debPackageVersion = "0.9.0-beta.1"
                 rpmPackageVersion = "0.9.0"
                 iconFile.set(project.file("src/main/resources/icons/icon.png"))
@@ -83,7 +91,7 @@ tasks.register("packageMacBeta") {
     // Locals (not script-level vals) so the task is configuration-cache safe.
     val macBetaVersion = "0.9.0" // CFBundleShortVersionString (shown in Finder/About)
     val macBetaLabel = "0.9.0-beta.1" // CFBundleVersion + DMG file name
-    val macAppName = "org.edranor.omnix" // must match nativeDistributions.packageName
+    val macAppName = "Omnix" // must match nativeDistributions.packageName
     val appDir = layout.buildDirectory.dir("compose/binaries/main/app")
     val outDir = layout.buildDirectory.dir("compose/binaries/main/dmg-beta")
 

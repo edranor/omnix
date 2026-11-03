@@ -103,7 +103,7 @@ fun VariantSearchDialog(
                     ) {
                         items(searchResults) { item ->
                             ListItem(
-                                headlineContent = { Text(item.title) },
+                                headlineContent = { Text(item.displayTitle) },
                                 supportingContent = {
                                     val variantNote = item.details["Variant Note"]?.takeIf { it.isNotBlank() }
                                     val minorVariant = item.details["Minor Variant"]?.takeIf { it.isNotBlank() }

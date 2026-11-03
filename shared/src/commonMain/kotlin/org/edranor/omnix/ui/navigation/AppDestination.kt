@@ -112,10 +112,12 @@ sealed class AppDestination {
      * Destination for collectible sets, series, completeness tracking, and set valuation.
      *
      * @property initialCategoryId Optional initial category ID to filter sets by.
+     * @property initialSetId Optional initial set ID to select/open in the sets view.
      * @property returnDestination Optional destination to navigate back to when closing this view.
      */
     data class Sets(
         val initialCategoryId: String? = null,
+        val initialSetId: String? = null,
         val returnDestination: AppDestination? = null,
     ) : AppDestination() {
         /**

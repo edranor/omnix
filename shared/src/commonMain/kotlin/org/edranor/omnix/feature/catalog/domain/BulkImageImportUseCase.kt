@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.util.sha256
 
 enum class ImportConflictResolution {
     REPLACE,
@@ -60,6 +61,7 @@ class BulkImageImportUseCase(
      * @param fileName The filename of the image being imported.
      * @param imageData Raw byte content of the image.
      * @param conflictResolution Policy when the image already exists (replace or ignore).
+     * @param rightsStatus Legal provenance and copyright rights status of the image.
      * @return [BulkImageResult] with the outcome category and descriptive message.
      */
     @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -67,85 +69,119 @@ class BulkImageImportUseCase(
         fileName: String,
         imageData: ByteArray,
         conflictResolution: ImportConflictResolution = ImportConflictResolution.IGNORE,
+        rightsStatus: ImageRightsStatus = ImageRightsStatus.OWNED,
     ): BulkImageResult =
         withContext(Dispatchers.Default) {
             mutex.withLock {
-                val firstDash = fileName.indexOf('-')
-                if (firstDash == -1) {
-                    return@withContext BulkImageResult(
-                        ImageImportOutcome.FAILED,
-                        "Invalid filename format (no hyphens)",
-                    )
-                }
-
-                val sourceStr = fileName.substring(0, firstDash)
-                val restAndExt = fileName.substring(firstDash + 1)
-
-                val lastDot = restAndExt.lastIndexOf('.')
+                val lastDot = fileName.lastIndexOf('.')
                 if (lastDot == -1) {
                     return@withContext BulkImageResult(
                         ImageImportOutcome.FAILED,
                         "Invalid filename format (no extension)",
                     )
                 }
-                val rest = restAndExt.substring(0, lastDot)
+                val baseName = fileName.substring(0, lastDot)
 
-                // 1. Find Data Source ID by Name (Case Insensitive)
-                if (cachedDataSources == null) {
-                    cachedDataSources = referenceItemsRepository.getAllDataSources()
+                var matchedItemIds = emptyList<String>()
+                var originalFilename = baseName
+
+                // TIER 1: Catalog Filename Match (exact filename in details.Images, details, or reference_item_image)
+                val catalogMatches = referenceItemsRepository.findReferenceItemIdsByImageFilename(fileName)
+                if (catalogMatches.isNotEmpty()) {
+                    matchedItemIds = catalogMatches
+                    originalFilename = baseName
                 }
-                val sourceId =
-                    cachedDataSources!!.find {
-                        it.name.equals(sourceStr, ignoreCase = true)
-                    }?.id ?: return@withContext BulkImageResult(
-                        ImageImportOutcome.FAILED,
-                        "Data source '$sourceStr' not found",
-                    )
 
-                // 2. Find matching source_refs (supporting base ref that matches multiple suffixed variants)
-                val allSourceRefs =
-                    cachedSourceRefs.getOrPut(sourceId) {
-                        referenceItemsRepository.getAllDataSourceItemIdsForDataSource(sourceId)
-                    }
-
-                val segments = rest.split("-")
-                var matchedRefs = emptyList<String>()
-                var originalFilename = "image"
-
-                // Try longest hyphen-separated prefixes first (e.g. if rest is "12345-front", try "12345-front", then "12345")
-                for (i in segments.size downTo 1) {
-                    val prefix = segments.take(i).joinToString("-")
-
-                    // FIRST pass: find all DB refs that exactly match this prefix, OR start with "$prefix-" (variant suffixes)
-                    val exactMatches = allSourceRefs.filter { it == prefix || it.startsWith("$prefix-") }
-
-                    if (exactMatches.isNotEmpty()) {
-                        matchedRefs = exactMatches
-                        if (i < segments.size) {
-                            originalFilename = segments.drop(i).joinToString("-")
+                // TIER 2: Direct SKU / SourceRef Match (e.g. "19.jpg", "19-front.jpg", "12345.jpg")
+                if (matchedItemIds.isEmpty()) {
+                    val directMatches = referenceItemsRepository.getReferenceItemIdsByDataSourceItemId(baseName)
+                    if (directMatches.isNotEmpty()) {
+                        matchedItemIds = directMatches
+                        originalFilename = baseName
+                    } else if (baseName.contains('-') || baseName.contains('_')) {
+                        val delimiter = if (baseName.contains('-')) '-' else '_'
+                        val prefix = baseName.substringBeforeLast(delimiter)
+                        val suffix = baseName.substringAfterLast(delimiter)
+                        val prefixMatches = referenceItemsRepository.getReferenceItemIdsByDataSourceItemId(prefix)
+                        if (prefixMatches.isNotEmpty()) {
+                            matchedItemIds = prefixMatches
+                            originalFilename = suffix
                         }
-                        break
-                    }
-
-                    // SECOND pass: if no exact matches, try to find hash suffixes (e.g., "${prefix}_hash")
-                    // The hash is typically 8 hex characters from colnect_to_omnix.js, but we allow up to 32 chars
-                    // to accommodate full MD5 hashes or tests using arbitrary hex lengths.
-                    val hashRegex = Regex("^${Regex.escape(prefix)}_[a-f0-9]{8,32}(?:-.*)?$")
-                    val hashMatches = allSourceRefs.filter { it.matches(hashRegex) }
-
-                    if (hashMatches.isNotEmpty()) {
-                        matchedRefs = hashMatches
-                        if (i < segments.size) {
-                            originalFilename = segments.drop(i).joinToString("-")
-                        }
-                        break
                     }
                 }
 
-                if (matchedRefs.isEmpty()) {
+                // TIER 3: Legacy Hyphenated DataSource Prefix (e.g. "Colnect-12345-front.jpg")
+                if (matchedItemIds.isEmpty()) {
+                    val firstDash = fileName.indexOf('-')
+                    if (firstDash != -1) {
+                        val sourceStr = fileName.substring(0, firstDash)
+                        val restAndExt = fileName.substring(firstDash + 1)
+                        val rest = restAndExt.substring(0, restAndExt.lastIndexOf('.'))
+
+                        if (cachedDataSources == null) {
+                            cachedDataSources = referenceItemsRepository.getAllDataSources()
+                        }
+                        val matchedSource = cachedDataSources!!.find { it.name.equals(sourceStr, ignoreCase = true) }
+                        if (matchedSource == null) {
+                            return@withContext BulkImageResult(
+                                ImageImportOutcome.FAILED,
+                                "Data source '$sourceStr' not found",
+                            )
+                        }
+
+                        val sourceId = matchedSource.id
+                        val allSourceRefs =
+                            cachedSourceRefs.getOrPut(sourceId) {
+                                referenceItemsRepository.getAllDataSourceItemIdsForDataSource(sourceId)
+                            }
+
+                        val segments = rest.split("-")
+                        var matchedRefs = emptyList<String>()
+                        var extractedFilename = "image"
+
+                        for (i in segments.size downTo 1) {
+                            val prefix = segments.take(i).joinToString("-")
+                            val exactMatches = allSourceRefs.filter { it == prefix || it.startsWith("$prefix-") }
+
+                            if (exactMatches.isNotEmpty()) {
+                                matchedRefs = exactMatches
+                                if (i < segments.size) {
+                                    extractedFilename = segments.drop(i).joinToString("-")
+                                }
+                                break
+                            }
+
+                            val hashRegex = Regex("^${Regex.escape(prefix)}_[a-f0-9]{8,32}(?:-.*)?$")
+                            val hashMatches = allSourceRefs.filter { it.matches(hashRegex) }
+
+                            if (hashMatches.isNotEmpty()) {
+                                matchedRefs = hashMatches
+                                if (i < segments.size) {
+                                    extractedFilename = segments.drop(i).joinToString("-")
+                                }
+                                break
+                            }
+                        }
+
+                        if (matchedRefs.isEmpty()) {
+                            return@withContext BulkImageResult(
+                                ImageImportOutcome.UNMATCHED_REF,
+                                "Item with matching ref not found for '$rest'",
+                            )
+                        }
+
+                        matchedItemIds =
+                            matchedRefs.mapNotNull {
+                                referenceItemsRepository.getReferenceItemIdBySource(sourceId, it)
+                            }
+                        originalFilename = extractedFilename
+                    }
+                }
+
+                if (matchedItemIds.isEmpty()) {
                     return@withContext BulkImageResult(
                         ImageImportOutcome.UNMATCHED_REF,
-                        "Item with matching ref not found for '$rest'",
+                        "No matching item found for '$fileName'",
                     )
                 }
 
@@ -155,16 +191,8 @@ class BulkImageImportUseCase(
                 var notFoundCount = 0
                 var lastError: String? = null
 
-                // 3. Apply the image to ALL matched Reference Items (e.g. all variants sharing the base ref)
-                for (matchedRef in matchedRefs) {
-                    val itemId = referenceItemsRepository.getReferenceItemIdBySource(sourceId, matchedRef)
-
-                    if (itemId == null) {
-                        notFoundCount++
-                        lastError = "Item with ref '$matchedRef' not found"
-                        continue
-                    }
-
+                // Apply the image to ALL matched Reference Items (e.g. variants sharing ref or duplicate stock photos)
+                for (itemId in matchedItemIds) {
                     val existingImage = imageRepository.getImageByOriginalFilename(itemId, originalFilename)
 
                     if (existingImage != null) {
@@ -174,6 +202,10 @@ class BulkImageImportUseCase(
                                     id = existingImage.id,
                                     originalFilename = originalFilename,
                                     imageData = imageData,
+                                )
+                                imageRepository.updateImageRightsStatus(
+                                    imageHash = imageData.sha256(),
+                                    rightsStatus = rightsStatus,
                                 )
                                 updatedCount++
                             }
@@ -234,6 +266,7 @@ class BulkImageImportUseCase(
                             isPrimary = (isPrimary == 1L),
                             isAltImage = isAltImage,
                             sortOrder = maxSort + 1,
+                            rightsStatus = rightsStatus,
                         )
                         insertedCount++
                     }
@@ -260,8 +293,9 @@ class BulkImageImportUseCase(
         fileName: String,
         imageData: ByteArray,
         conflictResolution: ImportConflictResolution = ImportConflictResolution.IGNORE,
+        rightsStatus: ImageRightsStatus = ImageRightsStatus.OWNED,
     ): String? {
-        val result = processImageWithResult(fileName, imageData, conflictResolution)
+        val result = processImageWithResult(fileName, imageData, conflictResolution, rightsStatus)
         return when (result.outcome) {
             ImageImportOutcome.IMPORTED, ImageImportOutcome.UPDATED -> null
             ImageImportOutcome.SKIPPED_DUPLICATE -> "Skipped (already exists)"

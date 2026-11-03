@@ -10,10 +10,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.storefront.domain.SalesChannelModel
+import org.edranor.omnix.feature.storefront.domain.SalesChannelRegistry
 
 /**
  * UI state for reference data countries management.
@@ -38,11 +41,15 @@ data class CountriesViewState(
  * @param repository Repository for country entities.
  * @param publishersRepository Repository for publisher catalogs.
  * @param categoriesRepository Repository for category definitions.
+ * @param settingsRepository Repository for application settings.
+ * @param salesChannelRegistry Registry providing active sales channels.
  */
 class CountriesViewModel(
     private val repository: CountriesRepository,
     private val publishersRepository: PublishersRepository,
     private val categoriesRepository: CategoriesRepository,
+    private val settingsRepository: SettingsRepository? = null,
+    private val salesChannelRegistry: SalesChannelRegistry? = null,
 ) : ViewModel() {
     /**
      * User intents supported by [CountriesViewModel].
@@ -72,6 +79,7 @@ class CountriesViewModel(
             val code: String,
             val displayName: String,
             val defaultCatalogs: Map<String, String?>,
+            val defaultChannel: String = "EBAY",
         ) : Intent
     }
 
@@ -111,6 +119,14 @@ class CountriesViewModel(
     /** Flow of all categories available in the repository. */
     val categories = categoriesRepository.getAllCategories()
 
+    /** Observable state of whether Storefront integration is actively enabled. */
+    val isStorefrontEnabled: StateFlow<Boolean> =
+        settingsRepository?.isStorefrontEnabled ?: MutableStateFlow(false)
+
+    /** Observable state of available sales channels. */
+    val availableChannels: StateFlow<List<SalesChannelModel>> =
+        salesChannelRegistry?.channels ?: MutableStateFlow(emptyList())
+
     /**
      * Processes a [CountriesViewModel.Intent] to execute country operations.
      *
@@ -124,7 +140,7 @@ class CountriesViewModel(
             is Intent.AttemptDeleteCountry -> attemptDeleteCountry(intent.country)
             is Intent.ConfirmDeleteCountry -> confirmDeleteCountry()
             is Intent.CancelDeleteCountry -> cancelDeleteCountry()
-            is Intent.SaveCountry -> saveCountry(intent.name, intent.code, intent.displayName, intent.defaultCatalogs)
+            is Intent.SaveCountry -> saveCountry(intent.name, intent.code, intent.displayName, intent.defaultCatalogs, intent.defaultChannel)
         }
     }
 
@@ -210,6 +226,7 @@ class CountriesViewModel(
         code: String,
         displayName: String,
         defaultCatalogs: Map<String, String?>,
+        defaultChannel: String = "EBAY",
     ) {
         viewModelScope.launch {
             try {
@@ -220,6 +237,7 @@ class CountriesViewModel(
                                 name,
                                 code.takeIf { it.isNotBlank() },
                                 displayName.takeIf { it.isNotBlank() },
+                                defaultChannel,
                             )
                         } else {
                             _state.value.editingCountry?.let { country ->
@@ -228,6 +246,7 @@ class CountriesViewModel(
                                     name,
                                     code.takeIf { it.isNotBlank() },
                                     displayName.takeIf { it.isNotBlank() },
+                                    defaultChannel,
                                 )
                                 country.id
                             }

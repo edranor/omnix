@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Button
@@ -125,7 +126,7 @@ fun InventoryAllocationDialog(
     var certNumberStr by remember { mutableStateOf("") }
     var certGradeStr by remember { mutableStateOf("") }
     var certUrlStr by remember { mutableStateOf("") }
-    var quantityStr by remember { mutableStateOf("1") }
+    var quantityStr by remember { mutableStateOf(if (initialStatus == InventoryStatus.SOLD || initialStatus == InventoryStatus.TRADED) "0" else "1") }
     var selectedLocationId by remember { mutableStateOf<String?>(null) }
 
     val dynamicValues = remember { mutableStateMapOf<String, String>() }
@@ -205,9 +206,10 @@ fun InventoryAllocationDialog(
             val attributesMap = viewModel.parseCustomAttributes(item.customAttributes)
             attributesMap.forEach { (k, v) -> dynamicValues[k] = v }
 
+            val isDisposedItem = item.status == InventoryStatus.SOLD || item.status == InventoryStatus.TRADED
             val loc = item.locationQuantities.firstOrNull()
             selectedLocationId = loc?.locationId
-            quantityStr = loc?.quantity?.toString() ?: "1"
+            quantityStr = loc?.quantity?.toString() ?: if (isDisposedItem) "0" else "1"
 
             initializedFromEdit = true
         }
@@ -231,6 +233,7 @@ fun InventoryAllocationDialog(
             if (inventoryItemId != null) {
                 val notesLabel = if (state.value.notes.isNotEmpty()) "Notes (${state.value.notes.size})" else "Notes"
                 add(notesLabel)
+                add("Storefront")
             }
         }
 
@@ -310,7 +313,7 @@ fun InventoryAllocationDialog(
                             when (selectedStatus) {
                                 InventoryStatus.OWNED -> "Owned"
                                 InventoryStatus.WANTED -> "Wanted"
-                                InventoryStatus.FOR_SALE -> "Disposal"
+                                InventoryStatus.FOR_SALE -> "For Sale"
                                 InventoryStatus.SOLD -> "Sold"
                                 InventoryStatus.TRADED -> "Traded"
                                 InventoryStatus.IN_TRANSIT -> "In Transit"
@@ -421,6 +424,7 @@ fun InventoryAllocationDialog(
                         Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(Dimens.paddingLarge)) {
                             val isPhotosTab = selectedTabIndex == 3
                             val isNotesTab = inventoryItemId != null && selectedTabIndex == 4
+                            val isStorefrontTab = inventoryItemId != null && selectedTabIndex == 5
                             if (isPhotosTab) {
                                 InventorySpecimenPhotosSection(
                                     state = state.value,
@@ -434,6 +438,18 @@ fun InventoryAllocationDialog(
                                     onSaveNote = { viewModel.processIntent(InventoryAllocationIntent.SaveNote(it)) },
                                     onDeleteNote = { viewModel.processIntent(InventoryAllocationIntent.DeleteNote(it)) },
                                     modifier = Modifier.fillMaxSize(),
+                                )
+                            } else if (isStorefrontTab) {
+                                val itemPhotoHashes = state.value.itemImages.mapNotNull { it.imageHash }
+                                org.edranor.omnix.feature.storefront.ui.StorefrontInventoryPanel(
+                                    inventoryItemId = inventoryItemId,
+                                    referenceItemId = referenceItemId,
+                                    currentValue = currentValueStr.toDoubleOrNull(),
+                                    purchasePrice = purchasePriceStr.toDoubleOrNull(),
+                                    baseCurrency = currency,
+                                    itemPhotoHashes = itemPhotoHashes,
+                                    inventoryStatus = selectedStatus,
+                                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                 )
                             } else {
                                 val scrollState = rememberScrollState()
@@ -452,7 +468,14 @@ fun InventoryAllocationDialog(
                                             ) {
                                                 InventoryStatusDropdown(
                                                     selectedStatus = selectedStatus,
-                                                    onStatusSelected = { selectedStatus = it },
+                                                    onStatusSelected = { newStatus ->
+                                                        selectedStatus = newStatus
+                                                        if ((newStatus == InventoryStatus.SOLD || newStatus == InventoryStatus.TRADED) && selectedLocationId == null) {
+                                                            quantityStr = "0"
+                                                        } else if (newStatus != InventoryStatus.SOLD && newStatus != InventoryStatus.TRADED && quantityStr == "0") {
+                                                            quantityStr = "1"
+                                                        }
+                                                    },
                                                     modifier = Modifier.weight(1f),
                                                 )
 
@@ -473,12 +496,20 @@ fun InventoryAllocationDialog(
                                                 InventoryLocationQuantitySection(
                                                     locations = locations,
                                                     selectedLocationId = selectedLocationId,
-                                                    onLocationSelected = { selectedLocationId = it },
+                                                    onLocationSelected = { locId ->
+                                                        selectedLocationId = locId
+                                                        if (locId != null && (quantityStr == "0" || quantityStr.isBlank())) {
+                                                            quantityStr = "1"
+                                                        } else if (locId == null && isDisposed) {
+                                                            quantityStr = "0"
+                                                        }
+                                                    },
                                                     isLocationRequired = isLocationRequired,
                                                     isLocationSelected = isLocationSelected,
                                                     quantityStr = quantityStr,
                                                     onQuantityChange = { quantityStr = it },
                                                     isQuantityValid = isQuantityValid,
+                                                    isQuantityEnabled = !isDisposed || isLocationSelected,
                                                 )
                                             }
                                         }
@@ -660,9 +691,9 @@ fun InventoryAllocationDialog(
                                     val cNumber = certNumberStr.takeIf { it.isNotBlank() }
                                     val cGrade = certGradeStr.takeIf { it.isNotBlank() }
                                     val cUrl = certUrlStr.takeIf { it.isNotBlank() }
-                                    val qty = quantityStr.toIntOrNull() ?: 1
+                                    val qty = quantityStr.toIntOrNull() ?: if (isDisposed && selectedLocationId == null) 0 else 1
                                     val locationQuantities =
-                                        if (selectedStatus != InventoryStatus.WANTED) {
+                                        if (selectedStatus != InventoryStatus.WANTED && qty > 0) {
                                             selectedLocationId?.let { locId ->
                                                 val selectedLocName = locations.find { it.id == locId }?.name
                                                 listOf(InventoryItemLocationQuantityModel(locId, selectedLocName, qty))
@@ -753,6 +784,7 @@ private fun getInventoryTabIcon(tabTitle: String): ImageVector =
         tabTitle.startsWith("Certification") -> Icons.Outlined.Verified
         tabTitle.startsWith("Item Photos") -> Icons.Outlined.Image
         tabTitle.startsWith("Notes") -> Icons.Outlined.EditNote
+        tabTitle.startsWith("Storefront") -> Icons.Outlined.Storefront
         else -> Icons.Outlined.Info
     }
 
@@ -768,7 +800,7 @@ private fun InventoryStatusDropdown(
         when (selectedStatus) {
             InventoryStatus.OWNED -> "Owned"
             InventoryStatus.WANTED -> "Wanted"
-            InventoryStatus.FOR_SALE -> "Disposal"
+            InventoryStatus.FOR_SALE -> "For Sale"
             InventoryStatus.SOLD -> "Sold"
             InventoryStatus.TRADED -> "Traded"
             InventoryStatus.IN_TRANSIT -> "In Transit"
@@ -786,7 +818,7 @@ private fun InventoryStatusDropdown(
                 when (status) {
                     InventoryStatus.OWNED -> "Owned"
                     InventoryStatus.WANTED -> "Wanted"
-                    InventoryStatus.FOR_SALE -> "Disposal"
+                    InventoryStatus.FOR_SALE -> "For Sale"
                     InventoryStatus.SOLD -> "Sold"
                     InventoryStatus.TRADED -> "Traded"
                     InventoryStatus.IN_TRANSIT -> "In Transit"
@@ -811,10 +843,11 @@ private fun InventoryConditionDropdown(
 ) {
     var conditionExpanded by remember { mutableStateOf(false) }
 
+    val selectedCondition = conditions.find { it.id == selectedConditionId }
     val conditionValue =
-        conditions.find {
-            it.id == selectedConditionId
-        }?.description ?: conditions.find { it.id == selectedConditionId }?.code ?: "Select Condition"
+        selectedCondition?.code?.ifBlank { null }
+            ?: selectedCondition?.description
+            ?: "Select Condition"
 
     DesktopDropdownField(
         label = "Condition (Optional)",
@@ -832,7 +865,7 @@ private fun InventoryConditionDropdown(
         )
         conditions.forEach { condition ->
             DropdownMenuItem(
-                text = { Text(condition.description ?: condition.code) },
+                text = { Text(condition.code.ifBlank { condition.description ?: "" }) },
                 onClick = {
                     onConditionSelected(condition.id)
                     conditionExpanded = false

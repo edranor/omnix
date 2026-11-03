@@ -307,6 +307,7 @@ class PageSetEditorViewModel(
             if (ps != null) {
                 val p = pageSetRepository.getPagesForPageSet(id)
                 reduce(Action.PageSetLoaded(ps, p))
+                settingsRepository.updateLastSelectedPageSetId(id)
             } else {
                 reduce(Action.PageSetLoaded(null, emptyList()))
             }

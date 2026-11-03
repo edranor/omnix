@@ -37,8 +37,9 @@ class DatabaseMigrationManager {
      */
     fun migrateIfNeeded(driver: SqlDriver) {
         driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-        executePragma(driver, "PRAGMA busy_timeout = 5000;")
+        executePragma(driver, "PRAGMA busy_timeout = 30000;")
         executePragma(driver, "PRAGMA journal_mode = WAL;")
+        executePragma(driver, "PRAGMA synchronous = NORMAL;")
         val currentVer = getCurrentVersion(driver)
         val schemaVer = OmnixDatabase.Schema.version
 
@@ -62,8 +63,12 @@ class DatabaseMigrationManager {
         ensureInventoryItemStatusConstraint(driver)
         ensureInventoryLotSchemaExists(driver)
         ensureSyncDeltaLogExists(driver)
+        ensureStorefrontSchemaExists(driver)
+        ensureCountryDefaultChannelExists(driver)
         ensureLocationCategoryIdsNormalized(driver)
         ensureAutoUuidTriggersExist(driver)
+        ensureImageTableIndexesExist(driver)
+        ensureImageTableRightsStatusExists(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
     }
@@ -241,6 +246,166 @@ class DatabaseMigrationManager {
         }
     }
 
+    fun ensureStorefrontSchemaExists(driver: SqlDriver) {
+        val tableSql =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT sql FROM sqlite_master WHERE type='table' AND name='inventory_item_storefront';",
+                    mapper = { cursor ->
+                        if (cursor.next().value) {
+                            QueryResult.Value(cursor.getString(0) ?: "")
+                        } else {
+                            QueryResult.Value("")
+                        }
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (_: Exception) {
+                ""
+            }
+
+        if (tableSql.contains("SHOWCASE", ignoreCase = true) && tableSql.contains("CHECK", ignoreCase = true)) {
+            OmnixLogger.i("DatabaseMigrationManager", "Migrating inventory_item_storefront to remove legacy target_channel CHECK constraint...")
+            try {
+                driver.execute(null, "ALTER TABLE inventory_item_storefront RENAME TO inventory_item_storefront_old;", 0)
+                driver.execute(
+                    null,
+                    """
+                    CREATE TABLE inventory_item_storefront (
+                        inventory_item_id TEXT PRIMARY KEY REFERENCES inventory_item(id) ON DELETE CASCADE,
+                        storefront_listing_id TEXT,
+                        target_channel TEXT NOT NULL DEFAULT 'DIRECT',
+                        external_listing_id TEXT,
+                        external_listing_url TEXT,
+                        showcase_url TEXT,
+                        listing_status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (listing_status IN ('DRAFT', 'ACTIVE', 'RESERVED', 'SOLD', 'ENDED', 'ERROR')),
+                        asking_price REAL CHECK (asking_price IS NULL OR asking_price >= 0),
+                        currency TEXT NOT NULL DEFAULT 'GBP',
+                        allow_best_offer INTEGER NOT NULL DEFAULT 0 CHECK (allow_best_offer IN (0, 1)),
+                        auto_accept_price REAL,
+                        minimum_offer_price REAL,
+                        listing_title_override TEXT,
+                        seller_notes TEXT,
+                        last_error_message TEXT,
+                        last_synced_at TEXT,
+                        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                    );
+                    """.trimIndent(),
+                    0,
+                )
+                driver.execute(
+                    null,
+                    """
+                    INSERT INTO inventory_item_storefront (
+                        inventory_item_id, storefront_listing_id, target_channel, external_listing_id,
+                        external_listing_url, showcase_url, listing_status, asking_price, currency,
+                        allow_best_offer, auto_accept_price, minimum_offer_price, listing_title_override,
+                        seller_notes, last_error_message, last_synced_at, created_at, updated_at
+                    )
+                    SELECT
+                        inventory_item_id, storefront_listing_id,
+                        CASE WHEN UPPER(target_channel) = 'SHOWCASE' THEN 'DIRECT' ELSE target_channel END,
+                        external_listing_id, external_listing_url, showcase_url, listing_status,
+                        asking_price, currency, allow_best_offer, auto_accept_price, minimum_offer_price,
+                        listing_title_override, seller_notes, last_error_message, last_synced_at,
+                        created_at, updated_at
+                    FROM inventory_item_storefront_old;
+                    """.trimIndent(),
+                    0,
+                )
+                driver.execute(null, "DROP TABLE inventory_item_storefront_old;", 0)
+            } catch (e: Exception) {
+                OmnixLogger.e("DatabaseMigrationManager", "Failed migrating inventory_item_storefront: ${e.message}", e)
+            }
+        }
+
+        val statements =
+            listOf(
+                """
+                CREATE TABLE IF NOT EXISTS inventory_item_storefront (
+                    inventory_item_id TEXT PRIMARY KEY REFERENCES inventory_item(id) ON DELETE CASCADE,
+                    storefront_listing_id TEXT,
+                    target_channel TEXT NOT NULL DEFAULT 'DIRECT',
+                    external_listing_id TEXT,
+                    external_listing_url TEXT,
+                    showcase_url TEXT,
+                    listing_status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (listing_status IN ('DRAFT', 'ACTIVE', 'RESERVED', 'SOLD', 'ENDED', 'ERROR')),
+                    asking_price REAL CHECK (asking_price IS NULL OR asking_price >= 0),
+                    currency TEXT NOT NULL DEFAULT 'GBP',
+                    allow_best_offer INTEGER NOT NULL DEFAULT 0 CHECK (allow_best_offer IN (0, 1)),
+                    auto_accept_price REAL,
+                    minimum_offer_price REAL,
+                    listing_title_override TEXT,
+                    seller_notes TEXT,
+                    last_error_message TEXT,
+                    last_synced_at TEXT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                "CREATE INDEX IF NOT EXISTS idx_storefront_status ON inventory_item_storefront(listing_status);",
+                "CREATE INDEX IF NOT EXISTS idx_storefront_ext_id ON inventory_item_storefront(external_listing_id);",
+            )
+        for (sql in statements) {
+            try {
+                driver.execute(null, sql, 0)
+            } catch (_: Exception) {
+                // Table or index already exists
+            }
+        }
+    }
+
+    fun ensureCountryDefaultChannelExists(driver: SqlDriver) {
+        val hasDefaultChannel =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "PRAGMA table_info(country);",
+                    mapper = { cursor ->
+                        var found = false
+                        while (cursor.next().value) {
+                            if (cursor.getString(1)?.equals("default_channel", ignoreCase = true) == true) {
+                                found = true
+                                break
+                            }
+                        }
+                        QueryResult.Value(found)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (_: Exception) {
+                false
+            }
+
+        if (!hasDefaultChannel) {
+            try {
+                driver.execute(null, "ALTER TABLE country ADD COLUMN default_channel TEXT NOT NULL DEFAULT 'EBAY';", 0)
+            } catch (_: Exception) {
+                // Column might already exist
+            }
+        }
+
+        // Seed or update sanctioned jurisdictions to DIRECT
+        try {
+            driver.execute(
+                null,
+                """
+                UPDATE country 
+                SET default_channel = 'DIRECT' 
+                WHERE LOWER(TRIM(name)) IN ('iran', 'cuba', 'north korea', 'syria', 'sudan')
+                   OR UPPER(TRIM(COALESCE(code, ''))) IN ('IR', 'CU', 'KP', 'SY', 'SD');
+                """.trimIndent(),
+                0,
+            )
+        } catch (_: Exception) {
+            // Ignore if table not present or error
+        }
+    }
+
     private fun ensureLocationCategoryIdsNormalized(driver: SqlDriver) {
         val hasLocationTable =
             try {
@@ -282,6 +447,69 @@ class DatabaseMigrationManager {
                 )
             } catch (e: Exception) {
                 OmnixLogger.w("DatabaseMigrationManager", "Failed to normalize location category_id: ${e.message}")
+            }
+        }
+    }
+
+    fun ensureImageTableIndexesExist(driver: SqlDriver) {
+        val statements = listOf(
+            "CREATE INDEX IF NOT EXISTS idx_reference_item_image_ref ON reference_item_image(reference_item_id);",
+            "CREATE INDEX IF NOT EXISTS idx_inventory_item_image_item ON inventory_item_image(inventory_item_id);",
+        )
+        for (sql in statements) {
+            try {
+                driver.execute(null, sql, 0)
+            } catch (_: Exception) {
+                // Index already exists
+            }
+        }
+    }
+
+    fun ensureImageTableRightsStatusExists(driver: SqlDriver) {
+        val hasRightsStatus =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "PRAGMA table_info(images);",
+                    mapper = { cursor ->
+                        var found = false
+                        while (cursor.next().value) {
+                            if (cursor.getString(1)?.equals("rights_status", ignoreCase = true) == true) {
+                                found = true
+                                break
+                            }
+                        }
+                        QueryResult.Value(found)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (_: Exception) {
+                false
+            }
+
+        if (!hasRightsStatus) {
+            try {
+                driver.execute(null, "ALTER TABLE images ADD COLUMN rights_status TEXT NOT NULL DEFAULT 'OWNED';", 0)
+                driver.execute(
+                    null,
+                    """
+                    UPDATE images SET rights_status = 'THIRD_PARTY_RESTRICTED'
+                    WHERE hash IN (
+                        SELECT DISTINCT rii.image_hash
+                        FROM reference_item_image rii
+                        JOIN reference_item ri ON rii.reference_item_id = ri.id
+                        LEFT JOIN data_source ds ON ri.data_source_id = ds.id
+                        WHERE UPPER(COALESCE(ds.code, '')) = 'COLNECT'
+                           OR UPPER(COALESCE(ds.name, '')) LIKE '%COLNECT%'
+                    ) AND hash NOT IN (
+                        SELECT DISTINCT iii.image_hash FROM inventory_item_image iii
+                    );
+                    """.trimIndent(),
+                    0,
+                )
+            } catch (e: Exception) {
+                OmnixLogger.e("DatabaseMigrationManager", "Failed to add rights_status column to images: ${e.message}", e)
             }
         }
     }

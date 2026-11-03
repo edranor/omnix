@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
@@ -144,6 +145,7 @@ class SetsViewModel(
     private val countryGroupRepository: CountryGroupRepository? = null,
     private val inventoryRepository: InventoryRepository? = null,
     private val conditionsRepository: ConditionsRepository? = null,
+    private val settingsRepository: SettingsRepository? = null,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     /**
@@ -907,6 +909,10 @@ class SetsViewModel(
                                 isLoading = false,
                             )
                         }
+                        val savedSetId = settingsRepository?.lastSelectedCollectibleSetId?.value?.ifBlank { null }
+                        if (_state.value.selectedSet == null && savedSetId != null && setList.any { it.id == savedSetId }) {
+                            selectSet(savedSetId)
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -918,6 +924,7 @@ class SetsViewModel(
 
     private fun selectSet(setId: String?) {
         observeSelectedSetJob?.cancel()
+        settingsRepository?.updateLastSelectedCollectibleSetId(setId ?: "")
         if (setId == null) {
             _state.update {
                 it.copy(
@@ -1183,7 +1190,8 @@ class SetsViewModel(
     }
 
     private fun deleteSet(id: String) {
-        if (_state.value.selectedSet?.id == id) {
+        if (_state.value.selectedSet?.id == id || settingsRepository?.lastSelectedCollectibleSetId?.value == id) {
+            settingsRepository?.updateLastSelectedCollectibleSetId("")
             observeSelectedSetJob?.cancel()
         }
         viewModelScope.launch(defaultDispatcher) {

@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.database
 
+import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import org.junit.After
 import org.junit.Before
@@ -474,7 +475,7 @@ class DatabaseSchemaTest {
                 { cursor -> app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L) },
                 0,
             ).value
-        assertEquals(5000L, busyTimeout)
+        assertEquals(30000L, busyTimeout)
     }
 
     @Test
@@ -611,5 +612,256 @@ class DatabaseSchemaTest {
             ).value
 
         assertEquals("custom_loc_42", locId)
+    }
+
+    @Test
+    fun testStorefrontSchemaAdditiveCreationAndOperations() {
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(driver)
+        val database = OmnixDatabase(driver)
+
+        // Verify table exists in sqlite_master
+        val storefrontTableExists =
+            driver.executeQuery(
+                null,
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_item_storefront';",
+                { cursor -> app.cash.sqldelight.db.QueryResult.Value(cursor.next().value) },
+                0,
+            ).value
+        assertTrue(storefrontTableExists, "inventory_item_storefront table should exist")
+
+        // Insert reference item and inventory item
+        database.collectiblesQueries.insertReferenceItem(
+            id = "ref_sov_1902",
+            data_source_id = null,
+            data_source_item_id = null,
+            category_id = null,
+            country_id = null,
+            title = "1902 Sovereign",
+            issue_year = 1902L,
+            issue_date = null,
+            issue_date_num = null,
+            face_value = "1 Sovereign",
+            face_value_num = 1.0,
+            denomination_id = null,
+            details = "{}",
+        )
+        database.collectiblesQueries.insertInventoryItem(
+            id = "inv_sov_01",
+            reference_item_id = "ref_sov_1902",
+            condition_id = null,
+            status = "FOR_SALE",
+            custom_attributes = "{}",
+            acquisition_date = null,
+            acquisition_date_num = null,
+            acquired_from = null,
+            sold_date = null,
+            sold_date_num = null,
+            sold_to = null,
+            disposition_notes = null,
+        )
+
+        // Insert storefront listing
+        database.storefrontQueries.insertOrReplaceStorefrontListing(
+            inventory_item_id = "inv_sov_01",
+            storefront_listing_id = "lst_01J9TEST",
+            target_channel = "EBAY",
+            external_listing_id = "ebay_123456789",
+            external_listing_url = "https://ebay.example.com/itm/123456789",
+            showcase_url = "https://showcase.example.com/item/lst_01J9TEST",
+            listing_status = "ACTIVE",
+            asking_price = 485.0,
+            currency = "GBP",
+            allow_best_offer = 1L,
+            auto_accept_price = 465.0,
+            minimum_offer_price = 440.0,
+            listing_title_override = "1902 Gold Sovereign Matte Proof",
+            seller_notes = "Scratch-free slab",
+            last_error_message = null,
+            last_synced_at = "2026-11-01T10:00:00Z",
+            created_at = null,
+        )
+
+        val retrieved = database.storefrontQueries.getStorefrontListingByInventoryItemId("inv_sov_01").executeAsOneOrNull()
+        kotlin.test.assertNotNull(retrieved)
+        assertEquals("lst_01J9TEST", retrieved.storefront_listing_id)
+        assertEquals("EBAY", retrieved.target_channel)
+        assertEquals("ebay_123456789", retrieved.external_listing_id)
+        assertEquals("ACTIVE", retrieved.listing_status)
+        assertEquals(485.0, retrieved.asking_price)
+        assertEquals(1L, retrieved.allow_best_offer)
+        assertEquals("1902 Gold Sovereign Matte Proof", retrieved.listing_title_override)
+
+        // Test update status
+        database.storefrontQueries.updateStorefrontListingStatus(
+            listing_status = "SOLD",
+            last_error_message = null,
+            last_synced_at = "2026-11-01T11:00:00Z",
+            inventory_item_id = "inv_sov_01",
+        )
+        val updated = database.storefrontQueries.getStorefrontListingByInventoryItemId("inv_sov_01").executeAsOne()
+        assertEquals("SOLD", updated.listing_status)
+
+        // Test delete
+        database.storefrontQueries.deleteStorefrontListing("inv_sov_01")
+        val deleted = database.storefrontQueries.getStorefrontListingByInventoryItemId("inv_sov_01").executeAsOneOrNull()
+        kotlin.test.assertNull(deleted)
+    }
+
+    @Test
+    fun testStorefrontSchema_migratesLegacyTargetChannelCheckConstraint() {
+        val manager = DatabaseMigrationManager()
+        val customDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        try {
+            // Setup base tables
+            OmnixDatabase.Schema.create(customDriver)
+
+            // Simulate legacy inventory_item_storefront table with CHECK constraint restricted to SHOWCASE
+            customDriver.execute(null, "DROP TABLE IF EXISTS inventory_item_storefront;", 0)
+            customDriver.execute(
+                null,
+                """
+                CREATE TABLE inventory_item_storefront (
+                    inventory_item_id TEXT PRIMARY KEY REFERENCES inventory_item(id) ON DELETE CASCADE,
+                    storefront_listing_id TEXT,
+                    target_channel TEXT NOT NULL DEFAULT 'SHOWCASE' CHECK (target_channel IN ('SHOWCASE', 'EBAY', 'COLNECT')),
+                    external_listing_id TEXT,
+                    external_listing_url TEXT,
+                    showcase_url TEXT,
+                    listing_status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (listing_status IN ('DRAFT', 'ACTIVE', 'RESERVED', 'SOLD', 'ENDED', 'ERROR')),
+                    asking_price REAL CHECK (asking_price IS NULL OR asking_price >= 0),
+                    currency TEXT NOT NULL DEFAULT 'GBP',
+                    allow_best_offer INTEGER NOT NULL DEFAULT 0 CHECK (allow_best_offer IN (0, 1)),
+                    auto_accept_price REAL,
+                    minimum_offer_price REAL,
+                    listing_title_override TEXT,
+                    seller_notes TEXT,
+                    last_error_message TEXT,
+                    last_synced_at TEXT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+
+            // Run migration
+            manager.ensureStorefrontSchemaExists(customDriver)
+
+            // Verify that inserting DIRECT channel now succeeds without CHECK constraint failure
+            val db = OmnixDatabase(customDriver)
+            db.collectiblesQueries.insertReferenceItem(
+                id = "ref_test_migrated",
+                data_source_id = null,
+                data_source_item_id = null,
+                category_id = null,
+                country_id = null,
+                title = "Direct Listing Coin",
+                issue_year = null,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                details = "{}",
+            )
+            db.collectiblesQueries.insertInventoryItem(
+                id = "inv_test_migrated",
+                reference_item_id = "ref_test_migrated",
+                condition_id = null,
+                status = "FOR_SALE",
+                custom_attributes = "{}",
+                acquisition_date = null,
+                acquisition_date_num = null,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
+                disposition_notes = null,
+            )
+
+            db.storefrontQueries.insertOrReplaceStorefrontListing(
+                inventory_item_id = "inv_test_migrated",
+                storefront_listing_id = "lst_direct_123",
+                target_channel = "DIRECT",
+                external_listing_id = null,
+                external_listing_url = null,
+                showcase_url = null,
+                listing_status = "ACTIVE",
+                asking_price = 15.0,
+                currency = "GBP",
+                allow_best_offer = 0L,
+                auto_accept_price = null,
+                minimum_offer_price = null,
+                listing_title_override = null,
+                seller_notes = null,
+                last_error_message = null,
+                last_synced_at = null,
+                created_at = null,
+            )
+
+            val listing = db.storefrontQueries.getStorefrontListingByInventoryItemId("inv_test_migrated").executeAsOne()
+            assertEquals("DIRECT", listing.target_channel)
+            assertEquals("ACTIVE", listing.listing_status)
+        } finally {
+            customDriver.close()
+        }
+    }
+
+    @Test
+    fun testImagesTable_rightsStatusMigrationAndBackfill() {
+        val customDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        try {
+            customDriver.execute(
+                null,
+                """
+                CREATE TABLE images (
+                    hash TEXT PRIMARY KEY,
+                    image_data BLOB NOT NULL,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+            customDriver.execute(
+                null,
+                "INSERT INTO images (hash, image_data) VALUES ('legacy_hash_1', X'0102');",
+                0,
+            )
+
+            val migrationManager = DatabaseMigrationManager()
+            migrationManager.ensureImageTableRightsStatusExists(customDriver)
+
+            val hasRightsStatus = customDriver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(images);",
+                mapper = { cursor ->
+                    var found = false
+                    while (cursor.next().value) {
+                        if (cursor.getString(1)?.equals("rights_status", ignoreCase = true) == true) {
+                            found = true
+                            break
+                        }
+                    }
+                    QueryResult.Value(found)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+            assertTrue(hasRightsStatus, "rights_status column should have been added to images table")
+
+            val rightsStatus = customDriver.executeQuery(
+                identifier = null,
+                sql = "SELECT rights_status FROM images WHERE hash = 'legacy_hash_1';",
+                mapper = { cursor ->
+                    if (cursor.next().value) QueryResult.Value(cursor.getString(0)) else QueryResult.Value(null)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+            assertEquals("OWNED", rightsStatus)
+        } finally {
+            customDriver.close()
+        }
     }
 }

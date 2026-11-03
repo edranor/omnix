@@ -282,6 +282,18 @@ interface SettingsRepository {
     /** Updates the last selected theme ID in the catalog. */
     fun updateLastSelectedThemeId(id: String)
 
+    /** Observable state of the last selected collectible set ID in the Sets screen. */
+    val lastSelectedCollectibleSetId: StateFlow<String>
+
+    /** Updates the last selected collectible set ID in the Sets screen. */
+    fun updateLastSelectedCollectibleSetId(id: String)
+
+    /** Observable state of the last selected set filter ID in the catalog. */
+    val lastSelectedCatalogSetId: StateFlow<String>
+
+    /** Updates the last selected set filter ID in the catalog. */
+    fun updateLastSelectedCatalogSetId(id: String)
+
     /** Observable state determining if the active selection bar is visible in the catalog. */
     val catalogSelectionBarVisible: StateFlow<Boolean>
 
@@ -335,4 +347,43 @@ interface SettingsRepository {
 
     /** Updates whether to override template-defined themes with the default theme. */
     fun updateOverrideReportTemplateTheme(override: Boolean)
+
+    /** Observable state of whether Omnix Storefront integration is actively enabled and configured. */
+    val isStorefrontEnabled: StateFlow<Boolean>
+
+    /** Observable state of the Omnix Storefront base URL (e.g. "https://coins.example.co.uk"). */
+    val storefrontUrl: StateFlow<String>
+
+    /** Updates the Omnix Storefront base URL. */
+    fun updateStorefrontUrl(url: String)
+
+    /** Observable state of the Omnix Storefront API Bearer token. */
+    val storefrontApiToken: StateFlow<String>
+
+    /** Updates the Omnix Storefront API Bearer token. */
+    fun updateStorefrontApiToken(token: String)
+
+    /** Observable state of the Omnix Storefront sync interval in minutes (0 = Manual Only, 5, 15, 30, 60). */
+    val storefrontSyncIntervalMinutes: StateFlow<Int>
+
+    /** Updates the Omnix Storefront sync interval in minutes. */
+    fun updateStorefrontSyncIntervalMinutes(interval: Int)
+
+    /** Observable state of the Omnix Storefront last sync event cursor (e.g. "evt_01J90045"). */
+    val storefrontLastSyncCursor: StateFlow<String>
+
+    /** Updates the Omnix Storefront last sync event cursor. */
+    fun updateStorefrontLastSyncCursor(cursor: String)
+
+    /** Observable state of the cached StoreCapabilities JSON. */
+    val storefrontCapabilitiesCacheJson: StateFlow<String>
+
+    /** Updates the cached StoreCapabilities JSON. */
+    fun updateStorefrontCapabilitiesCacheJson(json: String)
+
+    /** Observable state of the timestamp of the last successful Storefront sync. */
+    val storefrontLastSyncedTimestamp: StateFlow<String>
+
+    /** Updates the timestamp of the last successful Storefront sync. */
+    fun updateStorefrontLastSyncedTimestamp(timestamp: String)
 }

@@ -595,7 +595,7 @@ fun CatalogPickerDialog(
                                             enableLightbox = false,
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
-                                            val displayText = item.catalogCode?.takeIf { it.isNotBlank() } ?: item.title
+                                            val displayText = item.catalogCode?.takeIf { it.isNotBlank() } ?: item.displayTitle
                                             Text(displayText, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                                             Spacer(modifier = Modifier.height(4.dp))
                                             val formattedFaceValue =

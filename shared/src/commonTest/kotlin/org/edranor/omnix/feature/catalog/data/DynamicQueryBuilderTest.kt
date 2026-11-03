@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.catalog.data
 import org.edranor.omnix.domain.query.QueryExpr
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class DynamicQueryBuilderTest {
@@ -628,7 +629,7 @@ class DynamicQueryBuilderTest {
         val sql = builder.buildWhereClause(ast, null)
         assertTrue(
             sql.contains(
-                "(SELECT status FROM inventory_item_view WHERE reference_item_id = id LIMIT 1) = ?",
+                "(SELECT inv.status FROM inventory_item_view inv WHERE inv.reference_item_id = reference_item_view.id LIMIT 1) COLLATE NOCASE = ?",
             ),
         )
         assertEquals("OWNED", builder.binds[0])
@@ -694,5 +695,33 @@ class DynamicQueryBuilderTest {
                 "reference_item_id IN (SELECT rit.reference_item_id FROM reference_item_theme rit JOIN theme t ON rit.theme_id = t.id)",
             ),
         )
+    }
+
+    @Test
+    fun testStatusQueryCaseInsensitiveAndNormalized() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = true)
+        val ast = org.edranor.omnix.domain.query.QueryParser("status = \"sold\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("status COLLATE NOCASE = ?"))
+        assertEquals("SOLD", builder.binds[0])
+
+        val disposalBuilder = DynamicQueryBuilder(isInventoryQuery = true)
+        val disposalAst = org.edranor.omnix.domain.query.QueryParser("status = \"disposal\"").parse()
+        val disposalSql = disposalBuilder.buildWhereClause(disposalAst, null)
+        assertTrue(disposalSql.contains("status COLLATE NOCASE = ?"))
+        assertEquals("FOR_SALE", disposalBuilder.binds[0])
+    }
+
+    @Test
+    fun testQueryWithCommaSeparatorPreservesSubsequentExpressions() {
+        val ast = org.edranor.omnix.domain.query.QueryParser("inventory, status=sold").parse()
+        assertNotNull(ast)
+        assertTrue(ast is org.edranor.omnix.domain.query.QueryExpr.And)
+        val andExpr = ast as org.edranor.omnix.domain.query.QueryExpr.And
+        assertTrue(andExpr.left is org.edranor.omnix.domain.query.QueryExpr.TextSearch)
+        assertTrue(andExpr.right is org.edranor.omnix.domain.query.QueryExpr.Condition)
+        val cond = andExpr.right as org.edranor.omnix.domain.query.QueryExpr.Condition
+        assertEquals("status", cond.field)
+        assertEquals("sold", cond.value)
     }
 }

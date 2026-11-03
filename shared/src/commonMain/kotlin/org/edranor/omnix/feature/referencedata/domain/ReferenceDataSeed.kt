@@ -32,6 +32,7 @@ data class CountrySeed(
     val code: String? = null,
     val displayName: String? = null,
     val defaultCatalogs: Map<String, String>? = null,
+    val defaultChannel: String? = null,
 ) {
     /** Resolved display name. */
     val effectiveDisplayName: String? get() = displayName

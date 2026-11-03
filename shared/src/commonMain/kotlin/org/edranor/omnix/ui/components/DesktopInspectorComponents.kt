@@ -270,6 +270,7 @@ fun DesktopFormField(
     modifier: Modifier = Modifier,
     placeholder: String? = null,
     suffix: String? = null,
+    enabled: Boolean = true,
     readOnly: Boolean = false,
     singleLine: Boolean = true,
     isError: Boolean = false,
@@ -291,7 +292,7 @@ fun DesktopFormField(
         }
         Surface(
             shape = RoundedCornerShape(6.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = if (enabled) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
             border =
                 BorderStroke(
                     1.dp,
@@ -344,12 +345,13 @@ fun DesktopFormField(
                     BasicTextField(
                         value = value,
                         onValueChange = onValueChange,
+                        enabled = enabled,
                         readOnly = readOnly,
                         singleLine = singleLine,
                         keyboardOptions = keyboardOptions,
                         textStyle =
                             MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         modifier = textFieldModifier,
@@ -413,6 +415,7 @@ fun DesktopFormField(
     modifier: Modifier = Modifier,
     placeholder: String? = null,
     suffix: String? = null,
+    enabled: Boolean = true,
     readOnly: Boolean = false,
     singleLine: Boolean = true,
     isError: Boolean = false,
@@ -434,7 +437,7 @@ fun DesktopFormField(
         }
         Surface(
             shape = RoundedCornerShape(6.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = if (enabled) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
             border =
                 BorderStroke(
                     1.dp,
@@ -481,12 +484,13 @@ fun DesktopFormField(
                     BasicTextField(
                         value = value,
                         onValueChange = onValueChange,
+                        enabled = enabled,
                         readOnly = readOnly,
                         singleLine = singleLine,
                         keyboardOptions = keyboardOptions,
                         textStyle =
                             MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         modifier = textFieldModifier,

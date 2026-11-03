@@ -995,7 +995,7 @@ fun CompanionCatalogTab(
 
         acquiringItem?.let { item ->
             CompanionAcquireItemDialog(
-                itemTitle = item.title,
+                itemTitle = item.displayTitle,
                 catalogCode = item.catalogCode,
                 conditions = conditions,
                 locations = availableLocations,
@@ -1121,7 +1121,7 @@ private fun CompanionCatalogItemCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = item.title,
+                        text = item.displayTitle,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,

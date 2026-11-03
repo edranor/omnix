@@ -242,8 +242,15 @@ class QueryParser(private val input: String) {
         if (isEof()) return null
         val exprs = mutableListOf<QueryExpr>()
         while (!isEof()) {
+            while (peek().type == TokenType.COMMA) {
+                next()
+            }
+            if (isEof()) break
             val expr = parseExpression() ?: break
             exprs.add(expr)
+            while (peek().type == TokenType.COMMA) {
+                next()
+            }
         }
         if (exprs.isEmpty()) return null
 

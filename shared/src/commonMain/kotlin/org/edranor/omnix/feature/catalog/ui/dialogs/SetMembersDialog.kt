@@ -325,7 +325,7 @@ internal fun SetMembersDialog(
                                             }
                                             Spacer(Modifier.width(6.dp))
                                         }
-                                        Text(item.title, style = MaterialTheme.typography.bodyMedium)
+                                        Text(item.displayTitle, style = MaterialTheme.typography.bodyMedium)
                                     }
                                     val subInfo =
                                         buildList {

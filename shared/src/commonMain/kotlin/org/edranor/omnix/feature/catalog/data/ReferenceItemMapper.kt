@@ -83,7 +83,7 @@ fun mapToDomainModel(
     section_id: String? = null,
     section_name: String? = null,
     section_display_name: String? = null,
-    title: String,
+    title: String? = null,
     issue_year: Long?,
     issue_date: String?,
     issue_date_num: Long?,

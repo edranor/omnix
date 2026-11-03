@@ -120,6 +120,8 @@ fun InventoryListScreen(
     viewModel: InventoryListViewModel = koinViewModel(),
     layoutViewModel: InventoryLayoutViewModel = koinViewModel(),
     allocationViewModel: InventoryAllocationViewModel? = null,
+    settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
+    bulkPublishUseCase: org.edranor.omnix.feature.storefront.domain.BulkPublishStorefrontUseCase? = null,
 ) {
     val viewState by viewModel.state.collectAsState()
     val searchQuery = viewState.searchQuery
@@ -157,6 +159,13 @@ fun InventoryListScreen(
     var showManageDatasetsDialog by remember { mutableStateOf(false) }
     var referenceItemIdForPageSet by remember { mutableStateOf<String?>(null) }
     var bulkAddToPageSetReferenceItemIds by remember { mutableStateOf<List<String>?>(null) }
+    var showBulkPublishStorefrontDialog by remember { mutableStateOf(false) }
+    var bulkPublishCandidates by remember { mutableStateOf<List<InventoryItemDetailsModel>?>(null) }
+    val resolvedSettingsRepo = settingsRepository
+        ?: org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.domain.repository.SettingsRepository>()
+    val resolvedBulkPublishUseCase = bulkPublishUseCase
+        ?: org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.feature.storefront.domain.BulkPublishStorefrontUseCase>()
+    val isStorefrontEnabled = resolvedSettingsRepo?.isStorefrontEnabled?.collectAsState()?.value ?: false
 
     var editingInventoryItem by remember { mutableStateOf<InventoryItemDetailsModel?>(null) }
     var editingStatusOverride by remember { mutableStateOf<InventoryStatus?>(null) }
@@ -249,6 +258,24 @@ fun InventoryListScreen(
         selectedSet = selectedSet,
         conditions = conditions,
     )
+
+    if (showBulkPublishStorefrontDialog && bulkPublishCandidates != null && resolvedBulkPublishUseCase != null && resolvedSettingsRepo != null) {
+        org.edranor.omnix.feature.storefront.ui.BulkPublishStorefrontDialog(
+            showDialog = showBulkPublishStorefrontDialog,
+            items = bulkPublishCandidates ?: emptyList(),
+            onDismissRequest = {
+                showBulkPublishStorefrontDialog = false
+                bulkPublishCandidates = null
+            },
+            useCase = resolvedBulkPublishUseCase,
+            settingsRepository = resolvedSettingsRepo,
+            onPublishCompleted = { res ->
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Published ${res.successCount} of ${res.totalProcessed} item(s) to Storefront")
+                }
+            },
+        )
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideScreen = maxWidth >= 768.dp
@@ -356,6 +383,15 @@ fun InventoryListScreen(
                     onShowAcquireLot = { showAcquireLotDialog = true },
                     onShowBulkStatus = { showBulkStatusDialog = true },
                     onShowBulkTransferLocation = { showBulkTransferLocationDialog = true },
+                    onShowBulkPublishStorefront = if (isStorefrontEnabled) {
+                        {
+                            coroutineScope.launch {
+                                val matching = viewModel.getAllMatchingItems()
+                                bulkPublishCandidates = matching
+                                showBulkPublishStorefrontDialog = true
+                            }
+                        }
+                    } else null,
                     onBulkAddToPageSet = {
                         coroutineScope.launch {
                             val matchingItems = viewModel.getAllMatchingItems()
@@ -682,6 +718,14 @@ fun InventoryListScreen(
                                             referenceItemIdForPageSet = refId
                                         }
                                     },
+                                    onPublishToStorefront = if (isStorefrontEnabled) {
+                                        { id ->
+                                            currentItems.find { it.id == id }?.let { item ->
+                                                bulkPublishCandidates = listOf(item)
+                                                showBulkPublishStorefrontDialog = true
+                                            }
+                                        }
+                                    } else null,
                                     onExecuteTool = { tool, refItem -> viewModel.executeTool(tool, refItem) },
                                     autoFocus = !showSearchBar,
                                 )

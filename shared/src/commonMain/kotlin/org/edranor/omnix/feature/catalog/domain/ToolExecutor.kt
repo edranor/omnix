@@ -137,7 +137,7 @@ open class ToolExecutor(
 
         // Base reference_item
         result = result.replace("{reference_item.id}", processValue(item.id))
-        result = result.replace("{reference_item.title}", processValue(item.title))
+        result = result.replace("{reference_item.title}", processValue(item.displayTitle))
         result = result.replace("{reference_item.catalog_code}", processValue(item.catalogCode ?: ""))
         result = result.replace("{reference_item.issue_year}", processValue(item.issueYear?.toString() ?: ""))
         result = result.replace("{reference_item.issue_date}", processValue(item.issueDate ?: ""))

@@ -42,7 +42,7 @@ class UpdateItemDetailsUseCase(
     suspend fun updateItemDetails(
         currentItem: ReferenceItemModel,
         validationRules: List<FieldDefinition>,
-        title: String,
+        title: String? = null,
         issueDate: String?,
         faceValue: String?,
         denominationText: String? = null,
@@ -114,8 +114,13 @@ class UpdateItemDetailsUseCase(
                 itemContext = contextJson,
             )
 
-        val issueYear = issueDate?.take(4)?.toLongOrNull()
-        val issueDateNum = issueDate?.let { parseDateToNum(it) }
+        val issueYear =
+            issueDate?.let { dateStr ->
+                val match = Regex("""\b(1[0-9]{3}|20[0-2][0-9])(?:[a-zA-Z]{1,2})?\b""").find(dateStr)
+                match?.groupValues?.get(1)?.toLongOrNull()
+                    ?: dateStr.trim().take(4).toLongOrNull()?.takeIf { it in 1000L..9999L }
+            }
+        val issueDateNum = issueDate?.let { parseDateToNum(it) }?.takeIf { it in 10000101L..99991231L }
 
         // Country on an existing item is structural and immutable.
         val countryId = currentItem.countryId?.value

@@ -262,12 +262,15 @@ class CatalogViewModel(
         val savedCountryGroupId = settingsRepository.lastSelectedCountryGroupId.value.ifBlank { null }
         val savedSectionId = settingsRepository.lastSelectedSectionId.value.ifBlank { null }
         val savedThemeId = settingsRepository.lastSelectedThemeId.value.ifBlank { null }
+        val savedCatalogSetId = settingsRepository.lastSelectedCatalogSetId.value.ifBlank { null }
         _state.update { currentState ->
             currentState.copy(
                 geoCountryId = savedCountryId,
                 geoCountryGroupId = savedCountryGroupId,
                 geoSectionId = savedSectionId,
                 thematicThemeId = savedThemeId,
+                geoSetId = savedCatalogSetId,
+                selectedSetId = if (initialMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.GEOGRAPHIC) savedCatalogSetId else null,
             )
         }
         reduce(CatalogAction.SidebarModeChanged(initialMode))
@@ -432,12 +435,16 @@ class CatalogViewModel(
 
     private fun observeItemCounts() {
         viewModelScope.launch {
+            _state.map { it.activeCategoryId }.distinctUntilChanged().collect { catId ->
+                repository.backfillSectionIds(catId)
+            }
+        }
+        viewModelScope.launch {
             combine(
                 _state.map { it.activeCategoryId }.distinctUntilChanged(),
                 refreshTrigger,
             ) { catId, _ -> catId }
                 .flatMapLatest { catId ->
-                    repository.backfillSectionIds(catId)
                     combine(
                         repository.getItemCountsByCountry(catId),
                         repository.getItemCountsBySection(catId),
@@ -457,6 +464,14 @@ class CatalogViewModel(
                 val currentSetId = _state.value.selectedSetId
                 if (currentSetId != null && sets.none { it.id == currentSetId }) {
                     handleSelectSet(null)
+                } else if (currentSetId == null) {
+                    val savedSetId = settingsRepository.lastSelectedCatalogSetId.value
+                    if (savedSetId.isNotBlank()) {
+                        val matchingSet = sets.find { it.id == savedSetId }
+                        if (matchingSet != null) {
+                            handleSelectSet(matchingSet, persist = false)
+                        }
+                    }
                 }
             }
         }
@@ -511,7 +526,10 @@ class CatalogViewModel(
 
     private fun setupSearchPipeline() {
         viewModelScope.launch {
-            _state.map { it.toEffectiveScope() }.distinctUntilChanged()
+            combine(
+                _state.map { it.toEffectiveScope() }.distinctUntilChanged(),
+                refreshTrigger,
+            ) { scope, _ -> scope }
                 .flatMapLatest { scope ->
                     repository.searchReferenceItemsCount(scope.toEffectiveQuery(), scope.categoryId)
                 }.collect { count ->
@@ -586,6 +604,10 @@ class CatalogViewModel(
             -> handleLoadVariantsIntent(intent)
             is CatalogIntent.SaveImage -> handleSaveImage(intent.itemId, intent.imageData)
             is CatalogIntent.DeleteReferenceItem -> handleDeleteReferenceItem(intent.id, intent.onError)
+            is CatalogIntent.RemoveItemFromSet -> handleRemoveItemFromSet(intent.setId, intent.referenceItemId)
+            is CatalogIntent.AddItemToSet -> handleAddItemToSet(intent.setId, intent.referenceItemId)
+            is CatalogIntent.RemoveItemFromTheme -> handleRemoveItemFromTheme(intent.themeId, intent.referenceItemId)
+            is CatalogIntent.AddItemToTheme -> handleAddItemToTheme(intent.themeId, intent.referenceItemId)
             is CatalogIntent.ExcludeFromView -> {
                 val newQuery = org.edranor.omnix.domain.query.QueryExclusionHelper.appendExclusion(_state.value.searchQuery, intent.itemId)
                 processIntent(CatalogIntent.SetSearchQuery(newQuery))
@@ -1039,6 +1061,7 @@ class CatalogViewModel(
             settingsRepository.updateLastSelectedCountryId(country?.id ?: "")
             settingsRepository.updateLastSelectedCountryGroupId("")
             settingsRepository.updateLastSelectedSectionId("")
+            settingsRepository.updateLastSelectedCatalogSetId("")
         }
         reduce(CatalogAction.CountrySelected(country?.id))
     }
@@ -1051,6 +1074,7 @@ class CatalogViewModel(
             settingsRepository.updateLastSelectedCountryGroupId(countryGroup?.id ?: "")
             settingsRepository.updateLastSelectedCountryId("")
             settingsRepository.updateLastSelectedSectionId("")
+            settingsRepository.updateLastSelectedCatalogSetId("")
         }
         reduce(CatalogAction.CountryGroupSelected(countryGroup?.id))
     }
@@ -1061,6 +1085,7 @@ class CatalogViewModel(
     ) {
         if (persist) {
             settingsRepository.updateLastSelectedSectionId(section?.id ?: "")
+            settingsRepository.updateLastSelectedCatalogSetId("")
         }
         reduce(CatalogAction.SectionSelected(section?.id))
     }
@@ -1074,13 +1099,20 @@ class CatalogViewModel(
             settingsRepository.updateLastSelectedCountryId(country?.id ?: "")
             settingsRepository.updateLastSelectedCountryGroupId("")
             settingsRepository.updateLastSelectedSectionId(section?.id ?: "")
+            settingsRepository.updateLastSelectedCatalogSetId("")
         }
         reduce(CatalogAction.CountrySelected(country?.id))
         reduce(CatalogAction.SectionSelected(section?.id))
     }
 
-    private fun handleSelectSet(set: CollectibleSetModel?) {
+    private fun handleSelectSet(
+        set: CollectibleSetModel?,
+        persist: Boolean = true,
+    ) {
         val newSetId = set?.id
+        if (persist) {
+            settingsRepository.updateLastSelectedCatalogSetId(newSetId ?: "")
+        }
         reduce(CatalogAction.SetSelected(newSetId))
     }
 
@@ -1097,6 +1129,7 @@ class CatalogViewModel(
                 settingsRepository.updateLastSelectedCountryId("")
                 settingsRepository.updateLastSelectedCountryGroupId("")
                 settingsRepository.updateLastSelectedSectionId("")
+                settingsRepository.updateLastSelectedCatalogSetId("")
             }
         }
     }
@@ -1609,6 +1642,70 @@ class CatalogViewModel(
         id: String,
         onError: ((String) -> Unit)? = null,
     ) = processIntent(CatalogIntent.DeleteReferenceItem(id, onError))
+
+    private fun handleRemoveItemFromSet(setId: String, referenceItemId: String) {
+        viewModelScope.launch {
+            try {
+                setRepository?.removeItemFromSet(setId, referenceItemId)
+                refreshTrigger.value += 1
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun handleAddItemToSet(setId: String, referenceItemId: String) {
+        viewModelScope.launch {
+            try {
+                setRepository?.addItemToSet(setId, referenceItemId)
+                refreshTrigger.value += 1
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun handleRemoveItemFromTheme(themeId: String, referenceItemId: String) {
+        viewModelScope.launch {
+            try {
+                themeRepository?.removeItemFromTheme(themeId, referenceItemId)
+                refreshTrigger.value += 1
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun handleAddItemToTheme(themeId: String, referenceItemId: String) {
+        viewModelScope.launch {
+            try {
+                themeRepository?.addItemsToTheme(themeId, listOf(referenceItemId))
+                refreshTrigger.value += 1
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** Removes a reference item from a collectible set. */
+    fun removeItemFromSet(setId: String, referenceItemId: String) =
+        processIntent(CatalogIntent.RemoveItemFromSet(setId, referenceItemId))
+
+    /** Adds a reference item to a collectible set. */
+    fun addItemToSet(setId: String, referenceItemId: String) =
+        processIntent(CatalogIntent.AddItemToSet(setId, referenceItemId))
+
+    /** Removes a reference item from a theme. */
+    fun removeItemFromTheme(themeId: String, referenceItemId: String) =
+        processIntent(CatalogIntent.RemoveItemFromTheme(themeId, referenceItemId))
+
+    /** Adds a reference item to a theme. */
+    fun addItemToTheme(themeId: String, referenceItemId: String) =
+        processIntent(CatalogIntent.AddItemToTheme(themeId, referenceItemId))
 
     /** Retrieves json keys present in items that are not in the active category schema. */
     suspend fun getOrphanKeys(): List<String> = categorySchemaUseCases.getOrphanKeys(_state.value.activeCategoryId)

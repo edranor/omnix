@@ -19,17 +19,24 @@ package org.edranor.omnix.feature.referencedata.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +57,7 @@ import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.feature.storefront.domain.SalesChannelModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
@@ -90,6 +99,8 @@ fun CountryEditor(
     editingCountry: CountryModel?,
     deletingCountry: CountryModel?,
     isAdding: Boolean,
+    isStorefrontEnabled: Boolean = false,
+    availableChannels: List<SalesChannelModel> = emptyList(),
     appError: String?,
     countryDefaultCatalogs: Map<String, String?>,
     onSetAdding: (Boolean) -> Unit,
@@ -102,14 +113,17 @@ fun CountryEditor(
         code: String,
         displayName: String,
         defaultCatalogs: Map<String, String?>,
+        defaultChannel: String,
     ) -> Unit,
     onClearError: () -> Unit,
 ) {
-    val columns =
-        listOf(
+    val columns = buildList {
+        add(
             CrudColumn<CountryModel>("Name", 2f) {
                 Text(it.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            },
+            }
+        )
+        add(
             CrudColumn<CountryModel>("Code", 1f) {
                 it.code?.takeIf { c -> c.isNotBlank() }?.let { c ->
                     Surface(
@@ -124,7 +138,9 @@ fun CountryEditor(
                         )
                     }
                 } ?: Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
-            },
+            }
+        )
+        add(
             CrudColumn<CountryModel>("Display Name", 1f) {
                 Text(
                     text = it.displayName?.takeIf { d -> d.isNotBlank() } ?: "—",
@@ -137,8 +153,30 @@ fun CountryEditor(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            },
+            }
         )
+        if (isStorefrontEnabled) {
+            add(
+                CrudColumn<CountryModel>("Default Channel", 1f) { item ->
+                    val isDirect = item.defaultChannel.equals("DIRECT", ignoreCase = true)
+                    val label = availableChannels.find { it.id.equals(item.defaultChannel, ignoreCase = true) }?.displayName
+                        ?: if (isDirect) "Direct" else item.defaultChannel
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = if (isDirect) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDirect) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            )
+        }
+    }
 
     CrudListEditor(
         title = "Countries",
@@ -158,6 +196,8 @@ fun CountryEditor(
                         catalogs = catalogs,
                         categories = categories,
                         countryDefaultCatalogs = countryDefaultCatalogs,
+                        isStorefrontEnabled = isStorefrontEnabled,
+                        availableChannels = availableChannels,
                         onClose = {
                             onSetAdding(false)
                             onSetEditing(null)
@@ -210,13 +250,16 @@ private fun CountryInspectorPane(
     catalogs: List<PublisherModel>,
     categories: List<CategoryModel>,
     countryDefaultCatalogs: Map<String, String?>,
+    isStorefrontEnabled: Boolean,
+    availableChannels: List<SalesChannelModel>,
     onClose: () -> Unit,
-    onSave: (name: String, code: String, displayName: String, defaultCatalogs: Map<String, String?>) -> Unit,
+    onSave: (name: String, code: String, displayName: String, defaultCatalogs: Map<String, String?>, defaultChannel: String) -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
     var name by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.name ?: "") }
     var code by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.code ?: "") }
     var displayName by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.displayName ?: "") }
+    var defaultChannel by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.defaultChannel ?: "EBAY") }
 
     var defaultCatalogs by remember(isAdding, editingCountry, countryDefaultCatalogs) {
         mutableStateOf(countryDefaultCatalogs)
@@ -264,6 +307,64 @@ private fun CountryInspectorPane(
                 onValueChange = { displayName = it },
                 placeholder = "e.g. UK",
             )
+
+            if (isStorefrontEnabled) {
+                var channelDropdownExpanded by remember { mutableStateOf(false) }
+                val currentChannelObj = availableChannels.find { it.id.equals(defaultChannel, ignoreCase = true) }
+                val currentChannelLabel = currentChannelObj?.displayName ?: defaultChannel
+
+                DesktopDropdownField(
+                    label = "Default Storefront Sales Channel",
+                    value = currentChannelLabel,
+                    expanded = channelDropdownExpanded,
+                    onExpandedChange = { channelDropdownExpanded = it },
+                ) {
+                    availableChannels.forEach { ch ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(ch.displayName, fontWeight = FontWeight.Medium)
+                                    if (ch.description.isNotBlank()) {
+                                        Text(
+                                            ch.description,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            },
+                            onClick = {
+                                defaultChannel = ch.id
+                                channelDropdownExpanded = false
+                            },
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Storefront,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Storefront sales channel disabled (Configure in Settings)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                    }
+                }
+            }
 
             if (categories.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -314,7 +415,7 @@ private fun CountryInspectorPane(
 
         DesktopInspectorFooter(
             onCancel = onClose,
-            onSave = { onSave(name, code, displayName, defaultCatalogs) },
+            onSave = { onSave(name, code, displayName, defaultCatalogs, defaultChannel) },
             onDelete = onDelete,
             saveEnabled = name.isNotBlank() && code.isNotBlank(),
             saveText = if (isAdding) "Create Country" else "Save Changes",

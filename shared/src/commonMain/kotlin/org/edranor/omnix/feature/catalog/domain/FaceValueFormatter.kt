@@ -41,6 +41,11 @@ object FaceValueFormatter {
     // Matches whole shillings with suffix s, e.g. 2s, 10s
     private val WHOLE_SHILLING_REGEX = Regex("""^(\d+)[sS]$""")
 
+    private val PRE_DECIMAL_DENOM_NAME_REGEX = Regex(
+        """^(?:Sixpence|Threepence|Penny|Pennies|Halfpenny|Farthing|Shilling|Florin|Crown|Double Florin|Groat|Fourpence)$""",
+        RegexOption.IGNORE_CASE
+    )
+
     fun formatDisplayFaceValue(
         faceValue: String?,
         denominationSymbol: String?,
@@ -65,7 +70,9 @@ object FaceValueFormatter {
         val isPenny =
             denominationSymbol?.trim()?.equals("d", ignoreCase = true) == true ||
                 denominationName?.contains("penn", ignoreCase = true) == true ||
-                denominationDisplayName?.contains("penn", ignoreCase = true) == true
+                denominationName?.contains("pence", ignoreCase = true) == true ||
+                denominationDisplayName?.contains("penn", ignoreCase = true) == true ||
+                denominationDisplayName?.contains("pence", ignoreCase = true) == true
 
         // Explicit overrides take highest precedence if specified
         if (hasExplicitPrefix || hasExplicitSuffix) {
@@ -120,7 +127,8 @@ object FaceValueFormatter {
                 return "${wholeSMatch.groupValues[1]}/-"
             }
         } else {
-            val wholeSMatch = WHOLE_SHILLING_REGEX.matchEntire(cleanFv)
+            val wholeSMatch =
+                WHOLE_SHILLING_REGEX.matchEntire(cleanFv)
             if (wholeSMatch != null) {
                 return "${wholeSMatch.groupValues[1]}/-"
             }
@@ -145,6 +153,9 @@ object FaceValueFormatter {
         }
 
         if (sym.isNotBlank()) {
+            if (PRE_DECIMAL_DENOM_NAME_REGEX.matches(sym) && (cleanFv.endsWith("d", ignoreCase = true) || cleanFv.contains("/"))) {
+                return cleanFv
+            }
             return if (cleanFv.startsWith(sym, ignoreCase = true) || cleanFv.endsWith(sym, ignoreCase = true)) {
                 cleanFv
             } else {
@@ -185,7 +196,9 @@ object FaceValueFormatter {
         val isPenny =
             denominationSymbol?.trim()?.equals("d", ignoreCase = true) == true ||
                 denominationName?.contains("penn", ignoreCase = true) == true ||
-                denominationDisplayName?.contains("penn", ignoreCase = true) == true
+                denominationName?.contains("pence", ignoreCase = true) == true ||
+                denominationDisplayName?.contains("penn", ignoreCase = true) == true ||
+                denominationDisplayName?.contains("pence", ignoreCase = true) == true
 
         // 1. Whole shillings with dash (e.g. 10/-, 2/-)
         val dashMatch = SHILLING_EVEN_DASH_REGEX.matchEntire(clean)

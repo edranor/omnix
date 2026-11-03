@@ -114,6 +114,18 @@ sealed interface CatalogIntent {
 
     data class DeleteReferenceItem(val id: String, val onError: ((String) -> Unit)?) : CatalogIntent
 
+    /** Intent to remove an item from a collectible set. */
+    data class RemoveItemFromSet(val setId: String, val referenceItemId: String) : CatalogIntent
+
+    /** Intent to add an item to a collectible set (e.g. for undoing removal). */
+    data class AddItemToSet(val setId: String, val referenceItemId: String) : CatalogIntent
+
+    /** Intent to remove an item from a theme. */
+    data class RemoveItemFromTheme(val themeId: String, val referenceItemId: String) : CatalogIntent
+
+    /** Intent to add an item to a theme (e.g. for undoing removal). */
+    data class AddItemToTheme(val themeId: String, val referenceItemId: String) : CatalogIntent
+
     /** Intent to exclude a specific reference item from view by appending to the search query. */
     data class ExcludeFromView(val itemId: String) : CatalogIntent
 

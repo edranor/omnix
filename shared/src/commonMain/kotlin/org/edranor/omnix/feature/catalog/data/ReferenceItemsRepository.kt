@@ -37,6 +37,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.edranor.omnix.core.events.OmnixEvent
 import org.edranor.omnix.core.events.OmnixEventBus
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.core.utils.getCurrencySymbol
 import org.edranor.omnix.database.OmnixDatabase
@@ -329,6 +330,14 @@ class ReferenceItemsRepositoryImpl(
         return queries.getReferenceItemIdBySource(sourceId, sourceRef).executeAsOneOrNull()
     }
 
+    override fun findReferenceItemIdsByImageFilename(fileName: String): List<String> {
+        return queries.findReferenceItemIdsByImageFilename(fileName).executeAsList()
+    }
+
+    override fun getReferenceItemIdsByDataSourceItemId(sourceRef: String): List<String> {
+        return queries.findReferenceItemIdsByDataSourceItemId(sourceRef).executeAsList()
+    }
+
     override fun getReferenceItemIdByPublisherCode(
         publisherCode: String,
         codeValue: String,
@@ -349,7 +358,7 @@ class ReferenceItemsRepositoryImpl(
         countryCode: String?,
         countryName: String?,
         issueYear: Long?,
-        title: String,
+        title: String?,
         categoryCode: String?,
         faceValue: String?,
         faceValueNum: Double?,
@@ -472,7 +481,7 @@ class ReferenceItemsRepositoryImpl(
     @Suppress("LongParameterList")
     override suspend fun updateReferenceItem(
         id: String,
-        title: String,
+        title: String?,
         issueYear: Long?,
         issueDate: String?,
         issueDateNum: Long?,
@@ -596,7 +605,11 @@ class ReferenceItemsRepositoryImpl(
 
     override suspend fun backfillSectionIds(categoryId: String?) {
         withContext(dispatcher) {
-            queries.backfillSectionIdsForCategory(categoryId)
+            try {
+                queries.backfillSectionIdsForCategory(categoryId)
+            } catch (e: Exception) {
+                OmnixLogger.w("ReferenceItemsRepository", "backfillSectionIds skipped due to lock/error: ${e.message}")
+            }
         }
     }
 
@@ -705,7 +718,7 @@ class ReferenceItemsRepositoryImpl(
                             val detailsObj = Json.parseToJsonElement(item.details ?: "{}").jsonObject
                             val nativeFields =
                                 mapOf(
-                                    "title" to item.title,
+                                    "title" to (item.title ?: ""),
                                     "issued" to (item.issue_date ?: ""),
                                     "face_value" to (item.face_value ?: ""),
                                     "denomination" to (item.denomination_name ?: item.denomination_symbol ?: ""),
@@ -875,7 +888,8 @@ class ReferenceItemsRepositoryImpl(
         val existing = queries.getCountryByName(name).executeAsOneOrNull()
         if (existing != null) return existing.id
         val newId = "co_${name.hashCode().toUInt()}"
-        queries.insertCountry(newId, name, null, name)
+        val defaultChannel = org.edranor.omnix.feature.referencedata.data.resolveDefaultCountryChannel(name, null)
+        queries.insertCountryWithChannel(newId, name, null, name, defaultChannel)
         return newId
     }
 

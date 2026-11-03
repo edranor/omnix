@@ -121,7 +121,7 @@ class CsvExporter(
             onProgress?.invoke(index + 1, total, "Formatting row ${index + 1} of $total...")
             val row = mutableListOf<String>()
             row.add(item.id)
-            row.add(item.title)
+            row.add(item.displayTitle)
 
             val category = item.categoryId?.value?.let { categoryMap[it] }
             row.add(category?.name ?: "")

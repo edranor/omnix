@@ -192,6 +192,99 @@ class InventoryRepositoryImpl(
         syncDeltaTracker?.recordInventoryItems(items)
     }
 
+    override suspend fun upsertInventoryItems(items: List<InventoryItemModel>) {
+        if (items.isEmpty()) return
+        withContext(dispatcher) {
+            items.chunked(500).forEach { chunk ->
+                queries.transaction {
+                    chunk.forEach { item ->
+                        if (item.lotId != null) {
+                            queries.insertOrReplaceInventoryItemWithLot(
+                                id = item.id,
+                                lot_id = item.lotId,
+                                reference_item_id = item.referenceItemId,
+                                condition_id = item.conditionId,
+                                status = item.status.name,
+                                custom_attributes = item.customAttributes,
+                                acquisition_date = item.acquisitionDate,
+                                acquisition_date_num = item.acquisitionDateNum,
+                                acquired_from = item.acquiredFrom,
+                                sold_date = item.soldDate,
+                                sold_date_num = item.soldDateNum,
+                                sold_to = item.soldTo,
+                                disposition_notes = item.dispositionNotes,
+                            )
+                        } else {
+                            queries.insertOrReplaceInventoryItem(
+                                id = item.id,
+                                reference_item_id = item.referenceItemId,
+                                condition_id = item.conditionId,
+                                status = item.status.name,
+                                custom_attributes = item.customAttributes,
+                                acquisition_date = item.acquisitionDate,
+                                acquisition_date_num = item.acquisitionDateNum,
+                                acquired_from = item.acquiredFrom,
+                                sold_date = item.soldDate,
+                                sold_date_num = item.soldDateNum,
+                                sold_to = item.soldTo,
+                                disposition_notes = item.dispositionNotes,
+                            )
+                        }
+
+                        if (item.financialDetails != null) {
+                            val fin = item.financialDetails
+                            queries.insertInventoryItemFinancial(
+                                inventory_item_id = item.id,
+                                currency = fin.currency,
+                                purchase_price = fin.purchasePrice,
+                                original_purchase_price = fin.originalPurchasePrice,
+                                original_currency = fin.originalCurrency,
+                                cost_additional = fin.costAdditional ?: 0.0,
+                                current_value = fin.currentValue,
+                                sold_price = fin.soldPrice,
+                            )
+                        } else {
+                            queries.deleteInventoryItemFinancial(item.id)
+                        }
+
+                        if (item.certification != null) {
+                            val cert = item.certification
+                            queries.insertInventoryItemCertification(
+                                inventory_item_id = item.id,
+                                cert_service = cert.service,
+                                cert_number = cert.certNumber,
+                                cert_grade = cert.grade,
+                                cert_url = cert.url,
+                            )
+                        } else {
+                            queries.deleteInventoryItemCertification(item.id)
+                        }
+
+                        item.locationQuantities.forEach { locationQuantity ->
+                            queries.insertOrUpdateLocationQuantity(
+                                inventory_item_id = item.id,
+                                location_id = locationQuantity.locationId,
+                                quantity = locationQuantity.quantity.toLong(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        items.forEach { item ->
+            eventBus?.emit(
+                OmnixEvent.InventoryItemAcquired(
+                    inventoryId = item.id,
+                    referenceItemId = item.referenceItemId,
+                    purchasePrice = item.financialDetails?.purchasePrice,
+                    locationId = item.locationQuantities.firstOrNull()?.locationId,
+                ),
+            )
+            appEventBus?.notifyReferenceItemUpdated(item.referenceItemId ?: "")
+        }
+        syncDeltaTracker?.recordInventoryItems(items)
+    }
+
     override suspend fun updateInventoryItem(item: InventoryItemModel) {
         withContext(dispatcher) {
             queries.transaction {

@@ -219,6 +219,10 @@ Omnix provides several pathways to bring collection data into your catalog:
    - Because spreadsheets from Excel or external clubs use widely different column layouts and field names, Omnix uses lightweight **Custom JavaScript Importers** powered by an embedded QuickJS engine.
    - If your spreadsheet does not match the Colnect or Omnix export format, you can register a parsing script under **Settings > Importers** (or select one from the **Custom JS Importer** dropdown in the import dialog) to map your spreadsheet's unique columns into Omnix catalog fields.
 
+4. **Omnix Catalog Format (OCF / E-Commerce Feeds)**:
+   - For web stores or external catalog databases (such as Drupal/Ubercart, WooCommerce, or Shopify exports), Omnix automatically recognizes the **Omnix Catalog Format (OCF)**.
+   - When importing an OCF `.json` file, Omnix automatically creates both the **catalog reference entries** (monarch/period sections, series sets, item specifications) and the linked **physical inventory specimens** (carrying over condition grades, status `FOR_SALE` or `SOLD`, asking price `current_value`, sale date, buyer info, and `sold_price`).
+
 ### Data Cleansing & Filtering at Import (`cleanItem`)
 
 External catalogs (such as Colnect) frequently contain inconsistent metadata, irregular face value notations, or unwanted records. Rather than manually editing items after import or needing external Python scripts, Omnix lets you hook directly into the import process with a simple JavaScript function: `cleanItem(item)`.

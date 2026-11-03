@@ -136,7 +136,7 @@ fun FrameWindowScope.DesktopApp(
         var importedCount by remember { mutableStateOf<Int?>(null) }
         var settingsToImport by remember { mutableStateOf<Map<String, String>?>(null) }
         var pendingRestart by remember { mutableStateOf(false) }
-        var importProgress by remember { mutableStateOf<Triple<Int, Int, String>?>(null) }
+        var importProgress by remember { mutableStateOf<org.edranor.omnix.ImportProgressState?>(null) }
         val databaseSettingsRepo =
             remember(databaseRestartTrigger) { org.edranor.omnix.data.repository.DatabaseSettingsRepository(database) }
         val customScriptRepo =
@@ -245,16 +245,19 @@ fun FrameWindowScope.DesktopApp(
                         useCase = org.koin.core.context.GlobalContext.get().get(),
                         onDismiss = { refreshNeeded ->
                             bulkImportFiles = null
-                            if (refreshNeeded) databaseRestartTrigger++
+                            if (refreshNeeded) {
+                                org.edranor.omnix.core.utils.ImageMemoryCache.clear()
+                                val appEventBus = org.koin.core.context.GlobalContext.getOrNull()
+                                    ?.getOrNull<org.edranor.omnix.core.eventbus.AppEventBus>()
+                                appEventBus?.notifyReferenceItemUpdated("")
+                            }
                         },
                     )
                 }
 
-                importProgress?.let { (current, total, fileName) ->
+                importProgress?.let { progressState ->
                     ImportProgressDialog(
-                        current = current,
-                        total = total,
-                        currentFileName = fileName,
+                        progress = progressState,
                     )
                 }
 
@@ -360,15 +363,21 @@ fun FrameWindowScope.DesktopApp(
                         onDismiss = { showImportDialog = false },
                         onFileSelected = { selectedFiles, selectedScriptId ->
                             showImportDialog = false
-                            importProgress = Triple(1, selectedFiles.size, selectedFiles.firstOrNull() ?: "")
+                            importProgress =
+                                org.edranor.omnix.ImportProgressState(
+                                    currentFileIndex = 1,
+                                    totalFiles = selectedFiles.size,
+                                    currentFileName = selectedFiles.firstOrNull() ?: "",
+                                    stageDescription = "Starting import...",
+                                )
                             scope.launch(Dispatchers.IO) {
                                 importOrchestrator.runImport(
                                     selectedFiles = selectedFiles,
                                     selectedCustomScriptId = selectedScriptId,
                                     directory = activeImportLocation,
-                                    onProgress = { current, total, fileName ->
+                                    onProgress = { progressState ->
                                         javax.swing.SwingUtilities.invokeLater {
-                                            importProgress = Triple(current, total, fileName)
+                                            importProgress = progressState
                                         }
                                     },
                                     onComplete = { totalImported, combinedSettings ->

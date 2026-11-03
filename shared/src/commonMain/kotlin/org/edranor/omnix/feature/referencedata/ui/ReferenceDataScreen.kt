@@ -324,6 +324,8 @@ fun ReferenceDataScreen(
                         val countries by vm.countries.collectAsState(initial = emptyList())
                         val catalogs by vm.catalogs.collectAsState(initial = emptyList())
                         val categories by vm.categories.collectAsState(initial = emptyList())
+                        val isStorefrontEnabled by vm.isStorefrontEnabled.collectAsState()
+                        val availableChannels by vm.availableChannels.collectAsState()
                         val countryDefaultCatalogs = state.editingCountry?.let { vm.getCountryDefaultPublishers(it.id) } ?: emptyMap()
 
                         CountryEditor(
@@ -333,6 +335,8 @@ fun ReferenceDataScreen(
                             editingCountry = state.editingCountry,
                             deletingCountry = state.deletingCountry,
                             isAdding = state.isAddingCountry,
+                            isStorefrontEnabled = isStorefrontEnabled,
+                            availableChannels = availableChannels,
                             appError = state.appError,
                             countryDefaultCatalogs = countryDefaultCatalogs,
                             onSetAdding = { vm.processIntent(CountriesViewModel.Intent.SetAddingCountry(it)) },
@@ -345,8 +349,9 @@ fun ReferenceDataScreen(
                                     code,
                                     displayName,
                                     catalogs,
+                                    defaultChannel,
                                 ->
-                                vm.processIntent(CountriesViewModel.Intent.SaveCountry(name, code, displayName, catalogs))
+                                vm.processIntent(CountriesViewModel.Intent.SaveCountry(name, code, displayName, catalogs, defaultChannel))
                             },
                             onClearError = { vm.processIntent(CountriesViewModel.Intent.ClearError) },
                         )

@@ -499,7 +499,7 @@ internal fun AddItemsToSetDialog(
                                             Spacer(modifier = Modifier.height(2.dp))
                                         }
                                         Text(
-                                            text = item.title,
+                                            text = item.displayTitle,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium,
                                             maxLines = 2,

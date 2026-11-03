@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -172,6 +173,14 @@ fun SettingsScreen(
                         title = "Financial",
                         subtitle = "Default currency, valuations, and localized financial preferences",
                         icon = Icons.Outlined.Payments,
+                    ),
+                )
+                add(
+                    SettingsCategory(
+                        id = "storefront",
+                        title = "Storefront",
+                        subtitle = "Web showcase, marketplace bridge, sync intervals, and branding",
+                        icon = Icons.Outlined.Storefront,
                     ),
                 )
                 if (onSelectDirectory != null) {
@@ -437,6 +446,18 @@ fun SettingsScreen(
                                 onClearRatesScriptTestResult = {
                                     viewModel.processIntent(SettingsViewModel.Intent.ClearRatesScriptTestResult)
                                 },
+                            )
+                        }
+                        "storefront" -> {
+                            val settingsRepo = org.koin.compose.koinInject<org.edranor.omnix.domain.repository.SettingsRepository>()
+                            val syncOrchestrator = org.koin.compose.koinInject<org.edranor.omnix.feature.storefront.domain.StorefrontSyncOrchestrator>()
+                            val apiClient = org.koin.compose.koinInject<org.edranor.omnix.feature.storefront.data.StorefrontApiClient>()
+                            val database = org.koin.compose.koinInject<org.edranor.omnix.database.OmnixDatabase>()
+                            org.edranor.omnix.feature.settings.ui.tabs.SettingsStorefrontTab(
+                                settingsRepository = settingsRepo,
+                                syncOrchestrator = syncOrchestrator,
+                                apiClient = apiClient,
+                                database = database,
                             )
                         }
                         "reports" -> {

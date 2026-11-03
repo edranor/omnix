@@ -99,6 +99,7 @@ fun Country.toDomainModel(): CountryModel {
         name = name,
         code = code,
         displayName = display_name,
+        defaultChannel = default_channel,
     )
 }
 

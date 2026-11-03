@@ -125,7 +125,7 @@ fun EditItemDialog(
     onDismiss: () -> Unit,
     dataSources: List<org.edranor.omnix.feature.referencedata.domain.DataSourceModel>,
     onSave: (
-        title: String,
+        title: String?,
         issueDate: String?,
         faceValue: String?,
         denominationText: String?,
@@ -163,7 +163,7 @@ fun EditItemDialog(
         }
     }
 
-    val initialTitle = remember { item.title }
+    val initialTitle = remember { item.title ?: "" }
     val initialIssueDate = remember { item.issueDate ?: "" }
     val initialFaceValue = remember { item.faceValue ?: "" }
     val initialDisplayCountry =
@@ -285,7 +285,7 @@ fun EditItemDialog(
             }
             false
         }
-    val isFormValid = !isTitleBlank && !isDynamicFieldBlank
+    val isFormValid = !isDynamicFieldBlank
 
     val readOnlyKeys =
         remember(validationRules) {
@@ -439,7 +439,7 @@ fun EditItemDialog(
                         )
                         val subtitle =
                             listOfNotNull(
-                                item.title.takeIf { it.isNotBlank() },
+                                item.displayTitle.takeIf { it.isNotBlank() },
                                 item.catalogCode ?: item.defaultCatalogFullName,
                                 item.categoryName,
                             ).filter { it.isNotBlank() }.joinToString(" • ")
@@ -766,7 +766,7 @@ fun EditItemDialog(
                                         newDetails["_user_added_keys"] = userKeysStr
                                     }
                                     onSave(
-                                        title,
+                                        title.trim().takeIf { it.isNotBlank() },
                                         issueDate.takeIf { it.isNotBlank() },
                                         faceValue.takeIf { it.isNotBlank() },
                                         denominationText?.takeIf { it.isNotBlank() },

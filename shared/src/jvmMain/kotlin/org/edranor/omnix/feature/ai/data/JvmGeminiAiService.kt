@@ -270,7 +270,7 @@ class JvmGeminiAiService(
 
             if (itemContext != null) {
                 append("\n\nContext about this catalog item from user collection/catalog:\n")
-                itemContext.title.takeIf { it.isNotBlank() }?.let { append("Title: $it\n") }
+                itemContext.displayTitle.takeIf { it.isNotBlank() }?.let { append("Title: $it\n") }
                 itemContext.countryName?.takeIf { it.isNotBlank() }?.let { append("Country: $it\n") }
                 itemContext.catalogCode?.takeIf { it.isNotBlank() }?.let { append("Catalog Code: $it\n") }
                 itemContext.issueYear?.let { append("Year: $it\n") }

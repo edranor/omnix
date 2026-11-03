@@ -32,6 +32,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material3.Card
@@ -64,6 +65,7 @@ fun SetsTab(
     parentSetAllocatedValues: Map<String, Double> = emptyMap(),
     onAddToSet: (() -> Unit)? = null,
     onAcquireSet: ((CollectibleSetModel) -> Unit)? = null,
+    onRemoveFromSet: ((CollectibleSetModel) -> Unit)? = null,
 ) {
     if (parentSets.isEmpty()) {
         Box(
@@ -219,17 +221,40 @@ fun SetsTab(
                             )
                         }
 
-                        if (onAcquireSet != null) {
+                        if (onAcquireSet != null || onRemoveFromSet != null) {
                             Spacer(Modifier.height(8.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                OutlinedButton(onClick = { onAcquireSet(set) }) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Layers,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Acquire Set")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (onRemoveFromSet != null) {
+                                    OutlinedButton(
+                                        onClick = { onRemoveFromSet(set) },
+                                        colors =
+                                            androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                                                contentColor = MaterialTheme.colorScheme.error,
+                                            ),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.BookmarkRemove,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Remove from Set")
+                                    }
+                                }
+                                if (onAcquireSet != null) {
+                                    OutlinedButton(onClick = { onAcquireSet(set) }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Layers,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Acquire Set")
+                                    }
                                 }
                             }
                         }

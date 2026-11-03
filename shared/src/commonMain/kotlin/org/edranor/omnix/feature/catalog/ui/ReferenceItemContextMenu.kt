@@ -27,11 +27,13 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -89,12 +91,17 @@ fun ReferenceItemContextMenu(
     onAddToWishlist: (() -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
     onAddToSet: (() -> Unit)? = null,
+    onRemoveFromSet: (() -> Unit)? = null,
     onAddToTheme: (() -> Unit)? = null,
+    onRemoveFromTheme: (() -> Unit)? = null,
     onExcludeFromView: (() -> Unit)? = null,
+    onPublishToStorefront: (() -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
     addToInventoryText: String = "Add to Inventory",
     addToWishlistText: String = "Add to Wishlist",
+    removeFromSetText: String = "Remove from Set",
+    removeFromThemeText: String = "Remove from Theme",
     deleteText: String = "Delete",
     modifier: Modifier = Modifier,
     activeItemTracker: ActiveItemTracker? = null,
@@ -161,6 +168,22 @@ fun ReferenceItemContextMenu(
                 )
             }
 
+            if (onPublishToStorefront != null) {
+                DropdownMenuItem(
+                    text = { Text("Publish to Storefront...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Storefront,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onPublishToStorefront()
+                    },
+                )
+            }
+
             if (pickImage != null) {
                 DropdownMenuItem(
                     text = { Text(if (hasImage) "Change Image..." else "Add Image...") },
@@ -195,7 +218,7 @@ fun ReferenceItemContextMenu(
                         tracker?.setActiveItem(
                             ActiveItemInfo(
                                 id = item.id,
-                                title = item.title,
+                                title = item.displayTitle,
                                 catalogCode = item.catalogCode,
                                 categoryId = item.categoryId?.value,
                             ),
@@ -266,6 +289,22 @@ fun ReferenceItemContextMenu(
                 )
             }
 
+            if (onRemoveFromSet != null) {
+                DropdownMenuItem(
+                    text = { Text(removeFromSetText) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.BookmarkRemove,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onRemoveFromSet()
+                    },
+                )
+            }
+
             if (onAddToTheme != null) {
                 DropdownMenuItem(
                     text = { Text("Add to Theme...") },
@@ -278,6 +317,22 @@ fun ReferenceItemContextMenu(
                     onClick = {
                         expanded = false
                         onAddToTheme()
+                    },
+                )
+            }
+
+            if (onRemoveFromTheme != null) {
+                DropdownMenuItem(
+                    text = { Text(removeFromThemeText) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Topic,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onRemoveFromTheme()
                     },
                 )
             }
@@ -352,13 +407,13 @@ fun ReferenceItemContextMenu(
             text = {
                 val promptText =
                     if (deleteText.equals("Remove from Wishlist", ignoreCase = true)) {
-                        "Are you sure you want to remove '${item.title}' from your wishlist?"
+                        "Are you sure you want to remove '${item.displayTitle}' from your wishlist?"
                     } else if (deleteText.equals("Remove from Inventory", ignoreCase = true)) {
-                        "Are you sure you want to remove '${item.title}' from your inventory?"
+                        "Are you sure you want to remove '${item.displayTitle}' from your inventory?"
                     } else if (isRemove) {
-                        "Are you sure you want to remove '${item.title}'?"
+                        "Are you sure you want to remove '${item.displayTitle}'?"
                     } else {
-                        "Are you sure you want to delete '${item.title}'? This action cannot be undone."
+                        "Are you sure you want to delete '${item.displayTitle}'? This action cannot be undone."
                     }
                 Text(promptText)
             },

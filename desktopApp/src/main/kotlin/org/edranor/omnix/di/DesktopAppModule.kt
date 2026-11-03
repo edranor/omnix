@@ -18,7 +18,10 @@ val desktopAppModule =
     module {
         single<SqlDriver> {
             val dbPath = get<String>(named("dbPath"))
-            val driver = JdbcSqliteDriver("jdbc:sqlite:$dbPath")
+            val connectionProperties = java.util.Properties().apply {
+                put("busy_timeout", "30000")
+            }
+            val driver = JdbcSqliteDriver("jdbc:sqlite:$dbPath", connectionProperties)
             DatabaseMigrationManager().migrateIfNeeded(driver)
             driver
         }

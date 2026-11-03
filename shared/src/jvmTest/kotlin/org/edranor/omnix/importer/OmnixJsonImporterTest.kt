@@ -47,6 +47,9 @@ class OmnixJsonImporterTest {
     private lateinit var variantsRepository: org.edranor.omnix.feature.catalog.data.VariantsRepository
     private lateinit var imageRepository: org.edranor.omnix.feature.catalog.data.ImageRepository
     private lateinit var savedDatasetsRepository: org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository
+    private lateinit var categoriesRepository: CategoriesRepository
+    private lateinit var countriesRepository: CountriesRepository
+    private lateinit var catalogSectionRepository: CatalogSectionRepository
 
     @BeforeTest
     fun setup() {
@@ -57,17 +60,21 @@ class OmnixJsonImporterTest {
         variantsRepository = org.edranor.omnix.feature.catalog.data.VariantsRepository(database, normalizer = org.edranor.omnix.importer.ColnectVariantNormalizer())
         imageRepository = org.edranor.omnix.feature.catalog.data.ImageRepository(database)
         savedDatasetsRepository = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null))
+        countriesRepository = CountriesRepository(database)
+        catalogSectionRepository = CatalogSectionRepository(database)
 
         importer =
             OmnixJsonImporter(
-                CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
-                CountriesRepository(database),
+                categoriesRepository,
+                countriesRepository,
                 PublishersRepository(database),
                 referenceItemsRepository,
                 DataSourcesRepository(database),
                 variantsRepository = variantsRepository,
                 imageRepository = imageRepository,
                 savedDatasetsRepository = savedDatasetsRepository,
+                catalogSectionRepository = catalogSectionRepository,
             )
     }
 
@@ -905,5 +912,276 @@ class OmnixJsonImporterTest {
             val setItems = setRepo.getSetItems("set_imported_1").first()
             assertEquals(1, setItems.size)
             assertEquals("stamp_import_1", setItems[0].referenceItemId)
+        }
+
+    @Test
+    fun testImportJsonWithInventoryItemsAndFinancials() =
+        runTest {
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
+            val conditionsRepo = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database)
+            val jsonImporter = OmnixJsonImporter(
+                categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
+                countriesRepository = CountriesRepository(database),
+                publishersRepository = PublishersRepository(database),
+                referenceItemsRepository = referenceItemsRepository,
+                dataSourcesRepository = DataSourcesRepository(database),
+                inventoryRepository = invRepo,
+                conditionsRepository = conditionsRepo,
+            )
+
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Coins",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "coin_specimen_1",
+                        "categoryId": "coins",
+                        "title": "1887 Double Florin",
+                        "issueYear": 1887,
+                        "details": {}
+                      },
+                      "inventoryItem": {
+                        "status": "FOR_SALE",
+                        "conditionGrade": "VF",
+                        "location": "Store Stock > GB Coins > Double Florin",
+                        "quantity": 1,
+                        "acquisitionDate": "2024-01-10",
+                        "acquiredFrom": "Auction",
+                        "dispositionNotes": "Toned edge"
+                      },
+                      "financial": {
+                        "askingPrice": 75.0,
+                        "soldPrice": 70.0,
+                        "currency": "GBP"
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": "coin_specimen_2",
+                        "categoryId": "coins",
+                        "title": "1902 Crown",
+                        "issueYear": 1902,
+                        "details": {}
+                      },
+                      "inventoryItem": {
+                        "status": "SOLD",
+                        "conditionGrade": "EF",
+                        "soldDate": "2024-05-12",
+                        "soldTo": "Collector A"
+                      },
+                      "financial": {
+                        "askingPrice": 120.0,
+                        "soldPrice": 115.0,
+                        "currency": "GBP"
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = jsonImporter.importJson(json)
+            assertEquals(2, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            // Verify inventory items created
+            val inv1 = invRepo.getInventoryItemsForReferenceItem("coin_specimen_1").first()
+            assertEquals(1, inv1.size)
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE, inv1[0].status)
+            assertEquals("Toned edge", inv1[0].dispositionNotes)
+            assertEquals(75.0, inv1[0].financialDetails?.currentValue)
+            assertEquals(1, inv1[0].locationQuantities.size)
+            assertEquals("Store Stock > GB Coins > Double Florin", inv1[0].locationQuantities.first().locationName)
+
+            val inv2 = invRepo.getInventoryItemsForReferenceItem("coin_specimen_2").first()
+            assertEquals(1, inv2.size)
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.SOLD, inv2[0].status)
+            assertEquals("Collector A", inv2[0].soldTo)
+            assertEquals(115.0, inv2[0].financialDetails?.soldPrice)
+            assertTrue(inv2[0].locationQuantities.isEmpty())
+
+            // Re-importing same payload (upsert idempotency check)
+            val reimportResult = jsonImporter.importJson(json)
+            assertEquals(2, reimportResult.importedCount)
+            assertTrue(reimportResult.errors.isEmpty())
+        }
+
+    @Test
+    fun testImportJson_reportsActualProgress_andVerifiesHeaderTotals() =
+        runTest {
+            val progressUpdates = mutableListOf<Triple<Int, Int, String>>()
+
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 2,
+                  "categoryName": "Coins",
+                  "header": {
+                    "source": "Coins on a Budget",
+                    "category": "Coins",
+                    "version": "1.0",
+                    "totalItems": 2,
+                    "activeItems": 2
+                  },
+                  "totalItems": 2,
+                  "items": [
+                    {
+                      "item": {
+                        "id": "progress_coin_1",
+                        "categoryId": "coins",
+                        "title": "1889 Crown",
+                        "issueYear": 1889,
+                        "details": {}
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": "progress_coin_2",
+                        "categoryId": "coins",
+                        "title": "1890 Crown",
+                        "issueYear": 1890,
+                        "details": {}
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result =
+                importer.importJson(
+                    jsonContent = json,
+                    notifyOnCompletion = false,
+                    onProgress = { imported, total, stage ->
+                        progressUpdates.add(Triple(imported, total, stage))
+                    },
+                )
+
+            assertEquals(2, result.importedCount)
+            assertEquals(2, result.expectedCount)
+            assertTrue(result.errors.isEmpty(), "Expected no integrity errors: ${result.errors}")
+
+            // Verify progress callbacks fired
+            assertTrue(progressUpdates.isNotEmpty(), "Progress updates must not be empty")
+            val lastUpdate = progressUpdates.last()
+            assertEquals(2, lastUpdate.first, "Final imported count should be 2")
+            assertEquals(2, lastUpdate.second, "Total items should be 2")
+            assertEquals("Finalizing import...", lastUpdate.third)
+        }
+
+    @Test
+    fun testImportJson_headerIntegrityMismatch_recordsError() =
+        runTest {
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 2,
+                  "categoryName": "Coins",
+                  "header": {
+                    "totalItems": 5
+                  },
+                  "totalItems": 5,
+                  "items": [
+                    {
+                      "item": {
+                        "id": "mismatch_coin_1",
+                        "categoryId": "coins",
+                        "title": "1889 Crown",
+                        "issueYear": 1889,
+                        "details": {}
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json, notifyOnCompletion = false)
+            assertEquals(1, result.importedCount)
+            assertEquals(5, result.expectedCount)
+            assertTrue(result.errors.any { it.contains("Integrity check mismatch") }, "Must flag integrity mismatch error")
+        }
+
+    @Test
+    fun testImportJson_preSeededCountries_resolvesCorrectly() =
+        runTest {
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 2,
+                  "categoryName": "Coins",
+                  "header": {
+                    "totalItems": 2,
+                    "countriesCount": 1
+                  },
+                  "countries": [
+                    {
+                      "id": "co_australia_custom",
+                      "name": "Australia",
+                      "code": "AU",
+                      "displayName": "Commonwealth of Australia"
+                    }
+                  ],
+                  "sections": [
+                    {
+                      "id": "sec_aus_decimal",
+                      "categoryId": "coins",
+                      "countryId": "Australia",
+                      "name": "Decimal Coinage"
+                    }
+                  ],
+                  "items": [
+                    {
+                      "item": {
+                        "id": "coin_aus_1",
+                        "categoryId": "coins",
+                        "countryName": "Australia",
+                        "sectionId": "sec_aus_decimal",
+                        "title": "1966 50 Cents Round",
+                        "issueYear": 1966,
+                        "details": {}
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": "coin_aus_2",
+                        "categoryId": "coins",
+                        "countryName": "Australia",
+                        "sectionId": "sec_aus_decimal",
+                        "title": "1988 $2 First Year of Issue",
+                        "issueYear": 1988,
+                        "details": {}
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json, notifyOnCompletion = false)
+            assertEquals(2, result.importedCount)
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+
+            // Verify country was created with custom display name
+            val countries = countriesRepository.getAllCountries().first()
+            val aus = countries.find { it.name.equals("Australia", ignoreCase = true) }
+            assertNotNull(aus, "Australia must be in countries repository")
+            assertEquals("AU", aus.code)
+            assertEquals("Commonwealth of Australia", aus.displayName)
+
+            // Verify section linked to country
+            val category = categoriesRepository.getCategoryByCodeOrName("coins")
+            assertNotNull(category, "Coins category must exist")
+            val sections = catalogSectionRepository.getSectionsByCategory(category.id).first()
+            val sec = sections.find { it.id == "sec_aus_decimal" }
+            assertNotNull(sec, "Section must exist")
+            assertEquals(aus.id, sec.countryId, "Section countryId should resolve to Australia's ID")
         }
 }

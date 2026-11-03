@@ -91,7 +91,7 @@ class ColnectVariantNormalizer(
             ?: validCandidates.minWithOrNull(
                 compareBy(
                     { it.issue_date_num ?: Long.MAX_VALUE },
-                    { it.title.length },
+                    { it.title?.length ?: Int.MAX_VALUE },
                 ),
             )
     }

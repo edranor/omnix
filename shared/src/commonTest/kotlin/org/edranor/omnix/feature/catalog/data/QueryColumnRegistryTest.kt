@@ -191,11 +191,11 @@ class QueryColumnRegistryTest {
 
         val catalogOnlyBuilder = DynamicQueryBuilder(isInventoryQuery = false)
         assertEquals(
-            "(SELECT condition_code FROM inventory_item_view WHERE reference_item_id = id LIMIT 1)",
+            "(SELECT inv.condition_code FROM inventory_item_view inv WHERE inv.reference_item_id = reference_item_view.id LIMIT 1)",
             catalogOnlyBuilder.mapFieldToColumn("Condition Code"),
         )
         assertEquals(
-            "(SELECT status FROM inventory_item_view WHERE reference_item_id = id LIMIT 1)",
+            "(SELECT inv.status FROM inventory_item_view inv WHERE inv.reference_item_id = reference_item_view.id LIMIT 1)",
             catalogOnlyBuilder.mapFieldToColumn("Status"),
         )
     }

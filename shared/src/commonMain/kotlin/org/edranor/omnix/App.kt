@@ -113,6 +113,12 @@ fun App(
             onDispose { reportsCoordinator.stop() }
         }
 
+        val storefrontSyncOrchestrator = org.koin.compose.koinInject<org.edranor.omnix.feature.storefront.domain.StorefrontSyncOrchestrator>()
+        androidx.compose.runtime.DisposableEffect(storefrontSyncOrchestrator) {
+            storefrontSyncOrchestrator.start()
+            onDispose { storefrontSyncOrchestrator.stop() }
+        }
+
         val bundledPluginsManager = org.koin.compose.koinInject<org.edranor.omnix.core.domain.tools.BundledPluginsManager>()
         androidx.compose.runtime.LaunchedEffect(bundledPluginsManager) {
             bundledPluginsManager.extractPlugins(overwrite = false)
@@ -330,6 +336,7 @@ fun App(
                                     },
                                     backLabel = "Back",
                                     initialCategoryId = dest.initialCategoryId,
+                                    initialSetId = dest.initialSetId,
                                     onViewInCatalog = { set ->
                                         navigationStack.navigateTo(
                                             AppDestination.Catalog(

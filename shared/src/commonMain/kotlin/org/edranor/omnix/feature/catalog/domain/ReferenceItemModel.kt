@@ -96,7 +96,7 @@ data class ReferenceItemModel(
     val sectionId: String? = null,
     val sectionName: String? = null,
     val sectionDisplayName: String? = null,
-    val title: String,
+    val title: String? = null,
     val issueYear: Long? = null,
     val issueDate: String? = null,
     val issueDateNum: Long? = null,
@@ -158,6 +158,14 @@ data class ReferenceItemModel(
     override val locationSummaries: String? = null
 
     // Dynamic accessors to abstract the sparse JSON from the UI layer
+    val displayTitle: String
+        get() = title?.takeIf { it.isNotBlank() }
+            ?: listOfNotNull(
+                displayCountry?.takeIf { it.isNotBlank() },
+                displayFaceValue.takeIf { it.isNotBlank() && it != "Unknown" } ?: faceValue?.takeIf { it.isNotBlank() },
+                (issueYear?.toString() ?: issueDate)?.takeIf { it.isNotBlank() },
+            ).joinToString(" ").ifBlank { "Untitled Collectible" }
+
     val displayCountry: String?
         get() = countryShortName?.takeIf { it.isNotBlank() } ?: countryName
 

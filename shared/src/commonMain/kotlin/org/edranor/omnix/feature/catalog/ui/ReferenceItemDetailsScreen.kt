@@ -619,6 +619,7 @@ fun ReferenceItemDetailsScreen(
                                             parentSets = state.parentSets,
                                             parentSetAllocatedValues = state.parentSetAllocatedValues,
                                             onAddToSet = { showAddToSetDialog = true },
+                                            onRemoveFromSet = { set -> onIntent(ItemDetailsViewModel.Intent.RemoveSet(set.id)) },
                                         )
                                     "Inventory" ->
                                         InventoryTab(

@@ -36,7 +36,9 @@ class CustomQuickJsImporter(
         content: String,
         fileName: String,
         notifyOnCompletion: Boolean = true,
+        onProgress: ((imported: Int, total: Int, stage: String) -> Unit)? = null,
     ): ImportResult {
+        onProgress?.invoke(0, 0, "Executing custom preprocessor...")
         var jsonContent = ""
         var js: QuickJs? = null
         try {
@@ -90,7 +92,11 @@ class CustomQuickJsImporter(
                             ?: "JS processing failed"
                     ImportResult(0, listOf(errorMsg))
                 } else {
-                    jsonImporter.importJson(jsonContent, notifyOnCompletion = notifyOnCompletion)
+                    jsonImporter.importJson(
+                        jsonContent,
+                        notifyOnCompletion = notifyOnCompletion,
+                        onProgress = onProgress,
+                    )
                 }
             } catch (e: Exception) {
                 ImportResult(0, listOf("JS processing failed: ${e.message}"))

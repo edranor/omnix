@@ -110,4 +110,46 @@ class ReferenceItemContextMenuTest {
         composeTestRule.onNodeWithText("Delete").performClick()
         assertTrue(deleteCalled)
     }
+
+    @Test
+    fun testReferenceItemContextMenu_removeFromSet_triggersCallback() {
+        var removeFromSetCalled = false
+        val testItem =
+            ReferenceItemModel(
+                id = "catalog-row-item-3",
+                title = "Penny Black",
+            )
+
+        composeTestRule.setContent {
+            ReferenceItemContextMenu(
+                item = testItem,
+                onRemoveFromSet = { removeFromSetCalled = true },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.onNodeWithText("Remove from Set").assertIsDisplayed().performClick()
+        assertTrue(removeFromSetCalled)
+    }
+
+    @Test
+    fun testReferenceItemContextMenu_publishToStorefront_triggersCallback() {
+        var publishCalled = false
+        val testItem =
+            ReferenceItemModel(
+                id = "catalog-row-item-4",
+                title = "1902 Edward VII Shilling",
+            )
+
+        composeTestRule.setContent {
+            ReferenceItemContextMenu(
+                item = testItem,
+                onPublishToStorefront = { publishCalled = true },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.onNodeWithText("Publish to Storefront...").assertIsDisplayed().performClick()
+        assertTrue(publishCalled)
+    }
 }

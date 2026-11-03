@@ -221,11 +221,12 @@ private fun VariantBadgeWithTooltip(
                                             ?: ""
 
                                     val maxTitleLen = 35
+                                    val variantTitle = variant.displayTitle
                                     val shortTitle =
-                                        if (variant.title.length > maxTitleLen) {
-                                            variant.title.take(maxTitleLen).trim() + "..."
+                                        if (variantTitle.length > maxTitleLen) {
+                                            variantTitle.take(maxTitleLen).trim() + "..."
                                         } else {
-                                            variant.title
+                                            variantTitle
                                         }
 
                                     val details =

@@ -77,6 +77,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase
 import org.edranor.omnix.feature.catalog.domain.ImageImportOutcome
+import org.edranor.omnix.feature.catalog.domain.ImageRightsStatus
 import org.edranor.omnix.feature.catalog.domain.ImportConflictResolution
 import org.edranor.omnix.theme.SuccessGreen
 import org.edranor.omnix.ui.components.pageUpDownScroll
@@ -139,6 +140,14 @@ fun BulkImportPreviewDialog(
     onDismiss: (Boolean) -> Unit,
 ) {
     val importFiles = remember { files.map { ImportFile(it) } }
+    val autoDetectedRights = remember(files) {
+        val samplePaths = files.take(30).map { it.absolutePath.lowercase() }
+        val hasThirdParty = samplePaths.any { path ->
+            path.contains("colnect") || path.contains("numista") || path.contains("web") || path.contains("scrape") || path.contains("catalog")
+        }
+        if (hasThirdParty) ImageRightsStatus.THIRD_PARTY_RESTRICTED else ImageRightsStatus.OWNED
+    }
+    var selectedRightsStatus by remember(files) { mutableStateOf(autoDetectedRights) }
     var isProcessing by remember { mutableStateOf(false) }
     var isFinished by remember { mutableStateOf(false) }
     var hasProcessedAny by remember { mutableStateOf(false) }
@@ -151,7 +160,7 @@ fun BulkImportPreviewDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.width(600.dp).height(520.dp),
+            modifier = Modifier.width(620.dp).height(590.dp),
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface,
         ) {
@@ -265,7 +274,59 @@ fun BulkImportPreviewDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (!isProcessing && !isFinished) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                shape = MaterialTheme.shapes.small,
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = "Batch Image Rights / Provenance:",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.clickable { selectedRightsStatus = ImageRightsStatus.OWNED },
+                            ) {
+                                RadioButton(
+                                    selected = selectedRightsStatus == ImageRightsStatus.OWNED,
+                                    onClick = { selectedRightsStatus = ImageRightsStatus.OWNED },
+                                )
+                                Text(
+                                    text = "Seller-Owned (Clear for eBay & Storefront)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.clickable { selectedRightsStatus = ImageRightsStatus.THIRD_PARTY_RESTRICTED },
+                            ) {
+                                RadioButton(
+                                    selected = selectedRightsStatus == ImageRightsStatus.THIRD_PARTY_RESTRICTED,
+                                    onClick = { selectedRightsStatus = ImageRightsStatus.THIRD_PARTY_RESTRICTED },
+                                )
+                                Text(
+                                    text = "Third-Party (Colnect / Web)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -337,7 +398,12 @@ fun BulkImportPreviewDialog(
                                             continue
                                         }
 
-                                        val result = useCase.processImageWithResult(importFile.file.name, bytes, conflictResolution)
+                                        val result = useCase.processImageWithResult(
+                                            fileName = importFile.file.name,
+                                            imageData = bytes,
+                                            conflictResolution = conflictResolution,
+                                            rightsStatus = selectedRightsStatus,
+                                        )
                                         when (result.outcome) {
                                             ImageImportOutcome.IMPORTED -> {
                                                 importFile.status = ImportStatus.IMPORTED

@@ -432,11 +432,13 @@ Omnix incorporates an embedded JavaScript runtime powered by **QuickJS** (`io.gi
 ### Component Structure
 1. **`CustomScriptRepository` (`importer/CustomScriptRepository.kt`)**: Manages user-registered importer scripts stored in the `custom_script` table (`id`, `name`, `script_content`). Exposed through Koin DI.
 2. **`ColnectQuickJsImporter` (`importer/ColnectQuickJsImporter.kt`)**: Executes the canonical built-in Colnect parsing logic compiled into the application (`ColnectScript.kt`).
-3. **`CustomQuickJsImporter` (`importer/CustomQuickJsImporter.kt`)**: Executes arbitrary user-defined JavaScript parsing scripts stored in `CustomScriptRepository`.
-4. **`OmnixJsonImporter` (`importer/OmnixJsonImporter.kt`)**: The downstream ingestion engine that deserializes the normalized JSON payload returned by QuickJS and stages reference data, catalog items, publisher codes, variants, and dynamic schemas into the SQLite database.
+3. **`OcfQuickJsImporter` (`importer/OcfQuickJsImporter.kt`)**: Executes the canonical built-in Omnix Catalog Format (OCF) JSON parsing logic compiled into the application (`OcfScript.kt`), converting e-commerce catalog feeds into standard Omnix JSON with automatic format detection (`isOcfFormat`).
+4. **`CustomQuickJsImporter` (`importer/CustomQuickJsImporter.kt`)**: Executes arbitrary user-defined JavaScript parsing scripts stored in `CustomScriptRepository`.
+5. **`OmnixCsvImporter` (`importer/OmnixCsvImporter.kt`)**: Ingests native Omnix CSV files directly.
+6. **`OmnixJsonImporter` (`importer/OmnixJsonImporter.kt`)**: The downstream ingestion engine that deserializes the normalized JSON payload (`OmnixExportData`), staging reference data, catalog items, publisher codes, variants, dynamic schemas, and physical inventory holdings (`inventory_item` + `inventory_item_financial`) into the SQLite database.
 
 ### The JavaScript Importer Contract
-QuickJS importer scripts support two tiers of interaction:
+QuickJS importer scripts support three tiers of interaction:
 
 #### 1. Lightweight Item Cleansing Hook (`cleanItem`)
 When a user script is selected, `CustomQuickJsImporter` evaluates `ColnectScript.SCRIPT` first, then evaluates the user's custom script. If the user defines `cleanItem(item)`, it overrides the default identity implementation:
@@ -473,6 +475,11 @@ function processCsvContents(csvString) {
     });
 }
 ```
+
+#### 3. Dual Catalog & Physical Inventory Ingestion
+When importing via `OmnixJsonImporter`, incoming payloads can contain both catalog master definitions (`item`) and physical inventory specimens (`inventoryItem` and `financial` in `OmnixExportItem`):
+- **Catalog Entities:** Inserts `reference_item`, monarch/period sections (`catalog_section`), and sets (`collectible_set`).
+- **Physical Holdings:** If `inventoryItem` is defined, automatically creates an `inventory_item` record (resolving condition grade via `ConditionsRepository` and linking to `reference_item.id`), along with an `inventory_item_financial` record storing asking price (`current_value` for active stock) or realized sale price (`sold_price` for sold items).
 *Note: For backward compatibility with legacy scripts, Omnix also supports `processColnectCsvContents(csvString)` as an alternative entry point.*
 
 ### Critical Synchronization Requirement
@@ -620,6 +627,33 @@ To eliminate manual setup friction, core plugins are bundled directly inside the
    - **`british_penny_fix.py`**: Batch normalization for British Victorian pennies.
    - **`pre_decimal_converter.py`**: Converter for historical British pre-decimal currency (£ s. d. &rarr; pence).
    - **`samples/sample_plugin.py`**: Starter template for custom Python plugin development.
+
+### Catalog Enrichment Engine (`tools/enrich_catalog.py`)
+
+A high-performance, respectful catalog enrichment tool designed to flesh out sparse catalog records (such as migrated e-commerce inventory) with official catalog numbers (Spink, KM#) and technical specifications (composition, weight, diameter, edge, shape, mintage).
+
+#### Architecture & Design Principles
+1. **Specimen Deduplication:** Groups items by `(Country, Denomination, Year)` into distinct coin types before making any external queries. In a 16,000-specimen store, this reduces external queries from 16,000 to ~1,200 unique types.
+2. **Dual-Tier Resolution:**
+   - **Tier 1 (Instant Offline Concordance):** Built-in concordance for standard British coinage (Victoria through Elizabeth II: Half Crowns, Florins, Shillings, Sixpences, Pennies) with Spink, KM#, weight, diameter, and composition. Zero network overhead.
+   - **Tier 2 (Polite Numista REST API):** Queries Numista's `/types` API when `--api-key` (or `NUMISTA_API_KEY`) is set.
+3. **Polite Server Pacing & Jitter:** Enforces configurable delays (e.g. 2.0s with ±0.4s random jitter) to prevent bursting and Cloudflare/WAF throttling.
+4. **Persistent Local Disk Cache:** Caches all remote queries permanently in `~/.cache/omnix/numista/`. No coin type is ever queried from the network more than once.
+5. **Circuit Breakers & Exponential Backoff:** Automatically handles HTTP 429 (`Retry-After`) and pauses remote calls upon 3 consecutive network failures.
+6. **Execution Modes:**
+   - `--mode dry-run`: Simulates matching and prints proposed catalog numbers and specs without touching SQLite.
+   - `--mode polite`: Standard rate-limiting (2.0s delay).
+   - `--mode gentle`: Extra conservative background rate-limiting (5.0s delay).
+   - `--mode fast`: Rapid execution (0.8s delay).
+   - `--offline-only`: Strictly offline concordance and disk cache lookups (0 network calls).
+
+```bash
+# Preview British coin matches
+python3 tools/enrich_catalog.py --db ~/Documents/Omnix/Data/Databases/coins.db --country "Great Britain" --mode dry-run
+
+# Run offline enrichment on George VI coins
+python3 tools/enrich_catalog.py --db ~/Documents/Omnix/Data/Databases/coins.db --country "Great Britain" --section "George VI" --offline-only
+```
 
 ### Example Plugin (Python)
 
@@ -1021,6 +1055,28 @@ flowchart TD
 
 ---
 
+## 15b. Peer-to-Peer Mobile Sync Engine (`feature/sync`)
+
+Omnix features a local Wi-Fi synchronization engine enabling desktop workspaces and mobile companion apps (iPadOS, iOS, Android) to synchronize collections, want lists, and inventory changes without third-party cloud servers or external accounts.
+
+### 1. Architectural Components
+1. **Change Tracking (`SqliteSyncDeltaTracker.kt` / `SyncDeltaTracker.kt`)**: 
+   - Tracks mutations across core entities into the `sync_delta_log` SQLite table (`id`, `action_type`, `entity_type`, `entity_id`, `payload`, `created_at`).
+   - Hooks into `InventoryRepository`, `ReferenceItemsRepository`, and `SettingsRepository` to record inserts, updates, and deletes automatically as they occur.
+2. **Conflict Resolution & Merging (`SyncMergeEngine.kt`)**:
+   - Executes bidirectional delta merges using a deterministic last-write-wins (LWW) conflict strategy.
+   - Merges inventory statuses (`OWNED`, `WANTED`, `SOLD`), location quantities, financials (`current_value`, `sold_price`), condition grades, and notes in batch transactions.
+3. **Transport Protocol (`JvmEmbeddedApiServer.kt` & Ktor Client)**:
+   - Desktop acts as a local HTTP sync server when opened or paired.
+   - Endpoints:
+     - `GET /api/sync/delta`: Retrieves recorded deltas since a given timestamp.
+     - `POST /api/sync/delta`: Submits mobile client deltas to desktop.
+     - `GET /api/sync/snapshot`: Transmits full database snapshots for initial pairing.
+4. **UI Single-Action Sync Panel**:
+   - Both Desktop and Mobile Companion feature a streamlined Wi-Fi Sync card that displays paired status, device IP, and a one-tap **Sync Collection** action with live progress indicator.
+
+---
+
 ## 16. Build & Packaging Prerequisites
 
 Omnix compiles into native desktop packages using **Compose Multiplatform** and the JDK's built-in **`jpackage`** utility (which links a modular, stripped JRE via `jlink`).
@@ -1135,7 +1191,7 @@ Omnix compiles for macOS on both Apple Silicon (ARM64) and Intel (x86_64).
 
 **Gatekeeper (no Developer ID):** the DMG is ad-hoc signed and not notarized, so macOS blocks the first launch. Testers can either:
 * Right-click the app → **Open** (or System Settings → Privacy & Security → **Open Anyway**), or
-* Run `xattr -dr com.apple.quarantine /Applications/org.edranor.omnix.app`.
+* Run `xattr -dr com.apple.quarantine /Applications/Omnix.app`.
 
 Once the project reaches 1.0, remove the placeholder override and use `packageDmg` normally.
 

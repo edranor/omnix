@@ -57,12 +57,17 @@ class ExecuteToolUseCase(
                 null
             }
 
-        if (updates != null) {
-            val intermediateItem = applyUpdateToRepository(item, updates)
+        if (updates != null && updates.isNotEmpty()) {
+            val intermediateItem = ToolUpdateHelper.applyUpdates(item, updates)
+            val newDenomName = updates["denomination_name"]
+            val isDenomChanged = newDenomName != null && newDenomName != item.denominationName
+            val hasNewImage = updates.containsKey("new_image_base64")
 
-            errorMessage = processNewImage(intermediateItem, updates, errorMessage)
-
-            updatedItem = repository.getReferenceItemById(item.id).firstOrNull()
+            if (intermediateItem != item || isDenomChanged || hasNewImage) {
+                applyUpdateToRepository(item, updates)
+                errorMessage = processNewImage(intermediateItem, updates, errorMessage)
+                updatedItem = repository.getReferenceItemById(item.id).firstOrNull()
+            }
         }
 
         val triggeredReports = triggerRequestedReports(response.triggerReports, response.reportParameters)
@@ -290,13 +295,19 @@ class ExecuteToolUseCase(
             )
         val detailsJsonString = detailsJsonObject.toString()
 
+        var finalCountryId = intermediateItem.countryId?.value
+        val newCountryName = updates["country_name"] ?: updates["country"]
+        if (newCountryName != null && newCountryName != item.countryName) {
+            finalCountryId = repository.getOrCreateCountryId(newCountryName)
+        }
+
         var finalDenominationId = intermediateItem.denominationId?.value
         val newDenomName = updates["denomination_name"]
         val newDenomSymbol = updates["denomination_symbol"]
         if (newDenomName != null) {
-            val countryId = intermediateItem.countryId?.value
-            if (countryId != null) {
-                finalDenominationId = repository.getOrCreateDenominationId(newDenomName, countryId, newDenomSymbol)
+            val cId = finalCountryId ?: intermediateItem.countryId?.value
+            if (cId != null) {
+                finalDenominationId = repository.getOrCreateDenominationId(newDenomName, cId, newDenomSymbol)
             }
         }
 
@@ -316,7 +327,8 @@ class ExecuteToolUseCase(
             minorVariantRootSourceRef = intermediateItem.minorVariantRootSourceRef,
             overprintRootSourceId = intermediateItem.overprintRootSourceId?.value,
             overprintRootSourceRef = intermediateItem.overprintRootSourceRef,
-            catalogs = intermediateItem.allCatalogs,
+            catalogs = null,
+            countryId = finalCountryId,
         )
 
         return intermediateItem

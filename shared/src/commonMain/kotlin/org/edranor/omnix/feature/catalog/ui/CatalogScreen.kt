@@ -768,6 +768,58 @@ fun CatalogScreen(
                                         }
                                     }
 
+                                    val activeSetId = state.selectedSetId
+                                    val activeSetName =
+                                        remember(activeSetId, collectibleSets) {
+                                            activeSetId?.let { id -> collectibleSets.find { it.id == id }?.name } ?: "Set"
+                                        }
+                                    val onRemoveFromSet: ((String) -> Unit)? =
+                                        if (activeSetId != null) {
+                                            { itemId ->
+                                                val itemTitle = currentItems.find { it.id == itemId }?.title ?: "Item"
+                                                viewModel.processIntent(CatalogIntent.RemoveItemFromSet(activeSetId, itemId))
+                                                coroutineScope.launch {
+                                                    val result =
+                                                        snackbarHostState.showSnackbar(
+                                                            message = "Removed '$itemTitle' from $activeSetName",
+                                                            actionLabel = "Undo",
+                                                            duration = androidx.compose.material3.SnackbarDuration.Short,
+                                                        )
+                                                    if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                                        viewModel.processIntent(CatalogIntent.AddItemToSet(activeSetId, itemId))
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            null
+                                        }
+
+                                    val activeThemeId = state.selectedThemeId
+                                    val activeThemeName =
+                                        remember(activeThemeId, state.themes) {
+                                            activeThemeId?.let { id -> state.themes.find { it.id == id }?.name } ?: "Theme"
+                                        }
+                                    val onRemoveFromTheme: ((String) -> Unit)? =
+                                        if (activeThemeId != null) {
+                                            { itemId ->
+                                                val itemTitle = currentItems.find { it.id == itemId }?.title ?: "Item"
+                                                viewModel.processIntent(CatalogIntent.RemoveItemFromTheme(activeThemeId, itemId))
+                                                coroutineScope.launch {
+                                                    val result =
+                                                        snackbarHostState.showSnackbar(
+                                                            message = "Removed '$itemTitle' from $activeThemeName",
+                                                            actionLabel = "Undo",
+                                                            duration = androidx.compose.material3.SnackbarDuration.Short,
+                                                        )
+                                                    if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                                        viewModel.processIntent(CatalogIntent.AddItemToTheme(activeThemeId, itemId))
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            null
+                                        }
+
                                     org.edranor.omnix.feature.catalog.ui.components.CatalogViewSwitcher(
                                         layoutMode = layoutMode,
                                         layoutState = layoutState,
@@ -864,9 +916,11 @@ fun CatalogScreen(
                                         onSetAddToSetItemId = { id ->
                                             if (id != null) addToSetItemIds = listOf(id)
                                         },
+                                        onRemoveFromSet = onRemoveFromSet,
                                         onSetAddToThemeItemId = { id ->
                                             if (id != null) addToThemeItemIds = listOf(id)
                                         },
+                                        onRemoveFromTheme = onRemoveFromTheme,
                                         tools = tools,
                                         onExecuteTool = {
                                                 tool,

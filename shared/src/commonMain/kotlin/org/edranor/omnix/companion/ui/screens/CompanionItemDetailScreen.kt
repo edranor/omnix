@@ -221,7 +221,7 @@ fun CompanionItemDetailScreen(
                 title = {
                     Column {
                         Text(
-                            text = activeItem.catalogCode?.let { "$it • ${activeItem.title}" } ?: activeItem.title,
+                            text = activeItem.catalogCode?.let { "$it • ${activeItem.displayTitle}" } ?: activeItem.displayTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -840,7 +840,7 @@ fun CompanionItemDetailScreen(
     if (showAcquireDialog) {
         val wantedSummary = state.inventorySummary.firstOrNull { it.status.equals("WANTED", ignoreCase = true) }
         CompanionAcquireItemDialog(
-            itemTitle = activeItem.title,
+            itemTitle = activeItem.displayTitle,
             catalogCode = activeItem.catalogCode,
             conditions = state.conditions,
             locations = availableLocations,
@@ -922,7 +922,7 @@ fun CompanionItemDetailScreen(
         val summaries = state.inventorySummary.filter { it.status.equals("OWNED", ignoreCase = true) }
         val primary = summaries.firstOrNull()
         CompanionDispositionDialog(
-            itemTitle = activeItem.title,
+            itemTitle = activeItem.displayTitle,
             catalogCode = activeItem.catalogCode,
             costBasis = primary?.purchasePrice ?: ownershipInfo.totalCost,
             currency = effectiveCurrency,
@@ -1067,7 +1067,7 @@ private fun VariantItemRow(
                         )
                     }
                     Text(
-                        text = variant.title,
+                        text = variant.displayTitle,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

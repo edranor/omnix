@@ -738,7 +738,7 @@ private fun VisualMatchCard(
             // Item Details
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = match.title.ifBlank { "Untitled Item" },
+                    text = match.title?.takeIf { it.isNotBlank() } ?: "Untitled Item",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

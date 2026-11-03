@@ -17,6 +17,8 @@
 
 package org.edranor.omnix.ui
 
+import org.edranor.omnix.ImportProgressState
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -455,15 +457,11 @@ fun DeleteDataFileDialog(
  * Modal progress dialog displayed during batch data imports to prevent screen flashing
  * and provide visual feedback while files are being processed.
  *
- * @param current Current 1-based index of the file being processed.
- * @param total Total number of files in the batch.
- * @param currentFileName Name of the file currently being processed.
+ * @param progress Live progress state including file metrics, item counts, and status description.
  */
 @Composable
 fun ImportProgressDialog(
-    current: Int,
-    total: Int,
-    currentFileName: String,
+    progress: ImportProgressState,
 ) {
     Dialog(
         onDismissRequest = {},
@@ -476,7 +474,7 @@ fun ImportProgressDialog(
         Surface(
             modifier =
                 Modifier
-                    .width(440.dp)
+                    .width(460.dp)
                     .padding(16.dp),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -508,7 +506,11 @@ fun ImportProgressDialog(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = if (total > 1) "Processing file $current of $total" else "Processing data file",
+                            text = if (progress.totalFiles > 1) {
+                                "Processing file ${progress.currentFileIndex} of ${progress.totalFiles}"
+                            } else {
+                                "Importing catalog data"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -518,27 +520,96 @@ fun ImportProgressDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = currentFileName,
+                    text = progress.currentFileName,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (total > 1 && current > 0) {
-                    val progress = (current.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                val hasItemProgress = progress.itemsTotal > 0
+                val progressFraction = if (hasItemProgress) {
+                    (progress.itemsProcessed.toFloat() / progress.itemsTotal.toFloat()).coerceIn(0f, 1f)
+                } else if (progress.totalFiles > 1 && progress.currentFileIndex > 0) {
+                    (progress.currentFileIndex.toFloat() / progress.totalFiles.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    null
+                }
+
+                if (progressFraction != null && hasItemProgress) {
                     LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        progress = { progressFraction },
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
                     )
                 } else {
                     LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (hasItemProgress) {
+                        val numFormat = java.text.NumberFormat.getIntegerInstance()
+                        Text(
+                            text = "${numFormat.format(progress.itemsProcessed)} of ${numFormat.format(progress.itemsTotal)} items",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val percent = ((progress.itemsProcessed.toDouble() / progress.itemsTotal.toDouble()) * 100).toInt()
+                        Text(
+                            text = "$percent%",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else {
+                        Text(
+                            text = progress.stageDescription ?: "Processing...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (hasItemProgress && !progress.stageDescription.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = progress.stageDescription,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
     }
+}
+
+/**
+ * Backwards-compatible overload for legacy file-level callers.
+ */
+@Composable
+fun ImportProgressDialog(
+    current: Int,
+    total: Int,
+    currentFileName: String,
+) {
+    ImportProgressDialog(
+        progress =
+            ImportProgressState(
+                currentFileIndex = current,
+                totalFiles = total,
+                currentFileName = currentFileName,
+            ),
+    )
 }

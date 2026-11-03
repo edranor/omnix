@@ -169,6 +169,22 @@ interface ReferenceItemsRepository {
     ): String?
 
     /**
+     * Finds reference item IDs that reference the given image filename in their details or images.
+     *
+     * @param fileName The image filename to search for.
+     * @return List of matching reference item IDs.
+     */
+    fun findReferenceItemIdsByImageFilename(fileName: String): List<String>
+
+    /**
+     * Finds reference item IDs that match the given data source item ID (e.g. SKU).
+     *
+     * @param sourceRef The SKU or source item ID.
+     * @return List of matching reference item IDs.
+     */
+    fun getReferenceItemIdsByDataSourceItemId(sourceRef: String): List<String>
+
+    /**
      * Looks up a reference item ID by publisher code or name and code value.
      *
      * @param publisherCode The publisher code or name.
@@ -202,7 +218,7 @@ interface ReferenceItemsRepository {
         countryCode: String?,
         countryName: String?,
         issueYear: Long?,
-        title: String,
+        title: String? = null,
         categoryCode: String? = null,
         faceValue: String? = null,
         faceValueNum: Double? = null,
@@ -269,7 +285,7 @@ interface ReferenceItemsRepository {
     @Suppress("LongParameterList")
     suspend fun updateReferenceItem(
         id: String,
-        title: String,
+        title: String?,
         issueYear: Long?,
         issueDate: String?,
         issueDateNum: Long?,

@@ -40,7 +40,10 @@ object ToolUpdateHelper {
                 .toMutableMap()
 
         var newTitle = item.title
+        var newCountryName = item.countryName
         var newIssueDate = item.issueDate
+        var newIssueYear = item.issueYear
+        var newIssueDateNum = item.issueDateNum
         var newFaceValue = item.faceValue
         var newFaceValueNum = item.faceValueNum
         var newDenominationText = item.denominationName
@@ -49,10 +52,13 @@ object ToolUpdateHelper {
             setOf(
                 "title",
                 "issue_date",
+                "issue_year",
                 "face_value",
                 "face_value_num",
                 "denomination_name",
                 "denomination_symbol",
+                "country",
+                "country_name",
                 "new_image_base64",
                 "new_image_is_alt_image",
                 "_user_added_keys",
@@ -60,8 +66,24 @@ object ToolUpdateHelper {
 
         updates.forEach { (k, v) ->
             when (k) {
-                "title" -> newTitle = v
-                "issue_date" -> newIssueDate = v
+                "title" -> newTitle = v.takeIf { it.isNotBlank() && it != "null" }
+                "country", "country_name" -> newCountryName = v
+                "issue_date" -> {
+                    newIssueDate = v
+                    val y = v.take(4).toLongOrNull()
+                    if (y != null && y in 1000..9999) {
+                        newIssueYear = y
+                        newIssueDateNum = y * 10000 + 101
+                    }
+                }
+                "issue_year" -> {
+                    val y = v.toLongOrNull()
+                    if (y != null && y in 1000..9999) {
+                        newIssueYear = y
+                        if (newIssueDate == null) newIssueDate = y.toString()
+                        newIssueDateNum = y * 10000 + 101
+                    }
+                }
                 "face_value" -> newFaceValue = v
                 "face_value_num" -> newFaceValueNum = v.toDoubleOrNull()
                 "denomination_name" -> newDenominationText = v
@@ -90,7 +112,10 @@ object ToolUpdateHelper {
 
         return item.copy(
             title = newTitle,
+            countryName = newCountryName,
+            issueYear = newIssueYear,
             issueDate = newIssueDate,
+            issueDateNum = newIssueDateNum,
             faceValue = newFaceValue,
             faceValueNum = newFaceValueNum,
             denominationName = newDenominationText,

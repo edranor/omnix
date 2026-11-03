@@ -45,6 +45,7 @@ fun InventoryViewSwitcher(
     onAddToAlbum: (String) -> Unit,
     onExecuteTool: (CustomTool, ReferenceItemModel) -> Unit,
     onExcludeFromView: ((String) -> Unit)? = null,
+    onPublishToStorefront: ((String) -> Unit)? = null,
     autoFocus: Boolean = true,
 ) {
     when (layoutMode) {
@@ -80,6 +81,7 @@ fun InventoryViewSwitcher(
                 onAddToWishlist = onTransferToWishlist,
                 onAddToAlbum = onAddToAlbum,
                 onExcludeFromView = onExcludeFromView,
+                onPublishToStorefront = onPublishToStorefront,
                 tools = customTools,
                 onExecuteTool = onExecuteTool,
                 autoFocus = autoFocus,
@@ -131,6 +133,7 @@ fun InventoryViewSwitcher(
                 onAddToWishlist = onTransferToWishlist,
                 onAddToAlbum = onAddToAlbum,
                 onExcludeFromView = onExcludeFromView,
+                onPublishToStorefront = onPublishToStorefront,
                 tools = customTools,
                 onExecuteTool = onExecuteTool,
                 autoFocus = autoFocus,

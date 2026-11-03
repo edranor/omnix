@@ -134,6 +134,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun SetsScreen(
     onBack: () -> Unit,
     initialCategoryId: String? = null,
+    initialSetId: String? = null,
     onViewInCatalog: ((CollectibleSetModel) -> Unit)? = null,
     onViewInInventory: ((CollectibleSetModel) -> Unit)? = null,
     onOpenDrawer: (() -> Unit)? = null,
@@ -172,6 +173,12 @@ fun SetsScreen(
     androidx.compose.runtime.LaunchedEffect(initialCategoryId) {
         if (initialCategoryId != null) {
             viewModel.onIntent(SetsViewModel.Intent.SelectCategory(initialCategoryId))
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(initialSetId) {
+        if (initialSetId != null) {
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet(initialSetId))
         }
     }
 

@@ -396,7 +396,7 @@ private fun CompanionVisualMatchCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = match.title,
+                        text = match.title ?: "Untitled Item",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,

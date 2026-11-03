@@ -55,6 +55,7 @@ class SetsViewModelTest {
     private lateinit var catalogSectionRepository: org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
     private lateinit var inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
     private lateinit var conditionsRepository: org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
+    private lateinit var settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository
     private lateinit var viewModel: SetsViewModel
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -75,6 +76,7 @@ class SetsViewModelTest {
         catalogSectionRepository = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database, testDispatcher)
         inventoryRepository = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, dispatcher = testDispatcher, driver = driver)
         conditionsRepository = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database, testDispatcher)
+        settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
 
         database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
         database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
@@ -125,6 +127,7 @@ class SetsViewModelTest {
                 sectionResolutionEngine = org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine(),
                 inventoryRepository = inventoryRepository,
                 conditionsRepository = conditionsRepository,
+                settingsRepository = settingsRepository,
                 defaultDispatcher = testDispatcher,
             )
     }
@@ -545,7 +548,7 @@ class SetsViewModelTest {
                 ),
             )
             state = viewModel.state.value
-            assertTrue(state.candidateItems.all { it.title.contains("Wilding") })
+            assertTrue(state.candidateItems.all { it.displayTitle.contains("Wilding") })
 
             // Add selected items to set
             val selectedIds = state.candidateItems.map { it.id }
@@ -1282,5 +1285,70 @@ class SetsViewModelTest {
             assertNotNull(updatedRes)
             assertEquals(2, updatedRes.ownedItemsCount)
             assertTrue(updatedRes.isComplete)
+        }
+
+    @Test
+    fun testSelectSet_persistsLastSelectedCollectibleSetId_andRestoresOnInitialization() =
+        runTest(testDispatcher) {
+            setRepository.saveSet(
+                CollectibleSetModel(
+                    id = "set_restore_1",
+                    categoryId = "cat1",
+                    name = "Restore Test Set",
+                ),
+            )
+            viewModel.onIntent(SetsViewModel.Intent.Refresh)
+
+            assertEquals("", settingsRepository.lastSelectedCollectibleSetId.value)
+
+            // Select set
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet("set_restore_1"))
+            assertEquals("set_restore_1", settingsRepository.lastSelectedCollectibleSetId.value)
+            assertEquals("set_restore_1", viewModel.state.value.selectedSet?.id)
+
+            // Deselect set
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet(null))
+            assertEquals("", settingsRepository.lastSelectedCollectibleSetId.value)
+            assertNull(viewModel.state.value.selectedSet)
+
+            // Select again and simulate app reopening with a new ViewModel
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet("set_restore_1"))
+            assertEquals("set_restore_1", settingsRepository.lastSelectedCollectibleSetId.value)
+
+            val newVm =
+                SetsViewModel(
+                    setRepository = setRepository,
+                    categoriesRepository = categoriesRepository,
+                    countriesRepository = countriesRepository,
+                    savedDatasetsRepository = savedDatasetsRepository,
+                    referenceItemsRepository = referenceItemsRepository,
+                    currenciesRepository = currenciesRepository,
+                    catalogSectionRepository = catalogSectionRepository,
+                    sectionResolutionEngine = org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine(),
+                    inventoryRepository = inventoryRepository,
+                    conditionsRepository = conditionsRepository,
+                    settingsRepository = settingsRepository,
+                    defaultDispatcher = testDispatcher,
+                )
+            newVm.onIntent(SetsViewModel.Intent.Refresh)
+            assertEquals("set_restore_1", newVm.state.value.selectedSet?.id)
+        }
+
+    @Test
+    fun testDeleteSet_clearsLastSelectedCollectibleSetId() =
+        runTest(testDispatcher) {
+            setRepository.saveSet(
+                CollectibleSetModel(
+                    id = "set_del_test",
+                    categoryId = "cat1",
+                    name = "Delete Me Set",
+                ),
+            )
+            viewModel.onIntent(SetsViewModel.Intent.Refresh)
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet("set_del_test"))
+            assertEquals("set_del_test", settingsRepository.lastSelectedCollectibleSetId.value)
+
+            viewModel.onIntent(SetsViewModel.Intent.DeleteSet("set_del_test"))
+            assertEquals("", settingsRepository.lastSelectedCollectibleSetId.value)
         }
 }

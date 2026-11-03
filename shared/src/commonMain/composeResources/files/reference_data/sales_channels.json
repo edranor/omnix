@@ -1,0 +1,23 @@
+[
+  {
+    "id": "DIRECT",
+    "displayName": "Direct (Contact Seller)",
+    "description": "Showcase on web store with direct inquiry form",
+    "isConfigured": true,
+    "sanctionsCompliant": true
+  },
+  {
+    "id": "EBAY",
+    "displayName": "eBay",
+    "description": "Sync listings to eBay marketplace",
+    "isConfigured": true,
+    "sanctionsCompliant": false
+  },
+  {
+    "id": "COLNECT",
+    "displayName": "Colnect Marketplace",
+    "description": "Export to Colnect collector marketplace",
+    "isConfigured": false,
+    "sanctionsCompliant": false
+  }
+]

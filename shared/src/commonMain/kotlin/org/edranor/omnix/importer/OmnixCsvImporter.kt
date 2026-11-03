@@ -63,7 +63,10 @@ class OmnixCsvImporter(
      */
     @OptIn(ExperimentalUuidApi::class)
     @Suppress("LongMethod", "CyclomaticComplexMethod")
-    suspend fun importCsv(csvContent: String): ImportResult {
+    suspend fun importCsv(
+        csvContent: String,
+        onProgress: ((imported: Int, total: Int, stage: String) -> Unit)? = null,
+    ): ImportResult {
         val cleanContent = csvContent.replace("\uFEFF", "")
         val lines = cleanContent.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.size < 3) return ImportResult(0, listOf("Invalid Omnix CSV format: insufficient lines"))
@@ -116,6 +119,9 @@ class OmnixCsvImporter(
         val schemaCache = mutableMapOf<String, List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>()
         val dynamicKeysPerCategory = mutableMapOf<String, MutableSet<String>>()
         val categoryCodeCache = mutableMapOf<String, String>()
+
+        val totalRows = (lines.size - headerIndex - 1).coerceAtLeast(0)
+        onProgress?.invoke(0, totalRows, "Importing CSV records...")
 
         referenceItemsRepository.transaction {
             for (i in (headerIndex + 1) until lines.size) {
@@ -344,11 +350,16 @@ class OmnixCsvImporter(
                     }
 
                     importedCount++
+                    if (importedCount % 50 == 0 || importedCount == totalRows) {
+                        onProgress?.invoke(importedCount, totalRows, "Importing CSV records...")
+                    }
                 } catch (e: Exception) {
                     errors.add("Failed to insert item '$title': ${e.message}")
                 }
             }
         }
+
+        onProgress?.invoke(importedCount, totalRows, "Finalizing import...")
 
         variantsRepository?.normalizeMinorVariantRoots()
         for (catId in dynamicKeysPerCategory.keys) {
