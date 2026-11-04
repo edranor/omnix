@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS inventory_item_storefront (
     external_listing_id TEXT,
     external_listing_url TEXT,
     showcase_url TEXT,
-    listing_status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (listing_status IN ('DRAFT', 'ACTIVE', 'RESERVED', 'SOLD', 'ENDED', 'ERROR')),
+    listing_status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (listing_status IN ('DRAFT', 'ACTIVE', 'RESERVED', 'SOLD', 'ENDED', 'ERROR', 'QUEUED')),
     sku TEXT,
     asking_price REAL CHECK (asking_price IS NULL OR asking_price >= 0),
     currency TEXT NOT NULL DEFAULT 'GBP',

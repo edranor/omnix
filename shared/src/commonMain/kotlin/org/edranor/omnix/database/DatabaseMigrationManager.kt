@@ -267,10 +267,16 @@ class DatabaseMigrationManager {
                 ""
             }
 
-        if (tableSql.contains("SHOWCASE", ignoreCase = true) && tableSql.contains("CHECK", ignoreCase = true)) {
+        val hasLegacyConstraint =
+            tableSql.contains("SHOWCASE", ignoreCase = true) && tableSql.contains("CHECK", ignoreCase = true)
+        val lacksQueuedConstraint =
+            !tableSql.contains("QUEUED", ignoreCase = true) && tableSql.contains("CHECK", ignoreCase = true)
+        val needsMigration = tableSql.isNotBlank() && (hasLegacyConstraint || lacksQueuedConstraint)
+
+        if (needsMigration) {
             OmnixLogger.i(
                 "DatabaseMigrationManager",
-                "Migrating inventory_item_storefront to remove legacy target_channel CHECK constraint...",
+                "Migrating inventory_item_storefront to update CHECK constraints (DIRECT channel and QUEUED status)...",
             )
             try {
                 driver.execute(null, "ALTER TABLE inventory_item_storefront RENAME TO inventory_item_storefront_old;", 0)
@@ -284,7 +290,7 @@ class DatabaseMigrationManager {
                         external_listing_id TEXT,
                         external_listing_url TEXT,
                         showcase_url TEXT,
-                        listing_status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (listing_status IN ('DRAFT', 'ACTIVE', 'RESERVED', 'SOLD', 'ENDED', 'ERROR')),
+                        listing_status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (listing_status IN ('DRAFT', 'ACTIVE', 'RESERVED', 'SOLD', 'ENDED', 'ERROR', 'QUEUED')),
                         asking_price REAL CHECK (asking_price IS NULL OR asking_price >= 0),
                         currency TEXT NOT NULL DEFAULT 'GBP',
                         allow_best_offer INTEGER NOT NULL DEFAULT 0 CHECK (allow_best_offer IN (0, 1)),
@@ -1081,8 +1087,12 @@ class DatabaseMigrationManager {
                 ""
             }
 
-        if (tableSql.isNotBlank() && !tableSql.contains("'FOR_SALE'")) {
-            OmnixLogger.i("DatabaseMigrationManager", "Migrating inventory_item table to include FOR_SALE status...")
+        val hasAllStatuses = listOf("'FOR_SALE'", "'FOR_SALE_VALIDATION'", "'RESERVED'").all { tableSql.contains(it) }
+        if (tableSql.isNotBlank() && !hasAllStatuses) {
+            OmnixLogger.i(
+                "DatabaseMigrationManager",
+                "Migrating inventory_item table to include FOR_SALE, FOR_SALE_VALIDATION, and RESERVED status...",
+            )
             try {
                 driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
                 dropAllInventoryItemDependentViews(driver)
@@ -1127,7 +1137,7 @@ class DatabaseMigrationManager {
                 lot_id TEXT REFERENCES inventory_lot(id) ON DELETE SET NULL,
                 reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
                 condition_id INTEGER REFERENCES condition_grade(id) ON DELETE SET NULL,
-                status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT', 'FOR_SALE', 'DISPOSAL')),
+                status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT', 'FOR_SALE', 'DISPOSAL', 'FOR_SALE_VALIDATION', 'RESERVED')),
                 acquisition_date TEXT,
                 acquisition_date_num INTEGER CHECK (acquisition_date_num IS NULL OR (acquisition_date_num >= 10000101 AND acquisition_date_num <= 99991231)),
                 acquired_from TEXT,
@@ -1324,10 +1334,10 @@ class DatabaseMigrationManager {
                     cs.created_at,
                     COUNT(DISTINCT ri.id) AS total_reference_items,
                     COUNT(DISTINCT ii.id) AS total_inventory_items,
-                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN 1 ELSE 0 END), 0) AS owned_count,
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE', 'RESERVED') THEN 1 ELSE 0 END), 0) AS owned_count,
                     COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count,
-                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.purchase_price + COALESCE(iif.cost_additional, 0.0) ELSE 0 END), 0.0) AS total_purchase_cost,
-                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.current_value ELSE 0 END), 0.0) AS total_current_value
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE', 'RESERVED') THEN iif.purchase_price + COALESCE(iif.cost_additional, 0.0) ELSE 0 END), 0.0) AS total_purchase_cost,
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE', 'RESERVED') THEN iif.current_value ELSE 0 END), 0.0) AS total_current_value
                 FROM category_schema cs
                 LEFT JOIN reference_item ri ON ri.category_id = cs.id
                 LEFT JOIN inventory_item ii ON ii.reference_item_id = ri.id
@@ -1353,10 +1363,10 @@ class DatabaseMigrationManager {
                     c.created_at,
                     COUNT(DISTINCT ri.id) AS total_reference_items,
                     COUNT(DISTINCT ii.id) AS total_inventory_items,
-                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN 1 ELSE 0 END), 0) AS owned_count,
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE', 'RESERVED') THEN 1 ELSE 0 END), 0) AS owned_count,
                     COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count,
-                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.purchase_price + COALESCE(iif.cost_additional, 0.0) ELSE 0 END), 0.0) AS total_purchase_cost,
-                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE') THEN iif.current_value ELSE 0 END), 0.0) AS total_current_value
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE', 'RESERVED') THEN iif.purchase_price + COALESCE(iif.cost_additional, 0.0) ELSE 0 END), 0.0) AS total_purchase_cost,
+                    COALESCE(SUM(CASE WHEN ii.status IN ('OWNED', 'FOR_SALE', 'RESERVED') THEN iif.current_value ELSE 0 END), 0.0) AS total_current_value
                 FROM country c
                 LEFT JOIN reference_item ri ON ri.country_id = c.id
                 LEFT JOIN inventory_item ii ON ii.reference_item_id = ri.id

@@ -328,7 +328,7 @@ CREATE TABLE inventory_item (
     lot_id TEXT REFERENCES inventory_lot(id) ON DELETE SET NULL,
     reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
     condition_id INTEGER REFERENCES condition_grade(id) ON DELETE SET NULL,
-    status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT', 'FOR_SALE', 'DISPOSAL')),
+    status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT', 'FOR_SALE', 'DISPOSAL', 'FOR_SALE_VALIDATION', 'RESERVED')),
     acquisition_date TEXT,
     acquisition_date_num INTEGER CHECK (acquisition_date_num IS NULL OR (acquisition_date_num >= 10000101 AND acquisition_date_num <= 99991231)),
     acquired_from TEXT,

@@ -214,21 +214,84 @@ class StorefrontApiClient(
         }
     }
 
+    /**
+     * Publishes a listing using a 3-tier cascade: primary URL -> alternate queue URL -> local outbox.
+     *
+     * @param baseUrl Primary BackOffice URL.
+     * @param token API Bearer token.
+     * @param payload Listing information payload.
+     * @param alternateUrl Optional alternate holding queue URL.
+     * @return Result containing [ListingResponse].
+     */
     suspend fun publishListing(
         baseUrl: String,
         token: String,
         payload: ListingPayload,
+        alternateUrl: String? = null,
+    ): Result<ListingResponse> {
+        var lastError: Throwable? = null
+
+        // Tier 1: Try Primary BackOffice URL
+        if (baseUrl.isNotBlank()) {
+            val primaryRes = executePublish(baseUrl, token, payload, isQueue = false)
+            if (primaryRes.isSuccess) {
+                return primaryRes
+            }
+            lastError = primaryRes.exceptionOrNull()
+            OmnixLogger.w(
+                "StorefrontApiClient",
+                "Primary BackOffice publish failed ($baseUrl): ${lastError?.message}. Trying fallback...",
+            )
+        }
+
+        // Tier 2: Try Alternate Website Queue URL (?mode=queue)
+        val cleanAlt = alternateUrl?.trim()?.removeSuffix("/")
+        if (!cleanAlt.isNullOrBlank()) {
+            val altRes = executePublish(cleanAlt, token, payload, isQueue = true)
+            if (altRes.isSuccess) {
+                return altRes
+            }
+            lastError = altRes.exceptionOrNull()
+            OmnixLogger.w(
+                "StorefrontApiClient",
+                "Alternate queue publish failed ($cleanAlt): ${lastError?.message}. Falling back...",
+            )
+        }
+
+        // If both primary and alternate endpoints are unreachable, the publish operation has failed
+        val errorMsg =
+            lastError?.message
+                ?: "Storefront service is unreachable. Unable to publish listing for item ${payload.inventoryItemId}."
+        OmnixLogger.e("StorefrontApiClient", errorMsg)
+        return Result.failure(IllegalStateException(errorMsg, lastError))
+    }
+
+    private suspend fun executePublish(
+        urlBase: String,
+        token: String,
+        payload: ListingPayload,
+        isQueue: Boolean,
     ): Result<ListingResponse> {
         return try {
-            val url = "${normalizeBaseUrl(baseUrl)}/api/v1/listings"
+            val endpoint =
+                if (isQueue) {
+                    "${normalizeBaseUrl(urlBase)}/api/v1/listings?mode=queue"
+                } else {
+                    "${normalizeBaseUrl(urlBase)}/api/v1/listings"
+                }
             val bodyPayload = json.encodeToString(ListingPayload.serializer(), payload)
             val response: HttpResponse =
-                client.post(url) {
-                    header(HttpHeaders.Authorization, "Bearer $token")
+                client.post(endpoint) {
+                    if (token.isNotBlank()) {
+                        header(HttpHeaders.Authorization, "Bearer $token")
+                    }
                     contentType(ContentType.Application.Json)
                     setBody(bodyPayload)
                 }
-            if (response.status == HttpStatusCode.OK || response.status == HttpStatusCode.Created) {
+            if (response.status == HttpStatusCode.OK ||
+                response.status == HttpStatusCode.Created ||
+                response.status == HttpStatusCode.Accepted
+            ) {
                 val bodyText: String = response.body()
                 Result.success(json.decodeFromString(ListingResponse.serializer(), bodyText))
             } else {
@@ -237,7 +300,6 @@ class StorefrontApiClient(
                 )
             }
         } catch (e: Exception) {
-            OmnixLogger.e("StorefrontApiClient", "Publish listing failed: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -407,6 +469,39 @@ class StorefrontApiClient(
             }
         } catch (e: Exception) {
             OmnixLogger.e("StorefrontApiClient", "Ack updates failed: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Sends a request to the local BackOffice daemon to open/focus its application window.
+     *
+     * @param baseUrl Base URL of the local BackOffice daemon.
+     * @param token Optional API Bearer token.
+     * @return Result indicating success or failure.
+     */
+    suspend fun showBackofficeWindow(
+        baseUrl: String,
+        token: String = "",
+    ): Result<Unit> {
+        return try {
+            val url = "${normalizeBaseUrl(baseUrl)}/api/v1/local/show-window"
+            val response: HttpResponse =
+                client.post(url) {
+                    if (token.isNotBlank()) {
+                        header(HttpHeaders.Authorization, "Bearer $token")
+                    }
+                }
+            if (response.status == HttpStatusCode.OK ||
+                response.status == HttpStatusCode.Accepted ||
+                response.status == HttpStatusCode.NoContent
+            ) {
+                Result.success(Unit)
+            } else {
+                Result.failure(IllegalStateException("Failed to open BackOffice window with HTTP ${response.status.value}"))
+            }
+        } catch (e: Exception) {
+            OmnixLogger.e("StorefrontApiClient", "showBackofficeWindow failed: ${e.message}", e)
             Result.failure(e)
         }
     }

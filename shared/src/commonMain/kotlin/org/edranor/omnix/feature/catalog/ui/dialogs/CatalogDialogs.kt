@@ -347,6 +347,9 @@ fun BulkAddToInventoryDialog(
                                     InventoryStatus.IN_TRANSIT -> "In Transit"
                                     InventoryStatus.SOLD -> "Sold"
                                     InventoryStatus.TRADED -> "Traded"
+                                    InventoryStatus.DISPOSAL -> "Disposal"
+                                    InventoryStatus.FOR_SALE_VALIDATION -> "For Sale (Validation)"
+                                    InventoryStatus.RESERVED -> "Reserved"
                                 },
                             onValueChange = {},
                             readOnly = true,

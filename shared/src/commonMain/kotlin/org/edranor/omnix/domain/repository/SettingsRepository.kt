@@ -348,14 +348,26 @@ interface SettingsRepository {
     /** Updates whether to override template-defined themes with the default theme. */
     fun updateOverrideReportTemplateTheme(override: Boolean)
 
-    /** Observable state of whether Omnix Storefront integration is actively enabled and configured. */
+    /** Observable state of whether Omnix Storefront / Selling integration is actively enabled and configured. */
     val isStorefrontEnabled: StateFlow<Boolean>
 
-    /** Observable state of the Omnix Storefront base URL (e.g. "https://coins.example.co.uk"). */
+    /** Observable state of whether Selling Integration is actively toggled on. */
+    val isSellingEnabled: StateFlow<Boolean>
+
+    /** Updates whether Selling Integration is toggled on. */
+    fun updateSellingEnabled(enabled: Boolean)
+
+    /** Observable state of the Omnix Storefront / BackOffice primary base URL (e.g. "http://127.0.0.1:8090"). */
     val storefrontUrl: StateFlow<String>
 
-    /** Updates the Omnix Storefront base URL. */
+    /** Updates the Omnix Storefront / BackOffice primary base URL. */
     fun updateStorefrontUrl(url: String)
+
+    /** Observable state of the alternate publish queue URL (e.g. "https://coins.example.co.uk"). */
+    val storefrontAlternateUrl: StateFlow<String>
+
+    /** Updates the alternate publish queue URL. */
+    fun updateStorefrontAlternateUrl(url: String)
 
     /** Observable state of the Omnix Storefront API Bearer token. */
     val storefrontApiToken: StateFlow<String>

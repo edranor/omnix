@@ -284,4 +284,56 @@ class StorefrontSyncOrchestratorTest {
             assertEquals(StorefrontListingStatus.ERROR, updatedListing.listingStatus)
             assertEquals("eBay error 21919188: User-defined policy error", updatedListing.lastErrorMessage)
         }
+
+    @Test
+    fun testReconcileItemReservedUpdatesStorefrontAndInventoryStatus() =
+        runTest(testDispatcher) {
+            val invItem =
+                InventoryItemModel(
+                    id = "inv_res_01",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.FOR_SALE,
+                    customAttributes = "{}",
+                )
+            inventoryRepository.insertInventoryItem(invItem)
+
+            val listing =
+                InventoryItemStorefrontModel(
+                    inventoryItemId = "inv_res_01",
+                    storefrontListingId = "lst_01J9RES",
+                    targetChannel = StorefrontTargetChannel.DIRECT,
+                    listingStatus = StorefrontListingStatus.ACTIVE,
+                )
+            storefrontRepository.saveStorefrontListing(listing)
+
+            val orchestrator =
+                StorefrontSyncOrchestrator(
+                    apiClient = StorefrontApiClient(),
+                    storefrontRepository = storefrontRepository,
+                    inventoryRepository = inventoryRepository,
+                    settingsRepository = settingsRepository,
+                    database = database,
+                    coroutineScope = testScope,
+                    dispatcher = testDispatcher,
+                )
+
+            val reservedEvent =
+                SyncEvent(
+                    eventId = "evt_01J90077",
+                    timestamp = "2026-10-30T17:00:00Z",
+                    type = "ITEM_RESERVED",
+                    inventoryItemId = "inv_res_01",
+                )
+
+            orchestrator.reconcileEvent(reservedEvent)
+
+            val updatedListing = storefrontRepository.getStorefrontListing("inv_res_01").first()
+            assertNotNull(updatedListing)
+            assertEquals(StorefrontListingStatus.RESERVED, updatedListing.listingStatus)
+
+            val updatedInv = inventoryRepository.getInventoryItemById("inv_res_01").first()
+            assertNotNull(updatedInv)
+            assertEquals(InventoryStatus.RESERVED, updatedInv.status)
+        }
 }

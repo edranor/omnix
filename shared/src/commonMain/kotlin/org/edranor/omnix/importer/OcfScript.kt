@@ -913,11 +913,21 @@ object OcfScript {
 
                 var invCurrency = String(invRaw.currency || raw.currency || "GBP").trim().toUpperCase();
 
-                var sellPriceVal = invRaw.sell_price !== undefined ? invRaw.sell_price : raw.sell_price;
+                var sellPriceVal = invRaw.sell_price !== undefined ? invRaw.sell_price :
+                                   (invRaw.asking_price !== undefined ? invRaw.asking_price :
+                                   (raw.sell_price !== undefined ? raw.sell_price :
+                                   (raw.asking_price !== undefined ? raw.asking_price :
+                                   (raw.price !== undefined ? raw.price : null))));
                 var invAskingPrice = null;
                 if (sellPriceVal !== null && sellPriceVal !== undefined) {
                     var p = parseFloat(sellPriceVal);
                     if (!isNaN(p)) invAskingPrice = p;
+                } else if (details["Price"]) {
+                    var match = String(details["Price"]).match(/([0-9]+(?:\.[0-9]+)?)/);
+                    if (match) {
+                        var pMatch = parseFloat(match[1]);
+                        if (!isNaN(pMatch)) invAskingPrice = pMatch;
+                    }
                 }
 
                 var soldPriceVal = invRaw.sold_price !== undefined ? invRaw.sold_price : raw.sold_price;
@@ -965,7 +975,13 @@ object OcfScript {
                 if (invStatus || invGrade || invAskingPrice !== null || invSoldPrice !== null) {
                     var normalizedStatus = "OWNED";
                     if (invStatus === "SOLD") normalizedStatus = "SOLD";
-                    else if (invStatus === "FOR_SALE") normalizedStatus = "FOR_SALE";
+                    else if (invStatus === "FOR_SALE") {
+                        if (invAskingPrice !== null && invAskingPrice > 0) {
+                            normalizedStatus = "FOR_SALE";
+                        } else {
+                            normalizedStatus = "OWNED";
+                        }
+                    }
                     else if (invStatus === "WANTED") normalizedStatus = "WANTED";
                     else if (invStatus === "IN_TRANSIT") normalizedStatus = "IN_TRANSIT";
                     else if (invStatus === "TRADED") normalizedStatus = "TRADED";

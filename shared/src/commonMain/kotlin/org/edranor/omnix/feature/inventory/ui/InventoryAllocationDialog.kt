@@ -226,6 +226,9 @@ fun InventoryAllocationDialog(
 
     val coroutineScope = rememberCoroutineScope()
     var selectedTabIndex by remember { mutableIntStateOf(0) }
+    val resolvedSettingsRepo =
+        org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.domain.repository.SettingsRepository>()
+    val isSellingEnabled = resolvedSettingsRepo?.isSellingEnabled?.collectAsState()?.value ?: false
     val tabs =
         buildList {
             add("Details")
@@ -235,7 +238,9 @@ fun InventoryAllocationDialog(
             if (inventoryItemId != null) {
                 val notesLabel = if (state.value.notes.isNotEmpty()) "Notes (${state.value.notes.size})" else "Notes"
                 add(notesLabel)
-                add("Storefront")
+                if (isSellingEnabled) {
+                    add("Selling")
+                }
             }
         }
 
@@ -319,6 +324,9 @@ fun InventoryAllocationDialog(
                                 InventoryStatus.SOLD -> "Sold"
                                 InventoryStatus.TRADED -> "Traded"
                                 InventoryStatus.IN_TRANSIT -> "In Transit"
+                                InventoryStatus.DISPOSAL -> "Disposal"
+                                InventoryStatus.FOR_SALE_VALIDATION -> "For Sale (Validation)"
+                                InventoryStatus.RESERVED -> "Reserved"
                             }
                         val conditionName =
                             conditions.find { it.id == selectedConditionId }?.description
@@ -424,9 +432,10 @@ fun InventoryAllocationDialog(
 
                         // Content Pane
                         Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(Dimens.paddingLarge)) {
-                            val isPhotosTab = selectedTabIndex == 3
-                            val isNotesTab = inventoryItemId != null && selectedTabIndex == 4
-                            val isStorefrontTab = inventoryItemId != null && selectedTabIndex == 5
+                            val activeTab = tabs.getOrNull(selectedTabIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))) ?: ""
+                            val isPhotosTab = activeTab.startsWith("Item Photos")
+                            val isNotesTab = inventoryItemId != null && activeTab.startsWith("Notes")
+                            val isSellingTab = inventoryItemId != null && (activeTab == "Selling" || activeTab == "Storefront")
                             if (isPhotosTab) {
                                 InventorySpecimenPhotosSection(
                                     state = state.value,
@@ -441,7 +450,7 @@ fun InventoryAllocationDialog(
                                     onDeleteNote = { viewModel.processIntent(InventoryAllocationIntent.DeleteNote(it)) },
                                     modifier = Modifier.fillMaxSize(),
                                 )
-                            } else if (isStorefrontTab) {
+                            } else if (isSellingTab) {
                                 val itemPhotoHashes = state.value.itemImages.mapNotNull { it.imageHash }
                                 org.edranor.omnix.feature.storefront.ui.StorefrontInventoryPanel(
                                     inventoryItemId = inventoryItemId,
@@ -786,7 +795,7 @@ private fun getInventoryTabIcon(tabTitle: String): ImageVector =
         tabTitle.startsWith("Certification") -> Icons.Outlined.Verified
         tabTitle.startsWith("Item Photos") -> Icons.Outlined.Image
         tabTitle.startsWith("Notes") -> Icons.Outlined.EditNote
-        tabTitle.startsWith("Storefront") -> Icons.Outlined.Storefront
+        tabTitle.startsWith("Selling") || tabTitle.startsWith("Storefront") -> Icons.Outlined.Storefront
         else -> Icons.Outlined.Info
     }
 
@@ -806,6 +815,9 @@ private fun InventoryStatusDropdown(
             InventoryStatus.SOLD -> "Sold"
             InventoryStatus.TRADED -> "Traded"
             InventoryStatus.IN_TRANSIT -> "In Transit"
+            InventoryStatus.DISPOSAL -> "Disposal"
+            InventoryStatus.FOR_SALE_VALIDATION -> "For Sale (Validation)"
+            InventoryStatus.RESERVED -> "Reserved"
         }
 
     DesktopDropdownField(
@@ -824,6 +836,9 @@ private fun InventoryStatusDropdown(
                     InventoryStatus.SOLD -> "Sold"
                     InventoryStatus.TRADED -> "Traded"
                     InventoryStatus.IN_TRANSIT -> "In Transit"
+                    InventoryStatus.DISPOSAL -> "Disposal"
+                    InventoryStatus.FOR_SALE_VALIDATION -> "For Sale (Validation)"
+                    InventoryStatus.RESERVED -> "Reserved"
                 }
             DropdownMenuItem(
                 text = { Text(label) },

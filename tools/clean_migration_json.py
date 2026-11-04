@@ -67,6 +67,21 @@ def clean_migration_file(input_path: str, output_path: str, verbose: bool = Fals
     log(f"Processing and sanitizing {len(items)} items...")
     cleaned_items, stats = CoinSanitizer.sanitize_batch(items)
 
+    # Ensure items with zero or missing asking price are not flagged as FOR_SALE on migration
+    for itm in cleaned_items:
+        sell_p = itm.get("sell_price")
+        if sell_p is None and isinstance(itm.get("inventory"), dict):
+            sell_p = itm.get("inventory", {}).get("sell_price")
+        try:
+            p_val = float(sell_p) if sell_p is not None else 0.0
+        except (ValueError, TypeError):
+            p_val = 0.0
+
+        if itm.get("status") == "FOR_SALE" and p_val <= 0.0:
+            itm["status"] = "OWNED"
+            if isinstance(itm.get("inventory"), dict) and itm["inventory"].get("status") == "FOR_SALE":
+                itm["inventory"]["status"] = "OWNED"
+
     active_items = sum(1 for itm in cleaned_items if itm.get("status") in ("FOR_SALE", "OWNED"))
     sold_items = sum(1 for itm in cleaned_items if itm.get("status") == "SOLD")
     sections_list = data.get("sections", []) if isinstance(data, dict) else []

@@ -819,4 +819,79 @@ class OcfImporterTest {
             val nl = items.first { it.countryName == "Netherlands" }
             assertEquals("2½ Cents", nl.faceValue)
         }
+
+    @Test
+    fun testZeroPriceItemDowngradedToOwnedStatusOnMigration() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            val database = OmnixDatabase(driver)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, kotlinx.coroutines.Dispatchers.IO)
+            val jsonImporter = createJsonImporter(database, driver, inventoryRepository = inventoryRepo)
+            val importer = OcfQuickJsImporter(jsonImporter)
+
+            val payload =
+                """
+                {
+                    "source": "Coins on a Budget",
+                    "category": "Coins",
+                    "items": [
+                        {
+                            "sku": "zero_price_1",
+                            "title": "Zero Price Coin",
+                            "country": "Great Britain",
+                            "year": 1950,
+                            "inventory": { "status": "FOR_SALE", "sell_price": 0.0 }
+                        },
+                        {
+                            "sku": "missing_price_1",
+                            "title": "Missing Price Coin",
+                            "country": "Great Britain",
+                            "year": 1951,
+                            "status": "FOR_SALE"
+                        },
+                        {
+                            "sku": "valid_price_1",
+                            "title": "Valid Price Coin",
+                            "country": "Great Britain",
+                            "year": 1952,
+                            "inventory": { "status": "FOR_SALE", "sell_price": 4.50 }
+                        }
+                    ]
+                }
+                """.trimIndent()
+
+            val result = importer.importOcf(payload, "zero_price_migration_test.json")
+            assertEquals(3, result.importedCount)
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+
+            val allRefs = referenceItemsRepository.getAllReferenceItems().first()
+            val zeroRef = allRefs.first { it.displayTitle.contains("Zero Price Coin", ignoreCase = true) }
+            val missingRef = allRefs.first { it.displayTitle.contains("Missing Price Coin", ignoreCase = true) }
+            val validRef = allRefs.first { it.displayTitle.contains("Valid Price Coin", ignoreCase = true) }
+
+            val zeroInv = inventoryRepo.getInventoryItemsForReferenceItem(zeroRef.id).first().first()
+            val missingInv = inventoryRepo.getInventoryItemsForReferenceItem(missingRef.id).first().first()
+            val validInv = inventoryRepo.getInventoryItemsForReferenceItem(validRef.id).first().first()
+
+            assertEquals(
+                org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                zeroInv.status,
+            )
+            assertEquals(
+                org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                missingInv.status,
+            )
+            assertEquals(
+                org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE,
+                validInv.status,
+            )
+        }
 }

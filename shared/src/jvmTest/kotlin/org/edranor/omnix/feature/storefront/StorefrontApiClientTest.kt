@@ -134,23 +134,47 @@ class StorefrontApiClientTest {
                 exchange.sendResponseHeaders(200, resp.toByteArray().size.toLong())
                 exchange.responseBody.write(resp.toByteArray())
             } else {
+                val query = exchange.requestURI.query ?: ""
+                val isQueue = query.contains("mode=queue")
                 val resp =
-                    """
-                    {
-                      "storefrontListingId": "lst_01J9TEST",
-                      "inventoryItemId": "inv_123",
-                      "status": "ACTIVE",
-                      "showcaseUrl": "https://showcase.test/item/lst_01J9TEST",
-                      "channelResult": {
-                        "channel": "ebay",
-                        "externalListingId": "ebay_999",
-                        "externalUrl": "https://ebay.test/itm/999"
-                      }
+                    if (isQueue) {
+                        """
+                        {
+                          "storefrontListingId": "queue_01J9TEST",
+                          "inventoryItemId": "inv_123",
+                          "status": "QUEUED"
+                        }
+                        """.trimIndent()
+                    } else {
+                        """
+                        {
+                          "storefrontListingId": "lst_01J9TEST",
+                          "inventoryItemId": "inv_123",
+                          "status": "ACTIVE",
+                          "showcaseUrl": "https://showcase.test/item/lst_01J9TEST",
+                          "channelResult": {
+                            "channel": "ebay",
+                            "externalListingId": "ebay_999",
+                            "externalUrl": "https://ebay.test/itm/999"
+                          }
+                        }
+                        """.trimIndent()
                     }
-                    """.trimIndent()
                 exchange.responseHeaders.add("Content-Type", "application/json")
                 exchange.sendResponseHeaders(201, resp.toByteArray().size.toLong())
                 exchange.responseBody.write(resp.toByteArray())
+            }
+            exchange.close()
+        }
+
+        server.createContext("/api/v1/local/show-window") { exchange ->
+            if (exchange.requestMethod == "POST") {
+                val resp = """{"status":"ok","action":"window_focused"}"""
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, resp.toByteArray().size.toLong())
+                exchange.responseBody.write(resp.toByteArray())
+            } else {
+                exchange.sendResponseHeaders(405, -1)
             }
             exchange.close()
         }
@@ -321,5 +345,64 @@ class StorefrontApiClientTest {
         runTest {
             val result = client.endListing("http://127.0.0.1:$port", token, "lst_orphan1", purge = true)
             assertTrue(result.isSuccess)
+        }
+
+    @Test
+    fun testPublishListingFailoverToAlternateQueue() =
+        runTest {
+            val payload =
+                ListingPayload(
+                    inventoryItemId = "inv_123",
+                    targetChannel = "DIRECT",
+                    pricing = ListingPricing(askingPrice = 50.0, currency = "GBP"),
+                    item = ListingItemDetails(title = "1902 Sovereign"),
+                )
+            // Primary URL points to an unreachable port, alternate URL points to our active server
+            val result =
+                client.publishListing(
+                    baseUrl = "http://127.0.0.1:1",
+                    token = token,
+                    payload = payload,
+                    alternateUrl = "http://127.0.0.1:$port",
+                )
+            assertTrue(result.isSuccess)
+            val response = result.getOrThrow()
+            assertEquals("queue_01J9TEST", response.storefrontListingId)
+            assertEquals("QUEUED", response.status)
+        }
+
+    @Test
+    fun testPublishListingFailsWhenEndpointsUnreachable() =
+        runTest {
+            val payload =
+                ListingPayload(
+                    inventoryItemId = "inv_999",
+                    targetChannel = "DIRECT",
+                    pricing = ListingPricing(askingPrice = 25.0, currency = "GBP"),
+                    item = ListingItemDetails(title = "1840 Penny Black"),
+                )
+            // Both primary and alternate URLs are unreachable
+            val result =
+                client.publishListing(
+                    baseUrl = "http://127.0.0.1:1",
+                    token = token,
+                    payload = payload,
+                    alternateUrl = "http://127.0.0.1:2",
+                )
+            assertTrue(result.isFailure, "Publishing must fail when endpoints are unreachable")
+        }
+
+    @Test
+    fun testShowBackofficeWindowSuccess() =
+        runTest {
+            val result = client.showBackofficeWindow("http://127.0.0.1:$port", token)
+            assertTrue(result.isSuccess)
+        }
+
+    @Test
+    fun testShowBackofficeWindowFailure() =
+        runTest {
+            val result = client.showBackofficeWindow("http://127.0.0.1:1", token)
+            assertTrue(result.isFailure)
         }
 }

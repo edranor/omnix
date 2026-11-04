@@ -109,6 +109,7 @@ fun StorefrontInventoryPanel(
     val database = org.koin.compose.koinInject<org.edranor.omnix.database.OmnixDatabase>()
 
     val storefrontUrl by settingsRepo.storefrontUrl.collectAsState()
+    val storefrontAlternateUrl by settingsRepo.storefrontAlternateUrl.collectAsState()
     val apiToken by settingsRepo.storefrontApiToken.collectAsState()
     val capabilities by syncOrchestrator.cachedCapabilities.collectAsState()
     val listingState by storefrontRepo.getStorefrontListing(inventoryItemId).collectAsState(initial = null)
@@ -188,13 +189,13 @@ fun StorefrontInventoryPanel(
                     )
                     Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                     Text(
-                        text = "Storefront Not Configured",
+                        text = "Selling Integration Not Configured",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Text(
-                    text = "To publish items to your public web showcase or external marketplaces (eBay, Colnect), configure your Storefront URL and API Token in Settings -> Storefront.",
+                    text = "To publish items to BackOffice or online channels, configure your BackOffice connection in Settings -> Selling.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -225,13 +226,13 @@ fun StorefrontInventoryPanel(
                 add("Item has no photos attached (neither specimen nor catalog). At least one photo is required to publish.")
             }
             val price = askingPriceStr.toDoubleOrNull()
-            if (price == null || price <= 0.0) {
-                add("A valid asking price greater than 0 is required.")
+            if (price == null || price < 0.0) {
+                add("A valid non-negative asking price is required.")
             }
         }
 
     val currentStatus = listingState?.listingStatus ?: StorefrontListingStatus.DRAFT
-    val isLive = currentStatus == StorefrontListingStatus.ACTIVE
+    val isLive = currentStatus == StorefrontListingStatus.ACTIVE || currentStatus == StorefrontListingStatus.RESERVED
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -257,6 +258,7 @@ fun StorefrontInventoryPanel(
                     val (statusColor, statusText) =
                         when (currentStatus) {
                             StorefrontListingStatus.ACTIVE -> MaterialTheme.colorScheme.primary to "ACTIVE"
+                            StorefrontListingStatus.QUEUED -> MaterialTheme.colorScheme.secondary to "QUEUED"
                             StorefrontListingStatus.SOLD -> MaterialTheme.colorScheme.tertiary to "SOLD"
                             StorefrontListingStatus.RESERVED -> MaterialTheme.colorScheme.error to "RESERVED"
                             StorefrontListingStatus.ERROR -> MaterialTheme.colorScheme.error to "ERROR"
@@ -619,7 +621,7 @@ fun StorefrontInventoryPanel(
                                         sectionName = ref.sectionName,
                                     )
 
-                                val pubRes = apiClient.publishListing(storefrontUrl, apiToken, payload)
+                                val pubRes = apiClient.publishListing(storefrontUrl, apiToken, payload, storefrontAlternateUrl)
                                 if (pubRes.isSuccess) {
                                     val resp = pubRes.getOrThrow()
                                     val savedModel =
@@ -632,9 +634,17 @@ fun StorefrontInventoryPanel(
                                             lastSyncedAt = "Just now",
                                         )
                                     storefrontRepo.saveStorefrontListing(savedModel)
+                                    invRepo.updateInventoryItemsStatus(
+                                        listOf(inv.id),
+                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE,
+                                    )
                                     actionFeedback = "Listing successfully published!"
                                     isFeedbackError = false
                                 } else {
+                                    invRepo.updateInventoryItemsStatus(
+                                        listOf(inv.id),
+                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_VALIDATION,
+                                    )
                                     actionFeedback = "Publish failed: ${pubRes.exceptionOrNull()?.message}"
                                     isFeedbackError = true
                                 }
@@ -711,10 +721,14 @@ fun StorefrontInventoryPanel(
                         isPerformingAction = true
                         actionFeedback = null
                         scope.launch {
-                            val remoteId = listingState?.storefrontListingId ?: ""
+                            val remoteId = listingState?.storefrontListingId?.takeIf { it.isNotBlank() } ?: inventoryItemId
                             val endRes = apiClient.endListing(storefrontUrl, apiToken, remoteId)
                             if (endRes.isSuccess) {
                                 storefrontRepo.updateListingStatus(inventoryItemId, StorefrontListingStatus.ENDED, syncedAt = "Just now")
+                                invRepo.updateInventoryItemsStatus(
+                                    listOf(inventoryItemId),
+                                    org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                                )
                                 actionFeedback = "Listing withdrawn/ended."
                                 isFeedbackError = false
                             } else {

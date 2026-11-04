@@ -323,7 +323,7 @@ class BulkPublishStorefrontUseCase(
                             channelCustomName = candidate.resolvedChannelCustomName,
                             askingPrice = candidate.askingPrice,
                             currency = candidate.currency,
-                            listingStatus = StorefrontListingStatus.ACTIVE,
+                            listingStatus = StorefrontListingStatus.DRAFT,
                             sku = effectiveSku,
                         )
                     storefrontRepository.saveStorefrontListing(listingModel)
@@ -372,6 +372,10 @@ class BulkPublishStorefrontUseCase(
                                 lastSyncedAt = "Just now",
                             )
                         storefrontRepository.saveStorefrontListing(savedModel)
+                        inventoryRepository.updateInventoryItemsStatus(
+                            listOf(invId),
+                            org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE,
+                        )
                         successCount++
                     } else {
                         val errorMsg = errorsByInvId[invId] ?: "Listing failed"
@@ -391,6 +395,7 @@ class BulkPublishStorefrontUseCase(
                 }
             } else {
                 // Fallback to individual publish if server does not support batch endpoint
+                val alternateUrl = settingsRepository.storefrontAlternateUrl.value
                 for ((index, item) in preparedListings.withIndex()) {
                     val (candidate, listingModel, payload) = item
                     val title = candidate.referenceItem.title ?: "Specimen ${candidate.inventoryItem.id}"
@@ -404,7 +409,7 @@ class BulkPublishStorefrontUseCase(
                         ),
                     )
                     try {
-                        val pubRes = apiClient.publishListing(baseUrl, token, payload)
+                        val pubRes = apiClient.publishListing(baseUrl, token, payload, alternateUrl)
                         if (pubRes.isSuccess) {
                             val resp = pubRes.getOrThrow()
                             val savedModel =
@@ -417,6 +422,10 @@ class BulkPublishStorefrontUseCase(
                                     lastSyncedAt = "Just now",
                                 )
                             storefrontRepository.saveStorefrontListing(savedModel)
+                            inventoryRepository.updateInventoryItemsStatus(
+                                listOf(candidate.inventoryItem.id),
+                                org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE,
+                            )
                             successCount++
                         } else {
                             val errorMsg = pubRes.exceptionOrNull()?.message ?: "Publish failed"

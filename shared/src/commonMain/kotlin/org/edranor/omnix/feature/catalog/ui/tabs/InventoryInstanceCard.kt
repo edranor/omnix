@@ -114,6 +114,9 @@ fun InventoryInstanceCard(
                             "FOR_SALE", "FOR SALE" ->
                                 MaterialTheme.colorScheme.tertiaryContainer to
                                     MaterialTheme.colorScheme.onTertiaryContainer
+                            "RESERVED" ->
+                                MaterialTheme.colorScheme.errorContainer to
+                                    MaterialTheme.colorScheme.onErrorContainer
                             "SOLD", "TRADED" ->
                                 MaterialTheme.colorScheme.secondaryContainer to
                                     MaterialTheme.colorScheme.onSecondaryContainer

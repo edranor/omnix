@@ -340,6 +340,10 @@ class StorefrontSyncOrchestrator(
             status = StorefrontListingStatus.RESERVED,
             syncedAt = event.timestamp,
         )
+        inventoryRepository.updateInventoryItemsStatus(
+            listOf(invId),
+            org.edranor.omnix.feature.inventory.domain.InventoryStatus.RESERVED,
+        )
         _notifications.emit(StorefrontNotification("Item Reserved", "Item $invId has been reserved pending payment."))
     }
 }

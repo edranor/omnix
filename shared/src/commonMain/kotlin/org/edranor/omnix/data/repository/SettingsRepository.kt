@@ -34,7 +34,7 @@ typealias SettingsRepository = org.edranor.omnix.domain.repository.SettingsRepos
  *
  * Contrast with [DatabaseSettingsRepository] which holds data-driven settings.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "ktlint:standard:property-naming")
 class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepository {
     private val _fontScaleMultiplier = MutableStateFlow(getSetting("font_scale_multiplier", "1.0").toFloatOrNull() ?: 1.0f)
     override val fontScaleMultiplier: StateFlow<Float> = _fontScaleMultiplier.asStateFlow()
@@ -491,26 +491,56 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _overrideReportTemplateTheme.value = override
     }
 
+    private val _sellingEnabled =
+        MutableStateFlow(
+            getSetting(
+                "selling.enabled",
+                if (getSetting("storefront.url", "").isNotBlank()) "true" else "false",
+            ).toBoolean(),
+        )
+    override val isSellingEnabled: StateFlow<Boolean> = _sellingEnabled.asStateFlow()
+
+    override fun updateSellingEnabled(enabled: Boolean) {
+        upsertSetting("selling.enabled", enabled.toString())
+        _sellingEnabled.value = enabled
+        recomputeStorefrontEnabled()
+    }
+
     private val _storefrontUrl = MutableStateFlow(getSetting("storefront.url", ""))
     override val storefrontUrl: StateFlow<String> = _storefrontUrl.asStateFlow()
+
+    private val _storefrontAlternateUrl = MutableStateFlow(getSetting("storefront.alternate_url", ""))
+    override val storefrontAlternateUrl: StateFlow<String> = _storefrontAlternateUrl.asStateFlow()
+
+    override fun updateStorefrontAlternateUrl(url: String) {
+        val clean = url.trim().removeSuffix("/")
+        upsertSetting("storefront.alternate_url", clean)
+        _storefrontAlternateUrl.value = clean
+        recomputeStorefrontEnabled()
+    }
 
     private val _storefrontApiToken = MutableStateFlow(getSetting("storefront.api_token", ""))
     override val storefrontApiToken: StateFlow<String> = _storefrontApiToken.asStateFlow()
 
     private val _isStorefrontEnabled =
         MutableStateFlow(
-            _storefrontUrl.value.isNotBlank() && _storefrontApiToken.value.isNotBlank(),
+            _sellingEnabled.value && (_storefrontUrl.value.isNotBlank() || _storefrontAlternateUrl.value.isNotBlank()),
         )
     override val isStorefrontEnabled: StateFlow<Boolean> = _isStorefrontEnabled.asStateFlow()
 
     private fun recomputeStorefrontEnabled() {
-        _isStorefrontEnabled.value = _storefrontUrl.value.isNotBlank() && _storefrontApiToken.value.isNotBlank()
+        _isStorefrontEnabled.value =
+            _sellingEnabled.value && (_storefrontUrl.value.isNotBlank() || _storefrontAlternateUrl.value.isNotBlank())
     }
 
     override fun updateStorefrontUrl(url: String) {
         val clean = url.trim().removeSuffix("/")
         upsertSetting("storefront.url", clean)
         _storefrontUrl.value = clean
+        if (clean.isNotBlank() && getSetting("selling.enabled", "").isEmpty()) {
+            _sellingEnabled.value = true
+            upsertSetting("selling.enabled", "true")
+        }
         recomputeStorefrontEnabled()
     }
 

@@ -295,6 +295,7 @@ data class ImagesCheckResponse(
 data class HealthResponse(
     val status: String = "ok",
     val version: String? = null,
+    val role: String? = null,
 )
 
 enum class StorefrontListingStatus {
@@ -304,6 +305,7 @@ enum class StorefrontListingStatus {
     SOLD,
     ENDED,
     ERROR,
+    QUEUED,
 }
 
 enum class StorefrontTargetChannel {

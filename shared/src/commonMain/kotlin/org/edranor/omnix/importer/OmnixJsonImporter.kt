@@ -677,7 +677,7 @@ class OmnixJsonImporter(
                                 val finExport = exportItem.financial
                                 val invId = "inv_${itemToInsert.id}"
 
-                                val status =
+                                val declaredStatus =
                                     try {
                                         org.edranor.omnix.feature.inventory.domain.InventoryStatus.valueOf(
                                             invExport.status.trim().uppercase(),
@@ -711,6 +711,16 @@ class OmnixJsonImporter(
                                 val askingPrice = finExport?.askingPrice
                                 val soldPrice = finExport?.soldPrice
                                 val currency = finExport?.currency?.ifBlank { null } ?: "GBP"
+
+                                // If on migration an item has zero or missing price, it must not be given FOR_SALE status
+                                val status =
+                                    if (declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE &&
+                                        (askingPrice == null || askingPrice <= 0.0)
+                                    ) {
+                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                                    } else {
+                                        declaredStatus
+                                    }
 
                                 val finDetails =
                                     if (askingPrice != null || soldPrice != null || finExport?.purchasePrice != null) {
