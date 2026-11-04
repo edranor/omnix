@@ -64,6 +64,7 @@ class DatabaseMigrationManager {
         ensureInventoryLotSchemaExists(driver)
         ensureSyncDeltaLogExists(driver)
         ensureStorefrontSchemaExists(driver)
+        ensureReferenceItemColumnsExist(driver)
         ensureCountryDefaultChannelExists(driver)
         ensureLocationCategoryIdsNormalized(driver)
         ensureAutoUuidTriggersExist(driver)
@@ -365,6 +366,123 @@ class DatabaseMigrationManager {
             driver.execute(null, "ALTER TABLE inventory_item_storefront ADD COLUMN sku TEXT;", 0)
         } catch (_: Exception) {
             // Column already exists
+        }
+    }
+
+    fun ensureReferenceItemColumnsExist(driver: SqlDriver) {
+        val columns = mutableSetOf<String>()
+        try {
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(reference_item);",
+                mapper = { cursor ->
+                    while (cursor.next().value) {
+                        cursor.getString(1)?.let { columns.add(it.lowercase()) }
+                    }
+                    QueryResult.Value(Unit)
+                },
+                parameters = 0,
+                binders = null,
+            )
+        } catch (_: Exception) {
+            return
+        }
+
+        if (columns.isNotEmpty()) {
+            var altered = false
+            if (!columns.contains("face_value_inscription")) {
+                try {
+                    driver.execute(null, "ALTER TABLE reference_item ADD COLUMN face_value_inscription TEXT;", 0)
+                    altered = true
+                } catch (e: Exception) {
+                    OmnixLogger.w("DatabaseMigrationManager", "Could not add face_value_inscription column to reference_item: ${e.message}")
+                }
+            }
+            if (!columns.contains("additional_text")) {
+                try {
+                    driver.execute(null, "ALTER TABLE reference_item ADD COLUMN additional_text TEXT;", 0)
+                    altered = true
+                } catch (e: Exception) {
+                    OmnixLogger.w("DatabaseMigrationManager", "Could not add additional_text column to reference_item: ${e.message}")
+                }
+            }
+            if (altered) {
+                try {
+                    driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
+                    driver.execute(null, "DROP VIEW IF EXISTS reference_item_view;", 0)
+                    driver.execute(
+                        null,
+                        """
+                        CREATE VIEW reference_item_view AS
+                        SELECT
+                            c.id,
+                            c.category_id,
+                            c.country_id,
+                            c.section_id,
+                            sec.name AS section_name,
+                            sec.display_name AS section_display_name,
+                            c.title,
+                            c.issue_year,
+                            c.issue_date,
+                            c.issue_date_num,
+                            c.face_value,
+                            c.face_value_num,
+                            c.face_value_inscription,
+                            c.additional_text,
+                            c.denomination_id,
+                            c.data_source_id,
+                            c.data_source_item_id,
+                            riv_major.root_data_source_id AS major_variant_root_data_source_id,
+                            riv_major.root_data_source_item_id AS major_variant_root_data_source_item_id,
+                            riv_minor.root_data_source_id AS minor_variant_root_data_source_id,
+                            riv_minor.root_data_source_item_id AS minor_variant_root_data_source_item_id,
+                            riv_overprint.root_data_source_id AS overprint_root_data_source_id,
+                            riv_overprint.root_data_source_item_id AS overprint_root_data_source_item_id,
+                            c.details,
+                            c.created_at,
+                            c.updated_at,
+                            cs.code AS category_code,
+                            cs.name AS category_name,
+                            co.name AS country_name,
+                            co.code AS country_code,
+                            co.display_name AS country_display_name,
+                            co.display_name AS country_short_name,
+                            icc.code_value AS catalog_code,
+                            icc.code_prefix AS catalog_code_prefix,
+                            icc.code_number AS catalog_code_number,
+                            icc.code_suffix AS catalog_code_suffix,
+                            cat.code AS default_catalog_name,
+                            cat.name AS default_catalog_full_name,
+                            COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string,
+                            ds.code AS source_code,
+                            ds.name AS source_full_name,
+                            cd.name AS denomination_name,
+                            cd.symbol AS denomination_symbol,
+                            cd.display_name AS denomination_display_name,
+                            cd.is_symbol_prefix AS denomination_is_symbol_prefix,
+                            NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path,
+                            NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path,
+                            COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
+                        FROM reference_item c
+                        LEFT JOIN country co ON c.country_id = co.id
+                        LEFT JOIN category_schema cs ON cs.id = c.category_id
+                        LEFT JOIN catalog_section sec ON c.section_id = sec.id
+                        LEFT JOIN data_source ds ON ds.id = c.data_source_id
+                        LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+                        LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                        LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                        LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
+                        LEFT JOIN reference_item_variant riv_major ON riv_major.reference_item_id = c.id AND riv_major.variant_type = 'MAJOR'
+                        LEFT JOIN reference_item_variant riv_minor ON riv_minor.reference_item_id = c.id AND riv_minor.variant_type = 'MINOR'
+                        LEFT JOIN reference_item_variant riv_overprint ON riv_overprint.reference_item_id = c.id AND riv_overprint.variant_type = 'OVERPRINT';
+                        """.trimIndent(),
+                        0,
+                    )
+                    recreateInventoryItemViews(driver)
+                } catch (e: Exception) {
+                    OmnixLogger.w("DatabaseMigrationManager", "Recreate views in migration encountered error: ${e.message}")
+                }
+            }
         }
     }
 
@@ -1113,6 +1231,8 @@ class DatabaseMigrationManager {
                     riv.catalog_code_suffix,
                     riv.face_value,
                     riv.face_value_num,
+                    riv.face_value_inscription,
+                    riv.additional_text,
                     riv.issue_date,
                     riv.issue_date_num,
                     riv.details,

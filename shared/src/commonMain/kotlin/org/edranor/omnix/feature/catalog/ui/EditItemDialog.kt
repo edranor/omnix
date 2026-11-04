@@ -139,6 +139,8 @@ fun EditItemDialog(
         overprintSourceRef: String?,
         primaryImageId: String?,
         sectionId: String?,
+        faceValueInscription: String?,
+        additionalText: String?,
     ) -> Unit,
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,
@@ -166,6 +168,8 @@ fun EditItemDialog(
     val initialTitle = remember { item.title ?: "" }
     val initialIssueDate = remember { item.issueDate ?: "" }
     val initialFaceValue = remember { item.faceValue ?: "" }
+    val initialFaceValueInscription = remember { item.faceValueInscription ?: "" }
+    val initialAdditionalText = remember { item.additionalText ?: "" }
     val initialDisplayCountry =
         remember {
             item.displayCountry ?: item.countryName ?: ""
@@ -194,6 +198,8 @@ fun EditItemDialog(
     var title by remember { mutableStateOf(initialTitle) }
     var issueDate by remember { mutableStateOf(initialIssueDate) }
     var faceValue by remember { mutableStateOf(initialFaceValue) }
+    var faceValueInscription by remember { mutableStateOf(initialFaceValueInscription) }
+    var additionalText by remember { mutableStateOf(initialAdditionalText) }
     var displayCountry by remember { mutableStateOf(initialDisplayCountry) }
     var publisherName by remember { mutableStateOf(initialPublisherName) }
     var catalogRef by remember { mutableStateOf(initialCatalogRef) }
@@ -584,6 +590,10 @@ fun EditItemDialog(
                                                 onIssueDateChange = { issueDate = it },
                                                 faceValue = faceValue,
                                                 onFaceValueChange = { faceValue = it },
+                                                faceValueInscription = faceValueInscription,
+                                                onFaceValueInscriptionChange = { faceValueInscription = it },
+                                                additionalText = additionalText,
+                                                onAdditionalTextChange = { additionalText = it },
                                                 denominationText = denominationText,
                                                 onDenominationTextChange = { denominationText = it },
                                                 displayCountry = displayCountry,
@@ -780,6 +790,8 @@ fun EditItemDialog(
                                         overprintSourceRef?.takeIf { it.isNotBlank() },
                                         selectedPrimaryImageId,
                                         sectionId,
+                                        faceValueInscription.trim().takeIf { it.isNotBlank() },
+                                        additionalText.trim().takeIf { it.isNotBlank() },
                                     )
                                 },
                                 enabled = isFormValid && !isSchemaEditMode,

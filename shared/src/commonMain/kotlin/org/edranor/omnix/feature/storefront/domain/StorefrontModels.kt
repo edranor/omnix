@@ -155,6 +155,7 @@ data class ListingItemDetails(
     val issueYear: Long? = null,
     val faceValue: String? = null,
     val faceValueInscription: String? = null,
+    val additionalText: String? = null,
     val sku: String? = null,
     val conditionCode: String? = null,
     val conditionName: String? = null,
@@ -375,7 +376,10 @@ fun isCoinOnABudget(
 /**
  * Resolves a 4-letter category prefix for SKU generation (e.g. COIN, NOTE, STMP, CARD).
  */
-fun resolveCategoryPrefix(categoryCode: String? = null, categoryName: String? = null): String {
+fun resolveCategoryPrefix(
+    categoryCode: String? = null,
+    categoryName: String? = null,
+): String {
     val norm = (categoryCode ?: categoryName ?: "ITEM").trim().uppercase()
     return when {
         norm.startsWith("COIN") -> "COIN"
@@ -389,6 +393,9 @@ fun resolveCategoryPrefix(categoryCode: String? = null, categoryName: String? = 
 /**
  * Formats a clean category SKU with a sequential numeric ID (e.g. COIN-10001).
  */
-fun generateSku(categoryPrefix: String, number: Long): String {
+fun generateSku(
+    categoryPrefix: String,
+    number: Long,
+): String {
     return "$categoryPrefix-$number"
 }

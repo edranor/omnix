@@ -102,6 +102,10 @@ data class ReferenceItemModel(
     val issueDateNum: Long? = null,
     val faceValue: String? = null,
     val faceValueNum: Double? = null,
+    @kotlinx.serialization.json.JsonNames("face_value_inscription", "faceValueInscription")
+    val faceValueInscription: String? = null,
+    @kotlinx.serialization.json.JsonNames("additional_text", "additionalText")
+    val additionalText: String? = null,
     val denominationId: org.edranor.omnix.feature.catalog.domain.DenominationId? = null,
     val denominationName: String? = null,
     val denominationSymbol: String? = null,
@@ -218,6 +222,8 @@ data class ReferenceItemModel(
     val display_face_value: String get() = displayFaceValue
     val raw_face_value: String? get() = faceValue
     val rawFaceValue: String? get() = faceValue
+    val face_value_inscription: String? get() = faceValueInscription
+    val additional_text: String? get() = additionalText
     val country_name: String? get() = countryName
     val country_display_name: String? get() = displayCountry
     val countryDisplayName: String? get() = displayCountry

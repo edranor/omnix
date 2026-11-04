@@ -54,6 +54,8 @@ class ColnectVariantNormalizerTest {
             issue_date_num = issueDateNum,
             face_value = "1.0",
             face_value_num = 1.0,
+            face_value_inscription = null,
+            additional_text = null,
             denomination_id = null,
             denomination_name = null,
             denomination_symbol = null,

@@ -256,6 +256,8 @@ class InventoryItemModelTest {
                 catalog_code_suffix = null,
                 face_value = "1d",
                 face_value_num = 1.0,
+                face_value_inscription = null,
+                additional_text = null,
                 issue_date = "1840-05-06",
                 issue_date_num = 18400506L,
                 details = "{}",

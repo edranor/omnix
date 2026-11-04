@@ -18,11 +18,13 @@
 package org.edranor.omnix.database
 
 import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class DatabaseSchemaTest {
@@ -864,6 +866,102 @@ class DatabaseSchemaTest {
                     binders = null,
                 ).value
             assertEquals("OWNED", rightsStatus)
+        } finally {
+            customDriver.close()
+        }
+    }
+
+    @Test
+    fun testReferenceItemInscriptionAndAdditionalTextColumnsAndMigration() {
+        val customDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        try {
+            OmnixDatabase.Schema.create(customDriver)
+
+            // Check fresh schema has the columns in reference_item
+            val columns = mutableSetOf<String>()
+            customDriver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(reference_item);",
+                mapper = { cursor: SqlCursor ->
+                    while (cursor.next().value) {
+                        cursor.getString(1)?.let { columns.add(it) }
+                    }
+                    QueryResult.Value(Unit)
+                },
+                parameters = 0,
+                binders = null,
+            )
+            assertTrue(columns.contains("face_value_inscription"), "reference_item should have face_value_inscription")
+            assertTrue(columns.contains("additional_text"), "reference_item should have additional_text")
+
+            // Test migration on a legacy reference_item table missing these columns
+            val legacyDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            try {
+                legacyDriver.execute(
+                    null,
+                    """
+                    CREATE TABLE reference_item (
+                        id TEXT PRIMARY KEY,
+                        title TEXT,
+                        face_value TEXT
+                    );
+                    """.trimIndent(),
+                    0,
+                )
+
+                val manager = DatabaseMigrationManager()
+                manager.ensureReferenceItemColumnsExist(legacyDriver)
+
+                val migratedCols = mutableSetOf<String>()
+                legacyDriver.executeQuery(
+                    identifier = null,
+                    sql = "PRAGMA table_info(reference_item);",
+                    mapper = { cursor: SqlCursor ->
+                        while (cursor.next().value) {
+                            cursor.getString(1)?.let { migratedCols.add(it) }
+                        }
+                        QueryResult.Value(Unit)
+                    },
+                    parameters = 0,
+                    binders = null,
+                )
+                assertTrue(
+                    migratedCols.contains("face_value_inscription"),
+                    "legacy reference_item should have gained face_value_inscription",
+                )
+                assertTrue(migratedCols.contains("additional_text"), "legacy reference_item should have gained additional_text")
+            } finally {
+                legacyDriver.close()
+            }
+
+            // Verify views in fresh database can select and insert these fields
+            customDriver.execute(
+                null,
+                """
+                INSERT INTO reference_item (id, title, face_value, face_value_num, face_value_inscription, additional_text, details)
+                VALUES ('ref_insc_1', 'One Shilling', '1/-', 12.0, 'ONE SHILLING', 'SCOTTISH', '{}');
+                """.trimIndent(),
+                0,
+            )
+
+            val inscription =
+                customDriver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT face_value_inscription, additional_text FROM reference_item_view WHERE id = 'ref_insc_1';",
+                    mapper = { cursor: SqlCursor ->
+                        if (cursor.next().value) {
+                            QueryResult.Value(Pair(cursor.getString(0), cursor.getString(1)))
+                        } else {
+                            QueryResult.Value(null)
+                        }
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+
+            assertNotNull(inscription)
+            assertEquals("ONE SHILLING", inscription.first)
+            assertEquals("SCOTTISH", inscription.second)
         } finally {
             customDriver.close()
         }

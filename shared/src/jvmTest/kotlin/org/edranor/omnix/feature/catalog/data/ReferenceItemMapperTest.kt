@@ -204,6 +204,8 @@ class ReferenceItemMapperTest {
                 issue_date_num = 19990101L,
                 face_value = "5",
                 face_value_num = 5.0,
+                face_value_inscription = "FIVE SHILLINGS",
+                additional_text = "Coronation",
                 denomination_id = "d_1",
                 data_source_id = "ds_1",
                 data_source_item_id = "item_99",
@@ -222,6 +224,8 @@ class ReferenceItemMapperTest {
         assertEquals(19990101L, domain.issueDateNum)
         assertEquals("5", domain.faceValue)
         assertEquals(5.0, domain.faceValueNum)
+        assertEquals("FIVE SHILLINGS", domain.faceValueInscription)
+        assertEquals("Coronation", domain.additionalText)
         assertEquals(DenominationId("d_1"), domain.denominationId)
         assertEquals(DataSourceId("ds_1"), domain.dataSourceId)
         assertEquals("item_99", domain.dataSourceItemId)
@@ -326,6 +330,8 @@ class ReferenceItemMapperTest {
                 issue_date_num = 20200301L,
                 face_value = "10p",
                 face_value_num = 0.1,
+                face_value_inscription = "TEN PENCE",
+                additional_text = "Machin",
                 denomination_id = "den_1",
                 data_source_id = "ds_1",
                 data_source_item_id = "ref_10",
@@ -380,6 +386,8 @@ class ReferenceItemMapperTest {
         assertEquals(20200301L, domain.issueDateNum)
         assertEquals("10p", domain.faceValue)
         assertEquals(0.1, domain.faceValueNum)
+        assertEquals("TEN PENCE", domain.faceValueInscription)
+        assertEquals("Machin", domain.additionalText)
         assertEquals(DenominationId("den_1"), domain.denominationId)
         assertEquals("Pence", domain.denominationName)
         assertEquals("p", domain.denominationSymbol)

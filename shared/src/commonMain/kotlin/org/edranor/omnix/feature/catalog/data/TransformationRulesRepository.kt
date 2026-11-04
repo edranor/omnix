@@ -123,6 +123,8 @@ class TransformationRulesRepositoryImpl(
                                 issue_date_num = newIssueDateNum,
                                 face_value = model.faceValue,
                                 face_value_num = model.faceValueNum,
+                                face_value_inscription = model.faceValueInscription,
+                                additional_text = model.additionalText,
                                 denomination_id = model.denominationId?.value,
                                 data_source_id = model.dataSourceId?.value,
                                 data_source_item_id = model.dataSourceItemId,

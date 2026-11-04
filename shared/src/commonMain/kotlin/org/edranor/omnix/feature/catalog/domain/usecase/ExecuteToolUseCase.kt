@@ -319,6 +319,8 @@ class ExecuteToolUseCase(
             issueDateNum = intermediateItem.issueDateNum,
             faceValue = intermediateItem.faceValue,
             faceValueNum = intermediateItem.faceValueNum,
+            faceValueInscription = intermediateItem.faceValueInscription,
+            additionalText = intermediateItem.additionalText,
             denominationId = finalDenominationId,
             detailsJson = detailsJsonString,
             majorVariantRootSourceId = intermediateItem.majorVariantRootSourceId?.value,

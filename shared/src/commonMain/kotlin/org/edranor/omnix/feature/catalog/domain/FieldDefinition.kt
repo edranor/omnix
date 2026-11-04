@@ -247,6 +247,8 @@ fun formatSortFieldLabel(field: String): String {
         "source.ref", "source_ref", "source ref" -> "Source Ref"
         "face_value", "face value" -> "Face Value"
         "face_value_num", "face value num" -> "Face Value Num"
+        "face_value_inscription", "face value inscription", "inscription" -> "Face Value Inscription"
+        "additional_text", "additional text", "subtitle" -> "Additional Text"
         "year", "issue_year", "issue year" -> "Year"
         "issued", "issue_date", "issue date", "issue_date_num" -> "Issued"
         "status", "inventory_status", "inventory status" -> "Status"

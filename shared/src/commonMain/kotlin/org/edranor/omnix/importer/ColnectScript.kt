@@ -385,6 +385,8 @@ function processColnectCsvContents(inputContentsStr) {
                     "issueDateNum": parseDateToNum(issuedOn),
                     "faceValue": faceValue,
                     "faceValueNum": faceValueNum,
+                    "faceValueInscription": null,
+                    "additionalText": null,
                     "denominationId": null,
                     "denominationName": null,
                     "denominationSymbol": null,

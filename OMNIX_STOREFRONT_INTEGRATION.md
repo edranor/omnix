@@ -3,7 +3,9 @@
 **Status:** Deferred to Post-v1 Release (Schema Frozen for v1)  
 **Date:** October 2026  
 **Target Module:** `shared/src/commonMain/kotlin/org/edranor/omnix/feature/storefront/`  
-**Companion Document:** [`OMNIX_STOREFRONT_PROPOSAL.md`](./OMNIX_STOREFRONT_PROPOSAL.md) (Standalone `omnix-storefront` Web Service Specification)
+**Companion Documents:**  
+- [`OMNIX_STOREFRONT_PROPOSAL.md`](../omnix-storefront/OMNIX_STOREFRONT_PROPOSAL.md) (Standalone `omnix-storefront` Web Service Specification)  
+- [`BACKOFFICE_IMPLEMENTATION_PLAN.md`](../omnix-backoffice/BACKOFFICE_IMPLEMENTATION_PLAN.md) (`omnix-backoffice` Service & Commerce Operations Specification — supersedes Storefront CMS in `Omnix | Settings`)
 
 ---
 

@@ -57,6 +57,8 @@ class StorefrontPayloadBuilderTest {
                 title = "1902 Edward VII Sovereign",
                 issueYear = 1902,
                 faceValue = "1 Sovereign",
+                faceValueInscription = "ONE SOVEREIGN",
+                additionalText = "MATTE PROOF",
                 dataSourceId = DataSourceId("COLNECT"),
                 dataSourceItemId = "149823",
                 dataSourceCode = "COLNECT",
@@ -139,6 +141,8 @@ class StorefrontPayloadBuilderTest {
         assertEquals("Coronations", payload.item.theme)
         assertEquals(1902L, payload.item.issueYear)
         assertEquals("1 Sovereign", payload.item.faceValue)
+        assertEquals("ONE SOVEREIGN", payload.item.faceValueInscription)
+        assertEquals("MATTE PROOF", payload.item.additionalText)
         assertEquals("COIN-10001", payload.item.sku)
         assertEquals("COIN-10001", payload.sku)
         assertEquals("PF62", payload.item.conditionCode)

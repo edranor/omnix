@@ -41,7 +41,6 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
-import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.storefront.data.StorefrontApiClient
@@ -56,8 +55,11 @@ data class StorefrontNotification(
 
 sealed interface StorefrontSyncState {
     data object Idle : StorefrontSyncState
+
     data object Syncing : StorefrontSyncState
+
     data class Success(val message: String) : StorefrontSyncState
+
     data class Error(val error: String) : StorefrontSyncState
 }
 
@@ -108,32 +110,33 @@ class StorefrontSyncOrchestrator(
     fun start() {
         if (pollingJob != null) return
 
-        pollingJob = coroutineScope.launch(dispatcher) {
-            val url = settingsRepository.storefrontUrl.value
-            val token = settingsRepository.storefrontApiToken.value
+        pollingJob =
+            coroutineScope.launch(dispatcher) {
+                val url = settingsRepository.storefrontUrl.value
+                val token = settingsRepository.storefrontApiToken.value
 
-            // 1. Startup trigger
-            if (url.isNotBlank() && token.isNotBlank()) {
-                refreshCapabilities(url, token)
-                syncNow(silent = true)
-            }
+                // 1. Startup trigger
+                if (url.isNotBlank() && token.isNotBlank()) {
+                    refreshCapabilities(url, token)
+                    syncNow(silent = true)
+                }
 
-            // 2. Configurable interval loop
-            while (isActive) {
-                val intervalMins = settingsRepository.storefrontSyncIntervalMinutes.value
-                if (intervalMins > 0) {
-                    delay(intervalMins.minutes)
-                    val activeUrl = settingsRepository.storefrontUrl.value
-                    val activeToken = settingsRepository.storefrontApiToken.value
-                    if (activeUrl.isNotBlank() && activeToken.isNotBlank()) {
-                        syncNow(silent = true)
+                // 2. Configurable interval loop
+                while (isActive) {
+                    val intervalMins = settingsRepository.storefrontSyncIntervalMinutes.value
+                    if (intervalMins > 0) {
+                        delay(intervalMins.minutes)
+                        val activeUrl = settingsRepository.storefrontUrl.value
+                        val activeToken = settingsRepository.storefrontApiToken.value
+                        if (activeUrl.isNotBlank() && activeToken.isNotBlank()) {
+                            syncNow(silent = true)
+                        }
+                    } else {
+                        // Check every minute if interval setting changed
+                        delay(1.minutes)
                     }
-                } else {
-                    // Check every minute if interval setting changed
-                    delay(1.minutes)
                 }
             }
-        }
     }
 
     fun stop() {
@@ -144,7 +147,10 @@ class StorefrontSyncOrchestrator(
     /**
      * Refreshes capabilities from omnix-storefront server and updates cache.
      */
-    suspend fun refreshCapabilities(url: String, token: String): Result<List<StoreCapabilities>> {
+    suspend fun refreshCapabilities(
+        url: String,
+        token: String,
+    ): Result<List<StoreCapabilities>> {
         val result = apiClient.getCapabilities(url, token)
         result.onSuccess { caps ->
             _cachedCapabilities.value = caps
@@ -245,17 +251,19 @@ class StorefrontSyncOrchestrator(
         val dateNum = parseDateToNum(dateStr)
 
         if (currentItem != null) {
-            val updatedFinancial = (currentItem.financialDetails ?: FinancialDetails()).copy(
-                soldPrice = event.saleDetails?.soldPrice ?: currentItem.financialDetails?.soldPrice,
-                currency = event.saleDetails?.currency ?: currentItem.financialDetails?.currency ?: "GBP",
-            )
-            val updatedItem = currentItem.copy(
-                status = InventoryStatus.SOLD,
-                soldDate = dateStr,
-                soldDateNum = dateNum,
-                soldTo = event.saleDetails?.buyerHandle ?: currentItem.soldTo,
-                financialDetails = updatedFinancial,
-            )
+            val updatedFinancial =
+                (currentItem.financialDetails ?: FinancialDetails()).copy(
+                    soldPrice = event.saleDetails?.soldPrice ?: currentItem.financialDetails?.soldPrice,
+                    currency = event.saleDetails?.currency ?: currentItem.financialDetails?.currency ?: "GBP",
+                )
+            val updatedItem =
+                currentItem.copy(
+                    status = InventoryStatus.SOLD,
+                    soldDate = dateStr,
+                    soldDateNum = dateNum,
+                    soldTo = event.saleDetails?.buyerHandle ?: currentItem.soldTo,
+                    financialDetails = updatedFinancial,
+                )
             inventoryRepository.updateInventoryItem(updatedItem)
         }
 
@@ -281,14 +289,15 @@ class StorefrontSyncOrchestrator(
             val noteId = "note_${event.eventId}"
             val dateStr = event.timestamp.substringBefore("T")
             val dateNum = parseDateToNum(dateStr) ?: 0L
-            val content = buildString {
-                if (!inq.senderEmail.isNullOrBlank()) {
-                    append("From: ${inq.senderName} <${inq.senderEmail}>\n\n")
-                } else {
-                    append("From: ${inq.senderName}\n\n")
+            val content =
+                buildString {
+                    if (!inq.senderEmail.isNullOrBlank()) {
+                        append("From: ${inq.senderName} <${inq.senderEmail}>\n\n")
+                    } else {
+                        append("From: ${inq.senderName}\n\n")
+                    }
+                    append(inq.message)
                 }
-                append(inq.message)
-            }
             try {
                 database.itemNotesQueries.insertInventoryItemNote(
                     id = noteId,

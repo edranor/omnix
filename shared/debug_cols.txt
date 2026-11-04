@@ -15,6 +15,8 @@ CoreDetail: id=Data Source Code, internalName=Data Source Code, coreMapping=data
 CoreDetail: id=Publisher, internalName=Publisher, coreMapping=publisher
 CoreDetail: id=Face Value, internalName=Face Value, coreMapping=face_value
 CoreDetail: id=Face Value Num, internalName=Face Value Num, coreMapping=face_value_num
+CoreDetail: id=Face Value Inscription, internalName=Face Value Inscription, coreMapping=face_value_inscription
+CoreDetail: id=Additional Text, internalName=Additional Text, coreMapping=additional_text
 CoreDetail: id=Denomination, internalName=Denomination, coreMapping=denomination
 CoreDetail: id=Variant, internalName=Variant, coreMapping=variant
 CoreDetail: id=Major Variant, internalName=Major Variant, coreMapping=major_variant

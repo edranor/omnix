@@ -17,7 +17,6 @@
 
 package org.edranor.omnix.feature.storefront.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,13 +35,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.RadioButtonChecked
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -114,17 +111,19 @@ fun BulkPublishStorefrontDialog(
     // Re-calculate plan whenever mode or items change
     LaunchedEffect(items, useCountryDefaults, overrideChannelId, keepRestrictedDirect) {
         isCalculatingPlan = true
-        val (targetChannel, customName) = when (overrideChannelId.uppercase()) {
-            "DIRECT" -> StorefrontTargetChannel.DIRECT to null
-            "EBAY" -> StorefrontTargetChannel.EBAY to null
-            "COLNECT" -> StorefrontTargetChannel.COLNECT to null
-            else -> StorefrontTargetChannel.DIRECT to overrideChannelId.uppercase()
-        }
-        val mode = if (useCountryDefaults) {
-            BulkPublishChannelMode.CountryDefault
-        } else {
-            BulkPublishChannelMode.Override(targetChannel, customName)
-        }
+        val (targetChannel, customName) =
+            when (overrideChannelId.uppercase()) {
+                "DIRECT" -> StorefrontTargetChannel.DIRECT to null
+                "EBAY" -> StorefrontTargetChannel.EBAY to null
+                "COLNECT" -> StorefrontTargetChannel.COLNECT to null
+                else -> StorefrontTargetChannel.DIRECT to overrideChannelId.uppercase()
+            }
+        val mode =
+            if (useCountryDefaults) {
+                BulkPublishChannelMode.CountryDefault
+            } else {
+                BulkPublishChannelMode.Override(targetChannel, customName)
+            }
         plan = useCase.preparePlan(items, mode, keepRestrictedDirect)
         isCalculatingPlan = false
     }
@@ -200,7 +199,10 @@ fun BulkPublishStorefrontDialog(
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(modifier = Modifier.padding(Dimens.paddingLarge), verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)) {
+                        Column(
+                            modifier = Modifier.padding(Dimens.paddingLarge),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                        ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Spacer(modifier = Modifier.width(Dimens.paddingSmall))
@@ -247,9 +249,17 @@ fun BulkPublishStorefrontDialog(
                                 maxLines = 1,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
-                                Text("Success: ${p.successCount}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                                Text(
+                                    "Success: ${p.successCount}",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium,
+                                )
                                 if (p.failedCount > 0) {
-                                    Text("Failed: ${p.failedCount}", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "Failed: ${p.failedCount}",
+                                        color = MaterialTheme.colorScheme.error,
+                                        fontWeight = FontWeight.Medium,
+                                    )
                                 }
                             }
                         } else {
@@ -320,11 +330,12 @@ fun BulkPublishStorefrontDialog(
                                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                                     )
                                     Text(
-                                        text = if (p.copyrightRestrictedImageCount == 1) {
-                                            "This item contains images flagged as third-party copyrighted. Please ensure you have the appropriate copyright permissions or rights before syndicating externally."
-                                        } else {
-                                            "${p.copyrightRestrictedImageCount} item(s) contain images flagged as third-party copyrighted. Please ensure you have the appropriate copyright permissions or rights before syndicating externally."
-                                        },
+                                        text =
+                                            if (p.copyrightRestrictedImageCount == 1) {
+                                                "This item contains images flagged as third-party copyrighted. Please ensure you have the appropriate copyright permissions or rights before syndicating externally."
+                                            } else {
+                                                "${p.copyrightRestrictedImageCount} item(s) contain images flagged as third-party copyrighted. Please ensure you have the appropriate copyright permissions or rights before syndicating externally."
+                                            },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                                     )
@@ -336,16 +347,31 @@ fun BulkPublishStorefrontDialog(
                     // Mode 1: Use Country Defaults
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (useCountryDefaults) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surface,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = 1.dp,
-                                color = if (useCountryDefaults) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(8.dp),
-                            )
-                            .clickable { useCountryDefaults = true }
-                            .padding(Dimens.paddingMedium),
+                        color =
+                            if (useCountryDefaults) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(
+                                    alpha = 0.15f,
+                                )
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .border(
+                                    width = 1.dp,
+                                    color =
+                                        if (useCountryDefaults) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant.copy(
+                                                alpha = 0.5f,
+                                            )
+                                        },
+                                    shape = RoundedCornerShape(8.dp),
+                                )
+                                .clickable { useCountryDefaults = true }
+                                .padding(Dimens.paddingMedium),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -374,16 +400,31 @@ fun BulkPublishStorefrontDialog(
                     // Mode 2: Override Channel
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (!useCountryDefaults) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surface,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = 1.dp,
-                                color = if (!useCountryDefaults) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(8.dp),
-                            )
-                            .clickable { useCountryDefaults = false }
-                            .padding(Dimens.paddingMedium),
+                        color =
+                            if (!useCountryDefaults) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(
+                                    alpha = 0.15f,
+                                )
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .border(
+                                    width = 1.dp,
+                                    color =
+                                        if (!useCountryDefaults) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant.copy(
+                                                alpha = 0.5f,
+                                            )
+                                        },
+                                    shape = RoundedCornerShape(8.dp),
+                                )
+                                .clickable { useCountryDefaults = false }
+                                .padding(Dimens.paddingMedium),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -402,7 +443,10 @@ fun BulkPublishStorefrontDialog(
                             }
 
                             if (!useCountryDefaults) {
-                                Column(modifier = Modifier.padding(start = 28.dp), verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)) {
+                                Column(
+                                    modifier = Modifier.padding(start = 28.dp),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                                ) {
                                     val currentChannelObj = channels.find { it.id.equals(overrideChannelId, ignoreCase = true) }
                                     val currentLabel = currentChannelObj?.displayName ?: overrideChannelId
                                     var dropdownExpanded by remember { mutableStateOf(false) }
@@ -448,9 +492,17 @@ fun BulkPublishStorefrontDialog(
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.padding(Dimens.paddingMedium), verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)) {
+                            Column(
+                                modifier = Modifier.padding(Dimens.paddingMedium),
+                                verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                            ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+                                    Icon(
+                                        Icons.Outlined.WarningAmber,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(20.dp),
+                                    )
                                     Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                                     Text(
                                         text = "Sanctions Safeguard Warning",
@@ -496,9 +548,12 @@ fun BulkPublishStorefrontDialog(
                             )
                             p.channelCounts.forEach { (chId, count) ->
                                 val chDisplay = channels.find { it.id.equals(chId, ignoreCase = true) }?.displayName ?: chId
-                                val restrictedNote = if (chId.equals("DIRECT", ignoreCase = true) && p.restrictedCountryCount > 0) {
-                                    " (includes ${p.restrictedCountryCount} from ${p.restrictedCountryNames.joinToString()})"
-                                } else ""
+                                val restrictedNote =
+                                    if (chId.equals("DIRECT", ignoreCase = true) && p.restrictedCountryCount > 0) {
+                                        " (includes ${p.restrictedCountryCount} from ${p.restrictedCountryNames.joinToString()})"
+                                    } else {
+                                        ""
+                                    }
                                 Text("• $chDisplay: $count items$restrictedNote", style = MaterialTheme.typography.bodyMedium)
                             }
                         }
@@ -529,10 +584,11 @@ fun BulkPublishStorefrontDialog(
                             errorMessage = null
                             scope.launch {
                                 try {
-                                    val res = useCase.executePublish(
-                                        candidates = eligibleCandidates,
-                                        onProgress = { p -> progress = p },
-                                    )
+                                    val res =
+                                        useCase.executePublish(
+                                            candidates = eligibleCandidates,
+                                            onProgress = { p -> progress = p },
+                                        )
                                     publishResult = res
                                 } catch (e: Exception) {
                                     errorMessage = "Publishing error: ${e.message}"

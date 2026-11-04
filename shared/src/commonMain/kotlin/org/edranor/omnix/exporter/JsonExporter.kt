@@ -40,20 +40,6 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
- * Root data transfer object representing an exported Omnix JSON catalog archive.
- *
- * @property source Application identifier signature ("Omnix").
- * @property version Data interchange format version.
- * @property dbSchemaVersion Database migration level when exported.
- * @property categoryName Categorization label of exported items.
- * @property systemSettings Optional snapshot of system configuration key-values.
- * @property items Ordered collection of exported items.
- * @property datasets Optional list of saved dataset queries.
- * @property sections Optional list of catalog section taxonomy definitions.
- * @property sets Optional list of collectible set definitions and member links.
- */
-
-/**
  * Header metadata defining aggregate totals and export provenance for integrity checks and progress estimation.
  */
 @Serializable

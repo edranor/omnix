@@ -221,6 +221,8 @@ class InventoryMapperTest {
                 catalog_code_suffix = null,
                 face_value = null,
                 face_value_num = null,
+                face_value_inscription = null,
+                additional_text = null,
                 issue_date = null,
                 issue_date_num = null,
                 details = null,

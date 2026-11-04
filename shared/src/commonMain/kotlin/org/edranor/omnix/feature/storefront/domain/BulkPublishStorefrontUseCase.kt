@@ -301,19 +301,21 @@ class BulkPublishStorefrontUseCase(
             }
 
             // 2. Build Listing Models & Payloads with unique assigned SKUs
-            var currentNextNum = withContext(dispatcher) {
-                val maxNum = database.storefrontQueries.getMaxSkuNumber().executeAsOneOrNull()?.MAX ?: 10000L
-                maxOf(maxNum, 10000L)
-            }
+            var currentNextNum =
+                withContext(dispatcher) {
+                    val maxNum = database.storefrontQueries.getMaxSkuNumber().executeAsOneOrNull()?.MAX ?: 10000L
+                    maxOf(maxNum, 10000L)
+                }
 
             val preparedListings =
                 candidates.map { candidate ->
                     val existingListing = storefrontRepository.getStorefrontListingSync(candidate.inventoryItem.id)
                     val prefix = resolveCategoryPrefix(candidate.referenceItem.categoryCode, candidate.referenceItem.categoryName)
-                    val effectiveSku = existingListing?.sku?.takeIf { it.isNotBlank() } ?: run {
-                        currentNextNum++
-                        generateSku(prefix, currentNextNum)
-                    }
+                    val effectiveSku =
+                        existingListing?.sku?.takeIf { it.isNotBlank() } ?: run {
+                            currentNextNum++
+                            generateSku(prefix, currentNextNum)
+                        }
 
                     val listingModel =
                         (existingListing ?: InventoryItemStorefrontModel(inventoryItemId = candidate.inventoryItem.id)).copy(

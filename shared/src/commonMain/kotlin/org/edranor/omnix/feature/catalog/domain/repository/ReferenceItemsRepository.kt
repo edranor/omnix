@@ -291,6 +291,8 @@ interface ReferenceItemsRepository {
         issueDateNum: Long?,
         faceValue: String?,
         faceValueNum: Double? = null,
+        faceValueInscription: String? = null,
+        additionalText: String? = null,
         denominationId: String?,
         detailsJson: String,
         majorVariantRootSourceId: String? = null,

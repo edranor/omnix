@@ -78,6 +78,12 @@ fun isCoreCatalogProperty(
             "issue date",
             "issue year",
             "face value",
+            "face_value_inscription",
+            "face value inscription",
+            "inscription",
+            "additional_text",
+            "additional text",
+            "subtitle",
             "denomination",
             "variant",
             "major_variant",
@@ -307,6 +313,34 @@ fun FixedFieldEditor(
                             state.onFaceValueChange
                         },
                     label = rule?.label ?: "Face Value",
+                    readOnly = isFieldReadOnly,
+                    trailingIcon = lockTrailingIcon,
+                )
+            }
+            "face_value_inscription", "face value inscription", "inscription" -> {
+                DesktopFormField(
+                    value = state.faceValueInscription,
+                    onValueChange =
+                        if (isFieldReadOnly) {
+                            {}
+                        } else {
+                            state.onFaceValueInscriptionChange
+                        },
+                    label = rule?.label ?: "Face Value Inscription",
+                    readOnly = isFieldReadOnly,
+                    trailingIcon = lockTrailingIcon,
+                )
+            }
+            "additional_text", "additional text", "subtitle" -> {
+                DesktopFormField(
+                    value = state.additionalText,
+                    onValueChange =
+                        if (isFieldReadOnly) {
+                            {}
+                        } else {
+                            state.onAdditionalTextChange
+                        },
+                    label = rule?.label ?: "Additional Text",
                     readOnly = isFieldReadOnly,
                     trailingIcon = lockTrailingIcon,
                 )

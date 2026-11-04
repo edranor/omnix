@@ -45,6 +45,8 @@ object CoreFieldResolver {
             "variant" -> null
             "face_value", "face value" -> item.displayFaceValue
             "face_value_num", "face value num" -> item.faceValueNum?.toString()
+            "face_value_inscription", "face value inscription", "inscription" -> item.faceValueInscription
+            "additional_text", "additional text", "subtitle" -> item.additionalText
             "denomination", "denomination name", "denomination.name" -> item.displayDenominationName
             "source_ref", "source id", "source_id", "source ref", "sourceid", "sourceref",
             "data source item id", "data_source_item_id", "data.source.item.id",

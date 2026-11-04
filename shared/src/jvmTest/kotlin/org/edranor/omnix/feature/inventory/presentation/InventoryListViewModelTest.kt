@@ -1089,6 +1089,8 @@ class InventoryListViewModelTest {
                 issue_date_num = null,
                 face_value = "5c",
                 face_value_num = 5.0,
+                face_value_inscription = null,
+                additional_text = null,
                 denomination_id = null,
                 data_source_id = null,
                 data_source_item_id = null,

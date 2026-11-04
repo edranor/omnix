@@ -106,6 +106,8 @@ CREATE TABLE reference_item (
     issue_date_num INTEGER CHECK (issue_date_num IS NULL OR (issue_date_num >= 10000101 AND issue_date_num <= 99991231)),
     face_value TEXT,
     face_value_num REAL CHECK (face_value_num IS NULL OR face_value_num >= 0),
+    face_value_inscription TEXT,
+    additional_text TEXT,
     denomination_id TEXT REFERENCES country_denomination(id) ON DELETE SET NULL,
     
     data_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
@@ -231,6 +233,8 @@ SELECT
     c.issue_date_num,
     c.face_value,
     c.face_value_num,
+    c.face_value_inscription,
+    c.additional_text,
     c.denomination_id,
     c.data_source_id,
     c.data_source_item_id,
@@ -578,6 +582,8 @@ SELECT
     riv.catalog_code_suffix,
     riv.face_value,
     riv.face_value_num,
+    riv.face_value_inscription,
+    riv.additional_text,
     riv.issue_date,
     riv.issue_date_num,
     riv.details,
@@ -1165,7 +1171,7 @@ SELECT * FROM reference_item WHERE denomination_id = ?;
 
 updateReferenceItem:
 UPDATE reference_item 
-SET title = ?, issue_year = ?, issue_date = ?, issue_date_num = ?, face_value = ?, face_value_num = ?, denomination_id = ?, details = ?, 
+SET title = ?, issue_year = ?, issue_date = ?, issue_date_num = ?, face_value = ?, face_value_num = ?, face_value_inscription = ?, additional_text = ?, denomination_id = ?, details = ?, 
     updated_at = CURRENT_TIMESTAMP
 WHERE id = ?;
 
@@ -1202,8 +1208,8 @@ ON CONFLICT(id) DO UPDATE SET
     details = excluded.details;
 
 insertReferenceItemWithSection:
-INSERT INTO reference_item (id, category_id, country_id, section_id, title, issue_year, issue_date, issue_date_num, face_value, face_value_num, denomination_id, data_source_id, data_source_item_id, details)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO reference_item (id, category_id, country_id, section_id, title, issue_year, issue_date, issue_date_num, face_value, face_value_num, face_value_inscription, additional_text, denomination_id, data_source_id, data_source_item_id, details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     category_id = excluded.category_id,
     country_id = excluded.country_id,
@@ -1214,6 +1220,8 @@ ON CONFLICT(id) DO UPDATE SET
     issue_date_num = excluded.issue_date_num,
     face_value = excluded.face_value,
     face_value_num = excluded.face_value_num,
+    face_value_inscription = excluded.face_value_inscription,
+    additional_text = excluded.additional_text,
     denomination_id = excluded.denomination_id,
     data_source_id = excluded.data_source_id,
     data_source_item_id = excluded.data_source_item_id,

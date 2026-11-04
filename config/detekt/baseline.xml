@@ -2,11 +2,12 @@
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
-    <ID>ComplexCondition:CatalogNavigationSidebar.kt$totalCount &gt; 0L || isRootSelected || hasSelectedChild || isCountrySpecific</ID>
     <ID>ComplexCondition:ExternalToolsLauncher.kt$ExternalToolsLauncher$filePath.endsWith(".pdf", ignoreCase = true) || filePath.endsWith(".html", ignoreCase = true) || filePath.endsWith(".htm", ignoreCase = true) || filePath.endsWith(".csv", ignoreCase = true) || filePath.endsWith(".md", ignoreCase = true) || filePath.endsWith(".markdown", ignoreCase = true) || filePath.endsWith(".txt", ignoreCase = true) || filePath.endsWith(".json", ignoreCase = true)</ID>
     <ID>ComplexCondition:FaceValueFormatter.kt$FaceValueFormatter$isPenny &amp;&amp; !isShilling &amp;&amp; suffix.isEmpty() &amp;&amp; denominationSymbol == "d"</ID>
     <ID>ComplexCondition:FaceValueFormatter.kt$FaceValueFormatter$isPenny &amp;&amp; shillingsStr == "1" &amp;&amp; penceStr == "2" &amp;&amp; suffix.isEmpty()</ID>
+    <ID>ComplexCondition:InventoryListScreen.kt$showBulkPublishStorefrontDialog &amp;&amp; bulkPublishCandidates != null &amp;&amp; resolvedBulkPublishUseCase != null &amp;&amp; resolvedSettingsRepo != null</ID>
     <ID>ComplexCondition:JvmEmbeddedApiServer.kt$JvmEmbeddedApiServer.Companion$name.startsWith("docker") || name.startsWith("br-") || name.startsWith("veth") || name.startsWith("tailscale")</ID>
+    <ID>ComplexCondition:OmnixJsonImporter.kt$OmnixJsonImporter$currentPubId == null || (isBritish &amp;&amp; targetCatCode.contains("coin") &amp;&amp; currentPubId != expectedPubId)</ID>
     <ID>ComplexCondition:ReportsRepositoryImpl.kt$ReportsRepositoryImpl$ref.equals("INVENTORY_CSV", ignoreCase = true) || ref.equals("INVENTORY_JSON", ignoreCase = true) || ref.equals("sys_rep_inventory_csv", ignoreCase = true) || ref.equals("sys_rep_inventory_json", ignoreCase = true) || ref.equals("Complete Inventory Spreadsheet (CSV)", ignoreCase = true) || ref.equals("Complete Inventory Manifest (JSON)", ignoreCase = true)</ID>
     <ID>CyclomaticComplexMethod:FaceValueFormatter.kt$FaceValueFormatter$fun formatDisplayFaceValue( faceValue: String?, denominationSymbol: String?, denominationIsSymbolPrefix: Boolean, denominationDisplayName: String? = null, denominationName: String? = null, details: Map&lt;String, String&gt; = emptyMap(), ): String</ID>
     <ID>CyclomaticComplexMethod:FaceValueFormatter.kt$FaceValueFormatter$fun parseFaceValueNum( faceValue: String?, denominationSymbol: String?, denominationDisplayName: String? = null, denominationName: String? = null, baseMultiplier: Double = 1.0, ): Double?</ID>
@@ -14,12 +15,20 @@
     <ID>CyclomaticComplexMethod:ReportHtmlFormatter.kt$ReportHtmlFormatter$fun formatMarkdownToHtml( markdownText: String, title: String? = null, ): String</ID>
     <ID>CyclomaticComplexMethod:ReportsRepositoryImpl.kt$ReportsRepositoryImpl$override suspend fun ensureSystemReportsSeeded()</ID>
     <ID>LargeClass:DirectPdfGenerator.kt$DirectPdfGenerator</ID>
+    <ID>LargeClass:OcfScript.kt$OcfScript</ID>
+    <ID>LargeClass:OmnixJsonImporter.kt$OmnixJsonImporter</ID>
+    <ID>LongMethod:BulkPublishStorefrontUseCase.kt$BulkPublishStorefrontUseCase$suspend fun executePublish( candidates: List&lt;BulkPublishItemCandidate&gt;, onProgress: (BulkPublishProgress) -&gt; Unit, ): BulkPublishResult</ID>
+    <ID>LongMethod:BulkPublishStorefrontUseCase.kt$BulkPublishStorefrontUseCase$suspend fun preparePlan( items: List&lt;InventoryItemDetailsModel&gt;, channelMode: BulkPublishChannelMode, keepRestrictedDirect: Boolean = true, ): BulkPublishPlan</ID>
+    <ID>LongMethod:DatabaseMigrationManager.kt$DatabaseMigrationManager$fun ensureReferenceItemColumnsExist(driver: SqlDriver)</ID>
+    <ID>LongMethod:DatabaseMigrationManager.kt$DatabaseMigrationManager$fun ensureStorefrontSchemaExists(driver: SqlDriver)</ID>
     <ID>LongMethod:GenerateReportUseCase.kt$GenerateReportUseCase$private fun prepareStockBookRows( items: List&lt;MutableMap&lt;String, Any?&gt;&gt;, effectiveParams: Map&lt;String, Any?&gt;, ): List&lt;Map&lt;String, Any?&gt;&gt;</ID>
     <ID>LongMethod:InventoryListViewModel.kt$InventoryListViewModel$private fun reduce( state: InventoryListViewState, action: Action, ): InventoryListViewState</ID>
     <ID>LongMethod:ItemDetailsViewModel.kt$ItemDetailsViewModel$private fun loadItem(id: String)</ID>
+    <ID>LongMethod:JsonExporter.kt$JsonExporter$@OptIn(ExperimentalEncodingApi::class) suspend fun exportJson( items: List&lt;ReferenceItemModel&gt;, categoryId: String, includeImages: Boolean = true, datasetIds: Set&lt;String&gt;? = null, includeSets: Boolean = true, includeSections: Boolean = true, onProgress: ((current: Int, total: Int, message: String) -&gt; Unit)? = null, ): String</ID>
     <ID>LongMethod:JvmEmbeddedApiServer.kt$JvmEmbeddedApiServer$private fun handleIdentifyStamp(exchange: HttpExchange)</ID>
     <ID>LongMethod:PythonPerceptualHashCalculator.kt$PythonPerceptualHashCalculator$override fun extractFeatures(imageBytes: ByteArray): PerceptualFeatures?</ID>
     <ID>LongMethod:ReportHtmlFormatter.kt$ReportHtmlFormatter$fun formatMarkdownToHtml( markdownText: String, title: String? = null, ): String</ID>
+    <ID>LongMethod:StorefrontPayloadBuilder.kt$StorefrontPayloadBuilder$@Suppress("DEPRECATION") fun buildListingPayload( referenceItem: ReferenceItemModel, inventoryItem: InventoryItemModel, storefrontListing: InventoryItemStorefrontModel, inventoryItemImageHashes: List&lt;String&gt;, catalogImageHashes: List&lt;String&gt; = emptyList(), categoryCode: String? = null, sectionName: String? = null, setName: String? = null, themeName: String? = null, ): ListingPayload</ID>
     <ID>NestedBlockDepth:DatabaseMigrationManager.kt$DatabaseMigrationManager$private fun ensureSystemReportsSeeded(driver: SqlDriver)</ID>
     <ID>NestedBlockDepth:GenerateReportUseCase.kt$GenerateReportUseCase$private fun prepareStockBookRows( items: List&lt;MutableMap&lt;String, Any?&gt;&gt;, effectiveParams: Map&lt;String, Any?&gt;, ): List&lt;Map&lt;String, Any?&gt;&gt;</ID>
     <ID>NestedBlockDepth:JvmEmbeddedApiServer.kt$JvmEmbeddedApiServer$private fun handleIdentifyStamp(exchange: HttpExchange)</ID>
@@ -29,7 +38,9 @@
     <ID>NestedBlockDepth:ReportHtmlFormatter.kt$ReportHtmlFormatter$fun formatMarkdownToHtml( markdownText: String, title: String? = null, ): String</ID>
     <ID>NestedBlockDepth:ReportHtmlFormatter.kt$ReportHtmlFormatter$private fun parseCsvRows(csv: String): List&lt;List&lt;String&gt;&gt;</ID>
     <ID>NestedBlockDepth:ReportPresentationManager.kt$ReportPresentationManager$suspend fun getAvailableThemes(): List&lt;ReportTheme&gt;</ID>
+    <ID>NestedBlockDepth:SalesChannelRegistry.kt$SalesChannelRegistry$fun refreshChannels(): List&lt;SalesChannelModel&gt;</ID>
     <ID>NestedBlockDepth:TextReportEmitter.kt$TextReportEmitter$override suspend fun emit(ast: OmnixReportAst): String</ID>
+    <ID>NestedBlockDepth:ToolUpdateHelper.kt$ToolUpdateHelper$fun applyUpdates( item: ReferenceItemModel, updates: Map&lt;String, String&gt;, ): ReferenceItemModel</ID>
     <ID>OutdatedDocumentation:AdvancedSortDialog.kt$@Composable fun AdvancedSortDialog( initialSortQuery: String = "", onDismissRequest: () -&gt; Unit, onApplySort: (String) -&gt; Unit, dynamicDetailFields: List&lt;String&gt; = emptyList(), showInventoryFields: Boolean = false, )</ID>
     <ID>OutdatedDocumentation:AppDestination.kt$AppDestination$Catalog : AppDestination</ID>
     <ID>OutdatedDocumentation:AppDestination.kt$AppDestination$Inventory : AppDestination</ID>
@@ -42,9 +53,18 @@
     <ID>OutdatedDocumentation:CategoryModel.kt$CategoryModel</ID>
     <ID>OutdatedDocumentation:CategorySchemaUseCases.kt$CategorySchemaUseCases</ID>
     <ID>OutdatedDocumentation:CodeWithInfoPopup.kt$@OptIn(ExperimentalMaterial3Api::class) @Suppress("FunctionName", "ktlint:standard:function-naming") @Composable fun CodeWithInfoPopup( text: String, infoText: String, style: TextStyle = MaterialTheme.typography.bodyMedium, color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified, modifier: Modifier = Modifier, showIcon: Boolean = true, wrap: Boolean = false, maxLines: Int? = null, )</ID>
+    <ID>OutdatedDocumentation:ColnectQuickJsImporter.kt$ColnectQuickJsImporter$suspend fun importCsv( content: String, fileName: String, notifyOnCompletion: Boolean = true, onProgress: ((imported: Int, total: Int, stage: String) -&gt; Unit)? = null, ): ImportResult</ID>
+    <ID>OutdatedDocumentation:CountriesRepository.kt$CountriesRepository$fun getOrCreateCountry( name: String, code: String? = null, displayName: String? = null, id: String? = null, defaultChannel: String? = null, ): String</ID>
+    <ID>OutdatedDocumentation:CountriesRepository.kt$CountriesRepositoryImpl$override fun getOrCreateCountry( name: String, code: String?, displayName: String?, id: String?, defaultChannel: String?, ): String</ID>
+    <ID>OutdatedDocumentation:CountriesViewModel.kt$CountriesViewModel$private fun saveCountry( name: String, code: String, displayName: String, defaultCatalogs: Map&lt;String, String?&gt;, defaultChannel: String = "EBAY", )</ID>
+    <ID>OutdatedDocumentation:CountryEditor.kt$@Suppress("FunctionName", "ktlint:standard:function-naming") @Composable fun CountryEditor( countries: List&lt;CountryModel&gt;, catalogs: List&lt;PublisherModel&gt;, categories: List&lt;CategoryModel&gt;, editingCountry: CountryModel?, deletingCountry: CountryModel?, isAdding: Boolean, isStorefrontEnabled: Boolean = false, availableChannels: List&lt;SalesChannelModel&gt; = emptyList(), appError: String?, countryDefaultCatalogs: Map&lt;String, String?&gt;, onSetAdding: (Boolean) -&gt; Unit, onSetEditing: (CountryModel?) -&gt; Unit, onAttemptDelete: (CountryModel) -&gt; Unit, onConfirmDelete: () -&gt; Unit, onCancelDelete: () -&gt; Unit, onSave: ( name: String, code: String, displayName: String, defaultCatalogs: Map&lt;String, String?&gt;, defaultChannel: String, ) -&gt; Unit, onClearError: () -&gt; Unit, )</ID>
+    <ID>OutdatedDocumentation:CountryModel.kt$CountryModel</ID>
+    <ID>OutdatedDocumentation:CustomQuickJsImporter.kt$CustomQuickJsImporter$suspend fun importCsv( content: String, fileName: String, notifyOnCompletion: Boolean = true, onProgress: ((imported: Int, total: Int, stage: String) -&gt; Unit)? = null, ): ImportResult</ID>
     <ID>OutdatedDocumentation:DataSourcesRepository.kt$DataSourcesRepositoryImpl : DataSourcesRepository</ID>
     <ID>OutdatedDocumentation:DeleteCatalogItemsUseCase.kt$DeleteCatalogItemsUseCase</ID>
     <ID>OutdatedDocumentation:DerivedFieldsHelper.kt$DerivedFieldsHelper$@Suppress("NestedBlockDepth") fun applyDerivedFields( details: JsonObject, schema: List&lt;FieldDefinition&gt;, nativeFields: Map&lt;String, String&gt; = emptyMap(), itemContext: JsonObject = buildJsonObject {}, ): JsonObject</ID>
+    <ID>OutdatedDocumentation:DesktopInspectorComponents.kt$@Composable fun DesktopFormField( label: String, value: String, onValueChange: (String) -&gt; Unit, modifier: Modifier = Modifier, placeholder: String? = null, suffix: String? = null, enabled: Boolean = true, readOnly: Boolean = false, singleLine: Boolean = true, isError: Boolean = false, errorMessage: String? = null, helperText: String? = null, focusRequester: FocusRequester? = null, keyboardOptions: KeyboardOptions = KeyboardOptions.Default, trailingIcon: (@Composable () -&gt; Unit)? = null, )</ID>
+    <ID>OutdatedDocumentation:DesktopInspectorComponents.kt$@Composable fun DesktopFormField( label: String, value: TextFieldValue, onValueChange: (TextFieldValue) -&gt; Unit, modifier: Modifier = Modifier, placeholder: String? = null, suffix: String? = null, enabled: Boolean = true, readOnly: Boolean = false, singleLine: Boolean = true, isError: Boolean = false, errorMessage: String? = null, helperText: String? = null, focusRequester: FocusRequester? = null, keyboardOptions: KeyboardOptions = KeyboardOptions.Default, trailingIcon: (@Composable () -&gt; Unit)? = null, )</ID>
     <ID>OutdatedDocumentation:DynamicFieldModel.kt$DynamicFieldModel</ID>
     <ID>OutdatedDocumentation:ExecuteToolUseCase.kt$ExecuteToolUseCase</ID>
     <ID>OutdatedDocumentation:ExportUseCases.kt$ExportUseCases</ID>
@@ -52,29 +72,48 @@
     <ID>OutdatedDocumentation:GeneratePagePdfUseCase.kt$GeneratePagePdfUseCase</ID>
     <ID>OutdatedDocumentation:ImageBitmapUtils.kt$expect fun decodeImageBitmap( bytes: ByteArray, targetSize: Int? = null, ): ImageBitmap?</ID>
     <ID>OutdatedDocumentation:ImageManagementUseCases.kt$ImageManagementUseCases</ID>
+    <ID>OutdatedDocumentation:ImageRepository.kt$ImageRepository$@Suppress("LongParameterList") fun insertImage( itemId: String, imageData: ByteArray?, originalFilename: String? = null, caption: String? = null, imageId: String? = null, isPrimary: Boolean = true, isAltImage: Long = 0L, sortOrder: Long = 0, rightsStatus: ImageRightsStatus = ImageRightsStatus.OWNED, ): String</ID>
     <ID>OutdatedDocumentation:ImageSimilaritySearchEngine.kt$VisualSearchPayload</ID>
-    <ID>OutdatedDocumentation:InventoryListScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun InventoryListScreen( onOpenDrawer: () -&gt; Unit, onViewItem: (String) -&gt; Unit, onCloseRequest: () -&gt; Unit = {}, onExportRequested: (content: String, defaultFileName: String) -&gt; Unit = { _, _ -&gt; }, onQuickSwitch: () -&gt; Unit = {}, onBack: (() -&gt; Unit)? = null, onNavigateToSets: (() -&gt; Unit)? = null, initialSearchQuery: String? = null, initialCategoryId: String? = null, clearThemeFilter: Boolean = false, viewModel: InventoryListViewModel = koinViewModel(), layoutViewModel: InventoryLayoutViewModel = koinViewModel(), allocationViewModel: InventoryAllocationViewModel? = null, )</ID>
+    <ID>OutdatedDocumentation:InventoryListScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun InventoryListScreen( onOpenDrawer: () -&gt; Unit, onViewItem: (String) -&gt; Unit, onCloseRequest: () -&gt; Unit = {}, onExportRequested: (content: String, defaultFileName: String) -&gt; Unit = { _, _ -&gt; }, onQuickSwitch: () -&gt; Unit = {}, onBack: (() -&gt; Unit)? = null, onNavigateToSets: (() -&gt; Unit)? = null, initialSearchQuery: String? = null, initialCategoryId: String? = null, clearThemeFilter: Boolean = false, viewModel: InventoryListViewModel = koinViewModel(), layoutViewModel: InventoryLayoutViewModel = koinViewModel(), allocationViewModel: InventoryAllocationViewModel? = null, settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null, bulkPublishUseCase: org.edranor.omnix.feature.storefront.domain.BulkPublishStorefrontUseCase? = null, )</ID>
     <ID>OutdatedDocumentation:InventoryListViewModel.kt$InventoryListViewState</ID>
     <ID>OutdatedDocumentation:ItemDetailsAutocompleteUseCase.kt$ItemDetailsAutocompleteUseCase</ID>
     <ID>OutdatedDocumentation:ItemDetailsNavigationUseCase.kt$ItemDetailsNavigationUseCase</ID>
     <ID>OutdatedDocumentation:ItemDetailsViewModel.kt$ItemDetailsViewModel : ViewModel</ID>
     <ID>OutdatedDocumentation:ItemDetailsViewState.kt$ItemDetailsViewState</ID>
+    <ID>OutdatedDocumentation:JsonExporter.kt$OmnixExportData</ID>
     <ID>OutdatedDocumentation:JvmGeminiAiService.kt$JvmGeminiAiService : GeminiAiService</ID>
     <ID>OutdatedDocumentation:LayoutSettingsManager.kt$LayoutSettingsManager</ID>
     <ID>OutdatedDocumentation:LayoutStateManager.kt$LayoutStateManager</ID>
     <ID>OutdatedDocumentation:LoadItemVariantsUseCase.kt$LoadItemVariantsUseCase</ID>
+    <ID>OutdatedDocumentation:OcfQuickJsImporter.kt$OcfQuickJsImporter$suspend fun importOcf( content: String, fileName: String, notifyOnCompletion: Boolean = true, excludeSoldInventory: Boolean = true, onProgress: ((imported: Int, total: Int, stage: String) -&gt; Unit)? = null, ): ImportResult</ID>
+    <ID>OutdatedDocumentation:OmnixCsvImporter.kt$OmnixCsvImporter$@OptIn(ExperimentalUuidApi::class) @Suppress("LongMethod", "CyclomaticComplexMethod") suspend fun importCsv( csvContent: String, onProgress: ((imported: Int, total: Int, stage: String) -&gt; Unit)? = null, ): ImportResult</ID>
+    <ID>OutdatedDocumentation:OmnixJsonImporter.kt$OmnixJsonImporter$@OptIn(ExperimentalEncodingApi::class) @Suppress("LongMethod", "CyclomaticComplexMethod") suspend fun importJson( jsonContent: String, notifyOnCompletion: Boolean = true, onProgress: ((imported: Int, total: Int, stage: String) -&gt; Unit)? = null, ): ImportResult</ID>
     <ID>OutdatedDocumentation:PageElementOperationsUseCase.kt$PageElementOperationsUseCase</ID>
+    <ID>OutdatedDocumentation:PageSetListViewModel.kt$PageSetListViewModel : ViewModel</ID>
     <ID>OutdatedDocumentation:PageUpDownScrollModifier.kt$fun handlePageUpDown( key: Key, keyEventType: KeyEventType, viewportHeight: Int, scrollableState: ScrollableState, coroutineScope: CoroutineScope, isModifierPressed: Boolean = false, ): Boolean</ID>
     <ID>OutdatedDocumentation:PerceptualHashCalculator.kt$PerceptualFeatures</ID>
+    <ID>OutdatedDocumentation:ReferenceDataSeed.kt$CountrySeed</ID>
+    <ID>OutdatedDocumentation:ReferenceItemContextMenu.kt$@Suppress("FunctionName", "ktlint:standard:function-naming") @Composable fun ReferenceItemContextMenu( item: ReferenceItemModel, onImageDropped: ((ByteArray) -&gt; Unit)? = null, onView: (() -&gt; Unit)? = null, onDelete: (() -&gt; Unit)? = null, onAddToInventory: (() -&gt; Unit)? = null, onAddToWishlist: (() -&gt; Unit)? = null, onAddToAlbum: (() -&gt; Unit)? = null, onAddToSet: (() -&gt; Unit)? = null, onRemoveFromSet: (() -&gt; Unit)? = null, onAddToTheme: (() -&gt; Unit)? = null, onRemoveFromTheme: (() -&gt; Unit)? = null, onExcludeFromView: (() -&gt; Unit)? = null, onPublishToStorefront: (() -&gt; Unit)? = null, tools: List&lt;org.edranor.omnix.core.domain.tools.CustomTool&gt; = emptyList(), onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -&gt; Unit)? = null, addToInventoryText: String = "Add to Inventory", addToWishlistText: String = "Add to Wishlist", removeFromSetText: String = "Remove from Set", removeFromThemeText: String = "Remove from Theme", deleteText: String = "Delete", modifier: Modifier = Modifier, activeItemTracker: ActiveItemTracker? = null, )</ID>
     <ID>OutdatedDocumentation:ReferenceItemModel.kt$ReferenceItemModel : TableRowData</ID>
     <ID>OutdatedDocumentation:ReportsViewModel.kt$ReportsViewState</ID>
     <ID>OutdatedDocumentation:SearchUseCases.kt$SearchUseCases</ID>
+    <ID>OutdatedDocumentation:SetsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun SetsScreen( onBack: () -&gt; Unit, initialCategoryId: String? = null, initialSetId: String? = null, onViewInCatalog: ((CollectibleSetModel) -&gt; Unit)? = null, onViewInInventory: ((CollectibleSetModel) -&gt; Unit)? = null, onOpenDrawer: (() -&gt; Unit)? = null, backLabel: String = "Back", viewModel: SetsViewModel = koinViewModel(), )</ID>
+    <ID>OutdatedDocumentation:SetsTab.kt$@Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun SetsTab( parentSets: List&lt;CollectibleSetModel&gt; = emptyList(), parentSetAllocatedValues: Map&lt;String, Double&gt; = emptyMap(), onAddToSet: (() -&gt; Unit)? = null, onAcquireSet: ((CollectibleSetModel) -&gt; Unit)? = null, onRemoveFromSet: ((CollectibleSetModel) -&gt; Unit)? = null, )</ID>
+    <ID>OutdatedDocumentation:SetsViewModel.kt$SetsViewModel : ViewModel</ID>
     <ID>OutdatedDocumentation:TableColumn.kt$TableColumn</ID>
     <ID>OutdatedDocumentation:UpdateItemDetailsUseCase.kt$UpdateItemDetailsUseCase</ID>
-    <ID>OutdatedDocumentation:UpdateItemDetailsUseCase.kt$UpdateItemDetailsUseCase$suspend fun updateItemDetails( currentItem: ReferenceItemModel, validationRules: List&lt;FieldDefinition&gt;, title: String, issueDate: String?, faceValue: String?, denominationText: String? = null, updatedDetailsMap: Map&lt;String, String&gt;, majorVariantRootSourceId: String? = null, majorVariantRootSourceRef: String? = null, minorVariantRootSourceId: String? = null, minorVariantRootSourceRef: String? = null, overprintRootSourceId: String? = null, overprintRootSourceRef: String? = null, updatedCatalogs: List&lt;CatalogReference&gt;? = null, sectionId: String? = currentItem.sectionId, updateSection: Boolean = true, ): ReferenceItemModel?</ID>
+    <ID>OutdatedDocumentation:UpdateItemDetailsUseCase.kt$UpdateItemDetailsUseCase$suspend fun updateItemDetails( currentItem: ReferenceItemModel, validationRules: List&lt;FieldDefinition&gt;, title: String? = null, issueDate: String?, faceValue: String?, faceValueInscription: String? = null, additionalText: String? = null, denominationText: String? = null, updatedDetailsMap: Map&lt;String, String&gt;, majorVariantRootSourceId: String? = null, majorVariantRootSourceRef: String? = null, minorVariantRootSourceId: String? = null, minorVariantRootSourceRef: String? = null, overprintRootSourceId: String? = null, overprintRootSourceRef: String? = null, updatedCatalogs: List&lt;CatalogReference&gt;? = null, sectionId: String? = currentItem.sectionId, updateSection: Boolean = true, ): ReferenceItemModel?</ID>
     <ID>ThrowsCount:JvmGeminiAiService.kt$JvmGeminiAiService$internal fun parseGeminiApiResponse(body: String): AiIdentificationData</ID>
     <ID>UndocumentedPublicClass:BulkImageImportUseCase.kt$BulkImageImportUseCase</ID>
     <ID>UndocumentedPublicClass:BulkImageImportUseCase.kt$ImportConflictResolution</ID>
+    <ID>UndocumentedPublicClass:BulkPublishStorefrontUseCase.kt$BulkPublishChannelMode</ID>
+    <ID>UndocumentedPublicClass:BulkPublishStorefrontUseCase.kt$BulkPublishChannelMode$CountryDefault : BulkPublishChannelMode</ID>
+    <ID>UndocumentedPublicClass:BulkPublishStorefrontUseCase.kt$BulkPublishChannelMode$Override : BulkPublishChannelMode</ID>
+    <ID>UndocumentedPublicClass:BulkPublishStorefrontUseCase.kt$BulkPublishItemCandidate</ID>
+    <ID>UndocumentedPublicClass:BulkPublishStorefrontUseCase.kt$BulkPublishPlan</ID>
+    <ID>UndocumentedPublicClass:BulkPublishStorefrontUseCase.kt$BulkPublishProgress</ID>
+    <ID>UndocumentedPublicClass:BulkPublishStorefrontUseCase.kt$BulkPublishResult</ID>
+    <ID>UndocumentedPublicClass:BulkPublishStorefrontUseCase.kt$BulkPublishStorefrontUseCase</ID>
     <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$ActiveCategorySet : CatalogAction</ID>
     <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$ActiveDatabaseNameUpdated : CatalogAction</ID>
     <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$CategoriesUpdated : CatalogAction</ID>
@@ -198,6 +237,7 @@
     <ID>UndocumentedPublicClass:QrCodeGenerator.android.kt$QrCodeGenerator</ID>
     <ID>UndocumentedPublicClass:QrCodeGenerator.ios.kt$QrCodeGenerator</ID>
     <ID>UndocumentedPublicClass:QrCodeGenerator.jvm.kt$QrCodeGenerator</ID>
+    <ID>UndocumentedPublicClass:SalesChannelRegistry.kt$SalesChannelModel</ID>
     <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel$Action</ID>
     <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Action$SetMigrationState : Action</ID>
     <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Action$SetShowMigrationCompleteDialog : Action</ID>
@@ -214,7 +254,55 @@
     <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateTemplatesLocation : Intent</ID>
     <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateTextEditorPath : Intent</ID>
     <ID>UndocumentedPublicClass:SharedLogicAndroidHostTest.kt$SharedLogicAndroidHostTest</ID>
+    <ID>UndocumentedPublicClass:StorefrontApiClient.kt$StorefrontApiClient</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$AttributeRequirement</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$BatchListingErrorItem</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$BatchListingRequest</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$BatchListingResponse</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$BatchListingResultItem</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$BestOfferConfig</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$ChannelListingResult</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$DataSourceRef</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$HealthResponse</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$ImagePolicy</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$ImagesCheckRequest</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$ImagesCheckResponse</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$InquiryDetails</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$InventoryItemStorefrontModel</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$ListingCertification</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$ListingFormat</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$ListingImageHash</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$ListingItemDetails</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$ListingPayload</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$ListingPricing</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$ListingResponse</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$SaleDetails</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StoreCapabilities</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StoreFeature</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StorefrontAboutPage</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StorefrontBranding</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StorefrontCatalogRef</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StorefrontConfigPayload</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StorefrontContactPage</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StorefrontListingStatus</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StorefrontRemoteListing</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StorefrontRemoteListingsResponse</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StorefrontTargetChannel</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$StorefrontTermsPage</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$SyncAckRequest</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$SyncEvent</ID>
+    <ID>UndocumentedPublicClass:StorefrontModels.kt$SyncUpdatesResponse</ID>
+    <ID>UndocumentedPublicClass:StorefrontRepository.kt$StorefrontRepository</ID>
+    <ID>UndocumentedPublicClass:StorefrontRepositoryImpl.kt$StorefrontRepositoryImpl : StorefrontRepository</ID>
+    <ID>UndocumentedPublicClass:StorefrontSyncOrchestrator.kt$StorefrontNotification</ID>
+    <ID>UndocumentedPublicClass:StorefrontSyncOrchestrator.kt$StorefrontSyncOrchestrator</ID>
+    <ID>UndocumentedPublicClass:StorefrontSyncOrchestrator.kt$StorefrontSyncState</ID>
+    <ID>UndocumentedPublicClass:StorefrontSyncOrchestrator.kt$StorefrontSyncState$Error : StorefrontSyncState</ID>
+    <ID>UndocumentedPublicClass:StorefrontSyncOrchestrator.kt$StorefrontSyncState$Idle : StorefrontSyncState</ID>
+    <ID>UndocumentedPublicClass:StorefrontSyncOrchestrator.kt$StorefrontSyncState$Success : StorefrontSyncState</ID>
+    <ID>UndocumentedPublicClass:StorefrontSyncOrchestrator.kt$StorefrontSyncState$Syncing : StorefrontSyncState</ID>
     <ID>UndocumentedPublicFunction:BlueprintManagerScreen.kt$@Composable fun BlueprintSelectionDialog( title: String, categoryName: String, availableLayouts: org.edranor.omnix.feature.catalog.domain.CategoryLayouts?, onConfirm: (BlueprintConfigSelection) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:BulkPublishStorefrontDialog.kt$@Composable fun BulkPublishStorefrontDialog( showDialog: Boolean, items: List&lt;InventoryItemDetailsModel&gt;, onDismissRequest: () -&gt; Unit, useCase: BulkPublishStorefrontUseCase, settingsRepository: SettingsRepository, salesChannelRegistry: SalesChannelRegistry = koinInject(), onPublishCompleted: (BulkPublishResult) -&gt; Unit, )</ID>
     <ID>UndocumentedPublicFunction:CatalogDialogs.kt$@Composable fun BulkDeleteDialog( showDialog: Boolean, totalCount: Long, onDismissRequest: () -&gt; Unit, onDeleteConfirm: () -&gt; Unit, )</ID>
     <ID>UndocumentedPublicFunction:CatalogDialogs.kt$@Composable fun DeleteDatasetDialog( datasetToDelete: SavedDatasetModel?, onDismissRequest: () -&gt; Unit, onDeleteConfirm: (SavedDatasetModel) -&gt; Unit, )</ID>
     <ID>UndocumentedPublicFunction:CatalogDialogs.kt$@Composable fun RenameDatasetDialog( datasetToRename: SavedDatasetModel?, onDismissRequest: () -&gt; Unit, onRenameConfirm: (SavedDatasetModel, String) -&gt; Unit, )</ID>
@@ -242,6 +330,11 @@
     <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun saveDatabaseSchema(schema: List&lt;FieldDefinition&gt;?)</ID>
     <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun saveGlobalSchema(schema: List&lt;FieldDefinition&gt;)</ID>
     <ID>UndocumentedPublicFunction:DataSourcesRepository.kt$fun DataSourcesRepository( database: OmnixDatabase, dispatcher: CoroutineDispatcher = Dispatchers.Default, ): DataSourcesRepository</ID>
+    <ID>UndocumentedPublicFunction:DatabaseMigrationManager.kt$DatabaseMigrationManager$fun ensureCountryDefaultChannelExists(driver: SqlDriver)</ID>
+    <ID>UndocumentedPublicFunction:DatabaseMigrationManager.kt$DatabaseMigrationManager$fun ensureImageTableIndexesExist(driver: SqlDriver)</ID>
+    <ID>UndocumentedPublicFunction:DatabaseMigrationManager.kt$DatabaseMigrationManager$fun ensureImageTableRightsStatusExists(driver: SqlDriver)</ID>
+    <ID>UndocumentedPublicFunction:DatabaseMigrationManager.kt$DatabaseMigrationManager$fun ensureReferenceItemColumnsExist(driver: SqlDriver)</ID>
+    <ID>UndocumentedPublicFunction:DatabaseMigrationManager.kt$DatabaseMigrationManager$fun ensureStorefrontSchemaExists(driver: SqlDriver)</ID>
     <ID>UndocumentedPublicFunction:DatabaseSettingsRepository.kt$fun DatabaseSettingsRepository( database: OmnixDatabase, dispatcher: CoroutineDispatcher = Dispatchers.IO, ): DatabaseSettingsRepository</ID>
     <ID>UndocumentedPublicFunction:DetailGridLayout.kt$@Composable fun DetailGridLayout( modifier: Modifier = Modifier, columns: Int = 12, horizontalSpacing: Dp = 16.dp, verticalSpacing: Dp = 12.dp, columnSpans: List&lt;Int&gt;, content: @Composable () -&gt; Unit, )</ID>
     <ID>UndocumentedPublicFunction:DetailLayoutSettingsPanel.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun DetailLayoutSettingsPanel( allFields: List&lt;FieldDefinition&gt;, detailSettings: DetailLayoutSettings, baseSchema: List&lt;FieldDefinition&gt; = allFields, onUpdateDetailSettings: (settings: org.edranor.omnix.ui.components.table.DetailLayoutSettings) -&gt; Unit, onOpenSchemaEditor: () -&gt; Unit, onToggleSide: () -&gt; Unit = {}, onResetToBlueprint: () -&gt; Unit = {}, onClose: () -&gt; Unit, panelOnLeft: Boolean = false, showCatalogsAsTab: Boolean = true, onUpdateShowCatalogsAsTab: ((Boolean) -&gt; Unit)? = null, showTagsAsTab: Boolean = true, onUpdateShowTagsAsTab: ((Boolean) -&gt; Unit)? = null, )</ID>
@@ -274,6 +367,7 @@
     <ID>UndocumentedPublicFunction:ImageBitmapUtils.kt$actual fun decodeImageBitmap( bytes: ByteArray, targetSize: Int?, ): ImageBitmap?</ID>
     <ID>UndocumentedPublicFunction:ImagePicker.kt$@Composable actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -&gt; Unit): () -&gt; Unit</ID>
     <ID>UndocumentedPublicFunction:ImagePicker.kt$@OptIn(ExperimentalForeignApi::class) @Composable actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -&gt; Unit): () -&gt; Unit</ID>
+    <ID>UndocumentedPublicFunction:ImageRightsStatus.kt$ImageRightsStatus.Companion$fun fromCode(code: String?): ImageRightsStatus</ID>
     <ID>UndocumentedPublicFunction:InventoryItemModel.kt$fun parseLocationsString(locationsString: String?): List&lt;InventoryItemLocationQuantityModel&gt;</ID>
     <ID>UndocumentedPublicFunction:JsonPathResolver.kt$JsonPathResolver$fun resolve( element: JsonElement, path: String, ): String?</ID>
     <ID>UndocumentedPublicFunction:JvmGeminiAiService.kt$JvmGeminiAiService.Companion$fun cleanMarkdownFences(raw: String): String</ID>
@@ -313,10 +407,37 @@
     <ID>UndocumentedPublicFunction:ReferenceItemMapper.kt$fun parseDetailsJson(jsonString: String?): Map&lt;String, String&gt;</ID>
     <ID>UndocumentedPublicFunction:ReferenceItemModel.kt$ReferenceItemModel$fun getExternalUrl(): String?</ID>
     <ID>UndocumentedPublicFunction:ReportHtmlFormatter.kt$ReportHtmlFormatter$fun escapeHtml(str: String): String</ID>
+    <ID>UndocumentedPublicFunction:SalesChannelRegistry.kt$SalesChannelRegistry$fun getChannels(): List&lt;SalesChannelModel&gt;</ID>
     <ID>UndocumentedPublicFunction:SchemaFilePicker.kt$@Composable actual fun rememberSchemaExportLauncher(onExportComplete: (Boolean) -&gt; Unit): (String, String) -&gt; Unit</ID>
     <ID>UndocumentedPublicFunction:SchemaFilePicker.kt$@Composable actual fun rememberSchemaImportLauncher(onFilePicked: (String?) -&gt; Unit): () -&gt; Unit</ID>
     <ID>UndocumentedPublicFunction:SettingsRepository.kt$fun SettingsRepository(settings: Settings): SettingsRepository</ID>
+    <ID>UndocumentedPublicFunction:SettingsStorefrontTab.kt$@Composable fun SettingsStorefrontTab( settingsRepository: SettingsRepository, syncOrchestrator: StorefrontSyncOrchestrator, apiClient: StorefrontApiClient, database: org.edranor.omnix.database.OmnixDatabase? = null, modifier: Modifier = Modifier, )</ID>
     <ID>UndocumentedPublicFunction:SharedLogicAndroidHostTest.kt$SharedLogicAndroidHostTest$@Test fun example()</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun ackUpdates( baseUrl: String, token: String, cursor: String, ): Result&lt;Unit&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun checkImages( baseUrl: String, token: String, hashes: List&lt;String&gt;, ): Result&lt;List&lt;String&gt;&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun endListing( baseUrl: String, token: String, remoteId: String, purge: Boolean = false, ): Result&lt;Unit&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun getCapabilities( baseUrl: String, token: String, ): Result&lt;List&lt;StoreCapabilities&gt;&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun getHealth( baseUrl: String, token: String, ): Result&lt;HealthResponse&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun getListings( baseUrl: String, token: String, status: String? = null, ): Result&lt;List&lt;org.edranor.omnix.feature.storefront.domain.StorefrontRemoteListing&gt;&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun getStorefrontConfig( baseUrl: String, token: String, ): Result&lt;StorefrontConfigPayload&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun publishListing( baseUrl: String, token: String, payload: ListingPayload, ): Result&lt;ListingResponse&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun publishListingsBatch( baseUrl: String, token: String, payloads: List&lt;ListingPayload&gt;, ): Result&lt;BatchListingResponse&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun pullUpdates( baseUrl: String, token: String, sinceCursor: String?, ): Result&lt;SyncUpdatesResponse&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun updateListing( baseUrl: String, token: String, remoteId: String, payload: ListingPayload, ): Result&lt;ListingResponse&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun updateStorefrontConfig( baseUrl: String, token: String, config: StorefrontConfigPayload, ): Result&lt;Unit&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontApiClient.kt$StorefrontApiClient$suspend fun uploadImage( baseUrl: String, token: String, hash: String, bytes: ByteArray, mimeType: String, ): Result&lt;Unit&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontInventoryPanel.kt$@Composable fun StorefrontInventoryPanel( inventoryItemId: String, referenceItemId: String, currentValue: Double? = null, purchasePrice: Double? = null, baseCurrency: String, itemPhotoHashes: List&lt;String&gt;, inventoryStatus: org.edranor.omnix.feature.inventory.domain.InventoryStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED, modifier: Modifier = Modifier, )</ID>
+    <ID>UndocumentedPublicFunction:StorefrontPayloadBuilder.kt$StorefrontPayloadBuilder$@Suppress("DEPRECATION") fun buildListingPayload( referenceItem: ReferenceItemModel, inventoryItem: InventoryItemModel, storefrontListing: InventoryItemStorefrontModel, inventoryItemImageHashes: List&lt;String&gt;, catalogImageHashes: List&lt;String&gt; = emptyList(), categoryCode: String? = null, sectionName: String? = null, setName: String? = null, themeName: String? = null, ): ListingPayload</ID>
+    <ID>UndocumentedPublicFunction:StorefrontRepository.kt$StorefrontRepository$fun getAllActiveStorefrontListings(): Flow&lt;List&lt;InventoryItemStorefrontModel&gt;&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontRepository.kt$StorefrontRepository$fun getStorefrontListing(inventoryItemId: String): Flow&lt;InventoryItemStorefrontModel?&gt;</ID>
+    <ID>UndocumentedPublicFunction:StorefrontRepository.kt$StorefrontRepository$fun getStorefrontListingBySku(sku: String): InventoryItemStorefrontModel?</ID>
+    <ID>UndocumentedPublicFunction:StorefrontRepository.kt$StorefrontRepository$fun getStorefrontListingSync(inventoryItemId: String): InventoryItemStorefrontModel?</ID>
+    <ID>UndocumentedPublicFunction:StorefrontRepository.kt$StorefrontRepository$suspend fun deleteStorefrontListing(inventoryItemId: String)</ID>
+    <ID>UndocumentedPublicFunction:StorefrontRepository.kt$StorefrontRepository$suspend fun getNextSku(categoryPrefix: String): String</ID>
+    <ID>UndocumentedPublicFunction:StorefrontRepository.kt$StorefrontRepository$suspend fun saveStorefrontListing(listing: InventoryItemStorefrontModel)</ID>
+    <ID>UndocumentedPublicFunction:StorefrontRepository.kt$StorefrontRepository$suspend fun updateListingStatus( inventoryItemId: String, status: StorefrontListingStatus, errorMessage: String? = null, syncedAt: String? = null, )</ID>
+    <ID>UndocumentedPublicFunction:StorefrontRepository.kt$StorefrontRepository$suspend fun updateRemoteDetails( inventoryItemId: String, storefrontListingId: String, externalListingId: String?, externalUrl: String?, showcaseUrl: String?, status: StorefrontListingStatus, sku: String? = null, errorMessage: String? = null, syncedAt: String? = null, )</ID>
+    <ID>UndocumentedPublicFunction:StorefrontSyncOrchestrator.kt$StorefrontSyncOrchestrator$fun stop()</ID>
     <ID>UndocumentedPublicFunction:TemplateManagementScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun TemplateManagementScreen( onBack: () -&gt; Unit, viewModel: TemplateManagementViewModel = koinViewModel(), )</ID>
     <ID>UndocumentedPublicFunction:TimeUtil.android.kt$actual fun getFormattedTimestamp(): String</ID>
     <ID>UndocumentedPublicFunction:TimeUtil.ios.kt$actual fun getFormattedTimestamp(): String</ID>
@@ -325,6 +446,7 @@
     <ID>UndocumentedPublicFunction:UuidUtil.kt$actual fun generateUuidString(): String</ID>
     <ID>UndocumentedPublicFunction:VariantsExt.kt$fun org.edranor.omnix.database.Publisher.toDomainModel(): PublisherModel</ID>
     <ID>UndocumentedPublicFunction:WishlistAddIcon.kt$@Composable fun WishlistAddIcon( contentDescription: String? = null, tint: Color = LocalContentColor.current, modifier: Modifier = Modifier, )</ID>
+    <ID>UseCheckOrError:BulkPublishStorefrontUseCase.kt$BulkPublishStorefrontUseCase$throw IllegalStateException("Storefront Base URL and API Token must be configured in Settings")</ID>
     <ID>UseCheckOrError:JvmGeminiAiService.kt$JvmGeminiAiService$throw IllegalStateException("Empty response content received from Gemini.")</ID>
     <ID>UseCheckOrError:JvmGeminiAiService.kt$JvmGeminiAiService$throw IllegalStateException("Gemini response is not a JSON object: $cleanJson")</ID>
     <ID>UseCheckOrError:JvmGeminiAiService.kt$JvmGeminiAiService$throw IllegalStateException("Invalid JSON in Gemini text part: ${e.message}\n$rawText")</ID>

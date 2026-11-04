@@ -782,12 +782,16 @@ fun ReferenceItemDetailsScreen(
                         overprintSourceRef,
                         primaryImageId,
                         sectionId,
+                        faceValueInscription,
+                        additionalText,
                     ->
                     onIntent(
                         ItemDetailsViewModel.Intent.UpdateItemDetails(
                             title = title,
                             issueDate = issueDate,
                             faceValue = faceValue,
+                            faceValueInscription = faceValueInscription,
+                            additionalText = additionalText,
                             denominationText = denominationText,
                             updatedDetailsMap = updatedDetails,
                             majorVariantRootSourceId = majorVariantSourceId,

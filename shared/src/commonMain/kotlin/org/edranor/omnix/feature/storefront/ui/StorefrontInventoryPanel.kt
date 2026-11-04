@@ -17,7 +17,6 @@
 
 package org.edranor.omnix.feature.storefront.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,12 +31,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.RadioButtonChecked
@@ -118,26 +113,28 @@ fun StorefrontInventoryPanel(
     val capabilities by syncOrchestrator.cachedCapabilities.collectAsState()
     val listingState by storefrontRepo.getStorefrontListing(inventoryItemId).collectAsState(initial = null)
 
-    val catalogPhotoHashes = remember(referenceItemId) {
-        database.collectiblesQueries.getImagesForReferenceItem(referenceItemId)
-            .executeAsList()
-            .mapNotNull { it.image_hash }
-    }
+    val catalogPhotoHashes =
+        remember(referenceItemId) {
+            database.collectiblesQueries.getImagesForReferenceItem(referenceItemId)
+                .executeAsList()
+                .mapNotNull { it.image_hash }
+        }
     val effectivePhotoHashes: List<String> = if (itemPhotoHashes.isNotEmpty()) itemPhotoHashes else catalogPhotoHashes
     val hasOnlyCatalogImages = itemPhotoHashes.isEmpty() && catalogPhotoHashes.isNotEmpty()
 
     val activeRef by refRepo.getReferenceItemById(referenceItemId).collectAsState(initial = null)
-    val isCoinBudget = remember(activeRef) {
-        activeRef?.let {
-            org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(
-                sourceCode = it.sourceCode,
-                sourceName = it.sourceFullName,
-                sourceRef = it.sourceRef,
-                dataSourceId = it.dataSourceId?.toString(),
-                details = it.details,
-            )
-        } ?: false
-    }
+    val isCoinBudget =
+        remember(activeRef) {
+            activeRef?.let {
+                org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(
+                    sourceCode = it.sourceCode,
+                    sourceName = it.sourceFullName,
+                    sourceRef = it.sourceRef,
+                    dataSourceId = it.dataSourceId?.toString(),
+                    details = it.details,
+                )
+            } ?: false
+        }
 
     var targetChannel by remember { mutableStateOf(StorefrontTargetChannel.DIRECT) }
     var askingPriceStr by remember { mutableStateOf("") }
@@ -213,24 +210,25 @@ fun StorefrontInventoryPanel(
 
     // Pre-flight checks
     val isItemSold = inventoryStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.SOLD
-    val validationErrors = buildList {
-        if (isItemSold) {
-            add("This item is marked as SOLD in your inventory and cannot be published to marketplaces.")
+    val validationErrors =
+        buildList {
+            if (isItemSold) {
+                add("This item is marked as SOLD in your inventory and cannot be published to marketplaces.")
+            }
+            if (targetChannel != StorefrontTargetChannel.DIRECT && selectedChannelCap?.isConfigured != true) {
+                add("The selected channel (${targetChannel.name}) is not configured on the storefront server.")
+            }
+            if (hasPhotoExceeded) {
+                add("Item has ${effectivePhotoHashes.size} photos, but ${targetChannel.name} allows a maximum of $maxPhotosAllowed.")
+            }
+            if (effectivePhotoHashes.isEmpty()) {
+                add("Item has no photos attached (neither specimen nor catalog). At least one photo is required to publish.")
+            }
+            val price = askingPriceStr.toDoubleOrNull()
+            if (price == null || price <= 0.0) {
+                add("A valid asking price greater than 0 is required.")
+            }
         }
-        if (targetChannel != StorefrontTargetChannel.DIRECT && selectedChannelCap?.isConfigured != true) {
-            add("The selected channel (${targetChannel.name}) is not configured on the storefront server.")
-        }
-        if (hasPhotoExceeded) {
-            add("Item has ${effectivePhotoHashes.size} photos, but ${targetChannel.name} allows a maximum of $maxPhotosAllowed.")
-        }
-        if (effectivePhotoHashes.isEmpty()) {
-            add("Item has no photos attached (neither specimen nor catalog). At least one photo is required to publish.")
-        }
-        val price = askingPriceStr.toDoubleOrNull()
-        if (price == null || price <= 0.0) {
-            add("A valid asking price greater than 0 is required.")
-        }
-    }
 
     val currentStatus = listingState?.listingStatus ?: StorefrontListingStatus.DRAFT
     val isLive = currentStatus == StorefrontListingStatus.ACTIVE
@@ -243,7 +241,12 @@ fun StorefrontInventoryPanel(
         Surface(
             shape = RoundedCornerShape(8.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-            modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp)),
+            modifier =
+                Modifier.fillMaxWidth().border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    RoundedCornerShape(8.dp),
+                ),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
@@ -251,14 +254,15 @@ fun StorefrontInventoryPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val (statusColor, statusText) = when (currentStatus) {
-                        StorefrontListingStatus.ACTIVE -> MaterialTheme.colorScheme.primary to "ACTIVE"
-                        StorefrontListingStatus.SOLD -> MaterialTheme.colorScheme.tertiary to "SOLD"
-                        StorefrontListingStatus.RESERVED -> MaterialTheme.colorScheme.error to "RESERVED"
-                        StorefrontListingStatus.ERROR -> MaterialTheme.colorScheme.error to "ERROR"
-                        StorefrontListingStatus.ENDED -> MaterialTheme.colorScheme.onSurfaceVariant to "ENDED"
-                        StorefrontListingStatus.DRAFT -> MaterialTheme.colorScheme.onSurfaceVariant to "DRAFT"
-                    }
+                    val (statusColor, statusText) =
+                        when (currentStatus) {
+                            StorefrontListingStatus.ACTIVE -> MaterialTheme.colorScheme.primary to "ACTIVE"
+                            StorefrontListingStatus.SOLD -> MaterialTheme.colorScheme.tertiary to "SOLD"
+                            StorefrontListingStatus.RESERVED -> MaterialTheme.colorScheme.error to "RESERVED"
+                            StorefrontListingStatus.ERROR -> MaterialTheme.colorScheme.error to "ERROR"
+                            StorefrontListingStatus.ENDED -> MaterialTheme.colorScheme.onSurfaceVariant to "ENDED"
+                            StorefrontListingStatus.DRAFT -> MaterialTheme.colorScheme.onSurfaceVariant to "DRAFT"
+                        }
                     Surface(
                         shape = RoundedCornerShape(4.dp),
                         color = statusColor.copy(alpha = 0.15f),
@@ -505,11 +509,12 @@ fun StorefrontInventoryPanel(
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                         Text(
-                            text = if (isCoinBudget) {
-                                "Publishing using Coin on a Budget catalog images (seller-owned inventory photos)."
-                            } else {
-                                "No physical specimen photos are attached. The listing will use catalog image(s). Ensure you have copyright permission if using third-party catalog images (Coin on a Budget images are seller-owned)."
-                            },
+                            text =
+                                if (isCoinBudget) {
+                                    "Publishing using Coin on a Budget catalog images (seller-owned inventory photos)."
+                                } else {
+                                    "No physical specimen photos are attached. The listing will use catalog image(s). Ensure you have copyright permission if using third-party catalog images (Coin on a Budget images are seller-owned)."
+                                },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
@@ -527,9 +532,19 @@ fun StorefrontInventoryPanel(
             ) {
                 Column(modifier = Modifier.padding(Dimens.paddingMedium), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Outlined.ErrorOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(16.dp),
+                        )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Pre-Flight Validation", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                        Text(
+                            "Pre-Flight Validation",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                     validationErrors.forEach { err ->
                         Text("• $err", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
@@ -560,18 +575,19 @@ fun StorefrontInventoryPanel(
                                     return@launch
                                 }
 
-                                val listingModel = InventoryItemStorefrontModel(
-                                    inventoryItemId = inventoryItemId,
-                                    targetChannel = targetChannel,
-                                    askingPrice = askingPriceStr.toDoubleOrNull(),
-                                    currency = currencyStr,
-                                    allowBestOffer = allowBestOffer,
-                                    autoAcceptPrice = autoAcceptPriceStr.toDoubleOrNull(),
-                                    minimumOfferPrice = minimumOfferPriceStr.toDoubleOrNull(),
-                                    listingTitleOverride = titleOverride.ifBlank { null },
-                                    sellerNotes = sellerNotes.ifBlank { null },
-                                    listingStatus = StorefrontListingStatus.ACTIVE,
-                                )
+                                val listingModel =
+                                    InventoryItemStorefrontModel(
+                                        inventoryItemId = inventoryItemId,
+                                        targetChannel = targetChannel,
+                                        askingPrice = askingPriceStr.toDoubleOrNull(),
+                                        currency = currencyStr,
+                                        allowBestOffer = allowBestOffer,
+                                        autoAcceptPrice = autoAcceptPriceStr.toDoubleOrNull(),
+                                        minimumOfferPrice = minimumOfferPriceStr.toDoubleOrNull(),
+                                        listingTitleOverride = titleOverride.ifBlank { null },
+                                        sellerNotes = sellerNotes.ifBlank { null },
+                                        listingStatus = StorefrontListingStatus.ACTIVE,
+                                    )
 
                                 // Check and upload missing images to storefront server
                                 if (effectivePhotoHashes.isNotEmpty()) {
@@ -593,26 +609,28 @@ fun StorefrontInventoryPanel(
                                     }
                                 }
 
-                                val payload = StorefrontPayloadBuilder.buildListingPayload(
-                                    referenceItem = ref,
-                                    inventoryItem = inv,
-                                    storefrontListing = listingModel,
-                                    inventoryItemImageHashes = effectivePhotoHashes,
-                                    categoryCode = ref.categoryCode,
-                                    sectionName = ref.sectionName,
-                                )
+                                val payload =
+                                    StorefrontPayloadBuilder.buildListingPayload(
+                                        referenceItem = ref,
+                                        inventoryItem = inv,
+                                        storefrontListing = listingModel,
+                                        inventoryItemImageHashes = effectivePhotoHashes,
+                                        categoryCode = ref.categoryCode,
+                                        sectionName = ref.sectionName,
+                                    )
 
                                 val pubRes = apiClient.publishListing(storefrontUrl, apiToken, payload)
                                 if (pubRes.isSuccess) {
                                     val resp = pubRes.getOrThrow()
-                                    val savedModel = listingModel.copy(
-                                        storefrontListingId = resp.storefrontListingId,
-                                        showcaseUrl = resp.showcaseUrl,
-                                        externalListingId = resp.channelResult?.externalListingId,
-                                        externalListingUrl = resp.channelResult?.externalUrl,
-                                        listingStatus = StorefrontListingStatus.ACTIVE,
-                                        lastSyncedAt = "Just now",
-                                    )
+                                    val savedModel =
+                                        listingModel.copy(
+                                            storefrontListingId = resp.storefrontListingId,
+                                            showcaseUrl = resp.showcaseUrl,
+                                            externalListingId = resp.channelResult?.externalListingId,
+                                            externalListingUrl = resp.channelResult?.externalUrl,
+                                            listingStatus = StorefrontListingStatus.ACTIVE,
+                                            lastSyncedAt = "Just now",
+                                        )
                                     storefrontRepo.saveStorefrontListing(savedModel)
                                     actionFeedback = "Listing successfully published!"
                                     isFeedbackError = false
@@ -649,25 +667,27 @@ fun StorefrontInventoryPanel(
                             val ref = refRepo.getReferenceItemById(referenceItemId).firstOrNull()
                             val inv = invRepo.getInventoryItemById(inventoryItemId).firstOrNull()
                             if (ref != null && inv != null) {
-                                val updatedModel = (listingState ?: InventoryItemStorefrontModel(inventoryItemId)).copy(
-                                    targetChannel = targetChannel,
-                                    askingPrice = askingPriceStr.toDoubleOrNull(),
-                                    currency = currencyStr,
-                                    allowBestOffer = allowBestOffer,
-                                    autoAcceptPrice = autoAcceptPriceStr.toDoubleOrNull(),
-                                    minimumOfferPrice = minimumOfferPriceStr.toDoubleOrNull(),
-                                    listingTitleOverride = titleOverride.ifBlank { null },
-                                    sellerNotes = sellerNotes.ifBlank { null },
-                                    lastSyncedAt = "Just now",
-                                )
-                                val payload = StorefrontPayloadBuilder.buildListingPayload(
-                                    referenceItem = ref,
-                                    inventoryItem = inv,
-                                    storefrontListing = updatedModel,
-                                    inventoryItemImageHashes = itemPhotoHashes,
-                                    categoryCode = ref.categoryCode,
-                                    sectionName = ref.sectionName,
-                                )
+                                val updatedModel =
+                                    (listingState ?: InventoryItemStorefrontModel(inventoryItemId)).copy(
+                                        targetChannel = targetChannel,
+                                        askingPrice = askingPriceStr.toDoubleOrNull(),
+                                        currency = currencyStr,
+                                        allowBestOffer = allowBestOffer,
+                                        autoAcceptPrice = autoAcceptPriceStr.toDoubleOrNull(),
+                                        minimumOfferPrice = minimumOfferPriceStr.toDoubleOrNull(),
+                                        listingTitleOverride = titleOverride.ifBlank { null },
+                                        sellerNotes = sellerNotes.ifBlank { null },
+                                        lastSyncedAt = "Just now",
+                                    )
+                                val payload =
+                                    StorefrontPayloadBuilder.buildListingPayload(
+                                        referenceItem = ref,
+                                        inventoryItem = inv,
+                                        storefrontListing = updatedModel,
+                                        inventoryItemImageHashes = itemPhotoHashes,
+                                        categoryCode = ref.categoryCode,
+                                        sectionName = ref.sectionName,
+                                    )
                                 val updateRes = apiClient.updateListing(storefrontUrl, apiToken, remoteId, payload)
                                 if (updateRes.isSuccess) {
                                     storefrontRepo.saveStorefrontListing(updatedModel)
@@ -737,13 +757,21 @@ private fun ChannelRadioButton(
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surface,
-        modifier = modifier
-            .border(
-                width = 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(8.dp),
-            )
-            .clickable(enabled = enabled, onClick = onClick),
+        modifier =
+            modifier
+                .border(
+                    width = 1.dp,
+                    color =
+                        if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(
+                                alpha = 0.5f,
+                            )
+                        },
+                    shape = RoundedCornerShape(8.dp),
+                )
+                .clickable(enabled = enabled, onClick = onClick),
     ) {
         Row(
             modifier = Modifier.padding(Dimens.paddingMedium),
@@ -752,13 +780,14 @@ private fun ChannelRadioButton(
             Icon(
                 imageVector = if (selected) Icons.Outlined.RadioButtonChecked else Icons.Outlined.RadioButtonUnchecked,
                 contentDescription = null,
-                tint = if (!enabled) {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                } else if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                tint =
+                    if (!enabled) {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                    } else if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(Dimens.paddingSmall))
@@ -772,7 +801,14 @@ private fun ChannelRadioButton(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    color =
+                        if (enabled) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                alpha = 0.4f,
+                            )
+                        },
                 )
             }
         }

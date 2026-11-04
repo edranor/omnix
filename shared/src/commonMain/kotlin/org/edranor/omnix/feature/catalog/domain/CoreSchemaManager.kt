@@ -348,6 +348,20 @@ class CoreSchemaManager(
                     core_mapping = "face_value_num",
                 ),
                 FieldDefinition(
+                    "Face Value Inscription",
+                    "Face Value Inscription",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "face_value_inscription",
+                    import_aliases = listOf("face_value_inscription", "face value inscription", "inscription"),
+                ),
+                FieldDefinition(
+                    "Additional Text",
+                    "Additional Text",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "additional_text",
+                    import_aliases = listOf("additional_text", "additional text", "subtitle"),
+                ),
+                FieldDefinition(
                     "Denomination",
                     "Denomination",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,

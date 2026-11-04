@@ -46,6 +46,8 @@ object ToolUpdateHelper {
         var newIssueDateNum = item.issueDateNum
         var newFaceValue = item.faceValue
         var newFaceValueNum = item.faceValueNum
+        var newFaceValueInscription = item.faceValueInscription
+        var newAdditionalText = item.additionalText
         var newDenominationText = item.denominationName
 
         val internalKeys =
@@ -55,6 +57,8 @@ object ToolUpdateHelper {
                 "issue_year",
                 "face_value",
                 "face_value_num",
+                "face_value_inscription",
+                "additional_text",
                 "denomination_name",
                 "denomination_symbol",
                 "country",
@@ -86,6 +90,8 @@ object ToolUpdateHelper {
                 }
                 "face_value" -> newFaceValue = v
                 "face_value_num" -> newFaceValueNum = v.toDoubleOrNull()
+                "face_value_inscription" -> newFaceValueInscription = v
+                "additional_text" -> newAdditionalText = v
                 "denomination_name" -> newDenominationText = v
                 "new_image_base64", "new_image_is_alt_image", "_user_added_keys", "denomination_symbol" -> { /* Ignore, handled separately */ }
                 else -> existingMap[k] = v
@@ -118,6 +124,8 @@ object ToolUpdateHelper {
             issueDateNum = newIssueDateNum,
             faceValue = newFaceValue,
             faceValueNum = newFaceValueNum,
+            faceValueInscription = newFaceValueInscription,
+            additionalText = newAdditionalText,
             denominationName = newDenominationText,
             details = updatedDetails,
         )

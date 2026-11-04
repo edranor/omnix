@@ -2062,4 +2062,46 @@ class ReferenceItemsRepositoryTest {
             assertNotNull(sampleItem)
             assertEquals("sec_qv_bf", sampleItem.sectionId)
         }
+
+    @Test
+    fun testInsertAndUpdateReferenceItemWithInscriptionAndAdditionalText() =
+        runTest {
+            val item =
+                createDummyItem("item_insc_test", "Two Shillings St Pauls").copy(
+                    faceValue = "2/-",
+                    faceValueNum = 24.0,
+                    faceValueInscription = "TWO SHILLINGS",
+                    additionalText = "ST. PAUL'S CATHEDRAL",
+                )
+            repository.insertReferenceItem(item)
+
+            val retrieved = repository.getReferenceItemById("item_insc_test").first()
+            assertNotNull(retrieved)
+            assertEquals("2/-", retrieved.faceValue)
+            assertEquals(24.0, retrieved.faceValueNum)
+            assertEquals("TWO SHILLINGS", retrieved.faceValueInscription)
+            assertEquals("ST. PAUL'S CATHEDRAL", retrieved.additionalText)
+
+            // Update with new inscription and additional text
+            repository.updateReferenceItem(
+                id = "item_insc_test",
+                title = "Updated Coin",
+                issueYear = 1953L,
+                issueDate = "1953-06-02",
+                issueDateNum = 19530602L,
+                faceValue = "2/6",
+                faceValueNum = 30.0,
+                faceValueInscription = "HALF CROWN",
+                additionalText = "CORONATION",
+                denominationId = null,
+                detailsJson = "{}",
+            )
+
+            val updated = repository.getReferenceItemById("item_insc_test").first()
+            assertNotNull(updated)
+            assertEquals("2/6", updated.faceValue)
+            assertEquals(30.0, updated.faceValueNum)
+            assertEquals("HALF CROWN", updated.faceValueInscription)
+            assertEquals("CORONATION", updated.additionalText)
+        }
 }
