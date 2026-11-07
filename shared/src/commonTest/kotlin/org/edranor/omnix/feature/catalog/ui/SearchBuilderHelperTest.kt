@@ -522,4 +522,35 @@ class SearchBuilderHelperTest {
         assertEquals("Tags", groups["Details"]?.get("Tags"))
         kotlin.test.assertFalse(groups["Details"]?.containsKey("Themes") == true)
     }
+
+    @Test
+    fun testInventoryStatusOptionsIncludeAllEnumValues() {
+        val options = SearchBuilderHelper.INVENTORY_STATUS_OPTIONS
+        val expected = org.edranor.omnix.feature.inventory.domain.InventoryStatus.entries.map { it.name }
+        assertEquals(expected, options)
+        kotlin.test.assertTrue("FOR_SALE" in options)
+        kotlin.test.assertTrue("FOR_SALE_INVALID" in options)
+        kotlin.test.assertTrue("RESERVED" in options)
+    }
+
+    @Test
+    fun testMissingInventoryAndItemFieldsAreExposedInSearchBuilder() {
+        val groups = SearchBuilderHelper.getFieldGroups(showInventoryFields = true)
+        val itemMap = assertNotNull(groups["Item"])
+        assertEquals("derived_title", itemMap["Derived Title"])
+        assertEquals("face_value_inscription", itemMap["Face Value Inscription"])
+        assertEquals("additional_text", itemMap["Additional Text"])
+
+        val invMap = assertNotNull(groups["Inventory"])
+        assertEquals("acquired_from", invMap["Acquired From"])
+        assertEquals("current_value", invMap["Current Value"])
+        assertEquals("unrealized_gain_loss", invMap["Unrealized Gain / Loss"])
+        assertEquals("disposition_notes", invMap["Disposition Notes"])
+        assertEquals("cost_additional", invMap["Additional Costs"])
+        assertEquals("cert_service", invMap["Certification Service"])
+        assertEquals("cert_grade", invMap["Certified Grade"])
+        assertEquals("cert_number", invMap["Cert Number"])
+        assertEquals("is_certified", invMap["Certified (isCertified)"])
+        assertEquals("cert_url", invMap["Verification URL"])
+    }
 }

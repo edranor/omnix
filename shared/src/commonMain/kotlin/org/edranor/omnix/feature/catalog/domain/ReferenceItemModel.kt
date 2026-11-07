@@ -167,12 +167,54 @@ data class ReferenceItemModel(
             title?.takeIf { it.isNotBlank() }
                 ?: listOfNotNull(
                     displayCountry?.takeIf { it.isNotBlank() },
-                    displayFaceValue.takeIf { it.isNotBlank() && it != "Unknown" } ?: faceValue?.takeIf { it.isNotBlank() },
-                    (issueYear?.toString() ?: issueDate)?.takeIf { it.isNotBlank() },
+                    derivedTitle.takeIf { it.isNotBlank() },
                 ).joinToString(" ").ifBlank { "" }
+
+    /**
+     * Resolves the primary face value inscription, prioritizing [faceValueInscription] and
+     * falling back to [FaceValueFormatter.formatFaceValueInscription].
+     */
+    val displayFaceValueInscription: String?
+        get() =
+            faceValueInscription?.takeIf { it.isNotBlank() }
+                ?: FaceValueFormatter.formatFaceValueInscription(
+                    faceValue = faceValue,
+                    denominationName = denominationName,
+                    denominationDisplayName = denominationDisplayName,
+                    denominationSymbol = denominationSymbol,
+                    denominationIsSymbolPrefix = denominationIsSymbolPrefix,
+                    details = details,
+                )
+
+    /**
+     * Computes the standardized derived catalog title (`<year> <face_value_inscription>`),
+     * falling back to [title] only when all primary components are blank.
+     */
+    val derivedTitle: String
+        get() =
+            listOfNotNull(
+                (issueYear?.toString() ?: issueDate)?.takeIf { it.isNotBlank() },
+                displayFaceValueInscription?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) },
+            ).joinToString(" ").ifBlank { title?.takeIf { it.isNotBlank() } ?: "" }
 
     val displayCountry: String?
         get() = countryShortName?.takeIf { it.isNotBlank() } ?: countryName
+
+    /**
+     * True when the item has no assigned country or its country is a placeholder ("Unknown Country" / "Unknown").
+     */
+    val isCountryUnknown: Boolean
+        get() {
+            if (countryId == null || countryId.value.isBlank()) return true
+            val rawName = countryName?.trim()
+            val dispName = displayCountry?.trim()
+            return rawName.equals("Unknown Country", ignoreCase = true) ||
+                rawName.equals("Unknown", ignoreCase = true) ||
+                dispName.equals("Unknown Country", ignoreCase = true) ||
+                dispName.equals("Unknown", ignoreCase = true) ||
+                (rawName != null && rawName.isEmpty()) ||
+                (dispName != null && dispName.isEmpty())
+        }
 
     val composition: String?
         get() = details["composition"]
@@ -222,7 +264,8 @@ data class ReferenceItemModel(
     val display_face_value: String get() = displayFaceValue
     val raw_face_value: String? get() = faceValue
     val rawFaceValue: String? get() = faceValue
-    val face_value_inscription: String? get() = faceValueInscription
+    val face_value_inscription: String? get() = displayFaceValueInscription
+    val derived_title: String get() = derivedTitle
     val additional_text: String? get() = additionalText
     val country_name: String? get() = countryName
     val country_display_name: String? get() = displayCountry

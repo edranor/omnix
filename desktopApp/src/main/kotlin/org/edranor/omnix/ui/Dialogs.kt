@@ -96,6 +96,7 @@ fun DeleteDatabaseDialog(
     currentDatabase: String,
     onDismiss: () -> Unit,
     onDatabaseDeleted: (String) -> Unit,
+    lockedDatabases: Map<String, String> = emptyMap(),
 ) {
     org.edranor.omnix.ui.components.DeleteDatabaseDialog(
         availableDatabases = availableDatabases,
@@ -103,6 +104,7 @@ fun DeleteDatabaseDialog(
         onDismiss = onDismiss,
         onDatabaseDeleted = onDatabaseDeleted,
         defaultDatabaseName = DEFAULT_DATABASE_NAME,
+        lockedDatabases = lockedDatabases,
     )
 }
 

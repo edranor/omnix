@@ -147,4 +147,89 @@ class UpdateItemDetailsUseCaseTest {
             assertEquals("Definitives", updated.sectionName)
             assertEquals("King George VI Definitives", updated.sectionDisplayName)
         }
+
+    @Test
+    fun testUpdateItemDetailsSetsCountryWhenCountryIdIsNull() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_1", "CAT", "Category", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb", "United Kingdom", "GB", "Great Britain")
+
+            val initialItem =
+                ReferenceItemModel(
+                    id = "item_no_country",
+                    categoryId = CategoryId("cat_1"),
+                    countryId = null,
+                    countryName = null,
+                    countryShortName = null,
+                    title = "Unassigned Coin",
+                    issueYear = 1942L,
+                    faceValue = "1",
+                    details = emptyMap(),
+                )
+            repository.insertReferenceItem(initialItem)
+
+            val updated =
+                useCase.updateItemDetails(
+                    currentItem = initialItem,
+                    validationRules = emptyList(),
+                    title = "Unassigned Coin",
+                    issueDate = "1942",
+                    faceValue = "1",
+                    denominationText = "Penny",
+                    updatedDetailsMap =
+                        mapOf(
+                            "Country" to "Great Britain",
+                            "Color" to "Bronze",
+                        ),
+                )
+
+            assertNotNull(updated)
+            assertEquals(CountryId("co_gb"), updated.countryId)
+            assertEquals("United Kingdom", updated.countryName)
+            assertEquals("Great Britain", updated.displayCountry)
+            assertEquals("Penny", updated.denominationName)
+            assertEquals("Bronze", updated.details["Color"])
+            assertEquals(null, updated.details["Country"])
+        }
+
+    @Test
+    fun testUpdateItemDetailsSetsCountryWhenCountryIsUnknownCountryPlaceholder() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_1", "CAT", "Category", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_unk", "Unknown Country", null, "Unknown Country")
+            database.collectiblesQueries.insertCountry("co_fr", "France", "FR", "France")
+
+            val initialItem =
+                ReferenceItemModel(
+                    id = "item_unknown_country",
+                    categoryId = CategoryId("cat_1"),
+                    countryId = CountryId("co_unk"),
+                    countryName = "Unknown Country",
+                    countryShortName = "Unknown Country",
+                    title = "10 Centimes",
+                    issueYear = 1920L,
+                    faceValue = "10",
+                    details = emptyMap(),
+                )
+            repository.insertReferenceItem(initialItem)
+
+            val updated =
+                useCase.updateItemDetails(
+                    currentItem = initialItem,
+                    validationRules = emptyList(),
+                    title = "10 Centimes",
+                    issueDate = "1920",
+                    faceValue = "10",
+                    denominationText = null,
+                    updatedDetailsMap =
+                        mapOf(
+                            "Country" to "France",
+                        ),
+                )
+
+            assertNotNull(updated)
+            assertEquals(CountryId("co_fr"), updated.countryId)
+            assertEquals("France", updated.countryName)
+            assertEquals(null, updated.details["Country"])
+        }
 }

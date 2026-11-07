@@ -400,7 +400,7 @@ fun InventoryDialogOrchestrator(
                                 InventoryStatus.TRADED -> "Traded"
                                 InventoryStatus.IN_TRANSIT -> "In Transit"
                                 InventoryStatus.DISPOSAL -> "Disposal"
-                                InventoryStatus.FOR_SALE_VALIDATION -> "For Sale (Validation)"
+                                InventoryStatus.FOR_SALE_INVALID -> "For Sale (Invalid)"
                                 InventoryStatus.RESERVED -> "Reserved"
                             }
                         Row(

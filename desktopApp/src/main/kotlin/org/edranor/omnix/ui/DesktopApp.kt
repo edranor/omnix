@@ -311,8 +311,12 @@ fun FrameWindowScope.DesktopApp(
                 if (showDeleteDatabaseDialog) {
                     val currentDb = appSettingsPrefs.get("active_database_name", "omnix.db")
                     val files =
-                        remember(dbFilesRefreshTrigger) {
+                        remember(dbFilesRefreshTrigger, showDeleteDatabaseDialog) {
                             appOrchestrator.getAvailableDatabases()
+                        }
+                    val lockedDbs =
+                        remember(dbFilesRefreshTrigger, showDeleteDatabaseDialog) {
+                            appOrchestrator.getDatabaseDeletionLocks()
                         }
                     DeleteDatabaseDialog(
                         availableDatabases = files,
@@ -324,6 +328,7 @@ fun FrameWindowScope.DesktopApp(
                             }
                             showDeleteDatabaseDialog = false
                         },
+                        lockedDatabases = lockedDbs,
                     )
                 }
 

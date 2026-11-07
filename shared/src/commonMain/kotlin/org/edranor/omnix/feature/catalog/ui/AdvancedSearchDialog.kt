@@ -408,9 +408,9 @@ fun AdvancedSearchDialog(
                                             )
                                         }
                                     }
-                                } else if (field == "status") {
+                                } else if (field == "status" && condition.operator != "IN" && condition.operator != "NOT IN") {
                                     SimpleDropdown(
-                                        options = listOf("OWNED", "WANTED", "SOLD", "TRADED", "IN_TRANSIT"),
+                                        options = SearchBuilderHelper.INVENTORY_STATUS_OPTIONS,
                                         selected = condition.value.ifBlank { "OWNED" },
                                         onSelected = { newVal ->
                                             conditions = conditions.toMutableList().apply { this[index] = condition.copy(value = newVal) }

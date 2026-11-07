@@ -710,6 +710,12 @@ class DynamicQueryBuilderTest {
         val disposalSql = disposalBuilder.buildWhereClause(disposalAst, null)
         assertTrue(disposalSql.contains("status COLLATE NOCASE = ?"))
         assertEquals("FOR_SALE", disposalBuilder.binds[0])
+
+        val forSaleInvalidBuilder = DynamicQueryBuilder(isInventoryQuery = true)
+        val forSaleInvalidAst = org.edranor.omnix.domain.query.QueryParser("status = \"FOR_SALE_INVALID\"").parse()
+        val forSaleInvalidSql = forSaleInvalidBuilder.buildWhereClause(forSaleInvalidAst, null)
+        assertTrue(forSaleInvalidSql.contains("status COLLATE NOCASE = ?"))
+        assertEquals("FOR_SALE_INVALID", forSaleInvalidBuilder.binds[0])
     }
 
     @Test

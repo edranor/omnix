@@ -171,18 +171,10 @@ fun FixedFieldEditor(
                 )
             }
             "country" -> {
-                DesktopFormField(
-                    value = state.displayCountry,
-                    onValueChange = {},
-                    label = rule?.label ?: "Country",
-                    readOnly = true,
-                    trailingIcon = {
-                        Icon(
-                            Icons.Outlined.Lock,
-                            contentDescription = "Read Only",
-                            modifier = Modifier.size(16.dp),
-                        )
-                    },
+                CountryFieldEditor(
+                    rule = rule,
+                    isFieldReadOnly = !state.item.isCountryUnknown,
+                    state = state,
                 )
             }
             "section", "section_name", "section_id", "section_display_name", "catalog_section" -> {
@@ -522,6 +514,174 @@ private fun DenominationFieldEditor(
             value = state.denominationText ?: "",
             onValueChange = { state.onDenominationTextChange(it) },
             label = rule?.label ?: "Denomination",
+            readOnly = true,
+            trailingIcon = {
+                Icon(
+                    Icons.Outlined.Lock,
+                    contentDescription = "Read Only",
+                    modifier = Modifier.size(16.dp),
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun CountryFieldEditor(
+    rule: FieldDefinition?,
+    isFieldReadOnly: Boolean,
+    state: EditDetailsFormState,
+) {
+    if (!isFieldReadOnly) {
+        var expanded by remember { mutableStateOf(false) }
+        var isTyping by remember { mutableStateOf(false) }
+        val lookupKey = rule?.name ?: "country"
+        val fromCountries =
+            state.availableCountries.mapNotNull { country ->
+                country.displayName?.takeIf { it.isNotBlank() } ?: country.name.takeIf { it.isNotBlank() }
+            }
+        val rawOptions =
+            rule?.allowed_values
+                ?: state.autocompleteValues[lookupKey]
+                ?: state.autocompleteValues["country"]
+                ?: state.autocompleteValues["Country"]
+                ?: (rule?.label?.let { state.autocompleteValues[it] })
+                ?: fromCountries
+        val allOptions =
+            (rawOptions + fromCountries + listOf("Various"))
+                .map { it.trim() }
+                .filter {
+                    it.isNotBlank() &&
+                        !it.equals("Unknown Country", ignoreCase = true) &&
+                        !it.equals("Unknown", ignoreCase = true)
+                }
+                .distinct()
+                .sorted()
+        val suggestions =
+            if (isTyping &&
+                state.displayCountry.isNotBlank() &&
+                !state.displayCountry.equals("Unknown Country", ignoreCase = true) &&
+                !state.displayCountry.equals("Unknown", ignoreCase = true)
+            ) {
+                allOptions.filter {
+                    it.contains(state.displayCountry, ignoreCase = true)
+                }
+            } else {
+                allOptions
+            }
+        val isListField = rule?.type == FieldDataType.LIST
+
+        if (isListField) {
+            DesktopDropdownField(
+                label = rule?.label ?: "Country",
+                value = state.displayCountry,
+                expanded = expanded,
+                onExpandedChange = { expanded = it },
+            ) {
+                if (state.displayCountry.isNotBlank()) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Clear selection",
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        onClick = {
+                            state.onDisplayCountryChange("")
+                            expanded = false
+                        },
+                    )
+                }
+                if (allOptions.isEmpty()) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "No options",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        onClick = {},
+                        enabled = false,
+                    )
+                } else {
+                    allOptions.forEach { selectionOption ->
+                        DropdownMenuItem(
+                            text = { Text(selectionOption) },
+                            onClick = {
+                                state.onDisplayCountryChange(selectionOption)
+                                expanded = false
+                            },
+                        )
+                    }
+                }
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                DesktopFormField(
+                    value = state.displayCountry,
+                    onValueChange = { newValue: String ->
+                        state.onDisplayCountryChange(newValue)
+                        if (allOptions.isNotEmpty()) {
+                            isTyping = true
+                            expanded = true
+                        }
+                    },
+                    label = rule?.label ?: "Country",
+                    trailingIcon =
+                        if (allOptions.isNotEmpty()) {
+                            {
+                                Icon(
+                                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = if (expanded) "Collapse countries" else "Expand countries",
+                                    modifier = Modifier.size(16.dp).clickable { expanded = !expanded },
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                )
+                if (allOptions.isNotEmpty()) {
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = {
+                            expanded = false
+                            isTyping = false
+                        },
+                        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                    ) {
+                        if (suggestions.isEmpty()) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "No suggestions",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                                onClick = {},
+                                enabled = false,
+                            )
+                        } else {
+                            suggestions.forEach { selectionOption ->
+                                DropdownMenuItem(
+                                    text = { Text(selectionOption) },
+                                    onClick = {
+                                        state.onDisplayCountryChange(selectionOption)
+                                        isTyping = false
+                                        expanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        DesktopFormField(
+            value = state.displayCountry,
+            onValueChange = {},
+            label = rule?.label ?: "Country",
             readOnly = true,
             trailingIcon = {
                 Icon(

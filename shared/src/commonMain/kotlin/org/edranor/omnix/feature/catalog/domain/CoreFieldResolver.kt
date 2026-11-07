@@ -42,10 +42,11 @@ object CoreFieldResolver {
             "issued", "issue_date", "issue date", "date" -> item.issueDate
             "issue_year", "issue year", "year" -> item.issueYear?.toString()
             "title" -> item.title
+            "derived_title", "derived title" -> item.derivedTitle.takeIf { it.isNotBlank() }
             "variant" -> null
             "face_value", "face value" -> item.displayFaceValue
             "face_value_num", "face value num" -> item.faceValueNum?.toString()
-            "face_value_inscription", "face value inscription", "inscription" -> item.faceValueInscription
+            "face_value_inscription", "face value inscription", "inscription" -> item.displayFaceValueInscription
             "additional_text", "additional text", "subtitle" -> item.additionalText
             "denomination", "denomination name", "denomination.name" -> item.displayDenominationName
             "source_ref", "source id", "source_id", "source ref", "sourceid", "sourceref",

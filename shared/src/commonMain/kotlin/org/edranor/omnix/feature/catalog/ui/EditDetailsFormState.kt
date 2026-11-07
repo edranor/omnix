@@ -57,4 +57,5 @@ data class EditDetailsFormState(
     val sectionId: String? = null,
     val onSectionIdChange: (String?) -> Unit = {},
     val availableSections: List<org.edranor.omnix.feature.catalog.domain.CatalogSectionModel> = emptyList(),
+    val availableCountries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
 )

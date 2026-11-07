@@ -377,13 +377,20 @@ class DatabaseMigrationManager {
 
     fun ensureReferenceItemColumnsExist(driver: SqlDriver) {
         val columns = mutableSetOf<String>()
+        var titleIsNotNull = false
         try {
             driver.executeQuery(
                 identifier = null,
                 sql = "PRAGMA table_info(reference_item);",
                 mapper = { cursor ->
                     while (cursor.next().value) {
-                        cursor.getString(1)?.let { columns.add(it.lowercase()) }
+                        val colName = cursor.getString(1)?.lowercase()
+                        if (colName != null) {
+                            columns.add(colName)
+                            if (colName == "title" && (cursor.getLong(3) ?: 0L) == 1L) {
+                                titleIsNotNull = true
+                            }
+                        }
                     }
                     QueryResult.Value(Unit)
                 },
@@ -410,6 +417,79 @@ class DatabaseMigrationManager {
                     altered = true
                 } catch (e: Exception) {
                     OmnixLogger.w("DatabaseMigrationManager", "Could not add additional_text column to reference_item: ${e.message}")
+                }
+            }
+            if (titleIsNotNull) {
+                OmnixLogger.i("DatabaseMigrationManager", "Migrating reference_item table to allow NULL title...")
+                try {
+                    driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+                    dropAllInventoryItemDependentViews(driver)
+                    driver.execute(null, "DROP VIEW IF EXISTS printable_page_element_view;", 0)
+                    driver.execute(null, "DROP VIEW IF EXISTS reference_item_view;", 0)
+                    driver.execute(
+                        null,
+                        """
+                        CREATE TABLE reference_item_dg_tmp (
+                            id TEXT PRIMARY KEY,
+                            category_id TEXT REFERENCES category_schema(id) ON DELETE SET NULL,
+                            country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
+                            section_id TEXT REFERENCES catalog_section(id) ON DELETE SET NULL,
+                            title TEXT CHECK (title IS NULL OR length(trim(title)) > 0),
+                            issue_year INTEGER CHECK (issue_year IS NULL OR (issue_year >= 1000 AND issue_year <= 9999)),
+                            issue_date TEXT,
+                            issue_date_num INTEGER CHECK (issue_date_num IS NULL OR (issue_date_num >= 10000101 AND issue_date_num <= 99991231)),
+                            face_value TEXT,
+                            face_value_num REAL CHECK (face_value_num IS NULL OR face_value_num >= 0),
+                            face_value_inscription TEXT,
+                            additional_text TEXT,
+                            denomination_id TEXT REFERENCES country_denomination(id) ON DELETE SET NULL,
+                            data_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
+                            data_source_item_id TEXT,
+                            details TEXT DEFAULT '{}' CHECK (details IS NULL OR json_valid(details)),
+                            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                            UNIQUE (data_source_id, data_source_item_id)
+                        );
+                        """.trimIndent(),
+                        0,
+                    )
+                    driver.execute(
+                        null,
+                        """
+                        INSERT INTO reference_item_dg_tmp (
+                            id, category_id, country_id, section_id, title, issue_year, issue_date, issue_date_num,
+                            face_value, face_value_num, face_value_inscription, additional_text, denomination_id,
+                            data_source_id, data_source_item_id, details, created_at, updated_at
+                        )
+                        SELECT
+                            id, category_id, country_id, section_id, NULLIF(trim(title), ''), issue_year, issue_date, issue_date_num,
+                            face_value, face_value_num, face_value_inscription, additional_text, denomination_id,
+                            data_source_id, data_source_item_id, details, created_at, updated_at
+                        FROM reference_item;
+                        """.trimIndent(),
+                        0,
+                    )
+                    driver.execute(null, "DROP TABLE reference_item;", 0)
+                    driver.execute(null, "ALTER TABLE reference_item_dg_tmp RENAME TO reference_item;", 0)
+                    val refIdxStmts =
+                        listOf(
+                            "CREATE INDEX IF NOT EXISTS idx_reference_item_year ON reference_item(json_extract(details, '$.issue_year'));",
+                            "CREATE INDEX IF NOT EXISTS idx_reference_item_category ON reference_item(category_id);",
+                            "CREATE INDEX IF NOT EXISTS idx_reference_item_country ON reference_item(country_id);",
+                            "CREATE INDEX IF NOT EXISTS idx_reference_item_section ON reference_item(section_id);",
+                            "CREATE INDEX IF NOT EXISTS idx_reference_item_denomination ON reference_item(denomination_id);",
+                        )
+                    for (idxSql in refIdxStmts) {
+                        try {
+                            driver.execute(null, idxSql, 0)
+                        } catch (_: Exception) {
+                        }
+                    }
+                    altered = true
+                } catch (e: Exception) {
+                    OmnixLogger.e("DatabaseMigrationManager", "Failed migrating reference_item for nullable title: ${e.message}", e)
+                } finally {
+                    driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
                 }
             }
             if (altered) {
@@ -484,6 +564,51 @@ class DatabaseMigrationManager {
                         """.trimIndent(),
                         0,
                     )
+                    driver.execute(
+                        null,
+                        """
+                        CREATE VIEW IF NOT EXISTS printable_page_element_view AS
+                        SELECT 
+                            pe.id,
+                            pe.page_id,
+                            pe.sequence,
+                            pe.element_type,
+                            pe.reference_item_id,
+                            pe.width,
+                            pe.height,
+                            pe.text_content,
+                            pe.text_alignment,
+                            pe.font_family,
+                            pe.font_size,
+                            pe.h_position,
+                            pe.v_position,
+                            pe.padding,
+                            pe.vspace,
+                            pe.right_padding,
+                            pe.image_path,
+                            pe.image_caption,
+                            pe.show_border,
+                            COALESCE(ri.title, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.text_content ELSE NULL END) AS reference_title,
+                            COALESCE(ri.issue_year, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL AND pe.font_family GLOB '[0-9]*' THEN CAST(pe.font_family AS INTEGER) ELSE NULL END) AS reference_year,
+                            ri.issue_date AS reference_date,
+                            CASE
+                                WHEN ri.face_value IS NOT NULL AND ri.denomination_symbol IS NOT NULL AND ri.denomination_symbol != '' THEN
+                                    CASE
+                                        WHEN ri.face_value LIKE ('%' || ri.denomination_symbol) OR ri.face_value LIKE (ri.denomination_symbol || '%') THEN ri.face_value
+                                        WHEN ri.denomination_is_symbol_prefix = 1 THEN ri.denomination_symbol || ri.face_value
+                                        ELSE ri.face_value || ri.denomination_symbol
+                                    END
+                                WHEN ri.face_value IS NOT NULL THEN ri.face_value
+                                WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.image_caption
+                                ELSE NULL
+                            END AS reference_face_value,
+                            ri.country_name AS reference_country_name,
+                            COALESCE(ri.primary_image_path, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.image_path ELSE NULL END) AS reference_image_path
+                        FROM page_element pe
+                        LEFT JOIN reference_item_view ri ON pe.reference_item_id = ri.id;
+                        """.trimIndent(),
+                        0,
+                    )
                     recreateInventoryItemViews(driver)
                 } catch (e: Exception) {
                     OmnixLogger.w("DatabaseMigrationManager", "Recreate views in migration encountered error: ${e.message}")
@@ -532,6 +657,14 @@ class DatabaseMigrationManager {
                 SET default_channel = 'DIRECT' 
                 WHERE LOWER(TRIM(name)) IN ('iran', 'cuba', 'north korea', 'syria', 'sudan')
                    OR UPPER(TRIM(COALESCE(code, ''))) IN ('IR', 'CU', 'KP', 'SY', 'SD');
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                """
+                INSERT OR IGNORE INTO country (id, name, code, display_name, default_channel)
+                VALUES ('co_various', 'Various', 'VAR', 'Various', 'EBAY');
                 """.trimIndent(),
                 0,
             )
@@ -1087,11 +1220,13 @@ class DatabaseMigrationManager {
                 ""
             }
 
-        val hasAllStatuses = listOf("'FOR_SALE'", "'FOR_SALE_VALIDATION'", "'RESERVED'").all { tableSql.contains(it) }
+        val hasAllStatuses =
+            listOf("'FOR_SALE'", "'FOR_SALE_INVALID'", "'RESERVED'").all { tableSql.contains(it) } &&
+                !tableSql.contains("'FOR_SALE_VALIDATION'")
         if (tableSql.isNotBlank() && !hasAllStatuses) {
             OmnixLogger.i(
                 "DatabaseMigrationManager",
-                "Migrating inventory_item table to include FOR_SALE, FOR_SALE_VALIDATION, and RESERVED status...",
+                "Migrating inventory_item table to include FOR_SALE, FOR_SALE_INVALID, and RESERVED status...",
             )
             try {
                 driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
@@ -1137,7 +1272,7 @@ class DatabaseMigrationManager {
                 lot_id TEXT REFERENCES inventory_lot(id) ON DELETE SET NULL,
                 reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
                 condition_id INTEGER REFERENCES condition_grade(id) ON DELETE SET NULL,
-                status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT', 'FOR_SALE', 'DISPOSAL', 'FOR_SALE_VALIDATION', 'RESERVED')),
+                status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT', 'FOR_SALE', 'DISPOSAL', 'FOR_SALE_INVALID', 'RESERVED')),
                 acquisition_date TEXT,
                 acquisition_date_num INTEGER CHECK (acquisition_date_num IS NULL OR (acquisition_date_num >= 10000101 AND acquisition_date_num <= 99991231)),
                 acquired_from TEXT,
@@ -1160,7 +1295,7 @@ class DatabaseMigrationManager {
                 id, lot_id, reference_item_id, condition_id, status, acquisition_date, acquisition_date_num,
                 acquired_from, sold_date, sold_date_num, sold_to, disposition_notes, custom_attributes, created_at
             )
-            SELECT id, $selectLotId reference_item_id, condition_id, status, acquisition_date, acquisition_date_num,
+            SELECT id, $selectLotId reference_item_id, condition_id, CASE WHEN status = 'FOR_SALE_VALIDATION' THEN 'FOR_SALE_INVALID' ELSE status END, acquisition_date, acquisition_date_num,
                 acquired_from, sold_date, sold_date_num, sold_to, disposition_notes, custom_attributes, created_at
             FROM inventory_item;
             """.trimIndent(),

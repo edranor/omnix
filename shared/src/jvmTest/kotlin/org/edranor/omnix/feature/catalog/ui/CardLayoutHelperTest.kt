@@ -765,4 +765,133 @@ class CardLayoutHelperTest {
         assertEquals(2, columns[0][1].maxLines)
         kotlin.test.assertNull(columns[0][1].infoText)
     }
+
+    @Test
+    fun testExtractCardTitleColumns_skipsImagesVariantAndSpacer_worksWhenTitleFieldCountIs1() {
+        // In defaultInventoryColumns, index 0 is TableColumn.CoreDetail(name = "Images", coreMapping = "image")
+        // and index 1 is TableColumn.CoreDetail(name = "Catalog Ref", coreMapping = "catalog_code").
+        val inventoryColumns =
+            listOf(
+                TableColumn.CoreDetail(name = "Images", label = "Images", coreMapping = "image"),
+                TableColumn.CoreDetail(name = "Variant", label = "Variant", coreMapping = "variant"),
+                TableColumn.Spacer(uid = "spacer-top"),
+                TableColumn.CoreDetail(name = "Catalog Ref", label = "Catalog Ref", coreMapping = "catalog_code"),
+                TableColumn.CoreDetail(name = "Title", label = "Title", coreMapping = "title"),
+                TableColumn.CoreDetail(name = "Country", label = "Country", coreMapping = "country"),
+            )
+
+        val titleCols1 = extractCardTitleColumns(inventoryColumns, titleFieldCount = 1)
+        assertEquals(1, titleCols1.size)
+        assertEquals("Catalog Ref", titleCols1[0].id)
+
+        val titleCols2 = extractCardTitleColumns(inventoryColumns, titleFieldCount = 2)
+        assertEquals(2, titleCols2.size)
+        assertEquals(listOf("Catalog Ref", "Title"), titleCols2.map { it.id })
+
+        val titleCols0 = extractCardTitleColumns(inventoryColumns, titleFieldCount = 0)
+        assertTrue(titleCols0.isEmpty())
+    }
+
+    @Test
+    fun testExtractCardTitleText_resolvesReferenceAndInventoryFields_whenTitleFieldCountIs1AndGreater() {
+        val refItem =
+            ReferenceItemModel(
+                id = "ref-34915",
+                categoryId = CategoryId("coins"),
+                countryId = CountryId("th"),
+                countryName = "Thailand",
+                title = "10 Baht",
+                catalogCode = "Y# 439",
+                primaryImage = "img-uuid-123",
+                details = mapOf("Mint" to "Royal Thai Mint"),
+            )
+        val inventoryRow =
+            object : org.edranor.omnix.feature.catalog.domain.TableRowData {
+                override val id: String = "inv-1"
+                override val referenceItem: ReferenceItemModel = refItem
+                override val inventoryStatus: String = "FOR_SALE"
+                override val conditionCode: String = "UNC"
+                override val locationSummaries: String = "Cabinet A / Tray 2"
+                override val inventoryQuantity: Int = 3
+            }
+
+        val defaultInvCols = TableColumn.defaultInventoryColumns
+
+        // Title Fields = 1 on defaultInventoryColumns -> first eligible column is "Catalog Ref" (skips "Images")
+        val titleCols1 = extractCardTitleColumns(defaultInvCols, titleFieldCount = 1)
+        assertEquals(listOf("Catalog Ref"), titleCols1.map { it.id })
+        assertEquals("Y# 439", extractCardTitleText(inventoryRow, titleCols1))
+
+        // Title Fields = 2 on defaultInventoryColumns -> "Catalog Ref" and "Title"
+        val titleCols2 = extractCardTitleColumns(defaultInvCols, titleFieldCount = 2)
+        assertEquals(listOf("Catalog Ref", "Title"), titleCols2.map { it.id })
+        assertEquals("Y# 439 - 10 Baht", extractCardTitleText(inventoryRow, titleCols2))
+
+        // Inventory-specific columns used as Title Fields (Condition, Location, Status)
+        val invTitleCols =
+            extractCardTitleColumns(
+                listOf(
+                    TableColumn.CoreDetail(name = "Images", label = "Images", coreMapping = "image"),
+                    TableColumn.CoreDetail(name = "Condition", label = "Grade", coreMapping = "condition_code"),
+                    TableColumn.CoreDetail(name = "Location", label = "Location", coreMapping = "location"),
+                    TableColumn.DynamicDetail(jsonKey = "Mint", label = "Mint"),
+                ),
+                titleFieldCount = 3,
+            )
+        assertEquals("UNC - Cabinet A / Tray 2 - Royal Thai Mint", extractCardTitleText(inventoryRow, invTitleCols))
+    }
+
+    @Test
+    fun testDerivedTitleAndFaceValueInscription_resolvesBritishAndWorldCoins() {
+        val gbShilling =
+            ReferenceItemModel(
+                id = "gb-1953-1s",
+                countryName = "Great Britain",
+                issueYear = 1953L,
+                faceValue = "1/-",
+                denominationName = "Shilling",
+                title = null,
+            )
+        assertEquals("One Shilling", gbShilling.displayFaceValueInscription)
+        assertEquals("1953 One Shilling", gbShilling.derivedTitle)
+        assertEquals("Great Britain 1953 One Shilling", gbShilling.displayTitle)
+        assertEquals("One Shilling", org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(gbShilling, "face_value_inscription"))
+        assertEquals("1953 One Shilling", org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(gbShilling, "derived_title"))
+
+        val gbHalfCrown =
+            ReferenceItemModel(
+                id = "gb-1942-2s6d",
+                countryName = "Great Britain",
+                issueYear = 1942L,
+                faceValue = "2/6",
+                denominationName = "Half Crown",
+                title = "Scottish Crest",
+            )
+        assertEquals("Half Crown", gbHalfCrown.displayFaceValueInscription)
+        assertEquals("1942 Half Crown", gbHalfCrown.derivedTitle)
+        assertEquals("Scottish Crest", gbHalfCrown.displayTitle)
+
+        val thailandBaht =
+            ReferenceItemModel(
+                id = "th-1996-10b",
+                countryName = "Thailand",
+                issueYear = 1996L,
+                faceValue = "10 Baht",
+                denominationName = "Baht",
+                faceValueInscription = "10 Baht",
+            )
+        assertEquals("10 Baht", thailandBaht.displayFaceValueInscription)
+        assertEquals("1996 10 Baht", thailandBaht.derivedTitle)
+
+        // Using Derived Title as the single Card Title column (Title Fields = 1)
+        val cols =
+            extractCardTitleColumns(
+                listOf(
+                    TableColumn.CoreDetail(name = "Images", label = "Images", coreMapping = "image"),
+                    TableColumn.CoreDetail(name = "Derived Title", label = "Derived Title", coreMapping = "derived_title"),
+                ),
+                titleFieldCount = 1,
+            )
+        assertEquals("1942 Half Crown", extractCardTitleText(gbHalfCrown, cols))
+    }
 }

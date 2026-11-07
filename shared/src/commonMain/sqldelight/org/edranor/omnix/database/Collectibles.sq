@@ -328,7 +328,7 @@ CREATE TABLE inventory_item (
     lot_id TEXT REFERENCES inventory_lot(id) ON DELETE SET NULL,
     reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
     condition_id INTEGER REFERENCES condition_grade(id) ON DELETE SET NULL,
-    status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT', 'FOR_SALE', 'DISPOSAL', 'FOR_SALE_VALIDATION', 'RESERVED')),
+    status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT', 'FOR_SALE', 'DISPOSAL', 'FOR_SALE_INVALID', 'RESERVED')),
     acquisition_date TEXT,
     acquisition_date_num INTEGER CHECK (acquisition_date_num IS NULL OR (acquisition_date_num >= 10000101 AND acquisition_date_num <= 99991231)),
     acquired_from TEXT,
@@ -1078,7 +1078,7 @@ getCountryById:
 SELECT * FROM country WHERE id = ?;
 
 getCountryByName:
-SELECT * FROM country WHERE name = :nameOrDisplayName OR display_name = :nameOrDisplayName OR code = :nameOrDisplayName LIMIT 1;
+SELECT * FROM country WHERE name = :nameOrDisplayName COLLATE NOCASE OR display_name = :nameOrDisplayName COLLATE NOCASE OR code = :nameOrDisplayName COLLATE NOCASE LIMIT 1;
 
 getAllCountries:
 SELECT * FROM country ORDER BY display_name ASC, name ASC
@@ -3164,4 +3164,53 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 insertOrReplaceInventoryItemImage:
 INSERT OR REPLACE INTO inventory_item_image (id, inventory_item_id, image_hash, original_filename, caption, is_primary, sort_order)
 VALUES (?, ?, ?, ?, ?, ?, ?);
+
+healForSaleValidationByReferenceItem:
+UPDATE inventory_item
+SET status = 'FOR_SALE'
+WHERE reference_item_id = ?
+  AND status = 'FOR_SALE_INVALID'
+  AND EXISTS (
+      SELECT 1 FROM inventory_item_financial iif
+      WHERE iif.inventory_item_id = inventory_item.id AND iif.current_value > 0
+  )
+  AND (
+      EXISTS (SELECT 1 FROM reference_item_image rii WHERE rii.reference_item_id = inventory_item.reference_item_id)
+      OR EXISTS (SELECT 1 FROM inventory_item_image iii WHERE iii.inventory_item_id = inventory_item.id)
+  )
+  AND EXISTS (
+      SELECT 1 FROM reference_item ri
+      LEFT JOIN catalog_section sec ON ri.section_id = sec.id
+      LEFT JOIN country co ON ri.country_id = co.id
+      WHERE ri.id = inventory_item.reference_item_id
+        AND (co.name IS NULL OR lower(trim(co.name)) NOT IN ('unknown country', 'unknown'))
+        AND (ri.data_source_id IS NULL OR ri.data_source_id != 'src_drupal' OR ri.country_id IS NOT NULL)
+        AND (ri.issue_year IS NOT NULL OR sec.section_type = 'SPECIALTY' OR inventory_item.custom_attributes LIKE '%"is_lot":"true"%')
+        AND (ri.face_value IS NOT NULL OR ri.denomination_id IS NOT NULL OR ri.title IS NOT NULL)
+  );
+
+healForSaleValidationByInventoryItem:
+UPDATE inventory_item
+SET status = 'FOR_SALE'
+WHERE id = ?
+  AND status = 'FOR_SALE_INVALID'
+  AND EXISTS (
+      SELECT 1 FROM inventory_item_financial iif
+      WHERE iif.inventory_item_id = inventory_item.id AND iif.current_value > 0
+  )
+  AND (
+      EXISTS (SELECT 1 FROM reference_item_image rii WHERE rii.reference_item_id = inventory_item.reference_item_id)
+      OR EXISTS (SELECT 1 FROM inventory_item_image iii WHERE iii.inventory_item_id = inventory_item.id)
+  )
+  AND EXISTS (
+      SELECT 1 FROM reference_item ri
+      LEFT JOIN catalog_section sec ON ri.section_id = sec.id
+      LEFT JOIN country co ON ri.country_id = co.id
+      WHERE ri.id = inventory_item.reference_item_id
+        AND (co.name IS NULL OR lower(trim(co.name)) NOT IN ('unknown country', 'unknown'))
+        AND (ri.data_source_id IS NULL OR ri.data_source_id != 'src_drupal' OR ri.country_id IS NOT NULL)
+        AND (ri.issue_year IS NOT NULL OR sec.section_type = 'SPECIALTY' OR inventory_item.custom_attributes LIKE '%"is_lot":"true"%')
+        AND (ri.face_value IS NOT NULL OR ri.denomination_id IS NOT NULL OR ri.title IS NOT NULL)
+  );
+
 

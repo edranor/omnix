@@ -167,8 +167,18 @@ fun computeEditLayoutSections(
     validationRules: List<FieldDefinition>,
     editSettings: EditLayoutSettings?,
     detailsList: List<Pair<String, String>>,
+    ensureCountryField: Boolean = false,
 ): List<EditLayoutSection> {
     val defaultSectionName = "General Information"
+    val countryFallbackDef =
+        validationRules.findField("country")
+            ?: CoreSchemaManager.DEFAULT_SCHEMA.findField("country")
+            ?: FieldDefinition(
+                name = "Country",
+                label = "Country",
+                type = FieldDataType.TEXT,
+                core_mapping = "country",
+            )
 
     // --- Fallback: no layout configured ---
     if (editSettings == null || editSettings.layoutElements.isEmpty()) {
@@ -179,7 +189,13 @@ fun computeEditLayoutSections(
                     key != "_user_added_keys" &&
                         !validationRules.any { it.matches(key) }
                 }
-        val items: List<Any> = validationRules + orphanKeys
+        val baseRules =
+            if (ensureCountryField && validationRules.none { it.core_mapping == "country" || it.matches("country") }) {
+                validationRules + countryFallbackDef
+            } else {
+                validationRules
+            }
+        val items: List<Any> = baseRules + orphanKeys
         return listOf(EditLayoutSection(sectionName = defaultSectionName, items = items))
     }
 
@@ -284,6 +300,30 @@ fun computeEditLayoutSections(
             nonEmptySections[defaultIdx] = existing.copy(items = existing.items + orphanKeys)
         } else {
             nonEmptySections.add(EditLayoutSection(sectionName = defaultSectionName, items = orphanKeys))
+        }
+    }
+
+    if (ensureCountryField) {
+        val hasCountryInSections =
+            nonEmptySections.any { section ->
+                section.items.any { item ->
+                    when (item) {
+                        is FieldDefinition -> item.core_mapping == "country" || item.matches("country")
+                        is String -> item.equals("country", ignoreCase = true)
+                        else -> false
+                    }
+                }
+            }
+        if (!hasCountryInSections) {
+            val defaultIdx =
+                nonEmptySections.indexOfFirst { it.sectionName.equals(defaultSectionName, ignoreCase = true) }
+                    .let { if (it >= 0) it else 0 }
+            if (nonEmptySections.isNotEmpty()) {
+                val existing = nonEmptySections[defaultIdx]
+                nonEmptySections[defaultIdx] = existing.copy(items = existing.items + countryFallbackDef)
+            } else {
+                nonEmptySections.add(EditLayoutSection(sectionName = defaultSectionName, items = listOf(countryFallbackDef)))
+            }
         }
     }
 

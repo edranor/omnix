@@ -36,5 +36,6 @@ class CategoryGradingDefaultsManagerTest {
 
         val coinConditions = manager.getDefaultConditions("coin")
         assertTrue(coinConditions.any { it.code == "PF" })
+        assertTrue(coinConditions.any { it.code == "CIRC" && it.description == "Circulated" })
     }
 }

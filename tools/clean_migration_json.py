@@ -87,6 +87,19 @@ def clean_migration_file(input_path: str, output_path: str, verbose: bool = Fals
     sections_list = data.get("sections", []) if isinstance(data, dict) else []
     sets_list = data.get("sets", []) if isinstance(data, dict) else []
     conditions_obj = data.get("conditions", []) if isinstance(data, dict) else []
+    if isinstance(conditions_obj, list):
+        has_circ = any(
+            isinstance(c, dict) and str(c.get("code", "")).strip().upper() == "CIRC"
+            for c in conditions_obj
+        )
+        if not has_circ:
+            conditions_obj.append(
+                {
+                    "code": "CIRC",
+                    "name": "Circulated",
+                    "description": "Circulated",
+                }
+            )
     conditions_count = len(conditions_obj) if isinstance(conditions_obj, list) else len(conditions_obj.keys())
 
     # Aggregate unique countries

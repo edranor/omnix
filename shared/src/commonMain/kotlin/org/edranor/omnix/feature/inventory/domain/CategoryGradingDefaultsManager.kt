@@ -41,6 +41,7 @@ class CategoryGradingDefaultsManager(
                                 ConditionGradeDefault("F", "Fine"),
                                 ConditionGradeDefault("VG", "Very Good"),
                                 ConditionGradeDefault("G", "Good"),
+                                ConditionGradeDefault("CIRC", "Circulated"),
                                 ConditionGradeDefault("POOR", "Poor"),
                             ),
                     ),

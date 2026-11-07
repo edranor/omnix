@@ -87,6 +87,16 @@ class ItemNotesRepositoryImpl(
             queries.deleteInventoryItemNote(noteId)
         }
 
+    override suspend fun deleteSystemNotesForInventoryItem(inventoryItemId: String): Unit =
+        withContext(dispatcher) {
+            queries.deleteSystemNotesForInventoryItem(inventoryItemId)
+        }
+
+    override suspend fun deleteAllSystemNotes(): Unit =
+        withContext(dispatcher) {
+            queries.deleteAllSystemInventoryNotes()
+        }
+
     private fun Reference_item_note.toDomainModel(): ItemNoteModel =
         ItemNoteModel(
             id = id,

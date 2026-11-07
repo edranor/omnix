@@ -359,6 +359,65 @@ fun <T> chunkCardFields(
 }
 
 /**
+ * Returns true if the column can be used as a text title field in Card or Table headers.
+ * Excludes image, variant, and spacer columns.
+ */
+fun isTitleEligibleColumn(column: TableColumn): Boolean {
+    if (column is TableColumn.Spacer) return false
+    val mapping = ((column as? TableColumn.CoreDetail)?.coreMapping ?: column.internalName).trim()
+    val internal = column.internalName.trim()
+    return !mapping.equals("image", ignoreCase = true) &&
+        !mapping.equals("images", ignoreCase = true) &&
+        !mapping.equals("variant", ignoreCase = true) &&
+        !internal.equals("image", ignoreCase = true) &&
+        !internal.equals("images", ignoreCase = true) &&
+        !internal.equals("variant", ignoreCase = true)
+}
+
+/**
+ * Selects the top [titleFieldCount] title-eligible columns from [visibleColumns].
+ */
+fun extractCardTitleColumns(
+    visibleColumns: List<TableColumn>,
+    titleFieldCount: Int,
+): List<TableColumn> =
+    visibleColumns
+        .filter(::isTitleEligibleColumn)
+        .take(titleFieldCount.coerceAtLeast(0))
+
+/**
+ * Resolves and formats the card/table header title string for [item] from [titleColumns].
+ * Supports both ReferenceItem fields and InventoryItem fields.
+ */
+fun <T : TableRowData> extractCardTitleText(
+    item: T,
+    titleColumns: List<TableColumn>,
+): String =
+    titleColumns
+        .filter(::isTitleEligibleColumn)
+        .mapNotNull { column ->
+            val rawValue =
+                if (column is TableColumn.DynamicDetail) {
+                    item.referenceItem?.details?.get(column.jsonKey)
+                        ?: column.aliases.firstNotNullOfOrNull {
+                            item.referenceItem?.details?.get(it)
+                        }
+                        ?: CoreFieldResolver.getInventoryValue(item, column.jsonKey)
+                } else {
+                    val mapping = (column as? TableColumn.CoreDetail)?.coreMapping ?: column.internalName
+                    if (mapping.equals("title", ignoreCase = true)) {
+                        item.referenceItem?.title
+                    } else {
+                        CoreFieldResolver.getInventoryValue(item, mapping)
+                            ?: item.referenceItem?.let {
+                                CoreFieldResolver.getReferenceValue(it, mapping)
+                            }
+                    }
+                }
+            rawValue?.takeIf { it.isNotBlank() }
+        }.joinToString(" - ")
+
+/**
  * Extracts visible body field items from a catalog item according to visible columns.
  */
 fun <T : TableRowData> extractCardBodyFields(
@@ -413,10 +472,10 @@ private fun <T : TableRowData> extractSingleCardField(
             reserveSpace = reserveSpace,
         )
     }
-    val mapping = (column as? TableColumn.CoreDetail)?.coreMapping ?: column.internalName
-    if (mapping == "image" || mapping == "variant") {
+    if (!isTitleEligibleColumn(column)) {
         return null
     }
+    val mapping = (column as? TableColumn.CoreDetail)?.coreMapping ?: column.internalName
     if (column is TableColumn.DynamicDetail) {
         return extractDynamicDetailField(column, item, prefix, dynamicDetailColor, wrap, reserveSpace)
     }

@@ -21,6 +21,7 @@ import org.edranor.omnix.domain.query.QueryExpr
 import org.edranor.omnix.domain.query.QueryParser
 import org.edranor.omnix.feature.catalog.data.QueryColumnRegistry
 import org.edranor.omnix.feature.catalog.data.QueryFieldScope
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 
 /**
  * Helper utility for parsing query strings into structured [SearchCondition] items
@@ -36,6 +37,8 @@ object SearchBuilderHelper {
         )
 
     val LOGICAL_OPS = listOf("AND", "OR")
+
+    val INVENTORY_STATUS_OPTIONS: List<String> = InventoryStatus.entries.map { it.name }
 
     /**
      * Builds the map of entity names to their available attributes and underlying query fields.

@@ -47,6 +47,120 @@ object FaceValueFormatter {
             RegexOption.IGNORE_CASE,
         )
 
+    private val GB_INSCRIPTIONS: Map<String, String> =
+        mapOf(
+            "¼ farthing" to "Quarter Farthing",
+            "1/4 farthing" to "Quarter Farthing",
+            "quarter farthing" to "Quarter Farthing",
+            "⅓ farthing" to "Third Farthing",
+            "1/3 farthing" to "Third Farthing",
+            "third farthing" to "Third Farthing",
+            "½ farthing" to "Half Farthing",
+            "1/2 farthing" to "Half Farthing",
+            "half farthing" to "Half Farthing",
+            "1 farthing" to "One Farthing",
+            "farthing" to "One Farthing",
+            "1/4d" to "One Farthing",
+            "¼d" to "One Farthing",
+            "1/10d" to "One Tenth Penny",
+            "one tenth penny" to "One Tenth Penny",
+            "½d" to "Half Penny",
+            "1/2d" to "Half Penny",
+            "halfpenny" to "Half Penny",
+            "half penny" to "Half Penny",
+            "1d" to "One Penny",
+            "penny" to "One Penny",
+            "2d" to "Twopence",
+            "twopence" to "Twopence",
+            "3d" to "Threepence",
+            "threepence" to "Threepence",
+            "4d" to "Fourpence",
+            "fourpence" to "Fourpence",
+            "groat" to "Fourpence",
+            "6d" to "Sixpence",
+            "sixpence" to "Sixpence",
+            "¼ crown" to "Quarter Crown",
+            "1/4 crown" to "Quarter Crown",
+            "quarter crown" to "Quarter Crown",
+            "1/-" to "One Shilling",
+            "1 shilling" to "One Shilling",
+            "shilling" to "One Shilling",
+            "2/-" to "Two Shillings",
+            "2 shillings" to "Two Shillings",
+            "two shillings" to "Two Shillings",
+            "florin" to "Two Shillings",
+            "2/6" to "Half Crown",
+            "half crown" to "Half Crown",
+            "4/-" to "Double Florin",
+            "double florin" to "Double Florin",
+            "5/-" to "Five Shillings",
+            "5 shillings" to "Five Shillings",
+            "five shillings" to "Five Shillings",
+            "crown" to "Five Shillings",
+            "1 crown" to "Five Shillings",
+            "10/-" to "Half Sovereign",
+            "half sovereign" to "Half Sovereign",
+            "½p" to "Half Penny",
+            "1/2p" to "Half Penny",
+            "1p" to "One Penny",
+            "2p" to "Two Pence",
+            "5p" to "Five Pence",
+            "10p" to "Ten Pence",
+            "20p" to "Twenty Pence",
+            "25p" to "Twenty Five Pence",
+            "50p" to "Fifty Pence",
+            "£1" to "One Pound",
+            "1 pound" to "One Pound",
+            "one pound" to "One Pound",
+            "£2" to "Two Pounds",
+            "2 pounds" to "Two Pounds",
+            "two pounds" to "Two Pounds",
+            "£5" to "Five Pounds",
+            "5 pounds" to "Five Pounds",
+            "five pounds" to "Five Pounds",
+        )
+
+    /**
+     * Resolves a human-readable face value inscription (e.g., expanding British pre-decimal/decimal
+     * shorthand such as "1/-" -> "One Shilling", "2/6" -> "Half Crown", "1d" -> "One Penny",
+     * or returning the formatted face value such as "10 Baht" for world coins).
+     */
+    fun formatFaceValueInscription(
+        faceValue: String?,
+        denominationName: String? = null,
+        denominationDisplayName: String? = null,
+        denominationSymbol: String? = null,
+        denominationIsSymbolPrefix: Boolean = false,
+        details: Map<String, String> = emptyMap(),
+    ): String? {
+        val rawFv = faceValue?.trim().orEmpty()
+        val rawDenom = (denominationDisplayName?.takeIf { it.isNotBlank() } ?: denominationName)?.trim().orEmpty()
+
+        if (rawFv.isEmpty() && rawDenom.isEmpty()) return null
+
+        if (rawDenom.equals("Sovereign", ignoreCase = true)) {
+            return "Sovereign"
+        }
+
+        if (rawFv.isNotEmpty()) {
+            GB_INSCRIPTIONS[rawFv.lowercase()]?.let { return it }
+        }
+        if (rawDenom.isNotEmpty()) {
+            GB_INSCRIPTIONS[rawDenom.lowercase()]?.let { return it }
+        }
+
+        val displayFv =
+            formatDisplayFaceValue(
+                faceValue = faceValue,
+                denominationSymbol = denominationSymbol,
+                denominationIsSymbolPrefix = denominationIsSymbolPrefix,
+                denominationDisplayName = denominationDisplayName,
+                denominationName = denominationName,
+                details = details,
+            )
+        return displayFv.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
+    }
+
     fun formatDisplayFaceValue(
         faceValue: String?,
         denominationSymbol: String?,
@@ -157,7 +271,11 @@ object FaceValueFormatter {
             if (PRE_DECIMAL_DENOM_NAME_REGEX.matches(sym) && (cleanFv.endsWith("d", ignoreCase = true) || cleanFv.contains("/"))) {
                 return cleanFv
             }
-            return if (cleanFv.startsWith(sym, ignoreCase = true) || cleanFv.endsWith(sym, ignoreCase = true)) {
+            return if (
+                cleanFv.startsWith(sym, ignoreCase = true) ||
+                cleanFv.endsWith(sym, ignoreCase = true) ||
+                cleanFv.any { it.isLetter() }
+            ) {
                 cleanFv
             } else {
                 "$cleanFv $sym".trim()

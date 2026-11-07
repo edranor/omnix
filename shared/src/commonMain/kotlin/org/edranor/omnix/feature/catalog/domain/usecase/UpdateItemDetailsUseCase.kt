@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper
+import org.edranor.omnix.feature.catalog.domain.FaceValueFormatter
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
@@ -59,6 +60,11 @@ class UpdateItemDetailsUseCase(
         sectionId: String? = currentItem.sectionId,
         updateSection: Boolean = true,
     ): ReferenceItemModel? {
+        val cleanDetailsMap =
+            updatedDetailsMap.filterKeys { key ->
+                !key.equals("Country", ignoreCase = true) || currentItem.details.containsKey(key)
+            }
+
         val updatedDetails =
             currentItem.details.toMutableMap().apply {
                 val existingUserAddedKeys =
@@ -66,9 +72,9 @@ class UpdateItemDetailsUseCase(
                         it.split(",").filter { key -> key.isNotBlank() }.toSet()
                     } ?: emptySet()
 
-                val newlyAddedKeys = updatedDetailsMap.keys.filter { !currentItem.details.containsKey(it) }
+                val newlyAddedKeys = cleanDetailsMap.keys.filter { !currentItem.details.containsKey(it) }
                 val allUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
-                val finalUserAddedKeys = allUserAddedKeys.filter { updatedDetailsMap.containsKey(it) }
+                val finalUserAddedKeys = allUserAddedKeys.filter { cleanDetailsMap.containsKey(it) }
 
                 val reverseAliasMap =
                     validationRules.flatMap { rule ->
@@ -78,11 +84,11 @@ class UpdateItemDetailsUseCase(
                 val keysToRemove =
                     keys.filter { key ->
                         val primaryKey = reverseAliasMap[key] ?: key
-                        !updatedDetailsMap.containsKey(primaryKey) && (primaryKey in existingUserAddedKeys || key in existingUserAddedKeys)
+                        !cleanDetailsMap.containsKey(primaryKey) && (primaryKey in existingUserAddedKeys || key in existingUserAddedKeys)
                     }.toList()
                 keysToRemove.forEach { remove(it) }
 
-                updatedDetailsMap.forEach { (key, value) ->
+                cleanDetailsMap.forEach { (key, value) ->
                     if (value.isNotBlank()) put(key, value)
                 }
 
@@ -93,6 +99,23 @@ class UpdateItemDetailsUseCase(
                 }
             }
 
+        val requestedCountryName =
+            (updatedDetailsMap["Country"] ?: updatedDetailsMap["country"])
+                ?.trim()
+                ?.takeIf {
+                    it.isNotBlank() &&
+                        !it.equals("Unknown Country", ignoreCase = true) &&
+                        !it.equals("Unknown", ignoreCase = true)
+                }
+
+        // Country on an existing item is structural and immutable unless the item currently has no country / unknown country.
+        val countryId =
+            if (currentItem.isCountryUnknown && requestedCountryName != null) {
+                repository.getOrCreateCountryId(requestedCountryName)
+            } else {
+                currentItem.countryId?.value
+            }
+
         val updatedItemContext =
             currentItem.copy(
                 title = title,
@@ -101,6 +124,9 @@ class UpdateItemDetailsUseCase(
                 faceValueInscription = faceValueInscription,
                 additionalText = additionalText,
                 denominationName = denominationText,
+                countryId = countryId?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) } ?: currentItem.countryId,
+                countryName = if (currentItem.isCountryUnknown && requestedCountryName != null) requestedCountryName else currentItem.countryName,
+                countryShortName = if (currentItem.isCountryUnknown && requestedCountryName != null) requestedCountryName else currentItem.countryShortName,
             )
         val contextJson =
             Json.encodeToJsonElement(
@@ -126,15 +152,39 @@ class UpdateItemDetailsUseCase(
             }
         val issueDateNum = issueDate?.let { parseDateToNum(it) }?.takeIf { it in 10000101L..99991231L }
 
-        // Country on an existing item is structural and immutable.
-        val countryId = currentItem.countryId?.value
-
+        val effectiveDenomText =
+            if (!denominationText.isNullOrBlank()) {
+                denominationText
+            } else if (currentItem.isCountryUnknown && countryId != null && countryId != currentItem.countryId?.value) {
+                currentItem.displayDenominationName ?: currentItem.denominationName
+            } else {
+                null
+            }
         val denominationId =
-            denominationText?.takeIf { it.isNotBlank() }?.let { denom ->
+            effectiveDenomText?.let { denom ->
                 countryId?.let { cid ->
                     repository.getOrCreateDenominationId(denom, cid)
                 }
             } ?: currentItem.denominationId?.value
+
+        val effectiveSectionId =
+            sectionId
+                ?: if (
+                    currentItem.isCountryUnknown &&
+                    currentItem.sectionId == null &&
+                    countryId != null &&
+                    currentItem.categoryId != null &&
+                    (issueDateNum != null || issueYear != null)
+                ) {
+                    repository.resolveSectionId(
+                        categoryId = currentItem.categoryId.value,
+                        countryId = countryId,
+                        issueDateNum = issueDateNum,
+                        issueYear = issueYear,
+                    )
+                } else {
+                    null
+                }
 
         repository.updateReferenceItem(
             id = currentItem.id,
@@ -155,7 +205,7 @@ class UpdateItemDetailsUseCase(
             overprintRootSourceRef = overprintRootSourceRef,
             catalogs = updatedCatalogs,
             countryId = countryId,
-            sectionId = sectionId,
+            sectionId = effectiveSectionId,
             updateSection = updateSection,
         )
 

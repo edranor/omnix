@@ -325,7 +325,7 @@ fun InventoryAllocationDialog(
                                 InventoryStatus.TRADED -> "Traded"
                                 InventoryStatus.IN_TRANSIT -> "In Transit"
                                 InventoryStatus.DISPOSAL -> "Disposal"
-                                InventoryStatus.FOR_SALE_VALIDATION -> "For Sale (Validation)"
+                                InventoryStatus.FOR_SALE_INVALID -> "For Sale (Invalid)"
                                 InventoryStatus.RESERVED -> "Reserved"
                             }
                         val conditionName =
@@ -448,6 +448,14 @@ fun InventoryAllocationDialog(
                                     targetItemId = inventoryItemId,
                                     onSaveNote = { viewModel.processIntent(InventoryAllocationIntent.SaveNote(it)) },
                                     onDeleteNote = { viewModel.processIntent(InventoryAllocationIntent.DeleteNote(it)) },
+                                    onClearSystemNotes = { clearAllItems ->
+                                        viewModel.processIntent(
+                                            InventoryAllocationIntent.ClearSystemNotes(
+                                                inventoryItemId = inventoryItemId,
+                                                clearAllItems = clearAllItems,
+                                            ),
+                                        )
+                                    },
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             } else if (isSellingTab) {
@@ -816,7 +824,7 @@ private fun InventoryStatusDropdown(
             InventoryStatus.TRADED -> "Traded"
             InventoryStatus.IN_TRANSIT -> "In Transit"
             InventoryStatus.DISPOSAL -> "Disposal"
-            InventoryStatus.FOR_SALE_VALIDATION -> "For Sale (Validation)"
+            InventoryStatus.FOR_SALE_INVALID -> "For Sale (Invalid)"
             InventoryStatus.RESERVED -> "Reserved"
         }
 
@@ -837,7 +845,7 @@ private fun InventoryStatusDropdown(
                     InventoryStatus.TRADED -> "Traded"
                     InventoryStatus.IN_TRANSIT -> "In Transit"
                     InventoryStatus.DISPOSAL -> "Disposal"
-                    InventoryStatus.FOR_SALE_VALIDATION -> "For Sale (Validation)"
+                    InventoryStatus.FOR_SALE_INVALID -> "For Sale (Invalid)"
                     InventoryStatus.RESERVED -> "Reserved"
                 }
             DropdownMenuItem(

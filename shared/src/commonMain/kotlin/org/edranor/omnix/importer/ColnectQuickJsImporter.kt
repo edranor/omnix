@@ -41,6 +41,7 @@ class ColnectQuickJsImporter(
         var js: QuickJs? = null
         try {
             js = QuickJs.create(kotlinx.coroutines.Dispatchers.Default)
+            js.evaluate<Any>(OcfScript.SCRIPT)
             js.evaluate<Any>(ColnectScript.SCRIPT)
             val inputObjects =
                 buildJsonArray {

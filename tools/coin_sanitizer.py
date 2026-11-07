@@ -88,7 +88,7 @@ class CoinSanitizer:
         r"\b(?:five\s*pence|5\s*pence|5\s*p)\b": ("Five Pence", "5p", 5.0),
         r"\b(?:half\s*new\s*penny|new\s*half\s*penny|new\s*half\s*pence|half\s*new\s*pence|new\s*halfpence|(?:1/2|½)\s*p)\b": ("Half Penny", "½p", 0.5),
         r"\b(?:two\s*pence|two\s*new\s*pence|2\s*new\s*pence|2\s*pence|(?<![/0-9])2\s*p)\b": ("Two Pence", "2p", 2.0),
-        r"\b(?:one\s*penny|one\s*new\s*penny|1\s*new\s*pence|one\s*new\s*pence|1\s*penny|(?<![/0-9])1\s*p)\b": ("One Penny", "1p", 1.0),
+        r"\b(?:one\s*penny|one\s*new\s*penny|1\s*new\s*pence|one\s*new\s*pence|1\s*penny|1\s*pence|one\s*pence|(?<![/0-9])1\s*p)\b": ("One Penny", "1p", 1.0),
         r"\b(?:five\s*pounds?|5\s*pounds?|£5)\b": ("Five Pounds", "£5", 500.0),
         r"\b(?:two\s*pounds?|2\s*pounds?|£2)\b": ("Two Pounds", "£2", 200.0),
         r"\b(?:one\s*pound|1\s*pound|£1)\b": ("One Pound", "£1", 100.0),
@@ -109,14 +109,14 @@ class CoinSanitizer:
         "jersey": r"Jersey|Channel\s*Islands?",
         "switzerland": r"Switzerland|Swiss",
         "austria": r"Austria|Austrian",
-        "netherlands": r"Netherlands|Dutch|Holland",
-        "netherlands antilles": r"Netherlands\s*Antilles|Netherlands",
+        "netherlands": r"Netherlands|Netherland|Netherands|Dutch|Holland",
+        "netherlands antilles": r"Netherlands\s*Antilles|Netherlands|Netherland",
         "greece": r"Greece|Greek",
         "spain": r"Spain|Spanish|Espana|España",
-        "italy": r"Italy|Italian|Italy\s*&\s*States|Italy\s*and\s*States",
-        "italy & states": r"Italy|Italian|Italy\s*&\s*States|Italy\s*and\s*States",
+        "italy": r"Italy|Itlay|Italian|Italy\s*&\s*States|Italy\s*and\s*States",
+        "italy & states": r"Italy|Itlay|Italian|Italy\s*&\s*States|Italy\s*and\s*States",
         "russia": r"Russia|Russian|USSR|Soviet",
-        "belgium": r"Belgium(?:\s*\(\s*(?:Belgique|Belgie|België|Belges|Belgen|Der Belgen|Belge|Belique|Begie|Un Belga)\s*\))?|\(\s*(?:Belgique|Belgie|België|Belges|Belgen|Der Belgen|Belge|Belique|Begie|Un Belga)\s*\)|Belgium|Belgian|Belgique|Belgie|België|Belges|Belgen",
+        "belgium": r"Belgium(?:\s*\(\s*(?:Belgique|Belgie|België|Belges|Belgen|Der Belgen|Des Belges|Belge|Belique|Begie|Un Belga)\s*\))?|\(\s*(?:Belgique|Belgie|België|Belges|Belgen|Der Belgen|Des Belges|Belge|Belique|Begie|Un Belga)\s*\)|Belgium|Belgian|Belgique(?:\s+Type)?|Belgie(?:\s+Type)?|België|Des\s+Belges|Der\s+Belgen|Belges|Belgen",
         "ireland": r"Ireland|Irish|Eire",
         "portugal": r"Portugal|Portuguese",
         "denmark": r"Denmark|Danish",
@@ -126,7 +126,7 @@ class CoinSanitizer:
         "finland": r"Finland|Finnish",
         "brazil": r"Brazil|Brasil|Brazilian|Brasuil",
         "australia": r"Australia|Australian|Austraia|Aiustralia",
-        "canada": r"Canada|Canadian",
+        "canada": r"Canada|Canda|Canadian",
         "great britain": r"Great Britain|United Kingdom|UK|British",
         "united kingdom": r"Great Britain|United Kingdom|UK|British",
         "united states": r"United\s*States(?:\s*of\s*America)?|USA|U\.S\.A\.|US|U\.S\.|American",
@@ -136,7 +136,10 @@ class CoinSanitizer:
         "venezuela": r"Venezuela|Venezuelan",
         "new zealand": r"New Zealand|Newzealand",
         "newzealand": r"New Zealand|Newzealand",
-        "south africa": r"South Africa(?:\s*\(\s*Suid(?:\s*Afrika)?\s*\))?|\(\s*Suid(?:\s*Afrika)?\s*\)|South Africa|South African|Suid-Afrika|Suid Afrika|Southafrica",
+        "south africa": r"South Africa(?:\s*\(\s*Suid(?:\s*Afrika|\s*Africa)?\s*\))?|\(\s*Suid(?:\s*Afrika|\s*Africa)?\s*\)|South Africa|South African|Suid-Afrika|Suid Afrika|Suid Africa|Southafrica",
+        "rhodesia & nyasaland": r"Rhodesia\s*(?:&|and)?\s*Nyasaland|Rhodesia|Nyasaland",
+        "rhodesia": r"Rhodesia\s*(?:&|and)?\s*Nyasaland|Southern\s*Rhodesia|Rhodesia",
+        "southern rhodesia": r"Southern\s*Rhodesia|Rhodesia",
         "mexico": r"Mexico|Mexican",
         "philippines": r"Philippines|Philippine|Philipines|Phillipines",
         "philipines": r"Philippines|Philippine|Philipines|Phillipines",
@@ -155,14 +158,14 @@ class CoinSanitizer:
         "curacao": r"Curacao|Curaçao|Caracao",
         "british west africa": r"British West Africa|West Africa",
         "central african states": r"Central African States",
-        "falklands": r"Falkland\s*Islands?|Falklands",
-        "falkland islands": r"Falkland\s*Islands?|Falklands",
+        "falklands": r"Falkland\s*Islands?|Falklands|Islands?",
+        "falkland islands": r"Falkland\s*Islands?|Falklands|Islands?",
         "hong kong": r"Hong\s*Kong|Hongkong",
         "hongkong": r"Hong\s*Kong|Hongkong",
         "trinidad & tobago": r"Trinidad(?:\s*(?:&|and)?\s*Tobago)?",
         "jordan": r"Jordan|Jordon",
-        "malaya": r"Malaya|Malaysia",
-        "malaysia": r"Malaysia|Malaya",
+        "malaya": r"Malaya|Malaysia|Malasia",
+        "malaysia": r"Malaysia|Malaya|Malasia",
         "malaya & british borneo": r"Malaya(?:\s*(?:&|and)?\s*Brit(?:ish)?\s*Borneo)?|Malay\s*Brit(?:ish)?\s*Borneo",
         "malay brit borneo": r"Malaya(?:\s*(?:&|and)?\s*Brit(?:ish)?\s*Borneo)?|Malay\s*Brit(?:ish)?\s*Borneo",
         "latvia": r"Latvia|Latvian",
@@ -212,20 +215,20 @@ class CoinSanitizer:
         "thailand": r"Thailand|Siam|Thai|Siamese",
         "siam": r"Thailand|Siam|Thai|Siamese",
         "tonga": r"Tonga|Tongan",
-        "united arab emirates": r"United\s*Arab(?:\s*Emirates)?(?!\s*Rep)|UAE|U\.A\.E\.",
-        "united arab": r"United\s*Arab(?:\s*Emirates)?(?!\s*Rep)|UAE|U\.A\.E\.",
-        "uae": r"United\s*Arab(?:\s*Emirates)?(?!\s*Rep)|UAE|U\.A\.E\.",
+        "united arab emirates": r"United\s*Arab(?:\s*Em+irates)?(?!\s*Rep)|Em+irates?|Emm|UAE|U\.A\.E\.",
+        "united arab": r"United\s*Arab(?:\s*Em+irates)?(?!\s*Rep)|Em+irates?|Emm|UAE|U\.A\.E\.",
+        "uae": r"United\s*Arab(?:\s*Em+irates)?(?!\s*Rep)|Em+irates?|Emm|UAE|U\.A\.E\.",
         "east africa": r"East\s*Africa(?:n)?(?:\s*(?:&|and)\s*Uganda)?(?:\s*Protectorate)?",
         "east africa & uganda": r"East\s*Africa(?:n)?(?:\s*(?:&|and)\s*Uganda)?(?:\s*Protectorate)?",
         "east germany": r"East\s*German(?:y)?|German\s*Democratic\s*Republic|GDR|DDR",
         "east german": r"East\s*German(?:y)?|German\s*Democratic\s*Republic|GDR|DDR",
         "german democratic republic": r"East\s*German(?:y)?|German\s*Democratic\s*Republic|GDR|DDR",
         "dominica": r"Dominica(?!\s*n)",
-        "dominican republic": r"Dominican(?:\s*Rep(?:ublic|\.)?)?",
-        "czech socialist republic": r"Czech(?:\s*Socialist)?(?:\s*Rep(?:ublic)?)?|Czechoslovakia|Czechoslovakian",
-        "czech slovak fed rep": r"Czech(?:\s*(?:Slovak|Socialist))?(?:\s*Fed(?:eral|erative|\.)?)?(?:\s*Rep(?:ublic)?)?|Czechoslovakia|Czechoslovakian",
-        "czech republic": r"Czech(?:\s*Socialist)?(?:\s*Rep(?:ublic)?)?|Czechoslovakia|Czechoslovakian",
-        "czechoslovakia": r"Czechoslovakia|Czechoslovakian|Czech(?:\s*Socialist)?(?:\s*Rep(?:ublic)?)?",
+        "dominican republic": r"Dominican(?:\s*Rep(?:ublic|\.)?)?|Dominica",
+        "czech socialist republic": r"Czech(?:\s*Socialist)?(?:\s*Rep(?:ublic)?)?|(?:Czeck|Czech)\s*Soc(?:ialist)?\s*Rep(?:ublic)?|Soc(?:ialist)?\s*Rep(?:ublic)?|Czechoslovakia|Czechoslovakian",
+        "czech slovak fed rep": r"Czech(?:\s*(?:Slovak|Socialist))?(?:\s*Fed(?:eral|erative|\.)?)?(?:\s*Rep(?:ublic)?)?|(?:Czeck|Czech)\s*Soc(?:ialist)?\s*Rep(?:ublic)?|Soc(?:ialist)?\s*Rep(?:ublic)?|Czechoslovakia|Czechoslovakian",
+        "czech republic": r"Czech(?:\s*Socialist)?(?:\s*Rep(?:ublic)?)?|(?:Czeck|Czech)\s*Soc(?:ialist)?\s*Rep(?:ublic)?|Soc(?:ialist)?\s*Rep(?:ublic)?|Czechoslovakia|Czechoslovakian",
+        "czechoslovakia": r"Czechoslovakia|Czechoslovakian|Czech(?:\s*Socialist)?(?:\s*Rep(?:ublic)?)?|(?:Czeck|Czech)\s*Soc(?:ialist)?\s*Rep(?:ublic)?|Soc(?:ialist)?\s*Rep(?:ublic)?",
         "uganda": r"Uganda",
         "gibraltar": r"Gibraltar|Gibralter",
         "afghanistan": r"Afghanistan|Afganistan|Afghan",
@@ -346,20 +349,20 @@ class CoinSanitizer:
 
     # World currency units
     WORLD_CURRENCY_UNITS = (
-        r"POISHA|CENTS?|CENTAVOS?|CENTIMES?|CENTIMOS?|DOLLARS?|FRANCS?|FRNCS?|FRABCS?|FRANK(?:EN)?|MARKS?|PFENNIG(?:E)?|"
-        r"RENTENPFENNIG|KRONER?|KRONA|KRONEN|KROON|ORE|ÖRE|LIRA|LIRE|PES[EA]TAS?|ESCUDOS?|"
-        r"DINAR(?:A|S)?|DRACH?MA(?:I|ES)?|PIASTRES?|ROUBLES?|RUBLES?|KOPE(?:CK|[CK])S?|GULDEN|GUILDER|"
+        r"POISHA|CENTS?|CENTAVOS?|CENTIMES?|CENTIMOS?|DOLLARS?|FRANCS?|FRNCS?|FRABCS?|FRANK(?:EN|S)?|MARKS?|PFENNIG(?:E)?|"
+        r"RENTENPFENNIG|KRONER?|KRONA|KRONEN|KROON|ORE|ÖRE|LIRA|LIRE|PES[EA]TAS?|PTAS?|ESCUDOS?|"
+        r"DINAR(?:A|S)?|DRACH?I?MA(?:I|ES)?|PIASTRES?|ROUBLES?|RUBLES?|KOPE(?:CK|[CK])S?|GULDEN|GUILDER|"
         r"RAPPEN|GRO[SZ]{1,2}[CY]?(?:Y|E)?|KORUN[AUY]?|HALER(?:OV|OVY|[EUAI])?|HALERA|STOTINKI|STOTINKA|LE[UI]|BAN[I]?|LEVA|FORINT|FILLER|"
         r"YEN|YUAN|J[AI][AI]O|FEN|RUPEES?|RUPIAH|PAISA|ANNAS?|MILS?|MILLIM|FILS?|SOL(?:ES)?|RIALS?|"
         r"RIYALS?|DIRHAMS?|KURUSH|QIRSH|GHIRSH|PARA|SANTIM(?:I|S|U)?|SANTIMAT|SEN|SENE|LIPA|WON|BAHT|SATANG|"
         r"ZLOTY|RAND|REIS|REISS|R[EÉ]IS|REAL|REAIS|AUSTRAL(?:ES)?|SUCRES?|DONG|PESOS?|BOLIVIANOS?|BOLIANOS?|"
         r"CHHERTUM|CCHERTUM|NGULTRUM|LEK|LEK[EË]|QINDARK(?:A|E)?|"
-        r"GROSCHEN|SCHILLING(?:E|S)?|PAISE|PFENNIG(?:E|S)?|RENTENPFENNIG|REICHS?PFENNIG(?:E|S)?|AGOROT|LEPTA|PENNI[A]?|DRACH?M(?:A|ES|AI)|"
+        r"GROSCHEN|SCHILLING(?:E|S)?|PAISE|PFENNIG(?:E|S)?|RENTENPFENNIG|REICHS?PFENNIG(?:E|S)?|NEW\s*AGOR(?:A|OT)|AGOROT|LEPTA|PENNI[A]?|DRACH?I?M(?:A|ES|AI)|"
         r"ZLOTYCH|SENTI|CENTISIMI|CENTESIMI|DOUBLES?|KURU[SŞ]|HELLER|KOPE(?:CK|[CK])S?|MARK?KA[A]?|KUNA|KORUNY|"
-        r"KOBO|NGWEE|AURAR|KRONOR|MILI?EMES?|DALASI|TAMBALA|SENITI|THEBE|BUTUT|"
+        r"KOBO|NGWEE|AURAR|KRONOR|MILL?I?EMES?|DALASI|TAMBALA|SENITI|THEBE|BUTUT|"
         r"KWANZA[S]?|LWEI|KWACHA|KINA|TOEA|CEDI[S]?|PESEWA[S]?|LEONE[S]?|PICE|KREUZER|COLON(?:ES)?|"
         r"HALALA[S]?|BUTUTS?|BOL[IÍ]VAR(?:ES)?|BOLIVARS?|CRUZEIRO[S]?|CRUZIERO[S]?|CRUZADOS?\s*NOVOS?|CRUZADOS?|BAISA[S]?|AGORA|SHILINGI|SHILLINGI|"
-        r"SENGI[S]?|RINGG?ITT?|TOLAR(?:JEV|JA|JV)?|PRUT(?:A|OT|AT)?|SHEQ(?:EL|ALIM)|CORDOBA[S]?|AVOS|LILANGENI|EMALANGENI|"
+        r"SENGI[S]?|RINGG?ITT?|TOLAR(?:JEV|JA|JV)?|PRUT(?:A|OT|AT)?|NEW\s*SHEQ(?:EL|ALIM)|SHEQ(?:EL|ALIM)|CORDOBA[S]?|AVOS|LILANGENI|EMALANGENI|"
         r"NAIRA|CHIAO|CENT[EIÉ]SIMO[S]?|C[EÉ]NTIMO[S]?|CUARTILLO[S]?|HALER[A]?|HALIEROV|MILLIM[S]?|MILLIENE|GUARANI(?:ES)?|PYAS|"
         r"PATACA[S]?|MAKUTA|LIKUTA|PUL[S]?|CENTA[SIU]?|RUFIYAA|KOPIY(?:KA|OK)|LAT[ISU]?|DIRHEM|INTI[S]?|"
         r"PENG[OÖŐ]S?|PENGOE|EYRIR|RUPPIAH|DHINGLO[S]?|DINGLO[S]?|DOKDO[S]?|DOKDA[S]?|TRAMBIYO[S]?|TRAMBIYA[S]?|PAYALO[S]?|KORI[S]?|"
@@ -367,7 +370,9 @@ class CoinSanitizer:
         r"DAM[S]?|SUKA[S]?|MOHAR[S]?|DUIT(?:EN)?|STUI?Y?VER[S]?|ROEPJAH[S]?|CHON|DINERO[S]?|"
         r"THALER[S]?|TALER[S]?|SILBERGROSCHEN|VEREINSTHALER[S]?|REICHTHALER[S]?|"
         r"TALA[S]?|HALIER(?:E|OV)?|STOTIN(?:OV|I|U)?|MARAVEDI[S]?|SALUNG|FUANG|ATT[S]?|SOLOT|PA'?ANGA[S]?|HAU|LIRASI|"
-        r"PULA|TENGE|TIYIN|KRONUR|ZLOTE|PENNA|BALBOA[S]?|SENTIMO[S]?|LISENTE|SENTE|THETRI|LIVRE[S]?|AFGHANI[S]?|POUNDS?"
+        r"PULA|TENGE|TIYIN|KRONUR|ZLOTE|PENNA|BALBOA[S]?|SENTIMO[S]?|LISENTE|SENTE|THETRI|LIVRE[S]?|AFGHANI[S]?|POUNDS?|"
+        r"NEW\s*PESOS?|NUEVOS?\s*PESOS?|NEW\s*SOL(?:ES)?|NUEVOS?\s*SOL(?:ES)?|NEW\s*RUPEES?|"
+        r"PAI|MILIM[S]?|SOLS|LEV|BAIZA[S]?|LIROT|KUNE|KOBOS|CASH(?:\s*COIN)?"
     )
 
     NUM_WORDS = {
@@ -383,9 +388,17 @@ class CoinSanitizer:
         "THREE HUNDRED": "300", "THREE-HUNDRED": "300", "THREEHUNDRED": "300",
         "FOUR HUNDRED": "400", "FOUR-HUNDRED": "400", "FOURHUNDRED": "400",
         "FIVE HUNDRED": "500", "FIVE-HUNDRED": "500", "FIVEHUNDRED": "500",
-        "HUNDRED": "100", "HALF": "1/2", "QUARTER": "1/4",
+        "HUNDRED": "100",
+        "ONE THOUSAND": "1000", "ONE-THOUSAND": "1000",
+        "TWO THOUSAND": "2000", "FIVE THOUSAND": "5000",
+        "TEN THOUSAND": "10000", "TWENTY THOUSAND": "20000",
+        "TWENTY FIVE THOUSAND": "25000", "FIFTY THOUSAND": "50000",
+        "ONE HUNDRED THOUSAND": "100000", "THOUSAND": "1000",
+        "HALF": "1/2", "QUARTER": "1/4",
         "THIRD": "1/3", "FOURTH": "1/4", "FIFTH": "1/5", "TENTH": "1/10",
+        "5 TENTHS": "5/10", "FIVE TENTHS": "5/10", "FIVE-TENTHS": "5/10",
         "TWELFTH": "1/12", "TWELTH": "1/12",
+        "40TH": "1/40", "FORTIETH": "1/40", "ONE FORTIETH": "1/40",
     }
 
     # Common typographical errors in titles/denominations
@@ -395,6 +408,7 @@ class CoinSanitizer:
         (r"(?i)\bhalfpennyd\b", "Halfpenny", "Fixed 'halfpennyd' typo"),
         (r"(?i)\bfarthingd\b", "Farthing", "Fixed 'farthingd' typo"),
         (r"(?i)\bthreepenced\b", "Threepence", "Fixed 'threepenced' typo"),
+        (r"(?i)\bthreepencxe\b", "Threepence", "Fixed 'threepencxe' typo"),
         (r"(?i)\bsixpenced\b", "Sixpence", "Fixed 'sixpenced' typo"),
         (r"(?i)\bshillingd\b", "Shilling", "Fixed 'shillingd' typo"),
         (r"(?i)\bbolianos?\b", "Boliviano", "Fixed 'boliano' typo to Boliviano"),
@@ -410,14 +424,34 @@ class CoinSanitizer:
         (r"(?i)\bedwaed\b", (lambda m: "EDWARD" if m.group(0).isupper() else "Edward"), "Fixed 'edwaed' typo"),
         (r"(?i)\b(?:geoprge|georgen|geortge|geprge|grorge)\b", (lambda m: "GEORGE" if m.group(0).isupper() else "George"), "Fixed 'George' typo"),
         (r"(?i)\bfarhing\b", (lambda m: "FARTHING" if m.group(0).isupper() else "Farthing"), "Fixed 'farhing' typo to Farthing"),
-        (r"(?i)\bpesatas\b", (lambda m: "PESETAS" if m.group(0).isupper() else "Pesetas"), "Fixed 'pesatas' typo"),
-        (r"(?i)\boine\b", (lambda m: "ONE" if m.group(0).isupper() else "One"), "Fixed 'oine' typo to One"),
+        (r"(?i)\b(?:pesatas|peatas|pesats|pestas)\b", (lambda m: "PESETAS" if m.group(0).isupper() else "Pesetas"), "Fixed 'pesatas' typo"),
+        (r"(?i)\b(?:oine|oen|0ne)\b", (lambda m: "ONE" if m.group(0).isupper() else "One"), "Fixed 'oine/oen/0ne' typo to One"),
+        (r"(?i)\bI00\b", "100", "Fixed 'I00' typo to 100"),
+        (r"(?i)\bfivee\b", (lambda m: "FIVE" if m.group(0).isupper() else "Five"), "Fixed 'fivee' typo to Five"),
+        (r"(?i)\bfity\b", (lambda m: "FIFTY" if m.group(0).isupper() else "Fifty"), "Fixed 'fity' typo to Fifty"),
+        (r"(?i)\byen\s+(francs?)\b", r"TEN \1", "Fixed 'YEN FRANCS' typo to TEN FRANCS"),
+        (r"(?i)\byten\b", (lambda m: "TEN" if m.group(0).isupper() else "Ten"), "Fixed 'yten' typo to Ten"),
+        (r"(?i)\bten\s+ten\b", "TEN", "Fixed duplicated 'TEN TEN' to TEN"),
+        (r"(?i)\bzloltych\b", (lambda m: "ZLOTYCH" if m.group(0).isupper() else "Zlotych"), "Fixed 'zloltych' typo to Zlotych"),
         (r"(?i)\btwentyy\b", (lambda m: "TWENTY" if m.group(0).isupper() else "Twenty"), "Fixed 'twentyy' typo to Twenty"),
         (r"(?i)\bkorunu\b", "1 Koruna", "Normalized 'korunu' to 1 Koruna"),
         (r"(?i)\bunitd\s+states\b", (lambda m: "UNITED STATES" if m.group(0).isupper() else "United States"), "Fixed 'unitd states' typo"),
-        (r"(?i)\bshillimg\b", (lambda m: "SHILLING" if m.group(0).isupper() else "Shilling"), "Fixed 'shillimg' typo"),
+        (r"(?i)\b(?:shillimg|shillngs)\b", (lambda m: "SHILLINGS" if m.group(0).lower().endswith("s") else ("SHILLING" if m.group(0).isupper() else "Shilling")), "Fixed 'shillimg/shillngs' typo"),
         (r"(?i)\bywo\b", (lambda m: "TWO" if m.group(0).isupper() else "Two"), "Fixed 'ywo' typo"),
-        (r"(?i)\bhalpenny\b", (lambda m: "HALFPENNY" if m.group(0).isupper() else "Halfpenny"), "Fixed 'halpenny' typo"),
+        (r"(?i)\b(?:halpenny|half\s*peny)\b", (lambda m: "HALFPENNY" if m.group(0).isupper() else "Halfpenny"), "Fixed 'halpenny/half peny' typo"),
+        (r"(?i)\bpeny\b", (lambda m: "PENNY" if m.group(0).isupper() else "Penny"), "Fixed 'peny' typo"),
+        (r"(?i)\bccents\b", (lambda m: "CENTS" if m.group(0).isupper() else "Cents"), "Fixed 'ccents' typo"),
+        (r"(?i)\b(?:pfenning|pfnnig|pffenig)\b", (lambda m: "PFENNIG" if m.group(0).isupper() else "Pfennig"), "Fixed Pfennig typo"),
+        (r"(?i)\brenten\s+pfennig\b", (lambda m: "RENTENPFENNIG" if m.group(0).isupper() else "Rentenpfennig"), "Normalized 'Renten Pfennig'"),
+        (r"(?i)\bmaarka\b", (lambda m: "MARKKA" if m.group(0).isupper() else "Markka"), "Fixed 'maarka' typo to Markka"),
+        (r"(?i)\bpenna\b", (lambda m: "PENNIA" if m.group(0).isupper() else "Pennia"), "Fixed 'penna' typo to Pennia"),
+        (r"(?i)\bgulen\b", (lambda m: "GULDEN" if m.group(0).isupper() else "Gulden"), "Fixed 'gulen' typo to Gulden"),
+        (r"(?i)\btolarjo\b", (lambda m: "TOLARJEV" if m.group(0).isupper() else "Tolarjev"), "Fixed 'tolarjo' typo to Tolarjev"),
+        (r"(?i)\bdolar\b", (lambda m: "DOLLAR" if m.group(0).isupper() else "Dollar"), "Fixed 'dolar' typo to Dollar"),
+        (r"(?i)\bpa\s+anga\b", "Pa'anga", "Normalized 'PA ANGA' to Pa'anga"),
+        (r"(?i)\b(\d+)\s+thousand\b", (lambda m: str(int(m.group(1)) * 1000)), "Normalized '<N> THOUSAND' to numeric value"),
+        (r"(?i)\b5\s+tenths?\b", "1/2", "Normalized '5 TENTHS' to 1/2"),
+        (r"(?i)\b40th\s+(?=qirsh|para)\b", "1/40 ", "Normalized '40TH' before Qirsh/Para to 1/40"),
         (r"(?i)\btwentyfive\b", (lambda m: "TWENTY FIVE" if m.group(0).isupper() else "Twenty Five"), "Separated 'twentyfive'"),
         (r"(?i)\bitalyfive\b", (lambda m: "ITALY FIVE" if m.group(0).isupper() else "Italy Five"), "Separated 'italyfive'"),
         (r"(?i)\bafganistan\b", (lambda m: "AFGHANISTAN" if m.group(0).isupper() else "Afghanistan"), "Fixed 'afganistan' misspelling to Afghanistan"),
@@ -526,195 +560,324 @@ class CoinSanitizer:
             s = s.rstrip("'")
         return s
 
+    # Bidirectional singular <-> plural currency unit pairs (singular used for quantity <= 1.0, plural for > 1.0)
+    SINGULAR_PLURAL_UNIT_PAIRS = [
+        ("Franc", "Francs"),
+        ("Cent", "Cents"),
+        ("Centime", "Centimes"),
+        ("Centavo", "Centavos"),
+        ("Centesimo", "Centesimos"),
+        ("Centimo", "Centimos"),
+        ("Sentimo", "Sentimos"),
+        ("Dollar", "Dollars"),
+        ("Peso", "Pesos"),
+        ("New Peso", "New Pesos"),
+        ("Peseta", "Pesetas"),
+        ("Escudo", "Escudos"),
+        ("Rupee", "Rupees"),
+        ("Anna", "Annas"),
+        ("Mil", "Mils"),
+        ("Millieme", "Milliemes"),
+        ("Piastre", "Piastres"),
+        ("Rouble", "Roubles"),
+        ("Kopeck", "Kopecks"),
+        ("Sol", "Soles"),
+        ("New Sol", "New Soles"),
+        ("Bolivar", "Bolivares"),
+        ("Cruzeiro", "Cruzeiros"),
+        ("Cruzado", "Cruzados"),
+        ("Sucre", "Sucres"),
+        ("Colon", "Colones"),
+        ("Cordoba", "Cordobas"),
+        ("Leone", "Leones"),
+        ("Butut", "Bututs"),
+        ("Double", "Doubles"),
+        ("Pound", "Pounds"),
+        ("Schilling", "Schillings"),
+        ("Mark", "Marks"),
+        ("Dirham", "Dirhams"),
+        ("Rial", "Rials"),
+        ("Riyal", "Riyals"),
+        ("Afghani", "Afghanis"),
+        ("Kwanza", "Kwanzas"),
+        ("Austral", "Australes"),
+        ("Guarani", "Guaranies"),
+        ("Drachma", "Drachmai"),
+        ("Markka", "Markkaa"),
+        ("Penni", "Pennia"),
+        ("Tolar", "Tolarjev"),
+        ("Lev", "Leva"),
+        ("Stotinka", "Stotinki"),
+        ("Leu", "Lei"),
+        ("Kopiyka", "Kopiyok"),
+        ("Agora", "Agorot"),
+        ("New Agora", "New Agorot"),
+        ("Pruta", "Prutot"),
+        ("Sheqel", "Sheqalim"),
+        ("New Sheqel", "New Sheqalim"),
+        ("Balboa", "Balboas"),
+        ("Cuartillo", "Cuartillos"),
+        ("Dinero", "Dineros"),
+        ("Kyat", "Kyats"),
+        ("Mohar", "Mohars"),
+        ("Dam", "Dams"),
+        ("Suka", "Sukas"),
+        ("Duit", "Duiten"),
+        ("Inti", "Intis"),
+        ("Mazuna", "Mazunas"),
+        ("Sengi", "Sengis"),
+        ("Kori", "Koris"),
+        ("Kuna", "Kune"),
+        ("Ban", "Bani"),
+        ("Eyrir", "Aurar"),
+        ("Lats", "Lati"),
+        ("Santims", "Santimi"),
+        ("Litas", "Litai"),
+        ("Centas", "Centai"),
+    ]
+
+    @classmethod
+    def normalize_unit_for_quantity(cls, unit_str: str, fv_num: Optional[float] = None, country: str = "") -> str:
+        """
+        Normalizes a currency unit's spelling/casing and adjusts singular vs. plural
+        form when numeric quantity `fv_num` is known (<= 1.0 -> singular, > 1.0 -> plural).
+        """
+        if not unit_str:
+            return ""
+        u = re.sub(r"\s+", " ", unit_str.strip()).title()
+        u_low = u.lower()
+        c_low = (country or "").lower()
+        is_plural: Optional[bool] = (fv_num > 1.0) if fv_num is not None else None
+
+        def _pick(singular: str, plural: str, default_is_plural: bool) -> str:
+            if is_plural is None:
+                return plural if default_is_plural else singular
+            return plural if is_plural else singular
+
+        # 1. Typos and canonical base mappings
+        if u_low in ("pesata", "pesatas", "ptas", "pta", "peatas", "pesats", "pestas", "peseta", "pesetas"):
+            return _pick("Peseta", "Pesetas", u_low.endswith("s") or u_low == "pta")
+        if u_low in ("frabc", "frabcs", "frnc", "frncs", "frank", "franks", "franken", "franc", "francs"):
+            return _pick("Franc", "Francs", u_low.endswith("s") or u_low == "franken")
+        if u_low in ("ringit", "ringitt", "ringgit", "ringgits"):
+            return "Ringgit"
+        if u_low in ("reichpfennig", "reichspfennig", "reichspfennige", "reichspfennigs"):
+            return "Reichspfennig"
+        if u_low in ("rentenpfennig", "rentenpfennige", "rentenpfennigs", "renten pfennig"):
+            return "Rentenpfennig"
+        if u_low in ("pfennig", "pfennige", "pfennigs"):
+            return "Pfennig"
+        if u_low in ("shillingi", "shilingi"):
+            return "Shilingi"
+        if u_low in ("milliene", "millienes", "milieme", "miliemes", "millieme", "milliemes"):
+            return _pick("Millieme", "Milliemes", u_low.endswith("s"))
+        if u_low in ("centesimo", "centesimos", "centésimo", "centésimos", "centisimo", "centisimos", "centesimi", "centisimi"):
+            if "ital" in c_low or u_low in ("centesimi", "centisimi"):
+                return _pick("Centesimo", "Centesimi", u_low.endswith("i"))
+            return _pick("Centesimo", "Centesimos", u_low.endswith("s"))
+        if u_low in ("centimo", "centimos", "céntimo", "céntimos"):
+            return _pick("Centimo", "Centimos", u_low.endswith("s"))
+        if u_low in ("dirhem", "dirhems", "dirham", "dirhams"):
+            return _pick("Dirham", "Dirhams", u_low.endswith("s"))
+        if u_low in ("ruble", "rubles", "rouble", "roubles"):
+            return _pick("Rouble", "Roubles", u_low.endswith("s"))
+        if u_low in ("fil", "fils"):
+            return "Fils" if (is_plural is True or u_low == "fils") else "Fil"
+        if u_low in ("drachma", "drachmai", "dracma", "dracmai", "drachmes", "drachme", "drachimes"):
+            return _pick("Drachma", "Drachmai", u_low in ("drachmai", "dracmai", "drachmes", "drachimes"))
+        if u_low in ("new sheqel", "new sheqalim"):
+            return _pick("New Sheqel", "New Sheqalim", u_low.endswith("m"))
+        if u_low in ("sheqel", "sheqalim"):
+            return _pick("Sheqel", "Sheqalim", u_low.endswith("m"))
+        if u_low in ("new agora", "new agorot"):
+            return _pick("New Agora", "New Agorot", u_low.endswith("t"))
+        if u_low in ("agora", "agorot"):
+            return _pick("Agora", "Agorot", u_low.endswith("t"))
+        if u_low in ("grosz", "grosze", "groszy", "grozsy", "grozcy"):
+            return _pick("Grosz", "Groszy", u_low != "grosz")
+        if u_low in ("zloty", "zlote", "zlotych", "złoty", "złote", "złotych"):
+            return _pick("Zloty", "Zlote", u_low not in ("zloty", "złoty"))
+        if u_low in ("markka", "markkaa", "markaa"):
+            return _pick("Markka", "Markkaa", u_low in ("markkaa", "markaa"))
+        if u_low in ("jiao", "jaio"):
+            return "Jiao"
+        if u_low in ("tolarjev", "tolarja", "tolarjv", "tolar"):
+            return _pick("Tolar", "Tolarjev", u_low in ("tolarjev", "tolarjv", "tolarja"))
+        if u_low in ("reis", "réis", "reiss"):
+            return "Reis"
+        if u_low in ("pruta", "prutat", "prutot"):
+            return _pick("Pruta", "Prutot", u_low == "prutot")
+        if u_low in ("boliano", "bolianos", "bolivianos", "boliviano"):
+            return "Boliviano"
+        if u_low in ("cchertum", "chhertum"):
+            return "Chhertum"
+        if u_low in ("halere", "haleru", "haler", "halera", "halierov", "haliere", "halier"):
+            return "Halierov" if "slovak" in c_low else "Haleru"
+        if u_low in ("korunu", "koruna", "koruny", "korun"):
+            if is_plural is True:
+                return "Korun"
+            return "Korun" if u_low in ("korun", "korunu", "koruny") else "Koruna"
+        if u_low.startswith("kope"):
+            return _pick("Kopeck", "Kopecks", u_low.endswith("s"))
+        if u_low in ("pengo", "pengos", "pengö", "pengös", "pengő", "pengős", "pengoe"):
+            return "Pengo"
+        if u_low in ("rupiah", "rupiahs", "ruppiah", "ruppiahs"):
+            return "Rupiah"
+        if u_low in ("dhinglo", "dhinglos", "dinglo"):
+            return "Dhinglo"
+        if u_low in ("dokdo", "dokdos", "dokda"):
+            return "Dokda" if u_low.endswith("a") else "Dokdo"
+        if u_low in ("trambiyo", "trambiyos", "trambiya"):
+            return "Trambiyo"
+        if u_low in ("payalo", "payalos"):
+            return "Payalo"
+        if u_low in ("lire", "lira", "lirasi"):
+            if u_low == "lirasi":
+                return "Lira"
+            if "ital" in c_low:
+                return _pick("Lira", "Lire", u_low == "lire")
+            return "Lira" if u_low == "lira" else "Lire"
+        if u_low in ("rin", "rins"):
+            return "Rin"
+        if u_low in ("denar", "denari", "denars"):
+            return "Denar" if u_low in ("denar", "denars") else "Denari"
+        if u_low == "deni":
+            return "Deni"
+        if u_low == "laari":
+            return "Laari"
+        if u_low == "falus":
+            return "Falus"
+        if u_low in ("stuiver", "stuyver", "stuivers"):
+            return "Stuiver"
+        if u_low in ("roepjah", "roepjahs"):
+            return "Roepjah"
+        if u_low in ("chon", "chons"):
+            return "Chon"
+        if u_low in ("bolivar", "bolivares", "bolívares", "bolivars", "bolívar"):
+            return _pick("Bolivar", "Bolivares", u_low not in ("bolivar", "bolívar"))
+        if u_low in ("sol", "soles", "sols"):
+            return _pick("Sol", "Soles", u_low != "sol")
+        if u_low in ("new sol", "nuevo sol", "new soles", "nuevos soles"):
+            return _pick("New Sol", "New Soles", u_low.endswith("s"))
+        if u_low in ("new peso", "nuevo peso", "new pesos", "nuevos pesos"):
+            return _pick("New Peso", "New Pesos", u_low.endswith("s"))
+        if u_low in ("new rupee", "new rupees"):
+            return _pick("Rupee", "Rupees", u_low.endswith("s"))
+        if u_low in ("milim", "milims", "millim", "millims"):
+            return "Milim"
+        if u_low in ("baisa", "baisas", "baiza", "baizas"):
+            return "Baisa"
+        if u_low == "lirot":
+            return "Lirot"
+        if u_low in ("kobo", "kobos"):
+            return "Kobo"
+        if u_low in ("penni", "pennia", "penna"):
+            return _pick("Penni", "Pennia", u_low != "penni")
+        if u_low in ("cash", "cash coin"):
+            return "Cash"
+        if u_low in ("thaler", "thalers", "taler", "talers"):
+            return "Thaler" if "th" in u_low else "Taler"
+        if u_low in ("silbergroschen", "silbergroschens"):
+            return "Silbergroschen"
+        if u_low in ("vereinsthaler", "vereinsthalers"):
+            return "Vereinsthaler"
+        if u_low in ("reichsthaler", "reichsthalers", "reichstaler"):
+            return "Reichsthaler"
+        if u_low in ("tala", "talas"):
+            return "Tala"
+        if u_low in ("stotin", "stotinov", "stotini", "stotinu"):
+            return _pick("Stotin", "Stotinov", u_low != "stotin")
+        if u_low in ("seniti", "senitis"):
+            return "Seniti"
+        if u_low in ("halala", "halalas"):
+            return "Halala"
+        if u_low in ("maravedi", "maravedis"):
+            return "Maravedis"
+        if u_low in ("salung", "salungs"):
+            return "Salung"
+        if u_low in ("fuang", "fuangs"):
+            return "Fuang"
+        if u_low in ("att", "atts"):
+            return "Att"
+        if u_low == "solot":
+            return "Solot"
+        if u_low in ("pa'anga", "paanga", "paangas"):
+            return "Pa'anga"
+        if u_low == "hau":
+            return "Hau"
+        if u_low in ("kurus", "kuruş", "kurush"):
+            return "Kurus"
+        if u_low in ("cruzado", "cruzados", "cruzado novo", "cruzados novos", "cruziero", "cruzieros", "cruzeiro", "cruzeiros"):
+            if "cruzado" in u_low:
+                return _pick("Cruzado", "Cruzados", u_low in ("cruzados", "cruzados novos"))
+            return _pick("Cruzeiro", "Cruzeiros", u_low.endswith("s"))
+        if u_low in ("schilling", "schillinge", "schillings"):
+            return _pick("Schilling", "Schillings", u_low != "schilling")
+        if u_low in ("dinar", "dinars", "dinara"):
+            if "yugoslav" in c_low:
+                return _pick("Dinar", "Dinara", u_low in ("dinars", "dinara"))
+            if u_low == "dinara":
+                return _pick("Dinar", "Dinara", True)
+            return _pick("Dinar", "Dinars", u_low == "dinars")
+        if u_low in ("krone", "kroner"):
+            if any(k in c_low for k in ("denmark", "danish", "norway", "norwegian", "greenland", "faroe")):
+                return _pick("Krone", "Kroner", u_low == "kroner")
+            return _pick("Krone", "Kroner", u_low == "kroner")
+        if u_low in ("krona", "kronor", "kronur"):
+            if "iceland" in c_low or u_low == "kronur":
+                return _pick("Krona", "Kronur", u_low == "kronur")
+            return _pick("Krona", "Kronor", u_low == "kronor")
+
+        # 2. Check standard singular/plural table
+        for sing, plur in cls.SINGULAR_PLURAL_UNIT_PAIRS:
+            if u_low == sing.lower():
+                return _pick(sing, plur, False)
+            if u_low == plur.lower():
+                return _pick(sing, plur, True)
+
+        return u
+
+    @classmethod
+    def _parse_numeric_quantity(cls, raw_val: str) -> Optional[float]:
+        """Parses an integer, decimal, mixed fraction ('2 1/2', '2½'), or simple fraction ('1/2', '½') to float."""
+        if not raw_val:
+            return None
+        s = raw_val.strip()
+        frac_map = {
+            "½": " 1/2", "¼": " 1/4", "¾": " 3/4", "⅓": " 1/3", "⅔": " 2/3",
+            "⅕": " 1/5", "⅖": " 2/5", "⅗": " 3/5", "⅘": " 4/5",
+            "⅙": " 1/6", "⅚": " 5/6", "⅛": " 1/8", "⅜": " 3/8", "⅝": " 5/8", "⅞": " 7/8",
+        }
+        for k, v in frac_map.items():
+            s = s.replace(k, v)
+        s = re.sub(r"\s+", " ", s).strip()
+        try:
+            if "/" in s:
+                parts = s.split()
+                if len(parts) == 2:
+                    whole = float(parts[0])
+                    n, d = parts[1].split("/")
+                    return whole + (float(n) / float(d))
+                n, d = s.replace(" ", "").split("/")
+                return float(n) / float(d)
+            return float(s.replace(",", "."))
+        except (ValueError, ZeroDivisionError):
+            return None
+
     @classmethod
     def _extract_world_denomination(cls, text: str, country: str = "") -> Tuple[Optional[str], Optional[str], Optional[float]]:
         if not text:
             return None, None, None
 
-        def _normalize_unit(unit_str: str) -> str:
-            u = unit_str.title()
-            u_low = u.lower()
-            if u_low == "pesatas":
-                return "Pesetas"
-            elif u_low in ("drachma", "drachmai", "dracma", "dracmai", "drachmes", "drachme"):
-                return "Drachmai" if u_low in ("drachmai", "dracmai") else "Drachma"
-            elif u_low in ("grosz", "grosze", "groszy", "grozsy", "grozcy"):
-                return "Grosz" if u_low == "grosz" else "Groszy"
-            elif u_low in ("milliemes", "millieme", "miliemes", "milieme"):
-                return "Milliemes" if u_low.endswith("s") else "Millieme"
-            elif u_low in ("markka", "markkaa", "markaa"):
-                return "Markkaa" if u_low in ("markkaa", "markaa") else "Markka"
-            elif u_low in ("jiao", "jaio"):
-                return "Jiao"
-            elif u_low in ("tolarjev", "tolarja", "tolarjv", "tolar"):
-                return "Tolarjev" if u_low in ("tolarjev", "tolarjv") else "Tolar"
-            elif u_low in ("reis", "réis", "reiss"):
-                return "Reis"
-            elif u_low in ("pruta", "prutat", "prutot"):
-                return "Prutot" if u_low == "prutot" else "Pruta"
-            elif u_low in ("boliano", "bolianos", "bolivianos"):
-                return "Boliviano"
-            elif u_low in ("cchertum", "chhertum"):
-                return "Chhertum"
-            elif u_low in ("frabc", "frabcs", "frnc", "frncs", "frank", "franken"):
-                return "Francs" if u_low.endswith("s") or u_low in ("frabcs", "frncs", "franken") else "Franc"
-            elif u_low in ("sengi", "sengis"):
-                return "Sengis" if u_low.endswith("s") else "Sengi"
-            elif u_low in ("halere", "haleru", "haler", "halera", "halierov", "haliere", "halier"):
-                return "Halierov" if "slovak" in (country or "").lower() else "Haleru"
-            elif u_low in ("korunu", "koruna", "koruny", "korun"):
-                return "Korun" if u_low in ("korun", "korunu", "koruny") else "Koruna"
-            elif u_low.startswith("kope"):
-                return "Kopecks" if u_low.endswith("s") else "Kopeck"
-            elif u_low in ("pengo", "pengos", "pengö", "pengös", "pengő", "pengős", "pengoe"):
-                return "Pengo"
-            elif u_low in ("eyrir", "aurar"):
-                return "Eyrir" if u_low == "eyrir" else "Aurar"
-            elif u_low in ("rupiah", "rupiahs", "ruppiah", "ruppiahs"):
-                return "Rupiah"
-            elif u_low in ("dhinglo", "dhinglos", "dinglo"):
-                return "Dhinglo"
-            elif u_low in ("dokdo", "dokdos", "dokda"):
-                return "Dokda" if u_low.endswith("a") else "Dokdo"
-            elif u_low in ("trambiyo", "trambiyos", "trambiya"):
-                return "Trambiyo"
-            elif u_low in ("payalo", "payalos"):
-                return "Payalo"
-            elif u_low in ("kori", "koris"):
-                return "Kori" if u_low == "kori" else "Koris"
-            elif u_low in ("centesimi", "centesimo", "centisimi", "centisimo"):
-                return "Centesimo" if u_low.endswith("o") else "Centesimi"
-            elif u_low in ("lire", "lira"):
-                return "Lira" if u_low == "lira" else "Lire"
-            elif u_low in ("rin", "rins"):
-                return "Rin"
-            elif u_low in ("lats", "lati", "latu", "lat"):
-                return "Lats" if u_low in ("lats", "lat") else "Lati"
-            elif u_low in ("santims", "santimi", "santimu", "santim"):
-                return "Santims" if u_low in ("santims", "santim") else "Santimi"
-            elif u_low in ("litas", "litai", "litu"):
-                return "Litas" if u_low == "litas" else "Litai"
-            elif u_low in ("centas", "centai", "centu"):
-                return "Centas" if u_low == "centas" else "Centai"
-            elif u_low in ("denar", "denari", "denars"):
-                return "Denar" if u_low in ("denar", "denars") else "Denari"
-            elif u_low == "deni":
-                return "Deni"
-            elif u_low == "laari":
-                return "Laari"
-            elif u_low in ("mazuna", "mazunas"):
-                return "Mazuna" if u_low == "mazuna" else "Mazunas"
-            elif u_low == "falus":
-                return "Falus"
-            elif u_low in ("kyat", "kyats"):
-                return "Kyat" if u_low == "kyat" else "Kyats"
-            elif u_low in ("mohar", "mohars"):
-                return "Mohar" if u_low == "mohar" else "Mohars"
-            elif u_low in ("dam", "dams"):
-                return "Dam" if u_low == "dam" else "Dams"
-            elif u_low in ("suka", "sukas"):
-                return "Suka" if u_low == "suka" else "Sukas"
-            elif u_low in ("duit", "duiten"):
-                return "Duit" if u_low == "duit" else "Duiten"
-            elif u_low in ("stuiver", "stuyver", "stuivers"):
-                return "Stuiver"
-            elif u_low in ("roepjah", "roepjahs"):
-                return "Roepjah"
-            elif u_low in ("chon", "chons"):
-                return "Chon"
-            elif u_low in ("balboa", "balboas"):
-                return "Balboa" if u_low == "balboa" else "Balboas"
-            elif u_low in ("centesimo", "centesimos", "centésimo", "centésimos"):
-                return "Centesimo" if u_low in ("centesimo", "centésimo") else "Centesimos"
-            elif u_low in ("bolivar", "bolivares", "bolívares", "bolivars", "bolívar"):
-                return "Bolivar" if u_low in ("bolivar", "bolívar") else "Bolivares"
-            elif u_low in ("centimo", "centimos", "céntimo", "céntimos"):
-                return "Centimos" if u_low.endswith("s") else "Centimo"
-            elif u_low in ("cuartillo", "cuartillos"):
-                return "Cuartillo" if u_low == "cuartillo" else "Cuartillos"
-            elif u_low in ("dinero", "dineros"):
-                return "Dinero" if u_low == "dinero" else "Dineros"
-            elif u_low in ("sol", "soles"):
-                return "Sol" if u_low == "sol" else "Soles"
-            elif u_low in ("inti", "intis"):
-                return "Inti" if u_low == "inti" else "Intis"
-            elif u_low in ("zloty", "zlote", "zlotych", "złoty", "złote", "złotych"):
-                return "Zloty" if u_low in ("zloty", "złoty") else "Zlote"
-            elif u_low in ("grosz", "grosze", "groszy"):
-                return "Grosz" if u_low == "grosz" else "Groszy"
-            elif u_low in ("thaler", "thalers", "taler", "talers"):
-                return "Thaler" if "th" in u_low else "Taler"
-            elif u_low in ("silbergroschen", "silbergroschens"):
-                return "Silbergroschen"
-            elif u_low in ("vereinsthaler", "vereinsthalers"):
-                return "Vereinsthaler"
-            elif u_low in ("reichsthaler", "reichsthalers", "reichstaler"):
-                return "Reichsthaler"
-            elif u_low in ("leu", "lei"):
-                return "Leu" if u_low == "leu" else "Lei"
-            elif u_low in ("ban", "bani"):
-                return "Ban" if u_low == "ban" else "Bani"
-            elif u_low in ("tala", "talas"):
-                return "Tala"
-            elif u_low in ("stotin", "stotinov", "stotini", "stotinu"):
-                return "Stotin" if u_low == "stotin" else "Stotinov"
-            elif u_low in ("seniti", "senitis"):
-                return "Seniti"
-            elif u_low in ("halala", "halalas"):
-                return "Halala" if u_low == "halala" else "Halalas"
-            elif u_low == "lirasi":
-                return "Lira"
-            elif u_low in ("maravedi", "maravedis"):
-                return "Maravedis"
-            elif u_low in ("salung", "salungs"):
-                return "Salung"
-            elif u_low in ("fuang", "fuangs"):
-                return "Fuang"
-            elif u_low in ("att", "atts"):
-                return "Att"
-            elif u_low == "solot":
-                return "Solot"
-            elif u_low in ("pa'anga", "paanga", "paangas"):
-                return "Pa'anga"
-            elif u_low == "hau":
-                return "Hau"
-            elif u_low in ("kurus", "kuruş", "kurush"):
-                return "Kurus"
-            elif u_low in ("cruzado", "cruzados", "cruzado novo", "cruzados novos", "cruziero", "cruzieros"):
-                return "Cruzados" if u_low in ("cruzados", "cruzados novos", "cruzieros") else "Cruzado"
-            elif u_low in ("schilling", "schillinge", "schillings"):
-                return "Schilling" if u_low == "schilling" else "Schillings"
-            elif u_low in ("pfennig", "pfennige", "pfennigs"):
-                return "Pfennig"
-            elif u_low in ("reichspfennig", "reichspfennige", "reichspfennigs"):
-                return "Reichspfennig"
-            elif u_low in ("rentenpfennig", "rentenpfennige", "rentenpfennigs"):
-                return "Rentenpfennig"
-            return u
-
         # Check numeric and fractional patterns e.g. "1/2 Dinar", "2 1/2 Guilders", "1000 Reis", "50 Cents"
         num_match = re.search(r"\b(\d+\s+\d+/\d+|\d+\s*/\s*\d+|\d+(?:[.,]\d+)?)\s*(" + cls.WORLD_CURRENCY_UNITS + r")\b", text, re.IGNORECASE)
         if num_match:
             raw_val = num_match.group(1).strip()
-            raw_unit = _normalize_unit(num_match.group(2))
+            numeric_val = cls._parse_numeric_quantity(raw_val)
+            raw_unit = cls.normalize_unit_for_quantity(num_match.group(2), numeric_val, country=country)
             denom_name = raw_unit
             clean_fv_str = re.sub(r"\s+", " ", raw_val)
             face_value = cls.format_face_value_unicode(f"{clean_fv_str} {raw_unit}")
-            numeric_val = None
-            try:
-                if "/" in raw_val:
-                    parts = raw_val.split()
-                    if len(parts) == 2:
-                        whole = float(parts[0])
-                        n, d = parts[1].split("/")
-                        numeric_val = whole + (float(n) / float(d))
-                    else:
-                        n, d = raw_val.replace(" ", "").split("/")
-                        numeric_val = float(n) / float(d)
-                else:
-                    numeric_val = float(raw_val.replace(",", ""))
-            except (ValueError, ZeroDivisionError):
-                numeric_val = None
             return denom_name, face_value, numeric_val
 
         # Check word pattern e.g. "Ten Dinars", "One Real", "Twenty Rials"
@@ -723,18 +886,10 @@ class CoinSanitizer:
         if word_match:
             word_str = re.sub(r"\s+", " ", word_match.group(1).upper())
             val = cls.NUM_WORDS.get(word_str, word_str)
-            raw_unit = _normalize_unit(word_match.group(2))
+            numeric_val = cls._parse_numeric_quantity(val)
+            raw_unit = cls.normalize_unit_for_quantity(word_match.group(2), numeric_val, country=country)
             denom_name = raw_unit
             face_value = cls.format_face_value_unicode(f"{val} {raw_unit}")
-            numeric_val = None
-            try:
-                if "/" in val:
-                    n, d = val.replace(" ", "").split("/")
-                    numeric_val = float(n) / float(d)
-                else:
-                    numeric_val = float(val)
-            except (ValueError, ZeroDivisionError):
-                numeric_val = None
             return denom_name, face_value, numeric_val
 
         # Check C abbreviation e.g. "25C", "50C", "10C", "1C" (e.g. Bermuda 25C 1973)
@@ -755,6 +910,43 @@ class CoinSanitizer:
             except ValueError:
                 numeric_val = None
             return denom_name, face_value, numeric_val
+
+        # Country-specific shorthand currency letters (e.g. Spain 25P -> 25 Pesetas, Germany 10P -> 10 Pfennig,
+        # South Africa 5R -> 5 Rand, Italy 200L -> 200 Lire, Netherlands 2.5G -> 2½ Gulden, France 100 1954 -> 100 Francs)
+        c_lower = (country or "").lower()
+        if "spain" in c_lower:
+            p_match = re.search(r"\b(\d{1,3})\s*P\b", text, re.IGNORECASE)
+            if p_match:
+                val = p_match.group(1)
+                return "Pesetas", f"{val} Pesetas", float(val)
+        elif "german" in c_lower:
+            p_match = re.search(r"\b(\d{1,3})\s*P\b", text, re.IGNORECASE)
+            if p_match:
+                val = p_match.group(1)
+                return "Pfennig", f"{val} Pfennig", float(val)
+        elif "south africa" in c_lower:
+            r_match = re.search(r"\b(\d{1,3})\s*R\b", text, re.IGNORECASE)
+            if r_match:
+                val = r_match.group(1)
+                return "Rand", f"{val} Rand", float(val)
+        elif "italy" in c_lower:
+            l_match = re.search(r"\b(\d{1,4})\s*L\b", text, re.IGNORECASE)
+            if l_match:
+                val = l_match.group(1)
+                return "Lire", f"{val} Lire", float(val)
+        elif "netherland" in c_lower:
+            g_match = re.search(r"\b(\d+(?:[.,]\d+)?)\s*G\b", text, re.IGNORECASE)
+            if g_match:
+                raw_g = g_match.group(1).replace(",", ".")
+                f_g = float(raw_g)
+                fv_g = "2½ Gulden" if abs(f_g - 2.5) < 1e-5 else f"{raw_g} Gulden"
+                return "Gulden", fv_g, f_g
+        elif "france" in c_lower:
+            fr_match = re.search(r"^FRANCE\s+(100|50|20|10|5|2|1)\s+(?:1[89]\d{2}|20\d{2})\b", text.strip(), re.IGNORECASE)
+            if fr_match:
+                val = fr_match.group(1)
+                unit = "Franc" if val == "1" else "Francs"
+                return unit, f"{val} {unit}", float(val)
 
         return None, None, None
 
@@ -805,7 +997,98 @@ class CoinSanitizer:
         s = re.sub(r"\b5/8\b|5/8(?=[a-zA-Z])", "⅝", s)
         s = re.sub(r"\b7/8\b|7/8(?=[a-zA-Z])", "⅞", s)
 
+        # Decimal .5 / ,5 before a unit e.g. "2.5 Escudos" -> "2½ Escudos", "0.5 Franc" -> "½ Franc"
+        s = re.sub(r"\b([1-9]\d*)[.,]5\b(?=\s+[A-Za-z])", r"\1½", s)
+        s = re.sub(r"\b0[.,]5\b(?=\s+[A-Za-z])", "½", s)
+
         return s
+
+    GB_INSCRIPTIONS: Dict[str, str] = {
+        "¼ farthing": "Quarter Farthing",
+        "1/4 farthing": "Quarter Farthing",
+        "quarter farthing": "Quarter Farthing",
+        "⅓ farthing": "Third Farthing",
+        "1/3 farthing": "Third Farthing",
+        "third farthing": "Third Farthing",
+        "½ farthing": "Half Farthing",
+        "1/2 farthing": "Half Farthing",
+        "half farthing": "Half Farthing",
+        "1 farthing": "One Farthing",
+        "farthing": "One Farthing",
+        "1/4d": "One Farthing",
+        "¼d": "One Farthing",
+        "1/10d": "One Tenth Penny",
+        "one tenth penny": "One Tenth Penny",
+        "½d": "Half Penny",
+        "1/2d": "Half Penny",
+        "halfpenny": "Half Penny",
+        "half penny": "Half Penny",
+        "1d": "One Penny",
+        "penny": "One Penny",
+        "2d": "Twopence",
+        "twopence": "Twopence",
+        "3d": "Threepence",
+        "threepence": "Threepence",
+        "4d": "Fourpence",
+        "fourpence": "Fourpence",
+        "groat": "Fourpence",
+        "6d": "Sixpence",
+        "sixpence": "Sixpence",
+        "¼ crown": "Quarter Crown",
+        "1/4 crown": "Quarter Crown",
+        "quarter crown": "Quarter Crown",
+        "1/-": "One Shilling",
+        "1 shilling": "One Shilling",
+        "shilling": "One Shilling",
+        "2/-": "Two Shillings",
+        "2 shillings": "Two Shillings",
+        "two shillings": "Two Shillings",
+        "florin": "Two Shillings",
+        "2/6": "Half Crown",
+        "half crown": "Half Crown",
+        "4/-": "Double Florin",
+        "double florin": "Double Florin",
+        "5/-": "Five Shillings",
+        "5 shillings": "Five Shillings",
+        "five shillings": "Five Shillings",
+        "crown": "Five Shillings",
+        "1 crown": "Five Shillings",
+        "10/-": "Half Sovereign",
+        "half sovereign": "Half Sovereign",
+        "½p": "Half Penny",
+        "1/2p": "Half Penny",
+        "1p": "One Penny",
+        "2p": "Two Pence",
+        "5p": "Five Pence",
+        "10p": "Ten Pence",
+        "20p": "Twenty Pence",
+        "25p": "Twenty Five Pence",
+        "50p": "Fifty Pence",
+        "£1": "One Pound",
+        "1 pound": "One Pound",
+        "one pound": "One Pound",
+        "£2": "Two Pounds",
+        "2 pounds": "Two Pounds",
+        "two pounds": "Two Pounds",
+        "£5": "Five Pounds",
+        "5 pounds": "Five Pounds",
+        "five pounds": "Five Pounds",
+    }
+
+    @classmethod
+    def format_face_value_inscription(cls, fv: Optional[str], denom: Optional[str] = None) -> Optional[str]:
+        """Resolves a human-readable face value inscription from face_value and denomination."""
+        raw_fv = fv.strip() if isinstance(fv, str) else ""
+        raw_denom = denom.strip() if isinstance(denom, str) else ""
+        if not raw_fv and not raw_denom:
+            return None
+        if raw_denom.lower() == "sovereign":
+            return "Sovereign"
+        if raw_fv and raw_fv.lower() in cls.GB_INSCRIPTIONS:
+            return cls.GB_INSCRIPTIONS[raw_fv.lower()]
+        if raw_denom and raw_denom.lower() in cls.GB_INSCRIPTIONS:
+            return cls.GB_INSCRIPTIONS[raw_denom.lower()]
+        return raw_fv or raw_denom or None
 
     @classmethod
     def sanitize_denomination(cls, raw_denom: str, title: str = "", country: str = "") -> Tuple[Optional[str], Optional[str], Optional[float], List[str]]:
@@ -874,7 +1157,8 @@ class CoinSanitizer:
         is_british = any(k in c_low for k in [
             "great britain", "united kingdom", "uk", "england", "jersey", "guernsey",
             "isle of man", "iom", "gibraltar", "falkland", "st. helena", "st helena",
-            "saint helena", "alderney", "pitcairn", "british"
+            "saint helena", "ascension", "alderney", "pitcairn", "british",
+            "ireland", "irish", "eire"
         ])
         if is_british or not c_low:
             for pattern, (canon_name, fv, pence) in cls.CANONICAL_DECIMAL.items():
@@ -915,12 +1199,33 @@ class CoinSanitizer:
                 changes.append("Inferred standalone Schilling as '1 Schilling'")
                 return "Schilling", "1 Schilling", 1.0, changes
 
-        # 4. Fallback: check typo replacements on raw denomination
+        # Check standalone singular Rupee, Dollar, Chiao, or Cash Coin when no number preceded
+        words_pat = "|".join(sorted(cls.NUM_WORDS.keys(), key=len, reverse=True)).replace(" ", r"\s*")
+        check_src = title or denom
+        if re.search(r"\brupees?\b", check_src, re.IGNORECASE) and not re.search(r"\b(?:\d+|" + words_pat + r")\s*(?:new\s+|silver\s+)?rupees?\b", check_src, re.IGNORECASE):
+            changes.append("Inferred standalone Rupee as '1 Rupee'")
+            return "Rupee", "1 Rupee", 1.0, changes
+        if re.search(r"\bdollars?\b", check_src, re.IGNORECASE) and not re.search(r"\b(?:\d+|" + words_pat + r")\s*dollars?\b", check_src, re.IGNORECASE):
+            changes.append("Inferred standalone Dollar as '1 Dollar'")
+            return "Dollar", "1 Dollar", 1.0, changes
+        if re.search(r"\bchiao\b", check_src, re.IGNORECASE) and not re.search(r"\b(?:\d+|" + words_pat + r")\s*chiao\b", check_src, re.IGNORECASE):
+            changes.append("Inferred standalone Chiao as '1 Chiao'")
+            return "Chiao", "1 Chiao", 1.0, changes
+        if re.search(r"\bcash\s+coin\b", check_src, re.IGNORECASE) and not re.search(r"\bx\s*\d+\b", check_src, re.IGNORECASE):
+            changes.append("Inferred standalone Cash Coin as '1 Cash'")
+            return "Cash", "1 Cash", 1.0, changes
+
+        # 4. Fallback: check typo replacements and unit normalization on raw denomination
         clean_denom = denom
         for regex, repl, desc in cls.TYPO_REPLACEMENTS:
             if re.search(regex, clean_denom):
                 clean_denom = re.sub(regex, repl, clean_denom)
                 changes.append(f"{desc} in denomination: '{denom}' -> '{clean_denom}'")
+        if clean_denom:
+            norm_unit = cls.normalize_unit_for_quantity(clean_denom, None, country=country)
+            if norm_unit and norm_unit != clean_denom and re.fullmatch(r"(?:" + cls.WORLD_CURRENCY_UNITS + r")", clean_denom, re.IGNORECASE):
+                changes.append(f"Standardized denomination unit '{clean_denom}' -> '{norm_unit}'")
+                clean_denom = norm_unit
 
         return (clean_denom if clean_denom else None), None, None, changes
 
@@ -949,7 +1254,7 @@ class CoinSanitizer:
                 return "", changes
 
         # 3. Strip leading monarch / noise prefix if followed by distinguishing text
-        prefix_sub = re.sub(r"^(?:ELIZ|eliz|QE\s*II|QE2|ELIZABETH\s*(?:II|2ND)?|POUND)\s*[:.\-]?\s*", "", clean, flags=re.IGNORECASE).strip(" \t,-;")
+        prefix_sub = re.sub(r"^(?:ELIZABETH\s*(?:II|2ND)?|ELIZ|eliz|QE\s*II|QE2|POUND)\b\s*[:.\-]?\s*", "", clean, flags=re.IGNORECASE).strip(" \t,-;")
         if prefix_sub and prefix_sub != clean:
             changes.append(f"Stripped monarch/denomination prefix from title: '{clean}' -> '{prefix_sub}'")
             clean = prefix_sub
@@ -1347,6 +1652,25 @@ class CoinSanitizer:
                 return None, changes
             return ey, changes
 
+        # Check Iranian Imperial (Shahanshahi) calendar e.g. 2535 (1976), 2536 (1977), 2537 (1978)
+        ms_match = re.search(r"\b(253[567])\b", title)
+        if ms_match and re.search(r"\b(?:IRAN|PERSIA|RIALS?|RIYALS?|PAHLAVI)\b", title, re.IGNORECASE):
+            ms_y = int(ms_match.group(1))
+            greg_y = ms_y - 559
+            changes.append(f"Extracted Gregorian year {greg_y} from Iranian Imperial year {ms_y}")
+            return greg_y, changes
+
+        # Check Ottoman / Egyptian Hijri accession year + regnal year e.g. "1293 YR 29" -> 1293 + 29 - 1 = 1321 AH (1903 AD)
+        ah_reg_match = re.search(r"\b(1[23]\d{2})\s+(?:YR\.?|YEAR)\s*(\d{1,2})\b", title, re.IGNORECASE)
+        if ah_reg_match:
+            ah_base = int(ah_reg_match.group(1))
+            reg_yr = int(ah_reg_match.group(2))
+            ah_eff = ah_base + reg_yr - 1
+            greg_y = int(round(ah_eff * 0.970224 + 621.57))
+            if 1750 <= greg_y <= 1960:
+                changes.append(f"Extracted Gregorian year {greg_y} from Hijri {ah_base} + regnal year {reg_yr}")
+                return greg_y, changes
+
         # Check Buddhist Era (Thailand) e.g. "BE 2520" or "B.E. 2520"
         be_match = re.search(r"\b(?:BE|B\.E\.)\s*(2[45]\d{2})\b|\b(24\d{2}|25[0-6]\d)\s*(?:BE|B\.E\.)\b", title, re.IGNORECASE)
         if be_match:
@@ -1367,6 +1691,120 @@ class CoinSanitizer:
                 return greg_y, changes
 
         return None, changes
+
+    @classmethod
+    def sanitize_notes(
+        cls,
+        raw_notes: Optional[str],
+        country: str = "",
+        denom: str = "",
+        fv: str = "",
+        year: Any = None,
+        section: str = "",
+        grade: str = "",
+        title: str = "",
+    ) -> Tuple[Optional[str], List[str]]:
+        """
+        Validates and cleans item notes (description_clean / details['Notes']),
+        deleting parts that duplicate what is already in the derived title
+        (Country, Face Value, Denomination, Issue Year, Section/Monarch, Condition Grade, or Title).
+        """
+        changes: List[str] = []
+        if not raw_notes or not isinstance(raw_notes, str):
+            return None, changes
+
+        # Split lines first so multi-line notes (e.g. "UTAH \r\nD MINTMARK" or "F MINTMARK\r\nCIRC") can have redundant lines stripped cleanly
+        raw_lines = [cls.clean_text_hygiene(ln) for ln in re.split(r"[\r\n]+", raw_notes)]
+        raw_lines = [ln for ln in raw_lines if ln]
+        if not raw_lines:
+            return None, changes
+
+        country_pat = cls.COUNTRY_ALIASES.get((country or "").strip().lower(), re.escape(country.strip())) if country and country.strip() else ""
+        native_country_only_pat = (
+            r"^(?:BELGIE|BELGIË|BELGIQUE(?:\s+TYPE)?|BELGIE\s+TYPE|DES\s+BELGES|DER\s+BELGEN|"
+            r"NEDERLAND|DEUTSCHLAND|ESPANA|ESPAÑA|SUID\s+AFRIKA|SUID\s+AFRICA|EIRE|HELVETIA)$"
+        )
+
+        cleaned_lines: List[str] = []
+        for line in raw_lines:
+            s = line
+
+            # 1. Strip standalone native country inscriptions (e.g. "BELGIE", "BELGIQUE", "BELGIQUE TYPE", "DES BELGES")
+            if re.match(native_country_only_pat, s, flags=re.IGNORECASE):
+                continue
+
+            # 2. Strip country name/alias when the line is just the country (or country + TYPE)
+            # or starts with the country name (unless followed by prepositional/institutional words like MINT, MINTMARK, LEGEND, ROYAL, etc.)
+            if country_pat:
+                if re.match(r"^(?:" + country_pat + r")(?:\s+TYPE)?$", s, flags=re.IGNORECASE):
+                    continue
+                s = re.sub(
+                    r"^(?:" + country_pat + r")(?:\s+TYPE)?\b(?!\s+(?:MINT|MINTMARK|MM\b|LEGEND|ROYAL|EAST|WEST|STATES|REPUBLIC|ISLANDS|EUROPE|FLIGHT|VICEROY))[\s,.:;-]*",
+                    "",
+                    s,
+                    flags=re.IGNORECASE,
+                )
+
+            # 3. Strip parts that duplicate the item's distinct title (e.g. "SCOTTISH TYPE" when title="Scottish",
+            # "UTAH" when title="UTAH", "WORLD CUP TYPE" or "82 WORLD CUP" when title="World Cup")
+            if title and isinstance(title, str) and title.strip():
+                t_clean = title.strip()
+                t_upper = t_clean.upper()
+                if t_upper in ("SCOTTISH", "SCOTTISH SHILLING"):
+                    s = re.sub(r"\b(?:TYPE\s+)?SCOTTISH(?:\s+SHILLING)?(?:\s+TYPE)?\b", "", s, flags=re.IGNORECASE)
+                elif t_upper == "WORLD CUP":
+                    s = re.sub(r"\b(?:(?:19)?82\s+)?WORLD\s+CUP(?:\s+TYPE)?\b", "", s, flags=re.IGNORECASE)
+                elif len(t_clean) >= 3 and t_upper not in ("SCARCE", "ERROR", "DIRTY", "HOLED", "WORN", "TONED"):
+                    s = re.sub(
+                        r"\b(?:TYPE\s+)?" + re.escape(t_clean) + r"(?:\s+TYPE)?\b",
+                        "",
+                        s,
+                        flags=re.IGNORECASE,
+                    )
+
+            # 4. Strip redundant parenthesized year matching issue year (e.g. "NO DATE TYPE (1977)" -> "NO DATE TYPE")
+            # or leading year before commemorative name (e.g. "1982 WORLD CUP" -> "WORLD CUP" when year=1982)
+            if year is not None:
+                yr_str = str(year)
+                s = re.sub(r"\(\s*" + re.escape(yr_str) + r"\s*\)", "", s)
+                s = re.sub(
+                    r"^" + re.escape(yr_str) + r"\b(?!\s*(?:TO\b|AND\b|THRU\b|OVER\b|DATED\b|I\s+THINK|[\/\-.,(]|1[234]\d{2}))[\s,.:;-]*",
+                    "",
+                    s,
+                    flags=re.IGNORECASE,
+                )
+
+            # 5. Strip standalone condition grade codes duplicating grade (e.g. "ENGLISH TYPE CIRC" -> "ENGLISH TYPE",
+            # "F MINTMARK\r\nCIRC" -> "F MINTMARK", "NVFINE BUT DIRTY/STAINED" -> "DIRTY/STAINED")
+            s = re.sub(
+                r"^(?:CIRC|NCIRC|NICECIRC|UNC|NUNC|AUNC|BUNC|BU|NVFINE|GVFINE|ABFINE|ABVFINE|GFINE|VFINE|EFINE|NFINE|NEFINE)\s+BUT\s+",
+                "",
+                s,
+                flags=re.IGNORECASE,
+            )
+            if re.match(
+                r"^(?:CIRC|NCIRC|NICECIRC|UNC|NUNC|AUNC|BUNC|BU|NVFINE|GVFINE|ABFINE|ABVFINE|GFINE|VFINE|EFINE|NFINE|NEFINE|NVF|GVF|NEF|GEF)$",
+                s,
+                flags=re.IGNORECASE,
+            ):
+                continue
+            s = re.sub(
+                r"\s+\b(?:CIRC|NCIRC|NICECIRC|NUNC|AUNC|BUNC|NVFINE|GVFINE|ABFINE|ABVFINE|GFINE|VFINE|EFINE|NFINE|NEFINE)$",
+                "",
+                s,
+                flags=re.IGNORECASE,
+            )
+
+            # Clean leftover whitespace and punctuation
+            s = re.sub(r"[ \t]{2,}", " ", s).strip(" \t,.-;/")
+            if s and not re.match(r"^(?:TYPE|COIN)$", s, flags=re.IGNORECASE):
+                cleaned_lines.append(s)
+
+        final_notes = " ".join(cleaned_lines).strip() if cleaned_lines else None
+        orig_clean = " ".join(raw_lines).strip()
+        if final_notes != orig_clean:
+            changes.append(f"Sanitized notes '{orig_clean}' -> '{final_notes}'")
+        return final_notes, changes
 
     @classmethod
     def sanitize_item(cls, item: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
@@ -1397,7 +1835,8 @@ class CoinSanitizer:
             or c_check in ("unknown country", "unkown country", "unknown", "silver world coins", "world coins")
             or (c_check in ("united states", "usa") and re.match(r"^(?:UGANDA|GEORGE)\b", clean_title or orig_title, re.IGNORECASE))
             or (c_check in ("indo china", "french indo china", "indochina") and re.match(r"^INDIA\b", clean_title or orig_title, re.IGNORECASE))
-            or (c_check == "israel" and re.match(r"^(?:IRELAND|EIRE)\b", clean_title or orig_title, re.IGNORECASE))
+            or (c_check == "israel" and re.match(r"^(?:IRELAND|EIRE|ITALY)\b", clean_title or orig_title, re.IGNORECASE))
+            or (c_check == "norway" and re.match(r"^DENMARK\b", clean_title or orig_title, re.IGNORECASE))
             or (c_check in ("channel islands", "guernsey") and re.match(r"^JERSEY\b", clean_title or orig_title, re.IGNORECASE))
             or (c_check in ("channel islands", "jersey") and re.match(r"^GUERNSEY\b", clean_title or orig_title, re.IGNORECASE))
             or (c_check in ("malaya", "malaysia") and re.search(r"\b(?:British\s*Borneo|Brit\s*Borneo)\b", clean_title or orig_title, re.IGNORECASE))
@@ -1444,6 +1883,8 @@ class CoinSanitizer:
         # 3. Extract / Validate Year
         orig_year = item.get("issueYear") or item.get("issue_year") or item.get("year")
         year, year_changes = cls.extract_year(clean_title or orig_title, orig_year)
+        if year is None and orig_title and orig_title != clean_title:
+            year, year_changes = cls.extract_year(orig_title, orig_year)
         if year is not None and year != orig_year:
             cleaned["issueYear"] = year
             changes.extend(year_changes)
@@ -1454,7 +1895,27 @@ class CoinSanitizer:
 
         # 4. Clean Denomination & Face Value
         orig_denom = item.get("denominationName") or item.get("denomination_name") or item.get("denomination") or ""
-        canon_denom, fv, num_val, denom_changes = cls.sanitize_denomination(orig_denom, clean_title or orig_title, country=clean_country or orig_country)
+        orig_fv = item.get("faceValue") or item.get("face_value")
+        eff_country = clean_country or orig_country
+        canon_denom, fv, num_val, denom_changes = cls.sanitize_denomination(orig_denom, clean_title or orig_title, country=eff_country)
+        if not fv and orig_title and orig_title != clean_title:
+            canon_denom, fv, num_val, denom_changes = cls.sanitize_denomination(orig_denom, orig_title, country=eff_country)
+
+        # Also normalize already-populated face_value (e.g. "10 Franc" -> "10 Francs", "2.5 Escudo" -> "2½ Escudos")
+        # when title did not yield a face_value
+        if not fv and orig_fv:
+            fv_hygiene = cls.clean_text_hygiene(str(orig_fv))
+            fv_unit, fv_norm, fv_num = cls._extract_world_denomination(fv_hygiene, country=eff_country)
+            if fv_norm:
+                fv = fv_norm
+                if num_val is None and fv_num is not None:
+                    num_val = fv_num
+                if fv_unit:
+                    base_denom = canon_denom or orig_denom
+                    if not base_denom or cls.normalize_unit_for_quantity(base_denom, fv_num, country=eff_country).lower() == fv_unit.lower():
+                        if fv_unit != orig_denom:
+                            denom_changes.append(f"Standardized denomination '{orig_denom}' -> '{fv_unit}' from face value '{orig_fv}'")
+                        canon_denom = fv_unit
 
         if canon_denom and canon_denom != orig_denom:
             cleaned["denominationName"] = canon_denom
@@ -1463,7 +1924,6 @@ class CoinSanitizer:
                 cleaned["denomination"] = canon_denom
 
         # Face value inference
-        orig_fv = item.get("faceValue") or item.get("face_value")
         fv = cls.format_face_value_unicode(fv)
         if orig_fv:
             orig_fv_unicode = cls.format_face_value_unicode(orig_fv)
@@ -1486,6 +1946,24 @@ class CoinSanitizer:
             if "face_value_num" in item or "drupal_nid" in item:
                 cleaned["face_value_num"] = num_val
             changes.append(f"Calculated numeric face value: {num_val}")
+
+        effective_fv = cleaned.get("faceValue") or cleaned.get("face_value") or orig_fv
+        effective_denom = cleaned.get("denominationName") or cleaned.get("denomination") or canon_denom or orig_denom
+        orig_inscription = item.get("faceValueInscription") or item.get("face_value_inscription")
+        resolved_inscription = cls.format_face_value_inscription(effective_fv, effective_denom)
+        orig_raw_fv = item.get("faceValue") or item.get("face_value")
+        should_set_inscription = (
+            "faceValueInscription" in item
+            or "face_value_inscription" in item
+            or "drupal_nid" in item
+            or effective_fv != orig_raw_fv
+            or effective_denom != orig_denom
+        )
+        if should_set_inscription and resolved_inscription and resolved_inscription != orig_inscription:
+            cleaned["faceValueInscription"] = resolved_inscription
+            if "face_value_inscription" in item or "face_value" in item or "drupal_nid" in item:
+                cleaned["face_value_inscription"] = resolved_inscription
+            changes.append(f"Set face value inscription to '{resolved_inscription}'")
 
         # Malaya vs Malaysia historical alignment:
         # Malaya existed 1939-1952 (or until 1963 federation). Malaysia formed 1963.
@@ -1531,12 +2009,29 @@ class CoinSanitizer:
             if "country_name" in item:
                 cleaned["country_name"] = clean_country
 
-            # If inventory location exists, update country in location string too
-            if isinstance(cleaned.get("inventory"), dict):
-                loc = cleaned["inventory"].get("location")
-                if loc and "BRASIL" in loc:
-                    cleaned["inventory"]["location"] = loc.replace("BRASIL", "Brazil")
-                    changes.append("Updated country in staging location to 'Brazil'")
+        # Normalize inventory location to a single category-level stock location (e.g. "Store Coin Stock")
+        if isinstance(cleaned.get("inventory"), dict):
+            inv_dict = dict(cleaned["inventory"])
+            cleaned["inventory"] = inv_dict
+            loc = inv_dict.get("location")
+            inv_status = str(inv_dict.get("status") or cleaned.get("status") or "").strip().upper()
+            cat_str = str(cleaned.get("category") or cleaned.get("categoryName") or "Coins").strip().lower()
+            if "banknote" in cat_str or "note" in cat_str:
+                default_store_loc = "Store Banknote Stock"
+            elif "stamp" in cat_str:
+                default_store_loc = "Store Stamp Stock"
+            elif "medal" in cat_str or "token" in cat_str:
+                default_store_loc = "Store Medal & Token Stock"
+            else:
+                default_store_loc = "Store Coin Stock"
+
+            if inv_status == "SOLD":
+                if loc is not None:
+                    inv_dict["location"] = None
+            elif (loc and str(loc).strip().upper().startswith("STORE STOCK >")) or ("drupal_nid" in item and inv_status in ("FOR_SALE", "OWNED") and not loc):
+                if inv_dict.get("location") != default_store_loc:
+                    inv_dict["location"] = default_store_loc
+                    changes.append(f"Standardized inventory location to '{default_store_loc}'")
 
         # 5. Clean dynamic details map if present
         details = item.get("details")
@@ -1565,32 +2060,36 @@ class CoinSanitizer:
         final_country = cleaned.get("countryName") or cleaned.get("country") or ""
         final_fv = cleaned.get("faceValue") or cleaned.get("face_value") or ""
         final_year = cleaned.get("issueYear") or cleaned.get("year")
+        title_extra: Optional[str] = None
 
-        if curr_title and final_country and final_fv and final_year:
+        if curr_title and final_country and final_fv:
             # Test if removing standard components leaves extra distinguishing keywords
             test_t = curr_title
             # Strip country (including aliases/demonyms)
             country_pat = cls.COUNTRY_ALIASES.get(final_country.lower(), re.escape(final_country))
             test_t = re.sub(r"(?i)(?<!\w)(?:" + country_pat + r")(?!\w)", "", test_t)
-            # 1. Strip year range / dual strike year containing final_year (e.g. 1944/1975, 1944-1975, 1944/75, 1975/1944)
-            test_t = re.sub(r"\b" + str(final_year) + r"\s*[\/-]\s*(?:1[5-9]\d{2}|2[0-5]\d{2}|\d{2})\b", "", test_t)
-            test_t = re.sub(r"\b(?:1[5-9]\d{2}|2[0-5]\d{2})\s*[\/-]\s*" + str(final_year) + r"\b", "", test_t)
-            # 2. Strip single year and optional attached mintmark letter (e.g. 1851A, 1912H, 1937H)
-            test_t = re.sub(r"\b" + str(final_year) + r"(?:[A-Za-z]{1,2})?\b", "", test_t)
+            if final_year:
+                # 1. Strip year range / dual strike year containing final_year (e.g. 1944/1975, 1944-1975, 1944--74, 1944/75, 1975/1944)
+                test_t = re.sub(r"\b" + str(final_year) + r"\s*[\/-]{1,2}\s*(?:1[5-9]\d{2}|2[0-5]\d{2}|\d{2})\b", "", test_t)
+                test_t = re.sub(r"\b(?:1[5-9]\d{2}|2[0-5]\d{2})\s*[\/-]{1,2}\s*" + str(final_year) + r"\b", "", test_t)
+                # 2. Strip single year and optional attached mintmark letter (e.g. 1851A, 1912H, 1937H)
+                test_t = re.sub(r"\b" + str(final_year) + r"(?:[A-Za-z]{1,2})?\b", "", test_t)
+            # Strip partial unknown century years like 18??, 19??
+            test_t = re.sub(r"\b(?:1[5-9]|20)\?\?", "", test_t)
             # 3. Strip parenthesized secondary/restrike year or non-Gregorian year e.g. (1975), (1331), (75), (YR 42), (*78), (*1978)
             test_t = re.sub(r"\(\s*(?:\*|STAR\s*|YR\.?\s*|YEAR\s*)?(?:1[2-9]\d{2}|2[0-5]\d{2}|[789]\d{2}|\d{1,2})\s*\)", "", test_t, flags=re.IGNORECASE)
-            # 4. Strip slash/hyphen/AH/SH non-Gregorian dual dates or leftover slash years (e.g. 1984/1404, 1404/1984, /1975, AH1392, 1972 AH 1392)
-            test_t = re.sub(r"[\/-]\s*(?:1[2-9]\d{2}|2[0-5]\d{2}|[789]\d{2}|\d{2})\b", "", test_t)
-            test_t = re.sub(r"\b(?:1[2-9]\d{2}|2[0-5]\d{2}|[789]\d{2})\s*[\/-]", "", test_t)
-            test_t = re.sub(r"\b(?:AH|SH)?\s*(?:1[234]\d{2}|[789]\d{2})\s*(?:AH|SH)?\b", "", test_t, flags=re.IGNORECASE)
+            # 4. Strip slash/hyphen/AH/SH/MS non-Gregorian dual dates or leftover slash years (e.g. 1984/1404, 1404/1984, /1975, AH1392, 2535)
+            test_t = re.sub(r"[\/-]{1,2}\s*(?:1[2-9]\d{2}|2[0-5]\d{2}|[789]\d{2}|\d{2})\b", "", test_t)
+            test_t = re.sub(r"\b(?:1[2-9]\d{2}|2[0-5]\d{2}|[789]\d{2})\s*[\/-]{1,2}", "", test_t)
+            test_t = re.sub(r"\b(?:AH|SH)?\s*(?:1[234]\d{2}|253[567]|[789]\d{2})\s*(?:AH|SH)?\b", "", test_t, flags=re.IGNORECASE)
             test_t = re.sub(r"\b(?:VS|V\.S\.|SAMBAT|BE|B\.E\.|SE)\s*(?:1[6-9]\d{2}|2[0-5]\d{2})\b", "", test_t, flags=re.IGNORECASE)
             test_t = re.sub(r"\b(?:1[6-9]\d{2}|2[0-5]\d{2})\s*(?:VS|V\.S\.|SAMBAT|BE|B\.E\.|SE)\b", "", test_t, flags=re.IGNORECASE)
             # Strip Spanish star dates like *78, *1978, STAR 78
             test_t = re.sub(r"\*\s*\d{2,4}\b|\bSTAR\s*\d{2,4}\b", "", test_t, flags=re.IGNORECASE)
             # Strip any remaining secondary 4-digit calendar year if primary year was already extracted
             test_t = re.sub(r"\b(?:1[5-9]\d{2}|2[0-5]\d{2})\b", "", test_t)
-            # Strip 5-digit year typos e.g. 20058, 19603
-            test_t = re.sub(r"\b(?:1[5-9]\d{3}|20\d{3})\b", "", test_t)
+            # Strip 5-digit year typos e.g. 20058, 19603 and 3-digit truncated year typos e.g. 199, 194, 167
+            test_t = re.sub(r"\b(?:1[5-9]\d{3}|20\d{3}|1[6-9]\d)\b", "", test_t)
             test_t = re.sub(r"\b(?:YR\.?|YEAR)\s*\d{1,2}\b", "", test_t, flags=re.IGNORECASE)
             test_t = re.sub(r"\(\s*\)|\[\s*\]", "", test_t)
             # Strip face value phrase and parts (sorted longest first to avoid partial numeric collisions e.g. '2' before '1/2')
@@ -1644,41 +2143,41 @@ class CoinSanitizer:
             noise = (
                 r"\b(?:AND|NEW|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|"
                 r"ELEVEN|TWELVE|THIRTEEN|FOURTEEN|FIFTEEN|SIXTEEN|SEVENTEEN|EIGHTEEN|NINETEEN|"
-                r"TWENTY|THIRTY|FORTY|FIFTY|SIXTY|SEVENTY|EIGHTY|NINETY|HUNDRED|HALF|QUARTER|"
-                r"TENTH|THIRD|"
-                r"1/2|½|1/3|⅓|1/4|¼|3/4|¾|1/10|5/10|1/8|⅛|1/12|1/16|1|2|3|4|5|6|10|15|20|25|50|100|200|500|"
-                r"(?:1/2|½)\s*P\b|"
-                r"HALFPENCE|HALFPENNY|HA'?PENNY|THREEPENCE|THREEPENNY|FOURPENCE|SIXPENCE|FARTHING|FLORIN|CROWNS?|SOVEREIGN|GROAT|"
-                r"CENTS?|CENTAVOS?|CENTIMES?|CENTIMOS?|DOLLARS?|FRANCS?|SHILLINGS?|PENCE|PENNY|"
-                r"PENNIES|REIS|REISS|FEN|SENGI[S]?|PRUT(?:A|OT|AT)?|DIME|DIMES|NICKEL|NICKELS|SILVER|"
-                r"PES[EA]TAS?|KOPE(?:CK|[CK])S?|LIRA|LIRE|ESCUDOS?|RUPIAH|LEONES?|"
-                r"BAISA|MILLIEMES?|DIRHAMS?|DRACHMA(?:I|ES)?|KORUN[AUY]?|HALER(?:OV|OVY|[EUAI])?|HALERA|"
+                r"TWENTY|THIRTY|FORTY|FIFTY|SIXTY|SEVENTY|EIGHTY|NINETY|HUNDRED|THOUSAND|HALF|QUARTER|"
+                r"TENTHS?|THIRD|40TH|"
+                r"1/2|½|1/3|⅓|1/4|¼|3/4|¾|1/10|5/10|1/8|⅛|1/12|1/16|1/40|1|2|3|4|5|6|10|15|20|25|50|100|200|500|1000|5000|10000|25000|50000|"
+                r"(?:1/2|½)\s*P\b|25P|10P|5R|200L|2\.5G|"
+                r"ONEPENNY|HALFPENCE|HALFPENNY|HA'?PENNY|THREEPENCE|THREEPENNY|FOURPENCE|SIXPENCE|FARTHING|FLORIN|CROWNS?|SOVEREIGN|GROAT|"
+                r"CENTS?|CENTAVOS?|CENTIMES?|CENTIMOS?|DOLLARS?|FRANCS?|FRANK(?:EN|S)?|SHILLINGS?|PENCE|PENNY|NCE|"
+                r"PENNIES|PENNI[A]?|REIS|REISS|FEN|SENGI[S]?|PRUT(?:A|OT|AT)?|DIME|DIMES|NICKEL|NICKELS|SILVER|"
+                r"PES[EA]TAS?|PTAS?|KOPE(?:CK|[CK])S?|LIRA|LIRE|LIROT|ESCUDOS?|RUPIAH|LEONES?|"
+                r"BAISA|BAIZA|MILLIEMES?|MILLIM[S]?|MILIM[S]?|LIEMES|DIRHAMS?|DRACH?I?MA(?:I|ES)?|KORUN[AUY]?|HALER(?:OV|OVY|[EUAI])?|HALERA|"
                 r"HALIEROV|PFENNIG(?:E|S)?|RENTENPFENNIG|REICHS?PFENNIG(?:E|S)?|"
                 r"KRONER?|KRONA|KRONEN|KROON|ORE|ÖRE|DINAR(?:A|S)?|ROUBLES?|RUBLES?|"
-                r"GULDEN|GUILDER|RAPPEN|FORINT|FILLER|YEN|YUAN|JIAO|RUPEES?|"
-                r"PAISA|ANNAS?|MILS?|FILS?|SOL(?:ES)?|RIALS?|RIYALS?|HALALA[S]?|GHIRSH|QIRSH|SANTIM(?:I)?|"
-                r"SEN|SENE|WON|BAHT|SATANG|SALUNG|FUANG|ATT[S]?|SOLOT|ZLOTYCH|ZŁOTYCH|ZLOTE|ZŁOTE|ZLOTY|ZŁOTY|RAND|PESOS?|BOLIVIANOS?|BOLIANOS?|"
-                r"LEK|GROSCHEN|HELLER|MARKKA[A]?|KUNA|KWACHA|KINA|TOEA|"
+                r"GULDEN|GUILDER|RAPPEN|FORINT|FILLER|YEN|YUAN|JIAO|CHIAO|RUPEES?|"
+                r"PAISA|ANNAS?|MILS?|FILS?|SOL(?:ES|S)?|RIALS?|RIYALS?|HALALA[S]?|GHIRSH|QIRSH|QIRSHYEAR|SANTIM(?:I)?|"
+                r"SEN|SENE|WON|BAHT|PAI|SATANG|SALUNG|FUANG|ATT[S]?|SOLOT|ZLOTYCH|ZŁOTYCH|ZLOTE|ZŁOTE|ZLOTY|ZŁOTY|RAND|PESOS?|BOLIVIANOS?|BOLIANOS?|"
+                r"LEK|GROSCHEN|HELLER|MARKKA[A]?|KUNA|KUNE|KOBOS?|KWACHA|KINA|TOEA|TOLAR(?:JEV|JA|JV)?|"
                 r"CEDI[S]?|PICE|KREUZER|COLON(?:ES)?|BOL[IÍ]VAR(?:ES)?|BOLIVARS?|CRUZEIRO[S]?|CRUZIERO[S]?|CRUZADOS?\s*NOVOS?|CRUZADOS?|BALBOA[S]?|"
                 r"PENGO[S]?|PENG[OÖŐ]S?|PENGOE|EYRIR|AURAR|RUPPIAH[S]?|"
                 r"DHINGLO[S]?|DINGLO[S]?|DOKDO[S]?|DOKDA[S]?|TRAMBIYO[S]?|PAYALO[S]?|KORI[S]?|"
                 r"PAHLAVI|KRANS?|RIN|SHOWA|HEISEI|MEIJI|TAISHO|"
                 r"CENT[EIÉ]SIM[OI][S]?|CENT[EIÉ]SIMOS?|LAT[ISU]?|SANTIM(?:I|S|U)?|SANTIMAT|"
                 r"LITA[SIU]?|CENTA[SIU]?|DENAR(?:I|S)?|DENI|LAARI|"
-                r"MAZUNA[S]?|FALUS|KYAT[S]?|"
+                r"MAZUNA[S]?|FALUS|KYAT[S]?|CASH|"
                 r"DAM[S]?|SUKA[S]?|MOHAR[S]?|VS|SAMBAT|"
                 r"DUIT(?:EN)?|STUI?Y?VER[S]?|ROEPJAH[S]?|"
                 r"CHON|DPRK|MEDIO|CUARTO|DECIMO|DINERO[S]?|"
                 r"GROSZ(?:Y|E)?|THALER[S]?|TALER[S]?|SILBERGROSCHEN|VEREINSTHALER[S]?|REICHTHALER[S]?|"
                 r"PREUSSEN|PRUSSIA|"
                 r"DOUBLES?|LEPT[AO]N?|NICR|"
-                r"LE[UI]|BAN[I]?|TALA[S]?|HALIER(?:E|OV)?|STOTIN(?:OV|I|U)?|MARAVEDI[S]?|PA'?ANGA[S]?|HAU|SENITI|LIRASI|KURU[SŞ]|KURUSH|PARA|STAR|"
+                r"LE[UI]|LEV[A]?|BAN[I]?|TALA[S]?|HALIER(?:E|OV)?|STOTIN(?:OV|I|U)?|MARAVEDI[S]?|PA'?ANGA[S]?|HAU|SENITI|LIRASI|KURU[SŞ]|KURUSH|KURUSHYR|PARA|PARAYR|STAR|SHEQ(?:EL|ALIM)|"
                 r"C[EÉ]NTIMO[S]?|CUARTILLO[S]?|EAGLE[S]?|NUEVO\s*PESO[S]?|"
                 r"GEORGE\s*(?:VI|VII|VIII|IV|III|II|I|V|\d+th|\d+rd|\d+nd|\d+st)?|"
                 r"EDWARD\s*(?:VII|VIII|\d+th)?|"
-                r"VICTORIA|"
+                r"VICTORIA|VICT0RIA|VIC|"
                 r"ELIZABETH\s*(?:II|2ND)?|"
-                r"ELIZ(?!\s*Terr)|"
+                r"ELIZ\b(?!\s*Terr)|"
                 r"QE\s*II|QE2|"
                 r"POUNDS?|£|"
                 r"COINS?|"
@@ -1689,31 +2188,145 @@ class CoinSanitizer:
                 r"WILLIAM\s*(?:IV|\d+th)?|"
                 r"CHARLES\s*(?:III|II|I|\d+th)?|"
                 r"HCN\s*GJ|HCN|V\s*GJ|N\s*GJ|CS\s*GJ|GJ|"
-                r"CIRC|UNC|BU|EF|VF|F|FINE|WORN|POOR|"
+                r"TO\s+DATE|TO\s+GFINE|YEAR|DATE|"
+                r"UNCIRCULATED|CIRC|UNC|AUNC|BU|EF|VF|F|FINE|WORN|POOR|DIRTY|"
                 r"NCIRC|NICECIRC|AVCIRC|VCIRC|NUNC|NEARUNC|NEARFINE|NEARVFINE|NRFINE|NRVFINE|NVFINE|NVINE|VINE|"
-                r"PLUS|ABFINE|GFINEPLUS|VFPLUS|FINEPLUS|NEAR\s*FINE|ABVFINE|NFINE|VFINE|ABEFINE|ABEF|NEFINE|"
+                r"PLUS|ABFINE|AMFINE|GFINEPLUS|VFPLUS|FINEPLUS|NEAR\s*FINE|ABVFINE|NFINE|VFINE|ABEFINE|ABEF|NEFINE|"
                 r"GFPLUS|GFP|GF|GVFPLUS|GVF|GVFINEPLUS|GVFINE|FPLUS|EFPLUS|VFINEPLUS|"
                 r"NICE\s*CIR(?:C)?|AV\s*CIR(?:C)?|CI\dRC)\b"
             )
             test_t = re.sub(noise, "", test_t, flags=re.IGNORECASE)
             # Strip standalone numeric Drupal node IDs / lot codes (e.g. 28642, 31754, 8073)
             test_t = re.sub(r"\b\d{4,6}\b", "", test_t)
-            # Strip standalone single/two-letter mintmarks (e.g. H, A, D, S, BB, CC, Mo) - not hyphenated e.g. D-Day
-            test_t = re.sub(r"(?<!-)\b(?:[A-HJ-NP-Z]{1,2}|Mo)\b(?!-)", "", test_t)
+            # Strip standalone single/two-letter mintmarks (e.g. H, A, D, S, BB, CC, Mo, B1) - not hyphenated e.g. D-Day
+            test_t = re.sub(r"(?<!-)\b(?:[A-HJ-NP-Z]{1,2}|Mo|B1)\b(?!-)", "", test_t)
             test_t = re.sub(r"\(\s*\)|\[\s*\]", "", test_t)
             test_t = re.sub(r"(?<=\s)[,\-\/;&]+(?=\s)", " ", test_t)
-            test_t = re.sub(r"[ \t,;/]+", " ", test_t).strip(" \t,.-;/")
+            test_t = re.sub(r"[ \t,;/]+", " ", test_t).strip(" \t,.-;/?'")
 
-            # If no extra distinguishing words remain, the title is redundant with
-            # Country + Face Value + Year. Set to None so only distinct/uncleaned titles remain.
-            if not test_t:
+            # Where title can be derived from Country + Face Value (+ Year), title is set to None.
+            # Any remaining distinguishing words from the title are moved to additional_text when year is known and not a lot.
+            if not test_t and not cleaned.get("is_lot"):
                 if cleaned.get("title") is not None:
                     changes.append(f"Set redundant title to None: '{cleaned.get('title')}'")
                     cleaned["title"] = None
+            elif final_year and not cleaned.get("is_lot"):
+                title_extra = test_t
+                changes.append(f"Moved distinguishing title text '{test_t}' to additional_text and set title to None")
+                cleaned["title"] = None
+        elif curr_title and final_country:
+            # Even when face_value or year is missing, if the title is purely the country name/alias
+            # (plus optional year or grade noise), set it to None so it does not duplicate the derived title.
+            country_pat = cls.COUNTRY_ALIASES.get(final_country.lower(), re.escape(final_country))
+            test_t = re.sub(r"(?i)(?<!\w)(?:" + country_pat + r")(?!\w)", "", curr_title)
+            if final_year:
+                test_t = re.sub(r"\b" + str(final_year) + r"(?:[A-Za-z]{1,2})?\b", "", test_t)
+            test_t = re.sub(
+                r"(?i)\b(?:TO\s+DATE|TO\s+GFINE|YEAR|DATE|UNCIRCULATED|CIRC|UNC|AUNC|BU|EF|VF|F|FINE|WORN|POOR|DIRTY|"
+                r"NCIRC|NICECIRC|AVCIRC|VCIRC|NUNC|NEARUNC|NEARFINE|NEARVFINE|NRFINE|NRVFINE|NVFINE|"
+                r"ABFINE|AMFINE|GFINEPLUS|VFPLUS|FINEPLUS|ABVFINE|NFINE|VFINE|ABEFINE|ABEF|NEFINE|"
+                r"GFPLUS|GFP|GF|GVFPLUS|GVF|GVFINEPLUS|GVFINE|FPLUS|EFPLUS|VFINEPLUS)\b",
+                "",
+                test_t,
+            )
+            test_t = re.sub(r"[ \t,;/]+", " ", test_t).strip(" \t,.-;/?'")
+            if not test_t:
+                changes.append(f"Set redundant country/year title to None: '{curr_title}'")
+                cleaned["title"] = None
+
+        # 7. Consolidate distinguishing title_extra and sanitized Notes into additional_text (additionalText)
+        final_denom = cleaned.get("denominationName") or cleaned.get("denomination") or ""
+        final_section = cleaned.get("section_name") or cleaned.get("sectionName") or ""
+        final_grade = cleaned.get("condition_grade") or cleaned.get("conditionGrade") or ""
+        if not final_grade and isinstance(cleaned.get("inventory"), dict):
+            final_grade = cleaned["inventory"].get("condition_grade") or cleaned["inventory"].get("conditionGrade") or ""
+        effective_title_for_notes = title_extra or cleaned.get("title") or ""
+
+        orig_additional = item.get("additionalText") if "additionalText" in item else item.get("additional_text")
+        clean_existing_add: Optional[str] = None
+        if isinstance(orig_additional, str) and orig_additional.strip():
+            clean_existing_add, add_changes = cls.sanitize_notes(
+                orig_additional,
+                country=final_country,
+                denom=final_denom,
+                fv=final_fv,
+                year=final_year,
+                section=final_section,
+                grade=final_grade,
+                title=effective_title_for_notes,
+            )
+            changes.extend(add_changes)
+
+        raw_note_val: Optional[str] = None
+        for note_key in ("description_clean", "description", "notes"):
+            val = cleaned.get(note_key)
+            if isinstance(val, str) and val.strip():
+                raw_note_val = val
+                break
+        if not raw_note_val and isinstance(cleaned.get("details"), dict):
+            det_n = cleaned["details"].get("Notes") or cleaned["details"].get("notes")
+            if isinstance(det_n, str) and det_n.strip():
+                raw_note_val = det_n
+
+        clean_note_val: Optional[str] = None
+        if raw_note_val:
+            clean_note_val, note_changes = cls.sanitize_notes(
+                raw_note_val,
+                country=final_country,
+                denom=final_denom,
+                fv=final_fv,
+                year=final_year,
+                section=final_section,
+                grade=final_grade,
+                title=effective_title_for_notes,
+            )
+            changes.extend(note_changes)
+
+        # Clear legacy note fields (notes are consolidated into additional_text)
+        for note_key in ("description_clean", "description", "notes"):
+            if note_key in cleaned and cleaned[note_key] is not None:
+                cleaned[note_key] = None
+                if not changes:
+                    changes.append(f"Moved {note_key} into additional_text")
+
+        if isinstance(cleaned.get("details"), dict) and ("Notes" in cleaned["details"] or "notes" in cleaned["details"]):
+            det_copy = dict(cleaned["details"])
+            det_copy.pop("Notes", None)
+            det_copy.pop("notes", None)
+            cleaned["details"] = det_copy
+            if not changes:
+                changes.append("Moved details.Notes into additional_text")
+
+        # Merge clean_existing_add, title_extra, and clean_note_val without duplication
+        parts_to_merge: List[str] = []
+        for candidate in (clean_existing_add, title_extra, clean_note_val):
+            if not candidate or not candidate.strip():
+                continue
+            cand = candidate.strip()
+            if not parts_to_merge:
+                parts_to_merge.append(cand)
             else:
-                if test_t != cleaned.get("title"):
-                    changes.append(f"Trimmed redundant tokens from title '{cleaned.get('title')}' -> '{test_t}'")
-                    cleaned["title"] = test_t
+                prev = parts_to_merge[-1]
+                if cand.lower() in prev.lower():
+                    continue
+                if prev.lower() in cand.lower():
+                    parts_to_merge[-1] = cand
+                elif prev.upper() == "COMMEMORATIVE" and not re.search(r"\bMINT(?:MARK)?\b", cand, re.IGNORECASE):
+                    parts_to_merge[-1] = cand
+                else:
+                    parts_to_merge.append(cand)
+
+        final_additional_text = " - ".join(parts_to_merge) if parts_to_merge else None
+
+        if final_additional_text != orig_additional:
+            cleaned["additional_text"] = final_additional_text
+            cleaned["additionalText"] = final_additional_text
+            changes.append(f"Set additional_text to '{final_additional_text}'")
+        elif final_additional_text is not None:
+            if "additional_text" in item or "drupal_nid" in item:
+                cleaned["additional_text"] = final_additional_text
+            if "additionalText" in item:
+                cleaned["additionalText"] = final_additional_text
 
         return cleaned, changes
 

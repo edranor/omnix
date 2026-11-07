@@ -129,7 +129,8 @@ class OcfImporterTest {
             assertEquals("Example Buyer", canadaCoin.details["Buyer"])
             assertEquals("buyer@example.com", canadaCoin.details["Email"])
             assertEquals("Legacy Drupal Store", canadaCoin.details["Channel"])
-            assertTrue(canadaCoin.details["Notes"]?.contains("NICE SHARP COIN") == true)
+            assertTrue(canadaCoin.additionalText?.contains("NICE SHARP COIN") == true)
+            assertNull(canadaCoin.details["Notes"])
             assertTrue(canadaCoin.details["Images"]?.contains("CANADA  1 CENT 1935  .jpg") == true)
 
             // Verify Inventory Item for Canada 1 Cent:
@@ -154,7 +155,8 @@ class OcfImporterTest {
             assertEquals("FOR_SALE", denmarkCoin.details["Status"])
             assertEquals("NF", denmarkCoin.details["Grade"])
             assertEquals("1.20 GBP", denmarkCoin.details["Price"])
-            assertTrue(denmarkCoin.details["Notes"]?.contains("HAS MARK AT BOTTOM") == true)
+            assertTrue(denmarkCoin.additionalText?.contains("HAS MARK AT BOTTOM") == true)
+            assertNull(denmarkCoin.details["Notes"])
 
             // Verify Inventory Item for Denmark 1 Krone (Active item for sale)
             val denInvList = inventoryRepo.getInventoryItemsForReferenceItem(denmarkCoin.id).first()
@@ -164,7 +166,7 @@ class OcfImporterTest {
             assertEquals(1.20, denInv.currentValue)
             assertEquals("GBP", denInv.currency)
             assertEquals(1, denInv.locationQuantities.size, "Active item must have a location mapping")
-            assertEquals("Store Stock > World Coins > DENMARK > 1 Krone", denInv.locationQuantities.first().locationName)
+            assertEquals("Store Coin Stock", denInv.locationQuantities.first().locationName)
 
             // Test Item 3: British Half Crown 1944 (Monarch section & Half Crowns set)
             val halfCrown = items.firstOrNull { it.displayTitle.contains("Half Crown", ignoreCase = true) && it.displayTitle.contains("1944") }
@@ -188,7 +190,9 @@ class OcfImporterTest {
             val conditionsRepo = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database)
             val conditions = conditionsRepo.getAllConditions().first()
             assertTrue(conditions.any { it.code == "UNC" }, "UNC condition should be imported")
-            assertTrue(conditions.any { it.code == "CIRC" }, "CIRC condition should be imported")
+            val circCond = conditions.firstOrNull { it.code == "CIRC" }
+            assertNotNull(circCond, "CIRC condition should be imported")
+            assertEquals("Circulated", circCond.description, "CIRC condition description should be Circulated")
             assertTrue(conditions.any { it.code == "NVF" }, "NVF condition should be imported")
             assertTrue(conditions.any { it.code == "GVF" }, "GVF condition should be imported")
             assertFalse(conditions.any { it.code == "AU" }, "AU default should be overwritten and replaced by OCF conditions")
@@ -565,6 +569,18 @@ class OcfImporterTest {
             assertEquals("BD", countryRepo.getCountryByName("Bangladesh")?.code)
             assertEquals("GB", countryRepo.getCountryByName("Great Britain")?.code)
             assertEquals("CA", countryRepo.getCountryByName("Canada")?.code)
+
+            // Verify CIRC ("Circulated") grade is added even when Drupal OCF has no top-level conditions array
+            val conditionsRepo = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database)
+            val conditions = conditionsRepo.getAllConditions().first()
+            val circCondition = conditions.firstOrNull { it.code == "CIRC" }
+            assertNotNull(circCondition, "Drupal migration/import should add CIRC condition grade")
+            assertEquals("Circulated", circCondition.description, "CIRC condition description should be Circulated")
+
+            val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, kotlinx.coroutines.Dispatchers.IO)
+            val shillingInv = inventoryRepo.getInventoryItemsForReferenceItem(shillingCoin.id).first().first()
+            assertEquals("CIRC", shillingInv.conditionCode)
+            assertEquals("Circulated", shillingInv.conditionName)
         }
 
     @Test
@@ -893,5 +909,74 @@ class OcfImporterTest {
                 org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE,
                 validInv.status,
             )
+        }
+
+    @Test
+    fun testOcfImport_notesDeduplicatedAgainstDerivedTitle() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val jsonImporter = createJsonImporter(database, driver)
+            val importer = OcfQuickJsImporter(jsonImporter)
+
+            val payload =
+                """
+                {
+                  "source": "Coins on a Budget",
+                  "category": "Coins",
+                  "items": [
+                    {
+                      "drupal_nid": 201,
+                      "sku": "201",
+                      "country": "Belgium",
+                      "face_value": "1 Franc",
+                      "denomination": "Franc",
+                      "year": 1951,
+                      "description_clean": "BELGIE"
+                    },
+                    {
+                      "drupal_nid": 202,
+                      "sku": "202",
+                      "country": "Great Britain",
+                      "title": "Scottish",
+                      "face_value": "1/-",
+                      "denomination": "Shilling",
+                      "year": 1959,
+                      "description_clean": "SCOTTISH TYPE KEY DATE"
+                    },
+                    {
+                      "drupal_nid": 203,
+                      "sku": "203",
+                      "country": "Angola",
+                      "face_value": "5 Kwanzas",
+                      "denomination": "Kwanza",
+                      "year": 1977,
+                      "description_clean": "NO DATE TYPE (1977)"
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importOcf(payload, "notes_dedup_test.json")
+            assertEquals(3, result.importedCount)
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+
+            val allRefs = referenceItemsRepository.getAllReferenceItems().first()
+            val bel = allRefs.first { it.dataSourceItemId == "201" }
+            assertNull(bel.title)
+            assertNull(bel.additionalText, "Pure country note 'BELGIE' must be removed")
+            assertNull(bel.details["Notes"], "details['Notes'] must not exist")
+
+            val gb = allRefs.first { it.dataSourceItemId == "202" }
+            assertNull(gb.title, "Title must be null when country + face_value + year exist")
+            assertEquals("Scottish - KEY DATE", gb.additionalText, "Distinguishing title and deduplicated note must be merged into additionalText")
+            assertNull(gb.details["Notes"], "details['Notes'] must not exist")
+
+            val ang = allRefs.first { it.dataSourceItemId == "203" }
+            assertNull(ang.title)
+            assertEquals("NO DATE TYPE", ang.additionalText, "Duplicate year '(1977)' must be stripped and stored in additionalText")
+            assertNull(ang.details["Notes"], "details['Notes'] must not exist")
         }
 }

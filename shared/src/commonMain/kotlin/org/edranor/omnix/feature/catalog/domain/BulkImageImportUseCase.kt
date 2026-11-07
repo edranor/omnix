@@ -81,6 +81,7 @@ class BulkImageImportUseCase(
                     )
                 }
                 val baseName = fileName.substring(0, lastDot)
+                val ext = fileName.substring(lastDot)
 
                 var matchedItemIds = emptyList<String>()
                 var originalFilename = baseName
@@ -90,6 +91,17 @@ class BulkImageImportUseCase(
                 if (catalogMatches.isNotEmpty()) {
                     matchedItemIds = catalogMatches
                     originalFilename = baseName
+                } else {
+                    // TIER 1b: Strip Drupal duplicate upload suffix (_0, _1, etc.) and match against catalog filename
+                    val strippedBase = baseName.replace(Regex("(?:_\\d+)+$"), "").trim()
+                    if (strippedBase.isNotEmpty() && strippedBase != baseName) {
+                        val strippedFileName = "$strippedBase$ext"
+                        val strippedCatalogMatches = referenceItemsRepository.findReferenceItemIdsByImageFilename(strippedFileName)
+                        if (strippedCatalogMatches.isNotEmpty()) {
+                            matchedItemIds = strippedCatalogMatches
+                            originalFilename = strippedBase
+                        }
+                    }
                 }
 
                 // TIER 2: Direct SKU / SourceRef Match (e.g. "19.jpg", "19-front.jpg", "12345.jpg")

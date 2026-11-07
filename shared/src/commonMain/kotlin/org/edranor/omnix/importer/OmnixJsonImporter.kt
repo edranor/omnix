@@ -376,55 +376,88 @@ class OmnixJsonImporter(
             }
         }
 
-        if (!exportData.conditions.isNullOrEmpty() && conditionsRepository != null) {
-            val conditionsByCategory =
-                exportData.conditions.groupBy { cond ->
-                    cond.categoryId?.let { cid ->
-                        categoriesRepository.getCategoryById(cid)?.id
-                            ?: categoriesRepository.getCategoryByCodeOrName(cid)?.id
-                    } ?: targetCatId
+        val isDrupalImport =
+            exportData.header?.source?.contains("drupal", ignoreCase = true) == true ||
+                exportData.source.contains("drupal", ignoreCase = true) ||
+                exportData.items.any {
+                    it.source?.id == "src_drupal" ||
+                        it.item.sourceId?.value == "src_drupal" ||
+                        it.source?.name?.contains("drupal", ignoreCase = true) == true ||
+                        it.inventoryItem?.conditionGrade.equals("CIRC", ignoreCase = true) ||
+                        it.item.details["Grade"].equals("CIRC", ignoreCase = true)
                 }
+        val archiveUsesImages =
+            exportData.items.any {
+                !it.images.isNullOrEmpty() ||
+                    it.item.images.isNotEmpty() ||
+                    !it.item.primaryImage.isNullOrBlank() ||
+                    !it.item.details["Images"].isNullOrBlank()
+            }
 
-            for ((catId, condList) in conditionsByCategory) {
-                try {
-                    val existingConditions =
-                        conditionsRepository.getAllConditions(limit = 1000L)
-                            .firstOrNull()
-                            ?.filter { it.categoryId == catId } ?: emptyList()
+        if (conditionsRepository != null) {
+            if (!exportData.conditions.isNullOrEmpty()) {
+                val conditionsByCategory =
+                    exportData.conditions.groupBy { cond ->
+                        cond.categoryId?.let { cid ->
+                            categoriesRepository.getCategoryById(cid)?.id
+                                ?: categoriesRepository.getCategoryByCodeOrName(cid)?.id
+                        } ?: targetCatId
+                    }
 
-                    val totalReferencedItems =
-                        existingConditions.sumOf { cond ->
-                            conditionsRepository.countConditionItems(cond.id)
-                        }
+                for ((catId, condList) in conditionsByCategory) {
+                    try {
+                        val existingConditions =
+                            conditionsRepository.getAllConditions(limit = 1000L)
+                                .firstOrNull()
+                                ?.filter { it.categoryId == catId } ?: emptyList()
 
-                    if (totalReferencedItems == 0L) {
-                        // Clean slate: 0 inventory items reference this category's conditions.
-                        // Wipe default/unused conditions so the incoming OCF conditions completely overwrite them.
-                        existingConditions.forEach { existing ->
-                            conditionsRepository.deleteCondition(existing.id)
-                        }
-                    } else {
-                        // Existing category with active inventory items:
-                        // Prune unused conditions not present in the incoming OCF condition list.
-                        val ocfCodes = condList.map { it.code.trim().uppercase() }.toSet()
-                        existingConditions.forEach { existing ->
-                            if (existing.code.trim().uppercase() !in ocfCodes) {
-                                val inUseCount = conditionsRepository.countConditionItems(existing.id)
-                                if (inUseCount == 0L) {
-                                    conditionsRepository.deleteCondition(existing.id)
+                        val totalReferencedItems =
+                            existingConditions.sumOf { cond ->
+                                conditionsRepository.countConditionItems(cond.id)
+                            }
+
+                        if (totalReferencedItems == 0L) {
+                            // Clean slate: 0 inventory items reference this category's conditions.
+                            // Wipe default/unused conditions so the incoming OCF conditions completely overwrite them.
+                            existingConditions.forEach { existing ->
+                                conditionsRepository.deleteCondition(existing.id)
+                            }
+                        } else {
+                            // Existing category with active inventory items:
+                            // Prune unused conditions not present in the incoming OCF condition list.
+                            val ocfCodes = condList.map { it.code.trim().uppercase() }.toSet()
+                            existingConditions.forEach { existing ->
+                                if (existing.code.trim().uppercase() !in ocfCodes) {
+                                    val inUseCount = conditionsRepository.countConditionItems(existing.id)
+                                    if (inUseCount == 0L) {
+                                        conditionsRepository.deleteCondition(existing.id)
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    // Insert/upsert the incoming OCF conditions
-                    condList.forEach { cond ->
-                        val desc = cond.description ?: cond.name ?: cond.code
-                        conditionsRepository.addOrUpdateCondition(cond.code, desc, catId)
+                        // Insert/upsert the incoming OCF conditions
+                        condList.forEach { cond ->
+                            val desc =
+                                cond.name?.takeIf { it.isNotBlank() }
+                                    ?: cond.description?.takeIf { it.isNotBlank() }
+                                    ?: cond.code
+                            conditionsRepository.addOrUpdateCondition(cond.code, desc, catId)
+                        }
+
+                        if (isDrupalImport && condList.none { it.code.trim().equals("CIRC", ignoreCase = true) }) {
+                            conditionsRepository.addOrUpdateCondition("CIRC", "Circulated", catId)
+                        }
+                    } catch (e: Exception) {
+                        OmnixLogger.e("OmnixJsonImporter", "Failed to synchronize conditions for category '$catId': ${e.message}", e)
+                        errors.add("Failed to synchronize conditions for category '$catId': ${e.message}")
                     }
+                }
+            } else if (isDrupalImport) {
+                try {
+                    conditionsRepository.addOrUpdateCondition("CIRC", "Circulated", targetCatId)
                 } catch (e: Exception) {
-                    OmnixLogger.e("OmnixJsonImporter", "Failed to synchronize conditions for category '$catId': ${e.message}", e)
-                    errors.add("Failed to synchronize conditions for category '$catId': ${e.message}")
+                    OmnixLogger.e("OmnixJsonImporter", "Failed to ensure CIRC condition for category '$targetCatId': ${e.message}", e)
                 }
             }
 
@@ -446,7 +479,13 @@ class OmnixJsonImporter(
                     if (!grade.isNullOrBlank() && conditionsRepository != null) {
                         resolveConditionId(grade, targetCatId)
                     }
-                    val loc = exportItem.inventoryItem?.location?.trim()
+                    val rawLoc = exportItem.inventoryItem?.location?.trim()
+                    val loc =
+                        if (isDrupalImport && !rawLoc.isNullOrBlank() && rawLoc.startsWith("Store Stock >", ignoreCase = true)) {
+                            defaultStoreStockLocation(exportItem.item.categoryName ?: exportData.categoryName)
+                        } else {
+                            rawLoc
+                        }
                     if (!loc.isNullOrBlank() && !preResolvedLocations.containsKey(loc)) {
                         val locId =
                             inventoryRepository.ensureLocationExists(
@@ -621,6 +660,16 @@ class OmnixJsonImporter(
                             exportItem.item.issueDateNum?.takeIf { it in 10000101L..99991231L }
                                 ?: safeYear?.let { it * 10000L + 101L }
                         val safeFaceValueNum = exportItem.item.faceValueNum?.takeIf { it >= 0 }
+                        val denomModelForInscription = finalDenominationId?.let { countriesRepository.getDenominationById(it) }
+                        val resolvedFaceValueInscription =
+                            exportItem.item.faceValueInscription?.trim()?.takeIf { it.isNotBlank() }
+                                ?: org.edranor.omnix.feature.catalog.domain.FaceValueFormatter.formatFaceValueInscription(
+                                    faceValue = finalFaceValue,
+                                    denominationName = denomModelForInscription?.name ?: exportItem.item.denominationName,
+                                    denominationDisplayName = denomModelForInscription?.displayName ?: exportItem.item.denominationDisplayName,
+                                    denominationSymbol = denomModelForInscription?.symbol ?: exportItem.item.denominationSymbol,
+                                    denominationIsSymbolPrefix = denomModelForInscription?.isSymbolPrefix ?: exportItem.item.denominationIsSymbolPrefix,
+                                )
 
                         val itemToInsert =
                             exportItem.item.copy(
@@ -635,6 +684,7 @@ class OmnixJsonImporter(
                                 issueDateNum = safeDateNum,
                                 faceValue = finalFaceValue,
                                 faceValueNum = finalFaceValueNum?.takeIf { it >= 0 } ?: safeFaceValueNum,
+                                faceValueInscription = resolvedFaceValueInscription,
                                 details =
                                     finalDetailsJson.mapValues {
                                         val v = it.value
@@ -677,13 +727,16 @@ class OmnixJsonImporter(
                                 val finExport = exportItem.financial
                                 val invId = "inv_${itemToInsert.id}"
 
+                                val rawStatusStr = invExport.status.trim().uppercase()
                                 val declaredStatus =
-                                    try {
-                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.valueOf(
-                                            invExport.status.trim().uppercase(),
-                                        )
-                                    } catch (_: Exception) {
-                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                                    if (rawStatusStr == "FOR_SALE_VALIDATION") {
+                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID
+                                    } else {
+                                        try {
+                                            org.edranor.omnix.feature.inventory.domain.InventoryStatus.valueOf(rawStatusStr)
+                                        } catch (_: Exception) {
+                                            org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                                        }
                                     }
 
                                 val cleanGrade = invExport.conditionGrade?.trim()
@@ -712,12 +765,46 @@ class OmnixJsonImporter(
                                 val soldPrice = finExport?.soldPrice
                                 val currency = finExport?.currency?.ifBlank { null } ?: "GBP"
 
-                                // If on migration an item has zero or missing price, it must not be given FOR_SALE status
+                                val hasEmbeddedOrReferencedImage =
+                                    !exportItem.images.isNullOrEmpty() ||
+                                        exportItem.item.images.isNotEmpty() ||
+                                        !exportItem.item.primaryImage.isNullOrBlank() ||
+                                        !itemToInsert.details["Images"].isNullOrBlank()
+                                val sectionText = itemToInsert.sectionName ?: itemToInsert.details["Section"] ?: ""
+                                val isSpecialtySetOrLot =
+                                    sectionText.contains("Set", ignoreCase = true) ||
+                                        sectionText.contains("Proof", ignoreCase = true) ||
+                                        sectionText.contains("Bulk", ignoreCase = true) ||
+                                        sectionText.contains("Lot", ignoreCase = true) ||
+                                        invExport.customAttributes?.get("is_lot") == "true"
+                                val hasCountry =
+                                    !countryIdToUse.isNullOrBlank() &&
+                                        !exportItem.item.countryName.equals("Unknown Country", ignoreCase = true)
+                                val hasDenomOrTitle =
+                                    !itemToInsert.faceValue.isNullOrBlank() ||
+                                        itemToInsert.denominationId != null ||
+                                        !itemToInsert.title.isNullOrBlank()
+                                val hasYearOrSet = itemToInsert.issueYear != null || isSpecialtySetOrLot
+
+                                val isColnectItem =
+                                    exportItem.source?.id == "src_colnect" ||
+                                        exportItem.item.sourceId?.value == "src_colnect" ||
+                                        exportItem.source?.name.equals("Colnect", ignoreCase = true)
+
+                                // If on migration an item has zero or missing price, it must not be given FOR_SALE status.
+                                // If it is priced FOR_SALE but missing vital catalog fields or (on Drupal import) missing images,
+                                // hold it in FOR_SALE_INVALID.
                                 val status =
-                                    if (declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE &&
+                                    if ((declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE ||
+                                            declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID) &&
+                                        !isColnectItem &&
                                         (askingPrice == null || askingPrice <= 0.0)
                                     ) {
                                         org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                                    } else if (declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE &&
+                                        (!hasYearOrSet || !hasDenomOrTitle || (isDrupalImport && (!hasCountry || (archiveUsesImages && !hasEmbeddedOrReferencedImage))))
+                                    ) {
+                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID
                                     } else {
                                         declaredStatus
                                     }
@@ -736,7 +823,13 @@ class OmnixJsonImporter(
 
                                 val locQuantities =
                                     if (!invExport.location.isNullOrBlank()) {
-                                        val locName = invExport.location.trim()
+                                        val rawLocName = invExport.location.trim()
+                                        val locName =
+                                            if (isDrupalImport && rawLocName.startsWith("Store Stock >", ignoreCase = true)) {
+                                                defaultStoreStockLocation(exportItem.item.categoryName ?: exportData.categoryName)
+                                            } else {
+                                                rawLocName
+                                            }
                                         val locId = preResolvedLocations[locName]
                                         if (locId != null) {
                                             listOf(
@@ -1001,5 +1094,16 @@ class OmnixJsonImporter(
                 existingItem.dataSourceItemId == exportItem.item.dataSourceItemId
 
         return if (titleMatches && sourceRefMatches) existingItem.id else null
+    }
+
+    private fun defaultStoreStockLocation(categoryName: String?): String {
+        val lower = (categoryName ?: "Coins").lowercase()
+        return when {
+            lower.contains("banknote") || lower.contains("note") -> "Store Banknote Stock"
+            lower.contains("stamp") -> "Store Stamp Stock"
+            lower.contains("medal") || lower.contains("token") -> "Store Medal & Token Stock"
+            lower.contains("coin") -> "Store Coin Stock"
+            else -> "Store ${categoryName ?: "Item"} Stock"
+        }
     }
 }

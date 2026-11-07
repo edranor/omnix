@@ -966,4 +966,73 @@ class DatabaseSchemaTest {
             customDriver.close()
         }
     }
+
+    @Test
+    fun testLegacyReferenceItemTitleNotNullMigratedToNullable() {
+        val legacyDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        try {
+            val manager = DatabaseMigrationManager()
+            manager.migrateIfNeeded(legacyDriver)
+
+            // Simulate an older DB where reference_item.title had a NOT NULL constraint
+            legacyDriver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+            legacyDriver.execute(null, "DROP TABLE reference_item;", 0)
+            legacyDriver.execute(
+                null,
+                """
+                CREATE TABLE reference_item (
+                    id TEXT PRIMARY KEY,
+                    category_id TEXT,
+                    country_id TEXT,
+                    section_id TEXT,
+                    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+                    issue_year INTEGER,
+                    issue_date TEXT,
+                    issue_date_num INTEGER,
+                    face_value TEXT,
+                    face_value_num REAL,
+                    face_value_inscription TEXT,
+                    additional_text TEXT,
+                    denomination_id TEXT,
+                    data_source_id TEXT,
+                    data_source_item_id TEXT,
+                    details TEXT DEFAULT '{}',
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+            legacyDriver.execute(
+                null,
+                "INSERT INTO reference_item (id, title, face_value) VALUES ('existing_1', 'Scottish', '1/-');",
+                0,
+            )
+            legacyDriver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+
+            // Re-run migration: should rebuild reference_item so title is nullable
+            manager.ensureReferenceItemColumnsExist(legacyDriver)
+
+            // Verify inserting a row with NULL title now succeeds
+            legacyDriver.execute(
+                null,
+                "INSERT INTO reference_item (id, title, face_value) VALUES ('null_title_1', NULL, '1d');",
+                0,
+            )
+
+            val count =
+                legacyDriver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT COUNT(*) FROM reference_item_view WHERE id IN ('existing_1', 'null_title_1');",
+                    mapper = { cursor: SqlCursor ->
+                        QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            assertEquals(2L, count)
+        } finally {
+            legacyDriver.close()
+        }
+    }
 }

@@ -111,7 +111,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
     modifier: Modifier = Modifier,
     autoFocus: Boolean = true,
 ) {
-    val titleColumns = visibleColumns.take(tableTitleFieldCount)
+    val titleColumns = org.edranor.omnix.feature.catalog.ui.extractCardTitleColumns(visibleColumns, tableTitleFieldCount)
     val bodyColumns = visibleColumns.filter { it !in titleColumns || tableRepeatedTitleColumnIds.contains(it.id) }
 
     LaunchedEffect(listState, items.size) {
@@ -137,23 +137,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
 
     // Helper to get title for an item
     val getTitleForItem: (T) -> String? = { item ->
-        val refItem = item.referenceItem
         if (titleColumns.isNotEmpty()) {
-            titleColumns.mapNotNull { column ->
-                if (column is org.edranor.omnix.ui.components.table.TableColumn.DynamicDetail) {
-                    refItem?.details?.get(column.jsonKey)
-                        ?: column.aliases.firstNotNullOfOrNull { refItem?.details?.get(it) }
-                } else if (((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "title") {
-                    refItem?.title
-                } else {
-                    refItem?.let {
-                        org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
-                            it,
-                            (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName,
-                        )
-                    }
-                }
-            }.joinToString(" - ").ifBlank { "Untitled" }
+            org.edranor.omnix.feature.catalog.ui.extractCardTitleText(item, titleColumns).ifBlank { "Untitled" }
         } else {
             null
         }

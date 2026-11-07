@@ -39,6 +39,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -78,10 +79,13 @@ fun NotesTimelineSection(
     title: String = "Notes",
     emptyMessage: String = "No dated notes recorded yet.",
     targetItemId: String = "",
+    onClearSystemNotes: ((clearAllItems: Boolean) -> Unit)? = null,
 ) {
     var noteToEdit by remember { mutableStateOf<ItemNoteModel?>(null) }
     var isCreatingNewNote by remember { mutableStateOf(false) }
     var noteToDeleteId by remember { mutableStateOf<String?>(null) }
+    var isConfirmingClearSystemNotes by remember { mutableStateOf(false) }
+    val systemNoteCount = remember(notes) { notes.count { it.isSystemNote } }
 
     Column(
         modifier = modifier.fillMaxWidth().padding(16.dp),
@@ -113,15 +117,33 @@ fun NotesTimelineSection(
                 }
             }
 
-            FilledTonalButton(
-                onClick = { isCreatingNewNote = true },
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Add Note")
+                if (onClearSystemNotes != null && systemNoteCount > 0) {
+                    OutlinedButton(
+                        onClick = { isConfirmingClearSystemNotes = true },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = null,
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Clear System Notes ($systemNoteCount)")
+                    }
+                }
+
+                FilledTonalButton(
+                    onClick = { isCreatingNewNote = true },
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add Note")
+                }
             }
         }
 
@@ -211,6 +233,44 @@ fun NotesTimelineSection(
             },
             dismissButton = {
                 TextButton(onClick = { noteToDeleteId = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    if (isConfirmingClearSystemNotes && onClearSystemNotes != null) {
+        AlertDialog(
+            onDismissRequest = { isConfirmingClearSystemNotes = false },
+            title = { Text("Clear System Notes") },
+            text = {
+                Text(
+                    "Delete system-generated publishing and validation notes while preserving all user-created notes?\n\n" +
+                        "You can clear the $systemNoteCount system note(s) on this item, or clear system notes across all items in the database.",
+                )
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            onClearSystemNotes(true)
+                            isConfirmingClearSystemNotes = false
+                        },
+                    ) {
+                        Text("Clear All Items")
+                    }
+                    Button(
+                        onClick = {
+                            onClearSystemNotes(false)
+                            isConfirmingClearSystemNotes = false
+                        },
+                    ) {
+                        Text("Clear This Item ($systemNoteCount)")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isConfirmingClearSystemNotes = false }) {
                     Text("Cancel")
                 }
             },

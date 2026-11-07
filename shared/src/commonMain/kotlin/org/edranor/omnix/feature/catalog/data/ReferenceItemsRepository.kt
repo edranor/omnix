@@ -568,6 +568,7 @@ class ReferenceItemsRepositoryImpl(
                         publishersRepository.insertPublisherCode(id, catalog.code, catalog.value)
                     }
                 }
+                queries.healForSaleValidationByReferenceItem(id)
             }
         }
         eventBus?.emit(OmnixEvent.ItemUpdated(itemId = id))

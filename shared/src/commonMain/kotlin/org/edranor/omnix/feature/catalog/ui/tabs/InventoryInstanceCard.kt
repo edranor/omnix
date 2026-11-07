@@ -111,7 +111,7 @@ fun InventoryInstanceCard(
                             "OWNED" ->
                                 MaterialTheme.colorScheme.primaryContainer to
                                     MaterialTheme.colorScheme.onPrimaryContainer
-                            "FOR_SALE", "FOR SALE" ->
+                            "FOR_SALE", "FOR SALE", "FOR_SALE_INVALID", "FOR_SALE_VALIDATION" ->
                                 MaterialTheme.colorScheme.tertiaryContainer to
                                     MaterialTheme.colorScheme.onTertiaryContainer
                             "RESERVED" ->

@@ -41,4 +41,34 @@ data class ItemNoteModel(
     val content: String,
     val createdAt: String? = null,
     val updatedAt: String? = null,
-)
+) {
+    /**
+     * Returns true if this note was generated automatically by the publishing/sync system
+     * rather than entered manually by the user.
+     */
+    val isSystemNote: Boolean
+        get() {
+            val t = title?.trim() ?: ""
+            val c = content.trim()
+            return t in SYSTEM_NOTE_TITLES ||
+                t.startsWith("Validation Failed:") ||
+                t.startsWith("Listing Withdrawn:") ||
+                c.startsWith("Auto-publish rejected by storefront:") ||
+                c.startsWith("Storefront publishing rejected:") ||
+                c.startsWith("Publishing validation failed:") ||
+                c.startsWith("Auto-publish validation failed:") ||
+                c.startsWith("Listing update validation failed:") ||
+                c.startsWith("Validation exception dismissed")
+        }
+
+    companion object {
+        val SYSTEM_NOTE_TITLES = setOf(
+            "Publishing Error",
+            "Publishing Pipeline Error",
+            "Validation Exception Dismissed",
+            "Item Placed on Hold",
+            "Hold Released",
+            "Buyer Inquiry Provenance",
+        )
+    }
+}

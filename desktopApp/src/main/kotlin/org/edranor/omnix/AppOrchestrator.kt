@@ -53,15 +53,64 @@ class AppOrchestrator(
     }
 
     /**
-     * Deletes the database file with the specified name from the database workspace.
+     * Checks each database file in the workspace for active/reserved/queued Storefront listings
+     * in `inventory_item_storefront`, returning a map of filename to human-readable lock reason.
+     */
+    fun getDatabaseDeletionLocks(): Map<String, String> {
+        val dbDir = File(getDatabaseWorkspaceDir())
+        val locks = mutableMapOf<String, String>()
+        for (name in getAvailableDatabases()) {
+            val dbFile = File(dbDir, name)
+            if (!dbFile.exists() || !dbFile.canRead()) continue
+            try {
+                java.sql.DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").use { conn ->
+                    conn.createStatement().use { stmt ->
+                        val hasTable =
+                            stmt.executeQuery(
+                                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_item_storefront'",
+                            ).use { it.next() }
+                        if (hasTable) {
+                            val activeCount =
+                                stmt.executeQuery(
+                                    "SELECT COUNT(*) FROM inventory_item_storefront WHERE listing_status IN ('ACTIVE', 'RESERVED', 'QUEUED')",
+                                ).use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+                            if (activeCount > 0) {
+                                locks[name] = "$activeCount Active Listings (cannot delete)"
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Ignore unreadable or non-Omnix SQLite files
+            }
+        }
+        return locks
+    }
+
+    /**
+     * Deletes the database file with the specified name from the database workspace,
+     * provided it is not currently active or locked by active Storefront listings.
      *
      * @param name The filename of the database to delete.
      * @return `true` if the database file was successfully deleted; `false` otherwise.
      */
     fun deleteDatabase(name: String): Boolean {
-        val dbFile = File(getDatabaseWorkspaceDir(), name)
+        val activeDbName = prefs.get("active_database_name", defaultDatabaseName)
+        if (name.equals(activeDbName, ignoreCase = true)) {
+            return false
+        }
+        if (getDatabaseDeletionLocks().containsKey(name)) {
+            return false
+        }
+        val dbDir = File(getDatabaseWorkspaceDir())
+        val dbFile = File(dbDir, name)
         return if (dbFile.exists()) {
-            dbFile.delete()
+            val deleted = dbFile.delete()
+            if (deleted) {
+                File(dbDir, "$name-wal").delete()
+                File(dbDir, "$name-shm").delete()
+            }
+            deleted
         } else {
             false
         }

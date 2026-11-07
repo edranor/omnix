@@ -63,6 +63,7 @@ fun EditDetailsTab(state: EditDetailsFormState) {
             validationRules = state.validationRules,
             editSettings = state.editSettings,
             detailsList = state.detailsList.toList(),
+            ensureCountryField = state.item.isCountryUnknown,
         )
 
     Column(

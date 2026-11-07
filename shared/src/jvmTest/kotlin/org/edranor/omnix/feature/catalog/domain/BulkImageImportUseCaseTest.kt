@@ -356,4 +356,32 @@ class BulkImageImportUseCaseTest {
             val rightsInDb = database.collectiblesQueries.getImageRightsStatusByHash(hash).executeAsOne()
             assertEquals("THIRD_PARTY_RESTRICTED", rightsInDb)
         }
+
+    @Test
+    fun `test drupal duplicate suffix _0 matches catalog image filename without suffix`() =
+        runBlocking {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ITEM-THAI-34915",
+                category_id = "CAT-1",
+                country_id = null,
+                title = null,
+                issue_year = null,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "10 Baht",
+                face_value_num = 10.0,
+                denomination_id = null,
+                data_source_id = "DS-1",
+                data_source_item_id = "34915",
+                details = """{"Images":"THAI 10B FP 34915.jpg"}""",
+            )
+
+            val result = useCase.processImageWithResult("THAI 10B FP 34915_0.jpg", byteArrayOf(11, 22, 33))
+            assertEquals(ImageImportOutcome.IMPORTED, result.outcome)
+
+            val images = database.collectiblesQueries.getImagesForReferenceItem("ITEM-THAI-34915").executeAsList()
+            assertEquals(1, images.size)
+            assertEquals("THAI 10B FP 34915", images[0].original_filename)
+            assertEquals(1L, images[0].is_primary)
+        }
 }

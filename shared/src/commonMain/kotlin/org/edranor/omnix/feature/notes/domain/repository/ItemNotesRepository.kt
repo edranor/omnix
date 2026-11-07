@@ -53,4 +53,16 @@ interface ItemNotesRepository {
      * Deletes a note from an inventory item.
      */
     suspend fun deleteInventoryItemNote(noteId: String)
+
+    /**
+     * Deletes all system-generated publishing/validation notes for a single inventory item,
+     * preserving user-created notes.
+     */
+    suspend fun deleteSystemNotesForInventoryItem(inventoryItemId: String) {}
+
+    /**
+     * Deletes all system-generated publishing/validation notes across all inventory items,
+     * preserving user-created notes.
+     */
+    suspend fun deleteAllSystemNotes() {}
 }

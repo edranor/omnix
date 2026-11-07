@@ -2,10 +2,14 @@ package org.edranor.omnix.importer
 
 /**
  * Provides the embedded JavaScript source code executed by QuickJS for Colnect CSV parsing.
+ *
+ * Converts Colnect CSV exports into Omnix Catalog Format (OCF v1) and delegates canonical
+ * normalization and OmnixExportData v2 generation to [OcfScript] (`processOcfContents`).
  */
 object ColnectScript {
     /**
-     * JavaScript source code string implementing `processColnectCsvContents`.
+     * JavaScript source code string implementing `convertColnectCsvToOcf`, `processColnectCsvContents`,
+     * and `processCsvContents`.
      */
     val SCRIPT = """
 if (typeof cleanItem === 'undefined') {
@@ -72,7 +76,7 @@ function parseToDouble(valueStr) {
         }
     }
 
-    const opMatch = clean.trim().match(/^([\d.]+)\s*([xX*+])\s*([\d.]+)$/);
+    const opMatch = clean.trim().match(/^([\d.]+)\s*([xX*+])\s*([\d.]+)${'$'}/);
     if (opMatch) {
         const part1 = parseFloat(opMatch[1]);
         const op = opMatch[2].toLowerCase();
@@ -135,7 +139,7 @@ function parseToDouble(valueStr) {
 function parseCatalogCode(code) {
     if (!code) return { prefix: null, number: null, suffix: null };
     const trimmed = String(code).trim();
-    const match = trimmed.match(/^(.*?)(\d+(?:\.\d+)?)(.*)$/);
+    const match = trimmed.match(/^(.*?)(\d+(?:\.\d+)?)(.*)${'$'}/);
     if (!match) {
         return { prefix: trimmed, number: null, suffix: null };
     }
@@ -216,14 +220,14 @@ function uuidv4() {
     });
 }
 
-function processColnectCsvContents(inputContentsStr) {
+function convertColnectCsvToOcf(inputContentsStr) {
     let inputContents;
     try {
         inputContents = JSON.parse(inputContentsStr);
     } catch (e) {
-        return JSON.stringify({ error: "Invalid input" });
+        return { error: "Invalid input" };
     }
-    const items = [];
+    const ocfItems = [];
     let categoryNameGlobal = "Unknown";
 
     for (let k = 0; k < inputContents.length; k++) {
@@ -308,16 +312,17 @@ function processColnectCsvContents(inputContentsStr) {
 
             const issuedOn = sanitizeValue(row["Issued on"] || "");
             let rawFaceValue = (row["FaceValue"] || "").replace(/\*/g, " x ").replace(/\+/g, " + ").trim();
-            // Normalize pre-decimal British apostrophes and erroneous s/d suffix on shillings & pence (e.g. 2'6s -> 2/6, 2'6 -> 2/6)
-            rawFaceValue = rawFaceValue.replace(/['’‘´]/g, "/");
-            rawFaceValue = rawFaceValue.replace(/^£?(\d+)\/(\d+(?:[½¼¾]|\.\d+|\/\d+)?)[sSdD]${'$'}/, "${'$'}1/${'$'}2");
+            if (/['’‘´]/.test(rawFaceValue)) {
+                rawFaceValue = rawFaceValue.replace(/['’‘´]/g, "/");
+                rawFaceValue = rawFaceValue.replace(/^£?(\d+)\/(\d+(?:[½¼¾]|\.\d+|\/\d+)?)[sSdD]?${'$'}/, "${'$'}1/${'$'}2");
+            } else {
+                rawFaceValue = rawFaceValue.replace(/^£?(\d+)\/(\d+(?:[½¼¾]|\.\d+|\/\d+)?)[sS]${'$'}/, "${'$'}1/${'$'}2");
+            }
             const faceValue = rawFaceValue.trim() ? rawFaceValue : null;
             
             const currency = (row["Currency"] || "").trim() || null;
             const link = row["Link"] || "";
             
-            let faceValueNum = null;
-                
             const issueYearMatch = issuedOn.match(/\d{4}/);
             const issueYear = issueYearMatch ? parseInt(issueYearMatch[0], 10) : null;
             
@@ -349,105 +354,97 @@ function processColnectCsvContents(inputContentsStr) {
                 }
             }
 
-            const rawCatCodes = row["Catalog Codes"] || "";
-            const allCatalogs = [];
-            if (rawCatCodes.trim()) {
-                for (const codePair of rawCatCodes.split(",")) {
-                    const parts = codePair.split(":");
-                    if (parts.length === 2) {
-                        const val = parts[1].trim();
-                        const parsed = parseCatalogCode(val);
-                        allCatalogs.push({
-                            "code": parts[0].trim(),
-                            "name": parts[0].trim(),
-                            "value": val,
-                            "prefix": parsed.prefix,
-                            "number": parsed.number,
-                            "suffix": parsed.suffix
-                        });
-                    }
+            const rawCatCodes = (row["Catalog Codes"] || "").trim();
+
+            // Optional personal collection / inventory fields from Colnect CSV
+            const rawList = sanitizeValue(row["List"] || "");
+            const rawQty = sanitizeValue(row["Quantity"] || "");
+            const rawCond = sanitizeValue(row["Condition"] || "");
+            const rawPubNote = sanitizeValue(row["Public Note"] || "");
+            const rawPrivNote = sanitizeValue(row["Private Note"] || "");
+            const parsedQty = rawQty ? parseInt(rawQty, 10) : 0;
+
+            let inventoryPayload = null;
+            if (rawList || rawCond || (!isNaN(parsedQty) && parsedQty > 0)) {
+                let invStatus = "OWNED";
+                if (/^(wish|wishlist|wanted)$/i.test(rawList)) {
+                    invStatus = "WANTED";
+                } else if (/^(swap|trade|for[\s_]*sale|sell)$/i.test(rawList)) {
+                    invStatus = "FOR_SALE";
                 }
+                const noteParts = [];
+                if (rawPrivNote) noteParts.push(rawPrivNote);
+                if (rawPubNote) noteParts.push(rawPubNote);
+                inventoryPayload = {
+                    "status": invStatus,
+                    "quantity": (!isNaN(parsedQty) && parsedQty > 0) ? parsedQty : 1,
+                    "condition_grade": rawCond || null,
+                    "disposition_notes": noteParts.length > 0 ? noteParts.join(" | ") : null
+                };
             }
 
-            const itemId = uuidv4();
-            const exportItem = {
-                "item": {
-                    "id": itemId,
-                    "categoryId": categoryId,
-                    "categoryCode": categoryId,
-                    "categoryName": categoryName,
-                    "countryId": null,
-                    "countryName": countryName,
-                    "countryShortName": null,
-                    "title": name,
-                    "issueYear": issueYear,
-                    "issueDate": issuedOn,
-                    "issueDateNum": parseDateToNum(issuedOn),
-                    "faceValue": faceValue,
-                    "faceValueNum": faceValueNum,
-                    "faceValueInscription": null,
-                    "additionalText": null,
-                    "denominationId": null,
-                    "denominationName": null,
-                    "denominationSymbol": null,
-                    "denominationDisplayName": null,
-                    "denominationIsSymbolPrefix": false,
-                    "sourceId": "src_colnect",
-                    "sourceRef": colnectId,
-                    "majorVariantRootSourceId": majorRoot ? "src_colnect" : null,
-                    "majorVariantRootSourceRef": majorRoot,
-                    "minorVariantRootSourceId": minorRoot ? "src_colnect" : null,
-                    "minorVariantRootSourceRef": minorRoot,
-                    "overprintRootSourceId": overprintRoot ? "src_colnect" : null,
-                    "overprintRootSourceRef": overprintRoot,
-                    "catalogCode": null,
-                    "defaultCatalogName": null,
-                    "allCatalogs": allCatalogs,
-                    "details": details
-                },
-                "exportCategory": null,
-                "country": {
-                    "id": `co_${'$'}{md5(countryName).substring(0, 8)}`, 
-                    "name": countryName,
-                    "code": null,
-                    "displayName": null,
-                    "shortName": null
-                },
-                "denomination": currency ? {
-                    "id": `den_${'$'}{md5(countryName + "_" + currency).substring(0, 8)}`,
-                    "countryId": `co_${'$'}{md5(countryName).substring(0, 8)}`,
-                    "name": currency,
-                    "symbol": null,
-                    "displayName": null,
-                    "isSymbolPrefix": false,
-                    "baseMultiplier": 1.0
-                } : null,
-                "source": {
-                    "id": "src_colnect",
-                    "name": "Colnect",
-                    "code": "colnect"
-                }
-            };
-            var processedItem = (typeof cleanItem === 'function') ? cleanItem(exportItem) : exportItem;
-            if (processedItem) {
-                items.push(processedItem);
-            }
+            ocfItems.push({
+                "category": categoryName,
+                "title": name,
+                "country": countryName,
+                "issue_date": issuedOn,
+                "issue_date_num": parseDateToNum(issuedOn),
+                "year": issueYear,
+                "face_value": faceValue,
+                "denomination": currency,
+                "source_id": "src_colnect",
+                "source": "Colnect",
+                "preserve_title": true,
+                "source_ref": colnectId,
+                "major_variant_ref": majorRoot,
+                "minor_variant_ref": minorRoot,
+                "overprint_variant_ref": overprintRoot,
+                "catalog_codes": rawCatCodes || null,
+                "details": details,
+                "inventory": inventoryPayload
+            });
         }
     }
 
-    const outputData = {
-        "source": "Omnix",
-        "version": "1.0",
-        "dbSchemaVersion": 2,
-        "categoryName": categoryNameGlobal,
-        "items": items
+    return {
+        "format": "omnix_catalog_v1",
+        "source": "Colnect",
+        "source_id": "src_colnect",
+        "preserve_titles": true,
+        "category": categoryNameGlobal,
+        "items": ocfItems
     };
-    
-    return JSON.stringify(outputData);
+}
+
+function processColnectCsvContents(inputContentsStr) {
+    const ocfPayload = convertColnectCsvToOcf(inputContentsStr);
+    if (ocfPayload && ocfPayload.error) {
+        return JSON.stringify(ocfPayload);
+    }
+    if (typeof processOcfContents === 'undefined' && typeof require !== 'undefined') {
+        try {
+            const ocfMod = require('./ocf_to_omnix.js');
+            if (ocfMod && typeof ocfMod.processOcfContents === 'function') {
+                return ocfMod.processOcfContents(JSON.stringify(ocfPayload));
+            }
+        } catch (e) {}
+    }
+    if (typeof processOcfContents === 'function') {
+        return processOcfContents(JSON.stringify(ocfPayload));
+    }
+    return JSON.stringify({ error: "OCF processor (processOcfContents) is not loaded" });
 }
 
 if (typeof processCsvContents === 'undefined') {
     var processCsvContents = processColnectCsvContents;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+        convertColnectCsvToOcf: convertColnectCsvToOcf,
+        processColnectCsvContents: processColnectCsvContents,
+        processCsvContents: processCsvContents
+    };
 }
 """
 }

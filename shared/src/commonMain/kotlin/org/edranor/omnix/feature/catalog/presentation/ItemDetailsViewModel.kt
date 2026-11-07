@@ -773,7 +773,7 @@ class ItemDetailsViewModel(
             dispatch(Action.SectionsLoaded(emptyList()))
             return
         }
-        val countryId = item.countryId?.value
+        val countryId = item.countryId?.value?.takeIf { !item.isCountryUnknown }
         val categoryId = item.categoryId?.value
         launch {
             if (countryId != null && categoryId != null) {

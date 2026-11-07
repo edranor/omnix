@@ -260,6 +260,7 @@ fun formatSortFieldLabel(field: String): String {
         "location", "location_name", "location name" -> "Location"
         "quantity" -> "Quantity"
         "title" -> "Title"
+        "derived_title", "derived title" -> "Derived Title"
         else -> formatFieldLabel(stripped.replace(".", " "))
     }
 }

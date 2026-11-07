@@ -348,7 +348,7 @@ fun BulkAddToInventoryDialog(
                                     InventoryStatus.SOLD -> "Sold"
                                     InventoryStatus.TRADED -> "Traded"
                                     InventoryStatus.DISPOSAL -> "Disposal"
-                                    InventoryStatus.FOR_SALE_VALIDATION -> "For Sale (Validation)"
+                                    InventoryStatus.FOR_SALE_INVALID -> "For Sale (Invalid)"
                                     InventoryStatus.RESERVED -> "Reserved"
                                 },
                             onValueChange = {},
@@ -369,6 +369,9 @@ fun BulkAddToInventoryDialog(
                             listOf(
                                 InventoryStatus.OWNED to "Owned",
                                 InventoryStatus.WANTED to "Wanted",
+                                InventoryStatus.FOR_SALE to "For Sale",
+                                InventoryStatus.FOR_SALE_INVALID to "For Sale (Invalid)",
+                                InventoryStatus.RESERVED to "Reserved",
                                 InventoryStatus.IN_TRANSIT to "In Transit",
                             ).forEach { (status, label) ->
                                 DropdownMenuItem(

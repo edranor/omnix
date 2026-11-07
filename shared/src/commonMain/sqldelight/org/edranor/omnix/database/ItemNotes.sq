@@ -54,3 +54,44 @@ WHERE id = ?;
 deleteInventoryItemNote:
 DELETE FROM inventory_item_note
 WHERE id = ?;
+
+deleteSystemNotesForInventoryItem:
+DELETE FROM inventory_item_note
+WHERE inventory_item_id = :inventoryItemId
+  AND (
+    title IN (
+      'Publishing Error',
+      'Publishing Pipeline Error',
+      'Validation Exception Dismissed',
+      'Item Placed on Hold',
+      'Hold Released',
+      'Buyer Inquiry Provenance'
+    )
+    OR title LIKE 'Validation Failed:%'
+    OR title LIKE 'Listing Withdrawn:%'
+    OR content LIKE 'Auto-publish rejected by storefront:%'
+    OR content LIKE 'Storefront publishing rejected:%'
+    OR content LIKE 'Publishing validation failed:%'
+    OR content LIKE 'Auto-publish validation failed:%'
+    OR content LIKE 'Listing update validation failed:%'
+    OR content LIKE 'Validation exception dismissed%'
+  );
+
+deleteAllSystemInventoryNotes:
+DELETE FROM inventory_item_note
+WHERE title IN (
+    'Publishing Error',
+    'Publishing Pipeline Error',
+    'Validation Exception Dismissed',
+    'Item Placed on Hold',
+    'Hold Released',
+    'Buyer Inquiry Provenance'
+  )
+  OR title LIKE 'Validation Failed:%'
+  OR title LIKE 'Listing Withdrawn:%'
+  OR content LIKE 'Auto-publish rejected by storefront:%'
+  OR content LIKE 'Storefront publishing rejected:%'
+  OR content LIKE 'Publishing validation failed:%'
+  OR content LIKE 'Auto-publish validation failed:%'
+  OR content LIKE 'Listing update validation failed:%'
+  OR content LIKE 'Validation exception dismissed%';

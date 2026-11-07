@@ -86,20 +86,33 @@ class CoreSchemaManager(
         // 1. Try DB-specific schema
         val dbSchema = getDatabaseSchema()
         if (dbSchema != null) {
-            schemaCache = dbSchema
-            return dbSchema
+            val merged = mergeWithDefaultCoreSchema(dbSchema)
+            schemaCache = merged
+            return merged
         }
 
         // 2. Try Global schema
         val globalSchema = getGlobalSchema()
         if (globalSchema != null) {
-            schemaCache = globalSchema
-            return globalSchema
+            val merged = mergeWithDefaultCoreSchema(globalSchema)
+            schemaCache = merged
+            return merged
         }
 
         // 3. Fallback to default
         schemaCache = DEFAULT_SCHEMA
         return DEFAULT_SCHEMA
+    }
+
+    private fun mergeWithDefaultCoreSchema(schema: List<FieldDefinition>): List<FieldDefinition> {
+        val existingMappings = schema.mapNotNull { it.core_mapping?.lowercase() }.toSet()
+        val existingNames = schema.map { it.name.lowercase() }.toSet()
+        val missingDefaults =
+            DEFAULT_SCHEMA.filter { defaultField ->
+                (defaultField.core_mapping == null || defaultField.core_mapping.lowercase() !in existingMappings) &&
+                    defaultField.name.lowercase() !in existingNames
+            }
+        return if (missingDefaults.isEmpty()) schema else schema + missingDefaults
     }
 
     /**
@@ -174,9 +187,20 @@ class CoreSchemaManager(
                 )
             }
 
+        val existingMappings = mapped.mapNotNull { it.core_mapping?.lowercase() }.toSet()
+        val existingNames = mapped.map { it.name.lowercase() }.toSet()
+        val missingCoreDefaults =
+            coreSchema.filter { defaultField ->
+                !defaultField.ignored &&
+                    (defaultField.core_mapping == null || defaultField.core_mapping.lowercase() !in existingMappings) &&
+                    defaultField.name.lowercase() !in existingNames
+            }
+
+        val all = mapped + missingCoreDefaults
+
         // Deduplicate by name, preferring the one that has a template or isn't just a raw duplicate
         val deduplicated =
-            mapped.groupBy { it.name.lowercase() }.map { (_, group) ->
+            all.groupBy { it.name.lowercase() }.map { (_, group) ->
                 group.firstOrNull { !it.template.isNullOrBlank() } ?: group.first()
             }
 
@@ -243,6 +267,14 @@ class CoreSchemaManager(
                     "Title",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                     core_mapping = "title",
+                ),
+                FieldDefinition(
+                    "Derived Title",
+                    "Derived Title",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "derived_title",
+                    read_only = true,
+                    import_aliases = listOf("derived_title", "derived title"),
                 ),
                 FieldDefinition(
                     "Country",

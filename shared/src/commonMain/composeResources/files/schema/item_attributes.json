@@ -15,7 +15,7 @@
       "acquired from",
       "acquiredFrom"
     ],
-    "user_facing": false,
+    "user_facing": true,
     "in_reports": true,
     "description": "Dealer, auction house, collector, or acquisition source",
     "example": "Stanley Gibbons Auction",
@@ -437,7 +437,7 @@
     "user_facing": true,
     "in_reports": true,
     "label": "Status (OWNED/WANTED/etc)",
-    "description": "Inventory status: OWNED, WANTED, IN_TRANSIT, SOLD, TRADED, FOR_SALE",
+    "description": "Inventory status: OWNED, WANTED, IN_TRANSIT, SOLD, TRADED, FOR_SALE, FOR_SALE_INVALID, RESERVED, DISPOSAL",
     "example": "OWNED",
     "snippet": "{{ item.status }}",
     "in_inventory_layout": true,
@@ -491,9 +491,81 @@
     ],
     "user_facing": true,
     "in_reports": true,
+    "core_mapping": "title",
     "description": "Title or description of the collectible item",
     "example": "King George VI 2d Orange",
     "snippet": "{{ item.title }}"
+  },
+  {
+    "external_name": "derived_title",
+    "internal_name": "derivedTitle",
+    "display_label": "Derived Title",
+    "canonical_field": "derived_title",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Item",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "TRIM(COALESCE(CAST(issue_year AS TEXT) || ' ', COALESCE(issue_date || ' ', '')) || COALESCE(face_value_inscription, face_value, title, ''))",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "derived_title",
+      "derived title",
+      "derivedTitle"
+    ],
+    "user_facing": true,
+    "in_reports": true,
+    "core_mapping": "derived_title",
+    "description": "Standardized derived title composed from issue year and face value inscription",
+    "example": "1953 One Shilling",
+    "snippet": "{{ item.derivedTitle }}"
+  },
+  {
+    "external_name": "face_value_inscription",
+    "internal_name": "faceValueInscription",
+    "display_label": "Face Value Inscription",
+    "canonical_field": "face_value_inscription",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Item",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "face_value_inscription",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "face_value_inscription",
+      "face value inscription",
+      "faceValueInscription",
+      "inscription"
+    ],
+    "user_facing": true,
+    "in_reports": true,
+    "core_mapping": "face_value_inscription",
+    "description": "Human-readable denomination or face value inscription on the item",
+    "example": "One Shilling",
+    "snippet": "{{ item.faceValueInscription }}"
+  },
+  {
+    "external_name": "additional_text",
+    "internal_name": "additionalText",
+    "display_label": "Additional Text",
+    "canonical_field": "additional_text",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Item",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "additional_text",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "additional_text",
+      "additional text",
+      "additionalText",
+      "subtitle"
+    ],
+    "user_facing": true,
+    "in_reports": true,
+    "core_mapping": "additional_text",
+    "description": "Collector notes, mintmark, commemorative theme, or variety qualifier",
+    "example": "Scottish Crest",
+    "snippet": "{{ item.additionalText }}"
   },
   {
     "external_name": "tags",
@@ -581,7 +653,7 @@
       "disposition notes",
       "dispositionNotes"
     ],
-    "user_facing": false,
+    "user_facing": true,
     "in_reports": true,
     "description": "Notes regarding sale, trade, or disposal",
     "example": "Traded for 1948 Silver Wedding \u00a31",
@@ -629,7 +701,7 @@
       "cost additional",
       "costAdditional"
     ],
-    "user_facing": false,
+    "user_facing": true,
     "in_reports": true,
     "description": "Associated fees, shipping, grading, or tax costs",
     "example": "3.50",
@@ -651,7 +723,7 @@
       "current value",
       "currentValue"
     ],
-    "user_facing": false,
+    "user_facing": true,
     "in_reports": true,
     "description": "Current market or catalog replacement value",
     "example": "28.50",
@@ -758,7 +830,7 @@
       "unrealized gain loss",
       "unrealizedGainLoss"
     ],
-    "user_facing": false,
+    "user_facing": true,
     "in_reports": true,
     "description": "Current value minus total acquisition cost",
     "example": "10.00",
@@ -785,7 +857,7 @@
       "cert number",
       "certNumber"
     ],
-    "user_facing": false,
+    "user_facing": true,
     "in_reports": true,
     "description": "Official certification or slab serial number",
     "example": "41893821",
@@ -807,7 +879,7 @@
       "cert service",
       "certService"
     ],
-    "user_facing": false,
+    "user_facing": true,
     "in_reports": true,
     "description": "Grading company name (e.g., PCGS, NGC, PSE, PMG)",
     "example": "PCGS",
@@ -829,7 +901,7 @@
       "is certified",
       "isCertified"
     ],
-    "user_facing": false,
+    "user_facing": true,
     "in_reports": true,
     "description": "Boolean flag indicating whether item has third-party certification",
     "example": "true",
@@ -851,7 +923,7 @@
       "cert grade",
       "certGrade"
     ],
-    "user_facing": false,
+    "user_facing": true,
     "in_reports": true,
     "description": "Grade assigned by certification service",
     "example": "MS 65",
@@ -916,7 +988,7 @@
       "cert url",
       "certUrl"
     ],
-    "user_facing": false,
+    "user_facing": true,
     "in_reports": true,
     "description": "Direct online verification URL for the certificate",
     "example": "https://www.pcgs.com/cert/41893821",

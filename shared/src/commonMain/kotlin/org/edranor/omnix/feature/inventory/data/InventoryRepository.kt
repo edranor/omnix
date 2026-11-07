@@ -845,6 +845,9 @@ class InventoryRepositoryImpl(
                     is_primary = if (makePrimary) 1L else 0L,
                     sort_order = maxSort + 1,
                 )
+                if (imageData.isNotEmpty()) {
+                    queries.healForSaleValidationByInventoryItem(inventoryItemId)
+                }
                 newId
             }
         }

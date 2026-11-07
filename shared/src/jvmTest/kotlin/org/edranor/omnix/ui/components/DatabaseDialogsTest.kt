@@ -219,4 +219,28 @@ class DatabaseDialogsTest {
         composeTestRule.onNodeWithText("Delete Database").assertIsDisplayed()
         composeTestRule.onNodeWithText("Close").assertIsDisplayed()
     }
+
+    @Test
+    fun testDeleteDatabaseDialog_disablesDatabasesWithActiveStorefrontListings() {
+        var deletedDb: String? = null
+
+        composeTestRule.setContent {
+            DeleteDatabaseDialog(
+                availableDatabases = listOf("omnix.db", "coins.db", "scratch.db"),
+                currentDatabase = "omnix.db",
+                onDismiss = {},
+                onDatabaseDeleted = { deletedDb = it },
+                lockedDatabases = mapOf("coins.db" to "8102 Active Listings (cannot delete)"),
+            )
+        }
+
+        // Verify lock badge is shown for coins.db even though it is not the active database
+        composeTestRule.onNodeWithText("coins.db").assertIsDisplayed()
+        composeTestRule.onNodeWithText("8102 Active Listings (cannot delete)").assertIsDisplayed()
+
+        // Clicking on the locked coins.db card should not open confirmation view
+        composeTestRule.onNodeWithText("coins.db").performClick()
+        composeTestRule.onNodeWithText("Delete Database").assertIsDisplayed()
+        assertEquals(null, deletedDb)
+    }
 }

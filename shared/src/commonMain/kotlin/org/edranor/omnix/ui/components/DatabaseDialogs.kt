@@ -501,13 +501,14 @@ fun DeleteDatabaseDialog(
     onDismiss: () -> Unit,
     onDatabaseDeleted: (String) -> Unit,
     defaultDatabaseName: String = DEFAULT_DATABASE_FILENAME,
+    lockedDatabases: Map<String, String> = emptyMap(),
 ) {
     var dbToDelete by remember { mutableStateOf<String?>(null) }
     var confirmDbName by remember { mutableStateOf("") }
 
     val performDelete = {
         val target = dbToDelete
-        if (target != null && confirmDbName.trim() == target) {
+        if (target != null && !lockedDatabases.containsKey(target) && confirmDbName.trim() == target) {
             onDatabaseDeleted(target)
             dbToDelete = null
             confirmDbName = ""
@@ -619,13 +620,15 @@ fun DeleteDatabaseDialog(
                             val db = availableDatabases[index]
                             val isCurrent = db == currentDatabase
                             val isDefault = db == defaultDatabaseName
+                            val lockReason = lockedDatabases[db]
+                            val isLocked = isCurrent || lockReason != null
 
                             OutlinedCard(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .then(
-                                            if (!isCurrent) {
+                                            if (!isLocked) {
                                                 Modifier.clickable {
                                                     dbToDelete = db
                                                     confirmDbName = ""
@@ -639,7 +642,7 @@ fun DeleteDatabaseDialog(
                                     BorderStroke(
                                         width = 1.dp,
                                         color =
-                                            if (isCurrent) {
+                                            if (isLocked) {
                                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
                                             } else {
                                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
@@ -657,10 +660,10 @@ fun DeleteDatabaseDialog(
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         Icon(
-                                            imageVector = if (isCurrent) Icons.Outlined.Lock else Icons.Outlined.Storage,
+                                            imageVector = if (isLocked) Icons.Outlined.Lock else Icons.Outlined.Storage,
                                             contentDescription = null,
                                             tint =
-                                                if (isCurrent) {
+                                                if (isLocked) {
                                                     MaterialTheme.colorScheme.outline
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -673,7 +676,7 @@ fun DeleteDatabaseDialog(
                                                 style = MaterialTheme.typography.bodyLarge,
                                                 fontWeight = if (isDefault) FontWeight.Bold else FontWeight.Medium,
                                                 color =
-                                                    if (isCurrent) {
+                                                    if (isLocked) {
                                                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                                                     } else {
                                                         MaterialTheme.colorScheme.onSurface
@@ -696,6 +699,19 @@ fun DeleteDatabaseDialog(
                                                         )
                                                     }
                                                 }
+                                                if (lockReason != null) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(4.dp),
+                                                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                                                    ) {
+                                                        Text(
+                                                            text = lockReason,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        )
+                                                    }
+                                                }
                                                 if (isDefault) {
                                                     Surface(
                                                         shape = RoundedCornerShape(4.dp),
@@ -713,7 +729,7 @@ fun DeleteDatabaseDialog(
                                         }
                                     }
 
-                                    if (!isCurrent) {
+                                    if (!isLocked) {
                                         OutlinedButton(
                                             onClick = {
                                                 dbToDelete = db

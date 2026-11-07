@@ -125,6 +125,13 @@
             "displayName": "Syria",
             "defaultCatalogs": null,
             "defaultChannel": "DIRECT"
+        },
+        {
+            "name": "Various",
+            "code": "VAR",
+            "displayName": "Various",
+            "defaultCatalogs": null,
+            "defaultChannel": "EBAY"
         }
     ],
     "denominations": [

@@ -445,4 +445,54 @@ class CustomQuickJsImporterTest {
             val farthing = items.first { it.title == "Farthing Coin" }
             assertEquals(0.25, farthing.faceValueNum)
         }
+
+    @Test
+    fun testCustomImporterReturningOcfPayloadDirectly_routesThroughOcfProcessor() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+
+            val thirdPartyOcfAdapterJs =
+                """
+                function processCsvContents(inputStr) {
+                    return JSON.stringify({
+                        format: "omnix_catalog_v1",
+                        source: "Numista Custom Adapter",
+                        category: "Coins",
+                        preserve_titles: true,
+                        items: [
+                            {
+                                id: "numista_999",
+                                title: "Victoria Bun Head Halfpenny",
+                                country: "Great Britain",
+                                issue_date: "1860-06-01",
+                                face_value: "1/2d",
+                                denomination: "British penny",
+                                catalog_codes: "KM:754, Sp:3956"
+                            }
+                        ]
+                    });
+                }
+                """.trimIndent()
+
+            val customImporter = CustomQuickJsImporter(jsonImporter, thirdPartyOcfAdapterJs)
+            val result = customImporter.importCsv("dummy,csv", "numista.csv")
+
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+            assertEquals(1, result.importedCount)
+
+            val itemsRepo = ReferenceItemsRepository(database, driver)
+            val items = itemsRepo.getAllReferenceItems().first()
+            assertEquals(1, items.size)
+
+            val coin = items.first()
+            assertEquals("Victoria Bun Head Halfpenny", coin.title)
+            assertEquals("½d", coin.faceValue)
+            assertEquals("Half Penny", coin.faceValueInscription)
+            assertEquals(1860L, coin.issueYear)
+            assertEquals(18600601L, coin.issueDateNum)
+            assertEquals("GB", coin.countryCode)
+        }
 }

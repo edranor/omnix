@@ -43,6 +43,7 @@ class CustomQuickJsImporter(
         var js: QuickJs? = null
         try {
             js = QuickJs.create(kotlinx.coroutines.Dispatchers.Default)
+            js.evaluate<Any>(OcfScript.SCRIPT)
             js.evaluate<Any>(ColnectScript.SCRIPT)
             js.evaluate<Any>(scriptContent)
             val inputObjects =
@@ -68,6 +69,11 @@ class CustomQuickJsImporter(
                 }
                 """.trimIndent()
             jsonContent = js.evaluate<String>(evalCode)
+            if (OcfQuickJsImporter.isOcfFormat(jsonContent)) {
+                val ocfLiteral = Json.encodeToString(jsonContent)
+                js.evaluate<Any>("var rawOcfStr = $ocfLiteral;")
+                jsonContent = js.evaluate<String>("processOcfContents(rawOcfStr)")
+            }
         } catch (e: Exception) {
             OmnixLogger.e("CustomQuickJsImporter", "QuickJS error: ${e.message}", e)
             return ImportResult(0, listOf("QuickJS error: ${e.message}"))

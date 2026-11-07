@@ -5,7 +5,7 @@
     "description": "Standardizes messy titles, corrects denomination typos (e.g. pennyd -> Penny, 2'6 -> 2/6), and calculates pre-decimal face values.",
     "executable": "python3",
     "arguments": "coin_sanitizer_plugin.py",
-    "hook": "MANUAL",
+    "hook": "ON_ITEM_UPDATED",
     "showInRowMenu": true,
     "showInTableContext": true,
     "showInDetailContext": true,

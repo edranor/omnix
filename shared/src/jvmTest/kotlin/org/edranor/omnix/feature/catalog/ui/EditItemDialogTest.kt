@@ -1127,4 +1127,120 @@ class EditItemDialogTest {
 
         assertEquals("Dollar", savedDenominationText)
     }
+
+    @Test
+    fun testCountryFieldIsEditableWhenCountryIsNull_andSavesEnteredCountry() {
+        val itemWithoutCountry =
+            createDummyItem().copy(
+                countryId = null,
+                countryName = null,
+                countryShortName = null,
+            )
+        val validationRules =
+            listOf(
+                FieldDefinition(name = "Title", type = FieldDataType.TEXT, core_mapping = "title"),
+                FieldDefinition(name = "Country", type = FieldDataType.TEXT, core_mapping = "country"),
+            )
+        val editLayout =
+            listOf(
+                SectionNode(id = "sec_1", name = "General Information"),
+                FieldNode(id = "Title", editable = true),
+                FieldNode(id = "Country", editable = false),
+            )
+        var savedDetails: Map<String, String>? = null
+
+        composeTestRule.setContent {
+            EditItemDialog(
+                item = itemWithoutCountry,
+                itemImages = emptyList(),
+                availableDynamicKeys = emptyList(),
+                validationRules = validationRules,
+                editVisibleFields = editLayout,
+                allTags = emptyList(),
+                publishers = emptyList(),
+                dataSources = emptyList(),
+                onDismiss = {},
+                onSave = { _, _, _, _, updatedDetails, _, _, _, _, _, _, _, _, _, _, _ ->
+                    savedDetails = updatedDetails
+                },
+                onAddImage = {},
+                onSetPrimaryImage = {},
+                onDeleteImage = {},
+                onToggleAltImage = { _, _ -> },
+                onReorderImages = {},
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        // Lock icon must not be shown when country is unknown
+        composeTestRule.onAllNodesWithText("Country").assertCountEquals(1)
+        composeTestRule.onNodeWithText("Country").performTextInput("France")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("France", savedDetails?.get("Country"))
+    }
+
+    @Test
+    fun testCountryFieldIsEditableWhenUnknownCountryPlaceholder_andSelectsFromDropdown() {
+        val itemWithUnknownCountry =
+            createDummyItem(
+                countryName = "Unknown Country",
+                countryShortName = "Unknown Country",
+            )
+        val validationRules =
+            listOf(
+                FieldDefinition(name = "Title", type = FieldDataType.TEXT, core_mapping = "title"),
+                FieldDefinition(name = "Country", type = FieldDataType.TEXT, core_mapping = "country"),
+            )
+        val editLayout =
+            listOf(
+                SectionNode(id = "sec_1", name = "General Information"),
+                FieldNode(id = "Title", editable = true),
+                FieldNode(id = "Country", editable = false),
+            )
+        val autocompleteValues =
+            mapOf(
+                "Country" to listOf("Unknown Country", "France", "United Kingdom"),
+                "country" to listOf("Unknown Country", "France", "United Kingdom"),
+            )
+        var savedDetails: Map<String, String>? = null
+
+        composeTestRule.setContent {
+            EditItemDialog(
+                item = itemWithUnknownCountry,
+                itemImages = emptyList(),
+                availableDynamicKeys = emptyList(),
+                validationRules = validationRules,
+                editVisibleFields = editLayout,
+                autocompleteValues = autocompleteValues,
+                allTags = emptyList(),
+                publishers = emptyList(),
+                dataSources = emptyList(),
+                onDismiss = {},
+                onSave = { _, _, _, _, updatedDetails, _, _, _, _, _, _, _, _, _, _, _ ->
+                    savedDetails = updatedDetails
+                },
+                onAddImage = {},
+                onSetPrimaryImage = {},
+                onDeleteImage = {},
+                onToggleAltImage = { _, _ -> },
+                onReorderImages = {},
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithContentDescription("Expand countries").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("United Kingdom").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("United Kingdom", savedDetails?.get("Country"))
+    }
 }

@@ -133,6 +133,9 @@ class ImageRepositoryImpl(
                 is_alt_image = isAltImage,
                 sort_order = sortOrder,
             )
+            if (bytes.isNotEmpty()) {
+                queries.healForSaleValidationByReferenceItem(itemId)
+            }
         }
         if (imageData != null && imageData.isNotEmpty()) {
             ImageMemoryCache.putBlob(newId, imageData)

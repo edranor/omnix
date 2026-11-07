@@ -179,4 +179,111 @@ Name;Country;Series;Catalog Codes;Issued on;Expiry date;Width;Height;Watermark;F
             assertTrue(catId != null, "Item should have categoryId assigned")
             assertTrue(locations.any { it.category_id == catId }, "Seeded locations must reference valid category ID")
         }
+
+    @Test
+    fun testColnectUnifiedOcfPipeline_populatesFaceValueInscriptionCatalogsAndVariants() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+
+            val csvContent =
+                """
+                "Coins on Colnect","List exported on 2026-01-01"
+                Name,Country,Series,"Catalog Codes","Issued on","Expiry date",Width,Height,Watermark,Format,Emission,Perforation,Printing,Paper,Gum,"Ord Mi","Ord Sn","Ord Yt","Ord Sg",Currency,FaceValue,"Print run","Parent Item",Variant,"Overprint Variant",Score,Accuracy,Colors,ZstStampDesigner,ZstStampPrinter,Themes,Description,Link,List,Quantity,Condition,"Public Note","Private Note"
+                "Half Crown George VI","United Kingdom of Great Britain & Northern Ireland","George VI","KM:856, Sp:4080",1944-05-10,,,,"",Coin,Standard circulation,,"Milled",,,,,,467853,"s - British shilling","2'6s",,1001,2002,3003,,,Silver,,,"Royal Mint",,"https://colnect.com/en/coins/coin/55555-Half_Crown",,,,,
+                "END of Colnect list"
+                """.trimIndent()
+
+            val importer = ColnectQuickJsImporter(jsonImporter)
+            val result = importer.importCsv(csvContent, "colnect_coins_ocf_test.csv")
+
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+            assertEquals(1, result.importedCount)
+
+            val itemsRepo = ReferenceItemsRepository(database, driver)
+            val items = itemsRepo.getAllReferenceItems().first()
+            assertEquals(1, items.size)
+
+            val coin = items.first()
+            assertEquals("Half Crown George VI", coin.title)
+            assertEquals("2/6", coin.faceValue)
+            assertEquals("Half Crown", coin.faceValueInscription)
+            assertEquals(1944L, coin.issueYear)
+            assertEquals("1944-05-10", coin.issueDate)
+            assertEquals(19440510L, coin.issueDateNum)
+            assertTrue(coin.dataSourceItemId?.startsWith("55555_") == true)
+            assertEquals("55555", coin.details["ColnectGroupId"])
+            assertEquals("1001", coin.minorVariantRootSourceRef)
+            assertEquals("2002", coin.majorVariantRootSourceRef)
+            assertEquals("3003", coin.overprintRootSourceRef)
+
+            val catalogCodes = coin.allCatalogs
+            assertEquals(2, catalogCodes.size)
+            assertTrue(catalogCodes.any { it.value == "856" })
+            assertTrue(catalogCodes.any { it.value == "4080" })
+
+            // Reference-only row must not create inventory
+            val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, kotlinx.coroutines.Dispatchers.IO)
+            val invList = inventoryRepo.getInventoryItemsForReferenceItem(coin.id).first()
+            assertTrue(invList.isEmpty(), "Reference-only Colnect row must not create an inventory item")
+        }
+
+    @Test
+    fun testColnectUnifiedOcfPipeline_handlesPersonalCollectionInventoryWhenPresent() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+
+            val csvContent =
+                """
+                "Stamps on Colnect","List exported on 2026-01-01"
+                Name,Country,Series,"Catalog Codes","Issued on","Expiry date",Width,Height,Watermark,Format,Emission,Perforation,Printing,Paper,Gum,"Ord Mi","Ord Sn","Ord Yt","Ord Sg",Currency,FaceValue,"Print run","Parent Item",Variant,"Overprint Variant",Score,Accuracy,Colors,ZstStampDesigner,ZstStampPrinter,Themes,Description,Link,List,Quantity,Condition,"Public Note","Private Note"
+                "Penny Black","Great Britain","Victorian","SG:1",1840-05-06,,,,,Stamp,Definitive,,,,,,,,,"d - British penny","1d",,,,,,,,,,,,https://colnect.com/en/stamps/stamp/101-Penny_Black,Collection,3,VF,"Red Maltese Cross","Album 1"
+                "Two Pence Blue","Great Britain","Victorian","SG:2",1840-05-08,,,,,Stamp,Definitive,,,,,,,,,"d - British penny","2d",,,,,,,,,,,,https://colnect.com/en/stamps/stamp/102-Two_Pence_Blue,Wish,1,,,"Looking for four margins",
+                "Penny Red","Great Britain","Victorian","SG:7",1841-02-10,,,,,Stamp,Definitive,,,,,,,,,"d - British penny","1d",,,,,,,,,,,,https://colnect.com/en/stamps/stamp/103-Penny_Red,Swap,2,F,"Duplicate for trade",
+                "Reference Only Stamp","Great Britain","Victorian","SG:8",1841-02-10,,,,,Stamp,Definitive,,,,,,,,,"d - British penny","1d",,,,,,,,,,,,https://colnect.com/en/stamps/stamp/104-Reference_Only,,,,,
+                "END of Colnect list"
+                """.trimIndent()
+
+            val importer = ColnectQuickJsImporter(jsonImporter)
+            val result = importer.importCsv(csvContent, "colnect_personal_collection.csv")
+
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+            assertEquals(4, result.importedCount)
+
+            val itemsRepo = ReferenceItemsRepository(database, driver)
+            val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, kotlinx.coroutines.Dispatchers.IO)
+            val items = itemsRepo.getAllReferenceItems().first()
+            assertEquals(4, items.size)
+
+            val ownedStamp = items.first { it.dataSourceItemId == "101" }
+            val ownedInv = inventoryRepo.getInventoryItemsForReferenceItem(ownedStamp.id).first()
+            assertEquals(1, ownedInv.size)
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED, ownedInv.first().status)
+            assertTrue(ownedInv.first().customAttributes.contains("\"quantity\":\"3\""))
+            assertTrue(ownedInv.first().dispositionNotes?.contains("Red Maltese Cross") == true)
+            assertTrue(ownedInv.first().dispositionNotes?.contains("Album 1") == true)
+
+            val wantedStamp = items.first { it.dataSourceItemId == "102" }
+            val wantedInv = inventoryRepo.getInventoryItemsForReferenceItem(wantedStamp.id).first()
+            assertEquals(1, wantedInv.size)
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED, wantedInv.first().status)
+            assertEquals("Looking for four margins", wantedInv.first().dispositionNotes)
+
+            val swapStamp = items.first { it.dataSourceItemId == "103" }
+            val swapInv = inventoryRepo.getInventoryItemsForReferenceItem(swapStamp.id).first()
+            assertEquals(1, swapInv.size)
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE, swapInv.first().status)
+            assertTrue(swapInv.first().customAttributes.contains("\"quantity\":\"2\""))
+
+            val refOnlyStamp = items.first { it.dataSourceItemId == "104" }
+            val refOnlyInv = inventoryRepo.getInventoryItemsForReferenceItem(refOnlyStamp.id).first()
+            assertTrue(refOnlyInv.isEmpty(), "Reference-only item should have no inventory record")
+        }
 }

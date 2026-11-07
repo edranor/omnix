@@ -91,10 +91,16 @@ object ToolUpdateHelper {
                 "face_value" -> newFaceValue = v
                 "face_value_num" -> newFaceValueNum = v.toDoubleOrNull()
                 "face_value_inscription" -> newFaceValueInscription = v
-                "additional_text" -> newAdditionalText = v
+                "additional_text" -> newAdditionalText = v.takeIf { it.isNotBlank() && it != "null" }
                 "denomination_name" -> newDenominationText = v
                 "new_image_base64", "new_image_is_alt_image", "_user_added_keys", "denomination_symbol" -> { /* Ignore, handled separately */ }
-                else -> existingMap[k] = v
+                else -> {
+                    if (v.isBlank() || v == "null") {
+                        existingMap.remove(k)
+                    } else {
+                        existingMap[k] = v
+                    }
+                }
             }
         }
 
@@ -104,10 +110,17 @@ object ToolUpdateHelper {
             } ?: emptySet()
 
         val newlyAddedKeys =
-            updates.keys.filter {
-                !item.details.containsKey(it) && it !in internalKeys
-            }
-        val finalUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
+            updates.entries
+                .filter { (k, v) ->
+                    v.isNotBlank() && v != "null" && !item.details.containsKey(k) && k !in internalKeys
+                }.map { it.key }
+        val removedKeys =
+            updates.entries
+                .filter { (k, v) ->
+                    (v.isBlank() || v == "null") && k !in internalKeys
+                }.map { it.key }
+                .toSet()
+        val finalUserAddedKeys = (existingUserAddedKeys + newlyAddedKeys) - removedKeys
 
         val updatedDetails =
             existingMap.toMutableMap().apply {

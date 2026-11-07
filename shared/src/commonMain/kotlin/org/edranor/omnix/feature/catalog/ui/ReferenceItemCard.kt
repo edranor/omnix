@@ -184,12 +184,12 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                 .then(clickModifier),
     ) {
         Box(modifier = Modifier.padding(Dimens.paddingMedium)) {
-            val titleEligibleColumns = visibleColumns.filter { it.internalName != "variant" && it.internalName != "image" }
-            val titleColumns = titleEligibleColumns.take(titleFieldCount)
+            val titleColumns = extractCardTitleColumns(visibleColumns, titleFieldCount)
             val bodyColumns = visibleColumns.filter { it !in titleColumns || repeatedTitleColumnIds.contains(it.id) }
             val showVariants =
                 visibleColumns.any {
-                    (((it as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: it.internalName) == "variant")
+                    val mapping = (it as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: it.internalName
+                    mapping.equals("variant", ignoreCase = true) || it.internalName.equals("variant", ignoreCase = true)
                 }
 
             val bodyFields =
@@ -222,26 +222,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 if (hasTitle) {
-                                    val titleText =
-                                        titleColumns.mapNotNull { column ->
-                                            if (column is TableColumn.DynamicDetail) {
-                                                item.referenceItem?.details?.get(column.jsonKey)
-                                                    ?: column.aliases.firstNotNullOfOrNull {
-                                                        item.referenceItem?.details?.get(it)
-                                                    }
-                                            } else {
-                                                if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "title")) {
-                                                    item.referenceItem?.title
-                                                } else {
-                                                    item.referenceItem?.let {
-                                                        org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
-                                                            it,
-                                                            (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName,
-                                                        )
-                                                    }
-                                                }?.takeIf { it.isNotBlank() }
-                                            }
-                                        }.joinToString(" - ")
+                                    val titleText = extractCardTitleText(item, titleColumns)
 
                                     Text(
                                         text = titleText.ifBlank { "Untitled" },

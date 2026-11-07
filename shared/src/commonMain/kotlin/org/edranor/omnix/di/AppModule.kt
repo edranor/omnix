@@ -334,6 +334,7 @@ val appModule =
                 collectibleSetRepository = getOrNull(),
                 catalogSectionRepository = getOrNull(),
                 transformationRulesManager = getOrNull(),
+                conditionsRepository = getOrNull(),
             )
         }
         factory {

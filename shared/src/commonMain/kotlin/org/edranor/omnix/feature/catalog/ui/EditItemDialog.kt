@@ -172,7 +172,11 @@ fun EditItemDialog(
     val initialAdditionalText = remember { item.additionalText ?: "" }
     val initialDisplayCountry =
         remember {
-            item.displayCountry ?: item.countryName ?: ""
+            if (item.isCountryUnknown) {
+                ""
+            } else {
+                item.displayCountry ?: item.countryName ?: ""
+            }
         }
     val initialPublisherName =
         remember {
@@ -637,7 +641,25 @@ fun EditItemDialog(
                                                 userAddedKeys = userAddedKeys,
                                                 sectionId = sectionId,
                                                 onSectionIdChange = { sectionId = it },
-                                                availableSections = availableSections,
+                                                availableSections =
+                                                    if (item.isCountryUnknown && displayCountry.isNotBlank()) {
+                                                        val matchedCountry =
+                                                            countries.find {
+                                                                it.name.equals(displayCountry.trim(), ignoreCase = true) ||
+                                                                    it.displayName?.equals(displayCountry.trim(), ignoreCase = true) == true ||
+                                                                    it.code?.equals(displayCountry.trim(), ignoreCase = true) == true
+                                                            }
+                                                        if (matchedCountry != null) {
+                                                            availableSections.filter {
+                                                                it.countryId == matchedCountry.id || it.appliesToAllCountries
+                                                            }
+                                                        } else {
+                                                            availableSections
+                                                        }
+                                                    } else {
+                                                        availableSections
+                                                    },
+                                                availableCountries = countries,
                                             ),
                                     )
                                 1 ->
@@ -754,6 +776,15 @@ fun EditItemDialog(
                                     val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
                                     val idKeys = setOf("id", "uuid", "item_uuid", "item uuid", "item id", "item_id")
                                     newDetails.keys.filter { it.lowercase() in idKeys }.forEach { newDetails.remove(it) }
+                                    if (item.isCountryUnknown) {
+                                        val trimmedCountry = displayCountry.trim()
+                                        if (trimmedCountry.isNotBlank() &&
+                                            !trimmedCountry.equals("Unknown Country", ignoreCase = true) &&
+                                            !trimmedCountry.equals("Unknown", ignoreCase = true)
+                                        ) {
+                                            newDetails["Country"] = trimmedCountry
+                                        }
+                                    }
                                     if (publisherName.isNotBlank()) {
                                         newDetails["Publisher"] = publisherName
                                     }

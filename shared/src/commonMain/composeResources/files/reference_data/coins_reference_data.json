@@ -94,6 +94,12 @@
       "code": "SY",
       "displayName": "Syria",
       "defaultChannel": "DIRECT"
+    },
+    {
+      "name": "Various",
+      "code": "VAR",
+      "displayName": "Various",
+      "defaultChannel": "EBAY"
     }
   ],
   "catalogAliases": {

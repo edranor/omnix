@@ -191,4 +191,13 @@ class ReferenceItemModelFaceValueTest {
         assertEquals(5.0, FaceValueFormatter.parseFaceValueNum("5", denominationSymbol = "$", baseMultiplier = 1.0))
         assertEquals(0.5, FaceValueFormatter.parseFaceValueNum("1/2", denominationSymbol = "$", baseMultiplier = 1.0))
     }
+
+    @Test
+    fun testDisplayFaceValueDoesNotAppendConflictingUnitWhenFaceValueAlreadyHasUnit() {
+        val belgianCoin = createItem(faceValue = "10 Francs", denomName = "Franc")
+        assertEquals("10 Francs", belgianCoin.displayFaceValue)
+
+        val usDime = createItem(faceValue = "10 Cents", denomName = "Dime")
+        assertEquals("10 Cents", usDime.displayFaceValue)
+    }
 }

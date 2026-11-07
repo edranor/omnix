@@ -1189,4 +1189,217 @@ class OmnixJsonImporterTest {
             assertNotNull(sec, "Section must exist")
             assertEquals(aus.id, sec.countryId, "Section countryId should resolve to Australia's ID")
         }
+
+    @Test
+    fun testImportJson_preservesForSaleWhenPriced_andMapsZeroPriceToOwned() =
+        runTest {
+            val testSettings =
+                org.edranor.omnix.data.repository.SettingsRepositoryImpl(
+                    com.russhwolf.settings.MapSettings(),
+                )
+            testSettings.updateSellingEnabled(false)
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
+            val jsonImporter =
+                OmnixJsonImporter(
+                    categoriesRepository = categoriesRepository,
+                    countriesRepository = countriesRepository,
+                    publishersRepository = PublishersRepository(database),
+                    referenceItemsRepository = referenceItemsRepository,
+                    dataSourcesRepository = DataSourcesRepository(database),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
+                    settingsRepository = testSettings,
+                    inventoryRepository = invRepo,
+                )
+
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 2,
+                  "categoryName": "Coins",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "coin_disabled_selling_1",
+                        "categoryId": "coins",
+                        "title": "1935 Crown",
+                        "issueYear": 1935,
+                        "details": {}
+                      },
+                      "inventoryItem": {
+                        "status": "FOR_SALE",
+                        "conditionGrade": "EF",
+                        "quantity": 1
+                      },
+                      "financial": {
+                        "askingPrice": 25.0,
+                        "currency": "GBP"
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": "coin_zero_price_1",
+                        "categoryId": "coins",
+                        "title": "1936 Penny",
+                        "issueYear": 1936,
+                        "details": {}
+                      },
+                      "inventoryItem": {
+                        "status": "FOR_SALE",
+                        "conditionGrade": "VF",
+                        "quantity": 1
+                      },
+                      "financial": {
+                        "askingPrice": 0.0,
+                        "currency": "GBP"
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = jsonImporter.importJson(json, notifyOnCompletion = false)
+            assertEquals(2, result.importedCount)
+
+            val invItems1 = invRepo.getInventoryItemsForReferenceItem("coin_disabled_selling_1").first()
+            assertEquals(1, invItems1.size)
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE, invItems1[0].status)
+
+            // If marked FOR_SALE_INVALID due to missing images, importing an image heals it back to FOR_SALE
+            invRepo.updateInventoryItemsStatus(
+                listOf(invItems1[0].id),
+                org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID,
+            )
+            assertEquals(
+                org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID,
+                invRepo.getInventoryItemsForReferenceItem("coin_disabled_selling_1").first()[0].status,
+            )
+            imageRepository.insertImage(
+                itemId = "coin_disabled_selling_1",
+                imageData = byteArrayOf(1, 2, 3, 4),
+                originalFilename = "1935-crown-front.jpg",
+                caption = "Obverse",
+                imageId = "img_heal_test_1",
+                isPrimary = true,
+                isAltImage = 0L,
+                sortOrder = 0L,
+            )
+            assertEquals(
+                org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE,
+                invRepo.getInventoryItemsForReferenceItem("coin_disabled_selling_1").first()[0].status,
+            )
+
+            val invItems2 = invRepo.getInventoryItemsForReferenceItem("coin_zero_price_1").first()
+            assertEquals(1, invItems2.size)
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED, invItems2[0].status)
+        }
+
+    @Test
+    fun testImportJson_routesIncompleteForSaleItemsToValidationAndOnlyHealsWhenComplete() =
+        runTest {
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
+            val jsonImporter =
+                OmnixJsonImporter(
+                    categoriesRepository = categoriesRepository,
+                    countriesRepository = countriesRepository,
+                    publishersRepository = PublishersRepository(database),
+                    referenceItemsRepository = referenceItemsRepository,
+                    dataSourcesRepository = DataSourcesRepository(database),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
+                    inventoryRepository = invRepo,
+                )
+
+            // Item 34915 scenario: Thailand 10 Baht with price > 0 and image filename, but missing issueYear
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 2,
+                  "categoryName": "Coins",
+                  "header": {
+                    "source": "Coins on a Budget Drupal 7",
+                    "category": "Coins"
+                  },
+                  "items": [
+                    {
+                      "item": {
+                        "id": "thai_34915",
+                        "categoryId": "coins",
+                        "countryName": "Thailand",
+                        "countryCode": "TH",
+                        "title": null,
+                        "issueYear": null,
+                        "faceValue": "10 Baht",
+                        "faceValueNum": 10.0,
+                        "dataSourceId": "src_drupal",
+                        "dataSourceItemId": "34915",
+                        "images": ["THAI 10B FP 34915.jpg"],
+                        "details": {
+                          "Images": "THAI 10B FP 34915.jpg"
+                        }
+                      },
+                      "inventoryItem": {
+                        "status": "FOR_SALE",
+                        "conditionGrade": "GF",
+                        "quantity": 1
+                      },
+                      "financial": {
+                        "askingPrice": 0.30,
+                        "currency": "GBP"
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = jsonImporter.importJson(json, notifyOnCompletion = false)
+            assertEquals(1, result.importedCount)
+
+            // Because issueYear is null, it must be imported as FOR_SALE_INVALID instead of FOR_SALE
+            val invBefore = invRepo.getInventoryItemsForReferenceItem("thai_34915").first()
+            assertEquals(1, invBefore.size)
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID, invBefore[0].status)
+
+            // Attaching an image while issueYear is still null must NOT heal it to FOR_SALE
+            imageRepository.insertImage(
+                itemId = "thai_34915",
+                imageData = byteArrayOf(10, 20, 30),
+                originalFilename = "THAI 10B FP 34915",
+                isPrimary = true,
+            )
+            assertEquals(
+                org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID,
+                invRepo.getInventoryItemsForReferenceItem("thai_34915").first()[0].status,
+            )
+
+            // Once the missing year is entered on the reference item, it heals to FOR_SALE
+            referenceItemsRepository.updateReferenceItem(
+                id = "thai_34915",
+                title = null,
+                issueYear = 1996L,
+                issueDate = "1996",
+                issueDateNum = 19960101L,
+                faceValue = "10 Baht",
+                faceValueNum = 10.0,
+                faceValueInscription = null,
+                additionalText = null,
+                denominationId = null,
+                detailsJson = """{"Images":"THAI 10B FP 34915.jpg"}""",
+                majorVariantRootSourceId = null,
+                majorVariantRootSourceRef = null,
+                minorVariantRootSourceId = null,
+                minorVariantRootSourceRef = null,
+                overprintRootSourceId = null,
+                overprintRootSourceRef = null,
+                catalogs = null,
+            )
+            assertEquals(
+                org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE,
+                invRepo.getInventoryItemsForReferenceItem("thai_34915").first()[0].status,
+            )
+        }
 }

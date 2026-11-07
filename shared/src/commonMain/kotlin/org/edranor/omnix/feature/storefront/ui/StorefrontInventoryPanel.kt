@@ -643,7 +643,7 @@ fun StorefrontInventoryPanel(
                                 } else {
                                     invRepo.updateInventoryItemsStatus(
                                         listOf(inv.id),
-                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_VALIDATION,
+                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID,
                                     )
                                     actionFeedback = "Publish failed: ${pubRes.exceptionOrNull()?.message}"
                                     isFeedbackError = true

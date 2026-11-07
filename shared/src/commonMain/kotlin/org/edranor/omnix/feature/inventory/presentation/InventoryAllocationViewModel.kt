@@ -72,6 +72,12 @@ sealed interface InventoryAllocationIntent {
     /** Deletes a note from the inventory item. */
     data class DeleteNote(val noteId: String) : InventoryAllocationIntent
 
+    /** Clears system-generated notes (either for this inventory item or across all items), preserving user notes. */
+    data class ClearSystemNotes(
+        val inventoryItemId: String,
+        val clearAllItems: Boolean = false,
+    ) : InventoryAllocationIntent
+
     /** Loads the inventory schema appropriate for the referenced catalog item. */
     data class LoadSchemaForReferenceItem(val referenceItemId: String) : InventoryAllocationIntent
 
@@ -314,6 +320,7 @@ class InventoryAllocationViewModel(
             is InventoryAllocationIntent.LoadItemForEditing -> loadItemForEditing(intent.inventoryItemId)
             is InventoryAllocationIntent.SaveNote -> saveNote(intent.note)
             is InventoryAllocationIntent.DeleteNote -> deleteNote(intent.noteId)
+            is InventoryAllocationIntent.ClearSystemNotes -> clearSystemNotes(intent.inventoryItemId, intent.clearAllItems)
             is InventoryAllocationIntent.AddImage -> addImage(intent.imageData, intent.caption)
             is InventoryAllocationIntent.UpdateImageCaption -> updateImageCaption(intent.imageId, intent.caption)
             is InventoryAllocationIntent.DeleteImage -> deleteImage(intent.imageId)
@@ -460,6 +467,25 @@ class InventoryAllocationViewModel(
                 throw e
             } catch (e: Exception) {
                 _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage("Failed to delete note: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun clearSystemNotes(
+        inventoryItemId: String,
+        clearAllItems: Boolean,
+    ) {
+        viewModelScope.launch {
+            try {
+                if (clearAllItems) {
+                    itemNotesRepository?.deleteAllSystemNotes()
+                } else {
+                    itemNotesRepository?.deleteSystemNotesForInventoryItem(inventoryItemId)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage("Failed to clear system notes: ${e.message}")) }
             }
         }
     }

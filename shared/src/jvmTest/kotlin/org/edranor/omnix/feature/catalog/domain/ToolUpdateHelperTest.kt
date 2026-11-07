@@ -245,4 +245,23 @@ class ToolUpdateHelperTest {
         val userKeys = updated.details["_user_added_keys"]?.split(",")?.toSet() ?: emptySet()
         assertEquals(setOf("watermark", "perforation"), userKeys)
     }
+
+    @Test
+    fun testApplyUpdates_blankDetailValueRemovesKey() {
+        val itemWithNotes =
+            baseItem.copy(
+                details =
+                    mapOf(
+                        "color" to "red",
+                        "Notes" to "BELGIE",
+                        "_user_added_keys" to "Notes",
+                    ),
+            )
+        val updates = mapOf("Notes" to "")
+        val updated = ToolUpdateHelper.applyUpdates(itemWithNotes, updates)
+
+        assertNull(updated.details["Notes"])
+        assertEquals("red", updated.details["color"])
+        assertNull(updated.details["_user_added_keys"])
+    }
 }

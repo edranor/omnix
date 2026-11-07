@@ -168,12 +168,8 @@ fun ColumnSettingsFieldsSection(
                         val isChecked = state.visibleColumns.contains(column)
 
                         val titleEligibleColumns =
-                            if (state.layoutMode == LayoutMode.TABLE) {
-                                state.visibleColumns.filter { it.internalName != "variant" }
-                            } else {
-                                state.visibleColumns.filter {
-                                    it.internalName != "variant" && it.internalName != "image"
-                                }
+                            state.visibleColumns.filter {
+                                org.edranor.omnix.feature.catalog.ui.isTitleEligibleColumn(it)
                             }
                         val titleEligibleIndex = titleEligibleColumns.indexOf(column)
 
