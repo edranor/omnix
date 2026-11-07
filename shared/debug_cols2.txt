@@ -1,1 +1,0 @@
-Copied CoreDetail: id=Images, internalName=Images, coreMapping=image
