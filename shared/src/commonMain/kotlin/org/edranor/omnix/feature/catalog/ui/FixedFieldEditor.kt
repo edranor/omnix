@@ -195,7 +195,7 @@ fun FixedFieldEditor(
                     val selectedSection = state.availableSections.find { it.id == state.sectionId }
                     val selectedText =
                         selectedSection?.let { it.displayName ?: it.name }
-                            ?: if (state.sectionId == null && state.item.sectionId != null) {
+                            ?: if (state.sectionId == state.item.sectionId) {
                                 state.item.sectionDisplayName ?: state.item.sectionName ?: "None"
                             } else {
                                 "None"
@@ -206,6 +206,8 @@ fun FixedFieldEditor(
                         value = selectedText,
                         expanded = expanded,
                         onExpandedChange = { expanded = it },
+                        enabled = state.isCountrySet,
+                        helperText = if (!state.isCountrySet) "Select country first" else null,
                     ) {
                         DropdownMenuItem(
                             text = { Text("None") },

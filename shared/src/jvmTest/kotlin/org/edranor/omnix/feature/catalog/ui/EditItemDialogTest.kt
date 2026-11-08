@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
 import org.edranor.omnix.feature.catalog.domain.DataSourceId
@@ -38,6 +39,7 @@ import org.edranor.omnix.feature.catalog.domain.FieldDataType
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.table.FieldNode
 import org.edranor.omnix.ui.components.table.SectionNode
 import org.junit.Rule
@@ -1242,5 +1244,114 @@ class EditItemDialogTest {
         composeTestRule.waitForIdle()
 
         assertEquals("United Kingdom", savedDetails?.get("Country"))
+    }
+
+    @Test
+    fun testSectionsDropdownDisabledWhenCountryNotSet_andEnabledWhenCountrySet() {
+        val itemWithoutCountry =
+            createDummyItem().copy(
+                countryId = null,
+                countryName = null,
+                countryShortName = null,
+            )
+        val ukCountry =
+            CountryModel(
+                id = "c_uk",
+                name = "United Kingdom",
+                code = "GB",
+                displayName = "United Kingdom",
+            )
+        val germanyCountry =
+            CountryModel(
+                id = "c_de",
+                name = "Germany",
+                code = "DE",
+                displayName = "Germany",
+            )
+        val ukSection =
+            CatalogSectionModel(
+                id = "sec_uk",
+                categoryId = "category1",
+                countryId = "c_uk",
+                name = "UK Definitives",
+                sortOrder = 1,
+            )
+        val deSection =
+            CatalogSectionModel(
+                id = "sec_de",
+                categoryId = "category1",
+                countryId = "c_de",
+                name = "Germany Airmail",
+                sortOrder = 2,
+            )
+
+        val validationRules =
+            listOf(
+                FieldDefinition(name = "Title", type = FieldDataType.TEXT, core_mapping = "title"),
+                FieldDefinition(name = "Country", type = FieldDataType.TEXT, core_mapping = "country"),
+                FieldDefinition(name = "Section", type = FieldDataType.TEXT, core_mapping = "section"),
+            )
+        val editLayout =
+            listOf(
+                SectionNode(id = "sec_1", name = "General Information"),
+                FieldNode(id = "Title", editable = true),
+                FieldNode(id = "Country", editable = true),
+                FieldNode(id = "Section", editable = true),
+            )
+        val autocompleteValues =
+            mapOf(
+                "Country" to listOf("United Kingdom", "Germany"),
+            )
+
+        composeTestRule.setContent {
+            EditItemDialog(
+                item = itemWithoutCountry,
+                itemImages = emptyList(),
+                availableDynamicKeys = emptyList(),
+                validationRules = validationRules,
+                editVisibleFields = editLayout,
+                autocompleteValues = autocompleteValues,
+                countries = listOf(ukCountry, germanyCountry),
+                availableSections = listOf(ukSection, deSection),
+                allTags = emptyList(),
+                publishers = emptyList(),
+                dataSources = emptyList(),
+                onDismiss = {},
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onAddImage = {},
+                onSetPrimaryImage = {},
+                onDeleteImage = {},
+                onToggleAltImage = { _, _ -> },
+                onReorderImages = {},
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        // When country is not set:
+        // Helper text "Select country first" is displayed
+        composeTestRule.onNodeWithText("Select country first").assertIsDisplayed()
+
+        // Clicking Section dropdown should NOT expand and should not display any section options
+        composeTestRule.onNodeWithText("None").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("UK Definitives").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Germany Airmail").assertDoesNotExist()
+
+        // Now select a country: United Kingdom
+        composeTestRule.onNodeWithContentDescription("Expand countries").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("United Kingdom").performClick()
+        composeTestRule.waitForIdle()
+
+        // "Select country first" helper text is now gone
+        composeTestRule.onNodeWithText("Select country first").assertDoesNotExist()
+
+        // Clicking Section dropdown should now be enabled and open menu
+        composeTestRule.onNodeWithText("None").performClick()
+        composeTestRule.waitForIdle()
+
+        // It should display UK Definitives, but NOT Germany Airmail!
+        composeTestRule.onNodeWithText("UK Definitives").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Germany Airmail").assertDoesNotExist()
     }
 }

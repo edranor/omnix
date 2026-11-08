@@ -642,19 +642,27 @@ fun EditItemDialog(
                                                 sectionId = sectionId,
                                                 onSectionIdChange = { sectionId = it },
                                                 availableSections =
-                                                    if (item.isCountryUnknown && displayCountry.isNotBlank()) {
+                                                    if (item.isCountryUnknown) {
+                                                        val trimmed = displayCountry.trim()
                                                         val matchedCountry =
-                                                            countries.find {
-                                                                it.name.equals(displayCountry.trim(), ignoreCase = true) ||
-                                                                    it.displayName?.equals(displayCountry.trim(), ignoreCase = true) == true ||
-                                                                    it.code?.equals(displayCountry.trim(), ignoreCase = true) == true
+                                                            if (trimmed.isNotBlank() &&
+                                                                !trimmed.equals("Unknown Country", ignoreCase = true) &&
+                                                                !trimmed.equals("Unknown", ignoreCase = true)
+                                                            ) {
+                                                                countries.find {
+                                                                    it.name.equals(trimmed, ignoreCase = true) ||
+                                                                        it.displayName?.equals(trimmed, ignoreCase = true) == true ||
+                                                                        it.code?.equals(trimmed, ignoreCase = true) == true
+                                                                }
+                                                            } else {
+                                                                null
                                                             }
                                                         if (matchedCountry != null) {
                                                             availableSections.filter {
                                                                 it.countryId == matchedCountry.id || it.appliesToAllCountries
                                                             }
                                                         } else {
-                                                            availableSections
+                                                            emptyList()
                                                         }
                                                     } else {
                                                         availableSections

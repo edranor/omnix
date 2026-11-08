@@ -555,6 +555,7 @@ fun DesktopFormField(
  * @param isError Whether field has an error.
  * @param errorMessage Optional error message shown below.
  * @param readOnly Whether dropdown interaction is disabled.
+ * @param enabled Whether the dropdown is enabled for interaction.
  * @param trailingIcon Optional custom trailing icon composable.
  * @param content Menu items Composable content.
  */
@@ -570,6 +571,7 @@ fun DesktopDropdownField(
     isError: Boolean = false,
     errorMessage: String? = null,
     readOnly: Boolean = false,
+    enabled: Boolean = true,
     trailingIcon: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -579,24 +581,38 @@ fun DesktopDropdownField(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium,
-                color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                color =
+                    if (isError) {
+                        MaterialTheme.colorScheme.error
+                    } else if (enabled) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    },
                 modifier =
                     Modifier.padding(bottom = 3.dp).let {
-                        if (!readOnly) it.clickable { onExpandedChange(!expanded) } else it
+                        if (!readOnly && enabled) it.clickable { onExpandedChange(!expanded) } else it
                     },
             )
         }
         Box(modifier = Modifier.fillMaxWidth()) {
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.surface,
+                color =
+                    if (enabled) {
+                        MaterialTheme.colorScheme.surface
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                    },
                 border =
                     BorderStroke(
                         1.dp,
                         if (isError) {
                             MaterialTheme.colorScheme.error
-                        } else {
+                        } else if (enabled) {
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
                         },
                     ),
                 modifier =
@@ -604,7 +620,7 @@ fun DesktopDropdownField(
                         .fillMaxWidth()
                         .height(36.dp)
                         .let {
-                            if (!readOnly) it.clickable { onExpandedChange(!expanded) } else it
+                            if (!readOnly && enabled) it.clickable { onExpandedChange(!expanded) } else it
                         },
             ) {
                 Row(
@@ -616,7 +632,9 @@ fun DesktopDropdownField(
                         text = displayText,
                         style = MaterialTheme.typography.bodyMedium,
                         color =
-                            if (value.isBlank() && placeholder != null) {
+                            if (!enabled) {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            } else if (value.isBlank() && placeholder != null) {
                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                             } else {
                                 MaterialTheme.colorScheme.onSurface
@@ -632,12 +650,17 @@ fun DesktopDropdownField(
                             imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint =
+                                if (enabled) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                },
                         )
                     }
                 }
             }
-            if (!readOnly) {
+            if (!readOnly && enabled) {
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { onExpandedChange(false) },

@@ -58,4 +58,25 @@ data class EditDetailsFormState(
     val onSectionIdChange: (String?) -> Unit = {},
     val availableSections: List<org.edranor.omnix.feature.catalog.domain.CatalogSectionModel> = emptyList(),
     val availableCountries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
+    val isCountrySet: Boolean =
+        if (item.isCountryUnknown) {
+            val trimmed = displayCountry.trim()
+            val hasNonUnknownText =
+                trimmed.isNotBlank() &&
+                    !trimmed.equals("Unknown Country", ignoreCase = true) &&
+                    !trimmed.equals("Unknown", ignoreCase = true)
+            if (availableCountries.isNotEmpty()) {
+                availableCountries.any {
+                    it.name.equals(trimmed, ignoreCase = true) ||
+                        it.displayName?.equals(trimmed, ignoreCase = true) == true ||
+                        it.code?.equals(trimmed, ignoreCase = true) == true
+                }
+            } else {
+                hasNonUnknownText
+            }
+        } else {
+            !item.countryName.isNullOrBlank() ||
+                !item.displayCountry.isNullOrBlank() ||
+                item.countryId != null
+        },
 )
