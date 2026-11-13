@@ -1069,7 +1069,18 @@ class DynamicQueryBuilder(
     }
 
     companion object {
-        val TEXT_SEARCH_COLUMNS = listOf("title", "issue_year", "country_name", "catalog_code")
+        val TEXT_SEARCH_COLUMNS =
+            listOf(
+                "title",
+                "issue_year",
+                "country_name",
+                "catalog_code",
+                "section_name",
+                "section_display_name",
+                "face_value",
+                "face_value_inscription",
+                "additional_text",
+            )
         val PATTERN_OPERATORS = listOf("LIKE", "NOT LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "GLOB", "NOT GLOB")
         const val DEFAULT_ORDER_BY = "ORDER BY issue_year ASC, title ASC"
         val NOTES_FIELD_NAMES =

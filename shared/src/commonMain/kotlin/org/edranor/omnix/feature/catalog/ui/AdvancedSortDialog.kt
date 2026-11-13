@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Clear
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.catalog.data.QueryColumnRegistry
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -133,10 +133,8 @@ fun AdvancedSortDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
+        OmnixDialogSurface(
             modifier = Modifier.padding(16.dp).widthIn(max = 1000.dp).fillMaxWidth(),
-            shadowElevation = 8.dp,
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Row(

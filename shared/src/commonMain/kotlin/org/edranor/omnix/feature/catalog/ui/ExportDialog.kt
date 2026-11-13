@@ -65,6 +65,7 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.getFormattedTimestamp
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
@@ -151,15 +152,11 @@ fun ExportDialog(
                 dismissOnClickOutside = false,
             ),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .width(620.dp)
                     .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Header

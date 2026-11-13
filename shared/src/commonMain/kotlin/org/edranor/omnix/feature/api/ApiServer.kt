@@ -55,6 +55,12 @@ interface ApiServer {
     val localIpAddress: String? get() = null
 
     /**
+     * Lists all candidate non-loopback local network IPv4 addresses available on this host,
+     * ordered by likelihood for LAN phone pairing.
+     */
+    val availableLanIpAddresses: List<String> get() = listOfNotNull(localIpAddress)
+
+    /**
      * Starts listening on the specified port.
      *
      * @param port Target TCP port to bind to (e.g. 8765).

@@ -68,6 +68,7 @@ import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 
 /**
  * Touch-optimized Country picker dialog for mobile catalog browsing.
@@ -395,17 +396,13 @@ private fun CompanionPickerDialogLayout(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .widthIn(max = 440.dp)
                     .fillMaxWidth(0.92f)
                     .heightIn(max = 580.dp)
                     .padding(Dimens.paddingMedium),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 8.dp,
-            shadowElevation = 16.dp,
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium)) {
                 // Header

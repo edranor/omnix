@@ -69,6 +69,7 @@ import org.edranor.omnix.ui.components.TooltipIconButton
  * @param title The title of the timeline section.
  * @param emptyMessage Message displayed when no notes exist.
  * @param targetItemId Identifier of the item these notes belong to.
+ * @param onClearSystemNotes Optional callback invoked to clear system-generated notes.
  */
 @Composable
 fun NotesTimelineSection(

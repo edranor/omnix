@@ -71,6 +71,7 @@ import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.core.utils.getDefaultSystemCurrency
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import kotlin.math.roundToInt
 
 /**
@@ -128,11 +129,8 @@ fun CompanionAcquireItemDialog(
             modifier = Modifier.fillMaxSize().padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Surface(
+            OmnixDialogSurface(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()),
@@ -399,11 +397,8 @@ fun CompanionDispositionDialog(
             modifier = Modifier.fillMaxSize().padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Surface(
+            OmnixDialogSurface(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()),

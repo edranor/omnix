@@ -47,7 +47,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +68,7 @@ import org.edranor.omnix.feature.referencedata.data.DefaultExchangeRateScript
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopFormField
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
@@ -317,11 +317,8 @@ private fun ExchangeRatesScriptEditorDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier = Modifier.fillMaxWidth(0.85f).height(580.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -518,10 +515,7 @@ private fun EditCustomCurrencyDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .widthIn(min = 380.dp, max = 460.dp)

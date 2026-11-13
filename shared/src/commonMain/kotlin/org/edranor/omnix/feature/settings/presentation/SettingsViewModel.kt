@@ -57,6 +57,7 @@ data class SettingsViewState(
     val showTagsAsTab: Boolean = true,
     val showCatalogsAsTab: Boolean = true,
     val geminiApiKey: String = "",
+    val numistaApiKey: String = "",
     val apiServerEnabled: Boolean = true,
     val apiServerPort: Int = 8765,
     val apiServerStatus: org.edranor.omnix.feature.api.ApiServerStatus = org.edranor.omnix.feature.api.ApiServerStatus.STOPPED,
@@ -181,6 +182,9 @@ class SettingsViewModel(
 
         /** Updates the Google Gemini AI API key. */
         data class UpdateGeminiApiKey(val key: String) : Intent
+
+        /** Updates the Numista REST API v3 key for live coin catalog lookup. */
+        data class UpdateNumistaApiKey(val key: String) : Intent
 
         /** Updates whether the local API server is enabled. */
         data class UpdateApiServerEnabled(val enabled: Boolean) : Intent
@@ -408,7 +412,8 @@ class SettingsViewModel(
             _state.update { it.copy(availableReportThemes = themes, themesDirectoryPath = dirPath) }
         }
         val initialGeminiKey = settingsRepository.getSetting("gemini_api_key")
-        _state.update { it.copy(geminiApiKey = initialGeminiKey) }
+        val initialNumistaKey = settingsRepository.getSetting("numista_api_key")
+        _state.update { it.copy(geminiApiKey = initialGeminiKey, numistaApiKey = initialNumistaKey) }
     }
 
     /**
@@ -490,6 +495,21 @@ class SettingsViewModel(
                 settingsRepository.upsertSetting("gemini_api_key", intent.key)
                 _state.update { it.copy(geminiApiKey = intent.key) }
             }
+            is Intent.UpdateNumistaApiKey -> {
+                settingsRepository.upsertSetting("numista_api_key", intent.key)
+                _state.update { it.copy(numistaApiKey = intent.key) }
+            }
+            is Intent.UpdateApiServerEnabled,
+            is Intent.UpdateApiServerPort,
+            is Intent.RestartApiServer,
+            -> handleApiServerIntent(intent)
+            is Intent.DismissMigrationCompleteDialog -> updateState(Action.SetShowMigrationCompleteDialog(false))
+            is Intent.ReapplyFormattingRules -> reapplyFormattingRules()
+        }
+    }
+
+    private fun handleApiServerIntent(intent: Intent) {
+        when (intent) {
             is Intent.UpdateApiServerEnabled -> {
                 settingsRepository.updateApiServerEnabled(intent.enabled)
                 if (intent.enabled) {
@@ -509,8 +529,7 @@ class SettingsViewModel(
                     apiServer?.restart(settingsRepository.apiServerPort.value)
                 }
             }
-            is Intent.DismissMigrationCompleteDialog -> updateState(Action.SetShowMigrationCompleteDialog(false))
-            is Intent.ReapplyFormattingRules -> reapplyFormattingRules()
+            else -> Unit
         }
     }
 

@@ -7,7 +7,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper
-import org.edranor.omnix.feature.catalog.domain.FaceValueFormatter
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
@@ -29,6 +28,8 @@ class UpdateItemDetailsUseCase(
      * @param title Updated title string.
      * @param issueDate Optional issue date string.
      * @param faceValue Optional face value string.
+     * @param faceValueInscription Optional face value inscription string.
+     * @param additionalText Optional additional text string.
      * @param denominationText Optional denomination display name.
      * @param updatedDetailsMap Map of dynamic field key-values.
      * @param majorVariantRootSourceId Optional major variant root source ID.
@@ -38,6 +39,8 @@ class UpdateItemDetailsUseCase(
      * @param overprintRootSourceId Optional overprint root source ID.
      * @param overprintRootSourceRef Optional overprint root item reference.
      * @param updatedCatalogs Optional updated list of catalog references.
+     * @param sectionId Optional section ID override.
+     * @param updateSection Whether to update the item's section.
      * @return Freshly reloaded [ReferenceItemModel] from the database or null.
      */
     suspend fun updateItemDetails(
@@ -60,57 +63,13 @@ class UpdateItemDetailsUseCase(
         sectionId: String? = currentItem.sectionId,
         updateSection: Boolean = true,
     ): ReferenceItemModel? {
-        val cleanDetailsMap =
-            updatedDetailsMap.filterKeys { key ->
-                !key.equals("Country", ignoreCase = true) || currentItem.details.containsKey(key)
-            }
-
-        val updatedDetails =
-            currentItem.details.toMutableMap().apply {
-                val existingUserAddedKeys =
-                    currentItem.details["_user_added_keys"]?.let {
-                        it.split(",").filter { key -> key.isNotBlank() }.toSet()
-                    } ?: emptySet()
-
-                val newlyAddedKeys = cleanDetailsMap.keys.filter { !currentItem.details.containsKey(it) }
-                val allUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
-                val finalUserAddedKeys = allUserAddedKeys.filter { cleanDetailsMap.containsKey(it) }
-
-                val reverseAliasMap =
-                    validationRules.flatMap { rule ->
-                        (rule.import_aliases ?: emptyList()).map { alias -> alias to rule.name }
-                    }.toMap()
-
-                val keysToRemove =
-                    keys.filter { key ->
-                        val primaryKey = reverseAliasMap[key] ?: key
-                        !cleanDetailsMap.containsKey(primaryKey) && (primaryKey in existingUserAddedKeys || key in existingUserAddedKeys)
-                    }.toList()
-                keysToRemove.forEach { remove(it) }
-
-                cleanDetailsMap.forEach { (key, value) ->
-                    if (value.isNotBlank()) put(key, value)
-                }
-
-                if (finalUserAddedKeys.isNotEmpty()) {
-                    put("_user_added_keys", finalUserAddedKeys.joinToString(","))
-                } else {
-                    remove("_user_added_keys")
-                }
-            }
-
-        val requestedCountryName =
-            (updatedDetailsMap["Country"] ?: updatedDetailsMap["country"])
-                ?.trim()
-                ?.takeIf {
-                    it.isNotBlank() &&
-                        !it.equals("Unknown Country", ignoreCase = true) &&
-                        !it.equals("Unknown", ignoreCase = true)
-                }
+        val updatedDetails = mergeUpdatedDetails(currentItem, validationRules, updatedDetailsMap)
+        val requestedCountryName = extractRequestedCountryName(updatedDetailsMap)
+        val assignCountryFromUnknown = currentItem.isCountryUnknown && requestedCountryName != null
 
         // Country on an existing item is structural and immutable unless the item currently has no country / unknown country.
         val countryId =
-            if (currentItem.isCountryUnknown && requestedCountryName != null) {
+            if (assignCountryFromUnknown) {
                 repository.getOrCreateCountryId(requestedCountryName)
             } else {
                 currentItem.countryId?.value
@@ -125,18 +84,15 @@ class UpdateItemDetailsUseCase(
                 additionalText = additionalText,
                 denominationName = denominationText,
                 countryId = countryId?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) } ?: currentItem.countryId,
-                countryName = if (currentItem.isCountryUnknown && requestedCountryName != null) requestedCountryName else currentItem.countryName,
-                countryShortName = if (currentItem.isCountryUnknown && requestedCountryName != null) requestedCountryName else currentItem.countryShortName,
+                countryName = if (assignCountryFromUnknown) requestedCountryName else currentItem.countryName,
+                countryShortName = if (assignCountryFromUnknown) requestedCountryName else currentItem.countryShortName,
             )
         val contextJson =
             Json.encodeToJsonElement(
                 ReferenceItemModel.serializer(),
                 updatedItemContext,
             ) as JsonObject
-        val detailsJsonObject =
-            JsonObject(
-                updatedDetails.mapValues { JsonPrimitive(it.value) },
-            )
+        val detailsJsonObject = JsonObject(updatedDetails.mapValues { JsonPrimitive(it.value) })
         val finalDetailsWithDerived =
             DerivedFieldsHelper.applyDerivedFields(
                 detailsJsonObject,
@@ -144,47 +100,10 @@ class UpdateItemDetailsUseCase(
                 itemContext = contextJson,
             )
 
-        val issueYear =
-            issueDate?.let { dateStr ->
-                val match = Regex("""\b(1[0-9]{3}|20[0-2][0-9])(?:[a-zA-Z]{1,2})?\b""").find(dateStr)
-                match?.groupValues?.get(1)?.toLongOrNull()
-                    ?: dateStr.trim().take(4).toLongOrNull()?.takeIf { it in 1000L..9999L }
-            }
+        val issueYear = parseIssueYear(issueDate)
         val issueDateNum = issueDate?.let { parseDateToNum(it) }?.takeIf { it in 10000101L..99991231L }
-
-        val effectiveDenomText =
-            if (!denominationText.isNullOrBlank()) {
-                denominationText
-            } else if (currentItem.isCountryUnknown && countryId != null && countryId != currentItem.countryId?.value) {
-                currentItem.displayDenominationName ?: currentItem.denominationName
-            } else {
-                null
-            }
-        val denominationId =
-            effectiveDenomText?.let { denom ->
-                countryId?.let { cid ->
-                    repository.getOrCreateDenominationId(denom, cid)
-                }
-            } ?: currentItem.denominationId?.value
-
-        val effectiveSectionId =
-            sectionId
-                ?: if (
-                    currentItem.isCountryUnknown &&
-                    currentItem.sectionId == null &&
-                    countryId != null &&
-                    currentItem.categoryId != null &&
-                    (issueDateNum != null || issueYear != null)
-                ) {
-                    repository.resolveSectionId(
-                        categoryId = currentItem.categoryId.value,
-                        countryId = countryId,
-                        issueDateNum = issueDateNum,
-                        issueYear = issueYear,
-                    )
-                } else {
-                    null
-                }
+        val denominationId = resolveEffectiveDenominationId(currentItem, denominationText, countryId)
+        val effectiveSectionId = resolveEffectiveSectionId(currentItem, sectionId, countryId, issueDateNum, issueYear)
 
         repository.updateReferenceItem(
             id = currentItem.id,
@@ -210,6 +129,105 @@ class UpdateItemDetailsUseCase(
         )
 
         return repository.getReferenceItemById(currentItem.id).firstOrNull()
+    }
+
+    private fun mergeUpdatedDetails(
+        currentItem: ReferenceItemModel,
+        validationRules: List<FieldDefinition>,
+        updatedDetailsMap: Map<String, String>,
+    ): Map<String, String> {
+        val cleanDetailsMap =
+            updatedDetailsMap.filterKeys { key ->
+                !key.equals("Country", ignoreCase = true) || currentItem.details.containsKey(key)
+            }
+
+        return currentItem.details.toMutableMap().apply {
+            val existingUserAddedKeys =
+                currentItem.details["_user_added_keys"]?.let {
+                    it.split(",").filter { key -> key.isNotBlank() }.toSet()
+                }.orEmpty()
+
+            val newlyAddedKeys = cleanDetailsMap.keys.filter { !currentItem.details.containsKey(it) }
+            val finalUserAddedKeys = (existingUserAddedKeys + newlyAddedKeys).filter { cleanDetailsMap.containsKey(it) }
+
+            val reverseAliasMap =
+                validationRules.flatMap { rule ->
+                    rule.import_aliases.orEmpty().map { alias -> alias to rule.name }
+                }.toMap()
+
+            val keysToRemove =
+                keys.filter { key ->
+                    val primaryKey = reverseAliasMap[key] ?: key
+                    val wasUserAdded = primaryKey in existingUserAddedKeys || key in existingUserAddedKeys
+                    !cleanDetailsMap.containsKey(primaryKey) && wasUserAdded
+                }.toList()
+            keysToRemove.forEach { remove(it) }
+
+            cleanDetailsMap.forEach { (key, value) ->
+                if (value.isNotBlank()) put(key, value)
+            }
+
+            if (finalUserAddedKeys.isNotEmpty()) {
+                put("_user_added_keys", finalUserAddedKeys.joinToString(","))
+            } else {
+                remove("_user_added_keys")
+            }
+        }
+    }
+
+    private fun extractRequestedCountryName(updatedDetailsMap: Map<String, String>): String? {
+        val raw = (updatedDetailsMap["Country"] ?: updatedDetailsMap["country"])?.trim() ?: return null
+        val isPlaceholder =
+            raw.equals("Unknown Country", ignoreCase = true) ||
+                raw.equals("Unknown", ignoreCase = true)
+        return raw.takeIf { it.isNotBlank() && !isPlaceholder }
+    }
+
+    private fun parseIssueYear(issueDate: String?): Long? =
+        issueDate?.let { dateStr ->
+            val match = Regex("""\b(1[0-9]{3}|20[0-2][0-9])(?:[a-zA-Z]{1,2})?\b""").find(dateStr)
+            match?.groupValues?.get(1)?.toLongOrNull()
+                ?: dateStr.trim().take(4).toLongOrNull()?.takeIf { it in 1000L..9999L }
+        }
+
+    private suspend fun resolveEffectiveDenominationId(
+        currentItem: ReferenceItemModel,
+        denominationText: String?,
+        countryId: String?,
+    ): String? {
+        val countryAssignedFromUnknown =
+            currentItem.isCountryUnknown && countryId != null && countryId != currentItem.countryId?.value
+        val effectiveDenomText =
+            when {
+                !denominationText.isNullOrBlank() -> denominationText
+                countryAssignedFromUnknown -> currentItem.displayDenominationName ?: currentItem.denominationName
+                else -> null
+            }
+        return effectiveDenomText?.let { denom ->
+            countryId?.let { cid ->
+                repository.getOrCreateDenominationId(denom, cid)
+            }
+        } ?: currentItem.denominationId?.value
+    }
+
+    private suspend fun resolveEffectiveSectionId(
+        currentItem: ReferenceItemModel,
+        sectionId: String?,
+        countryId: String?,
+        issueDateNum: Long?,
+        issueYear: Long?,
+    ): String? {
+        if (sectionId != null) return sectionId
+        if (!currentItem.isCountryUnknown || currentItem.sectionId != null) return null
+        val categoryId = currentItem.categoryId?.value ?: return null
+        if (countryId == null) return null
+        if (issueDateNum == null && issueYear == null) return null
+        return repository.resolveSectionId(
+            categoryId = categoryId,
+            countryId = countryId,
+            issueDateNum = issueDateNum,
+            issueYear = issueYear,
+        )
     }
 
     /**

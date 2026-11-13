@@ -60,32 +60,37 @@ class AppOrchestrator(
         val dbDir = File(getDatabaseWorkspaceDir())
         val locks = mutableMapOf<String, String>()
         for (name in getAvailableDatabases()) {
-            val dbFile = File(dbDir, name)
-            if (!dbFile.exists() || !dbFile.canRead()) continue
-            try {
-                java.sql.DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").use { conn ->
-                    conn.createStatement().use { stmt ->
-                        val hasTable =
-                            stmt.executeQuery(
-                                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_item_storefront'",
-                            ).use { it.next() }
-                        if (hasTable) {
-                            val activeCount =
-                                stmt.executeQuery(
-                                    "SELECT COUNT(*) FROM inventory_item_storefront WHERE listing_status IN ('ACTIVE', 'RESERVED', 'QUEUED')",
-                                ).use { rs -> if (rs.next()) rs.getInt(1) else 0 }
-                            if (activeCount > 0) {
-                                locks[name] = "$activeCount Active Listings (cannot delete)"
-                            }
-                        }
-                    }
-                }
-            } catch (_: Exception) {
-                // Ignore unreadable or non-Omnix SQLite files
+            val activeCount = countActiveStorefrontListings(File(dbDir, name))
+            if (activeCount > 0) {
+                locks[name] = "$activeCount Active Listings (cannot delete)"
             }
         }
         return locks
     }
+
+    private fun countActiveStorefrontListings(dbFile: File): Int {
+        if (!dbFile.exists() || !dbFile.canRead()) return 0
+        return try {
+            java.sql.DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").use(::queryActiveListingsCount)
+        } catch (_: Exception) {
+            // Ignore unreadable or non-Omnix SQLite files
+            0
+        }
+    }
+
+    private fun queryActiveListingsCount(conn: java.sql.Connection): Int =
+        conn.createStatement().use { stmt ->
+            val hasTable =
+                stmt.executeQuery(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_item_storefront'",
+                ).use(java.sql.ResultSet::next)
+            if (!hasTable) return 0
+            stmt.executeQuery(
+                "SELECT COUNT(*) FROM inventory_item_storefront WHERE listing_status IN ('ACTIVE', 'RESERVED', 'QUEUED')",
+            ).use(::readFirstIntOrZero)
+        }
+
+    private fun readFirstIntOrZero(rs: java.sql.ResultSet): Int = if (rs.next()) rs.getInt(1) else 0
 
     /**
      * Deletes the database file with the specified name from the database workspace,

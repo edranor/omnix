@@ -156,6 +156,9 @@ class JvmEmbeddedApiServer(
     override val localIpAddress: String?
         get() = resolveLanIpAddress()
 
+    override val availableLanIpAddresses: List<String>
+        get() = resolveAllLanIpAddresses()
+
     private var server: HttpServer? = null
     private val lock = Any()
 
@@ -314,7 +317,15 @@ class JvmEmbeddedApiServer(
             return
         }
 
-        val active = activeItemTracker.activeItem.value
+        val active =
+            if (activeItemTracker.hasSpecimenPhotoReceiver()) {
+                ActiveItemInfo(
+                    id = EZENTRY_SPECIMEN_TARGET_ID,
+                    title = "Omnix EZEntry Specimen",
+                )
+            } else {
+                activeItemTracker.activeItem.value
+            }
         val response =
             StatusResponse(
                 status = "ok",
@@ -570,6 +581,18 @@ class JvmEmbeddedApiServer(
                 null
             }
 
+        val targetIsEzEntry =
+            request.targetItemId?.trim() == EZENTRY_SPECIMEN_TARGET_ID ||
+                (
+                    request.targetItemId.isNullOrBlank() &&
+                        resolvedFromFilename == null &&
+                        activeItemTracker.hasSpecimenPhotoReceiver()
+                )
+
+        if (targetIsEzEntry && tryHandleEzEntrySpecimenUpload(exchange, request, candidateFilename)) {
+            return
+        }
+
         val targetItemId = resolveTargetItemId(request, resolvedFromFilename)
         if (targetItemId == null) {
             val resp =
@@ -581,21 +604,7 @@ class JvmEmbeddedApiServer(
             return
         }
 
-        val imageBytes =
-            try {
-                resolveImageBytes(request)
-            } catch (e: Exception) {
-                val resp = ClipImageResponse(success = false, error = "Failed to obtain image: ${e.message}")
-                sendJsonResponse(exchange, 400, json.encodeToString(ClipImageResponse.serializer(), resp))
-                return
-            }
-
-        if (imageBytes == null || imageBytes.isEmpty()) {
-            val resp = ClipImageResponse(success = false, error = "No image data or URL provided")
-            sendJsonResponse(exchange, 400, json.encodeToString(ClipImageResponse.serializer(), resp))
-            return
-        }
-
+        val imageBytes = obtainValidClipImageBytes(exchange, request) ?: return
         val originalFilename = candidateFilename ?: "clipped-image.jpg"
         val caption = ImageExportUtils.cleanCaption(request.caption)
         val (imageId, message) =
@@ -622,6 +631,47 @@ class JvmEmbeddedApiServer(
                 message = message,
             )
         sendJsonResponse(exchange, 200, json.encodeToString(ClipImageResponse.serializer(), response))
+    }
+
+    private fun tryHandleEzEntrySpecimenUpload(
+        exchange: HttpExchange,
+        request: ClipImageRequest,
+        candidateFilename: String?,
+    ): Boolean {
+        val imageBytes = obtainValidClipImageBytes(exchange, request) ?: return true
+        val originalFilename = candidateFilename ?: "camera-specimen.jpg"
+        if (!activeItemTracker.deliverSpecimenPhoto(imageBytes, originalFilename)) {
+            return false
+        }
+        val response =
+            ClipImageResponse(
+                success = true,
+                itemId = EZENTRY_SPECIMEN_TARGET_ID,
+                itemTitle = "Omnix EZEntry Specimen",
+                message = "Photo delivered to Omnix EZEntry specimen buffer",
+            )
+        sendJsonResponse(exchange, 200, json.encodeToString(ClipImageResponse.serializer(), response))
+        return true
+    }
+
+    private fun obtainValidClipImageBytes(
+        exchange: HttpExchange,
+        request: ClipImageRequest,
+    ): ByteArray? {
+        val imageBytes =
+            try {
+                resolveImageBytes(request)
+            } catch (e: Exception) {
+                val resp = ClipImageResponse(success = false, error = "Failed to obtain image: ${e.message}")
+                sendJsonResponse(exchange, 400, json.encodeToString(ClipImageResponse.serializer(), resp))
+                return null
+            }
+        if (imageBytes == null || imageBytes.isEmpty()) {
+            val resp = ClipImageResponse(success = false, error = "No image data or URL provided")
+            sendJsonResponse(exchange, 400, json.encodeToString(ClipImageResponse.serializer(), resp))
+            return null
+        }
+        return imageBytes
     }
 
     private fun resolveTargetItemId(
@@ -1234,33 +1284,61 @@ class JvmEmbeddedApiServer(
     }
 
     companion object {
+        private const val EZENTRY_SPECIMEN_TARGET_ID = "__ezentry__"
+        private val VIRTUAL_IFACE_PREFIXES =
+            listOf("docker", "br-", "veth", "tailscale", "virbr", "vmnet", "vboxnet", "tun", "tap")
+
         /**
          * Discovers the primary local network IPv4 address for Wi-Fi mobile bridge pairing.
          * Filters out loopback, virtual, docker, bridge, and tailscale interfaces.
          */
-        fun resolveLanIpAddress(): String? {
+        fun resolveLanIpAddress(): String? = resolveAllLanIpAddresses().firstOrNull()
+
+        /**
+         * Discovers all non-loopback local IPv4 addresses sorted by LAN pairing likelihood
+         * (`192.168.*`, then `10.*`, then other private subnets).
+         */
+        fun resolveAllLanIpAddresses(): List<String> {
             return try {
-                val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
-                val validIpv4s = mutableListOf<Inet4Address>()
+                val interfaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
+                val candidates = mutableListOf<String>()
                 for (iface in interfaces) {
-                    if (iface.isLoopback || !iface.isUp || iface.isVirtual) continue
-                    val name = iface.name.lowercase()
-                    if (name.startsWith("docker") || name.startsWith("br-") ||
-                        name.startsWith("veth") || name.startsWith("tailscale")
-                    ) {
-                        continue
-                    }
-                    for (addr in iface.inetAddresses) {
-                        if (addr is Inet4Address && !addr.isLoopbackAddress && addr.isSiteLocalAddress) {
-                            validIpv4s.add(addr)
-                        }
-                    }
+                    if (isVirtualOrInactive(iface)) continue
+                    collectSiteLocalIpv4(iface, candidates)
                 }
-                validIpv4s.firstOrNull { it.hostAddress.startsWith("192.168.") }?.hostAddress
-                    ?: validIpv4s.firstOrNull { it.hostAddress.startsWith("10.") }?.hostAddress
-                    ?: validIpv4s.firstOrNull()?.hostAddress
+                candidates
+                    .distinct()
+                    .sortedWith(
+                        compareBy<String>(
+                            {
+                                when {
+                                    it.startsWith("192.168.") -> 0
+                                    it.startsWith("10.") -> 1
+                                    else -> 2
+                                }
+                            },
+                            { it },
+                        ),
+                    )
             } catch (_: Exception) {
-                null
+                emptyList()
+            }
+        }
+
+        private fun isVirtualOrInactive(iface: NetworkInterface): Boolean {
+            if (iface.isLoopback || !iface.isUp || iface.isVirtual) return true
+            val name = iface.name.lowercase()
+            return VIRTUAL_IFACE_PREFIXES.any { prefix -> name.startsWith(prefix) }
+        }
+
+        private fun collectSiteLocalIpv4(
+            iface: NetworkInterface,
+            out: MutableList<String>,
+        ) {
+            for (addr in iface.inetAddresses) {
+                if (addr is Inet4Address && !addr.isLoopbackAddress && addr.isSiteLocalAddress) {
+                    out.add(addr.hostAddress)
+                }
             }
         }
     }

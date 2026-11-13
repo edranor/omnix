@@ -8,16 +8,20 @@ import kotlin.test.assertTrue
 class QuickTest {
     @Test
     fun debugColumns() {
-        val out = File("debug_cols.txt")
-        out.writeText("")
-        val cols = TableColumn.availableStaticColumns
-        cols.forEach { col ->
-            if (col is TableColumn.CoreDetail) {
-                out.appendText("CoreDetail: id=${col.id}, internalName=${col.internalName}, coreMapping=${col.coreMapping}\n")
-            } else {
-                out.appendText("Not CoreDetail: id=${col.id}, internalName=${col.internalName}\n")
+        val out = File.createTempFile("debug_cols", ".txt")
+        try {
+            out.writeText("")
+            val cols = TableColumn.availableStaticColumns
+            cols.forEach { col ->
+                if (col is TableColumn.CoreDetail) {
+                    out.appendText("CoreDetail: id=${col.id}, internalName=${col.internalName}, coreMapping=${col.coreMapping}\n")
+                } else {
+                    out.appendText("Not CoreDetail: id=${col.id}, internalName=${col.internalName}\n")
+                }
             }
+            assertTrue(true)
+        } finally {
+            out.delete()
         }
-        assertTrue(true)
     }
 }

@@ -565,6 +565,9 @@ fun SettingsScreen(
                                 onUpdateGeminiApiKey = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateGeminiApiKey(it))
                                 },
+                                onUpdateNumistaApiKey = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateNumistaApiKey(it))
+                                },
                             )
                         }
                         "importers" -> {

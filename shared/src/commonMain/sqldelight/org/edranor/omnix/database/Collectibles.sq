@@ -1288,7 +1288,35 @@ AND (
     OR lower(cs.code) = lower(:categoryCode)
     OR lower(cs.name) = lower(:categoryCode)
 )
-AND lower(trim(ri.title)) = lower(trim(:title))
+AND COALESCE(lower(trim(ri.title)), '') = COALESCE(lower(trim(:title)), '')
+AND (
+    (:faceValue IS NULL AND :faceValueNum IS NULL)
+    OR (:faceValue IS NOT NULL AND lower(trim(ri.face_value)) = lower(trim(:faceValue)))
+    OR (:faceValueNum IS NOT NULL AND ri.face_value_num IS NOT NULL AND abs(ri.face_value_num - :faceValueNum) < 0.001)
+)
+LIMIT 1;
+
+getReferenceItemIdByEzEntryNaturalKey:
+SELECT ri.id
+FROM reference_item ri
+LEFT JOIN country c ON c.id = ri.country_id
+LEFT JOIN category_schema cs ON cs.id = ri.category_id
+WHERE (
+    (:countryCode IS NOT NULL AND lower(c.code) = lower(:countryCode))
+    OR (:countryName IS NOT NULL AND lower(c.name) = lower(:countryName))
+    OR (:countryCode IS NULL AND :countryName IS NULL)
+)
+AND (
+    (:issueYear IS NULL AND ri.issue_year IS NULL)
+    OR ri.issue_year = :issueYear
+)
+AND (
+    :categoryCode IS NULL
+    OR lower(cs.code) = lower(:categoryCode)
+    OR lower(cs.name) = lower(:categoryCode)
+)
+AND COALESCE(lower(trim(ri.title)), '') = COALESCE(lower(trim(:title)), '')
+AND COALESCE(lower(trim(ri.additional_text)), '') = COALESCE(lower(trim(:additionalText)), '')
 AND (
     (:faceValue IS NULL AND :faceValueNum IS NULL)
     OR (:faceValue IS NOT NULL AND lower(trim(ri.face_value)) = lower(trim(:faceValue)))

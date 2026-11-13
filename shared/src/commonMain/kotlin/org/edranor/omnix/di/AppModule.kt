@@ -40,6 +40,7 @@ import org.edranor.omnix.feature.catalog.presentation.PublishersViewModel
 import org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel
 import org.edranor.omnix.feature.catalog.presentation.SetsViewModel
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
+import org.edranor.omnix.feature.inventory.domain.ezentry.getNumistaApiKey
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
@@ -311,6 +312,42 @@ val appModule =
                 get(),
                 get(),
                 get(),
+            )
+        }
+        factory { org.edranor.omnix.feature.inventory.domain.ezentry.IntakeQueryTokenizer(get()) }
+        single { org.edranor.omnix.feature.inventory.domain.ezentry.BritishCoinConcordanceResolver() }
+        factory {
+            org.edranor.omnix.feature.inventory.domain.ezentry.NumistaReferenceResolver(
+                httpClient = io.ktor.client.HttpClient(),
+                apiKeyProvider = { get<SettingsRepository>().getNumistaApiKey() },
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.inventory.domain.ezentry.EZEntrySubmitUseCase(
+                database = get(),
+                referenceItemsRepository = get(),
+                publishersRepository = get(),
+                imageRepository = get(),
+                inventoryRepository = get(),
+                storefrontRepository = get(),
+                storefrontApiClient = get(),
+                settingsRepository = get(),
+                appEventBus = getOrNull(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.inventory.presentation.ezentry.EZEntryViewModel(
+                categoriesRepository = get(),
+                conditionsRepository = get(),
+                gradingDefaultsManager = get(),
+                inventoryRepository = get(),
+                settingsRepository = get(),
+                intakeQueryTokenizer = get(),
+                britishCoinConcordanceResolver = get(),
+                numistaReferenceResolver = get(),
+                submitUseCase = get(),
+                activeItemTracker = getOrNull(),
+                apiServer = getOrNull(),
             )
         }
         factory { org.edranor.omnix.feature.reports.domain.DirectPdfGenerator(getOrNull()) }

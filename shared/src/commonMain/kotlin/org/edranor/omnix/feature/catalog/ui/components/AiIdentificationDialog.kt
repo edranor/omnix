@@ -24,6 +24,7 @@ import androidx.compose.ui.window.Dialog
 import org.edranor.omnix.core.domain.tools.AiIdentificationData
 import org.edranor.omnix.core.utils.decodeImageBitmap
 import org.edranor.omnix.feature.catalog.domain.AiSearchQueryHelper
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -60,14 +61,11 @@ fun AiIdentificationDialog(
     val defaultQuery = remember(data) { AiSearchQueryHelper.computeDefaultCatalogSearchQuery(data) }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .fillMaxWidth(0.95f)
                     .fillMaxHeight(0.85f),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
         ) {
             Column(
                 modifier =

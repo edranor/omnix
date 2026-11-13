@@ -855,8 +855,14 @@ class CardLayoutHelperTest {
         assertEquals("One Shilling", gbShilling.displayFaceValueInscription)
         assertEquals("1953 One Shilling", gbShilling.derivedTitle)
         assertEquals("Great Britain 1953 One Shilling", gbShilling.displayTitle)
-        assertEquals("One Shilling", org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(gbShilling, "face_value_inscription"))
-        assertEquals("1953 One Shilling", org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(gbShilling, "derived_title"))
+        assertEquals(
+            "One Shilling",
+            org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(gbShilling, "face_value_inscription"),
+        )
+        assertEquals(
+            "1953 One Shilling",
+            org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(gbShilling, "derived_title"),
+        )
 
         val gbHalfCrown =
             ReferenceItemModel(

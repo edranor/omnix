@@ -182,6 +182,7 @@ fun App(
                 }
             }
             var showAboutDialog by remember { mutableStateOf(false) }
+            var showEZEntryDialog by remember { mutableStateOf(false) }
 
             if (showExportDialog) {
                 val exportCatalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
@@ -196,6 +197,12 @@ fun App(
 
             if (showAboutDialog) {
                 AboutDialog(onDismiss = { showAboutDialog = false })
+            }
+
+            if (showEZEntryDialog) {
+                org.edranor.omnix.feature.inventory.ui.ezentry.EZEntryDialog(
+                    onDismiss = { showEZEntryDialog = false },
+                )
             }
 
             val shortcutsMode = settingsState.navigationShortcutsMode
@@ -222,7 +229,12 @@ fun App(
                         Modifier
                             .fillMaxSize()
                             .onPreviewKeyEvent { event ->
-                                handleNavigationKeyEvent(event, shortcutsMode, navigateToDestination)
+                                handleNavigationKeyEvent(
+                                    keyEvent = event,
+                                    mode = shortcutsMode,
+                                    onNavigate = navigateToDestination,
+                                    onOpenEZEntry = { showEZEntryDialog = true },
+                                )
                             },
                     color = MaterialTheme.colorScheme.background,
                 ) {
@@ -232,6 +244,7 @@ fun App(
                         onNavigate = navigateToDestination,
                         navigationShortcutsMode = shortcutsMode,
                         onEnterCompanionMode = { isCompanionModeActive = true },
+                        onOpenEZEntry = { showEZEntryDialog = true },
                         databaseActions =
                             DrawerDatabaseActions(
                                 onImportRequested = onImportRequested,
@@ -293,6 +306,7 @@ fun App(
                                             if (drawerState.isOpen) drawerState.close() else drawerState.open()
                                         }
                                     },
+                                    onOpenEZEntry = { showEZEntryDialog = true },
                                     onBack =
                                         if (dest.hasReturnPath) {
                                             { navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog) }

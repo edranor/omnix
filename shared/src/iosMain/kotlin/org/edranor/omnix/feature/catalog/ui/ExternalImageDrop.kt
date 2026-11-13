@@ -25,3 +25,10 @@ actual fun Modifier.onExternalImageDrop(
 ): Modifier = this
 
 actual val supportsExternalImageDrop: Boolean = false
+
+/** No-op iOS implementation of multi-file external image drag-and-drop. */
+actual fun Modifier.onExternalMultiImageDrop(
+    maxDimensionPx: Int,
+    onDragStateChanged: (Boolean) -> Unit,
+    onDrop: (List<DroppedImageFile>) -> Unit,
+): Modifier = this

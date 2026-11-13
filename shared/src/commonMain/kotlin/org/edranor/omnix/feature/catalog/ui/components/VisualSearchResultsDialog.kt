@@ -86,6 +86,7 @@ import io.kamel.image.asyncPainterResource
 import org.edranor.omnix.core.utils.decodeImageBitmap
 import org.edranor.omnix.feature.catalog.domain.VisualMatchResult
 import org.edranor.omnix.feature.catalog.domain.VisualSearchPayload
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.roundToInt
@@ -213,16 +214,13 @@ fun VisualSearchResultsDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .widthIn(min = 720.dp, max = 1100.dp)
                     .fillMaxWidth(0.85f)
                     .fillMaxHeight(0.85f)
                     .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
                 // Header

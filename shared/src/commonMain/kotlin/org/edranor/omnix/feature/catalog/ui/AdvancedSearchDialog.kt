@@ -59,6 +59,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.dialogKeyboardShortcuts
 import org.edranor.omnix.ui.components.pageUpDownScroll
@@ -142,8 +143,7 @@ fun AdvancedSearchDialog(
                 dismissOnClickOutside = false,
             ),
     ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .width(900.dp)
@@ -156,9 +156,6 @@ fun AdvancedSearchDialog(
                             onDismissRequest()
                         },
                     ),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Pinned Header

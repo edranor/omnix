@@ -62,13 +62,14 @@ data class ItemNoteModel(
         }
 
     companion object {
-        val SYSTEM_NOTE_TITLES = setOf(
-            "Publishing Error",
-            "Publishing Pipeline Error",
-            "Validation Exception Dismissed",
-            "Item Placed on Hold",
-            "Hold Released",
-            "Buyer Inquiry Provenance",
-        )
+        val SYSTEM_NOTE_TITLES =
+            setOf(
+                "Publishing Error",
+                "Publishing Pipeline Error",
+                "Validation Exception Dismissed",
+                "Item Placed on Hold",
+                "Hold Released",
+                "Buyer Inquiry Provenance",
+            )
     }
 }

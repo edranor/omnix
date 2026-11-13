@@ -77,7 +77,8 @@ class CoreSchemaManagerTest {
         val loadedManager = CoreSchemaManager(dbSettings, settings)
         val schema = loadedManager.getCoreSchema()
 
-        assertEquals(1, schema.size)
+        assertEquals(CoreSchemaManager.DEFAULT_SCHEMA.size + 1, schema.size)
+        assertEquals("CustomField", schema.first().name)
         assertTrue(schema.any { it.name == "CustomField" })
     }
 
@@ -193,7 +194,10 @@ class CoreSchemaManagerTest {
         val normalized = manager.normalizeCategorySchema(inputSchema)
 
         // "title" and "Title" should be deduplicated into 1, preferring the one with template
-        assertEquals(2, normalized.size)
+        val expectedSize = CoreSchemaManager.DEFAULT_SCHEMA.count { !it.ignored } + 1
+        assertEquals(expectedSize, normalized.size)
+        assertEquals(1, normalized.count { it.name.equals("Title", ignoreCase = true) })
+        assertTrue(normalized.any { it.name == "custom_detail" })
         val titleField = normalized.find { it.name.equals("Title", ignoreCase = true) }
         assertNotNull(titleField)
         assertEquals("Title", titleField.name) // Core schema casing

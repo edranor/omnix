@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -91,6 +92,7 @@ fun SettingsApisTab(
     onRestartApiServer: () -> Unit,
     onUpdateGeminiApiKey: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onUpdateNumistaApiKey: (String) -> Unit = {},
     externalToolsLauncher: ExternalToolsLauncher = remember { ExternalToolsLauncher() },
 ) {
     Column(
@@ -372,6 +374,24 @@ fun SettingsApisTab(
                     onUpdateKey = onUpdateGeminiApiKey,
                     externalToolsLauncher = externalToolsLauncher,
                 )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                )
+
+                // Numista REST API v3 Credential Row
+                ApiKeyCredentialRow(
+                    title = "Numista Catalog API",
+                    description = "On-demand world coin reference lookup in Omnix EZEntry (KM/Y/N# codes & specs)",
+                    key = state.numistaApiKey,
+                    icon = Icons.Outlined.Search,
+                    portalUrl = "https://en.numista.com/api/doc/index.php",
+                    portalTooltip = "Open Numista API Portal",
+                    onUpdateKey = onUpdateNumistaApiKey,
+                    externalToolsLauncher = externalToolsLauncher,
+                    keyPlaceholder = "Numista-Api-Key...",
+                )
             }
         }
     }
@@ -388,6 +408,7 @@ private fun ApiKeyCredentialRow(
     onUpdateKey: (String) -> Unit,
     externalToolsLauncher: ExternalToolsLauncher,
     modifier: Modifier = Modifier,
+    keyPlaceholder: String = "AIzaSy...",
 ) {
     var isEditingKey by remember { mutableStateOf(false) }
     var keyInput by remember { mutableStateOf(key) }
@@ -646,7 +667,7 @@ private fun ApiKeyCredentialRow(
                                     ) {
                                         if (keyInput.isEmpty()) {
                                             Text(
-                                                text = "AIzaSy...",
+                                                text = keyPlaceholder,
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                             )

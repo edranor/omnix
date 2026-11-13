@@ -34,6 +34,7 @@ import org.edranor.omnix.feature.referencedata.data.CurrenciesRepository
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ReportFieldsContractTest {
@@ -88,6 +89,7 @@ class ReportFieldsContractTest {
                 countryName = "Great Britain",
                 issueYear = 1937L,
                 faceValue = "2d",
+                additionalText = "First Issue",
                 catalogCode = "SG 465",
                 details = mapOf("Watermark" to "Crown", "Perforation" to "14 x 14.5"),
             )
@@ -163,6 +165,18 @@ class ReportFieldsContractTest {
                 "GenerateReportUseCase context map is missing external_name '${field.effectiveExternalName}'",
             )
         }
+
+        assertEquals("1937 Twopence", contextMap["derivedTitle"])
+        assertEquals("Twopence", contextMap["faceValueInscription"])
+        assertEquals("First Issue", contextMap["additionalText"])
+
+        val refContextMap = useCase.mapReferenceItemToContext(dummyRef, "Stamps")
+        assertEquals("1937 Twopence", refContextMap["derivedTitle"])
+        assertEquals("1937 Twopence", refContextMap["derived_title"])
+        assertEquals("Twopence", refContextMap["faceValueInscription"])
+        assertEquals("Twopence", refContextMap["face_value_inscription"])
+        assertEquals("First Issue", refContextMap["additionalText"])
+        assertEquals("First Issue", refContextMap["additional_text"])
     }
 
     @Test

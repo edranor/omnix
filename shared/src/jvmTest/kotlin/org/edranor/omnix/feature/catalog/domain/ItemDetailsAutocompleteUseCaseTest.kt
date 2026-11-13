@@ -110,7 +110,7 @@ class ItemDetailsAutocompleteUseCaseTest {
             referenceItemsRepository.insertReferenceItem(item)
 
             val result = useCase.enrichItem(item)
-            assertEquals(2, result.validationRules.size)
+            assertEquals(CoreSchemaManager.DEFAULT_SCHEMA.count { !it.ignored } + 2, result.validationRules.size)
             val colorVals = result.autocompleteValues["Color"]
             assertTrue(colorVals != null && colorVals.contains("Blue"))
 

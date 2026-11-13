@@ -623,9 +623,7 @@ fun CreateEditSectionDialog(
     onDelete: (() -> Unit)? = null,
 ) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest) {
-        androidx.compose.material3.Surface(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface,
+        OmnixDialogSurface(
             modifier = Modifier.width(480.dp).heightIn(max = 680.dp),
         ) {
             CreateEditSectionInspectorPane(

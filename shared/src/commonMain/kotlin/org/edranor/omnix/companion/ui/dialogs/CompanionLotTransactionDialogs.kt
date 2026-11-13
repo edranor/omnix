@@ -88,6 +88,7 @@ import org.edranor.omnix.feature.inventory.domain.LotDispositionSummary
 import org.edranor.omnix.feature.inventory.domain.LotType
 import org.edranor.omnix.feature.inventory.domain.LotValuationEngine
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 
 /**
  * Acquisition dialog for purchasing multiple items, a catalog set, or an auction/dealer lot
@@ -154,11 +155,8 @@ fun CompanionAcquireLotDialog(
             modifier = Modifier.fillMaxSize().padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Surface(
+            OmnixDialogSurface(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()),
@@ -574,11 +572,8 @@ fun CompanionDisposeLotDialog(
             modifier = Modifier.fillMaxSize().padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Surface(
+            OmnixDialogSurface(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()),

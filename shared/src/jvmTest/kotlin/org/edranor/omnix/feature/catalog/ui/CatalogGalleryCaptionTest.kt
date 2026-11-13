@@ -330,7 +330,7 @@ class CatalogGalleryCaptionTest {
 
         assertEquals("1847-07-01", evaluateGalleryCaption("{Issue Date}", detailedRow, emptyList()))
         assertEquals("1847", evaluateGalleryCaption("{Issue Year}", detailedRow, emptyList()))
-        assertEquals("5c Cent", evaluateGalleryCaption("{Face Value}", detailedRow, emptyList()))
+        assertEquals("5c", evaluateGalleryCaption("{Face Value}", detailedRow, emptyList()))
         assertEquals("Cent", evaluateGalleryCaption("{Denomination}", detailedRow, emptyList()))
         assertEquals("US", evaluateGalleryCaption("{Country Code}", detailedRow, emptyList()))
         assertEquals("United States", evaluateGalleryCaption("{Country}", detailedRow, emptyList()))

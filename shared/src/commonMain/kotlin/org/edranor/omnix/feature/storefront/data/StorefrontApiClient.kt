@@ -259,9 +259,10 @@ class StorefrontApiClient(
         }
 
         // If both primary and alternate endpoints are unreachable, the publish operation has failed
+        val itemLabel = formatPayloadItemLabel(payload)
         val errorMsg =
             lastError?.message
-                ?: "Storefront service is unreachable. Unable to publish listing for item ${payload.inventoryItemId}."
+                ?: "Storefront service is unreachable. Unable to publish listing for $itemLabel."
         OmnixLogger.e("StorefrontApiClient", errorMsg)
         return Result.failure(IllegalStateException(errorMsg, lastError))
     }
@@ -508,5 +509,16 @@ class StorefrontApiClient(
 
     private fun normalizeBaseUrl(url: String): String {
         return url.trim().removeSuffix("/")
+    }
+
+    private fun formatPayloadItemLabel(payload: ListingPayload): String {
+        val title = payload.item.title.takeIf { it.isNotBlank() }
+        val sku = payload.sku?.takeIf { it.isNotBlank() } ?: payload.item.sku?.takeIf { it.isNotBlank() }
+        return when {
+            title != null && sku != null -> "$title ($sku)"
+            title != null -> title
+            sku != null -> sku
+            else -> "selected specimen"
+        }
     }
 }

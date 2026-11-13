@@ -91,6 +91,7 @@ import org.edranor.omnix.core.utils.RangeSelectionHelper
 import org.edranor.omnix.core.utils.RangeSelectionState
 import org.edranor.omnix.feature.settings.domain.CustomScriptModel
 import org.edranor.omnix.importer.ImportFileNameParser
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.pageUpDownScroll
 
 /**
@@ -189,15 +190,12 @@ fun SelectFileDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .fillMaxWidth(0.92f)
                     .widthIn(min = 1000.dp, max = 1300.dp)
                     .height(760.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp,
         ) {
             Column(
                 modifier = Modifier.padding(24.dp).fillMaxSize(),

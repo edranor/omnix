@@ -87,6 +87,7 @@ import org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.pageUpDownScroll
 
 /**
@@ -153,10 +154,8 @@ internal fun AddItemsToSetDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier = Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.90f),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 // Header

@@ -225,6 +225,41 @@ interface ReferenceItemsRepository {
     ): String?
 
     /**
+     * Resolves an existing reference item for EZEntry quick-add using natural identity fields,
+     * including [additionalText] so distinct varieties/types remain separate and treating null/blank
+     * titles consistently.
+     *
+     * @param countryCode Optional ISO country code.
+     * @param countryName Optional country display name.
+     * @param issueYear Optional issue year.
+     * @param title Optional item title.
+     * @param additionalText Optional variety/residual differentiator.
+     * @param categoryCode Optional category schema code or name.
+     * @param faceValue Optional display face value.
+     * @param faceValueNum Optional numeric face value.
+     * @return Matching reference item ID or null if not found.
+     */
+    fun findEzEntryReferenceItemId(
+        countryCode: String?,
+        countryName: String?,
+        issueYear: Long?,
+        title: String? = null,
+        additionalText: String? = null,
+        categoryCode: String? = null,
+        faceValue: String? = null,
+        faceValueNum: Double? = null,
+    ): String? =
+        getReferenceItemIdByNaturalKey(
+            countryCode = countryCode,
+            countryName = countryName,
+            issueYear = issueYear,
+            title = title,
+            categoryCode = categoryCode,
+            faceValue = faceValue,
+            faceValueNum = faceValueNum,
+        )
+
+    /**
      * Returns all distinct detail JSON keys present in the database.
      *
      * @param categoryId Optional category ID filter.

@@ -17,7 +17,6 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +73,7 @@ import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.TooltipIconButton
 
 private val EDIT_ITEM_TABS = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
@@ -419,16 +419,12 @@ fun EditItemDialog(
                 dismissOnClickOutside = false,
             ),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .fillMaxWidth(0.92f)
                     .fillMaxHeight(0.92f)
                     .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header

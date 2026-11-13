@@ -51,6 +51,7 @@ import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.applyCountryFilter
 import org.edranor.omnix.ui.components.applySectionFilter
 import org.edranor.omnix.ui.components.applySetFilter
@@ -197,10 +198,8 @@ fun CatalogPickerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier = Modifier.fillMaxWidth(0.95f).fillMaxHeight(0.92f),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Row(

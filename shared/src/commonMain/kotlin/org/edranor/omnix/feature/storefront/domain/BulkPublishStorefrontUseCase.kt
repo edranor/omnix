@@ -358,7 +358,7 @@ class BulkPublishStorefrontUseCase(
                 val errorsByInvId = batchData.errors.associate { (it.inventoryItemId ?: "") to it.error }
 
                 for ((index, item) in preparedListings.withIndex()) {
-                    val (candidate, listingModel, _) = item
+                    val (candidate, listingModel, payload) = item
                     val invId = candidate.inventoryItem.id
                     val resItem = resultsByInvId[invId]
                     if (resItem != null) {
@@ -387,7 +387,7 @@ class BulkPublishStorefrontUseCase(
                         BulkPublishProgress(
                             currentIndex = index + 1,
                             totalCount = total,
-                            currentTitle = candidate.referenceItem.title ?: "Specimen $invId",
+                            currentTitle = resolveCandidateDisplayTitle(candidate, payload, index + 1),
                             successCount = successCount,
                             failedCount = failedCount,
                         ),
@@ -398,7 +398,7 @@ class BulkPublishStorefrontUseCase(
                 val alternateUrl = settingsRepository.storefrontAlternateUrl.value
                 for ((index, item) in preparedListings.withIndex()) {
                     val (candidate, listingModel, payload) = item
-                    val title = candidate.referenceItem.title ?: "Specimen ${candidate.inventoryItem.id}"
+                    val title = resolveCandidateDisplayTitle(candidate, payload, index + 1)
                     onProgress(
                         BulkPublishProgress(
                             currentIndex = index + 1,
@@ -446,4 +446,14 @@ class BulkPublishStorefrontUseCase(
                 failureReasons = failures,
             )
         }
+
+    private fun resolveCandidateDisplayTitle(
+        candidate: BulkPublishItemCandidate,
+        payload: ListingPayload,
+        itemNumber: Int,
+    ): String =
+        candidate.referenceItem.title?.takeIf { it.isNotBlank() }
+            ?: payload.item.title.takeIf { it.isNotBlank() }
+            ?: payload.sku?.takeIf { it.isNotBlank() }
+            ?: "Specimen #$itemNumber"
 }

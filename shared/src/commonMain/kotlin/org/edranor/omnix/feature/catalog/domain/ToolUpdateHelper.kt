@@ -23,6 +23,24 @@ package org.edranor.omnix.feature.catalog.domain
  * Helper for merging property and detail updates produced by tools into a [ReferenceItemModel].
  */
 object ToolUpdateHelper {
+    private val internalKeys =
+        setOf(
+            "title",
+            "issue_date",
+            "issue_year",
+            "face_value",
+            "face_value_num",
+            "face_value_inscription",
+            "additional_text",
+            "denomination_name",
+            "denomination_symbol",
+            "country",
+            "country_name",
+            "new_image_base64",
+            "new_image_is_alt_image",
+            "_user_added_keys",
+        )
+
     /**
      * Applies key-value updates to core properties and dynamic detail attributes of an item.
      *
@@ -49,24 +67,6 @@ object ToolUpdateHelper {
         var newFaceValueInscription = item.faceValueInscription
         var newAdditionalText = item.additionalText
         var newDenominationText = item.denominationName
-
-        val internalKeys =
-            setOf(
-                "title",
-                "issue_date",
-                "issue_year",
-                "face_value",
-                "face_value_num",
-                "face_value_inscription",
-                "additional_text",
-                "denomination_name",
-                "denomination_symbol",
-                "country",
-                "country_name",
-                "new_image_base64",
-                "new_image_is_alt_image",
-                "_user_added_keys",
-            )
 
         updates.forEach { (k, v) ->
             when (k) {
@@ -104,30 +104,7 @@ object ToolUpdateHelper {
             }
         }
 
-        val existingUserAddedKeys =
-            item.details["_user_added_keys"]?.let {
-                it.split(",").map { key -> key.trim() }.filter { key -> key.isNotBlank() }.toSet()
-            } ?: emptySet()
-
-        val newlyAddedKeys =
-            updates.entries
-                .filter { (k, v) ->
-                    v.isNotBlank() && v != "null" && !item.details.containsKey(k) && k !in internalKeys
-                }.map { it.key }
-        val removedKeys =
-            updates.entries
-                .filter { (k, v) ->
-                    (v.isBlank() || v == "null") && k !in internalKeys
-                }.map { it.key }
-                .toSet()
-        val finalUserAddedKeys = (existingUserAddedKeys + newlyAddedKeys) - removedKeys
-
-        val updatedDetails =
-            existingMap.toMutableMap().apply {
-                if (finalUserAddedKeys.isNotEmpty()) {
-                    put("_user_added_keys", finalUserAddedKeys.joinToString(","))
-                }
-            }
+        val updatedDetails = mergeUserAddedKeys(item.details, existingMap, updates)
 
         return item.copy(
             title = newTitle,
@@ -142,5 +119,35 @@ object ToolUpdateHelper {
             denominationName = newDenominationText,
             details = updatedDetails,
         )
+    }
+
+    private fun mergeUserAddedKeys(
+        originalDetails: Map<String, String>,
+        existingMap: Map<String, String>,
+        updates: Map<String, String>,
+    ): Map<String, String> {
+        val existingUserAddedKeys =
+            originalDetails["_user_added_keys"]?.let {
+                it.split(",").map { key -> key.trim() }.filter { key -> key.isNotBlank() }.toSet()
+            }.orEmpty()
+
+        val newlyAddedKeys =
+            updates.entries
+                .filter { (k, v) ->
+                    v.isNotBlank() && v != "null" && !originalDetails.containsKey(k) && k !in internalKeys
+                }.map { it.key }
+        val removedKeys =
+            updates.entries
+                .filter { (k, v) ->
+                    (v.isBlank() || v == "null") && k !in internalKeys
+                }.map { it.key }
+                .toSet()
+        val finalUserAddedKeys = (existingUserAddedKeys + newlyAddedKeys) - removedKeys
+
+        return existingMap.toMutableMap().apply {
+            if (finalUserAddedKeys.isNotEmpty()) {
+                put("_user_added_keys", finalUserAddedKeys.joinToString(","))
+            }
+        }
     }
 }

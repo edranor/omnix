@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 
 /**
  * Modernized desktop dialog for customizing Default Item Fields (core properties, import aliases, and display labels).
@@ -110,17 +111,13 @@ fun CoreSchemaEditorDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .widthIn(max = 840.dp)
                     .fillMaxWidth(0.92f)
                     .heightIn(max = 680.dp)
                     .fillMaxHeight(0.88f),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            shadowElevation = 8.dp,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Branded Header Bar

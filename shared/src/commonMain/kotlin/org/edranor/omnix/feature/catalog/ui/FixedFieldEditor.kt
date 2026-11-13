@@ -559,12 +559,12 @@ private fun CountryFieldEditor(
                 }
                 .distinct()
                 .sorted()
+        val isUnknownPlaceholder =
+            state.displayCountry.equals("Unknown Country", ignoreCase = true) ||
+                state.displayCountry.equals("Unknown", ignoreCase = true)
+        val shouldFilterSuggestions = isTyping && state.displayCountry.isNotBlank() && !isUnknownPlaceholder
         val suggestions =
-            if (isTyping &&
-                state.displayCountry.isNotBlank() &&
-                !state.displayCountry.equals("Unknown Country", ignoreCase = true) &&
-                !state.displayCountry.equals("Unknown", ignoreCase = true)
-            ) {
+            if (shouldFilterSuggestions) {
                 allOptions.filter {
                     it.contains(state.displayCountry, ignoreCase = true)
                 }

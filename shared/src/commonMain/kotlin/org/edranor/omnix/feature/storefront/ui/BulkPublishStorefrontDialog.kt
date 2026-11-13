@@ -77,6 +77,7 @@ import org.edranor.omnix.feature.storefront.domain.SalesChannelRegistry
 import org.edranor.omnix.feature.storefront.domain.StorefrontTargetChannel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.koin.compose.koinInject
 
 @Composable
@@ -134,11 +135,8 @@ fun BulkPublishStorefrontDialog(
         },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier = Modifier.width(620.dp).padding(Dimens.paddingLarge),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
         ) {
             Column(
                 modifier = Modifier.padding(Dimens.paddingLarge).verticalScroll(rememberScrollState()),

@@ -794,15 +794,19 @@ class OmnixJsonImporter(
                                 // If on migration an item has zero or missing price, it must not be given FOR_SALE status.
                                 // If it is priced FOR_SALE but missing vital catalog fields or (on Drupal import) missing images,
                                 // hold it in FOR_SALE_INVALID.
+                                val isForSaleCandidate =
+                                    declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE ||
+                                        declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID
+                                val hasMissingOrZeroPrice = askingPrice == null || askingPrice <= 0.0
+                                val missingDrupalMedia = archiveUsesImages && !hasEmbeddedOrReferencedImage
+                                val missingDrupalFields = isDrupalImport && (!hasCountry || missingDrupalMedia)
+                                val missingRequiredSaleFields = !hasYearOrSet || !hasDenomOrTitle || missingDrupalFields
                                 val status =
-                                    if ((declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE ||
-                                            declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID) &&
-                                        !isColnectItem &&
-                                        (askingPrice == null || askingPrice <= 0.0)
-                                    ) {
+                                    if (isForSaleCandidate && !isColnectItem && hasMissingOrZeroPrice) {
                                         org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
-                                    } else if (declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE &&
-                                        (!hasYearOrSet || !hasDenomOrTitle || (isDrupalImport && (!hasCountry || (archiveUsesImages && !hasEmbeddedOrReferencedImage))))
+                                    } else if (
+                                        declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE &&
+                                        missingRequiredSaleFields
                                     ) {
                                         org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID
                                     } else {

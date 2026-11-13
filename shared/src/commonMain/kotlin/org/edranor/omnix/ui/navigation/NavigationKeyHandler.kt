@@ -97,6 +97,7 @@ fun getNavigationShortcutBadge(
  * @param isMetaPressed Whether the Meta (Cmd/Super) modifier key is active.
  * @param isAltPressed Whether the Alt modifier key is active.
  * @param mode Active navigation shortcut mode.
+ * @param onOpenEZEntry Optional callback invoked when Ctrl/Cmd+E is pressed.
  * @param onNavigate Callback invoked when a navigation shortcut is matched.
  * @return True if consumed, false otherwise.
  */
@@ -107,6 +108,7 @@ fun handleNavigationKey(
     isMetaPressed: Boolean,
     isAltPressed: Boolean,
     mode: NavigationShortcutsMode,
+    onOpenEZEntry: (() -> Unit)? = null,
     onNavigate: (AppDestination) -> Unit,
 ): Boolean {
     if (mode == NavigationShortcutsMode.DISABLED) return false
@@ -118,6 +120,12 @@ fun handleNavigationKey(
 
     if (allowStandard && isCtrlOrMeta && !isAltPressed) {
         when (key) {
+            Key.E -> {
+                if (onOpenEZEntry != null) {
+                    onOpenEZEntry()
+                    return true
+                }
+            }
             Key.One -> {
                 onNavigate(AppDestination.Catalog)
                 return true
@@ -180,12 +188,14 @@ fun handleNavigationKey(
  *
  * @param keyEvent Key event to inspect.
  * @param mode Active navigation shortcut configuration.
+ * @param onOpenEZEntry Optional callback invoked when Ctrl/Cmd+E is pressed.
  * @param onNavigate Callback invoked with destination when a shortcut matches.
  * @return True if the key event was consumed by a navigation shortcut, false otherwise.
  */
 fun handleNavigationKeyEvent(
     keyEvent: KeyEvent,
     mode: NavigationShortcutsMode,
+    onOpenEZEntry: (() -> Unit)? = null,
     onNavigate: (AppDestination) -> Unit,
 ): Boolean =
     handleNavigationKey(
@@ -195,5 +205,6 @@ fun handleNavigationKeyEvent(
         isMetaPressed = keyEvent.isMetaPressed,
         isAltPressed = keyEvent.isAltPressed,
         mode = mode,
+        onOpenEZEntry = onOpenEZEntry,
         onNavigate = onNavigate,
     )

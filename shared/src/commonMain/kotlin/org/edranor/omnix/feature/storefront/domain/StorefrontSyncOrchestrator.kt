@@ -277,7 +277,8 @@ class StorefrontSyncOrchestrator(
 
         val soldPriceStr = event.saleDetails?.soldPrice?.let { " for ${event.saleDetails.currency} $it" } ?: ""
         val channelStr = event.channel?.let { " on $it" } ?: ""
-        val notificationMsg = "Item $invId sold$channelStr$soldPriceStr. Inventory updated."
+        val itemLabel = resolveItemDisplayLabel(invId)
+        val notificationMsg = "$itemLabel sold$channelStr$soldPriceStr. Inventory updated."
         _notifications.emit(StorefrontNotification("Item Sold", notificationMsg))
     }
 
@@ -316,7 +317,7 @@ class StorefrontSyncOrchestrator(
         _unreadInquiriesCount.value += 1
 
         val sender = inq?.senderName ?: "A buyer"
-        val subject = if (invId != null) "on item $invId" else "general inquiry"
+        val subject = if (invId != null) "on ${resolveItemDisplayLabel(invId)}" else "general inquiry"
         val notificationMsg = "New inquiry from $sender $subject"
         _notifications.emit(StorefrontNotification("Storefront Inquiry", notificationMsg))
     }
@@ -330,7 +331,8 @@ class StorefrontSyncOrchestrator(
             errorMessage = errorMsg,
             syncedAt = event.timestamp,
         )
-        _notifications.emit(StorefrontNotification("Listing Sync Error", "Error for item $invId: $errorMsg", isError = true))
+        val itemLabel = resolveItemDisplayLabel(invId)
+        _notifications.emit(StorefrontNotification("Listing Sync Error", "Error for $itemLabel: $errorMsg", isError = true))
     }
 
     private suspend fun reconcileItemReserved(event: SyncEvent) {
@@ -344,6 +346,35 @@ class StorefrontSyncOrchestrator(
             listOf(invId),
             org.edranor.omnix.feature.inventory.domain.InventoryStatus.RESERVED,
         )
-        _notifications.emit(StorefrontNotification("Item Reserved", "Item $invId has been reserved pending payment."))
+        val itemLabel = resolveItemDisplayLabel(invId)
+        _notifications.emit(StorefrontNotification("Item Reserved", "$itemLabel has been reserved pending payment."))
     }
+
+    private suspend fun resolveItemDisplayLabel(invId: String): String {
+        val listing = storefrontRepository.getStorefrontListingSync(invId)
+        val sku = listing?.sku?.takeIf { it.isNotBlank() }
+        val title =
+            listing?.listingTitleOverride?.takeIf { it.isNotBlank() }
+                ?: findWarehouseItemTitleOrNull(invId)
+        return formatLabelFromTitleAndSku(title, sku)
+    }
+
+    private fun findWarehouseItemTitleOrNull(invId: String): String? =
+        try {
+            database.collectiblesQueries.getInventoryItemById(invId).executeAsOneOrNull()?.title?.takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            OmnixLogger.d("StorefrontSyncOrchestrator", "Unable to resolve title for item: ${e.message}")
+            null
+        }
+
+    private fun formatLabelFromTitleAndSku(
+        title: String?,
+        sku: String?,
+    ): String =
+        when {
+            title != null && sku != null -> "$title ($sku)"
+            title != null -> title
+            sku != null -> sku
+            else -> "Specimen"
+        }
 }

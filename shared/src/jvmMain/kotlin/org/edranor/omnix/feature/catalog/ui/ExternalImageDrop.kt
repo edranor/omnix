@@ -30,11 +30,16 @@ import androidx.compose.ui.draganddrop.DragData
 import androidx.compose.ui.draganddrop.dragData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URI
+import javax.imageio.IIOImage
 import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
+import javax.imageio.stream.MemoryCacheImageOutputStream
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 actual fun Modifier.onExternalImageDrop(
@@ -108,3 +113,113 @@ actual fun Modifier.onExternalImageDrop(
     }
 
 actual val supportsExternalImageDrop: Boolean = true
+
+/** Enables multi-file external image drag-and-drop on desktop, scaling only when exceeding maxDimensionPx. */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
+actual fun Modifier.onExternalMultiImageDrop(
+    maxDimensionPx: Int,
+    onDragStateChanged: (Boolean) -> Unit,
+    onDrop: (List<DroppedImageFile>) -> Unit,
+): Modifier =
+    composed {
+        val coroutineScope = rememberCoroutineScope()
+        val target =
+            remember(maxDimensionPx, onDragStateChanged, onDrop, coroutineScope) {
+                object : DragAndDropTarget {
+                    override fun onEntered(event: DragAndDropEvent) {
+                        onDragStateChanged(true)
+                    }
+
+                    override fun onExited(event: DragAndDropEvent) {
+                        onDragStateChanged(false)
+                    }
+
+                    override fun onEnded(event: DragAndDropEvent) {
+                        onDragStateChanged(false)
+                    }
+
+                    override fun onDrop(event: DragAndDropEvent): Boolean {
+                        onDragStateChanged(false)
+                        val dragData = event.dragData()
+                        if (dragData !is DragData.FilesList) return false
+                        val files = dragData.readFiles()
+                        if (files.isEmpty()) return false
+
+                        coroutineScope.launch(Dispatchers.IO) {
+                            val encoded =
+                                files.mapNotNull { fileUri ->
+                                    encodeHighResDroppedFile(fileUri, maxDimensionPx)
+                                }
+                            if (encoded.isNotEmpty()) {
+                                withContext(Dispatchers.Main) {
+                                    onDrop(encoded)
+                                }
+                            }
+                        }
+                        return true
+                    }
+                }
+            }
+
+        this.dragAndDropTarget(
+            shouldStartDragAndDrop = { event -> event.dragData() is DragData.FilesList },
+            target = target,
+        )
+    }
+
+private fun encodeHighResDroppedFile(
+    fileUri: String,
+    maxDimensionPx: Int,
+): DroppedImageFile? {
+    return try {
+        val file =
+            if (fileUri.startsWith("file:/")) {
+                File(URI(fileUri))
+            } else {
+                File(fileUri)
+            }
+        val original = ImageIO.read(file) ?: return null
+        val maxSide = maxOf(original.width, original.height)
+        val scale = if (maxSide > maxDimensionPx) maxDimensionPx.toDouble() / maxSide else 1.0
+        val newW = (original.width * scale).toInt().coerceAtLeast(1)
+        val newH = (original.height * scale).toInt().coerceAtLeast(1)
+
+        val outputImage = BufferedImage(newW, newH, BufferedImage.TYPE_INT_RGB)
+        val g = outputImage.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+        g.drawImage(original, 0, 0, newW, newH, null)
+        g.dispose()
+
+        val jpegBytes = encodeDroppedJpeg(outputImage)
+        DroppedImageFile(bytes = jpegBytes, filename = file.name)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun encodeDroppedJpeg(outputImage: BufferedImage): ByteArray {
+    val baos = ByteArrayOutputStream()
+    val writers = ImageIO.getImageWritersByFormatName("jpg")
+    if (!writers.hasNext()) {
+        ImageIO.write(outputImage, "jpg", baos)
+        return baos.toByteArray()
+    }
+    val writer = writers.next()
+    try {
+        val param =
+            writer.defaultWriteParam.apply {
+                if (canWriteCompressed()) {
+                    compressionMode = ImageWriteParam.MODE_EXPLICIT
+                    compressionQuality = 0.90f
+                }
+            }
+        MemoryCacheImageOutputStream(baos).use { mcios ->
+            writer.output = mcios
+            writer.write(null, IIOImage(outputImage, null, null), param)
+        }
+    } finally {
+        writer.dispose()
+    }
+    return baos.toByteArray()
+}

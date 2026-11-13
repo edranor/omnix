@@ -384,13 +384,10 @@ class DatabaseMigrationManager {
                 sql = "PRAGMA table_info(reference_item);",
                 mapper = { cursor ->
                     while (cursor.next().value) {
-                        val colName = cursor.getString(1)?.lowercase()
-                        if (colName != null) {
-                            columns.add(colName)
-                            if (colName == "title" && (cursor.getLong(3) ?: 0L) == 1L) {
-                                titleIsNotNull = true
-                            }
-                        }
+                        val colName = cursor.getString(1)?.lowercase() ?: continue
+                        columns.add(colName)
+                        titleIsNotNull =
+                            titleIsNotNull || (colName == "title" && (cursor.getLong(3) ?: 0L) == 1L)
                     }
                     QueryResult.Value(Unit)
                 },
@@ -401,219 +398,232 @@ class DatabaseMigrationManager {
             return
         }
 
-        if (columns.isNotEmpty()) {
-            var altered = false
-            if (!columns.contains("face_value_inscription")) {
-                try {
-                    driver.execute(null, "ALTER TABLE reference_item ADD COLUMN face_value_inscription TEXT;", 0)
-                    altered = true
-                } catch (e: Exception) {
-                    OmnixLogger.w("DatabaseMigrationManager", "Could not add face_value_inscription column to reference_item: ${e.message}")
-                }
+        if (columns.isEmpty()) return
+
+        var altered = false
+        if (!columns.contains("face_value_inscription")) {
+            try {
+                driver.execute(null, "ALTER TABLE reference_item ADD COLUMN face_value_inscription TEXT;", 0)
+                altered = true
+            } catch (e: Exception) {
+                OmnixLogger.w("DatabaseMigrationManager", "Could not add face_value_inscription column to reference_item: ${e.message}")
             }
-            if (!columns.contains("additional_text")) {
-                try {
-                    driver.execute(null, "ALTER TABLE reference_item ADD COLUMN additional_text TEXT;", 0)
-                    altered = true
-                } catch (e: Exception) {
-                    OmnixLogger.w("DatabaseMigrationManager", "Could not add additional_text column to reference_item: ${e.message}")
-                }
+        }
+        if (!columns.contains("additional_text")) {
+            try {
+                driver.execute(null, "ALTER TABLE reference_item ADD COLUMN additional_text TEXT;", 0)
+                altered = true
+            } catch (e: Exception) {
+                OmnixLogger.w("DatabaseMigrationManager", "Could not add additional_text column to reference_item: ${e.message}")
             }
-            if (titleIsNotNull) {
-                OmnixLogger.i("DatabaseMigrationManager", "Migrating reference_item table to allow NULL title...")
-                try {
-                    driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
-                    dropAllInventoryItemDependentViews(driver)
-                    driver.execute(null, "DROP VIEW IF EXISTS printable_page_element_view;", 0)
-                    driver.execute(null, "DROP VIEW IF EXISTS reference_item_view;", 0)
-                    driver.execute(
-                        null,
-                        """
-                        CREATE TABLE reference_item_dg_tmp (
-                            id TEXT PRIMARY KEY,
-                            category_id TEXT REFERENCES category_schema(id) ON DELETE SET NULL,
-                            country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
-                            section_id TEXT REFERENCES catalog_section(id) ON DELETE SET NULL,
-                            title TEXT CHECK (title IS NULL OR length(trim(title)) > 0),
-                            issue_year INTEGER CHECK (issue_year IS NULL OR (issue_year >= 1000 AND issue_year <= 9999)),
-                            issue_date TEXT,
-                            issue_date_num INTEGER CHECK (issue_date_num IS NULL OR (issue_date_num >= 10000101 AND issue_date_num <= 99991231)),
-                            face_value TEXT,
-                            face_value_num REAL CHECK (face_value_num IS NULL OR face_value_num >= 0),
-                            face_value_inscription TEXT,
-                            additional_text TEXT,
-                            denomination_id TEXT REFERENCES country_denomination(id) ON DELETE SET NULL,
-                            data_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
-                            data_source_item_id TEXT,
-                            details TEXT DEFAULT '{}' CHECK (details IS NULL OR json_valid(details)),
-                            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                            UNIQUE (data_source_id, data_source_item_id)
-                        );
-                        """.trimIndent(),
-                        0,
-                    )
-                    driver.execute(
-                        null,
-                        """
-                        INSERT INTO reference_item_dg_tmp (
-                            id, category_id, country_id, section_id, title, issue_year, issue_date, issue_date_num,
-                            face_value, face_value_num, face_value_inscription, additional_text, denomination_id,
-                            data_source_id, data_source_item_id, details, created_at, updated_at
-                        )
-                        SELECT
-                            id, category_id, country_id, section_id, NULLIF(trim(title), ''), issue_year, issue_date, issue_date_num,
-                            face_value, face_value_num, face_value_inscription, additional_text, denomination_id,
-                            data_source_id, data_source_item_id, details, created_at, updated_at
-                        FROM reference_item;
-                        """.trimIndent(),
-                        0,
-                    )
-                    driver.execute(null, "DROP TABLE reference_item;", 0)
-                    driver.execute(null, "ALTER TABLE reference_item_dg_tmp RENAME TO reference_item;", 0)
-                    val refIdxStmts =
-                        listOf(
-                            "CREATE INDEX IF NOT EXISTS idx_reference_item_year ON reference_item(json_extract(details, '$.issue_year'));",
-                            "CREATE INDEX IF NOT EXISTS idx_reference_item_category ON reference_item(category_id);",
-                            "CREATE INDEX IF NOT EXISTS idx_reference_item_country ON reference_item(country_id);",
-                            "CREATE INDEX IF NOT EXISTS idx_reference_item_section ON reference_item(section_id);",
-                            "CREATE INDEX IF NOT EXISTS idx_reference_item_denomination ON reference_item(denomination_id);",
-                        )
-                    for (idxSql in refIdxStmts) {
-                        try {
-                            driver.execute(null, idxSql, 0)
-                        } catch (_: Exception) {
-                        }
-                    }
-                    altered = true
-                } catch (e: Exception) {
-                    OmnixLogger.e("DatabaseMigrationManager", "Failed migrating reference_item for nullable title: ${e.message}", e)
-                } finally {
-                    driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-                }
+        }
+        if (titleIsNotNull && migrateReferenceItemNullableTitle(driver)) {
+            altered = true
+        }
+        if (altered) {
+            try {
+                driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
+                driver.execute(null, "DROP VIEW IF EXISTS reference_item_view;", 0)
+                driver.execute(
+                    null,
+                    """
+                    CREATE VIEW reference_item_view AS
+                    SELECT
+                        c.id,
+                        c.category_id,
+                        c.country_id,
+                        c.section_id,
+                        sec.name AS section_name,
+                        sec.display_name AS section_display_name,
+                        c.title,
+                        c.issue_year,
+                        c.issue_date,
+                        c.issue_date_num,
+                        c.face_value,
+                        c.face_value_num,
+                        c.face_value_inscription,
+                        c.additional_text,
+                        c.denomination_id,
+                        c.data_source_id,
+                        c.data_source_item_id,
+                        riv_major.root_data_source_id AS major_variant_root_data_source_id,
+                        riv_major.root_data_source_item_id AS major_variant_root_data_source_item_id,
+                        riv_minor.root_data_source_id AS minor_variant_root_data_source_id,
+                        riv_minor.root_data_source_item_id AS minor_variant_root_data_source_item_id,
+                        riv_overprint.root_data_source_id AS overprint_root_data_source_id,
+                        riv_overprint.root_data_source_item_id AS overprint_root_data_source_item_id,
+                        c.details,
+                        c.created_at,
+                        c.updated_at,
+                        cs.code AS category_code,
+                        cs.name AS category_name,
+                        co.name AS country_name,
+                        co.code AS country_code,
+                        co.display_name AS country_display_name,
+                        co.display_name AS country_short_name,
+                        icc.code_value AS catalog_code,
+                        icc.code_prefix AS catalog_code_prefix,
+                        icc.code_number AS catalog_code_number,
+                        icc.code_suffix AS catalog_code_suffix,
+                        cat.code AS default_catalog_name,
+                        cat.name AS default_catalog_full_name,
+                        COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string,
+                        ds.code AS source_code,
+                        ds.name AS source_full_name,
+                        cd.name AS denomination_name,
+                        cd.symbol AS denomination_symbol,
+                        cd.display_name AS denomination_display_name,
+                        cd.is_symbol_prefix AS denomination_is_symbol_prefix,
+                        NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path,
+                        NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path,
+                        COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
+                    FROM reference_item c
+                    LEFT JOIN country co ON c.country_id = co.id
+                    LEFT JOIN category_schema cs ON cs.id = c.category_id
+                    LEFT JOIN catalog_section sec ON c.section_id = sec.id
+                    LEFT JOIN data_source ds ON ds.id = c.data_source_id
+                    LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+                    LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                    LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                    LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
+                    LEFT JOIN reference_item_variant riv_major ON riv_major.reference_item_id = c.id AND riv_major.variant_type = 'MAJOR'
+                    LEFT JOIN reference_item_variant riv_minor ON riv_minor.reference_item_id = c.id AND riv_minor.variant_type = 'MINOR'
+                    LEFT JOIN reference_item_variant riv_overprint ON riv_overprint.reference_item_id = c.id AND riv_overprint.variant_type = 'OVERPRINT';
+                    """.trimIndent(),
+                    0,
+                )
+                driver.execute(
+                    null,
+                    """
+                    CREATE VIEW IF NOT EXISTS printable_page_element_view AS
+                    SELECT 
+                        pe.id,
+                        pe.page_id,
+                        pe.sequence,
+                        pe.element_type,
+                        pe.reference_item_id,
+                        pe.width,
+                        pe.height,
+                        pe.text_content,
+                        pe.text_alignment,
+                        pe.font_family,
+                        pe.font_size,
+                        pe.h_position,
+                        pe.v_position,
+                        pe.padding,
+                        pe.vspace,
+                        pe.right_padding,
+                        pe.image_path,
+                        pe.image_caption,
+                        pe.show_border,
+                        COALESCE(ri.title, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.text_content ELSE NULL END) AS reference_title,
+                        COALESCE(ri.issue_year, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL AND pe.font_family GLOB '[0-9]*' THEN CAST(pe.font_family AS INTEGER) ELSE NULL END) AS reference_year,
+                        ri.issue_date AS reference_date,
+                        CASE
+                            WHEN ri.face_value IS NOT NULL AND ri.denomination_symbol IS NOT NULL AND ri.denomination_symbol != '' THEN
+                                CASE
+                                    WHEN ri.face_value LIKE ('%' || ri.denomination_symbol) OR ri.face_value LIKE (ri.denomination_symbol || '%') THEN ri.face_value
+                                    WHEN ri.denomination_is_symbol_prefix = 1 THEN ri.denomination_symbol || ri.face_value
+                                    ELSE ri.face_value || ri.denomination_symbol
+                                END
+                            WHEN ri.face_value IS NOT NULL THEN ri.face_value
+                            WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.image_caption
+                            ELSE NULL
+                        END AS reference_face_value,
+                        ri.country_name AS reference_country_name,
+                        COALESCE(ri.primary_image_path, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.image_path ELSE NULL END) AS reference_image_path
+                    FROM page_element pe
+                    LEFT JOIN reference_item_view ri ON pe.reference_item_id = ri.id;
+                    """.trimIndent(),
+                    0,
+                )
+                recreateInventoryItemViews(driver)
+            } catch (e: Exception) {
+                OmnixLogger.w("DatabaseMigrationManager", "Recreate views in migration encountered error: ${e.message}")
             }
-            if (altered) {
-                try {
-                    driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
-                    driver.execute(null, "DROP VIEW IF EXISTS reference_item_view;", 0)
-                    driver.execute(
-                        null,
-                        """
-                        CREATE VIEW reference_item_view AS
-                        SELECT
-                            c.id,
-                            c.category_id,
-                            c.country_id,
-                            c.section_id,
-                            sec.name AS section_name,
-                            sec.display_name AS section_display_name,
-                            c.title,
-                            c.issue_year,
-                            c.issue_date,
-                            c.issue_date_num,
-                            c.face_value,
-                            c.face_value_num,
-                            c.face_value_inscription,
-                            c.additional_text,
-                            c.denomination_id,
-                            c.data_source_id,
-                            c.data_source_item_id,
-                            riv_major.root_data_source_id AS major_variant_root_data_source_id,
-                            riv_major.root_data_source_item_id AS major_variant_root_data_source_item_id,
-                            riv_minor.root_data_source_id AS minor_variant_root_data_source_id,
-                            riv_minor.root_data_source_item_id AS minor_variant_root_data_source_item_id,
-                            riv_overprint.root_data_source_id AS overprint_root_data_source_id,
-                            riv_overprint.root_data_source_item_id AS overprint_root_data_source_item_id,
-                            c.details,
-                            c.created_at,
-                            c.updated_at,
-                            cs.code AS category_code,
-                            cs.name AS category_name,
-                            co.name AS country_name,
-                            co.code AS country_code,
-                            co.display_name AS country_display_name,
-                            co.display_name AS country_short_name,
-                            icc.code_value AS catalog_code,
-                            icc.code_prefix AS catalog_code_prefix,
-                            icc.code_number AS catalog_code_number,
-                            icc.code_suffix AS catalog_code_suffix,
-                            cat.code AS default_catalog_name,
-                            cat.name AS default_catalog_full_name,
-                            COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string,
-                            ds.code AS source_code,
-                            ds.name AS source_full_name,
-                            cd.name AS denomination_name,
-                            cd.symbol AS denomination_symbol,
-                            cd.display_name AS denomination_display_name,
-                            cd.is_symbol_prefix AS denomination_is_symbol_prefix,
-                            NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path,
-                            NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path,
-                            COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
-                        FROM reference_item c
-                        LEFT JOIN country co ON c.country_id = co.id
-                        LEFT JOIN category_schema cs ON cs.id = c.category_id
-                        LEFT JOIN catalog_section sec ON c.section_id = sec.id
-                        LEFT JOIN data_source ds ON ds.id = c.data_source_id
-                        LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-                        LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-                        LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-                        LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-                        LEFT JOIN reference_item_variant riv_major ON riv_major.reference_item_id = c.id AND riv_major.variant_type = 'MAJOR'
-                        LEFT JOIN reference_item_variant riv_minor ON riv_minor.reference_item_id = c.id AND riv_minor.variant_type = 'MINOR'
-                        LEFT JOIN reference_item_variant riv_overprint ON riv_overprint.reference_item_id = c.id AND riv_overprint.variant_type = 'OVERPRINT';
-                        """.trimIndent(),
-                        0,
-                    )
-                    driver.execute(
-                        null,
-                        """
-                        CREATE VIEW IF NOT EXISTS printable_page_element_view AS
-                        SELECT 
-                            pe.id,
-                            pe.page_id,
-                            pe.sequence,
-                            pe.element_type,
-                            pe.reference_item_id,
-                            pe.width,
-                            pe.height,
-                            pe.text_content,
-                            pe.text_alignment,
-                            pe.font_family,
-                            pe.font_size,
-                            pe.h_position,
-                            pe.v_position,
-                            pe.padding,
-                            pe.vspace,
-                            pe.right_padding,
-                            pe.image_path,
-                            pe.image_caption,
-                            pe.show_border,
-                            COALESCE(ri.title, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.text_content ELSE NULL END) AS reference_title,
-                            COALESCE(ri.issue_year, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL AND pe.font_family GLOB '[0-9]*' THEN CAST(pe.font_family AS INTEGER) ELSE NULL END) AS reference_year,
-                            ri.issue_date AS reference_date,
-                            CASE
-                                WHEN ri.face_value IS NOT NULL AND ri.denomination_symbol IS NOT NULL AND ri.denomination_symbol != '' THEN
-                                    CASE
-                                        WHEN ri.face_value LIKE ('%' || ri.denomination_symbol) OR ri.face_value LIKE (ri.denomination_symbol || '%') THEN ri.face_value
-                                        WHEN ri.denomination_is_symbol_prefix = 1 THEN ri.denomination_symbol || ri.face_value
-                                        ELSE ri.face_value || ri.denomination_symbol
-                                    END
-                                WHEN ri.face_value IS NOT NULL THEN ri.face_value
-                                WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.image_caption
-                                ELSE NULL
-                            END AS reference_face_value,
-                            ri.country_name AS reference_country_name,
-                            COALESCE(ri.primary_image_path, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.image_path ELSE NULL END) AS reference_image_path
-                        FROM page_element pe
-                        LEFT JOIN reference_item_view ri ON pe.reference_item_id = ri.id;
-                        """.trimIndent(),
-                        0,
-                    )
-                    recreateInventoryItemViews(driver)
-                } catch (e: Exception) {
-                    OmnixLogger.w("DatabaseMigrationManager", "Recreate views in migration encountered error: ${e.message}")
-                }
+        }
+    }
+
+    private fun migrateReferenceItemNullableTitle(driver: SqlDriver): Boolean {
+        OmnixLogger.i("DatabaseMigrationManager", "Migrating reference_item table to allow NULL title...")
+        return try {
+            driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+            dropAllInventoryItemDependentViews(driver)
+            driver.execute(null, "DROP VIEW IF EXISTS printable_page_element_view;", 0)
+            driver.execute(null, "DROP VIEW IF EXISTS reference_item_view;", 0)
+            driver.execute(
+                null,
+                """
+                CREATE TABLE reference_item_dg_tmp (
+                    id TEXT PRIMARY KEY,
+                    category_id TEXT REFERENCES category_schema(id) ON DELETE SET NULL,
+                    country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
+                    section_id TEXT REFERENCES catalog_section(id) ON DELETE SET NULL,
+                    title TEXT CHECK (title IS NULL OR length(trim(title)) > 0),
+                    issue_year INTEGER CHECK (issue_year IS NULL OR (issue_year >= 1000 AND issue_year <= 9999)),
+                    issue_date TEXT,
+                    issue_date_num INTEGER CHECK (issue_date_num IS NULL OR (issue_date_num >= 10000101 AND issue_date_num <= 99991231)),
+                    face_value TEXT,
+                    face_value_num REAL CHECK (face_value_num IS NULL OR face_value_num >= 0),
+                    face_value_inscription TEXT,
+                    additional_text TEXT,
+                    denomination_id TEXT REFERENCES country_denomination(id) ON DELETE SET NULL,
+                    data_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
+                    data_source_item_id TEXT,
+                    details TEXT DEFAULT '{}' CHECK (details IS NULL OR json_valid(details)),
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE (data_source_id, data_source_item_id)
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                """
+                INSERT INTO reference_item_dg_tmp (
+                    id, category_id, country_id, section_id, title, issue_year, issue_date, issue_date_num,
+                    face_value, face_value_num, face_value_inscription, additional_text, denomination_id,
+                    data_source_id, data_source_item_id, details, created_at, updated_at
+                )
+                SELECT
+                    id, category_id, country_id, section_id, NULLIF(trim(title), ''), issue_year, issue_date, issue_date_num,
+                    face_value, face_value_num, face_value_inscription, additional_text, denomination_id,
+                    data_source_id, data_source_item_id, details, created_at, updated_at
+                FROM reference_item;
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(null, "DROP TABLE reference_item;", 0)
+            driver.execute(null, "ALTER TABLE reference_item_dg_tmp RENAME TO reference_item;", 0)
+            val refIdxStmts =
+                listOf(
+                    "CREATE INDEX IF NOT EXISTS idx_reference_item_year ON reference_item(json_extract(details, '$.issue_year'));",
+                    "CREATE INDEX IF NOT EXISTS idx_reference_item_category ON reference_item(category_id);",
+                    "CREATE INDEX IF NOT EXISTS idx_reference_item_country ON reference_item(country_id);",
+                    "CREATE INDEX IF NOT EXISTS idx_reference_item_section ON reference_item(section_id);",
+                    "CREATE INDEX IF NOT EXISTS idx_reference_item_denomination ON reference_item(denomination_id);",
+                )
+            for (idxSql in refIdxStmts) {
+                executeIgnoringError(driver, idxSql)
             }
+            true
+        } catch (e: Exception) {
+            OmnixLogger.e("DatabaseMigrationManager", "Failed migrating reference_item for nullable title: ${e.message}", e)
+            false
+        } finally {
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+        }
+    }
+
+    private fun executeIgnoringError(
+        driver: SqlDriver,
+        sql: String,
+    ) {
+        try {
+            driver.execute(null, sql, 0)
+        } catch (_: Exception) {
+            // Index already exists
         }
     }
 

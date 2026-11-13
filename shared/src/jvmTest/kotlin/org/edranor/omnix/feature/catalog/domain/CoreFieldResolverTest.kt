@@ -113,7 +113,8 @@ class CoreFieldResolverTest {
         assertEquals("1918", CoreFieldResolver.getReferenceValue(baseItem, "issue_year"))
         assertEquals("Inverted Jenny", CoreFieldResolver.getReferenceValue(baseItem, "title"))
         assertNull(CoreFieldResolver.getReferenceValue(baseItem, "variant"))
-        assertEquals("24c Cent", CoreFieldResolver.getReferenceValue(baseItem, "face_value"))
+        assertEquals("24c", CoreFieldResolver.getReferenceValue(baseItem, "face_value"))
+        assertEquals("24 Cent", CoreFieldResolver.getReferenceValue(baseItem.copy(faceValue = "24"), "face_value"))
         assertEquals("0.24", CoreFieldResolver.getReferenceValue(baseItem, "face_value_num"))
         assertEquals("Cent", CoreFieldResolver.getReferenceValue(baseItem, "denomination"))
         assertEquals("col_456", CoreFieldResolver.getReferenceValue(baseItem, "source_ref"))
@@ -184,7 +185,7 @@ class CoreFieldResolverTest {
         assertEquals("2", CoreFieldResolver.getInventoryValue(tableRow, "quantity"))
         assertEquals("Vault A", CoreFieldResolver.getInventoryValue(tableRow, "location"))
         assertEquals("Inverted Jenny", CoreFieldResolver.getInventoryValue(tableRow, "title"))
-        assertEquals("24c Cent", CoreFieldResolver.getInventoryValue(tableRow, "face_value"))
+        assertEquals("24c", CoreFieldResolver.getInventoryValue(tableRow, "face_value"))
 
         // Condition / Grade mappings
         assertEquals("Mint Never Hinged", CoreFieldResolver.getInventoryValue(tableRow, "condition"))

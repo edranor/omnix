@@ -52,6 +52,27 @@ interface ActiveItemTracker {
 
     /** Clears the active item when navigating away from an item details screen. */
     fun clearActiveItem()
+
+    /**
+     * Registers or clears a transient specimen-photo receiver (used by Omnix EZEntry) so
+     * `/api/upload-photo` and `/camera` can route captured photos into the open intake buffer.
+     */
+    fun setSpecimenPhotoReceiver(handler: ((bytes: ByteArray, filename: String) -> Unit)?) {}
+
+    /**
+     * Returns true when a transient specimen-photo receiver is currently registered.
+     */
+    fun hasSpecimenPhotoReceiver(): Boolean = false
+
+    /**
+     * Delivers an incoming photo payload to the transient specimen-photo receiver if registered.
+     *
+     * @return true if the receiver accepted the photo, false if none is registered.
+     */
+    fun deliverSpecimenPhoto(
+        bytes: ByteArray,
+        filename: String,
+    ): Boolean = false
 }
 
 /**
@@ -61,11 +82,28 @@ class DefaultActiveItemTracker : ActiveItemTracker {
     private val _activeItem = MutableStateFlow<ActiveItemInfo?>(null)
     override val activeItem: StateFlow<ActiveItemInfo?> = _activeItem.asStateFlow()
 
+    private val specimenPhotoReceiver = MutableStateFlow<((bytes: ByteArray, filename: String) -> Unit)?>(null)
+
     override fun setActiveItem(info: ActiveItemInfo?) {
         _activeItem.value = info
     }
 
     override fun clearActiveItem() {
         _activeItem.value = null
+    }
+
+    override fun setSpecimenPhotoReceiver(handler: ((bytes: ByteArray, filename: String) -> Unit)?) {
+        specimenPhotoReceiver.value = handler
+    }
+
+    override fun hasSpecimenPhotoReceiver(): Boolean = specimenPhotoReceiver.value != null
+
+    override fun deliverSpecimenPhoto(
+        bytes: ByteArray,
+        filename: String,
+    ): Boolean {
+        val receiver = specimenPhotoReceiver.value ?: return false
+        receiver(bytes, filename)
+        return true
     }
 }

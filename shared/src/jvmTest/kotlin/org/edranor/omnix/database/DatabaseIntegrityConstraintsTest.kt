@@ -539,7 +539,10 @@ class DatabaseIntegrityConstraintsTest {
         val itemViewCount = countRows("SELECT COUNT(*) FROM inventory_item_view;")
         assertEquals(1L, itemViewCount)
         val countrySummaryCount = countRows("SELECT COUNT(*) FROM country_summary_view;")
-        assertEquals(0L, countrySummaryCount)
+        assertEquals(1L, countrySummaryCount)
+        val variousCount =
+            countRows("SELECT COUNT(*) FROM country_summary_view WHERE id = 'co_various' AND total_inventory_items = 0;")
+        assertEquals(1L, variousCount)
     }
 
     @Test

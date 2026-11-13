@@ -75,6 +75,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import org.edranor.omnix.feature.catalog.ui.SearchBuilderHelper
 import org.edranor.omnix.feature.catalog.ui.SearchCondition
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 
 /**
  * Common search field definition for mobile quick-selection.
@@ -167,16 +168,12 @@ fun CompanionSearchBuilderDialog(
             modifier = Modifier.fillMaxSize().padding(12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Surface(
+            OmnixDialogSurface(
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .widthIn(max = 500.dp)
                         .heightIn(max = 700.dp),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
-                shadowElevation = 8.dp,
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                     // Header

@@ -374,6 +374,28 @@ class ReferenceItemsRepositoryImpl(
         ).executeAsOneOrNull()
     }
 
+    override fun findEzEntryReferenceItemId(
+        countryCode: String?,
+        countryName: String?,
+        issueYear: Long?,
+        title: String?,
+        additionalText: String?,
+        categoryCode: String?,
+        faceValue: String?,
+        faceValueNum: Double?,
+    ): String? {
+        return queries.getReferenceItemIdByEzEntryNaturalKey(
+            countryCode = countryCode,
+            countryName = countryName,
+            issueYear = issueYear,
+            title = title,
+            additionalText = additionalText,
+            categoryCode = categoryCode,
+            faceValue = faceValue,
+            faceValueNum = faceValueNum,
+        ).executeAsOneOrNull()
+    }
+
     override suspend fun getDistinctDetailKeys(categoryId: String?): List<String> =
         withContext(dispatcher) {
             val detailsList = queries.getAllReferenceItemDetails(categoryId).executeAsList()

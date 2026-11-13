@@ -17,7 +17,6 @@
 
 package org.edranor.omnix.feature.inventory.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +78,7 @@ import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewM
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopDropdownField
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -268,16 +268,12 @@ fun InventoryAllocationDialog(
                 dismissOnClickOutside = false,
             ),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .fillMaxWidth(0.92f)
                     .fillMaxHeight(0.92f)
                     .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header

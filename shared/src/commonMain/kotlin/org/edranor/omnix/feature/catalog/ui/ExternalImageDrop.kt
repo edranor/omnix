@@ -35,3 +35,31 @@ expect fun Modifier.onExternalImageDrop(
  * Indicates whether the current platform supports external image drag-and-drop.
  */
 expect val supportsExternalImageDrop: Boolean
+
+/**
+ * Represents a dropped external image payload encoded at high resolution.
+ *
+ * @property bytes Encoded JPEG bytes ready for persistence.
+ * @property filename Original source filename.
+ */
+data class DroppedImageFile(
+    val bytes: ByteArray,
+    val filename: String,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is DroppedImageFile) return false
+        return filename == other.filename && bytes.contentEquals(other.bytes)
+    }
+
+    override fun hashCode(): Int = 31 * bytes.contentHashCode() + filename.hashCode()
+}
+
+/**
+ * Adds multi-file external image drag-and-drop support, scaling images only if larger than [maxDimensionPx].
+ */
+expect fun Modifier.onExternalMultiImageDrop(
+    maxDimensionPx: Int = 2000,
+    onDragStateChanged: (Boolean) -> Unit = {},
+    onDrop: (List<DroppedImageFile>) -> Unit,
+): Modifier

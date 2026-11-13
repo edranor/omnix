@@ -1146,4 +1146,26 @@ class JvmEmbeddedApiServerTest {
             testServer.stop()
         }
     }
+
+    @Test
+    fun testStatusEndpointPrioritizesEzEntrySpecimenReceiverOverActiveItem() {
+        activeItemTracker.setActiveItem(ActiveItemInfo(id = "cat-item-1", title = "Old Item"))
+        activeItemTracker.setSpecimenPhotoReceiver { _, _ -> }
+
+        val req =
+            HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:$port/api/status"))
+                .GET()
+                .build()
+
+        val respWhileBound = client.send(req, HttpResponse.BodyHandlers.ofString())
+        assertEquals(200, respWhileBound.statusCode())
+        assertTrue(respWhileBound.body().contains("__ezentry__"))
+        assertTrue(respWhileBound.body().contains("Omnix EZEntry Specimen"))
+
+        activeItemTracker.setSpecimenPhotoReceiver(null)
+        val respAfterUnbind = client.send(req, HttpResponse.BodyHandlers.ofString())
+        assertEquals(200, respAfterUnbind.statusCode())
+        assertTrue(respAfterUnbind.body().contains("cat-item-1"))
+    }
 }

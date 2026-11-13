@@ -649,6 +649,9 @@ open class GenerateReportUseCase(
             "referenceId" to ref.id,
             "catalogCode" to (ref.catalogCode ?: ref.allCatalogs.firstOrNull()?.value ?: ""),
             "title" to ref.title,
+            "derivedTitle" to ref.derivedTitle,
+            "faceValueInscription" to (ref.displayFaceValueInscription ?: ""),
+            "additionalText" to (ref.additionalText ?: ""),
             "categoryName" to (ref.categoryName ?: defaultCategoryName ?: ""),
             "country" to effectiveCountry,
             "countryName" to effectiveCountry,
@@ -1740,6 +1743,9 @@ open class GenerateReportUseCase(
                 ?: ""
 
         return mapOf(
+            "derivedTitle" to (ref?.derivedTitle ?: ""),
+            "faceValueInscription" to (ref?.displayFaceValueInscription ?: ""),
+            "additionalText" to (ref?.additionalText ?: ""),
             "catalogCode" to (ref?.catalogCode ?: ref?.allCatalogs?.firstOrNull()?.value ?: ""),
             "catalogCodePrefix" to (ref?.catalogCodePrefix ?: ""),
             "catalogCodeNumber" to (ref?.catalogCodeNumber ?: ""),

@@ -971,7 +971,11 @@ class OcfImporterTest {
 
             val gb = allRefs.first { it.dataSourceItemId == "202" }
             assertNull(gb.title, "Title must be null when country + face_value + year exist")
-            assertEquals("Scottish - KEY DATE", gb.additionalText, "Distinguishing title and deduplicated note must be merged into additionalText")
+            assertEquals(
+                "Scottish - KEY DATE",
+                gb.additionalText,
+                "Distinguishing title and deduplicated note must be merged into additionalText",
+            )
             assertNull(gb.details["Notes"], "details['Notes'] must not exist")
 
             val ang = allRefs.first { it.dataSourceItemId == "203" }

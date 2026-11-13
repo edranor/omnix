@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DisplaySettings
@@ -129,6 +130,7 @@ fun InventoryTopAppBar(
     onSaveSection: ((CatalogSectionModel) -> Unit)? = null,
     sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     onNavigateToSets: (() -> Unit)? = null,
+    onOpenEZEntry: (() -> Unit)? = null,
     onToggleSidebar: (() -> Unit)? = null,
     isSidebarActive: Boolean = false,
 ) {
@@ -289,6 +291,17 @@ fun InventoryTopAppBar(
                         .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
             )
 
+            if (onOpenEZEntry != null) {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                    tooltip = { PlainTooltip { Text("EZEntry Quick Add (Ctrl+E)") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = onOpenEZEntry) {
+                        Icon(Icons.Outlined.Bolt, contentDescription = "EZEntry Quick Add (Ctrl+E)")
+                    }
+                }
+            }
             if (onShowBulkPublishStorefront != null) {
                 TooltipBox(
                     positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
@@ -353,6 +366,16 @@ fun InventoryTopAppBar(
                                 onShowBulkTransferLocation()
                             },
                         )
+                        if (onOpenEZEntry != null) {
+                            DropdownMenuItem(
+                                text = { Text("EZEntry Quick Add (Ctrl+E)") },
+                                leadingIcon = { Icon(Icons.Outlined.Bolt, contentDescription = null) },
+                                onClick = {
+                                    showMoreActionsMenu = false
+                                    onOpenEZEntry()
+                                },
+                            )
+                        }
                         if (onShowBulkPublishStorefront != null) {
                             DropdownMenuItem(
                                 text = { Text("Bulk Publish to Storefront...") },

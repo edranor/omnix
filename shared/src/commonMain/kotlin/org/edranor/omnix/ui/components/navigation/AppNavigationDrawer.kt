@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Checklist
@@ -149,6 +150,7 @@ data class DrawerConfigurationActions(
  * @param onShowAboutDialog Callback to show the About dialog.
  * @param onExitRequested Optional callback to exit the application.
  * @param onEnterCompanionMode Optional callback to switch to mobile Companion Mode.
+ * @param onOpenEZEntry Optional callback to open the EZEntry quick-add dialog.
  * @param navigationShortcutsMode Active navigation shortcut keys mode.
  * @param modifier Modifier to apply to the navigation drawer container.
  * @param topPadding Top inset for the drawer to avoid obscuring the header bar.
@@ -165,6 +167,7 @@ fun AppNavigationDrawer(
     onShowAboutDialog: () -> Unit,
     onExitRequested: (() -> Unit)? = null,
     onEnterCompanionMode: (() -> Unit)? = null,
+    onOpenEZEntry: (() -> Unit)? = null,
     navigationShortcutsMode: NavigationShortcutsMode = NavigationShortcutsMode.BOTH,
     modifier: Modifier = Modifier,
     topPadding: Dp =
@@ -349,6 +352,52 @@ fun AppNavigationDrawer(
                                     )
                                 },
                             )
+
+                            if (onOpenEZEntry != null) {
+                                NavigationDrawerItem(
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Bolt,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "EZEntry Quick Add",
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    },
+                                    selected = false,
+                                    onClick = {
+                                        closeDrawerAnd {
+                                            onOpenEZEntry()
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                                    colors = itemColors,
+                                    badge = {
+                                        if (
+                                            navigationShortcutsMode == NavigationShortcutsMode.BOTH ||
+                                            navigationShortcutsMode == NavigationShortcutsMode.STANDARD
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                                            ) {
+                                                Text(
+                                                    text = "Ctrl+E",
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                )
+                                            }
+                                        }
+                                    },
+                                )
+                            }
 
                             if (onEnterCompanionMode != null) {
                                 NavigationDrawerItem(

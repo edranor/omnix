@@ -9,10 +9,8 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.SortByAlpha
@@ -27,6 +25,7 @@ import org.edranor.omnix.feature.catalog.ui.schema.SchemaFieldsList
 import org.edranor.omnix.feature.catalog.ui.schema.SchemaHeaderBar
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.ConfirmationDialog
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 
 /**
  * Wrapper for a schema field item in the editor with a unique identifier.
@@ -254,13 +253,8 @@ fun SchemaEditorView(
     }
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
-        Surface(
+        OmnixDialogSurface(
             modifier = Modifier.width(620.dp).fillMaxHeight(0.9f),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            shadowElevation = 8.dp,
-            tonalElevation = 0.dp,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 val activeSaveBlueprint =

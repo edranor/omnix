@@ -62,6 +62,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.DEFAULT_DATABASE_NAME
 import org.edranor.omnix.ImportProgressState
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.dialogKeyboardShortcuts
 import org.edranor.omnix.ui.components.pageUpDownScroll
@@ -144,7 +145,7 @@ fun DeleteDataFileDialog(
                 dismissOnClickOutside = false,
             ),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .width(520.dp)
@@ -164,10 +165,6 @@ fun DeleteDataFileDialog(
                             }
                         },
                     ),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         ) {
             Column {
                 if (fileToDelete == null) {
@@ -470,15 +467,11 @@ fun ImportProgressDialog(progress: ImportProgressState) {
                 dismissOnClickOutside = false,
             ),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .width(460.dp)
                     .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Row(

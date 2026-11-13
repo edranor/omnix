@@ -133,10 +133,15 @@ class DynamicQueryBuilderTest {
         assertTrue(sql.contains("issue_year LIKE ?"))
         assertTrue(sql.contains("country_name LIKE ?"))
         assertTrue(sql.contains("catalog_code LIKE ?"))
+        assertTrue(sql.contains("section_name LIKE ?"))
+        assertTrue(sql.contains("section_display_name LIKE ?"))
+        assertTrue(sql.contains("face_value LIKE ?"))
+        assertTrue(sql.contains("face_value_inscription LIKE ?"))
+        assertTrue(sql.contains("additional_text LIKE ?"))
         assertTrue(sql.contains("cs.name LIKE ?"))
         assertTrue(sql.contains("json_extract(details, '$.Series')"))
         assertTrue(sql.contains("t.name LIKE ?"))
-        assertEquals(7, builder.binds.size)
+        assertEquals(12, builder.binds.size)
         assertTrue(builder.binds.all { it == "%1937%" })
     }
 
@@ -162,7 +167,7 @@ class DynamicQueryBuilderTest {
                     "JOIN theme t ON rit.theme_id = t.id WHERE t.name LIKE ?)",
             ),
         )
-        assertEquals(7, builder.binds.size)
+        assertEquals(12, builder.binds.size)
         assertTrue(builder.binds.all { it == "%Machin%" })
     }
 

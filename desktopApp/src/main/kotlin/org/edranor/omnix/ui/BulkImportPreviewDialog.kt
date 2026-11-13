@@ -56,7 +56,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -80,6 +79,7 @@ import org.edranor.omnix.feature.catalog.domain.ImageImportOutcome
 import org.edranor.omnix.feature.catalog.domain.ImageRightsStatus
 import org.edranor.omnix.feature.catalog.domain.ImportConflictResolution
 import org.edranor.omnix.theme.SuccessGreen
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import java.io.File
 
@@ -161,10 +161,8 @@ fun BulkImportPreviewDialog(
         onDismissRequest = { onDismiss(hasProcessedAny) },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier = Modifier.width(620.dp).height(590.dp),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
                 Text(

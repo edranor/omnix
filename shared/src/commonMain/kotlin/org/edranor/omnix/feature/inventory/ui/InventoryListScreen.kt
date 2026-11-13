@@ -100,9 +100,13 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onNavigateToSets Optional callback to navigate to the collectible sets screen.
  * @param initialSearchQuery Optional search query to filter inventory upon navigation.
  * @param initialCategoryId Optional category identifier to switch to upon navigation.
+ * @param clearThemeFilter Whether to clear the active theme filter on entry.
  * @param viewModel ViewModel providing inventory list state and actions.
  * @param layoutViewModel ViewModel managing table/card/gallery layouts.
  * @param allocationViewModel Optional ViewModel for managing inventory allocations.
+ * @param settingsRepository Optional settings repository instance.
+ * @param bulkPublishUseCase Optional Storefront bulk-publish use case.
+ * @param onOpenEZEntry Optional callback to open the EZEntry quick-add dialog.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,6 +126,7 @@ fun InventoryListScreen(
     allocationViewModel: InventoryAllocationViewModel? = null,
     settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
     bulkPublishUseCase: org.edranor.omnix.feature.storefront.domain.BulkPublishStorefrontUseCase? = null,
+    onOpenEZEntry: (() -> Unit)? = null,
 ) {
     val viewState by viewModel.state.collectAsState()
     val searchQuery = viewState.searchQuery
@@ -436,6 +441,7 @@ fun InventoryListScreen(
                     onSelectSection = { viewModel.selectSection(it) },
                     onSaveSection = { viewModel.saveSection(it) },
                     onNavigateToSets = onNavigateToSets,
+                    onOpenEZEntry = onOpenEZEntry,
                     onToggleSidebar = {
                         if (isWideScreen) {
                             viewModel.toggleSidebar()

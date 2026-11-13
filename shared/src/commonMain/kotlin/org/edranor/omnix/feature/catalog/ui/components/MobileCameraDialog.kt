@@ -70,6 +70,7 @@ import org.edranor.omnix.core.utils.QrCodeGenerator
 import org.edranor.omnix.feature.api.ApiServer
 import org.edranor.omnix.feature.api.ApiServerStatus
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.OmnixDialogSurface
 import org.koin.compose.getKoin
 
 /**
@@ -128,12 +129,8 @@ fun MobileCameraDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier = Modifier.width(460.dp).padding(Dimens.paddingLarge),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 8.dp,
-            shadowElevation = 16.dp,
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),

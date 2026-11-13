@@ -237,4 +237,75 @@ class NavigationKeyHandlerTest {
         assertFalse(ctrl1Handled)
         assertNull(navigatedTo)
     }
+
+    @Test
+    fun testHandleNavigationKey_ctrlAndCmdEOpenEZEntry() {
+        var openCount = 0
+        val ctrlE =
+            handleNavigationKey(
+                key = Key.E,
+                type = KeyEventType.KeyUp,
+                isCtrlPressed = true,
+                isMetaPressed = false,
+                isAltPressed = false,
+                mode = NavigationShortcutsMode.STANDARD,
+                onOpenEZEntry = { openCount++ },
+                onNavigate = {},
+            )
+        assertTrue(ctrlE)
+        assertEquals(1, openCount)
+
+        val cmdE =
+            handleNavigationKey(
+                key = Key.E,
+                type = KeyEventType.KeyUp,
+                isCtrlPressed = false,
+                isMetaPressed = true,
+                isAltPressed = false,
+                mode = NavigationShortcutsMode.BOTH,
+                onOpenEZEntry = { openCount++ },
+                onNavigate = {},
+            )
+        assertTrue(cmdE)
+        assertEquals(2, openCount)
+
+        // Ignored when Alt held or callback is null or disabled
+        assertFalse(
+            handleNavigationKey(
+                key = Key.E,
+                type = KeyEventType.KeyUp,
+                isCtrlPressed = true,
+                isMetaPressed = false,
+                isAltPressed = true,
+                mode = NavigationShortcutsMode.BOTH,
+                onOpenEZEntry = { openCount++ },
+                onNavigate = {},
+            ),
+        )
+        assertFalse(
+            handleNavigationKey(
+                key = Key.E,
+                type = KeyEventType.KeyUp,
+                isCtrlPressed = true,
+                isMetaPressed = false,
+                isAltPressed = false,
+                mode = NavigationShortcutsMode.BOTH,
+                onOpenEZEntry = null,
+                onNavigate = {},
+            ),
+        )
+        assertFalse(
+            handleNavigationKey(
+                key = Key.E,
+                type = KeyEventType.KeyUp,
+                isCtrlPressed = true,
+                isMetaPressed = false,
+                isAltPressed = false,
+                mode = NavigationShortcutsMode.DISABLED,
+                onOpenEZEntry = { openCount++ },
+                onNavigate = {},
+            ),
+        )
+        assertEquals(2, openCount)
+    }
 }

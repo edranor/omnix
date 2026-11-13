@@ -234,44 +234,7 @@ fun computeEditLayoutSections(
                 currentItems = mutableListOf()
             }
             is FieldNode -> {
-                val fieldId = element.id
-                // Try to find the field in the effective schema
-                var fieldDef = effectiveSchema.findField(fieldId)
-                if (fieldDef == null) {
-                    // Try DEFAULT_SCHEMA as a fallback
-                    fieldDef = CoreSchemaManager.DEFAULT_SCHEMA.findField(fieldId)
-                }
-                if (fieldDef == null && (
-                        fieldId.lowercase().removePrefix("fix_").removePrefix("dyn_") in
-                            listOf(
-                                "data source item id", "data_source_item_id", "data source id", "data_source_id",
-                                "source_ref", "source_id", "source id", "source ref",
-                            )
-                    )
-                ) {
-                    // Synthesize a Data Source Item ID field
-                    fieldDef =
-                        FieldDefinition(
-                            name = "Data Source Item ID",
-                            label = "Data Source Item ID",
-                            type = FieldDataType.TEXT,
-                            core_mapping = "data_source_item_id",
-                            import_aliases =
-                                listOf(
-                                    "data source item id", "data_source_item_id", "data source id", "data_source_id",
-                                    "source_ref", "source_id", "source id", "source ref",
-                                ),
-                        )
-                }
-                if (fieldDef != null) {
-                    val resolved =
-                        fieldDef.copy(
-                            label = if (!element.labelOverride.isNullOrBlank()) element.labelOverride else fieldDef.label,
-                            read_only = fieldDef.read_only || !element.editable,
-                        )
-                    currentItems.add(resolved)
-                }
-                // If fieldDef is still null (unknown field), we silently skip it
+                resolveFieldNodeDefinition(element, effectiveSchema)?.let { currentItems.add(it) }
             }
             is SpacerNode -> {
                 currentItems.add(element)
@@ -304,28 +267,71 @@ fun computeEditLayoutSections(
     }
 
     if (ensureCountryField) {
-        val hasCountryInSections =
-            nonEmptySections.any { section ->
-                section.items.any { item ->
-                    when (item) {
-                        is FieldDefinition -> item.core_mapping == "country" || item.matches("country")
-                        is String -> item.equals("country", ignoreCase = true)
-                        else -> false
-                    }
-                }
-            }
-        if (!hasCountryInSections) {
-            val defaultIdx =
-                nonEmptySections.indexOfFirst { it.sectionName.equals(defaultSectionName, ignoreCase = true) }
-                    .let { if (it >= 0) it else 0 }
-            if (nonEmptySections.isNotEmpty()) {
-                val existing = nonEmptySections[defaultIdx]
-                nonEmptySections[defaultIdx] = existing.copy(items = existing.items + countryFallbackDef)
-            } else {
-                nonEmptySections.add(EditLayoutSection(sectionName = defaultSectionName, items = listOf(countryFallbackDef)))
-            }
-        }
+        appendCountryFallbackIfMissing(nonEmptySections, defaultSectionName, countryFallbackDef)
     }
 
     return nonEmptySections
 }
+
+private val dataSourceItemIdAliases =
+    listOf(
+        "data source item id",
+        "data_source_item_id",
+        "data source id",
+        "data_source_id",
+        "source_ref",
+        "source_id",
+        "source id",
+        "source ref",
+    )
+
+private fun resolveFieldNodeDefinition(
+    element: FieldNode,
+    effectiveSchema: List<FieldDefinition>,
+): FieldDefinition? {
+    val normalizedId = element.id.lowercase().removePrefix("fix_").removePrefix("dyn_")
+    val baseDef =
+        effectiveSchema.findField(element.id)
+            ?: CoreSchemaManager.DEFAULT_SCHEMA.findField(element.id)
+            ?: if (normalizedId in dataSourceItemIdAliases) {
+                FieldDefinition(
+                    name = "Data Source Item ID",
+                    label = "Data Source Item ID",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "data_source_item_id",
+                    import_aliases = dataSourceItemIdAliases,
+                )
+            } else {
+                null
+            }
+    return baseDef?.copy(
+        label = element.labelOverride?.takeIf { it.isNotBlank() } ?: baseDef.label,
+        read_only = baseDef.read_only || !element.editable,
+    )
+}
+
+private fun appendCountryFallbackIfMissing(
+    sections: MutableList<EditLayoutSection>,
+    defaultSectionName: String,
+    countryFallbackDef: FieldDefinition,
+) {
+    val hasCountryInSections = sections.any { section -> section.items.any(::isCountrySectionItem) }
+    if (hasCountryInSections) return
+
+    if (sections.isEmpty()) {
+        sections.add(EditLayoutSection(sectionName = defaultSectionName, items = listOf(countryFallbackDef)))
+        return
+    }
+    val defaultIdx =
+        sections.indexOfFirst { it.sectionName.equals(defaultSectionName, ignoreCase = true) }
+            .let { if (it >= 0) it else 0 }
+    val existing = sections[defaultIdx]
+    sections[defaultIdx] = existing.copy(items = existing.items + countryFallbackDef)
+}
+
+private fun isCountrySectionItem(item: Any): Boolean =
+    when (item) {
+        is FieldDefinition -> item.core_mapping == "country" || item.matches("country")
+        is String -> item.equals("country", ignoreCase = true)
+        else -> false
+    }

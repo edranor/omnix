@@ -125,7 +125,7 @@ fun SwitchDatabaseDialog(
                 dismissOnClickOutside = false,
             ),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .width(540.dp)
@@ -145,10 +145,6 @@ fun SwitchDatabaseDialog(
                             }
                         },
                     ),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         ) {
             Column {
                 if (!isCreatingNew) {
@@ -493,6 +489,7 @@ fun SwitchDatabaseDialog(
  * @param onDismiss Callback invoked when closing or cancelling the dialog.
  * @param onDatabaseDeleted Callback invoked with the filename of the database to permanently delete.
  * @param defaultDatabaseName Filename treated as the default installation database.
+ * @param lockedDatabases Map of database filenames currently locked by active processes.
  */
 @Composable
 fun DeleteDatabaseDialog(
@@ -523,7 +520,7 @@ fun DeleteDatabaseDialog(
                 dismissOnClickOutside = false,
             ),
     ) {
-        Surface(
+        OmnixDialogSurface(
             modifier =
                 Modifier
                     .width(540.dp)
@@ -544,10 +541,6 @@ fun DeleteDatabaseDialog(
                             }
                         },
                     ),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         ) {
             Column {
                 if (dbToDelete == null) {
