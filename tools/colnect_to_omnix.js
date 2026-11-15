@@ -402,7 +402,7 @@ function convertColnectCsvToOcf(inputContentsStr) {
     }
 
     return {
-        "format": "omnix_catalog_v1",
+        "format": "omnix_common_v1",
         "source": "Colnect",
         "source_id": "src_colnect",
         "preserve_titles": true,

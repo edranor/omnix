@@ -219,9 +219,10 @@ Omnix provides several pathways to bring collection data into your catalog:
    - Because spreadsheets from Excel or external clubs use widely different column layouts and field names, Omnix uses lightweight **Custom JavaScript Importers** powered by an embedded QuickJS engine.
    - If your spreadsheet does not match the Colnect or Omnix export format, you can register a parsing script under **Settings > Importers** (or select one from the **Custom JS Importer** dropdown in the import dialog) to map your spreadsheet's unique columns into Omnix catalog fields.
 
-4. **Omnix Catalog Format (OCF / E-Commerce Feeds)**:
-   - For web stores or external catalog databases (such as Drupal/Ubercart, WooCommerce, or Shopify exports), Omnix automatically recognizes the **Omnix Catalog Format (OCF)**.
-   - When importing an OCF `.json` file, Omnix automatically creates both the **catalog reference entries** (monarch/period sections, series sets, item specifications) and the linked **physical inventory specimens** (carrying over condition grades, status `FOR_SALE` or `SOLD`, asking price `current_value`, sale date, buyer info, and `sold_price`).
+4. **Omnix Common Format (OCF / E-Commerce Feeds)**:
+   - For web stores or external catalog databases (such as Shopify, WooCommerce, or Drupal/Ubercart exports), Omnix automatically recognizes the **Omnix Common Format (OCF)** (`"omnix_common_v1"`, as well as legacy `"omnix_catalog_v1"`).
+   - When importing an OCF `.json` file, Omnix Desktop processes catalog & inventory entries (`items[]`), creating catalog reference entries (monarch/period sections, series sets, item specifications) and active physical inventory specimens (`FOR_SALE`), while cleanly ignoring storefront-only sections (`customers[]`, `orders[]`, `pages`) and stripping buyer PII (`Sold To`, `Buyer`, `Email`, `Phone`, etc.).
+   - By default, sold items do not create inventory records in Omnix Desktop; check **"Include sold inventory items"** in the import dialog when selecting an OCF `.json` file to include `SOLD` specimens (with non-PII references like `Order #...` preserved and buyer PII omitted).
 
 ### Data Cleansing & Filtering at Import (`cleanItem`)
 

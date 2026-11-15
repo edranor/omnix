@@ -18,18 +18,18 @@
 package org.edranor.omnix.importer
 
 /**
- * Embedded JavaScript runtime script for converting Omnix Catalog Format (OCF)
+ * Embedded JavaScript runtime script for converting Omnix Common Format (OCF)
  * JSON feeds into standard Omnix Native JSON (OmnixExportData schema v2).
  *
- * Note: Must remain in sync with .
+ * Note: Must remain in sync with tools/ocf_to_omnix.js.
  */
 object OcfScript {
     val SCRIPT =
         """
         /**
-         * Omnix Catalog Format (OCF) to Omnix JSON Import Adapter.
+         * Omnix Common Format (OCF) to Omnix JSON Import Adapter.
          *
-         * Transforms flat, human-readable e-commerce catalog JSON (OCF) into
+         * Transforms flat, human-readable commerce & catalog JSON (OCF) into
          * Omnix Native JSON (OmnixExportData schema v2) for ingestion by OmnixJsonImporter.
          */
 
@@ -49,6 +49,48 @@ object OcfScript {
             cleaned = cleaned.trim().replace(/^%+/, '');
             cleaned = cleaned.replace(/\s{2,}/g, ' ').trim();
             return cleaned;
+        }
+
+        function isPiiKey(key) {
+            if (!key) return false;
+            var k = String(key).trim().toLowerCase().replace(/[\s\-]+/g, '_');
+            return k === 'sold_to' ||
+                k === 'buyer' ||
+                k === 'buyer_name' ||
+                k === 'buyer_email' ||
+                k === 'buyer_phone' ||
+                k === 'buyer_address' ||
+                k === 'customer' ||
+                k === 'customer_name' ||
+                k === 'customer_id' ||
+                k === 'customer_email' ||
+                k === 'customer_phone' ||
+                k === 'customer_address' ||
+                k === 'contact_name' ||
+                k === 'contact_email' ||
+                k === 'contact_phone' ||
+                k === 'email' ||
+                k === 'e_mail' ||
+                k === 'phone' ||
+                k === 'phone_number' ||
+                k === 'telephone' ||
+                k === 'mobile' ||
+                k === 'address' ||
+                k === 'street_address' ||
+                k === 'shipping_address' ||
+                k === 'shipping_name' ||
+                k === 'billing_address' ||
+                k === 'billing_name' ||
+                k === 'delivery_address' ||
+                k === 'delivery_name' ||
+                k === 'recipient' ||
+                k === 'recipient_name' ||
+                k === 'postcode' ||
+                k === 'postal_code' ||
+                k === 'zip' ||
+                k === 'zip_code' ||
+                k === 'user_id' ||
+                k === 'uid';
         }
 
         function formatFaceValueUnicode(val) {
@@ -852,6 +894,7 @@ object OcfScript {
             });
 
             return {
+                "format": "omnix_common_v1",
                 "source": "Omnix BackOffice Migration",
                 "version": "1.0",
                 "summary": {
@@ -1296,6 +1339,7 @@ object OcfScript {
                 if (raw.details && typeof raw.details === 'object') {
                     for (var detKey in raw.details) {
                         if (raw.details.hasOwnProperty(detKey) && raw.details[detKey] !== null && raw.details[detKey] !== undefined) {
+                            if (isPiiKey(detKey)) continue;
                             var cleanDetVal = sanitizeValue(raw.details[detKey]);
                             if (cleanDetVal) {
                                 details[detKey] = cleanDetVal;
@@ -1358,7 +1402,6 @@ object OcfScript {
                     }
                 }
 
-                if (raw.sold_to) details["Sold To"] = sanitizeValue(raw.sold_to);
                 if (raw.sold_date) details["Sold Date"] = String(raw.sold_date).trim();
                 if (raw.sold_price !== null && raw.sold_price !== undefined) {
                     var soldPriceNum = parseFloat(raw.sold_price);
@@ -1367,10 +1410,11 @@ object OcfScript {
                     }
                 }
 
-                // Custom attributes (e.g. order_id, buyer, email, channel)
+                // Custom attributes (e.g. order_id, channel) — buyer PII keys are stripped
                 if (raw.custom_attributes && typeof raw.custom_attributes === 'object') {
                     for (var attrKey in raw.custom_attributes) {
                         if (raw.custom_attributes.hasOwnProperty(attrKey) && raw.custom_attributes[attrKey] !== null) {
+                            if (isPiiKey(attrKey)) continue;
                             var formattedKey = formatDetailKey(attrKey);
                             details[formattedKey] = sanitizeValue(String(raw.custom_attributes[attrKey]));
                         }
@@ -1440,6 +1484,7 @@ object OcfScript {
                 if (srcAttrs && typeof srcAttrs === 'object') {
                     for (var caKey in srcAttrs) {
                         if (srcAttrs.hasOwnProperty(caKey) && srcAttrs[caKey] !== null) {
+                            if (isPiiKey(caKey)) continue;
                             invCustomAttrs[caKey] = String(srcAttrs[caKey]);
                         }
                     }
@@ -1454,8 +1499,9 @@ object OcfScript {
                 }
 
                 var invNotes = invRaw.disposition_notes || null;
-                if (!invNotes && invCustomAttrs.order_id) {
-                    invNotes = "Order #" + invCustomAttrs.order_id;
+                var rawOrderRef = invCustomAttrs.order_id || invRaw.order_id || raw.order_id || raw.order_number || null;
+                if (!invNotes && rawOrderRef) {
+                    invNotes = "Order #" + rawOrderRef;
                 }
                 if (invNotes) invNotes = sanitizeValue(invNotes);
 
@@ -1524,7 +1570,7 @@ object OcfScript {
                         "acquisitionDate": invRaw.acquisition_date || null,
                         "acquiredFrom": invRaw.acquired_from || null,
                         "soldDate": invSoldDate,
-                        "soldTo": invSoldTo,
+                        "soldTo": null,
                         "dispositionNotes": invNotes,
                         "customAttributes": Object.keys(invCustomAttrs).length > 0 ? invCustomAttrs : null
                     };
@@ -1917,7 +1963,47 @@ object OcfScript {
                 "conditions": conditions.length > 0 ? conditions : null
             };
 
-            var backOfficeData = buildBackOfficeData(soldItemsCollector);
+            var explicitCustomers = Array.isArray(sourceData.customers) ? sourceData.customers : [];
+            var explicitOrders = Array.isArray(sourceData.orders) ? sourceData.orders : [];
+            var hasExplicitCommerce = explicitCustomers.length > 0 || explicitOrders.length > 0;
+            var backOfficeData;
+            if (hasExplicitCommerce) {
+                var fallbackVolume = 0.0;
+                var fallbackSoldCount = 0;
+                for (var eoIdx = 0; eoIdx < explicitOrders.length; eoIdx++) {
+                    var eo = explicitOrders[eoIdx];
+                    if (eo && typeof eo.totalAmount === "number" && !isNaN(eo.totalAmount)) {
+                        var eoStatus = String(eo.status || "").toUpperCase();
+                        if (!eoStatus || eoStatus === "PAID" || eoStatus === "DISPATCHED" || eoStatus === "COMPLETED" || eoStatus === "PAID_SOLD") {
+                            fallbackVolume += eo.totalAmount;
+                            fallbackSoldCount += Array.isArray(eo.items) ? eo.items.length : 0;
+                        }
+                    }
+                }
+                backOfficeData = {
+                    "format": "omnix_common_v1",
+                    "source": sourceData.source || "Omnix BackOffice Migration",
+                    "version": sourceData.version || "1.0",
+                    "exportedAt": sourceData.exportedAt || sourceData.exported_at || new Date().toISOString(),
+                    "summary": (sourceData.summary && typeof sourceData.summary === "object") ? sourceData.summary : {
+                        "totalSoldItems": fallbackSoldCount > 0 ? fallbackSoldCount : soldItemsCollector.length,
+                        "totalOrders": explicitOrders.length,
+                        "totalCustomers": explicitCustomers.length,
+                        "totalSalesVolume": Math.round(fallbackVolume * 100) / 100,
+                        "currency": "GBP"
+                    },
+                    "customers": explicitCustomers,
+                    "orders": explicitOrders
+                };
+                if (sourceData.pages && typeof sourceData.pages === "object") {
+                    backOfficeData.pages = sourceData.pages;
+                }
+            } else {
+                backOfficeData = buildBackOfficeData(soldItemsCollector);
+                if (sourceData.pages && typeof sourceData.pages === "object") {
+                    backOfficeData.pages = sourceData.pages;
+                }
+            }
 
             if (typeof options.onBackOfficeExport === 'function') {
                 options.onBackOfficeExport(backOfficeData);

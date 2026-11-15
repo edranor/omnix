@@ -82,6 +82,48 @@ def clean_migration_file(input_path: str, output_path: str, verbose: bool = Fals
             if isinstance(itm.get("inventory"), dict) and itm["inventory"].get("status") == "FOR_SALE":
                 itm["inventory"]["status"] = "OWNED"
 
+    has_explicit_commerce = isinstance(data, dict) and (
+        (isinstance(data.get("customers"), list) and len(data["customers"]) > 0)
+        or (isinstance(data.get("orders"), list) and len(data["orders"]) > 0)
+    )
+    if has_explicit_commerce or (isinstance(data, dict) and data.get("format") == "omnix_common_v1"):
+        pii_top_keys = ("sold_to", "soldTo", "buyer_name", "buyerName", "buyer_email", "buyerEmail")
+        pii_attr_keys = {
+            "buyer",
+            "buyer_name",
+            "buyer_email",
+            "email",
+            "customer_email",
+            "customer_phone",
+            "phone",
+            "shipping_address",
+            "delivery_address",
+            "postal_address",
+            "sold_to",
+        }
+
+        def scrub_item_pii(obj):
+            if not isinstance(obj, dict):
+                return
+            for pk in pii_top_keys:
+                if pk in obj:
+                    obj[pk] = None if pk in ("sold_to", "soldTo") else None
+                    if pk != "sold_to":
+                        obj.pop(pk, None)
+            attrs = obj.get("custom_attributes")
+            if isinstance(attrs, dict):
+                for ak in list(attrs.keys()):
+                    norm_ak = str(ak).strip().lower().replace(" ", "_").replace("-", "_")
+                    if norm_ak in pii_attr_keys:
+                        attrs.pop(ak, None)
+                if not attrs:
+                    obj["custom_attributes"] = None
+
+        for itm in cleaned_items:
+            scrub_item_pii(itm)
+            if isinstance(itm.get("inventory"), dict):
+                scrub_item_pii(itm["inventory"])
+
     active_items = sum(1 for itm in cleaned_items if itm.get("status") in ("FOR_SALE", "OWNED"))
     sold_items = sum(1 for itm in cleaned_items if itm.get("status") == "SOLD")
     sections_list = data.get("sections", []) if isinstance(data, dict) else []
@@ -131,10 +173,11 @@ def clean_migration_file(input_path: str, output_path: str, verbose: bool = Fals
     countries_list = sorted(list(countries_map.values()), key=lambda c: c["name"])
 
     header = {
+        "format": "omnix_common_v1",
         "source": data.get("source", "Coins on a Budget") if isinstance(data, dict) else "Omnix Catalog Feed",
         "category": data.get("category", "Coins") if isinstance(data, dict) else "Coins",
-        "version": "1.0",
-        "exported_at": data.get("exported_at") if isinstance(data, dict) else None,
+        "version": (data.get("version") or "1.0") if isinstance(data, dict) else "1.0",
+        "exported_at": (data.get("exported_at") or data.get("exportedAt")) if isinstance(data, dict) else None,
         "total_items": len(cleaned_items),
         "active_items": active_items,
         "sold_items": sold_items,
@@ -144,17 +187,28 @@ def clean_migration_file(input_path: str, output_path: str, verbose: bool = Fals
         "conditions_count": conditions_count,
     }
 
-    # Prepare output data structure
+    # Prepare output data structure preserving native omnix_common_v1 sections
     if wrapper_key:
+        data["format"] = "omnix_common_v1"
+        data["version"] = data.get("version") or "1.0"
         data["header"] = header
         data["total_items"] = len(cleaned_items)
         data["active_items"] = active_items
         data["sold_items"] = sold_items
         data["countries"] = countries_list
         data[wrapper_key] = cleaned_items
-        output_data = data
+        ordered = {
+            "format": data["format"],
+            "version": data["version"],
+        }
+        for k, v in data.items():
+            if k not in ("format", "version"):
+                ordered[k] = v
+        output_data = ordered
     else:
         output_data = {
+            "format": "omnix_common_v1",
+            "version": (data.get("version") or "1.0") if isinstance(data, dict) else "1.0",
             "header": header,
             "total_items": len(cleaned_items),
             "active_items": active_items,
@@ -162,6 +216,10 @@ def clean_migration_file(input_path: str, output_path: str, verbose: bool = Fals
             "countries": countries_list,
             "items": cleaned_items,
         }
+        if isinstance(data, dict):
+            for extra_key in ("summary", "customers", "orders", "pages", "sections", "sets", "conditions", "default_catalogs"):
+                if extra_key in data:
+                    output_data[extra_key] = data[extra_key]
 
     # Write cleaned output
     if is_stdout:
@@ -174,8 +232,16 @@ def clean_migration_file(input_path: str, output_path: str, verbose: bool = Fals
             sys.exit(0)
     else:
         log(f"Writing sanitized JSON to '{output_path}'...")
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(output_data, f, indent=2, ensure_ascii=False)
+        tmp_path = f"{output_path}.tmp.{os.getpid()}"
+        try:
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(output_data, f, indent=2, ensure_ascii=False)
+                f.flush()
+            os.replace(tmp_path, output_path)
+        except Exception:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            raise
 
     # Print summary
     log("\n==================================================")
@@ -199,11 +265,19 @@ def main():
         description="Batch clean and sanitize raw coin JSON migration dumps."
     )
     parser.add_argument("--input", "-i", required=True, help="Path to raw JSON file from PHP")
-    parser.add_argument("--output", "-o", required=True, help="Path to save sanitized JSON")
+    parser.add_argument("--output", "-o", default=None, help="Path to save sanitized JSON")
+    parser.add_argument("--in-place", action="store_true", help="Sanitize the input file atomically in-place")
     parser.add_argument("--verbose", "-v", action="store_true", help="Print detailed modification log")
 
     args = parser.parse_args()
-    clean_migration_file(args.input, args.output, args.verbose)
+    if args.in_place and not args.output:
+        output_path = args.input
+    elif args.output:
+        output_path = args.output
+    else:
+        parser.error("Must specify either --output or --in-place")
+
+    clean_migration_file(args.input, output_path, args.verbose)
 
 
 if __name__ == "__main__":

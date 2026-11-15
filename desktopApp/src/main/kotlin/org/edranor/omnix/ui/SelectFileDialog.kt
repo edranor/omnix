@@ -105,23 +105,30 @@ import org.edranor.omnix.ui.components.pageUpDownScroll
  * @param directoryPath Optional directory path string being scanned for files.
  * @param initialCategory Optional category name to pre-select in the sidebar by default.
  * @param customScripts List of user-configured custom scripts available for preprocessing.
+ * @param isOcfFileDetector Predicate used to detect whether a candidate filename is an OCF JSON file.
  * @param onBrowseDirectory Optional callback to open a directory chooser to select a different import folder.
  * @param onDismiss Callback invoked when the dialog is dismissed without selection.
- * @param onFileSelected Callback invoked with the list of selected files and the optional selected script ID.
+ * @param onFileSelected Callback invoked with selected filenames, optional custom script ID, and includeSoldInventory flag.
  */
 @Composable
-@Suppress("LongMethod", "CyclomaticComplexMethod", "ktlint:standard:function-naming", "FunctionName")
+@Suppress("LongMethod", "CyclomaticComplexMethod", "LongParameterList", "ktlint:standard:function-naming", "FunctionName")
 fun SelectFileDialog(
     title: String,
     availableFiles: List<String>,
     directoryPath: String? = null,
     initialCategory: String? = null,
     customScripts: List<CustomScriptModel> = emptyList(),
+    isOcfFileDetector: (String) -> Boolean = { fileName -> detectOcfFileFast(directoryPath, fileName) },
     onBrowseDirectory: (() -> Unit)? = null,
     onDismiss: () -> Unit,
-    onFileSelected: (List<String>, Long?) -> Unit,
+    onFileSelected: (List<String>, Long?, Boolean) -> Unit,
 ) {
     var selectedFiles by remember { mutableStateOf(setOf<String>()) }
+    var includeSoldInventory by remember { mutableStateOf(false) }
+    val hasSelectedOcfFile =
+        remember(selectedFiles, directoryPath, isOcfFileDetector) {
+            selectedFiles.any { fileName -> isOcfFileDetector(fileName) }
+        }
     var anchorIndex by remember { mutableStateOf<Int?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
@@ -669,6 +676,36 @@ fun SelectFileDialog(
                     }
                 }
 
+                if (hasSelectedOcfFile) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { includeSoldInventory = !includeSoldInventory }
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = includeSoldInventory,
+                            onCheckedChange = { checked -> includeSoldInventory = checked },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = "Include sold inventory items",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = "Imports SOLD stock history into Inventory without buyer personal data",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                 // Bottom Action Buttons
@@ -687,7 +724,11 @@ fun SelectFileDialog(
                     Button(
                         onClick = {
                             val orderedSelection = fileItems.map { it.rawFileName }.filter { it in selectedFiles }
-                            onFileSelected(orderedSelection, selectedScriptId)
+                            onFileSelected(
+                                orderedSelection,
+                                selectedScriptId,
+                                hasSelectedOcfFile && includeSoldInventory,
+                            )
                         },
                         enabled = selectedFiles.isNotEmpty(),
                         shape = RoundedCornerShape(8.dp),
@@ -873,4 +914,43 @@ private fun SidebarFilterItem(
             }
         }
     }
+}
+
+private const val MAX_FAST_OCF_READ_BYTES = 2 * 1024 * 1024L
+private const val OCF_HEADER_PEEK_CHARS = 32 * 1024
+
+internal fun detectOcfFileFast(
+    directoryPath: String?,
+    fileName: String,
+): Boolean {
+    if (directoryPath.isNullOrBlank() || !fileName.endsWith(".json", ignoreCase = true)) {
+        return false
+    }
+    val file = java.io.File(directoryPath, fileName)
+    if (!file.isFile || !file.canRead()) {
+        return false
+    }
+    return runCatching {
+        if (file.length() <= MAX_FAST_OCF_READ_BYTES) {
+            org.edranor.omnix.importer.OcfQuickJsImporter.isOcfFormat(file.readText())
+        } else {
+            val head =
+                file.bufferedReader().use { reader ->
+                    val buffer = CharArray(OCF_HEADER_PEEK_CHARS)
+                    val readCount = reader.read(buffer)
+                    if (readCount > 0) String(buffer, 0, readCount) else ""
+                }
+            if (head.contains("\"dbSchemaVersion\"")) {
+                false
+            } else {
+                val hasOcfFormat =
+                    head.contains("\"format\"") &&
+                        (head.contains("\"omnix_common_v1\"") || head.contains("\"omnix_catalog_v1\""))
+                val hasLegacyMarkers =
+                    head.contains("\"items\"") &&
+                        (head.contains("\"source\"") || head.contains("\"drupal_nid\""))
+                hasOcfFormat || hasLegacyMarkers
+            }
+        }
+    }.getOrDefault(false)
 }

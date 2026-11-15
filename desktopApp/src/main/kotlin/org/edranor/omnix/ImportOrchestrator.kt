@@ -30,6 +30,7 @@ class ImportOrchestrator(
      *
      * @param selectedFiles List of filenames in the transfer directory to import.
      * @param selectedCustomScriptId Optional database ID of a custom script to use for processing.
+     * @param includeSoldInventory Whether SOLD items in OCF imports should also create inventory records. Defaults to false.
      * @param directory Directory where the selected files are located. Defaults to [transferDir].
      * @param onProgress Callback receiving detailed progress state with file and item metrics.
      * @param onComplete Callback receiving the total imported count and any extracted application settings.
@@ -38,6 +39,7 @@ class ImportOrchestrator(
     suspend fun runImport(
         selectedFiles: List<String>,
         selectedCustomScriptId: Long? = null,
+        includeSoldInventory: Boolean = false,
         directory: String = transferDir,
         onProgress: (ImportProgressState) -> Unit = {},
         onComplete: (Int, Map<String, String>) -> Unit,
@@ -99,12 +101,26 @@ class ImportOrchestrator(
                     if (script != null) {
                         val jsonImporter = createJsonImporter()
                         val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.scriptContent)
-                        result = jsImporter.importCsv(content, file.name, notifyOnCompletion = notifyOnCompletion, onProgress = fileProgress)
+                        result =
+                            jsImporter.importCsv(
+                                content,
+                                file.name,
+                                notifyOnCompletion = notifyOnCompletion,
+                                excludeSoldInventory = !includeSoldInventory,
+                                onProgress = fileProgress,
+                            )
                     } else if (file.extension == "json") {
                         val importer = createJsonImporter()
                         if (org.edranor.omnix.importer.OcfQuickJsImporter.isOcfFormat(content)) {
                             val ocfImporter = org.edranor.omnix.importer.OcfQuickJsImporter(importer)
-                            result = ocfImporter.importOcf(content, file.name, notifyOnCompletion = notifyOnCompletion, onProgress = fileProgress)
+                            result =
+                                ocfImporter.importOcf(
+                                    content,
+                                    file.name,
+                                    notifyOnCompletion = notifyOnCompletion,
+                                    excludeSoldInventory = !includeSoldInventory,
+                                    onProgress = fileProgress,
+                                )
                         } else {
                             result = importer.importJson(content, notifyOnCompletion = notifyOnCompletion, onProgress = fileProgress)
                         }

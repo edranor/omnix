@@ -2469,6 +2469,67 @@ class TestCoinSanitizer(unittest.TestCase):
             if os.path.exists(db_path):
                 os.remove(db_path)
 
+    def test_clean_migration_file_in_place_atomic(self):
+        import json
+        import os
+        import tempfile
+        from pathlib import Path
+        import sys
+
+        sys.path.insert(0, str(Path(__file__).parent))
+        from clean_migration_json import clean_migration_file
+
+        sample = {
+            "format": "omnix_common_v1",
+            "version": "1.0",
+            "source": "Test",
+            "category": "Coins",
+            "items": [
+                {
+                    "sku": "COIN-1",
+                    "title": "1940 Great Britain pennyd",
+                    "denomination": "pennyd",
+                    "country": "Great Britain",
+                    "status": "SOLD",
+                    "sold_to": "Alice Buyer",
+                    "custom_attributes": {
+                        "order_id": 42,
+                        "buyer": "Alice Buyer",
+                        "email": "alice@example.com",
+                    },
+                    "inventory": {
+                        "status": "SOLD",
+                        "sold_to": "Alice Buyer",
+                        "custom_attributes": {
+                            "order_id": 42,
+                            "buyer": "Alice Buyer",
+                        },
+                    },
+                }
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = os.path.join(tmp_dir, "coins_coins.json")
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(sample, f)
+
+            clean_migration_file(tmp_path, tmp_path)
+
+            leftovers = [name for name in os.listdir(tmp_dir) if ".tmp." in name]
+            self.assertEqual(leftovers, [])
+
+            with open(tmp_path, "r", encoding="utf-8") as f:
+                cleaned = json.load(f)
+
+            self.assertEqual(cleaned["format"], "omnix_common_v1")
+            self.assertEqual(cleaned["header"]["format"], "omnix_common_v1")
+            item = cleaned["items"][0]
+            self.assertIsNone(item["sold_to"])
+            self.assertEqual(item["custom_attributes"], {"order_id": 42})
+            self.assertIsNone(item["inventory"]["sold_to"])
+            self.assertEqual(item["inventory"]["custom_attributes"], {"order_id": 42})
+
 
 if __name__ == "__main__":
     unittest.main()

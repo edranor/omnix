@@ -31,7 +31,7 @@ import kotlinx.serialization.json.put
 import org.edranor.omnix.core.logging.OmnixLogger
 
 /**
- * Preprocesses Omnix Catalog Format (OCF) JSON feeds using embedded QuickJS JavaScript runtime
+ * Preprocesses Omnix Common Format (OCF) JSON feeds using embedded QuickJS JavaScript runtime
  * before passing the resulting structured JSON to [OmnixJsonImporter].
  *
  * @param jsonImporter The [OmnixJsonImporter] instance used to persist parsed items.
@@ -45,6 +45,8 @@ class OcfQuickJsImporter(
      * @param content Raw OCF JSON content.
      * @param fileName Original file name used for fallback resolution.
      * @param notifyOnCompletion Whether to notify the event bus on completion.
+     * @param excludeSoldInventory Whether sold inventory items should be omitted during catalog import.
+     * @param onProgress Optional callback reporting import progress.
      * @return [ImportResult] containing imported item count and diagnostic messages.
      */
     suspend fun importOcf(
@@ -124,7 +126,11 @@ class OcfQuickJsImporter(
             if (trimmed.contains("\"dbSchemaVersion\"")) return false
 
             // Explicit OCF spec identifier
-            if (trimmed.contains("\"format\"") && trimmed.contains("\"omnix_catalog_v1\"")) return true
+            if (trimmed.contains("\"format\"") &&
+                (trimmed.contains("\"omnix_common_v1\"") || trimmed.contains("\"omnix_catalog_v1\""))
+            ) {
+                return true
+            }
 
             // Legacy Drupal or typical e-commerce catalog markers
             if (trimmed.contains("\"drupal_nid\"")) return true

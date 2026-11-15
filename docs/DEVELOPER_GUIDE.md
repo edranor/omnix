@@ -432,7 +432,7 @@ Omnix incorporates an embedded JavaScript runtime powered by **QuickJS** (`io.gi
 ### Component Structure
 1. **`CustomScriptRepository` (`importer/CustomScriptRepository.kt`)**: Manages user-registered importer scripts stored in the `custom_script` table (`id`, `name`, `script_content`). Exposed through Koin DI.
 2. **`ColnectQuickJsImporter` (`importer/ColnectQuickJsImporter.kt`)**: Executes the canonical built-in Colnect parsing logic compiled into the application (`ColnectScript.kt`).
-3. **`OcfQuickJsImporter` (`importer/OcfQuickJsImporter.kt`)**: Executes the canonical built-in Omnix Catalog Format (OCF) JSON parsing logic compiled into the application (`OcfScript.kt`), converting e-commerce catalog feeds into standard Omnix JSON with automatic format detection (`isOcfFormat`).
+3. **`OcfQuickJsImporter` (`importer/OcfQuickJsImporter.kt`)**: Executes the canonical built-in **Omnix Common Format (OCF)** JSON parsing logic compiled into the application (`OcfScript.kt`), converting `omnix_common_v1` (and backward-compatible `omnix_catalog_v1`) commerce/catalog feeds into standard Omnix JSON with automatic format detection (`isOcfFormat`). Omnix Desktop ingests `items[]` (ignoring `customers[]`, `orders[]`, `pages`), strips buyer PII (`Sold To`, `Buyer`, `Email`, `Phone`, etc.) from `ReferenceItem.details` and `InventoryItem`, and respects `excludeSoldInventory` (default `true`, toggleable via `"Include sold inventory items"` in `SelectFileDialog`).
 4. **`CustomQuickJsImporter` (`importer/CustomQuickJsImporter.kt`)**: Executes arbitrary user-defined JavaScript parsing scripts stored in `CustomScriptRepository`.
 5. **`OmnixCsvImporter` (`importer/OmnixCsvImporter.kt`)**: Ingests native Omnix CSV files directly.
 6. **`OmnixJsonImporter` (`importer/OmnixJsonImporter.kt`)**: The downstream ingestion engine that deserializes the normalized JSON payload (`OmnixExportData`), staging reference data, catalog items, publisher codes, variants, dynamic schemas, and physical inventory holdings (`inventory_item` + `inventory_item_financial`) into the SQLite database.
@@ -483,11 +483,9 @@ When importing via `OmnixJsonImporter`, incoming payloads can contain both catal
 *Note: For backward compatibility with legacy scripts, Omnix also supports `processColnectCsvContents(csvString)` as an alternative entry point.*
 
 ### Critical Synchronization Requirement
-Whenever changes are made to the Colnect import parsing or transformation logic, you **MUST** update both:
-1. **External Standalone Script**: `tools/colnect_to_omnix.js`
-2. **Internal Embedded Script**: `shared/src/commonMain/kotlin/org/edranor/omnix/importer/ColnectScript.kt`
-
-Both entry points (`processColnectCsvContents` and `processCsvContents`) must always remain in sync. Automated unit tests (`CustomQuickJsImporterTest.kt`) verify that both files exist and parse test datasets identically.
+Whenever changes are made to the Colnect or OCF import parsing or transformation logic, you **MUST** update both standalone and embedded scripts:
+1. **Colnect**: `tools/colnect_to_omnix.js` <-> `shared/src/commonMain/kotlin/org/edranor/omnix/importer/ColnectScript.kt` (both `processColnectCsvContents` and `processCsvContents` entry points; verified by `CustomQuickJsImporterTest.kt`).
+2. **OCF (`omnix_common_v1` / `omnix_catalog_v1`)**: `tools/ocf_to_omnix.js` <-> `shared/src/commonMain/kotlin/org/edranor/omnix/importer/OcfScript.kt` (verified by `OcfImporterTest.kt`).
 
 ### Concurrency & Lifecycle
 - QuickJS instances are instantiated on `Dispatchers.Default` using `QuickJs.create(Dispatchers.Default)`.

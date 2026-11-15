@@ -367,7 +367,7 @@ fun FrameWindowScope.DesktopApp(
                             }
                         },
                         onDismiss = { showImportDialog = false },
-                        onFileSelected = { selectedFiles, selectedScriptId ->
+                        onFileSelected = { selectedFiles, selectedScriptId, includeSoldInventory ->
                             showImportDialog = false
                             importProgress =
                                 org.edranor.omnix.ImportProgressState(
@@ -380,6 +380,7 @@ fun FrameWindowScope.DesktopApp(
                                 importOrchestrator.runImport(
                                     selectedFiles = selectedFiles,
                                     selectedCustomScriptId = selectedScriptId,
+                                    includeSoldInventory = includeSoldInventory,
                                     directory = activeImportLocation,
                                     onProgress = { progressState ->
                                         javax.swing.SwingUtilities.invokeLater {

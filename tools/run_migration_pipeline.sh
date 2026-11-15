@@ -4,74 +4,129 @@
 # ===============================================================
 #
 # Usage:
-#   ./tools/run_migration_pipeline.sh [raw_json_file] [output_json_file]
+#   ./tools/run_migration_pipeline.sh
+#   ./tools/run_migration_pipeline.sh <input.json> [output.json] [omnix_active.json] [backoffice_orders.json]
 #
-# Example:
-#   ./tools/run_migration_pipeline.sh export/coins_coins.json export/clean_coins_coins.json
+# Default (0 args):
+#   1. Runs Drupal extraction inside 'coins_app' (emits 5 OCF JSONs + export/archive/)
+#   2. Sanitizes coins_coins.json, coins_banknotes.json, coins_stamps.json, and
+#      coins_medals_tokens.json atomically in-place.
 #
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 
-# Detect if PHP is on host or in Docker
 COINS_PROJECT="/home/robert/PhpstormProjects/coins"
+EXPORT_DIR="$COINS_PROJECT/export"
 
-INPUT_FILE="${1:-"$COINS_PROJECT/export/coins_coins.json"}"
-CLEAN_OCF_FILE="${2:-"$COINS_PROJECT/export/coins_coins_cleaned.json"}"
-OMNIX_ACTIVE_FILE="${3:-"$COINS_PROJECT/export/coinsonabudget_omnix_active.json"}"
-BACKOFFICE_ORDERS_FILE="${4:-"$COINS_PROJECT/export/coinsonabudget_backoffice_orders.json"}"
+if [ $# -eq 0 ]; then
+    if [ "$(docker inspect -f '{{.State.Running}}' coins_app 2>/dev/null || true)" = "true" ]; then
+        echo "--> [Step 1/2] Detected running 'coins_app' Docker container."
+        echo "    Running Drupal PHP extraction inside Docker..."
+        docker exec -i coins_app php scripts/export_drupal_to_omnix.php
+    else
+        echo "--> [Step 1/2] 'coins_app' container not running; sanitizing existing OCF files in $EXPORT_DIR."
+    fi
 
-if [ $# -eq 0 ] && docker ps 2>/dev/null | grep -q "coins_app"; then
-    echo "--> [Step 1/3] Detected running 'coins_app' Docker container."
-    echo "    Running Drupal PHP extraction inside Docker..."
-    docker exec -i coins_app php scripts/export_drupal_to_omnix.php
+    echo ""
+    echo "=========================================================="
+    echo " Omnix Numismatic Migration & Sanitization Pipeline"
+    echo "=========================================================="
+    echo " Export Directory: $EXPORT_DIR"
+    echo " Archive Folder:   $EXPORT_DIR/archive"
+    echo "=========================================================="
+    echo ""
+
+    echo "--> [Step 2/2] Sanitizing category OCF JSON files atomically in-place..."
+    for cat_name in coins_coins coins_banknotes coins_stamps coins_medals_tokens; do
+        CAT_FILE="$EXPORT_DIR/${cat_name}.json"
+        if [ -f "$CAT_FILE" ]; then
+            echo "    Sanitizing in-place: $CAT_FILE"
+            python3 "$SCRIPT_DIR/clean_migration_json.py" \
+              --in-place \
+              --input "$CAT_FILE"
+        fi
+    done
+
+    echo ""
+    echo "=========================================================="
+    echo " Migration Pipeline Complete! (omnix_common_v1)"
+    echo "=========================================================="
+    echo " 5 OCF JSONs:"
+    echo "   - $EXPORT_DIR/coins_coins.json"
+    echo "   - $EXPORT_DIR/coins_banknotes.json"
+    echo "   - $EXPORT_DIR/coins_stamps.json"
+    echo "   - $EXPORT_DIR/coins_medals_tokens.json"
+    echo "   - $EXPORT_DIR/coinsonabudget_backoffice_orders.json"
+    echo " Offline Archive & Reports:"
+    echo "   - $EXPORT_DIR/archive/"
+    echo ""
+    echo "Next Steps:"
+    echo "  1. Import catalog & inventory into Omnix Desktop (toggle 'Include sold inventory items' as desired):"
+    echo "     Open Omnix -> Settings -> Importers -> Import JSON -> Select the 4 coins_*.json files"
+    echo ""
+    echo "  2. Import customers, addresses, orders & CMS pages into Omnix BackOffice (& Storefront):"
+    echo "     Open Omnix BackOffice -> Settings -> External & Legacy Data Import (OCF) -> Select $EXPORT_DIR/coinsonabudget_backoffice_orders.json"
+    echo ""
+    echo "  3. To enrich with official Spink, KM#, and Numista metadata:"
+    echo "     python3 tools/enrich_catalog.py --db ~/Documents/Omnix/Data/Databases/coins.db --offline-only"
+    echo "=========================================================="
+else
+    INPUT_FILE="$1"
+    OUTPUT_FILE="${2:-"$1"}"
+    OMNIX_ACTIVE_FILE="${3:-}"
+    BACKOFFICE_ORDERS_FILE="${4:-}"
+
+    mkdir -p "$(dirname "$OUTPUT_FILE")"
+
+    echo "=========================================================="
+    echo " Omnix Numismatic Migration & Sanitization Pipeline"
+    echo "=========================================================="
+    echo " Input File:  $INPUT_FILE"
+    echo " Output File: $OUTPUT_FILE"
+    if [ -n "$OMNIX_ACTIVE_FILE" ]; then
+        echo " Omnix Native: $OMNIX_ACTIVE_FILE"
+    fi
+    if [ -n "$BACKOFFICE_ORDERS_FILE" ]; then
+        echo " BackOffice:   $BACKOFFICE_ORDERS_FILE"
+    fi
+    echo "=========================================================="
+    echo ""
+
+    echo "--> Sanitizing OCF JSON..."
+    if [ "$OUTPUT_FILE" = "$INPUT_FILE" ]; then
+        python3 "$SCRIPT_DIR/clean_migration_json.py" \
+          --in-place \
+          --input "$INPUT_FILE"
+    else
+        python3 "$SCRIPT_DIR/clean_migration_json.py" \
+          --input "$INPUT_FILE" \
+          --output "$OUTPUT_FILE"
+    fi
+
+    if [ -n "$OMNIX_ACTIVE_FILE" ]; then
+        mkdir -p "$(dirname "$OMNIX_ACTIVE_FILE")"
+        echo ""
+        echo "--> Converting sanitized OCF to Omnix Native JSON..."
+        if [ -n "$BACKOFFICE_ORDERS_FILE" ]; then
+            mkdir -p "$(dirname "$BACKOFFICE_ORDERS_FILE")"
+            node "$SCRIPT_DIR/ocf_to_omnix.js" \
+              --input "$OUTPUT_FILE" \
+              --output "$OMNIX_ACTIVE_FILE" \
+              --backoffice-output "$BACKOFFICE_ORDERS_FILE" \
+              --exclude-sold
+        else
+            node "$SCRIPT_DIR/ocf_to_omnix.js" \
+              --input "$OUTPUT_FILE" \
+              --output "$OMNIX_ACTIVE_FILE" \
+              --exclude-sold
+        fi
+    fi
+
+    echo ""
+    echo "=========================================================="
+    echo " Custom OCF Sanitization Complete!"
+    echo " Output: $OUTPUT_FILE"
+    echo "=========================================================="
 fi
-
-mkdir -p "$(dirname "$CLEAN_OCF_FILE")"
-mkdir -p "$(dirname "$OMNIX_ACTIVE_FILE")"
-mkdir -p "$(dirname "$BACKOFFICE_ORDERS_FILE")"
-
-echo "=========================================================="
-echo " Omnix Numismatic Migration & Sanitization Pipeline"
-echo "=========================================================="
-echo " Input File:             $INPUT_FILE"
-echo " Sanitized OCF File:     $CLEAN_OCF_FILE"
-echo " Omnix Desktop Active:   $OMNIX_ACTIVE_FILE"
-echo " BackOffice Orders:      $BACKOFFICE_ORDERS_FILE"
-echo "=========================================================="
-echo ""
-
-# Step 2: Run Python Sanitizer Engine
-echo "--> [Step 2/3] Running Python Coin Sanitizer on raw data..."
-python3 "$SCRIPT_DIR/clean_migration_json.py" \
-  --input "$INPUT_FILE" \
-  --output "$CLEAN_OCF_FILE"
-
-echo ""
-# Step 3: Run Dual-Stream Adapter (Omnix Desktop Active Stock + BackOffice Orders)
-echo "--> [Step 3/3] Generating Omnix Desktop active stock & BackOffice order ledger..."
-node "$SCRIPT_DIR/ocf_to_omnix.js" \
-  --input "$CLEAN_OCF_FILE" \
-  --output "$OMNIX_ACTIVE_FILE" \
-  --backoffice-output "$BACKOFFICE_ORDERS_FILE" \
-  --exclude-sold
-
-echo ""
-echo "=========================================================="
-echo " Migration Pipeline Complete!"
-echo "=========================================================="
-echo " 1. Omnix Desktop Active Catalog & Stock: $OMNIX_ACTIVE_FILE"
-echo " 2. Omnix BackOffice Order Ledger:        $BACKOFFICE_ORDERS_FILE"
-echo ""
-echo "Next Steps:"
-echo "  1. To import active catalog and physical stock into Omnix Desktop:"
-echo "     Open Omnix -> Settings -> Importers -> Import JSON -> Select $OMNIX_ACTIVE_FILE"
-echo ""
-echo "  2. To import sales ledger and customer CRM into Omnix BackOffice:"
-echo "     Point Omnix BackOffice to $BACKOFFICE_ORDERS_FILE"
-echo ""
-echo "  3. To enrich with official Spink, KM#, and Numista metadata:"
-echo "     python3 tools/enrich_catalog.py --db ~/Documents/Omnix/Data/Databases/coins.db --offline-only"
-echo "=========================================================="

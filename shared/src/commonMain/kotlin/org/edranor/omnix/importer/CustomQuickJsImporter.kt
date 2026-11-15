@@ -30,12 +30,15 @@ class CustomQuickJsImporter(
      * @param content Raw CSV text content.
      * @param fileName File name of the import data.
      * @param notifyOnCompletion Whether to notify the event bus on completion.
+     * @param excludeSoldInventory Whether sold inventory items should be omitted when processing OCF output.
+     * @param onProgress Optional callback reporting import progress.
      * @return [ImportResult] containing imported item counts and any error diagnostics.
      */
     suspend fun importCsv(
         content: String,
         fileName: String,
         notifyOnCompletion: Boolean = true,
+        excludeSoldInventory: Boolean = true,
         onProgress: ((imported: Int, total: Int, stage: String) -> Unit)? = null,
     ): ImportResult {
         onProgress?.invoke(0, 0, "Executing custom preprocessor...")
@@ -71,8 +74,13 @@ class CustomQuickJsImporter(
             jsonContent = js.evaluate<String>(evalCode)
             if (OcfQuickJsImporter.isOcfFormat(jsonContent)) {
                 val ocfLiteral = Json.encodeToString(jsonContent)
+                val optionsJson =
+                    buildJsonObject {
+                        put("excludeSoldInventory", excludeSoldInventory)
+                    }.toString()
                 js.evaluate<Any>("var rawOcfStr = $ocfLiteral;")
-                jsonContent = js.evaluate<String>("processOcfContents(rawOcfStr)")
+                js.evaluate<Any>("var ocfOptions = $optionsJson;")
+                jsonContent = js.evaluate<String>("processOcfContents(rawOcfStr, ocfOptions)")
             }
         } catch (e: Exception) {
             OmnixLogger.e("CustomQuickJsImporter", "QuickJS error: ${e.message}", e)

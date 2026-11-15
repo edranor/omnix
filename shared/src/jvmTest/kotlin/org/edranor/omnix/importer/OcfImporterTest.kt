@@ -122,12 +122,12 @@ class OcfImporterTest {
             assertEquals("SOLD", canadaCoin.details["Status"])
             assertEquals("NVF", canadaCoin.details["Grade"])
             assertEquals("0.75 GBP", canadaCoin.details["Price"])
-            assertEquals("Example Buyer (Order #26)", canadaCoin.details["Sold To"])
+            assertNull(canadaCoin.details["Sold To"], "Buyer PII 'Sold To' must be stripped from catalog details")
             assertEquals("2011-05-05", canadaCoin.details["Sold Date"])
             assertEquals("0.75 GBP", canadaCoin.details["Sold Price"])
             assertEquals("26", canadaCoin.details["Order Id"])
-            assertEquals("Example Buyer", canadaCoin.details["Buyer"])
-            assertEquals("buyer@example.com", canadaCoin.details["Email"])
+            assertNull(canadaCoin.details["Buyer"], "Buyer PII 'Buyer' must be stripped from catalog details")
+            assertNull(canadaCoin.details["Email"], "Buyer PII 'Email' must be stripped from catalog details")
             assertEquals("Legacy Drupal Store", canadaCoin.details["Channel"])
             assertTrue(canadaCoin.additionalText?.contains("NICE SHARP COIN") == true)
             assertNull(canadaCoin.details["Notes"])
@@ -983,4 +983,215 @@ class OcfImporterTest {
             assertEquals("NO DATE TYPE", ang.additionalText, "Duplicate year '(1977)' must be stripped and stored in additionalText")
             assertNull(ang.details["Notes"], "details['Notes'] must not exist")
         }
+
+    @Test
+    fun testIsOcfFormatDetectsOmnixCommonV1AndLegacyCatalogV1() {
+        val commonV1 = """{"format": "omnix_common_v1", "items": [], "customers": [], "orders": []}"""
+        val catalogV1 = """{"format": "omnix_catalog_v1", "items": []}"""
+        val nonOcf = """{"format": "custom_other_v2", "items": []}"""
+
+        assertTrue(OcfQuickJsImporter.isOcfFormat(commonV1), "omnix_common_v1 must be detected as OCF")
+        assertTrue(OcfQuickJsImporter.isOcfFormat(catalogV1), "omnix_catalog_v1 must remain backward-compatible")
+        assertFalse(OcfQuickJsImporter.isOcfFormat(nonOcf), "Unknown format must not be detected as OCF")
+    }
+
+    @Test
+    fun testOmnixCommonIgnoresCommerceSectionsAndStripsPii() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            val database = OmnixDatabase(driver)
+            val sectionRepo = CatalogSectionRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val setRepo =
+                CollectibleSetRepository(
+                    database = database,
+                    dispatcher = kotlinx.coroutines.Dispatchers.IO,
+                    referenceItemsRepository = referenceItemsRepository,
+                )
+            val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, kotlinx.coroutines.Dispatchers.IO)
+            val jsonImporter = createJsonImporter(database, driver, sectionRepo, setRepo, inventoryRepo)
+            val importer = OcfQuickJsImporter(jsonImporter)
+
+            val payload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "version": "1.0",
+                  "source": "Shopify Migration",
+                  "category": "Coins",
+                  "customers": [
+                    {
+                      "email": "alice@example.com",
+                      "fullName": "Alice Collector",
+                      "phone": "+44 7700 900123",
+                      "notes": "VIP buyer"
+                    }
+                  ],
+                  "orders": [
+                    {
+                      "orderNumber": "ORD-900",
+                      "customerEmail": "alice@example.com",
+                      "customerName": "Alice Collector",
+                      "totalAmount": 25.00,
+                      "items": [{"sku": "SKU-ACT-1", "title": "Active Crown", "unitPrice": 25.00}]
+                    }
+                  ],
+                  "pages": {
+                    "aboutMarkdown": "# About Us"
+                  },
+                  "items": [
+                    {
+                      "sku": "SKU-ACT-1",
+                      "country": "Great Britain",
+                      "face_value": "1 Crown",
+                      "year": 1935,
+                      "status": "FOR_SALE",
+                      "sell_price": 25.00,
+                      "currency": "GBP",
+                      "buyer_email": "alice@example.com",
+                      "custom_attributes": {
+                        "Buyer": "Alice Collector",
+                        "Phone": "+44 7700 900123",
+                        "Shipping Address": "10 High St",
+                        "Mint": "Royal Mint"
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importOcf(payload, "omnix_common.json", excludeSoldInventory = true)
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+
+            val ref = referenceItemsRepository.getAllReferenceItems().first().single()
+            assertEquals("Royal Mint", ref.details["Mint"])
+            assertNull(ref.details["Buyer"])
+            assertNull(ref.details["Phone"])
+            assertNull(ref.details["Shipping Address"])
+            assertNull(ref.details["Email"])
+
+            val invList = inventoryRepo.getInventoryItemsForReferenceItem(ref.id).first()
+            assertEquals(1, invList.size)
+            val inv = invList.single()
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE, inv.status)
+            assertNull(inv.soldTo)
+            val attrs = kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(inv.customAttributes)
+            assertEquals("Royal Mint", attrs["Mint"])
+            assertNull(attrs["Buyer"])
+            assertNull(attrs["Phone"])
+            assertNull(attrs["Shipping Address"])
+        }
+
+    @Test
+    fun testImportSoldInventoryOptInControlsSoldInventoryCreation() =
+        runTest {
+            suspend fun runWithFlag(excludeSold: Boolean): List<org.edranor.omnix.feature.inventory.domain.InventoryItemModel> {
+                val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+                OmnixDatabase.Schema.create(driver)
+                driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+                driver.execute(
+                    null,
+                    "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                    0,
+                )
+                val database = OmnixDatabase(driver)
+                val sectionRepo = CatalogSectionRepository(database)
+                val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+                val setRepo =
+                    CollectibleSetRepository(
+                        database = database,
+                        dispatcher = kotlinx.coroutines.Dispatchers.IO,
+                        referenceItemsRepository = referenceItemsRepository,
+                    )
+                val inventoryRepo =
+                    org.edranor.omnix.feature.inventory.data.InventoryRepository(
+                        database,
+                        kotlinx.coroutines.Dispatchers.IO,
+                    )
+                val jsonImporter = createJsonImporter(database, driver, sectionRepo, setRepo, inventoryRepo)
+                val importer = OcfQuickJsImporter(jsonImporter)
+
+                val payload =
+                    """
+                    {
+                      "format": "omnix_common_v1",
+                      "category": "Coins",
+                      "items": [
+                        {
+                          "sku": "SKU-SOLD-42",
+                          "country": "Canada",
+                          "face_value": "1 Dollar",
+                          "year": 1967,
+                          "status": "SOLD",
+                          "sold_price": 18.50,
+                          "sold_date": "2024-02-10",
+                          "sold_to": "Private Collector",
+                          "order_id": "26",
+                          "buyer_name": "Jane Doe",
+                          "buyer_email": "jane@example.com",
+                          "custom_attributes": {
+                            "Grade": "UNC",
+                            "Email": "jane@example.com",
+                            "Customer Phone": "555-0100"
+                          }
+                        }
+                      ]
+                    }
+                    """.trimIndent()
+
+                val res = importer.importOcf(payload, "sold_toggle.json", excludeSoldInventory = excludeSold)
+                assertEquals(1, res.importedCount)
+                assertTrue(res.errors.isEmpty(), "Import errors: ${res.errors}")
+                val ref = referenceItemsRepository.getAllReferenceItems().first().single()
+                assertNull(ref.details["Sold To"])
+                assertNull(ref.details["Buyer"])
+                assertNull(ref.details["Email"])
+                return inventoryRepo.getInventoryItemsForReferenceItem(ref.id).first()
+            }
+
+            // Default (excludeSold = true): no inventory record created for SOLD items
+            val excludedInv = runWithFlag(excludeSold = true)
+            assertTrue(excludedInv.isEmpty(), "SOLD item must not create inventory when excludeSoldInventory=true")
+
+            // Opt-in (excludeSold = false): SOLD inventory created without buyer PII
+            val includedInv = runWithFlag(excludeSold = false)
+            assertEquals(1, includedInv.size, "SOLD item must create inventory when excludeSoldInventory=false")
+            val inv = includedInv.single()
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.SOLD, inv.status)
+            assertEquals(18.50, inv.soldPrice)
+            assertNull(inv.soldTo, "InventoryItemModel.soldTo must stay null (no buyer PII)")
+            assertEquals("Order #26", inv.dispositionNotes, "Non-PII order reference must stay in dispositionNotes")
+            val attrs = kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(inv.customAttributes)
+            assertEquals("UNC", attrs["Grade"])
+            assertNull(attrs["Email"])
+            assertNull(attrs["Customer Phone"])
+        }
+
+    @Test
+    fun testOcfScriptMatchesToolsCliScript() {
+        val cliFile =
+            File("tools/ocf_to_omnix.js").takeIf { it.exists() }
+                ?: File("../tools/ocf_to_omnix.js")
+        assertTrue(cliFile.exists(), "tools/ocf_to_omnix.js must exist")
+
+        val embeddedCore = OcfScript.SCRIPT.lines().map { it.trimEnd() }.joinToString("\n").trim()
+        val cliContent = cliFile.readText()
+        val cliCore =
+            cliContent
+                .substringBefore("if (typeof module !== 'undefined' && module.exports)")
+                .lines()
+                .map { it.trimEnd() }
+                .joinToString("\n")
+                .trim()
+
+        assertEquals(embeddedCore, cliCore, "OcfScript.SCRIPT and tools/ocf_to_omnix.js core must stay in sync")
+    }
 }
