@@ -17,6 +17,16 @@ from typing import Any, Dict, List, Optional, Tuple
 class CoinSanitizer:
     """Core normalization rules for numismatic titles, denominations, and face values."""
 
+    GB_MONARCH_SECTIONS = frozenset({
+        "charles iii", "elizabeth ii", "george vi", "edward viii",
+        "george v", "edward vii", "victoria", "william iv",
+        "george iv", "george iii", "george ii", "george i",
+        "anne", "william iii", "william & mary", "james ii",
+        "charles ii", "commonwealth", "charles i", "james i",
+        "elizabeth i", "mary i", "edward vi", "henry viii",
+        "henry vii",
+    })
+
     # Canonical pre-decimal coin denominations and their standard numeric pence value
     CANONICAL_PRE_DECIMAL: Dict[str, Tuple[str, str, float]] = {
         # regex_key: (canonical_name, standard_face_value, pence_num)
@@ -1850,13 +1860,21 @@ class CoinSanitizer:
                         clean_country = inf_country
                     break
 
+        raw_item_cat = (
+            item.get("category")
+            or (item.get("item", {}).get("categoryName") if isinstance(item.get("item"), dict) else "")
+            or ""
+        )
+        is_coins_cat = (not str(raw_item_cat).strip()) or (str(raw_item_cat).strip().lower() == "coins")
+
         if is_pseudo_country:
             orig_upper = str(orig_country).strip().upper()
             if "COIN SETS" in orig_upper or "CASED ITEMS" in orig_upper:
-                cleaned["section_name"] = "Proof & Mint Sets"
-                changes.append(f"Mapped pseudo-country '{orig_country}' to section 'Proof & Mint Sets'")
+                if is_coins_cat:
+                    cleaned["section_name"] = "Proof & Mint Sets"
+                    changes.append(f"Mapped pseudo-country '{orig_country}' to section 'Proof & Mint Sets'")
             elif "BULK" in orig_upper:
-                if clean_country:
+                if is_coins_cat:
                     cleaned["section_name"] = "Bulk Lots & Accumulations"
                     changes.append(f"Mapped pseudo-country '{orig_country}' to section 'Bulk Lots & Accumulations'")
                 cleaned["is_lot"] = True
@@ -1879,6 +1897,26 @@ class CoinSanitizer:
                 if "country_name" in item:
                     cleaned["country_name"] = None
                 changes.append(f"Eliminated pseudo-country '{orig_country}' (set country to None)")
+
+        existing_sec = cleaned.get("section_name") or cleaned.get("sectionName")
+        if isinstance(existing_sec, str) and existing_sec.strip():
+            sec_low = existing_sec.strip().lower()
+            eff_country_low = str(clean_country or orig_country or "").strip().lower()
+            is_gb_country = eff_country_low in ("great britain", "united kingdom", "uk", "england")
+            is_foreign_specialty = not is_coins_cat and (
+                "proof" in sec_low or "mint set" in sec_low or "bulk" in sec_low
+            )
+            is_spurious_monarch = sec_low in cls.GB_MONARCH_SECTIONS and (
+                not is_coins_cat or not is_gb_country
+            )
+            if is_foreign_specialty or is_spurious_monarch:
+                if "section_name" in cleaned:
+                    cleaned["section_name"] = None
+                if "sectionName" in cleaned:
+                    cleaned["sectionName"] = None
+                changes.append(
+                    f"Cleared invalid section '{existing_sec.strip()}' for category '{raw_item_cat or 'Coins'}' and country '{clean_country or orig_country or 'None'}'"
+                )
 
         # 3. Extract / Validate Year
         orig_year = item.get("issueYear") or item.get("issue_year") or item.get("year")

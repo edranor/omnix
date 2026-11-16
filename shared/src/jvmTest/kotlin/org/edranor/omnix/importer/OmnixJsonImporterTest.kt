@@ -1402,4 +1402,126 @@ class OmnixJsonImporterTest {
                 invRepo.getInventoryItemsForReferenceItem("thai_34915").first()[0].status,
             )
         }
+
+    @Test
+    fun testImportSectionsNeverDowngradesCountryScopeToAllCountriesAndDeduplicatesGlobalSpecialty() =
+        runTest {
+            val coinsCatId = categoriesRepository.ensureCategoryExists("coins", "Coins")
+            val gbId = countriesRepository.getOrCreateCountry("Great Britain", "GB", "Great Britain", "co_gb")
+
+            catalogSectionRepository.saveSection(
+                CatalogSectionModel(
+                    id = "sec_gb_elizabeth_ii",
+                    categoryId = coinsCatId,
+                    countryId = gbId,
+                    name = "Elizabeth II",
+                    startYear = 1953,
+                    endYear = 2022,
+                    sectionType = "TEMPORAL",
+                    appliesToAllCountries = false,
+                ),
+            )
+            catalogSectionRepository.saveSection(
+                CatalogSectionModel(
+                    id = "sec_proof_1",
+                    categoryId = coinsCatId,
+                    countryId = null,
+                    name = "Proof & Mint Sets",
+                    sectionType = "SPECIALTY",
+                    appliesToAllCountries = true,
+                ),
+            )
+
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 2,
+                  "categoryName": "Coins",
+                  "sections": [
+                    {
+                      "id": "sec_gb_elizabeth_ii",
+                      "categoryId": "coins",
+                      "countryId": "co_unknown_ref",
+                      "name": "Elizabeth II",
+                      "startYear": 1953,
+                      "endYear": 2022,
+                      "sectionType": "TEMPORAL",
+                      "appliesToAllCountries": false
+                    },
+                    {
+                      "id": "sec_proof_2",
+                      "categoryId": "coins",
+                      "countryId": null,
+                      "name": "Proof & Mint Sets",
+                      "sectionType": "SPECIALTY",
+                      "appliesToAllCountries": true
+                    }
+                  ],
+                  "items": [
+                    {
+                      "item": {
+                        "id": "item_proof_ca",
+                        "categoryId": "coins",
+                        "countryId": null,
+                        "countryName": "Canada",
+                        "countryShortName": "CA",
+                        "sectionId": "sec_proof_2",
+                        "sectionName": "Proof & Mint Sets",
+                        "title": "Canada 1975 Proof Set",
+                        "issueYear": 1975,
+                        "dataSourceId": "src_omnix",
+                        "dataSourceItemId": "proof_item_1",
+                        "details": {}
+                      },
+                      "exportCategory": null,
+                      "country": { "id": "co_ca", "name": "Canada", "code": "CA", "displayName": "Canada", "shortName": "CA" },
+                      "denomination": null,
+                      "source": null
+                    },
+                    {
+                      "item": {
+                        "id": "item_ca_1975",
+                        "categoryId": "coins",
+                        "countryId": null,
+                        "countryName": "Canada",
+                        "countryShortName": "CA",
+                        "sectionId": null,
+                        "title": "Canada 1975 10 Cents",
+                        "issueYear": 1975,
+                        "dataSourceId": "src_omnix",
+                        "dataSourceItemId": "ca_1975",
+                        "details": {}
+                      },
+                      "exportCategory": null,
+                      "country": { "id": "co_ca", "name": "Canada", "code": "CA", "displayName": "Canada", "shortName": "CA" },
+                      "denomination": null,
+                      "source": null
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json, notifyOnCompletion = false)
+            assertEquals(2, result.importedCount)
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+
+            val coinSections = catalogSectionRepository.getSectionsByCategory(coinsCatId).first()
+            val elizabeth = coinSections.firstOrNull { it.id == "sec_gb_elizabeth_ii" }
+            assertNotNull(elizabeth)
+            assertEquals(gbId, elizabeth.countryId, "Elizabeth II must preserve Great Britain countryId")
+            assertEquals(false, elizabeth.appliesToAllCountries)
+
+            val proofSections = coinSections.filter { it.name == "Proof & Mint Sets" }
+            assertEquals(1, proofSections.size, "Duplicate Proof & Mint Sets section must be consolidated")
+            assertEquals("sec_proof_1", proofSections.single().id)
+
+            val items = referenceItemsRepository.getAllReferenceItems().first()
+            val proofItem = items.first { it.dataSourceItemId == "proof_item_1" }
+            assertEquals("sec_proof_1", proofItem.sectionId, "Item referencing sec_proof_2 must remap to canonical sec_proof_1")
+
+            val caItem = items.first { it.dataSourceItemId == "ca_1975" }
+            assertNull(caItem.sectionId, "Canada 1975 coin must not be backfilled into Elizabeth II")
+        }
 }

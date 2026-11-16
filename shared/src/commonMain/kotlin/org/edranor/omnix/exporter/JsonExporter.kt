@@ -100,6 +100,7 @@ data class OmnixExportData(
     val sections: List<CatalogSectionModel>? = null,
     val sets: List<ExportCollectibleSetModel>? = null,
     val conditions: List<ExportConditionModel>? = null,
+    val defaultCatalogs: Map<String, String>? = null,
 )
 
 /**

@@ -2530,6 +2530,266 @@ class TestCoinSanitizer(unittest.TestCase):
             self.assertIsNone(item["inventory"]["sold_to"])
             self.assertEqual(item["inventory"]["custom_attributes"], {"order_id": 42})
 
+    def test_clean_migration_file_strips_foreign_category_sections_and_registers_section_countries(self):
+        import json
+        import os
+        import tempfile
+        from pathlib import Path
+        import sys
+
+        sys.path.insert(0, str(Path(__file__).parent))
+        from clean_migration_json import clean_migration_file
+
+        shared_gb_sections = [
+            {
+                "id": "sec_gb_elizabeth_ii",
+                "name": "Elizabeth II",
+                "country": "Great Britain",
+                "category": "Coins",
+                "start_year": 1953,
+                "end_year": 2022,
+            }
+        ]
+
+        stamps_payload = {
+            "format": "omnix_common_v1",
+            "version": "1.0",
+            "source": "Test",
+            "category": "Stamps",
+            "sections": shared_gb_sections,
+            "sets": [
+                {
+                    "id": "set_coin_foreign",
+                    "name": "Half Crowns",
+                    "country": "Great Britain",
+                    "category": "Coins",
+                }
+            ],
+            "items": [
+                {
+                    "sku": "STAMP-1",
+                    "title": "1975 France Stamp",
+                    "country": "France",
+                    "category": "Stamps",
+                    "status": "FOR_SALE",
+                },
+                {
+                    "sku": "33274",
+                    "title": "BAHRAIN O/PRINT 1NP ON ELIZ 5D",
+                    "country": "World Stamps",
+                    "category": "Stamps",
+                    "section_name": "Elizabeth II",
+                    "status": "FOR_SALE",
+                },
+                {
+                    "sku": "35263",
+                    "title": "TANGANYKA GEORGE V 2 SHILLINGs",
+                    "country": "World Stamps",
+                    "category": "Stamps",
+                    "section_name": "George V",
+                    "status": "FOR_SALE",
+                },
+                {
+                    "sku": "33785",
+                    "title": "GUERNSEY £5.00 STAMP AND COIN PRESENTATION PACK",
+                    "country": "Guernsey",
+                    "category": "Stamps",
+                    "section_name": "Proof & Mint Sets",
+                    "status": "FOR_SALE",
+                },
+            ],
+        }
+
+        coins_payload = {
+            "format": "omnix_common_v1",
+            "version": "1.0",
+            "source": "Test",
+            "category": "Coins",
+            "sections": shared_gb_sections,
+            "items": [
+                {
+                    "sku": "COIN-CA-1",
+                    "title": "1975 10 Cents",
+                    "country": "Canada",
+                    "category": "Coins",
+                    "status": "FOR_SALE",
+                },
+                {
+                    "sku": "COIN-NZ-74",
+                    "title": "Xth British Commonwealth Games",
+                    "country": "New Zealand",
+                    "category": "Coins",
+                    "section_name": "Commonwealth",
+                    "year": 1974,
+                    "status": "FOR_SALE",
+                },
+                {
+                    "sku": "SET-GB-70",
+                    "title": "GB 1970 Proof Set",
+                    "country": "COIN SETS / CASED ITEMS",
+                    "category": "Coins",
+                    "year": 1970,
+                    "status": "FOR_SALE",
+                },
+                {
+                    "sku": "LOT-WORLD",
+                    "title": "WORLD MIXED COINS 1KG",
+                    "country": "BULK COLLECTIONS",
+                    "category": "Coins",
+                    "status": "FOR_SALE",
+                },
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            stamps_path = os.path.join(tmp_dir, "coins_stamps.json")
+            coins_path = os.path.join(tmp_dir, "coins_coins.json")
+            with open(stamps_path, "w", encoding="utf-8") as f:
+                json.dump(stamps_payload, f)
+            with open(coins_path, "w", encoding="utf-8") as f:
+                json.dump(coins_payload, f)
+
+            clean_migration_file(stamps_path, stamps_path)
+            clean_migration_file(coins_path, coins_path)
+
+            with open(stamps_path, "r", encoding="utf-8") as f:
+                cleaned_stamps = json.load(f)
+            with open(coins_path, "r", encoding="utf-8") as f:
+                cleaned_coins = json.load(f)
+
+            self.assertEqual(cleaned_stamps["sections"], [])
+            self.assertEqual(cleaned_stamps["sets"], [])
+            self.assertEqual(cleaned_stamps["header"]["sections_count"], 0)
+            self.assertEqual(cleaned_stamps["header"]["sets_count"], 0)
+            for it in cleaned_stamps["items"]:
+                self.assertIsNone(it.get("section_name"))
+            stamp_countries = [c["name"] for c in cleaned_stamps["countries"]]
+            self.assertEqual(sorted(stamp_countries), ["France", "Guernsey", "World Stamps"])
+
+            self.assertEqual(len(cleaned_coins["sections"]), 3)
+            self.assertEqual(cleaned_coins["header"]["sections_count"], 3)
+            by_name = {s["name"]: s for s in cleaned_coins["sections"]}
+            self.assertEqual(by_name["Elizabeth II"]["id"], "sec_gb_elizabeth_ii")
+            self.assertEqual(by_name["Proof & Mint Sets"]["country"], None)
+            self.assertTrue(by_name["Proof & Mint Sets"]["applies_to_all_countries"])
+            self.assertEqual(by_name["Bulk Lots & Accumulations"]["country"], None)
+            self.assertTrue(by_name["Bulk Lots & Accumulations"]["applies_to_all_countries"])
+            nz_item = next(it for it in cleaned_coins["items"] if it["sku"] == "COIN-NZ-74")
+            self.assertIsNone(nz_item["section_name"])
+            coin_countries = [c["name"] for c in cleaned_coins["countries"]]
+            self.assertIn("Canada", coin_countries)
+            self.assertIn("Great Britain", coin_countries)
+            self.assertEqual(cleaned_coins["header"]["sets_count"], 2)
+            self.assertEqual(len(cleaned_coins["sets"]), 2)
+            set_types_by_code = {s["code"]: s["set_type"] for s in cleaned_coins["sets"]}
+            self.assertEqual(set_types_by_code.get("SET-GB-70"), "SERIES")
+            self.assertEqual(set_types_by_code.get("LOT-WORLD"), "LOT")
+
+    def test_clean_migration_file_skips_unused_circ_and_scrubs_unformatted_pii(self):
+        import json
+        import os
+        import tempfile
+        from pathlib import Path
+        import sys
+
+        sys.path.insert(0, str(Path(__file__).parent))
+        from clean_migration_json import clean_migration_file
+
+        raw_payload = {
+            "source": "Coins on a Budget",
+            "category": "Stamps",
+            "conditions": [{"code": "UNC", "name": "Uncirculated"}],
+            "items": [
+                {
+                    "sku": "STAMP-100",
+                    "title": "1980 Penny Black Tribute",
+                    "country": "Great Britain",
+                    "category": "Stamps",
+                    "condition_grade": "UNC",
+                    "status": "SOLD",
+                    "sold_to": "Jane Doe",
+                    "buyer_email": "jane@example.com",
+                    "customer_id": 77,
+                    "custom_attributes": {
+                        "order_id": 42,
+                        "billing_address": "1 High Street",
+                    },
+                }
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            src_path = os.path.join(tmp_dir, "raw.json")
+            out_path = os.path.join(tmp_dir, "cleaned.json")
+            with open(src_path, "w", encoding="utf-8") as f:
+                json.dump(raw_payload, f)
+
+            clean_migration_file(src_path, out_path)
+            with open(out_path, "r", encoding="utf-8") as f:
+                cleaned = json.load(f)
+
+            self.assertEqual([c["code"] for c in cleaned["conditions"]], ["UNC"])
+            item = cleaned["items"][0]
+            self.assertIsNone(item["sold_to"])
+            self.assertNotIn("buyer_email", item)
+            self.assertNotIn("customer_id", item)
+            self.assertEqual(item["custom_attributes"], {"order_id": 42})
+
+    def test_sanitize_item_strips_non_gb_monarch_and_non_coin_proof_set_sections(self):
+        stamp_monarch, _ = CoinSanitizer.sanitize_item({
+            "sku": "33274",
+            "title": "BAHRAIN O/PRINT 1NP ON ELIZ 5D",
+            "category": "Stamps",
+            "country": "World Stamps",
+            "section_name": "Elizabeth II",
+        })
+        self.assertIsNone(stamp_monarch["section_name"])
+
+        stamp_proof, _ = CoinSanitizer.sanitize_item({
+            "sku": "33785",
+            "title": "GUERNSEY £5.00 STAMP AND COIN PRESENTATION PACK",
+            "category": "Stamps",
+            "country": "Guernsey",
+            "section_name": "Proof & Mint Sets",
+        })
+        self.assertIsNone(stamp_proof["section_name"])
+
+        medal_pseudo, _ = CoinSanitizer.sanitize_item({
+            "sku": "18966",
+            "title": "royal wedding medallion 1981",
+            "category": "Medals_Tokens",
+            "country": "COIN SETS / CASED ITEMS",
+        })
+        self.assertIsNone(medal_pseudo.get("section_name"))
+
+        world_bulk, _ = CoinSanitizer.sanitize_item({
+            "sku": "LOT-WORLD",
+            "title": "WORLD MIXED COINS 1KG",
+            "category": "Coins",
+            "country": "BULK COLLECTIONS",
+        })
+        self.assertEqual(world_bulk["section_name"], "Bulk Lots & Accumulations")
+
+        nz_commonwealth, _ = CoinSanitizer.sanitize_item({
+            "sku": "11916",
+            "title": "Xth British Commonwealth Games",
+            "category": "Coins",
+            "country": "New Zealand",
+            "section_name": "Commonwealth",
+            "year": 1974,
+        })
+        self.assertIsNone(nz_commonwealth["section_name"])
+
+        gb_elizabeth, _ = CoinSanitizer.sanitize_item({
+            "sku": "COIN-GB-75",
+            "title": "1975 10 New Pence",
+            "category": "Coins",
+            "country": "Great Britain",
+            "section_name": "Elizabeth II",
+            "year": 1975,
+        })
+        self.assertEqual(gb_elizabeth["section_name"], "Elizabeth II")
+
 
 if __name__ == "__main__":
     unittest.main()

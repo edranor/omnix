@@ -943,13 +943,8 @@ internal fun detectOcfFileFast(
             if (head.contains("\"dbSchemaVersion\"")) {
                 false
             } else {
-                val hasOcfFormat =
-                    head.contains("\"format\"") &&
-                        (head.contains("\"omnix_common_v1\"") || head.contains("\"omnix_catalog_v1\""))
-                val hasLegacyMarkers =
-                    head.contains("\"items\"") &&
-                        (head.contains("\"source\"") || head.contains("\"drupal_nid\""))
-                hasOcfFormat || hasLegacyMarkers
+                head.contains("\"format\"") &&
+                    (head.contains("\"omnix_common_v1\"") || head.contains("\"omnix_catalog_v1\""))
             }
         }
     }.getOrDefault(false)

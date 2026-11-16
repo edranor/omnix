@@ -20,6 +20,7 @@ package org.edranor.omnix.importer
 import com.dokar.quickjs.QuickJs
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -83,61 +84,74 @@ class OcfQuickJsImporter(
             js?.close()
         }
 
-        if (jsonContent.isNotBlank()) {
-            return try {
-                val element = Json.parseToJsonElement(jsonContent)
-                val errorElement = if (element is JsonObject) element["error"] else null
-                val hasError =
-                    when {
-                        errorElement == null || errorElement is JsonNull -> false
-                        errorElement is JsonPrimitive && errorElement.booleanOrNull == false -> false
-                        else -> true
-                    }
-                if (hasError) {
-                    val errorMsg =
-                        (errorElement as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
-                            ?: errorElement?.toString()
-                            ?: "OCF processing failed"
-                    ImportResult(0, listOf(errorMsg))
-                } else {
-                    jsonImporter.importJson(
-                        jsonContent,
-                        notifyOnCompletion = notifyOnCompletion,
-                        onProgress = onProgress,
-                    )
-                }
-            } catch (e: Exception) {
-                ImportResult(0, listOf("OCF processing failed: ${e.message}"))
-            }
+        if (jsonContent.isBlank()) {
+            return ImportResult(0, listOf("OCF processing failed"))
         }
-        return ImportResult(0, listOf("OCF processing failed"))
+
+        val preflightErrors = extractOcfErrors(jsonContent)
+        if (preflightErrors != null) {
+            return ImportResult(0, preflightErrors)
+        }
+
+        return try {
+            jsonImporter.importJson(
+                jsonContent,
+                notifyOnCompletion = notifyOnCompletion,
+                onProgress = onProgress,
+            )
+        } catch (e: Exception) {
+            ImportResult(0, listOf("OCF processing failed: ${e.message}"))
+        }
     }
+
+    private fun extractOcfErrors(jsonContent: String): List<String>? =
+        try {
+            val element = Json.parseToJsonElement(jsonContent)
+            val errorElement = (element as? JsonObject)?.get("error")
+            val hasError =
+                when {
+                    errorElement == null || errorElement is JsonNull -> false
+                    errorElement is JsonPrimitive && errorElement.booleanOrNull == false -> false
+                    else -> true
+                }
+            if (!hasError) {
+                null
+            } else {
+                val errorsList =
+                    (element as? JsonObject)
+                        ?.get("errors")
+                        ?.let { it as? JsonArray }
+                        ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf { s -> s.isNotBlank() } }
+                        .orEmpty()
+                val errorMsg =
+                    (errorElement as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                        ?: errorElement?.toString()
+                        ?: "OCF processing failed"
+                errorsList.ifEmpty { listOf(errorMsg) }
+            }
+        } catch (e: Exception) {
+            listOf("OCF processing failed: ${e.message}")
+        }
 
     companion object {
         /**
-         * Detects whether a given JSON string conforms to the Omnix Catalog Format (OCF)
+         * Detects whether a given JSON string conforms to the Omnix Common/Catalog Format (OCF)
          * rather than native Omnix archive format.
          */
         fun isOcfFormat(content: String): Boolean {
             val trimmed = content.trim()
-            if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return false
+            if (!trimmed.startsWith("{")) return false
+
+            val root = runCatching { Json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull() ?: return false
 
             // Native Omnix exports have dbSchemaVersion
-            if (trimmed.contains("\"dbSchemaVersion\"")) return false
+            if ("dbSchemaVersion" in root) return false
 
-            // Explicit OCF spec identifier
-            if (trimmed.contains("\"format\"") &&
-                (trimmed.contains("\"omnix_common_v1\"") || trimmed.contains("\"omnix_catalog_v1\""))
-            ) {
-                return true
-            }
+            val format =
+                (root["format"] as? JsonPrimitive)?.contentOrNull
+                    ?: ((root["header"] as? JsonObject)?.get("format") as? JsonPrimitive)?.contentOrNull
 
-            // Legacy Drupal or typical e-commerce catalog markers
-            if (trimmed.contains("\"drupal_nid\"")) return true
-            if (trimmed.contains("\"condition_grade\"")) return true
-            if (trimmed.contains("\"sell_price\"")) return true
-
-            return false
+            return format == "omnix_common_v1" || format == "omnix_catalog_v1"
         }
     }
 }

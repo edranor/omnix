@@ -475,6 +475,33 @@ function parseCatalogCodesList(raw) {
     return allCatalogs;
 }
 
+function parseIsoDateToNum(dateStr) {
+    if (dateStr === null || dateStr === undefined) return null;
+    var clean = String(dateStr).trim();
+    if (!clean) return null;
+    var isoMatch = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!isoMatch) return null;
+    var y = parseInt(isoMatch[1], 10);
+    var m = parseInt(isoMatch[2], 10);
+    var d = parseInt(isoMatch[3], 10);
+    if (y < 1000 || y > 9999 || m < 1 || m > 12 || d < 1) return null;
+    var isLeap = (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0));
+    var maxDays = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+    if (d > maxDays) return null;
+    return y * 10000 + m * 100 + d;
+}
+
+function parseStrictYearInt(val) {
+    if (val === null || val === undefined || val === '') return null;
+    if (typeof val === 'boolean') return NaN;
+    if (typeof val === 'number') {
+        return (isFinite(val) && Math.floor(val) === val) ? val : NaN;
+    }
+    var s = String(val).trim();
+    if (!/^\d+$/.test(s)) return NaN;
+    return parseInt(s, 10);
+}
+
 function parseDateToNum(dateStr) {
     if (!dateStr) return null;
     var clean = String(dateStr).trim();
@@ -631,68 +658,10 @@ var ISO_COUNTRY_CODES = {
     "ZAMBIA": "ZM", "ZIMBABWE": "ZW"
 };
 
-var units = "POISHA|CENTS?|CENTAVOS?|CENTIMES?|CENTIMOS?|DOLLARS?|FRANCS?|MARKS?|PFENNIG(?:E)?|RENTENPFENNIG|KRONER?|KRONA|KRONEN|KROON|ORE|ÖRE|LIRA|LIRE|PES[EA]TAS?|ESCUDOS?|DINAR(?:A|S)?|DRACHMA(?:I|ES)?|PIASTRES?|ROUBLES?|RUBLES?|KOPE[CK]S?|GULDEN|GUILDER|RAPPEN|GROSZ(?:Y)?|KORUN(?:A)?|HALERU|STOTINKI|STOTINKA|LEI|BANI|LEVA|FORINT|FILLER|YEN|YUAN|JIAO|FEN|RUPEES?|RUPIAH|PAISA|ANNAS?|MILS?|MILLIM|FILS|SOLES?|RIALS?|RIYALS?|DIRHAMS?|KURUSH|QIRSH|GHIRSH|PARA|SANTIM(?:I)?|SEN|SENE|LIPA|WON|BAHT|SATANG|ZLOTY|RAND|REIS|R[EÉ]IS|REAL|REAIS|AUSTRAL(?:ES)?|SUCRES?|DONG|PESOS?";
-var numWords = {
-    "ONE": "1", "TWO": "2", "THREE": "3", "FOUR": "4", "FIVE": "5",
-    "SIX": "6", "SEVEN": "7", "EIGHT": "8", "NINE": "9", "TEN": "10",
-    "TWENTY": "20", "TWENTY FIVE": "25", "TWENTY-FIVE": "25", "FIFTY": "50",
-    "HUNDRED": "100", "HALF": "1/2"
-};
-
 function resolveCountryCode(name) {
     if (!name) return null;
     var clean = String(name).trim().replace(/\.+$/, '').toUpperCase();
     return ISO_COUNTRY_CODES[clean] || null;
-}
-
-function inferDenominationFromTitle(title, countryName, year) {
-    if (!title) return null;
-    var t = " " + String(title).toUpperCase() + " ";
-    t = t.replace(/\b(GEORGE|VICTORIA|EDWARD|ELIZ(?:ABETH)?(?:\s*2ND)?|WILLIAM|ANNE|CHARLES|JAMES|HENRY)(?:\s*(?:1ST|2ND|3RD|4TH|5TH|6TH|7TH|8TH|I|II|III|IV|V|VI|VII|VIII))?\b/g, " ");
-
-    if (/\b(HALF\s*CROWN|HALFCROWN)\b/.test(t)) return "Half Crown";
-    if (/\b(DOUBLE\s*FLORIN)\b/.test(t)) return "Double Florin";
-    if (/\b(TWO\s*SHILLINGS|TWOSHILLINGS|FLORIN)\b/.test(t)) return "Florin";
-    if (/\b(HALF\s*SOVEREIGN)\b/.test(t)) return "Half Sovereign";
-    if (/\b(SOVEREIGN)\b/.test(t)) return "Sovereign";
-    if (/\b(HALF\s*PENNY|HALFPENNY)\b/.test(t)) return "Halfpenny";
-    if (/\b(FARTHING)\b/.test(t)) return "Farthing";
-    if (/\b(BRASS\s*THREEPENNY\s*BIT|THREEPENNY\s*BIT|THREEPENCE|3\s*PENCE|3D)\b/.test(t)) return "Threepence";
-    if (/\b(SIXPENCE|6\s*PENCE|6D)\b/.test(t)) return "Sixpence";
-    if (/\b(SHILLING|1\s*SHILLING|1\/-)\b/.test(t)) return "Shilling";
-    if (/\b(CROWN)\b/.test(t)) return "Crown";
-    if (/\b(FOURPENCE|GROAT)\b/.test(t)) return "Fourpence";
-    if (/\b(TWOPENCE|TWO\s*PENCE|2\s*PENCE|2D)\b/.test(t)) return "Two Pence";
-    if (/\b(ONE\s*PENNY|PENNY|1D)\b/.test(t)) return "Penny";
-
-    if (/\b(50\s*PENCE|50P)\b/.test(t)) return "Fifty Pence";
-    if (/\b(25\s*PENCE|25P)\b/.test(t)) return "Twenty Five Pence";
-    if (/\b(20\s*PENCE|20P)\b/.test(t)) return "Twenty Pence";
-    if (/\b(10\s*PENCE|10P)\b/.test(t)) return "Ten Pence";
-    if (/\b(5\s*PENCE|5P)\b/.test(t)) return "Five Pence";
-    if (/\b(2\s*POUNDS?|£2)\b/.test(t)) return "Two Pounds";
-    if (/\b(1\s*POUND|ONE\s*POUND|£1)\b/.test(t)) return "One Pound";
-    if (/\b(5\s*POUNDS?|£5)\b/.test(t)) return "Five Pounds";
-
-    var numUnitRegex = new RegExp("\\b([0-9]+(?:\\.[0-9]+)?(?:\\/[0-9]+)?)\\s*(" + units + ")\\b", "i");
-    var m = t.match(numUnitRegex);
-    if (m) {
-        var qtyNum = parseNumericQuantity(m[1]);
-        var u = normalizeCurrencyUnitForQuantity(m[2], qtyNum, countryName);
-        return formatFaceValueUnicode(m[1] + " " + u);
-    }
-
-    var wordUnitRegex = new RegExp("\\b(TWENTY\\s*FIVE|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|TWENTY|FIFTY|HUNDRED|HALF)\\s*(" + units + ")\\b", "i");
-    var wm = t.match(wordUnitRegex);
-    if (wm) {
-        var nWord = wm[1].replace(/\s+/g, ' ').trim();
-        var val = numWords[nWord] || nWord;
-        var wQty = parseNumericQuantity(val);
-        var wu = normalizeCurrencyUnitForQuantity(wm[2], wQty, countryName);
-        return formatFaceValueUnicode(val + " " + wu);
-    }
-
-    return null;
 }
 
 function formatDetailKey(key) {
@@ -714,42 +683,6 @@ function isPseudoCountry(str) {
            u.indexOf('BULK COLLECTION') !== -1 ||
            u.indexOf('BULK LOT') !== -1 ||
            u.indexOf('COIN SET') !== -1;
-}
-
-function inferCountryFromText(title, text) {
-    var combined = ((title || "") + " " + (text || "")).toUpperCase();
-    
-    // Check specific Commonwealth / World countries first
-    if (/\b(?:NEW\s*ZEALAND|NZ)\b/.test(combined)) return "New Zealand";
-    if (/\b(?:NEW\s*CALEDONIA)\b/.test(combined)) return "New Caledonia";
-    if (/\b(?:IRISH|IRELAND|EIRE)\b/.test(combined)) return "Ireland";
-    if (/\b(?:GUERNSEY)\b/.test(combined)) return "Guernsey";
-    if (/\b(?:GIBRALTAR|GIBRALTER)\b/.test(combined)) return "Gibraltar";
-    if (/\b(?:JERSEY)\b/.test(combined)) return "Jersey";
-    if (/\b(?:ISLE\s*OF\s*MAN|IOM)\b/.test(combined)) return "Isle of Man";
-    if (/\b(?:AUSTRALIA|AUSTRALIAN)\b/.test(combined)) return "Australia";
-    if (/\b(?:CANADA|CANADIAN)\b/.test(combined)) return "Canada";
-    if (/\b(?:UNITED\s*STATES|USA|U\.S\.A\.|AMERICAN)\b/.test(combined)) return "United States";
-    if (/\b(?:SOUTH\s*AFRICA|SUID-AFRIKA)\b/.test(combined)) return "South Africa";
-    if (/\b(?:FRANCE|FRENCH)\b/.test(combined)) return "France";
-    if (/\b(?:GERMANY|GERMAN|DEUTSCHLAND)\b/.test(combined)) return "Germany";
-    if (/\b(?:SPAIN|SPANISH)\b/.test(combined)) return "Spain";
-    if (/\b(?:ITALY|ITALIAN)\b/.test(combined)) return "Italy";
-    if (/\b(?:SWITZERLAND|SWISS)\b/.test(combined)) return "Switzerland";
-    if (/\b(?:NETHERLANDS|DUTCH|HOLLAND)\b/.test(combined)) return "Netherlands";
-    if (/\b(?:BELGIUM|BELGIAN)\b/.test(combined)) return "Belgium";
-    if (/\b(?:AUSTRIA|AUSTRIAN)\b/.test(combined)) return "Austria";
-    if (/\b(?:INDIA|INDIAN)\b/.test(combined)) return "India";
-    if (/\b(?:JAPAN|JAPANESE)\b/.test(combined)) return "Japan";
-    
-    // British monarch / British denomination / Royal Mint checks
-    if (/\b(?:GREAT\s*BRITAIN|UNITED\s*KINGDOM|\bUK\b|\bGB\b|ENGLAND|SCOTTISH|ROYAL\s*MINT|ROYAL\s*WEDDING|CORONATION|DIANA|CHARLES|D\s*DAY\s*LANDING)\b/.test(combined) ||
-        /\b(?:ELIZABETH|ELIZ|GEORGE|VICTORIA|EDWARD|WILLIAM|BUNC|DECIMAL\s*COIN\s*SET|PROOF\s*COIN\s*SET|YEAR\s*SET)\b/.test(combined) ||
-        /\b(?:HALFCROWN|HALFCROWNS|SHILLING|SHILLINGS|HALFPENNY|HALFPENCE|HALFPENNIES|THREEPENCE|SIXPENCE|CROWN|CROWNS|FARTHING|FARTHINGS|FIFTY\s*PENCE|TEN\s*PENCE|FIVE\s*PENCE|TWO\s*PENCE|ONE\s*PENNY)\b/.test(combined)) {
-        return "Great Britain";
-    }
-
-    return null;
 }
 
 function buildBackOfficeData(soldItems) {
@@ -888,43 +821,650 @@ function processOcfContents(inputStr, options) {
     options = options || {};
     var excludeSoldInventory = (options.excludeSoldInventory !== false);
 
+    function failValidation(errList) {
+        var summary = "OCF validation failed (" + errList.length + " error(s)): " + errList.slice(0, 10).join("; ");
+        return JSON.stringify({ error: summary, errors: errList });
+    }
+
     var rawData;
     try {
         rawData = JSON.parse(inputStr);
     } catch (e) {
-        return JSON.stringify({ error: "Invalid JSON input: " + e.message });
+        return failValidation(["Invalid JSON input: " + e.message]);
     }
 
-    // Support both wrapped array format [{filename: "...", content: "..."}] and direct OCF JSON / array
+    // Support wrapped array format [{filename: "...", content: "..."}] and direct OCF JSON object
     var sourceData = null;
     if (Array.isArray(rawData)) {
-        if (rawData.length > 0 && rawData[0].content !== undefined) {
+        if (rawData.length > 0 && rawData[0] && typeof rawData[0] === 'object' && rawData[0].content !== undefined) {
             try {
                 sourceData = JSON.parse(rawData[0].content);
             } catch (e2) {
-                return JSON.stringify({ error: "Invalid JSON content in wrapped file: " + e2.message });
+                return failValidation(["Invalid JSON content in wrapped file: " + e2.message]);
             }
         } else {
-            sourceData = { items: rawData };
+            return failValidation(["OCF root must be a JSON object with 'format' and 'items'"]);
         }
     } else if (typeof rawData === 'object' && rawData !== null) {
         sourceData = rawData;
     } else {
-        return JSON.stringify({ error: "Unrecognized OCF structure" });
+        return failValidation(["Unrecognized OCF structure"]);
     }
 
+    var validationErrors = [];
+    if (!sourceData || typeof sourceData !== 'object' || Array.isArray(sourceData)) {
+        return failValidation(["OCF root must be a JSON object"]);
+    }
+    if (sourceData.dbSchemaVersion !== undefined) {
+        validationErrors.push("Native Omnix archive ('dbSchemaVersion') cannot be imported as OCF");
+    }
+
+    var ocfFormat = sourceData.format || (sourceData.header && typeof sourceData.header === 'object' ? sourceData.header.format : null) || null;
+    if (ocfFormat !== "omnix_common_v1" && ocfFormat !== "omnix_catalog_v1") {
+        validationErrors.push("Unsupported or missing OCF format '" + (ocfFormat || "") + "' (expected 'omnix_common_v1' or 'omnix_catalog_v1')");
+    }
+
+    var hasCommerceArrays = Array.isArray(sourceData.customers) || Array.isArray(sourceData.orders);
+    var allowMissingItems = Boolean(options.returnBackOffice === true && hasCommerceArrays);
     var rawItems = [];
     if (Array.isArray(sourceData.items)) {
         rawItems = sourceData.items;
-    } else if (Array.isArray(sourceData)) {
-        rawItems = sourceData;
+    } else if (!allowMissingItems) {
+        if (hasCommerceArrays) {
+            validationErrors.push("OCF file contains commerce records only (no 'items' array); import in Omnix BackOffice");
+        } else {
+            validationErrors.push("Missing or invalid 'items' array in OCF payload");
+        }
     }
 
-    var globalCategoryName = "Coins";
-    if (sourceData.category) {
-        globalCategoryName = normalizeCategoryName(sourceData.category);
+    var rootCatRaw = (sourceData.category && String(sourceData.category).trim()) ||
+        (sourceData.header && typeof sourceData.header === 'object' && sourceData.header.category && String(sourceData.header.category).trim()) ||
+        null;
+    var rootCategoryName = rootCatRaw ? normalizeCategoryName(rootCatRaw) : null;
+    var feedCategoryName = rootCategoryName;
+
+    var allowedCategorySlugs = {};
+    var hasExplicitFeedCategories = false;
+    if (rootCategoryName) {
+        allowedCategorySlugs[rootCategoryName.toLowerCase().replace(/[^a-z0-9]/g, '_')] = true;
+        hasExplicitFeedCategories = true;
+    }
+    if (!rootCategoryName && rawItems.length === 0 && !allowMissingItems) {
+        validationErrors.push("Missing required root 'category'");
+    }
+    for (var catScanIdx = 0; catScanIdx < rawItems.length; catScanIdx++) {
+        var scanItem = rawItems[catScanIdx];
+        if (!scanItem || typeof scanItem !== 'object' || Array.isArray(scanItem)) continue;
+        var itemCatRaw = scanItem.category ? String(scanItem.category).trim() : "";
+        if (!rootCategoryName && !itemCatRaw) {
+            validationErrors.push("Item[" + catScanIdx + "]: missing required 'category' when root 'category' is omitted");
+            continue;
+        }
+        var scanCat = itemCatRaw ? normalizeCategoryName(itemCatRaw) : rootCategoryName;
+        if (scanCat) {
+            if (!feedCategoryName) feedCategoryName = scanCat;
+            allowedCategorySlugs[scanCat.toLowerCase().replace(/[^a-z0-9]/g, '_')] = true;
+            hasExplicitFeedCategories = true;
+        }
+    }
+    if (!feedCategoryName) {
+        feedCategoryName = "Coins";
+    }
+    function isCategoryAllowedInFeed(rawEntityCat) {
+        if (!hasExplicitFeedCategories || !rawEntityCat) return true;
+        var normCat = normalizeCategoryName(rawEntityCat);
+        var normSlug = normCat.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        return Boolean(allowedCategorySlugs[normSlug]);
     }
 
+    // Header count consistency checks
+    if (Array.isArray(sourceData.items)) {
+        if (sourceData.total_items !== undefined && sourceData.total_items !== null) {
+            if (Number(sourceData.total_items) !== rawItems.length) {
+                validationErrors.push("Root total_items (" + sourceData.total_items + ") does not match items length (" + rawItems.length + ")");
+            }
+        }
+        if (sourceData.header && typeof sourceData.header === 'object') {
+            if (sourceData.header.total_items !== undefined && sourceData.header.total_items !== null &&
+                Number(sourceData.header.total_items) !== rawItems.length) {
+                validationErrors.push("Header total_items (" + sourceData.header.total_items + ") does not match items length (" + rawItems.length + ")");
+            }
+            if (sourceData.header.sections_count !== undefined && sourceData.header.sections_count !== null &&
+                Array.isArray(sourceData.sections) && Number(sourceData.header.sections_count) !== sourceData.sections.length) {
+                validationErrors.push("Header sections_count (" + sourceData.header.sections_count + ") does not match sections length (" + sourceData.sections.length + ")");
+            }
+            if (sourceData.header.sets_count !== undefined && sourceData.header.sets_count !== null &&
+                Array.isArray(sourceData.sets) && Number(sourceData.header.sets_count) !== sourceData.sets.length) {
+                validationErrors.push("Header sets_count (" + sourceData.header.sets_count + ") does not match sets length (" + sourceData.sets.length + ")");
+            }
+            if (sourceData.header.conditions_count !== undefined && sourceData.header.conditions_count !== null &&
+                Array.isArray(sourceData.conditions) && Number(sourceData.header.conditions_count) !== sourceData.conditions.length) {
+                validationErrors.push("Header conditions_count (" + sourceData.header.conditions_count + ") does not match conditions length (" + sourceData.conditions.length + ")");
+            }
+        }
+    }
+
+    // Validate Countries if provided
+    var countriesMap = {};
+    var seenCountryIds = {};
+    if (sourceData.countries !== undefined && sourceData.countries !== null) {
+        if (!Array.isArray(sourceData.countries)) {
+            validationErrors.push("'countries' must be an array");
+        } else {
+            for (var vcIdx = 0; vcIdx < sourceData.countries.length; vcIdx++) {
+                var cObj = sourceData.countries[vcIdx];
+                if (!cObj || typeof cObj !== 'object' || Array.isArray(cObj)) {
+                    validationErrors.push("Country[" + vcIdx + "]: must be an object");
+                    continue;
+                }
+                var cRawName = (cObj.name !== undefined && cObj.name !== null) ? String(cObj.name).trim() : "";
+                if (!cRawName) {
+                    validationErrors.push("Country[" + vcIdx + "]: missing required 'name'");
+                    continue;
+                }
+                if (isPseudoCountry(cRawName)) {
+                    validationErrors.push("Country[" + vcIdx + "]: pseudo-country '" + cRawName + "' is not allowed in OCF");
+                    continue;
+                }
+                var cName = normalizeTitleCase(cRawName);
+                var cId = cObj.id ? String(cObj.id).trim() : ("co_" + md5(cName).substring(0, 8));
+                if (cObj.id) {
+                    if (seenCountryIds[cId]) {
+                        validationErrors.push("Country[" + vcIdx + "]: duplicate country id '" + cId + "'");
+                    }
+                    seenCountryIds[cId] = true;
+                }
+                var cCode = cObj.code ? String(cObj.code).trim().toUpperCase() : (resolveCountryCode(cName) || null);
+                var cDisplay = cObj.displayName || cObj.display_name || cObj.shortName || cObj.short_name || cName;
+                var cShort = cObj.shortName || cObj.short_name || cCode || null;
+                countriesMap[cName.toLowerCase()] = {
+                    "id": cId,
+                    "name": cName,
+                    "code": cCode,
+                    "displayName": cDisplay,
+                    "shortName": cShort
+                };
+            }
+        }
+    }
+
+    function peekCountryMeta(rawCountryStr, isRef) {
+        if (!rawCountryStr) return null;
+        var cleanCountry = sanitizeValue(String(rawCountryStr));
+        if (!cleanCountry || isPseudoCountry(cleanCountry)) return null;
+        var cName = isRef ? cleanCountry : normalizeTitleCase(cleanCountry);
+        var cKey = cName.toLowerCase();
+        var existing = countriesMap[cKey];
+        if (existing) {
+            return { "id": existing.id, "name": existing.name };
+        }
+        return { "id": "co_" + md5(cName).substring(0, 8), "name": cName };
+    }
+
+    // Validate Sections if provided
+    var VALID_SECTION_TYPES = { "TEMPORAL": true, "SPECIALTY": true, "THEMATIC": true, "GEOGRAPHIC": true, "CUSTOM": true };
+    var declaredSectionIds = {};
+    var declaredSectionMetaById = {};
+    var declaredSectionsByLookup = {};
+    if (sourceData.sections !== undefined && sourceData.sections !== null) {
+        if (!Array.isArray(sourceData.sections)) {
+            validationErrors.push("'sections' must be an array");
+        } else {
+            for (var vsIdx = 0; vsIdx < sourceData.sections.length; vsIdx++) {
+                var sec = sourceData.sections[vsIdx];
+                if (!sec || typeof sec !== 'object' || Array.isArray(sec)) {
+                    validationErrors.push("Section[" + vsIdx + "]: must be an object");
+                    continue;
+                }
+                var sNameVal = (sec.name !== undefined && sec.name !== null) ? String(sec.name).trim() : "";
+                if (!sNameVal) {
+                    validationErrors.push("Section[" + vsIdx + "]: missing required 'name'");
+                    continue;
+                }
+                var sIdExplicit = (sec.id !== undefined && sec.id !== null) ? String(sec.id).trim() : "";
+                if (ocfFormat === "omnix_common_v1" && !sIdExplicit) {
+                    validationErrors.push("Section[" + vsIdx + "] ('" + sNameVal + "'): missing required 'id' for omnix_common_v1");
+                }
+                if (sec.category && !isCategoryAllowedInFeed(sec.category)) {
+                    validationErrors.push("Section '" + sNameVal + "' has foreign category '" + sec.category + "'");
+                }
+                var sCatVal = normalizeCategoryName(sec.category || feedCategoryName);
+                var sCatIdVal = sCatVal.toLowerCase().replace(/[^a-z0-9]/g, '_');
+
+                var sRawCountry = (sec.country !== undefined && sec.country !== null) ? String(sec.country).trim() : "";
+                if (sRawCountry && isPseudoCountry(sRawCountry)) {
+                    validationErrors.push("Section '" + sNameVal + "' has pseudo-country '" + sRawCountry + "'");
+                }
+                var sCountryMeta = sRawCountry ? peekCountryMeta(sRawCountry, false) : null;
+                var sCountryIdVal = (sec.country_id !== undefined && sec.country_id !== null && String(sec.country_id).trim() !== "")
+                    ? String(sec.country_id).trim()
+                    : ((sec.countryId !== undefined && sec.countryId !== null && String(sec.countryId).trim() !== "")
+                        ? String(sec.countryId).trim()
+                        : (sCountryMeta ? sCountryMeta.id : null));
+                var sAppliesToAllVal = (sec.appliesToAllCountries !== undefined)
+                    ? Boolean(sec.appliesToAllCountries)
+                    : ((sec.applies_to_all_countries !== undefined) ? Boolean(sec.applies_to_all_countries) : (!sCountryIdVal));
+                if (sAppliesToAllVal) {
+                    sCountryIdVal = null;
+                }
+
+                var secIdVal = sIdExplicit || ("sec_" + md5(sNameVal + "_" + (sCountryIdVal || "global") + "_" + sCatIdVal).substring(0, 8));
+                if (declaredSectionIds[secIdVal]) {
+                    validationErrors.push("Section[" + vsIdx + "]: duplicate section id '" + secIdVal + "'");
+                }
+                declaredSectionIds[secIdVal] = true;
+                declaredSectionMetaById[secIdVal] = {
+                    id: secIdVal,
+                    name: sNameVal,
+                    catId: sCatIdVal,
+                    countryId: sCountryIdVal,
+                    appliesToAllCountries: sAppliesToAllVal
+                };
+                declaredSectionsByLookup[(sNameVal + "_" + (sCountryIdVal || "global") + "_" + sCatIdVal).toLowerCase()] = secIdVal;
+
+                var secTypeRaw = (sec.section_type !== undefined && sec.section_type !== null)
+                    ? String(sec.section_type).trim()
+                    : ((sec.sectionType !== undefined && sec.sectionType !== null) ? String(sec.sectionType).trim() : null);
+                if (secTypeRaw && !VALID_SECTION_TYPES[secTypeRaw]) {
+                    validationErrors.push("Section '" + sNameVal + "': invalid section_type '" + secTypeRaw + "'");
+                }
+
+                var vStartYr = (sec.start_year !== undefined && sec.start_year !== null && sec.start_year !== "") ? sec.start_year
+                    : ((sec.startYear !== undefined && sec.startYear !== null && sec.startYear !== "") ? sec.startYear : null);
+                var vEndYr = (sec.end_year !== undefined && sec.end_year !== null && sec.end_year !== "") ? sec.end_year
+                    : ((sec.endYear !== undefined && sec.endYear !== null && sec.endYear !== "") ? sec.endYear : null);
+                var pStartYr = parseStrictYearInt(vStartYr);
+                var pEndYr = parseStrictYearInt(vEndYr);
+                if (vStartYr !== null && (isNaN(pStartYr) || pStartYr < 1000 || pStartYr > 9999)) {
+                    validationErrors.push("Section '" + sNameVal + "': invalid start_year '" + vStartYr + "'");
+                }
+                if (vEndYr !== null && (isNaN(pEndYr) || pEndYr < 1000 || pEndYr > 9999)) {
+                    validationErrors.push("Section '" + sNameVal + "': invalid end_year '" + vEndYr + "'");
+                }
+                if (pStartYr !== null && pEndYr !== null && !isNaN(pStartYr) && !isNaN(pEndYr) && pStartYr > pEndYr) {
+                    validationErrors.push("Section '" + sNameVal + "': start_year (" + pStartYr + ") exceeds end_year (" + pEndYr + ")");
+                }
+
+                var sdRaw = (sec.start_date !== undefined && sec.start_date !== null) ? sec.start_date : sec.startDate;
+                var edRaw = (sec.end_date !== undefined && sec.end_date !== null) ? sec.end_date : sec.endDate;
+                var esdRaw = (sec.effective_start_date !== undefined && sec.effective_start_date !== null) ? sec.effective_start_date : sec.effectiveStartDate;
+                var eedRaw = (sec.effective_end_date !== undefined && sec.effective_end_date !== null) ? sec.effective_end_date : sec.effectiveEndDate;
+
+                var sdNumParsed = (sdRaw !== undefined && sdRaw !== null && String(sdRaw).trim() !== "") ? parseIsoDateToNum(sdRaw) : null;
+                if (sdRaw !== undefined && sdRaw !== null && String(sdRaw).trim() !== "" && sdNumParsed === null) {
+                    validationErrors.push("Section '" + sNameVal + "': invalid start_date '" + sdRaw + "' (expected YYYY-MM-DD)");
+                }
+                var edNumParsed = (edRaw !== undefined && edRaw !== null && String(edRaw).trim() !== "") ? parseIsoDateToNum(edRaw) : null;
+                if (edRaw !== undefined && edRaw !== null && String(edRaw).trim() !== "" && edNumParsed === null) {
+                    validationErrors.push("Section '" + sNameVal + "': invalid end_date '" + edRaw + "' (expected YYYY-MM-DD)");
+                }
+                if (sdNumParsed !== null && edNumParsed !== null && sdNumParsed > edNumParsed) {
+                    validationErrors.push("Section '" + sNameVal + "': start_date (" + sdRaw + ") exceeds end_date (" + edRaw + ")");
+                }
+
+                var esdNumParsed = (esdRaw !== undefined && esdRaw !== null && String(esdRaw).trim() !== "") ? parseIsoDateToNum(esdRaw) : null;
+                if (esdRaw !== undefined && esdRaw !== null && String(esdRaw).trim() !== "" && esdNumParsed === null) {
+                    validationErrors.push("Section '" + sNameVal + "': invalid effective_start_date '" + esdRaw + "' (expected YYYY-MM-DD)");
+                }
+                var eedNumParsed = (eedRaw !== undefined && eedRaw !== null && String(eedRaw).trim() !== "") ? parseIsoDateToNum(eedRaw) : null;
+                if (eedRaw !== undefined && eedRaw !== null && String(eedRaw).trim() !== "" && eedNumParsed === null) {
+                    validationErrors.push("Section '" + sNameVal + "': invalid effective_end_date '" + eedRaw + "' (expected YYYY-MM-DD)");
+                }
+                if (esdNumParsed !== null && eedNumParsed !== null && esdNumParsed > eedNumParsed) {
+                    validationErrors.push("Section '" + sNameVal + "': effective_start_date (" + esdRaw + ") exceeds effective_end_date (" + eedRaw + ")");
+                }
+
+                var dateNumFields = [
+                    ['start_date_num', sec.start_date_num !== undefined ? sec.start_date_num : sec.startDateNum],
+                    ['end_date_num', sec.end_date_num !== undefined ? sec.end_date_num : sec.endDateNum],
+                    ['effective_start_date_num', sec.effective_start_date_num !== undefined ? sec.effective_start_date_num : sec.effectiveStartDateNum],
+                    ['effective_end_date_num', sec.effective_end_date_num !== undefined ? sec.effective_end_date_num : sec.effectiveEndDateNum]
+                ];
+                for (var dnfIdx = 0; dnfIdx < dateNumFields.length; dnfIdx++) {
+                    var dnVal = dateNumFields[dnfIdx][1];
+                    if (dnVal !== undefined && dnVal !== null && dnVal !== "") {
+                        var dnInt = Number(dnVal);
+                        if (typeof dnVal === 'boolean' || isNaN(dnInt) || Math.floor(dnInt) !== dnInt || dnInt < 10000101 || dnInt > 99991231) {
+                            validationErrors.push("Section '" + sNameVal + "': invalid " + dateNumFields[dnfIdx][0] + " '" + dnVal + "'");
+                        }
+                    }
+                }
+            }
+            // Validate parent_section_id references
+            for (var pSecIdx = 0; pSecIdx < sourceData.sections.length; pSecIdx++) {
+                var pSec = sourceData.sections[pSecIdx];
+                if (!pSec || typeof pSec !== 'object') continue;
+                var parentSecRef = pSec.parent_section_id || pSec.parentSectionId || null;
+                if (parentSecRef && !declaredSectionIds[String(parentSecRef).trim()]) {
+                    validationErrors.push("Section '" + (pSec.name || pSecIdx) + "': parent_section_id '" + parentSecRef + "' not declared in sections[]");
+                }
+            }
+        }
+    }
+
+    // Validate Conditions if provided
+    var seenConditionKeys = {};
+    if (sourceData.conditions !== undefined && sourceData.conditions !== null) {
+        if (Array.isArray(sourceData.conditions)) {
+            for (var vcndIdx = 0; vcndIdx < sourceData.conditions.length; vcndIdx++) {
+                var vCond = sourceData.conditions[vcndIdx];
+                if (!vCond || typeof vCond !== 'object' || Array.isArray(vCond)) {
+                    validationErrors.push("Condition[" + vcndIdx + "]: must be an object");
+                    continue;
+                }
+                var vCode = (vCond.code !== undefined && vCond.code !== null) ? String(vCond.code).trim().toUpperCase() : "";
+                if (!vCode) {
+                    validationErrors.push("Condition[" + vcndIdx + "]: missing required 'code'");
+                    continue;
+                }
+                var vCondCat = normalizeCategoryName(vCond.category || feedCategoryName);
+                var vCondCatId = vCondCat.toLowerCase().replace(/[^a-z0-9]/g, '_');
+                var vCondKey = vCondCatId + "::" + vCode;
+                if (seenConditionKeys[vCondKey]) {
+                    validationErrors.push("Condition[" + vcndIdx + "]: duplicate condition code '" + vCode + "' for category '" + vCondCat + "'");
+                }
+                seenConditionKeys[vCondKey] = true;
+            }
+        } else if (typeof sourceData.conditions === 'object') {
+            for (var vCatKey in sourceData.conditions) {
+                if (sourceData.conditions.hasOwnProperty(vCatKey)) {
+                    var vcList = sourceData.conditions[vCatKey];
+                    if (!Array.isArray(vcList)) {
+                        validationErrors.push("Condition group '" + vCatKey + "' must be an array");
+                        continue;
+                    }
+                    var vGrpCatId = normalizeCategoryName(vCatKey).toLowerCase().replace(/[^a-z0-9]/g, '_');
+                    for (var vci = 0; vci < vcList.length; vci++) {
+                        var vcObj = vcList[vci];
+                        if (!vcObj || typeof vcObj !== 'object' || !vcObj.code || !String(vcObj.code).trim()) {
+                            validationErrors.push("Condition[" + vCatKey + "][" + vci + "]: missing required 'code'");
+                            continue;
+                        }
+                        var vGrpKey = vGrpCatId + "::" + String(vcObj.code).trim().toUpperCase();
+                        if (seenConditionKeys[vGrpKey]) {
+                            validationErrors.push("Condition[" + vCatKey + "][" + vci + "]: duplicate code '" + vcObj.code + "'");
+                        }
+                        seenConditionKeys[vGrpKey] = true;
+                    }
+                }
+            }
+        } else {
+            validationErrors.push("'conditions' must be an array or category-keyed object");
+        }
+    }
+
+    // Validate Items and track identifiers
+    var VALID_STATUSES = {
+        "OWNED": true, "FOR_SALE": true, "FOR_SALE_INVALID": true,
+        "FOR_SALE_VALIDATION": true, "SOLD": true, "WANTED": true,
+        "IN_TRANSIT": true, "TRADED": true, "DISPOSAL": true
+    };
+    var seenItemRefs = {};
+    var requestedItemSetNames = [];
+    for (var viIdx = 0; viIdx < rawItems.length; viIdx++) {
+        var vItem = rawItems[viIdx];
+        if (!vItem || typeof vItem !== 'object' || Array.isArray(vItem)) {
+            validationErrors.push("Item[" + viIdx + "]: must be an object");
+            continue;
+        }
+        if (typeof vItem.sku === 'string' && (vItem.sku !== vItem.sku.trim() || vItem.sku.trim() === '')) {
+            validationErrors.push("Item[" + viIdx + "]: 'sku' must not be blank or contain leading/trailing whitespace");
+        }
+        var idCand = "";
+        if (vItem.sku !== undefined && vItem.sku !== null && String(vItem.sku).trim() !== '') {
+            idCand = String(vItem.sku).trim();
+        } else if (vItem.source_ref !== undefined && vItem.source_ref !== null && String(vItem.source_ref).trim() !== '') {
+            idCand = String(vItem.source_ref).trim();
+        } else if (vItem.sourceRef !== undefined && vItem.sourceRef !== null && String(vItem.sourceRef).trim() !== '') {
+            idCand = String(vItem.sourceRef).trim();
+        } else if (vItem.drupal_nid !== undefined && vItem.drupal_nid !== null && String(vItem.drupal_nid).trim() !== '') {
+            idCand = String(vItem.drupal_nid).trim();
+        } else if (vItem.id !== undefined && vItem.id !== null && String(vItem.id).trim() !== '') {
+            idCand = String(vItem.id).trim();
+        }
+
+        var vSrcIdCheck = vItem.source_id || vItem.sourceId || sourceData.source_id || sourceData.sourceId || "";
+        var isColnectCatRefOnly = (!idCand && vSrcIdCheck === "src_colnect" && vItem.catalog_codes && String(vItem.catalog_codes).trim() !== "");
+        var itemLabel = "Item[" + viIdx + "]" + (idCand ? (" (" + idCand + ")") : "");
+
+        if (!idCand && !isColnectCatRefOnly) {
+            validationErrors.push(itemLabel + ": missing required item identifier ('sku', 'source_ref', 'drupal_nid', or 'id')");
+        } else if (idCand) {
+            if (seenItemRefs[idCand]) {
+                validationErrors.push(itemLabel + ": duplicate item identifier '" + idCand + "'");
+            }
+            seenItemRefs[idCand] = true;
+            if (vItem.source_ref !== undefined && vItem.source_ref !== null && String(vItem.source_ref).trim() !== '') {
+                seenItemRefs[String(vItem.source_ref).trim()] = true;
+            }
+            if (vItem.sourceRef !== undefined && vItem.sourceRef !== null && String(vItem.sourceRef).trim() !== '') {
+                seenItemRefs[String(vItem.sourceRef).trim()] = true;
+            }
+        }
+
+        var vCountryStr = null;
+        if (vItem.country !== undefined && vItem.country !== null) {
+            if (typeof vItem.country !== 'string' || vItem.country.trim() === '') {
+                validationErrors.push(itemLabel + ": 'country' must be a non-empty string or null");
+            } else {
+                vCountryStr = vItem.country.trim();
+                if (isPseudoCountry(vCountryStr)) {
+                    validationErrors.push(itemLabel + ": un-sanitized pseudo-country '" + vCountryStr + "' is not allowed in OCF");
+                }
+            }
+        }
+
+        var vRawYr = (vItem.issueYear !== undefined && vItem.issueYear !== null) ? vItem.issueYear : vItem.year;
+        var hasValidYr = false;
+        if (vRawYr !== undefined && vRawYr !== null && vRawYr !== "") {
+            var parsedYrInt = parseStrictYearInt(vRawYr);
+            if (isNaN(parsedYrInt) || parsedYrInt < 1000 || parsedYrInt > 9999) {
+                validationErrors.push(itemLabel + ": invalid year '" + vRawYr + "' (must be integer 1000..9999)");
+            } else {
+                hasValidYr = true;
+            }
+        }
+        if (!hasValidYr && vItem.issue_date !== undefined && vItem.issue_date !== null && String(vItem.issue_date).trim() !== "") {
+            if (parseDateToNum(vItem.issue_date) !== null) {
+                hasValidYr = true;
+            }
+        }
+        if (vItem.issue_date_num !== undefined && vItem.issue_date_num !== null && vItem.issue_date_num !== "") {
+            var vIdn = Number(vItem.issue_date_num);
+            if (typeof vItem.issue_date_num === 'boolean' || isNaN(vIdn) || Math.floor(vIdn) !== vIdn || vIdn < 10000101 || vIdn > 99991231) {
+                validationErrors.push(itemLabel + ": invalid issue_date_num '" + vItem.issue_date_num + "'");
+            }
+        }
+
+        var hasTitleId = Boolean(vItem.title !== undefined && vItem.title !== null && String(vItem.title).trim() !== "");
+        var hasDenomId = Boolean((vItem.denomination && String(vItem.denomination).trim() !== "") || (vItem.denominationName && String(vItem.denominationName).trim() !== ""));
+        var hasFvId = Boolean((vItem.face_value && String(vItem.face_value).trim() !== "") || (vItem.faceValue && String(vItem.faceValue).trim() !== ""));
+        var hasCountryYearId = Boolean(vCountryStr && !isPseudoCountry(vCountryStr) && hasValidYr);
+        if (!hasTitleId && !hasDenomId && !hasFvId && !hasCountryYearId) {
+            validationErrors.push(itemLabel + ": unidentifiable item (requires 'title', 'denomination', 'face_value', or 'country' with a valid year)");
+        }
+
+        if (vItem.inventory !== undefined && vItem.inventory !== null && (typeof vItem.inventory !== 'object' || Array.isArray(vItem.inventory))) {
+            validationErrors.push(itemLabel + ": 'inventory' must be an object");
+        }
+        var vInvObj = (vItem.inventory && typeof vItem.inventory === 'object' && !Array.isArray(vItem.inventory)) ? vItem.inventory : {};
+        if (vItem.status !== undefined && vItem.status !== null && String(vItem.status).trim() !== "") {
+            var vStTop = String(vItem.status).trim().toUpperCase();
+            if (!VALID_STATUSES[vStTop]) {
+                validationErrors.push(itemLabel + ": invalid status '" + vItem.status + "'");
+            }
+        }
+        if (vInvObj.status !== undefined && vInvObj.status !== null && String(vInvObj.status).trim() !== "") {
+            var vStInv = String(vInvObj.status).trim().toUpperCase();
+            if (!VALID_STATUSES[vStInv]) {
+                validationErrors.push(itemLabel + ": invalid inventory.status '" + vInvObj.status + "'");
+            }
+        }
+        if (vInvObj.quantity !== undefined && vInvObj.quantity !== null) {
+            var vQty = Number(vInvObj.quantity);
+            if (typeof vInvObj.quantity === 'boolean' || isNaN(vQty) || !isFinite(vQty) || Math.floor(vQty) !== vQty || vQty < 1) {
+                validationErrors.push(itemLabel + ": invalid inventory.quantity '" + vInvObj.quantity + "' (must be integer >= 1)");
+            }
+        }
+
+        var numericChecks = [
+            ['sell_price', vItem.sell_price],
+            ['asking_price', vItem.asking_price],
+            ['price', vItem.price],
+            ['purchase_price', vItem.purchase_price],
+            ['sold_price', vItem.sold_price],
+            ['face_value_num', vItem.face_value_num !== undefined ? vItem.face_value_num : vItem.faceValueNum],
+            ['inventory.sell_price', vInvObj.sell_price],
+            ['inventory.asking_price', vInvObj.asking_price],
+            ['inventory.purchase_price', vInvObj.purchase_price],
+            ['inventory.sold_price', vInvObj.sold_price]
+        ];
+        for (var ncIdx = 0; ncIdx < numericChecks.length; ncIdx++) {
+            var ncName = numericChecks[ncIdx][0];
+            var ncVal = numericChecks[ncIdx][1];
+            if (ncVal !== undefined && ncVal !== null && ncVal !== "") {
+                var ncNum = Number(ncVal);
+                if (typeof ncVal === 'boolean' || isNaN(ncNum) || !isFinite(ncNum) || ncNum < 0) {
+                    validationErrors.push(itemLabel + ": invalid non-negative number for '" + ncName + "' ('" + ncVal + "')");
+                }
+            }
+        }
+
+        var vSoldDate = (vInvObj.sold_date !== undefined && vInvObj.sold_date !== null) ? vInvObj.sold_date : vItem.sold_date;
+        if (vSoldDate !== undefined && vSoldDate !== null && String(vSoldDate).trim() !== "" && parseIsoDateToNum(vSoldDate) === null) {
+            validationErrors.push(itemLabel + ": invalid sold_date '" + vSoldDate + "' (expected YYYY-MM-DD)");
+        }
+        if (vInvObj.acquisition_date !== undefined && vInvObj.acquisition_date !== null && String(vInvObj.acquisition_date).trim() !== "" && parseIsoDateToNum(vInvObj.acquisition_date) === null) {
+            validationErrors.push(itemLabel + ": invalid acquisition_date '" + vInvObj.acquisition_date + "' (expected YYYY-MM-DD)");
+        }
+
+        var vItemCatName = normalizeCategoryName(vItem.category || feedCategoryName);
+        var vItemCatId = vItemCatName.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        var vIsRef = Boolean(sourceData.preserve_titles || vItem.preserve_title || vSrcIdCheck === "src_colnect");
+        var vCountryMeta = vCountryStr ? peekCountryMeta(vCountryStr, vIsRef) : null;
+        var vCountryId = vCountryMeta ? vCountryMeta.id : null;
+
+        var vSecIdRef = (vItem.section_id !== undefined && vItem.section_id !== null && String(vItem.section_id).trim() !== "")
+            ? String(vItem.section_id).trim()
+            : ((vItem.sectionId !== undefined && vItem.sectionId !== null && String(vItem.sectionId).trim() !== "") ? String(vItem.sectionId).trim() : null);
+        var vSecNameRef = (vItem.section_name !== undefined && vItem.section_name !== null && String(vItem.section_name).trim() !== "")
+            ? String(vItem.section_name).trim()
+            : ((vItem.sectionName !== undefined && vItem.sectionName !== null && String(vItem.sectionName).trim() !== "") ? String(vItem.sectionName).trim() : null);
+
+        if (vSecIdRef && !declaredSectionIds[vSecIdRef]) {
+            validationErrors.push(itemLabel + ": section_id '" + vSecIdRef + "' not declared in sections[]");
+        }
+        if (vSecNameRef) {
+            var lkCountry = vCountryId ? (vSecNameRef + "_" + vCountryId + "_" + vItemCatId).toLowerCase() : null;
+            var lkGlobal = (vSecNameRef + "_global_" + vItemCatId).toLowerCase();
+            if (!(lkCountry && declaredSectionsByLookup[lkCountry]) && !declaredSectionsByLookup[lkGlobal]) {
+                validationErrors.push(itemLabel + ": section_name '" + vSecNameRef + "' is not declared in sections[] for category '" + vItemCatName + "'" + (vCountryMeta ? (" / country '" + vCountryMeta.name + "'") : ""));
+            }
+        }
+
+        if (Array.isArray(vItem.set_names)) {
+            for (var snIdx = 0; snIdx < vItem.set_names.length; snIdx++) {
+                if (vItem.set_names[snIdx] && String(vItem.set_names[snIdx]).trim()) {
+                    requestedItemSetNames.push({ label: itemLabel, name: String(vItem.set_names[snIdx]).trim() });
+                }
+            }
+        } else if (vItem.set_name && String(vItem.set_name).trim()) {
+            requestedItemSetNames.push({ label: itemLabel, name: String(vItem.set_name).trim() });
+        }
+    }
+
+    // Validate Sets if provided
+    var VALID_SET_TYPES = { "SERIES": true, "TYPE": true, "COMMEMORATIVE": true, "YEAR": true, "LOT": true, "CUSTOM": true };
+    var declaredSetNames = {};
+    var seenSetIdsValidation = {};
+    if (sourceData.sets !== undefined && sourceData.sets !== null) {
+        if (!Array.isArray(sourceData.sets)) {
+            validationErrors.push("'sets' must be an array");
+        } else {
+            for (var vsSetIdx = 0; vsSetIdx < sourceData.sets.length; vsSetIdx++) {
+                var vSet = sourceData.sets[vsSetIdx];
+                if (!vSet || typeof vSet !== 'object' || Array.isArray(vSet)) {
+                    validationErrors.push("Set[" + vsSetIdx + "]: must be an object");
+                    continue;
+                }
+                var vSetName = (vSet.name !== undefined && vSet.name !== null) ? String(vSet.name).trim() : "";
+                if (!vSetName) {
+                    validationErrors.push("Set[" + vsSetIdx + "]: missing required 'name'");
+                    continue;
+                }
+                declaredSetNames[vSetName.toLowerCase()] = true;
+
+                if (vSet.category && !isCategoryAllowedInFeed(vSet.category)) {
+                    validationErrors.push("Set '" + vSetName + "' has foreign category '" + vSet.category + "'");
+                }
+                var vSetCatId = normalizeCategoryName(vSet.category || feedCategoryName).toLowerCase().replace(/[^a-z0-9]/g, '_');
+                var vSetRawCountry = (vSet.country !== undefined && vSet.country !== null) ? String(vSet.country).trim() : "";
+                if (vSetRawCountry && isPseudoCountry(vSetRawCountry)) {
+                    validationErrors.push("Set '" + vSetName + "' has pseudo-country '" + vSetRawCountry + "'");
+                }
+                var vSetCountryMeta = vSetRawCountry ? peekCountryMeta(vSetRawCountry, false) : null;
+                var vSetCountryId = vSet.countryId || vSet.country_id || (vSetCountryMeta ? vSetCountryMeta.id : null);
+                var vSetId = (vSet.id !== undefined && vSet.id !== null && String(vSet.id).trim() !== "")
+                    ? String(vSet.id).trim()
+                    : ("set_" + md5(vSetName + "_" + (vSetCountryId || "global") + "_" + vSetCatId).substring(0, 8));
+                if (seenSetIdsValidation[vSetId]) {
+                    validationErrors.push("Set '" + vSetName + "': duplicate set id '" + vSetId + "'");
+                }
+                seenSetIdsValidation[vSetId] = true;
+
+                var vSetType = vSet.set_type || vSet.setType || null;
+                if (vSetType && !VALID_SET_TYPES[String(vSetType).trim()]) {
+                    validationErrors.push("Set '" + vSetName + "': invalid set_type '" + vSetType + "'");
+                }
+                var vSetSecId = vSet.section_id || vSet.sectionId || null;
+                if (vSetSecId && !declaredSectionIds[String(vSetSecId).trim()]) {
+                    validationErrors.push("Set '" + vSetName + "': section_id '" + vSetSecId + "' not declared in sections[]");
+                }
+
+                var vSetSY = (vSet.start_year !== undefined && vSet.start_year !== null && vSet.start_year !== "") ? vSet.start_year : vSet.startYear;
+                var vSetEY = (vSet.end_year !== undefined && vSet.end_year !== null && vSet.end_year !== "") ? vSet.end_year : vSet.endYear;
+                var pSetSY = parseStrictYearInt(vSetSY);
+                var pSetEY = parseStrictYearInt(vSetEY);
+                if (vSetSY !== undefined && vSetSY !== null && vSetSY !== "" && (isNaN(pSetSY) || pSetSY < 1000 || pSetSY > 9999)) {
+                    validationErrors.push("Set '" + vSetName + "': invalid start_year '" + vSetSY + "'");
+                }
+                if (vSetEY !== undefined && vSetEY !== null && vSetEY !== "" && (isNaN(pSetEY) || pSetEY < 1000 || pSetEY > 9999)) {
+                    validationErrors.push("Set '" + vSetName + "': invalid end_year '" + vSetEY + "'");
+                }
+                if (pSetSY !== null && pSetEY !== null && !isNaN(pSetSY) && !isNaN(pSetEY) && pSetSY > pSetEY) {
+                    validationErrors.push("Set '" + vSetName + "': start_year (" + pSetSY + ") exceeds end_year (" + pSetEY + ")");
+                }
+
+                var rawMembers = vSet.member_skus !== undefined ? vSet.member_skus : vSet.items;
+                if (rawMembers !== undefined && rawMembers !== null) {
+                    if (!Array.isArray(rawMembers)) {
+                        validationErrors.push("Set '" + vSetName + "': member_skus/items must be an array");
+                    } else {
+                        for (var vmIdx = 0; vmIdx < rawMembers.length; vmIdx++) {
+                            var mSkuStr = String(rawMembers[vmIdx] || "").trim();
+                            if (!mSkuStr || !seenItemRefs[mSkuStr]) {
+                                validationErrors.push("Set '" + vSetName + "': member_skus references unknown item SKU '" + mSkuStr + "'");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    for (var reqSetIdx = 0; reqSetIdx < requestedItemSetNames.length; reqSetIdx++) {
+        var reqSetEntry = requestedItemSetNames[reqSetIdx];
+        if (!declaredSetNames[reqSetEntry.name.toLowerCase()]) {
+            validationErrors.push(reqSetEntry.label + ": set_name '" + reqSetEntry.name + "' not declared in sets[]");
+        }
+    }
+
+    if (validationErrors.length > 0) {
+        return failValidation(validationErrors);
+    }
+
+    // --- Validation passed: perform faithful 1:1 transformation ---
+    var globalCategoryName = feedCategoryName;
     var items = [];
     var sourceName = sourceData.source || "Omnix Catalog Feed";
     var sourceId = sourceData.source_id || sourceData.sourceId || "src_ocf";
@@ -936,113 +1476,101 @@ function processOcfContents(inputStr, options) {
         }
     }
 
-    // Parse Countries if provided
-    var countriesMap = {};
-    if (Array.isArray(sourceData.countries)) {
-        for (var cIdx = 0; cIdx < sourceData.countries.length; cIdx++) {
-            var cObj = sourceData.countries[cIdx];
-            if (!cObj || !cObj.name) continue;
-            var cName = normalizeTitleCase(cObj.name);
-            if (cName.toUpperCase() === 'BRASIL') cName = 'Brazil';
-            var cId = cObj.id || ("co_" + md5(cName).substring(0, 8));
-            var cCode = cObj.code ? String(cObj.code).trim().toUpperCase() : (resolveCountryCode(cName) || null);
-            var cDisplay = cObj.displayName || cObj.display_name || cObj.shortName || cObj.short_name || cName;
-            var cShort = cObj.shortName || cObj.short_name || cCode || null;
-            countriesMap[cName.toLowerCase()] = {
+    function ensureCountryRegistered(rawCountryName, explicitCode, isRef) {
+        if (!rawCountryName) return null;
+        var cleanCountry = sanitizeValue(String(rawCountryName));
+        if (!cleanCountry || isPseudoCountry(cleanCountry)) return null;
+        var cName = isRef ? cleanCountry : normalizeTitleCase(cleanCountry);
+        var cKey = cName.toLowerCase();
+        if (!countriesMap[cKey]) {
+            var cId = "co_" + md5(cName).substring(0, 8);
+            var cCode = explicitCode ? String(explicitCode).trim().toUpperCase() : (isRef ? null : (resolveCountryCode(cName) || null));
+            countriesMap[cKey] = {
                 "id": cId,
                 "name": cName,
                 "code": cCode,
-                "displayName": cDisplay,
-                "shortName": cShort
+                "displayName": cName,
+                "shortName": cCode
             };
         }
+        return {
+            "id": countriesMap[cKey].id,
+            "name": countriesMap[cKey].name,
+            "code": countriesMap[cKey].code,
+            "displayName": countriesMap[cKey].displayName,
+            "shortName": countriesMap[cKey].shortName
+        };
     }
 
-    // Parse Sections if provided
+    // Map declared Sections faithfully
     var sections = [];
     var sectionMap = {};
     if (Array.isArray(sourceData.sections)) {
         for (var sIdx = 0; sIdx < sourceData.sections.length; sIdx++) {
             var s = sourceData.sections[sIdx];
-            if (!s || !s.name) continue;
             var sCat = normalizeCategoryName(s.category || globalCategoryName);
             var sCatId = sCat.toLowerCase().replace(/[^a-z0-9]/g, '_');
-            var sCountry = s.country ? normalizeTitleCase(s.country) : null;
-            var sCountryId = sCountry ? ("co_" + md5(sCountry).substring(0, 8)) : null;
-            var secId = s.id || ("sec_" + md5(s.name + "_" + sCatId).substring(0, 8));
-            sectionMap[s.name.toLowerCase()] = secId;
+            var regSectionCountry = s.country ? ensureCountryRegistered(s.country, s.country_code || s.countryCode, false) : null;
+            var sCountryId = s.country_id || s.countryId || (regSectionCountry ? regSectionCountry.id : null);
+            var sAppliesToAll = (s.appliesToAllCountries !== undefined) ? Boolean(s.appliesToAllCountries) :
+                ((s.applies_to_all_countries !== undefined) ? Boolean(s.applies_to_all_countries) : (!sCountryId));
+            if (sAppliesToAll) {
+                sCountryId = null;
+            }
+            var secId = s.id ? String(s.id).trim() : ("sec_" + md5(s.name + "_" + (sCountryId || "global") + "_" + sCatId).substring(0, 8));
+            var sLookupKey = (String(s.name).trim() + "_" + (sCountryId || "global") + "_" + sCatId).toLowerCase();
+            sectionMap[sLookupKey] = secId;
 
-            var sStartDateNum = s.start_date ? parseInt(s.start_date.replace(/\D/g, ''), 10) : null;
-            var sEndDateNum = s.end_date ? parseInt(s.end_date.replace(/\D/g, ''), 10) : null;
-            var sEffStartDateNum = s.effective_start_date ? parseInt(s.effective_start_date.replace(/\D/g, ''), 10) : null;
-            var sEffEndDateNum = s.effective_end_date ? parseInt(s.effective_end_date.replace(/\D/g, ''), 10) : null;
+            var sStartDateStr = s.start_date || s.startDate || null;
+            var sEndDateStr = s.end_date || s.endDate || null;
+            var sEffStartDateStr = s.effective_start_date || s.effectiveStartDate || null;
+            var sEffEndDateStr = s.effective_end_date || s.effectiveEndDate || null;
+            var sStartDateNum = sStartDateStr ? parseIsoDateToNum(sStartDateStr) :
+                ((s.startDateNum !== undefined && s.startDateNum !== null) ? s.startDateNum : ((s.start_date_num !== undefined && s.start_date_num !== null) ? s.start_date_num : null));
+            var sEndDateNum = sEndDateStr ? parseIsoDateToNum(sEndDateStr) :
+                ((s.endDateNum !== undefined && s.endDateNum !== null) ? s.endDateNum : ((s.end_date_num !== undefined && s.end_date_num !== null) ? s.end_date_num : null));
+            var sEffStartDateNum = sEffStartDateStr ? parseIsoDateToNum(sEffStartDateStr) :
+                ((s.effectiveStartDateNum !== undefined && s.effectiveStartDateNum !== null) ? s.effectiveStartDateNum : ((s.effective_start_date_num !== undefined && s.effective_start_date_num !== null) ? s.effective_start_date_num : null));
+            var sEffEndDateNum = sEffEndDateStr ? parseIsoDateToNum(sEffEndDateStr) :
+                ((s.effectiveEndDateNum !== undefined && s.effectiveEndDateNum !== null) ? s.effectiveEndDateNum : ((s.effective_end_date_num !== undefined && s.effective_end_date_num !== null) ? s.effective_end_date_num : null));
+            var sStartYear = (s.start_year !== undefined && s.start_year !== null) ? s.start_year :
+                ((s.startYear !== undefined && s.startYear !== null) ? s.startYear : null);
+            var sEndYear = (s.end_year !== undefined && s.end_year !== null) ? s.end_year :
+                ((s.endYear !== undefined && s.endYear !== null) ? s.endYear : null);
+            var sSortOrder = (s.sort_order !== undefined && s.sort_order !== null) ? s.sort_order :
+                ((s.sortOrder !== undefined && s.sortOrder !== null) ? s.sortOrder : sIdx);
 
             sections.push({
                 "id": secId,
                 "categoryId": sCatId,
                 "countryId": sCountryId,
-                "parentSectionId": s.parent_section_id || null,
-                "name": s.name,
-                "displayName": s.display_name || s.name,
+                "appliesToAllCountries": sAppliesToAll,
+                "parentSectionId": s.parent_section_id || s.parentSectionId || null,
+                "name": String(s.name).trim(),
+                "displayName": s.display_name || s.displayName || String(s.name).trim(),
                 "code": s.code || null,
-                "startYear": s.start_year || null,
-                "endYear": s.end_year || null,
-                "startDate": s.start_date || null,
-                "endDate": s.end_date || null,
+                "startYear": sStartYear,
+                "endYear": sEndYear,
+                "startDate": sStartDateStr,
+                "endDate": sEndDateStr,
                 "startDateNum": sStartDateNum,
                 "endDateNum": sEndDateNum,
-                "effectiveStartDate": s.effective_start_date || null,
-                "effectiveEndDate": s.effective_end_date || null,
+                "effectiveStartDate": sEffStartDateStr,
+                "effectiveEndDate": sEffEndDateStr,
                 "effectiveStartDateNum": sEffStartDateNum,
                 "effectiveEndDateNum": sEffEndDateNum,
-                "sortOrder": s.sort_order || sIdx,
-                "sectionType": s.section_type || "TEMPORAL",
+                "sortOrder": sSortOrder,
+                "sectionType": s.section_type || s.sectionType || "TEMPORAL",
                 "description": s.description || null
             });
         }
     }
 
-    function getOrCreateSection(secName, secCountryId, secCountryName, secType, secCode) {
-        var lookupKey = (secName + "_" + (secCountryId || "global") + "_" + globalCategoryName).toLowerCase();
-        if (sectionMap[lookupKey]) {
-            return sectionMap[lookupKey];
-        }
-        var targetCat = globalCategoryName;
-        var targetCatId = targetCat.toLowerCase().replace(/[^a-z0-9]/g, '_');
-        var secId = "sec_" + md5(secName + "_" + (secCountryId || "global") + "_" + targetCatId).substring(0, 8);
-        sectionMap[lookupKey] = secId;
-        sectionMap[secName.toLowerCase()] = secId;
-        sections.push({
-            "id": secId,
-            "categoryId": targetCatId,
-            "countryId": secCountryId || null,
-            "parentSectionId": null,
-            "name": secName,
-            "displayName": secName,
-            "code": secCode || null,
-            "startYear": null,
-            "endYear": null,
-            "startDate": null,
-            "endDate": null,
-            "startDateNum": null,
-            "endDateNum": null,
-            "effectiveStartDate": null,
-            "effectiveEndDate": null,
-            "effectiveStartDateNum": null,
-            "effectiveEndDateNum": null,
-            "sortOrder": sections.length,
-            "sectionType": secType || "SPECIALTY",
-            "description": secName + (secCountryName ? " - " + secCountryName : "")
-        });
-        return secId;
-    }
-
-    // Parse Conditions if provided
+    // Parse Conditions faithfully without injecting undeclared grades
     var conditions = [];
     if (Array.isArray(sourceData.conditions)) {
         for (var cIdx = 0; cIdx < sourceData.conditions.length; cIdx++) {
             var cond = sourceData.conditions[cIdx];
-            if (!cond || !cond.code) continue;
             var condCat = normalizeCategoryName(cond.category || globalCategoryName);
             var condCatId = condCat.toLowerCase().replace(/[^a-z0-9]/g, '_');
             var condName = cond.name ? String(cond.name).trim() : null;
@@ -1062,7 +1590,6 @@ function processOcfContents(inputStr, options) {
                 var cCatId = cCat.toLowerCase().replace(/[^a-z0-9]/g, '_');
                 for (var ci = 0; ci < cList.length; ci++) {
                     var cObj = cList[ci];
-                    if (!cObj || !cObj.code) continue;
                     var cObjName = cObj.name ? String(cObj.name).trim() : null;
                     var cObjDesc = cObjName || (cObj.description ? String(cObj.description).trim() : null);
                     conditions.push({
@@ -1075,25 +1602,7 @@ function processOcfContents(inputStr, options) {
             }
         }
     }
-    if (conditions.length > 0 && sourceId === "src_drupal") {
-        var hasCirc = false;
-        for (var chkIdx = 0; chkIdx < conditions.length; chkIdx++) {
-            if (conditions[chkIdx].code === "CIRC") {
-                hasCirc = true;
-                break;
-            }
-        }
-        if (!hasCirc) {
-            conditions.push({
-                "code": "CIRC",
-                "name": "Circulated",
-                "description": "Circulated",
-                "categoryId": globalCategoryName.toLowerCase().replace(/[^a-z0-9]/g, '_')
-            });
-        }
-    }
 
-    // Parse Sets if provided
     var rawSets = Array.isArray(sourceData.sets) ? sourceData.sets : [];
     var skuToItemId = {};
     var itemSetsMap = {};
@@ -1101,11 +1610,8 @@ function processOcfContents(inputStr, options) {
 
     for (var i = 0; i < rawItems.length; i++) {
         var raw = rawItems[i];
-        if (!raw || typeof raw !== 'object') continue;
-
         var catName = normalizeCategoryName(raw.category || globalCategoryName);
         var catId = catName.toLowerCase().replace(/[^a-z0-9]/g, '_');
-        globalCategoryName = catName;
 
         var itemSourceId = raw.source_id || raw.sourceId || sourceId;
         var itemSourceName = raw.source_name || raw.source || sourceName;
@@ -1115,58 +1621,38 @@ function processOcfContents(inputStr, options) {
             itemSourceId === "src_colnect"
         );
 
-        var rawCountryStr = sanitizeValue(raw.country || "");
-        var isPseudo = isPseudoCountry(rawCountryStr);
-
         var rawTitle = (raw.title !== undefined && raw.title !== null) ? String(raw.title).trim() : "";
-        var title = null;
-        if (rawTitle.length > 0 && rawTitle.toLowerCase() !== "untitled collectible") {
-            title = sanitizeValue(rawTitle);
-            if (!isReferenceCatalog) {
-                title = title.replace(/\bBRASIL\b/g, 'BRAZIL').replace(/\bBrasil\b/g, 'Brazil');
-            }
-        }
+        var title = rawTitle.length > 0 ? sanitizeValue(rawTitle) : null;
 
-        var notes = sanitizeValue(raw.description_clean || raw.description || raw.description_html || "");
+        var rawAdditionalText = sanitizeValue(raw.additional_text || raw.additionalText || "");
+        var notes = sanitizeValue(raw.description_clean || raw.description || "");
+        var itemAdditionalText = rawAdditionalText ? rawAdditionalText : (notes ? notes : null);
 
         var countryName = null;
         var countryId = null;
         var countryCode = null;
+        var countryDisplayName = null;
+        var countryShortName = null;
 
-        if (isPseudo) {
-            var inferredCountry = inferCountryFromText(rawTitle, notes);
-            if (inferredCountry) {
-                countryName = normalizeTitleCase(inferredCountry);
-                if (countryName.toUpperCase() === 'BRASIL') countryName = 'Brazil';
-                countryId = "co_" + md5(countryName).substring(0, 8);
-                countryCode = resolveCountryCode(countryName) || null;
-            } else {
-                countryName = null;
-                countryId = null;
-                countryCode = null;
+        if (raw.country !== undefined && raw.country !== null && String(raw.country).trim() !== "") {
+            var regCountry = ensureCountryRegistered(raw.country, raw.country_code || raw.countryCode, isReferenceCatalog);
+            if (regCountry) {
+                countryName = regCountry.name;
+                countryId = regCountry.id;
+                countryCode = raw.country_code ? String(raw.country_code).trim().toUpperCase() : regCountry.code;
+                countryDisplayName = isReferenceCatalog ? (raw.country_display_name || null) : countryName;
+                countryShortName = isReferenceCatalog ? (raw.country_short_name || null) : countryCode;
+                if (countryCode && !countriesMap[countryName.toLowerCase()].code) {
+                    countriesMap[countryName.toLowerCase()].code = countryCode;
+                    countriesMap[countryName.toLowerCase()].shortName = countryCode;
+                }
             }
-        } else {
-            countryName = isReferenceCatalog ? (rawCountryStr || "Unknown Country") : normalizeTitleCase(rawCountryStr || "Unknown Country");
-            if (!countryName) countryName = "Unknown Country";
-            if (!isReferenceCatalog && countryName.toUpperCase() === 'BRASIL') countryName = 'Brazil';
-            countryId = "co_" + md5(countryName).substring(0, 8);
-            countryCode = raw.country_code ? String(raw.country_code).trim().toUpperCase() : (isReferenceCatalog ? null : (resolveCountryCode(countryName) || null));
-        }
-
-        if (countryName && !countriesMap[countryName.toLowerCase()]) {
-            countriesMap[countryName.toLowerCase()] = {
-                "id": countryId,
-                "name": countryName,
-                "code": countryCode,
-                "displayName": isReferenceCatalog ? (raw.country_display_name || null) : countryName,
-                "shortName": isReferenceCatalog ? (raw.country_short_name || null) : countryCode
-            };
         }
 
         var year = null;
         var rawYearVal = (raw.issueYear !== undefined && raw.issueYear !== null && raw.issueYear !== '') ? raw.issueYear : raw.year;
         if (rawYearVal !== null && rawYearVal !== undefined && rawYearVal !== '') {
-            var yNum = parseInt(rawYearVal, 10);
+            var yNum = parseStrictYearInt(rawYearVal);
             if (!isNaN(yNum) && yNum >= 1000 && yNum <= 9999) year = yNum;
         }
         if (year === null && raw.issue_date) {
@@ -1176,66 +1662,24 @@ function processOcfContents(inputStr, options) {
                 if (!isNaN(idY) && idY >= 1000 && idY <= 9999) year = idY;
             }
         }
-        if (!isReferenceCatalog) {
-            if (title) {
-                var parenMatch = title.match(/\b\((1[5-9][0-9]{2}|20[0-2][0-9])\)\b/);
-                if (parenMatch) {
-                    year = parseInt(parenMatch[1], 10);
-                } else if (year === null || year < 1500) {
-                    var allYearsMatch = title.match(/\b(1[5-9][0-9]{2}|20[0-2][0-9])(?:[a-zA-Z]{1,2})?\b/g);
-                    if (allYearsMatch) {
-                        for (var ymIdx = allYearsMatch.length - 1; ymIdx >= 0; ymIdx--) {
-                            var candY = parseInt(allYearsMatch[ymIdx], 10);
-                            var isDenom = new RegExp("\\b" + candY + "\\s*(?:" + units + ")\\b", "i").test(title);
-                            if (!isDenom) {
-                                year = candY;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-            if (year === null) {
-                var descText = sanitizeValue(raw.description_clean || raw.description || raw.description_html || "");
-                var descYearMatch = descText.match(/\b(1[0-9]{3}|20[0-2][0-9])\b/);
-                if (descYearMatch) {
-                    year = parseInt(descYearMatch[1], 10);
-                }
-            }
-        }
 
         var denomName = null;
         var itemFaceValue = null;
+        var rawDenomVal = (raw.denomination !== undefined && raw.denomination !== null) ? raw.denomination :
+                          ((raw.denominationName !== undefined && raw.denominationName !== null) ? raw.denominationName : null);
+        var rawFvVal = (raw.faceValue !== undefined && raw.faceValue !== null) ? raw.faceValue :
+                       ((raw.face_value !== undefined && raw.face_value !== null) ? raw.face_value : null);
+
         if (isReferenceCatalog) {
-            denomName = raw.denomination ? sanitizeValue(raw.denomination) : null;
-            var rawFvRef = (raw.faceValue !== undefined && raw.faceValue !== null) ? raw.faceValue : ((raw.face_value !== undefined && raw.face_value !== null) ? raw.face_value : "");
-            var cleanFvRef = normalizePreDecimalFaceValue(sanitizeValue(rawFvRef));
+            denomName = rawDenomVal ? sanitizeValue(rawDenomVal) : null;
+            var cleanFvRef = normalizePreDecimalFaceValue(sanitizeValue(rawFvVal || ""));
             itemFaceValue = cleanFvRef ? formatFaceValueUnicode(cleanFvRef) : null;
         } else {
-            denomName = raw.denomination ? normalizeTitleCase(sanitizeValue(raw.denomination)) : null;
-            if (!denomName && (raw.faceValue || raw.face_value)) {
-                denomName = normalizeTitleCase(sanitizeValue(raw.faceValue || raw.face_value));
-            }
-            if (!denomName && title) {
-                denomName = inferDenominationFromTitle(title, countryName, year);
-            }
-            var cleanFv = normalizePreDecimalFaceValue(sanitizeValue(raw.faceValue || raw.face_value || ""));
-            itemFaceValue = normalizeFaceValueString(cleanFv, countryName);
-            if (!itemFaceValue) {
-                itemFaceValue = normalizeFaceValueString(denomName, countryName);
-            }
-            if (itemFaceValue) {
-                var fvParts = itemFaceValue.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[½¼¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]|[.,]\d+)?|[½¼¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])\s+([A-Za-z][A-Za-z\s']*)$/);
-                if (fvParts) {
-                    var parsedQty = parseNumericQuantity(fvParts[1]);
-                    var fvUnit = fvParts[2];
-                    if (!denomName || normalizeCurrencyUnitForQuantity(denomName, parsedQty, countryName).toLowerCase() === fvUnit.toLowerCase()) {
-                        denomName = fvUnit;
-                    }
-                }
-            }
-            if (denomName && !/\d/.test(denomName)) {
-                denomName = normalizeCurrencyUnitForQuantity(denomName, null, countryName);
+            denomName = rawDenomVal ? normalizeTitleCase(sanitizeValue(rawDenomVal)) : null;
+            var cleanFv = normalizePreDecimalFaceValue(sanitizeValue(rawFvVal || ""));
+            itemFaceValue = cleanFv ? normalizeFaceValueString(cleanFv, countryName) : null;
+            if (!itemFaceValue && denomName) {
+                itemFaceValue = normalizeFaceValueString(normalizePreDecimalFaceValue(denomName), countryName);
             }
         }
 
@@ -1249,60 +1693,57 @@ function processOcfContents(inputStr, options) {
                 itemFaceValueNum = parsedFvNum;
             }
         } else if (raw.face_value_num !== undefined && raw.face_value_num !== null && raw.face_value_num !== "") {
-            var parsedFvNum = parseFloat(raw.face_value_num);
-            if (!isNaN(parsedFvNum)) {
-                itemFaceValueNum = parsedFvNum;
+            var parsedFvNum2 = parseFloat(raw.face_value_num);
+            if (!isNaN(parsedFvNum2)) {
+                itemFaceValueNum = parsedFvNum2;
             }
         }
 
         var denomId = (denomName && countryName) ? ("den_" + md5(countryName + "_" + denomName).substring(0, 8)) : null;
 
-        var rawSku = raw.sku ? String(raw.sku) : (raw.drupal_nid ? String(raw.drupal_nid) : (raw.id ? String(raw.id) : null));
+        var rawSku = raw.sku !== undefined && raw.sku !== null ? String(raw.sku) :
+                     (raw.drupal_nid !== undefined && raw.drupal_nid !== null ? String(raw.drupal_nid) :
+                     (raw.id !== undefined && raw.id !== null ? String(raw.id) : null));
         var sku = rawSku ? rawSku.trim() : null;
         var itemSourceRef = (raw.source_ref !== undefined && raw.source_ref !== null) ? String(raw.source_ref).trim() :
                             ((raw.sourceRef !== undefined && raw.sourceRef !== null) ? String(raw.sourceRef).trim() : sku);
         var itemId = uuidv4();
         if (sku) {
             skuToItemId[sku] = itemId;
-        } else if (itemSourceRef) {
+        }
+        if (itemSourceRef) {
             skuToItemId[itemSourceRef] = itemId;
         }
 
-        var isCoinSet = false;
-        var isBulkLot = false;
-
-        var upperRawCountry = rawCountryStr.toUpperCase();
-        if (upperRawCountry.indexOf('COIN SETS') !== -1 || upperRawCountry.indexOf('CASED ITEMS') !== -1) {
-            isCoinSet = true;
-        } else if (upperRawCountry.indexOf('BULK') !== -1) {
-            isBulkLot = true;
-        }
-
-        if (raw.is_lot || (raw.section_name && raw.section_name.toLowerCase().indexOf('bulk') !== -1)) {
-            isBulkLot = true;
-        } else if (raw.section_name && (raw.section_name.toLowerCase().indexOf('proof') !== -1 || raw.section_name.toLowerCase().indexOf('set') !== -1)) {
-            isCoinSet = true;
-        }
-
+        // Resolve Section strictly from declared sections[]
         var resolvedSectionId = null;
         var resolvedSectionName = null;
+        var explicitSecId = (raw.section_id !== undefined && raw.section_id !== null && String(raw.section_id).trim() !== "")
+            ? String(raw.section_id).trim()
+            : ((raw.sectionId !== undefined && raw.sectionId !== null && String(raw.sectionId).trim() !== "") ? String(raw.sectionId).trim() : null);
+        var rawSecName = sanitizeValue(raw.section_name || raw.sectionName || "");
 
-        if (isCoinSet) {
-            resolvedSectionName = "Proof & Mint Sets";
-            resolvedSectionId = getOrCreateSection("Proof & Mint Sets", countryId, countryName, "SPECIALTY", "PROOF_MINT_SETS");
-        } else if (isBulkLot) {
-            if (countryId) {
-                resolvedSectionName = "Bulk Lots & Accumulations";
-                resolvedSectionId = getOrCreateSection("Bulk Lots & Accumulations", countryId, countryName, "SPECIALTY", "BULK_LOTS");
+        if (explicitSecId && declaredSectionMetaById[explicitSecId]) {
+            resolvedSectionId = explicitSecId;
+            resolvedSectionName = declaredSectionMetaById[explicitSecId].name;
+        } else if (rawSecName) {
+            var sKeyCountry = countryId ? (rawSecName + "_" + countryId + "_" + catId).toLowerCase() : null;
+            var sKeyGlobal = (rawSecName + "_global_" + catId).toLowerCase();
+            resolvedSectionId = (sKeyCountry && sectionMap[sKeyCountry]) || sectionMap[sKeyGlobal] || null;
+            if (resolvedSectionId && declaredSectionMetaById[resolvedSectionId]) {
+                resolvedSectionName = declaredSectionMetaById[resolvedSectionId].name;
+            } else {
+                resolvedSectionName = rawSecName;
             }
-        } else if (raw.section_name) {
-            resolvedSectionName = raw.section_name;
-            var sKey = (raw.section_name + "_" + (countryId || "global") + "_" + globalCategoryName).toLowerCase();
-            resolvedSectionId = sectionMap[sKey] || sectionMap[raw.section_name.toLowerCase()] ||
-                getOrCreateSection(raw.section_name, countryId, countryName, "TEMPORAL", null);
         }
 
-        // Build Details map (key-value strings)
+        var isSpecialtyOrLot = Boolean(
+            raw.is_lot ||
+            resolvedSectionName === "Proof & Mint Sets" ||
+            resolvedSectionName === "Bulk Lots & Accumulations"
+        );
+
+        // Build Details map (key-value strings) — buyer PII keys are stripped
         var details = {};
         details["Source"] = itemSourceName;
         if (sku) details["SKU"] = sku;
@@ -1319,53 +1760,11 @@ function processOcfContents(inputStr, options) {
                 }
             }
         }
-
-        var lotExpectedCount = 1;
-        if (isBulkLot) {
-            var lotQtyMatch = rawTitle ? rawTitle.match(/\b(?:X\s*(?:APPROX\s*)?|APPROX(?:IMATELY)?\s*|LOT\s*(?:OF\s*)?|OF\s*)(\d+)\b/i) : null;
-            lotExpectedCount = raw.lot_count || (lotQtyMatch ? parseInt(lotQtyMatch[1], 10) : 1);
-            var lotSetId = "lot_" + md5(rawTitle + "_" + (sku || itemId)).substring(0, 8);
-            rawSets.push({
-                "id": lotSetId,
-                "category": globalCategoryName,
-                "country": countryName,
-                "sectionId": resolvedSectionId,
-                "name": rawTitle,
-                "code": sku || null,
-                "set_type": "LOT",
-                "description": notes || "Bulk Lot / Collection",
-                "start_year": year,
-                "end_year": year,
-                "expected_items_count": lotExpectedCount,
-                "items": [sku || itemId]
-            });
-            if (!itemSetsMap[itemId]) itemSetsMap[itemId] = [];
-            itemSetsMap[itemId].push(rawTitle);
-        } else if (isCoinSet) {
-            var setQtyMatch = rawTitle ? rawTitle.match(/\b(?:(\d+)\s*COIN|X\s*(\d+))\b/i) : null;
-            var setExpectedCount = setQtyMatch ? parseInt(setQtyMatch[1] || setQtyMatch[2], 10) : null;
-            var coinSetId = "set_" + md5(rawTitle + "_" + (sku || itemId)).substring(0, 8);
-            rawSets.push({
-                "id": coinSetId,
-                "category": globalCategoryName,
-                "country": countryName,
-                "sectionId": resolvedSectionId,
-                "name": rawTitle,
-                "code": sku || null,
-                "set_type": "SERIES",
-                "description": notes || "Proof / Mint Coin Set",
-                "start_year": year,
-                "end_year": year,
-                "expected_items_count": setExpectedCount,
-                "items": [sku || itemId]
-            });
-            if (!itemSetsMap[itemId]) itemSetsMap[itemId] = [];
-            itemSetsMap[itemId].push(rawTitle);
-        }
+        delete details["Notes"];
 
         if (raw.condition_grade) details["Grade"] = sanitizeValue(raw.condition_grade);
         if (raw.status) details["Status"] = String(raw.status).trim();
-        
+
         var currency = raw.currency ? String(raw.currency).trim().toUpperCase() : "GBP";
         if (raw.sell_price !== null && raw.sell_price !== undefined) {
             var priceNum = parseFloat(raw.sell_price);
@@ -1382,7 +1781,6 @@ function processOcfContents(inputStr, options) {
             }
         }
 
-        // Custom attributes (e.g. order_id, channel) — buyer PII keys are stripped
         if (raw.custom_attributes && typeof raw.custom_attributes === 'object') {
             for (var attrKey in raw.custom_attributes) {
                 if (raw.custom_attributes.hasOwnProperty(attrKey) && raw.custom_attributes[attrKey] !== null) {
@@ -1462,11 +1860,11 @@ function processOcfContents(inputStr, options) {
             }
         }
 
-        if (isBulkLot) {
+        if (raw.is_lot === true) {
             invCustomAttrs["lot_type"] = "LOT";
             invCustomAttrs["is_lot"] = "true";
-            if (lotExpectedCount && lotExpectedCount > 1) {
-                invCustomAttrs["lot_item_count"] = String(lotExpectedCount);
+            if (raw.lot_count && Number(raw.lot_count) > 1) {
+                invCustomAttrs["lot_item_count"] = String(raw.lot_count);
             }
         }
 
@@ -1481,16 +1879,15 @@ function processOcfContents(inputStr, options) {
         var financialPayload = null;
 
         if (invStatus || invGrade || invAskingPrice !== null || invSoldPrice !== null) {
-            var normalizedStatus = "OWNED";
-            if (invStatus === "SOLD") normalizedStatus = "SOLD";
-            else if (invStatus === "FOR_SALE" || invStatus === "FOR_SALE_INVALID" || invStatus === "FOR_SALE_VALIDATION") {
+            var normalizedStatus = invStatus || "OWNED";
+            if (invStatus === "FOR_SALE" || invStatus === "FOR_SALE_INVALID" || invStatus === "FOR_SALE_VALIDATION") {
                 if (isReferenceCatalog && invStatus === "FOR_SALE" && (invAskingPrice === null || invAskingPrice > 0)) {
                     normalizedStatus = "FOR_SALE";
                 } else if (invAskingPrice !== null && invAskingPrice > 0) {
                     var hasImage = !Array.isArray(raw.images) || imageFilenames.length > 0;
-                    var hasCountry = Boolean(countryName && countryName !== "Unknown Country");
+                    var hasCountry = Boolean(countryName || isSpecialtyOrLot);
                     var hasDenomOrTitle = Boolean(itemFaceValue || denomName || title);
-                    var hasYearOrSet = Boolean(year !== null || isCoinSet || isBulkLot);
+                    var hasYearOrSet = Boolean(year !== null || isSpecialtyOrLot);
                     if (invStatus === "FOR_SALE_INVALID" || invStatus === "FOR_SALE_VALIDATION" || !hasImage || !hasCountry || !hasDenomOrTitle || !hasYearOrSet) {
                         normalizedStatus = "FOR_SALE_INVALID";
                     } else {
@@ -1500,36 +1897,16 @@ function processOcfContents(inputStr, options) {
                     normalizedStatus = "OWNED";
                 }
             }
-            else if (invStatus === "WANTED") normalizedStatus = "WANTED";
-            else if (invStatus === "IN_TRANSIT") normalizedStatus = "IN_TRANSIT";
-            else if (invStatus === "TRADED") normalizedStatus = "TRADED";
-            else if (invStatus === "DISPOSAL") normalizedStatus = "DISPOSAL";
 
             var invLocation = invRaw.location || raw.location || null;
             if (invLocation) {
                 invLocation = String(invLocation).trim();
-                if (/^Store\s+Stock\s*>/i.test(invLocation) || sourceId === "src_drupal") {
-                    var cLower = String(catName || "Coins").toLowerCase();
-                    if (cLower.indexOf("banknote") !== -1 || cLower.indexOf("note") !== -1) invLocation = "Store Banknote Stock";
-                    else if (cLower.indexOf("stamp") !== -1) invLocation = "Store Stamp Stock";
-                    else if (cLower.indexOf("medal") !== -1 || cLower.indexOf("token") !== -1) invLocation = "Store Medal & Token Stock";
-                    else if (cLower.indexOf("coin") !== -1) invLocation = "Store Coin Stock";
-                    else invLocation = "Store " + (catName || "Item") + " Stock";
-                }
-            } else if (sourceId === "src_drupal" && (normalizedStatus === "FOR_SALE" || normalizedStatus === "FOR_SALE_INVALID" || normalizedStatus === "OWNED")) {
-                var cLowerDef = String(catName || "Coins").toLowerCase();
-                if (cLowerDef.indexOf("banknote") !== -1 || cLowerDef.indexOf("note") !== -1) invLocation = "Store Banknote Stock";
-                else if (cLowerDef.indexOf("stamp") !== -1) invLocation = "Store Stamp Stock";
-                else if (cLowerDef.indexOf("medal") !== -1 || cLowerDef.indexOf("token") !== -1) invLocation = "Store Medal & Token Stock";
-                else if (cLowerDef.indexOf("coin") !== -1) invLocation = "Store Coin Stock";
-                else invLocation = "Store " + (catName || "Item") + " Stock";
             }
             if (normalizedStatus === "SOLD") {
                 invLocation = null;
             }
 
-            var invQty = invRaw.quantity ? parseInt(invRaw.quantity, 10) : 1;
-            if (isNaN(invQty) || invQty < 1) invQty = 1;
+            var invQty = (invRaw.quantity !== undefined && invRaw.quantity !== null) ? parseInt(invRaw.quantity, 10) : 1;
             if (invQty > 1 && !invCustomAttrs["quantity"]) {
                 invCustomAttrs["quantity"] = String(invQty);
             }
@@ -1566,7 +1943,7 @@ function processOcfContents(inputStr, options) {
             ? String(raw.issue_date).trim()
             : (year ? String(year) : null);
         var itemIssueDateNum = null;
-        if (raw.issue_date_num !== null && raw.issue_date_num !== undefined) {
+        if (raw.issue_date_num !== null && raw.issue_date_num !== undefined && raw.issue_date_num !== "") {
             var idn = parseInt(raw.issue_date_num, 10);
             if (!isNaN(idn) && idn >= 10000101 && idn <= 99991231) itemIssueDateNum = idn;
         }
@@ -1578,131 +1955,9 @@ function processOcfContents(inputStr, options) {
         }
 
         var finalTitle = title;
-        var rawAdditionalText = sanitizeValue(raw.additional_text || raw.additionalText || "");
-        var itemAdditionalText = rawAdditionalText ? rawAdditionalText : null;
-
-        if (!isReferenceCatalog) {
-            var titleExtra = null;
-            var defaultCountryOnly = (countryName || "").replace(/\s+/g, ' ').trim().toLowerCase();
-            var defaultWithYear = (countryName + " " + (denomName || "") + " " + (year || "")).replace(/\s+/g, ' ').trim().toLowerCase();
-            var defaultNoYear = (countryName + " " + (denomName || "")).replace(/\s+/g, ' ').trim().toLowerCase();
-            var defaultWithYearFv = (countryName + " " + (itemFaceValue || "") + " " + (year || "")).replace(/\s+/g, ' ').trim().toLowerCase();
-            var defaultNoYearFv = (countryName + " " + (itemFaceValue || "")).replace(/\s+/g, ' ').trim().toLowerCase();
-            if (finalTitle) {
-                var ftLower = finalTitle.toLowerCase().trim();
-                if (ftLower === defaultCountryOnly || ftLower === defaultWithYear || ftLower === defaultNoYear || ftLower === defaultWithYearFv || ftLower === defaultNoYearFv) {
-                    finalTitle = null;
-                } else if (countryName && countryName !== "Unknown Country" && itemFaceValue && year !== null && year !== undefined && !isCoinSet && !isBulkLot) {
-                    var remT = finalTitle;
-                    var cStripEsc = countryName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                    remT = remT.replace(new RegExp("\\b" + cStripEsc + "\\b", "gi"), "");
-                    remT = remT.replace(/\b(?:GREAT\s+BRITAIN|UNITED\s+KINGDOM|UK|GB|UNITED\s+STATES(?:\s+OF\s+AMERICA)?|USA|U\.S\.A\.|BRASIL|BRAZIL)\b/gi, "");
-                    remT = remT.replace(new RegExp("\\b" + String(year) + "(?:[A-Za-z]{1,2})?\\b", "g"), "");
-                    remT = remT.replace(/\(\s*(?:1[2-9]\d{2}|2[0-5]\d{2}|[789]\d{2}|\d{1,2})\s*\)/g, "");
-                    if (itemFaceValue) {
-                        var fvParts = String(itemFaceValue).split(/\s+/);
-                        for (var fvp = 0; fvp < fvParts.length; fvp++) {
-                            if (fvParts[fvp]) {
-                                var fvpEsc = fvParts[fvp].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                                remT = remT.replace(new RegExp("\\b" + fvpEsc + "\\b", "gi"), "");
-                            }
-                        }
-                    }
-                    if (denomName) {
-                        var dnParts = String(denomName).split(/\s+/);
-                        for (var dnp = 0; dnp < dnParts.length; dnp++) {
-                            if (dnParts[dnp]) {
-                                var dnpEsc = dnParts[dnp].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                                remT = remT.replace(new RegExp("\\b" + dnpEsc + "\\b", "gi"), "");
-                            }
-                        }
-                    }
-                    remT = remT.replace(/\b(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|FIFTEEN|TWENTY|TWENTY\s*FIVE|FIFTY|HUNDRED|HALF|QUARTER|TENTH|THIRD|PENNY|PENCE|HALFPENNY|HALFPENCE|SHILLINGS?|FLORIN|CROWNS?|FARTHING|SIXPENCE|THREEPENCE|POUNDS?|DOLLARS?|CENTS?|CENTAVOS?|CENTIMES?|CENTIMOS?|FRANCS?|PESETAS?|PTAS?|REIS|REISS|LIRE|LIRA|PFENNIGS?|MARKS?|KORUN[AYU]?|DINARS?|DIRHAMS?|RIYALS?|RIALS?|RUPEES?|YEN|YUAN|WON|GEORGE\s*(?:VI|V|IV|III|II|I)?|EDWARD\s*(?:VII|VIII)?|VICTORIA|ELIZABETH\s*(?:II|2ND)?|ELIZ|QE2|QE\s*II|CIRC|NCIRC|NICECIRC|NICE\s*CIRC?|UNC|NUNC|AUNC|BUNC|BU|VF|EF|FINE|VFINE|EFINE|GFINE|NFINE|NEFINE|ABFINE|ABVFINE|GVFINE|NVFINE|GFPLUS|VFPLUS|EFPLUS|FINEPLUS|WORN|POOR|DIRTY)\b/gi, "");
-                    remT = remT.replace(/\(\s*\)|\[\s*\]/g, "").replace(/[ \t,;/]+/g, " ").replace(/^[ \t,.\-;/\?']+|[ \t,.\-;/\?']+$/g, "");
-                    if (remT) {
-                        titleExtra = remT;
-                    }
-                    finalTitle = null;
-                }
-            }
-
-            var effectiveTitleForNotes = rawAdditionalText || titleExtra || finalTitle;
-            if (notes) {
-                var rawNoteLines = String(notes).split(/[\r\n]+/);
-                var cleanedNoteLines = [];
-                var cEsc = countryName ? countryName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : "";
-                var nativeCountryOnlyRe = /^(?:BELGIE|BELGIË|BELGIQUE(?:\s+TYPE)?|BELGIE\s+TYPE|DES\s+BELGES|DER\s+BELGEN|NEDERLAND|DEUTSCHLAND|ESPANA|ESPAÑA|SUID\s+AFRIKA|SUID\s+AFRICA|EIRE|HELVETIA)$/i;
-                var countryOnlyRe = cEsc ? new RegExp("^(?:" + cEsc + ")(?:\\s+TYPE)?$", "i") : null;
-                var countryPrefixRe = cEsc ? new RegExp("^(?:" + cEsc + ")(?:\\s+TYPE)?\\b(?!\\s+(?:MINT|MINTMARK|MM\\b|LEGEND|ROYAL|EAST|WEST|STATES|REPUBLIC|ISLANDS|EUROPE|FLIGHT|VICEROY))[\\s,.:;-]*", "i") : null;
-
-                for (var nlIdx = 0; nlIdx < rawNoteLines.length; nlIdx++) {
-                    var sNote = sanitizeValue(rawNoteLines[nlIdx]);
-                    if (!sNote) continue;
-                    var sNoteLower = sNote.toLowerCase().replace(/\s+/g, ' ').trim();
-                    if (sNoteLower === defaultCountryOnly || sNoteLower === defaultWithYear || sNoteLower === defaultNoYear || sNoteLower === defaultWithYearFv || sNoteLower === defaultNoYearFv) {
-                        continue;
-                    }
-                    if (nativeCountryOnlyRe.test(sNote)) continue;
-                    if (countryOnlyRe && countryOnlyRe.test(sNote)) continue;
-                    if (countryPrefixRe) {
-                        sNote = sNote.replace(countryPrefixRe, "");
-                    }
-                    if (effectiveTitleForNotes) {
-                        var ftClean = effectiveTitleForNotes.trim();
-                        var ftUpper = ftClean.toUpperCase();
-                        if (ftUpper === "SCOTTISH" || ftUpper === "SCOTTISH SHILLING") {
-                            sNote = sNote.replace(/\b(?:TYPE\s+)?SCOTTISH(?:\s+SHILLING)?(?:\s+TYPE)?\b/gi, "");
-                        } else if (ftUpper === "WORLD CUP") {
-                            sNote = sNote.replace(/\b(?:(?:19)?82\s+)?WORLD\s+CUP(?:\s+TYPE)?\b/gi, "");
-                        } else if (ftClean.length >= 3 && ftUpper !== "SCARCE" && ftUpper !== "ERROR" && ftUpper !== "DIRTY" && ftUpper !== "HOLED" && ftUpper !== "WORN" && ftUpper !== "TONED") {
-                            var ftEsc = ftClean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                            sNote = sNote.replace(new RegExp("\\b(?:TYPE\\s+)?" + ftEsc + "(?:\\s+TYPE)?\\b", "gi"), "");
-                        }
-                    }
-                    if (year !== null && year !== undefined) {
-                        var yrEsc = String(year).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                        sNote = sNote.replace(new RegExp("\\(\\s*" + yrEsc + "\\s*\\)", "g"), "");
-                        sNote = sNote.replace(new RegExp("^" + yrEsc + "\\b(?!\\s*(?:TO\\b|AND\\b|THRU\\b|OVER\\b|DATED\\b|I\\s+THINK|[\\/.,(-]|1[234]\\d{2}))[\\s,.:;-]*", "i"), "");
-                    }
-                    sNote = sNote.replace(/^(?:CIRC|NCIRC|NICECIRC|UNC|NUNC|AUNC|BUNC|BU|NVFINE|GVFINE|ABFINE|ABVFINE|GFINE|VFINE|EFINE|NFINE|NEFINE)\s+BUT\s+/i, "");
-                    if (/^(?:CIRC|NCIRC|NICECIRC|UNC|NUNC|AUNC|BUNC|BU|NVFINE|GVFINE|ABFINE|ABVFINE|GFINE|VFINE|EFINE|NFINE|NEFINE|NVF|GVF|NEF|GEF)$/i.test(sNote)) {
-                        continue;
-                    }
-                    sNote = sNote.replace(/\s+\b(?:CIRC|NCIRC|NICECIRC|NUNC|AUNC|BUNC|NVFINE|GVFINE|ABFINE|ABVFINE|GFINE|VFINE|EFINE|NFINE|NEFINE)$/i, "");
-                    sNote = sNote.replace(/[ \t]{2,}/g, " ").replace(/^[ \t,.\-;/]+|[ \t,.\-;/]+$/g, "");
-                    if (sNote && !/^(?:TYPE|COIN)$/i.test(sNote)) {
-                        cleanedNoteLines.push(sNote);
-                    }
-                }
-                notes = cleanedNoteLines.length > 0 ? cleanedNoteLines.join(" ") : null;
-            }
-            delete details["Notes"];
-
-            var addParts = [];
-            var addCandidates = [rawAdditionalText, titleExtra, notes];
-            for (var acIdx = 0; acIdx < addCandidates.length; acIdx++) {
-                var cand = addCandidates[acIdx] ? String(addCandidates[acIdx]).trim() : "";
-                if (!cand) continue;
-                if (addParts.length === 0) {
-                    addParts.push(cand);
-                } else {
-                    var prev = addParts[addParts.length - 1];
-                    if (prev.toLowerCase().indexOf(cand.toLowerCase()) !== -1) {
-                        continue;
-                    } else if (cand.toLowerCase().indexOf(prev.toLowerCase()) !== -1) {
-                        addParts[addParts.length - 1] = cand;
-                    } else if (prev.toUpperCase() === "COMMEMORATIVE" && !/\bMINT(?:MARK)?\b/i.test(cand)) {
-                        addParts[addParts.length - 1] = cand;
-                    } else {
-                        addParts.push(cand);
-                    }
-                }
-            }
-            itemAdditionalText = addParts.length > 0 ? addParts.join(" - ") : null;
-        }
 
         if (invStatus === "SOLD") {
-            var soldItemTitle = finalTitle || rawTitle || ((countryName ? countryName + " " : "") + (denomName || "") + (year ? " " + year : "")).trim();
+            var soldItemTitle = finalTitle || ((countryName ? countryName + " " : "") + (denomName || "") + (year ? " " + year : "")).trim();
             var soldOrderId = (raw.custom_attributes && raw.custom_attributes.order_id !== undefined) ? raw.custom_attributes.order_id : (invCustomAttrs.order_id || null);
             var soldBuyer = (raw.custom_attributes && raw.custom_attributes.buyer) ? raw.custom_attributes.buyer : (invCustomAttrs.buyer || invSoldTo || null);
             var soldEmail = (raw.custom_attributes && raw.custom_attributes.email) ? raw.custom_attributes.email : (invCustomAttrs.email || null);
@@ -1750,7 +2005,7 @@ function processOcfContents(inputStr, options) {
                 "countryId": isReferenceCatalog ? null : countryId,
                 "countryName": countryName,
                 "countryCode": countryCode,
-                "countryShortName": isReferenceCatalog ? null : countryCode,
+                "countryShortName": isReferenceCatalog ? null : countryShortName,
                 "sectionId": resolvedSectionId,
                 "sectionName": resolvedSectionName,
                 "sectionDisplayName": resolvedSectionName,
@@ -1787,8 +2042,8 @@ function processOcfContents(inputStr, options) {
                 "id": countryId,
                 "name": countryName,
                 "code": countryCode,
-                "displayName": isReferenceCatalog ? (raw.country_display_name || null) : countryName,
-                "shortName": isReferenceCatalog ? (raw.country_short_name || null) : countryCode
+                "displayName": countryDisplayName,
+                "shortName": countryShortName
             } : null,
             "denomination": (denomName && countryId) ? {
                 "id": denomId,
@@ -1825,25 +2080,24 @@ function processOcfContents(inputStr, options) {
         }
     }
 
-    // Build Sets with member links
+    // Build Sets faithfully with validated member links
     var sets = [];
     var seenSetIds = {};
     for (var setIdx = 0; setIdx < rawSets.length; setIdx++) {
         var setObj = rawSets[setIdx];
-        if (!setObj || !setObj.name) continue;
         var setCat = normalizeCategoryName(setObj.category || globalCategoryName);
         var setCatId = setCat.toLowerCase().replace(/[^a-z0-9]/g, '_');
-        var setCountry = setObj.country ? normalizeTitleCase(setObj.country) : null;
-        var setCountryId = setCountry ? ("co_" + md5(setCountry).substring(0, 8)) : null;
-        var setId = setObj.id || ("set_" + md5(setObj.name + "_" + (setCountryId || "global") + "_" + setCatId).substring(0, 8));
+        var regSetCountry = setObj.country ? ensureCountryRegistered(setObj.country, setObj.country_code || setObj.countryCode, false) : null;
+        var setCountryId = setObj.countryId || setObj.country_id || (regSetCountry ? regSetCountry.id : null);
+        var setId = setObj.id ? String(setObj.id).trim() : ("set_" + md5(setObj.name + "_" + (setCountryId || "global") + "_" + setCatId).substring(0, 8));
         if (seenSetIds[setId]) continue;
         seenSetIds[setId] = true;
 
         var memberItemIds = [];
         var memberSkus = setObj.member_skus || setObj.items || [];
         for (var mIdx = 0; mIdx < memberSkus.length; mIdx++) {
-            var mSku = String(memberSkus[mIdx]);
-            var targetId = skuToItemId[mSku] || skuToItemId[mSku.trim()] || (mSku.length === 36 ? mSku : null);
+            var mSku = String(memberSkus[mIdx]).trim();
+            var targetId = skuToItemId[mSku] || (mSku.length === 36 ? mSku : null);
             if (targetId) {
                 memberItemIds.push({
                     "referenceItemId": targetId,
@@ -1880,7 +2134,7 @@ function processOcfContents(inputStr, options) {
             "countryId": setCountryId,
             "sectionId": setObj.sectionId || setObj.section_id || null,
             "parentSetId": null,
-            "name": setObj.name,
+            "name": String(setObj.name).trim(),
             "code": setObj.code || null,
             "setType": setObj.set_type || setObj.setType || "SERIES",
             "description": setObj.description || null,
@@ -1907,12 +2161,20 @@ function processOcfContents(inputStr, options) {
         return a.name.localeCompare(b.name);
     });
 
+    var declaredTotalItems = (sourceData.header && sourceData.header.total_items !== undefined && sourceData.header.total_items !== null)
+        ? Number(sourceData.header.total_items)
+        : ((sourceData.total_items !== undefined && sourceData.total_items !== null) ? Number(sourceData.total_items) : items.length);
+
+    var explicitDefaultCatalogs = (sourceData.default_catalogs && typeof sourceData.default_catalogs === 'object' && !Array.isArray(sourceData.default_catalogs))
+        ? sourceData.default_catalogs
+        : ((sourceData.defaultCatalogs && typeof sourceData.defaultCatalogs === 'object' && !Array.isArray(sourceData.defaultCatalogs)) ? sourceData.defaultCatalogs : null);
+
     var headerObj = {
         "source": sourceName,
         "category": globalCategoryName,
         "version": "1.0",
         "exportedAt": new Date().toISOString(),
-        "totalItems": items.length,
+        "totalItems": declaredTotalItems,
         "activeItems": activeCount,
         "soldItems": soldItemsCollector.length,
         "countriesCount": countriesList.length,
@@ -1927,12 +2189,13 @@ function processOcfContents(inputStr, options) {
         "dbSchemaVersion": 2,
         "categoryName": globalCategoryName,
         "header": headerObj,
-        "totalItems": items.length,
+        "totalItems": declaredTotalItems,
         "countries": countriesList.length > 0 ? countriesList : null,
         "items": items,
         "sections": sections.length > 0 ? sections : null,
         "sets": sets.length > 0 ? sets : null,
-        "conditions": conditions.length > 0 ? conditions : null
+        "conditions": conditions.length > 0 ? conditions : null,
+        "defaultCatalogs": explicitDefaultCatalogs
     };
 
     var explicitCustomers = Array.isArray(sourceData.customers) ? sourceData.customers : [];

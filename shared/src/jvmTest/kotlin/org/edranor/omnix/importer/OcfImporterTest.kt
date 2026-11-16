@@ -223,18 +223,50 @@ class OcfImporterTest {
             assertNotNull(denPubId, "Denmark must have default publisher for Coins")
             val denPub = database.collectiblesQueries.getPublisherById(denPubId).executeAsOneOrNull()
             assertEquals("KM", denPub?.code, "Denmark default publisher must be KM")
+
+            // Verify Great Britain monarch sections keep Great Britain country scope and non-GB coins do not fall into Elizabeth II
+            val coinSections = sectionRepo.getSectionsByCategory(coinsCat.id).first()
+            val monarchSections = coinSections.filter { it.sectionType == "TEMPORAL" }
+            assertTrue(monarchSections.isNotEmpty(), "Great Britain monarch sections must be present")
+            monarchSections.forEach { sec ->
+                assertEquals(
+                    gbCountry.id,
+                    sec.countryId,
+                    "Monarch section '${sec.name}' must be scoped to Great Britain, not All Countries",
+                )
+                assertFalse(
+                    sec.appliesToAllCountries,
+                    "Monarch section '${sec.name}' must not have appliesToAllCountries=true",
+                )
+            }
+            val nonGbRegularCoins =
+                items.filter { item ->
+                    item.countryId?.value != gbCountry.id &&
+                        item.issueYear in 1953L..2022L &&
+                        item.sectionName !in listOf("Proof & Mint Sets", "Bulk Lots & Accumulations")
+                }
+            assertTrue(nonGbRegularCoins.isNotEmpty(), "Sample must include non-GB coins in 1953..2022")
+            nonGbRegularCoins.forEach { nonGbCoin ->
+                assertNull(
+                    nonGbCoin.sectionId,
+                    "Non-GB coin '${nonGbCoin.displayTitle}' (${nonGbCoin.countryName}) must not be assigned a GB monarch section",
+                )
+            }
         }
 
     @Test
     fun testIsOcfFormatDetection() {
-        val ocfPayload = """{"source": "Shopify", "items": [{"title": "Coin", "condition_grade": "VF", "sell_price": 5.0}]}"""
-        assertTrue(OcfQuickJsImporter.isOcfFormat(ocfPayload))
+        val unformattedPayload = """{"source": "Shopify", "items": [{"title": "Coin", "condition_grade": "VF", "sell_price": 5.0}]}"""
+        assertFalse(OcfQuickJsImporter.isOcfFormat(unformattedPayload), "Payloads without explicit OCF format must be rejected")
+
+        val ocfCommon = """{"format": "omnix_common_v1", "items": []}"""
+        assertTrue(OcfQuickJsImporter.isOcfFormat(ocfCommon))
 
         val ocfExplicit = """{"format": "omnix_catalog_v1", "items": []}"""
         assertTrue(OcfQuickJsImporter.isOcfFormat(ocfExplicit))
 
-        val nativeOmnix = """{"source": "Omnix", "version": "1.0", "dbSchemaVersion": 2, "items": []}"""
-        kotlin.test.assertFalse(OcfQuickJsImporter.isOcfFormat(nativeOmnix))
+        val nativeOmnix = """{"format": "omnix_common_v1", "source": "Omnix", "version": "1.0", "dbSchemaVersion": 2, "items": []}"""
+        assertFalse(OcfQuickJsImporter.isOcfFormat(nativeOmnix), "Native Omnix archives with dbSchemaVersion must not match OCF")
     }
 
     @Test
@@ -253,7 +285,7 @@ class OcfImporterTest {
         }
 
     @Test
-    fun testYearInferredFromDescriptionAndInvalidYearSanitized() =
+    fun testInvalidYearAndUntrimmedSkuFailValidation() =
         runTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
@@ -275,7 +307,10 @@ class OcfImporterTest {
             val payload =
                 """
                 {
+                    "format": "omnix_common_v1",
+                    "version": "1.0",
                     "source": "Drupal Export",
+                    "category": "Coins",
                     "items": [
                         {
                             "sku": "\t34570",
@@ -305,26 +340,18 @@ class OcfImporterTest {
                 }
                 """.trimIndent()
 
-            val result = importer.importOcf(payload, "year_inference_test.json")
-            assertEquals(4, result.importedCount, "Should import all 4 items without DB error")
-            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+            val result = importer.importOcf(payload, "invalid_year_sku_test.json")
+            assertEquals(0, result.importedCount, "Validation errors must fail fast before importing items")
+            assertTrue(result.errors.isNotEmpty(), "Expected validation errors for untrimmed SKU and invalid years")
+            val combinedErrors = result.errors.joinToString("\n")
+            assertTrue(combinedErrors.contains("sku", ignoreCase = true), "Errors should flag untrimmed SKU: $combinedErrors")
+            assertTrue(combinedErrors.contains("193"), "Errors should flag invalid year 193: $combinedErrors")
+            assertTrue(combinedErrors.contains("18"), "Errors should flag invalid year 18: $combinedErrors")
+            assertTrue(combinedErrors.contains("16954"), "Errors should flag invalid year 16954: $combinedErrors")
 
             val itemsRepo = ReferenceItemsRepository(database, driver)
             val items = itemsRepo.getAllReferenceItems().first()
-            assertEquals(4, items.size)
-
-            val japanItem = items.first { it.displayTitle.contains("Japan", ignoreCase = true) }
-            assertEquals(1916L, japanItem.issueYear, "Should infer 1916 from description")
-            assertEquals("34570", japanItem.dataSourceItemId, "SKU should have leading tab trimmed")
-
-            val gbItem = items.first { it.displayTitle.contains("Threepence", ignoreCase = true) }
-            assertEquals(1938L, gbItem.issueYear, "Should infer 1938 from title when year was corrupt 193")
-
-            val thaiItem = items.first { it.displayTitle.contains("Thailand", ignoreCase = true) }
-            assertEquals(1874L, thaiItem.issueYear, "Should infer 1874 from description when year was 18")
-
-            val elizItem = items.first { it.displayTitle.contains("Shilling", ignoreCase = true) }
-            assertEquals(1954L, elizItem.issueYear, "Should deduce 1954 from title with numismatic S suffix when year was 16954")
+            assertEquals(0, items.size, "Fail-fast validation must leave database reference items empty")
         }
 
     @Test
@@ -350,6 +377,7 @@ class OcfImporterTest {
             val payload =
                 """
                 {
+                    "format": "omnix_common_v1",
                     "source": "Coins Test",
                     "category": "Coins",
                     "conditions": [
@@ -418,6 +446,7 @@ class OcfImporterTest {
             val payload1 =
                 """
                 {
+                    "format": "omnix_common_v1",
                     "source": "Stamp Exporter",
                     "category": "Stamps",
                     "conditions": [
@@ -436,7 +465,8 @@ class OcfImporterTest {
                 }
                 """.trimIndent()
 
-            importer.importOcf(payload1, "stamps_1.json")
+            val res1 = importer.importOcf(payload1, "stamps_1.json")
+            assertTrue(res1.errors.isEmpty(), "First stamps import errors: ${res1.errors}")
 
             val conditionsRepo = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database)
             val conditionsAfterFirst = conditionsRepo.getAllConditions().first().map { it.code }
@@ -452,6 +482,7 @@ class OcfImporterTest {
             val payload2 =
                 """
                 {
+                    "format": "omnix_common_v1",
                     "source": "Stamp Exporter",
                     "category": "Stamps",
                     "conditions": [
@@ -469,7 +500,8 @@ class OcfImporterTest {
                 }
                 """.trimIndent()
 
-            importer.importOcf(payload2, "stamps_2.json")
+            val res2 = importer.importOcf(payload2, "stamps_2.json")
+            assertTrue(res2.errors.isEmpty(), "Second stamps import errors: ${res2.errors}")
 
             val conditionsAfterSecond = conditionsRepo.getAllConditions().first().map { it.code }
             assertTrue("MNH" in conditionsAfterSecond, "In-use MNH condition must be preserved")
@@ -496,43 +528,53 @@ class OcfImporterTest {
             val ocfPayload =
                 """
                 {
+                    "format": "omnix_common_v1",
+                    "version": "1.0",
                     "source": "Coins on a Budget Drupal 7",
                     "category": "Coins",
+                    "conditions": [
+                        { "code": "VF", "name": "Very Fine" },
+                        { "code": "CIRC", "name": "Circulated" }
+                    ],
                     "items": [
                         {
                             "drupal_nid": 487,
                             "sku": "487",
-                            "title": "BANGLADESH FIFTY POISHA 1973",
+                            "title": null,
                             "status": "SOLD",
                             "is_published": false,
                             "sell_price": 0.25,
                             "year": 1973,
                             "condition_grade": "VF",
                             "country": "BANGLADESH",
-                            "denomination": null
+                            "denomination": "Poisha",
+                            "face_value": "50 Poisha"
                         },
                         {
                             "drupal_nid": 28627,
                             "sku": "28627",
-                            "title": "ELIZ SHILLING 1954S CIRC",
+                            "title": null,
                             "status": "FOR_SALE",
                             "is_published": true,
                             "sell_price": 1.50,
+                            "year": 1954,
                             "condition_grade": "CIRC",
                             "country": "Great Britain",
-                            "denomination": "Shilling"
+                            "denomination": "Shilling",
+                            "face_value": "Shilling"
                         },
                         {
                             "drupal_nid": 99999,
                             "sku": "99999",
-                            "title": "CANADA 10 CENTS CIRC",
+                            "title": null,
                             "status": "FOR_SALE",
                             "is_published": true,
                             "sell_price": 0.50,
                             "year": 1965,
                             "condition_grade": "CIRC",
                             "country": "Canada",
-                            "denomination": null
+                            "denomination": "Cent",
+                            "face_value": "10 Cents"
                         }
                     ]
                 }
@@ -541,7 +583,7 @@ class OcfImporterTest {
             val importer = OcfQuickJsImporter(jsonImporter)
             val result = importer.importOcf(ocfPayload, "test_denom.json")
             assertEquals(3, result.importedCount)
-            assertTrue(result.errors.isEmpty())
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
 
             val items = referenceItemsRepository.getAllReferenceItems().first()
 
@@ -570,11 +612,12 @@ class OcfImporterTest {
             assertEquals("GB", countryRepo.getCountryByName("Great Britain")?.code)
             assertEquals("CA", countryRepo.getCountryByName("Canada")?.code)
 
-            // Verify CIRC ("Circulated") grade is added even when Drupal OCF has no top-level conditions array
+            // Verify only declared conditions (VF, CIRC) exist — no undeclared grades are auto-injected
             val conditionsRepo = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database)
             val conditions = conditionsRepo.getAllConditions().first()
+            assertEquals(listOf("CIRC", "VF"), conditions.map { it.code }.sorted())
             val circCondition = conditions.firstOrNull { it.code == "CIRC" }
-            assertNotNull(circCondition, "Drupal migration/import should add CIRC condition grade")
+            assertNotNull(circCondition, "Declared CIRC condition grade should be imported")
             assertEquals("Circulated", circCondition.description, "CIRC condition description should be Circulated")
 
             val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, kotlinx.coroutines.Dispatchers.IO)
@@ -615,27 +658,93 @@ class OcfImporterTest {
             val payload =
                 """
                 {
+                    "format": "omnix_common_v1",
+                    "version": "1.0",
                     "source": "Drupal Export",
+                    "category": "Coins",
+                    "sections": [
+                        {
+                            "id": "sec_proof_mint_sets",
+                            "name": "Proof & Mint Sets",
+                            "country": null,
+                            "category": "Coins",
+                            "section_type": "SPECIALTY",
+                            "applies_to_all_countries": true
+                        },
+                        {
+                            "id": "sec_bulk_lots",
+                            "name": "Bulk Lots & Accumulations",
+                            "country": null,
+                            "category": "Coins",
+                            "section_type": "SPECIALTY",
+                            "applies_to_all_countries": true
+                        }
+                    ],
+                    "sets": [
+                        {
+                            "id": "set_11824",
+                            "name": "GB 1965 YEAR SET VFPLUS",
+                            "code": "11824",
+                            "country": "Great Britain",
+                            "category": "Coins",
+                            "section_id": "sec_proof_mint_sets",
+                            "set_type": "SERIES",
+                            "start_year": 1965,
+                            "end_year": 1965,
+                            "member_skus": ["11824"]
+                        },
+                        {
+                            "id": "lot_36688",
+                            "name": "ELIZ 1964S SHILLINGS X 20 EFPLUS",
+                            "code": "36688",
+                            "country": "Great Britain",
+                            "category": "Coins",
+                            "section_id": "sec_bulk_lots",
+                            "set_type": "LOT",
+                            "start_year": 1964,
+                            "end_year": 1964,
+                            "expected_items_count": 20,
+                            "member_skus": ["36688"]
+                        },
+                        {
+                            "id": "lot_99999",
+                            "name": "WORLD MIXED COINS 1KG ACCUMULATION",
+                            "code": "99999",
+                            "country": null,
+                            "category": "Coins",
+                            "section_id": "sec_bulk_lots",
+                            "set_type": "LOT",
+                            "expected_items_count": 1,
+                            "member_skus": ["99999"]
+                        }
+                    ],
                     "items": [
                         {
                             "sku": "11824",
                             "title": "GB 1965 YEAR SET VFPLUS",
-                            "country": "COIN SETS / CASED ITEMS",
+                            "country": "Great Britain",
+                            "section_name": "Proof & Mint Sets",
                             "year": 1965,
                             "inventory": { "status": "FOR_SALE", "sell_price": 15.0 }
                         },
                         {
                             "sku": "36688",
                             "title": "ELIZ 1964S SHILLINGS X 20 EFPLUS",
-                            "country": "BULK LOTS",
+                            "country": "Great Britain",
+                            "section_name": "Bulk Lots & Accumulations",
                             "year": 1964,
+                            "is_lot": true,
+                            "lot_count": 20,
                             "inventory": { "status": "FOR_SALE", "sell_price": 25.0 }
                         },
                         {
                             "sku": "99999",
                             "title": "WORLD MIXED COINS 1KG ACCUMULATION",
-                            "country": "BULK COLLECTIONS",
+                            "country": null,
+                            "section_name": "Bulk Lots & Accumulations",
                             "year": null,
+                            "is_lot": true,
+                            "lot_count": 1,
                             "inventory": { "status": "FOR_SALE", "sell_price": 30.0 }
                         }
                     ]
@@ -668,21 +777,27 @@ class OcfImporterTest {
             assertNull(worldBulkItem.countryName, "World mixed lot must have null country")
             assertNull(worldBulkItem.countryId, "World mixed lot must have null countryId")
 
-            // Recommendation 3: Map Coin Sets / Cased Items to catalog_section (Proof & Mint Sets)
+            // Recommendation 3: Map Coin Sets / Cased Items to single All-Countries catalog_section (Proof & Mint Sets)
             assertEquals("Proof & Mint Sets", setItem.sectionName)
             assertNotNull(setItem.sectionId)
             val proofSection = sectionRepo.getSectionById(setItem.sectionId!!).firstOrNull()
             assertNotNull(proofSection)
             assertEquals("Proof & Mint Sets", proofSection.name)
             assertEquals("SPECIALTY", proofSection.sectionType)
+            assertNull(proofSection.countryId, "Proof & Mint Sets section must use All Countries scope (null countryId)")
+            assertTrue(proofSection.appliesToAllCountries, "Proof & Mint Sets section must set appliesToAllCountries=true")
 
-            // Recommendation 4: Map Bulk Lots / Collections to inventory_lot or collectible_set with set_type = LOT
+            // Recommendation 4: Map Bulk Lots / Collections to single All-Countries section and collectible_set with set_type = LOT
             assertEquals("Bulk Lots & Accumulations", bulkGbItem.sectionName)
             assertNotNull(bulkGbItem.sectionId)
             val bulkSection = sectionRepo.getSectionById(bulkGbItem.sectionId!!).firstOrNull()
             assertNotNull(bulkSection)
             assertEquals("Bulk Lots & Accumulations", bulkSection.name)
             assertEquals("SPECIALTY", bulkSection.sectionType)
+            assertNull(bulkSection.countryId, "Bulk Lots & Accumulations section must use All Countries scope (null countryId)")
+            assertTrue(bulkSection.appliesToAllCountries, "Bulk Lots & Accumulations section must set appliesToAllCountries=true")
+            assertEquals("Bulk Lots & Accumulations", worldBulkItem.sectionName)
+            assertEquals(bulkSection.id, worldBulkItem.sectionId, "World bulk lot must reuse the single Bulk Lots & Accumulations section")
 
             val invGb = inventoryRepo.getInventoryItemsForReferenceItem(bulkGbItem.id).first().first()
             assertTrue(invGb.customAttributes.contains("\"lot_type\":\"LOT\""))
@@ -704,6 +819,7 @@ class OcfImporterTest {
             assertNotNull(worldLotSet, "World lot must exist in collectible_set")
             assertEquals("LOT", worldLotSet.setType)
             assertNull(worldLotSet.countryId, "World lot collectible_set must have null countryId")
+            assertEquals(bulkSection.id, worldLotSet.sectionId)
         }
 
     @Test
@@ -726,7 +842,9 @@ class OcfImporterTest {
             val payload =
                 """
                 {
+                  "format": "omnix_common_v1",
                   "source": "Coins on a Budget",
+                  "category": "Coins",
                   "items": [
                     {
                       "drupal_nid": 101,
@@ -796,22 +914,26 @@ class OcfImporterTest {
             val payload =
                 """
                 {
+                  "format": "omnix_common_v1",
                   "source": "Coins on a Budget",
                   "category": "Coins",
                   "items": [
                     {
+                      "sku": "frac_au",
                       "country": "Australia",
                       "title": "Australia 1/2 Penny 1914H",
                       "face_value": "1/2d",
                       "year": 1914
                     },
                     {
+                      "sku": "frac_gb",
                       "country": "Great Britain",
                       "title": "Great Britain 1/2 Farthing 1844",
                       "face_value": "1/2 Farthing",
                       "year": 1844
                     },
                     {
+                      "sku": "frac_nl",
                       "country": "Netherlands",
                       "title": "Netherlands 2 1/2 Cents 1941",
                       "face_value": "2 1/2 Cents",
@@ -856,6 +978,7 @@ class OcfImporterTest {
             val payload =
                 """
                 {
+                    "format": "omnix_common_v1",
                     "source": "Coins on a Budget",
                     "category": "Coins",
                     "items": [
@@ -912,29 +1035,45 @@ class OcfImporterTest {
         }
 
     @Test
-    fun testOcfImport_notesDeduplicatedAgainstDerivedTitle() =
+    fun testOcfImporterPreservesTitlesLocationsAndNotesVerbatim() =
         runTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
             val database = OmnixDatabase(driver)
             val referenceItemsRepository = ReferenceItemsRepository(database, driver)
-            val jsonImporter = createJsonImporter(database, driver)
+            val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, kotlinx.coroutines.Dispatchers.IO)
+            val jsonImporter = createJsonImporter(database, driver, inventoryRepository = inventoryRepo)
             val importer = OcfQuickJsImporter(jsonImporter)
 
             val payload =
                 """
                 {
-                  "source": "Coins on a Budget",
+                  "format": "omnix_common_v1",
+                  "source": "Coins on a Budget Drupal 7",
                   "category": "Coins",
+                  "conditions": [
+                    { "code": "VF", "name": "Very Fine" }
+                  ],
                   "items": [
                     {
                       "drupal_nid": 201,
                       "sku": "201",
                       "country": "Belgium",
+                      "title": null,
                       "face_value": "1 Franc",
                       "denomination": "Franc",
                       "year": 1951,
-                      "description_clean": "BELGIE"
+                      "additional_text": "BELGIE",
+                      "condition_grade": "VF",
+                      "status": "FOR_SALE",
+                      "sell_price": 2.00,
+                      "inventory": { "status": "FOR_SALE", "sell_price": 2.00, "location": "Store Stock > Tray 1" }
                     },
                     {
                       "drupal_nid": 202,
@@ -944,12 +1083,17 @@ class OcfImporterTest {
                       "face_value": "1/-",
                       "denomination": "Shilling",
                       "year": 1959,
-                      "description_clean": "SCOTTISH TYPE KEY DATE"
+                      "description_clean": "SCOTTISH TYPE KEY DATE",
+                      "condition_grade": "VF",
+                      "status": "FOR_SALE",
+                      "sell_price": 5.00,
+                      "inventory": { "status": "FOR_SALE", "sell_price": 5.00, "location": "Vault Tray A > Slot 4" }
                     },
                     {
                       "drupal_nid": 203,
                       "sku": "203",
                       "country": "Angola",
+                      "title": null,
                       "face_value": "5 Kwanzas",
                       "denomination": "Kwanza",
                       "year": 1977,
@@ -959,29 +1103,34 @@ class OcfImporterTest {
                 }
                 """.trimIndent()
 
-            val result = importer.importOcf(payload, "notes_dedup_test.json")
+            val result = importer.importOcf(payload, "verbatim_preservation_test.json")
             assertEquals(3, result.importedCount)
             assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
 
             val allRefs = referenceItemsRepository.getAllReferenceItems().first()
             val bel = allRefs.first { it.dataSourceItemId == "201" }
             assertNull(bel.title)
-            assertNull(bel.additionalText, "Pure country note 'BELGIE' must be removed")
+            assertEquals("BELGIE", bel.additionalText, "additional_text must be preserved verbatim")
             assertNull(bel.details["Notes"], "details['Notes'] must not exist")
 
             val gb = allRefs.first { it.dataSourceItemId == "202" }
-            assertNull(gb.title, "Title must be null when country + face_value + year exist")
-            assertEquals(
-                "Scottish - KEY DATE",
-                gb.additionalText,
-                "Distinguishing title and deduplicated note must be merged into additionalText",
-            )
+            assertEquals("Scottish", gb.title, "Title must be preserved verbatim without wiping")
+            assertEquals("SCOTTISH TYPE KEY DATE", gb.additionalText, "Notes/description must be preserved verbatim")
             assertNull(gb.details["Notes"], "details['Notes'] must not exist")
 
             val ang = allRefs.first { it.dataSourceItemId == "203" }
             assertNull(ang.title)
-            assertEquals("NO DATE TYPE", ang.additionalText, "Duplicate year '(1977)' must be stripped and stored in additionalText")
+            assertEquals("NO DATE TYPE (1977)", ang.additionalText, "Year parentheticals must not be stripped from notes")
             assertNull(ang.details["Notes"], "details['Notes'] must not exist")
+
+            val belInv = inventoryRepo.getInventoryItemsForReferenceItem(bel.id).first().single()
+            assertEquals("Store Stock > Tray 1", belInv.locationQuantities.single().locationName)
+            val gbInv = inventoryRepo.getInventoryItemsForReferenceItem(gb.id).first().single()
+            assertEquals("Vault Tray A > Slot 4", gbInv.locationQuantities.single().locationName)
+
+            val conditionsRepo = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database)
+            val conditionCodes = conditionsRepo.getAllConditions().first().map { it.code }
+            assertEquals(listOf("VF"), conditionCodes, "CIRC must not be auto-injected on Drupal imports")
         }
 
     @Test
@@ -1194,4 +1343,523 @@ class OcfImporterTest {
 
         assertEquals(embeddedCore, cliCore, "OcfScript.SCRIPT and tools/ocf_to_omnix.js core must stay in sync")
     }
+
+    @Test
+    fun testSpecialtySectionsCreatedOnceWithAllCountriesScope() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            val database = OmnixDatabase(driver)
+            val sectionRepo = CatalogSectionRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val setRepo =
+                CollectibleSetRepository(
+                    database = database,
+                    dispatcher = kotlinx.coroutines.Dispatchers.IO,
+                    referenceItemsRepository = referenceItemsRepository,
+                )
+            val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, kotlinx.coroutines.Dispatchers.IO)
+            val importer = OcfQuickJsImporter(createJsonImporter(database, driver, sectionRepo, setRepo, inventoryRepo))
+
+            val payloadOne =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "source": "Drupal Coins",
+                  "category": "Coins",
+                  "sections": [
+                    {
+                      "id": "sec_proof_mint_sets",
+                      "name": "Proof & Mint Sets",
+                      "country": null,
+                      "category": "Coins",
+                      "section_type": "SPECIALTY",
+                      "applies_to_all_countries": true
+                    },
+                    {
+                      "id": "sec_bulk_lots",
+                      "name": "Bulk Lots & Accumulations",
+                      "country": null,
+                      "category": "Coins",
+                      "section_type": "SPECIALTY",
+                      "applies_to_all_countries": true
+                    }
+                  ],
+                  "items": [
+                    { "sku": "SET-GB", "title": "GB 1970 Proof Set", "country": "Great Britain", "section_name": "Proof & Mint Sets", "year": 1970 },
+                    { "sku": "SET-CA", "title": "Canada 1975 Proof Set", "country": "Canada", "section_name": "Proof & Mint Sets", "year": 1975 },
+                    { "sku": "LOT-AU", "title": "Australia Mixed Coins x 10", "country": "Australia", "section_name": "Bulk Lots & Accumulations", "is_lot": true, "year": 1965 },
+                    { "sku": "LOT-WORLD", "title": "World Mixed Coins 1kg", "country": null, "section_name": "Bulk Lots & Accumulations", "is_lot": true, "year": null }
+                  ]
+                }
+                """.trimIndent()
+
+            val payloadTwo =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "source": "Drupal Coins Batch 2",
+                  "category": "Coins",
+                  "sections": [
+                    {
+                      "id": "sec_proof_mint_sets_b2",
+                      "name": "Proof & Mint Sets",
+                      "country": null,
+                      "category": "Coins",
+                      "section_type": "SPECIALTY",
+                      "applies_to_all_countries": true
+                    },
+                    {
+                      "id": "sec_bulk_lots_b2",
+                      "name": "Bulk Lots & Accumulations",
+                      "country": null,
+                      "category": "Coins",
+                      "section_type": "SPECIALTY",
+                      "applies_to_all_countries": true
+                    }
+                  ],
+                  "items": [
+                    { "sku": "SET-US", "title": "USA 1980 Proof Set", "country": "USA", "section_name": "Proof & Mint Sets", "year": 1980 },
+                    { "sku": "LOT-FR", "title": "France Lot of 5 Coins", "country": "France", "section_name": "Bulk Lots & Accumulations", "is_lot": true, "year": 1950 }
+                  ]
+                }
+                """.trimIndent()
+
+            val res1 = importer.importOcf(payloadOne, "batch1.json")
+            assertTrue(res1.errors.isEmpty(), "Batch 1 errors: ${res1.errors}")
+            val res2 = importer.importOcf(payloadTwo, "batch2.json")
+            assertTrue(res2.errors.isEmpty(), "Batch 2 errors: ${res2.errors}")
+
+            val coinsCat = database.collectiblesQueries.getCategoryByCodeOrName("coins").executeAsOneOrNull()
+            assertNotNull(coinsCat, "Coins category must exist")
+            val coinSections = sectionRepo.getSectionsByCategory(coinsCat.id).first()
+            val proofSections = coinSections.filter { it.name == "Proof & Mint Sets" }
+            val bulkSections = coinSections.filter { it.name == "Bulk Lots & Accumulations" }
+
+            assertEquals(1, proofSections.size, "Proof & Mint Sets must only exist once per category")
+            assertEquals(1, bulkSections.size, "Bulk Lots & Accumulations must only exist once per category")
+
+            val proofSection = proofSections.single()
+            val bulkSection = bulkSections.single()
+            assertNull(proofSection.countryId)
+            assertTrue(proofSection.appliesToAllCountries)
+            assertEquals("SPECIALTY", proofSection.sectionType)
+            assertNull(bulkSection.countryId)
+            assertTrue(bulkSection.appliesToAllCountries)
+            assertEquals("SPECIALTY", bulkSection.sectionType)
+
+            val allItems = referenceItemsRepository.getAllReferenceItems().first()
+            listOf("SET-GB", "SET-CA", "SET-US").forEach { sku ->
+                val item = allItems.first { it.dataSourceItemId == sku }
+                assertEquals(proofSection.id, item.sectionId, "Set item $sku must point to canonical Proof & Mint Sets section")
+            }
+            listOf("LOT-AU", "LOT-WORLD", "LOT-FR").forEach { sku ->
+                val item = allItems.first { it.dataSourceItemId == sku }
+                assertEquals(bulkSection.id, item.sectionId, "Bulk item $sku must point to canonical Bulk Lots & Accumulations section")
+            }
+        }
+
+    @Test
+    fun testSequentialMultiCategoryDrupalImportPreservesGbSectionScopes() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            val database = OmnixDatabase(driver)
+            val sectionRepo = CatalogSectionRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(database)
+            val importer = OcfQuickJsImporter(createJsonImporter(database, driver, sectionRepo))
+
+            val coinsSectionsJson =
+                """
+                [
+                  {
+                    "id": "sec_gb_george_vi",
+                    "name": "George VI",
+                    "country": "Great Britain",
+                    "category": "Coins",
+                    "start_year": 1937,
+                    "end_year": 1952,
+                    "start_date_num": 19361211,
+                    "end_date_num": 19520206,
+                    "section_type": "TEMPORAL"
+                  },
+                  {
+                    "id": "sec_gb_elizabeth_ii",
+                    "name": "Elizabeth II",
+                    "country": "Great Britain",
+                    "category": "Coins",
+                    "start_year": 1953,
+                    "end_year": 2022,
+                    "start_date_num": 19520206,
+                    "end_date_num": 20220908,
+                    "section_type": "TEMPORAL"
+                  },
+                  {
+                    "id": "sec_fr_fifth_rep",
+                    "name": "Fifth Republic",
+                    "country": "France",
+                    "category": "Coins",
+                    "start_year": 1958,
+                    "end_year": null,
+                    "start_date_num": 19581004,
+                    "end_date_num": null,
+                    "section_type": "TEMPORAL"
+                  },
+                  {
+                    "id": "sec_proof_mint_sets",
+                    "name": "Proof & Mint Sets",
+                    "country": null,
+                    "category": "Coins",
+                    "section_type": "SPECIALTY",
+                    "applies_to_all_countries": true
+                  }
+                ]
+                """.trimIndent()
+
+            val coinsPayload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "source": "Coins on a Budget",
+                  "category": "Coins",
+                  "sections": $coinsSectionsJson,
+                  "items": [
+                    { "sku": "COIN-GB-75", "title": "1975 10 New Pence", "country": "Great Britain", "category": "Coins", "section_name": "Elizabeth II", "year": 1975 },
+                    { "sku": "COIN-FR-75", "title": "1975 10 Francs", "country": "France", "category": "Coins", "section_name": "Fifth Republic", "year": 1975 },
+                    { "sku": "COIN-CA-75", "title": "1975 10 Cents", "country": "Canada", "category": "Coins", "year": 1975 },
+                    { "sku": "COIN-NZ-74", "title": "1974 1 Dollar Xth British Commonwealth Games", "country": "New Zealand", "category": "Coins", "year": 1974 },
+                    { "sku": "SET-GB-70", "title": "GB 1970 Proof Set", "country": "Great Britain", "category": "Coins", "section_name": "Proof & Mint Sets", "year": 1970 }
+                  ]
+                }
+                """.trimIndent()
+
+            val banknotesPayload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "source": "Coins on a Budget",
+                  "category": "Banknotes",
+                  "items": [
+                    { "sku": "NOTE-US-75", "title": "1975 1 Dollar", "country": "United States", "category": "Banknotes", "year": 1975 }
+                  ]
+                }
+                """.trimIndent()
+
+            val stampsPayload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "source": "Coins on a Budget",
+                  "category": "Stamps",
+                  "items": [
+                    { "sku": "STAMP-FR-75", "title": "1975 1 Franc Stamp", "country": "France", "category": "Stamps", "year": 1975 },
+                    { "sku": "33274", "title": "BAHRAIN O/PRINT 1NP ON ELIZ 5D", "country": "World Stamps", "category": "Stamps" },
+                    { "sku": "35263", "title": "TANGANYKA GEORGE V 2 SHILLINGs", "country": "World Stamps", "category": "Stamps" },
+                    { "sku": "33785", "title": "GUERNSEY £5.00 STAMP AND COIN PRESENTATION PACK", "country": "Guernsey", "category": "Stamps", "year": 2004 }
+                  ]
+                }
+                """.trimIndent()
+
+            val medalsPayload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "source": "Coins on a Budget",
+                  "category": "Medals_Tokens",
+                  "items": [
+                    { "sku": "MEDAL-DE-75", "title": "1975 Commemorative Medal", "country": "Germany", "category": "Medals_Tokens", "year": 1975 },
+                    { "sku": "33803", "title": "QUEEN ELIZABETH 80TH B/DAY MEDALLION", "country": "Tokens/ Medallions", "category": "Medals_Tokens", "year": 2006 },
+                    { "sku": "18966", "title": "royal wedding medallion 1981", "country": null, "category": "Medals_Tokens", "year": 1981 }
+                  ]
+                }
+                """.trimIndent()
+
+            assertTrue(importer.importOcf(coinsPayload, "coins_coins.json").errors.isEmpty())
+            assertTrue(importer.importOcf(banknotesPayload, "coins_banknotes.json").errors.isEmpty())
+            assertTrue(importer.importOcf(stampsPayload, "coins_stamps.json").errors.isEmpty())
+            assertTrue(importer.importOcf(medalsPayload, "coins_medals_tokens.json").errors.isEmpty())
+
+            val coinsCat = database.collectiblesQueries.getCategoryByCodeOrName("coins").executeAsOneOrNull()
+            assertNotNull(coinsCat, "Coins category must exist")
+
+            val gbCountry = countriesRepo.getCountryByName("Great Britain")
+            assertNotNull(gbCountry, "Great Britain must exist")
+            val frCountry = countriesRepo.getCountryByName("France")
+            assertNotNull(frCountry, "France must exist")
+
+            val elizabethSec = sectionRepo.getSectionById("sec_gb_elizabeth_ii").firstOrNull()
+            assertNotNull(elizabethSec, "sec_gb_elizabeth_ii must exist")
+            assertEquals(coinsCat.id, elizabethSec.categoryId)
+            assertEquals(gbCountry.id, elizabethSec.countryId, "Elizabeth II must stay scoped to Great Britain")
+            assertFalse(elizabethSec.appliesToAllCountries)
+
+            val georgeSec = sectionRepo.getSectionById("sec_gb_george_vi").firstOrNull()
+            assertNotNull(georgeSec, "sec_gb_george_vi must exist")
+            assertEquals(coinsCat.id, georgeSec.categoryId)
+            assertEquals(gbCountry.id, georgeSec.countryId, "George VI must stay scoped to Great Britain")
+            assertFalse(georgeSec.appliesToAllCountries)
+
+            val franceSec = sectionRepo.getSectionById("sec_fr_fifth_rep").firstOrNull()
+            assertNotNull(franceSec, "Generic non-GB temporal section in OCF must be imported faithfully")
+            assertEquals(coinsCat.id, franceSec.categoryId)
+            assertEquals(frCountry.id, franceSec.countryId)
+            assertFalse(franceSec.appliesToAllCountries)
+
+            val allCategories = database.collectiblesQueries.getAllCategories(limit = 100L, offset = 0L).executeAsList()
+            val allSections = allCategories.flatMap { cat -> sectionRepo.getSectionsByCategory(cat.id).first() }
+            val allProofSections = allSections.filter { it.name == "Proof & Mint Sets" }
+            assertEquals(1, allProofSections.size, "Proof & Mint Sets must exist exactly once across the entire database")
+            assertEquals(coinsCat.id, allProofSections.single().categoryId)
+            assertNull(allProofSections.single().countryId)
+            assertTrue(allProofSections.single().appliesToAllCountries)
+
+            val allNonCoinCategories = allCategories.filter { it.id != coinsCat.id }
+            assertEquals(3, allNonCoinCategories.size, "Banknotes, Stamps, Medals & Tokens categories must exist")
+            allNonCoinCategories.forEach { foreignCat ->
+                val catSections = sectionRepo.getSectionsByCategory(foreignCat.id).first()
+                assertTrue(
+                    catSections.isEmpty(),
+                    "Category '${foreignCat.name}' (${foreignCat.id}) must have no sections, found: ${catSections.map { it.name }}",
+                )
+            }
+
+            val allItems = referenceItemsRepository.getAllReferenceItems().first()
+            assertEquals("sec_gb_elizabeth_ii", allItems.first { it.dataSourceItemId == "COIN-GB-75" }.sectionId)
+            assertEquals("sec_fr_fifth_rep", allItems.first { it.dataSourceItemId == "COIN-FR-75" }.sectionId)
+            assertEquals(allProofSections.single().id, allItems.first { it.dataSourceItemId == "SET-GB-70" }.sectionId)
+            val unsectionedSkus =
+                listOf(
+                    "COIN-CA-75",
+                    "COIN-NZ-74",
+                    "NOTE-US-75",
+                    "STAMP-FR-75",
+                    "33274",
+                    "35263",
+                    "33785",
+                    "MEDAL-DE-75",
+                    "33803",
+                    "18966",
+                )
+            unsectionedSkus.forEach { sku ->
+                val item = allItems.first { it.dataSourceItemId == sku }
+                assertNull(item.sectionId, "Item '$sku' must not receive a sectionId")
+                assertNull(item.details["Section"], "Item '$sku' must not carry Section in details")
+            }
+        }
+
+    @Test
+    fun testValidationRejectsMissingOrUnsupportedFormatAndCommerceOnlyArchive() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val importer = OcfQuickJsImporter(createJsonImporter(database, driver))
+
+            val missingFormat = """{"source": "Legacy", "category": "Coins", "items": [{"sku": "C1", "title": "Coin 1"}]}"""
+            val missingRes = importer.importOcf(missingFormat, "missing_format.json")
+            assertEquals(0, missingRes.importedCount)
+            assertTrue(missingRes.errors.any { it.contains("format", ignoreCase = true) })
+
+            val unsupportedFormat = """{"format": "omnix_unknown_v9", "category": "Coins", "items": []}"""
+            val unsupportedRes = importer.importOcf(unsupportedFormat, "bad_format.json")
+            assertEquals(0, unsupportedRes.importedCount)
+            assertTrue(unsupportedRes.errors.any { it.contains("format", ignoreCase = true) })
+
+            val commerceOnly = """{"format": "omnix_common_v1", "customers": [{"fullName": "Alice"}], "orders": []}"""
+            val commerceRes = importer.importOcf(commerceOnly, "commerce_only.json")
+            assertEquals(0, commerceRes.importedCount)
+            assertTrue(commerceRes.errors.any { it.contains("commerce", ignoreCase = true) })
+        }
+
+    @Test
+    fun testValidationRejectsHeaderCountMismatches() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val refRepo = ReferenceItemsRepository(database, driver)
+            val importer = OcfQuickJsImporter(createJsonImporter(database, driver))
+
+            val payload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Coins",
+                  "header": {
+                    "total_items": 5,
+                    "sections_count": 2
+                  },
+                  "sections": [],
+                  "items": [
+                    { "sku": "C1", "title": "1950 Coin", "year": 1950 }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importOcf(payload, "count_mismatch.json")
+            assertEquals(0, result.importedCount)
+            assertTrue(result.errors.size >= 2, "Expected total_items and sections_count mismatch errors: ${result.errors}")
+            assertTrue(refRepo.getAllReferenceItems().first().isEmpty(), "Fail-fast validation must persist zero items")
+        }
+
+    @Test
+    fun testValidationRejectsMissingSkuDuplicateSkuAndBlankUnidentifiedItem() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val importer = OcfQuickJsImporter(createJsonImporter(database, driver))
+
+            val missingSku = """{"format": "omnix_common_v1", "category": "Coins", "items": [{"title": "Unidentified"}]}"""
+            val missingRes = importer.importOcf(missingSku, "missing_sku.json")
+            assertEquals(0, missingRes.importedCount)
+            assertTrue(missingRes.errors.any { it.contains("identifier", ignoreCase = true) })
+
+            val duplicateSku =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Coins",
+                  "items": [
+                    { "sku": "DUP-1", "title": "First Coin" },
+                    { "sku": "DUP-1", "title": "Second Coin" }
+                  ]
+                }
+                """.trimIndent()
+            val dupRes = importer.importOcf(duplicateSku, "dup_sku.json")
+            assertEquals(0, dupRes.importedCount)
+            assertTrue(dupRes.errors.any { it.contains("duplicate", ignoreCase = true) })
+
+            val blankItem =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Coins",
+                  "items": [
+                    { "sku": "BLK-1", "country": "Great Britain" }
+                  ]
+                }
+                """.trimIndent()
+            val blankRes = importer.importOcf(blankItem, "blank_item.json")
+            assertEquals(0, blankRes.importedCount)
+            assertTrue(blankRes.errors.any { it.contains("unidentifiable", ignoreCase = true) })
+        }
+
+    @Test
+    fun testValidationRejectsPseudoCountryInvalidStatusNegativePriceInvalidQtyAndMalformedDates() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val refRepo = ReferenceItemsRepository(database, driver)
+            val importer = OcfQuickJsImporter(createJsonImporter(database, driver))
+
+            val payload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Coins",
+                  "items": [
+                    {
+                      "sku": "BAD-1",
+                      "title": "Bulk Lot Coin",
+                      "country": "BULK LOTS",
+                      "status": "BOGUS_STATUS",
+                      "sell_price": -5.0,
+                      "sold_date": "15/03/2024",
+                      "inventory": {
+                        "status": "OWNED",
+                        "quantity": 0
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importOcf(payload, "bad_fields.json")
+            assertEquals(0, result.importedCount)
+            assertTrue(result.errors.size >= 5, "Expected errors for pseudo-country, status, price, date, qty: ${result.errors}")
+            assertTrue(refRepo.getAllReferenceItems().first().isEmpty())
+        }
+
+    @Test
+    fun testValidationRejectsForeignCategorySectionUndeclaredItemSectionAndDanglingSetMemberSku() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val importer = OcfQuickJsImporter(createJsonImporter(database, driver))
+
+            val foreignSection =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Stamps",
+                  "sections": [
+                    {
+                      "id": "sec_coins_only",
+                      "name": "George V",
+                      "country": "Great Britain",
+                      "category": "Coins"
+                    }
+                  ],
+                  "items": [
+                    { "sku": "ST-1", "title": "Stamp 1", "country": "Great Britain" }
+                  ]
+                }
+                """.trimIndent()
+            val foreignRes = importer.importOcf(foreignSection, "foreign_section.json")
+            assertEquals(0, foreignRes.importedCount)
+            assertTrue(foreignRes.errors.any { it.contains("foreign category", ignoreCase = true) })
+
+            val undeclaredSection =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Coins",
+                  "sections": [],
+                  "items": [
+                    { "sku": "C-1", "title": "1960 Shilling", "country": "Great Britain", "section_name": "Elizabeth II" }
+                  ]
+                }
+                """.trimIndent()
+            val undeclaredRes = importer.importOcf(undeclaredSection, "undeclared_section.json")
+            assertEquals(0, undeclaredRes.importedCount)
+            assertTrue(undeclaredRes.errors.any { it.contains("not declared in sections", ignoreCase = true) })
+
+            val danglingSet =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Coins",
+                  "items": [
+                    { "sku": "C-1", "title": "1960 Shilling", "country": "Great Britain" }
+                  ],
+                  "sets": [
+                    {
+                      "id": "set_dangling",
+                      "name": "Shilling Set",
+                      "category": "Coins",
+                      "member_skus": ["MISSING-SKU"]
+                    }
+                  ]
+                }
+                """.trimIndent()
+            val danglingRes = importer.importOcf(danglingSet, "dangling_set.json")
+            assertEquals(0, danglingRes.importedCount)
+            assertTrue(danglingRes.errors.any { it.contains("unknown item SKU", ignoreCase = true) })
+        }
 }

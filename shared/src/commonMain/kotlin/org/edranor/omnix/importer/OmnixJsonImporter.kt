@@ -307,6 +307,8 @@ class OmnixJsonImporter(
         // Ensure default catalog publishers are assigned for all countries in the imported category
         val targetCategory = categoriesRepository.getCategoryById(targetCatId)
         val targetCatCode = (targetCategory?.code ?: exportData.categoryName).lowercase()
+        val defaultCatalogsByKey =
+            exportData.defaultCatalogs?.entries?.associate { (k, v) -> k.trim().lowercase() to v.trim() }.orEmpty()
         for ((cId, meta) in countryMetaMap) {
             val existingPublishers = countriesRepository.getCountryDefaultPublishers(cId)
             val (cName, cCode) = meta
@@ -317,57 +319,180 @@ class OmnixJsonImporter(
                     cName.equals("England", ignoreCase = true) ||
                     cCode?.equals("GB", ignoreCase = true) == true
 
-            val currentPubId = existingPublishers[targetCatId]
-            val (defaultPubCode, defaultPubName) =
-                when {
-                    targetCatCode.contains(
-                        "coin",
-                    ) ->
-                        if (isBritish) {
-                            Pair(
-                                "SPINK",
-                                "Spink Standard Catalogue of British Coins",
-                            )
-                        } else {
-                            Pair("KM", "Krause-Mishler Standard Catalog of World Coins")
-                        }
-                    targetCatCode.contains("banknote") || targetCatCode.contains("note") ->
-                        Pair(
-                            "P",
-                            "Pick Standard Catalog of World Paper Money",
-                        )
-                    targetCatCode.contains("stamp") -> if (isBritish) Pair("SG", "Stanley Gibbons") else Pair("Sn", "Scott")
-                    else ->
-                        if (isBritish) {
-                            Pair(
-                                "SPINK",
-                                "Spink Standard Catalogue of British Coins",
-                            )
-                        } else {
-                            Pair("KM", "Krause-Mishler Standard Catalog of World Coins")
-                        }
-                }
+            val explicitCode =
+                defaultCatalogsByKey[cName.trim().lowercase()]
+                    ?: cCode?.trim()?.lowercase()?.let { defaultCatalogsByKey[it] }
+                    ?: defaultCatalogsByKey["default"]
 
+            val currentPubId = existingPublishers[targetCatId]
+            val publisherPair =
+                if (!explicitCode.isNullOrBlank()) {
+                    resolvePublisherDisplayName(explicitCode)
+                } else {
+                    when {
+                        targetCatCode.contains("coin") ->
+                            if (isBritish) {
+                                Pair("SPINK", "Spink Standard Catalogue of British Coins")
+                            } else {
+                                Pair("KM", "Krause-Mishler Standard Catalog of World Coins")
+                            }
+                        targetCatCode.contains("banknote") || targetCatCode.contains("note") ->
+                            Pair("P", "Pick Standard Catalog of World Paper Money")
+                        targetCatCode.contains("stamp") ->
+                            if (isBritish) Pair("SG", "Stanley Gibbons") else Pair("Sn", "Scott")
+                        else -> null
+                    }
+                } ?: continue
+
+            val (defaultPubCode, defaultPubName) = publisherPair
             val expectedPubId = publishersRepository.getOrCreatePublisher(defaultPubCode, defaultPubName, true)
             if (currentPubId == null || (isBritish && targetCatCode.contains("coin") && currentPubId != expectedPubId)) {
                 countriesRepository.setCountryDefaultPublisher(cId, targetCatId, expectedPubId)
             }
         }
 
+        var existingCountriesLoaded = false
+        val dbCountryLookup = mutableMapOf<String, String>()
+
+        suspend fun resolveCountryReference(rawRef: String?): String? {
+            if (rawRef.isNullOrBlank()) return null
+            val trimmed = rawRef.trim()
+            countryIdMap[trimmed]?.let { return it }
+            countryIdMap[trimmed.lowercase()]?.let { return it }
+            countriesRepository.getCountryByName(trimmed)?.let { found ->
+                countryIdMap[trimmed] = found.id
+                countryIdMap[trimmed.lowercase()] = found.id
+                countryIdMap[found.id] = found.id
+                countryIdMap[found.name.lowercase()] = found.id
+                return found.id
+            }
+            if (!existingCountriesLoaded) {
+                existingCountriesLoaded = true
+                val allExisting = countriesRepository.getAllCountries(limit = 5000L).firstOrNull().orEmpty()
+                for (c in allExisting) {
+                    dbCountryLookup[c.id] = c.id
+                    dbCountryLookup[c.id.lowercase()] = c.id
+                    dbCountryLookup[c.name.lowercase()] = c.id
+                    c.displayName?.takeIf { it.isNotBlank() }?.let { dbCountryLookup[it.lowercase()] = c.id }
+                    c.code?.takeIf { it.isNotBlank() }?.let { dbCountryLookup[it.lowercase()] = c.id }
+                }
+            }
+            val matched = dbCountryLookup[trimmed] ?: dbCountryLookup[trimmed.lowercase()]
+            if (matched != null) {
+                countryIdMap[trimmed] = matched
+                countryIdMap[trimmed.lowercase()] = matched
+            }
+            return matched
+        }
+
+        val allowedCategorySlugs = mutableSetOf<String>()
+        val allowedCategoryIds = mutableSetOf<String>()
+        val primaryArchiveCategory =
+            exportData.header?.category?.takeIf { it.isNotBlank() }
+                ?: exportData.categoryName.takeIf { it.isNotBlank() }
+        primaryArchiveCategory?.let { allowedCategorySlugs.add(normalizeCategorySlug(it)) }
+        if (targetCatId.isNotBlank()) {
+            allowedCategoryIds.add(targetCatId)
+            allowedCategorySlugs.add(normalizeCategorySlug(targetCatId))
+        }
+        exportData.items.forEach { exportItem ->
+            exportItem.exportCategory?.category?.let { cat ->
+                allowedCategoryIds.add(cat.id)
+                allowedCategorySlugs.add(normalizeCategorySlug(cat.id))
+                allowedCategorySlugs.add(normalizeCategorySlug(cat.name))
+                cat.code?.takeIf { it.isNotBlank() }?.let { allowedCategorySlugs.add(normalizeCategorySlug(it)) }
+            }
+            exportItem.item.categoryId?.value?.takeIf { it.isNotBlank() }?.let {
+                allowedCategoryIds.add(it)
+                allowedCategorySlugs.add(normalizeCategorySlug(it))
+            }
+            exportItem.item.categoryCode?.takeIf { it.isNotBlank() }?.let {
+                allowedCategorySlugs.add(normalizeCategorySlug(it))
+            }
+            exportItem.item.categoryName?.takeIf { it.isNotBlank() }?.let {
+                allowedCategorySlugs.add(normalizeCategorySlug(it))
+            }
+        }
+
+        val resolvedCategoryCache = mutableMapOf<String, String>()
+
+        suspend fun resolveEntityCategoryId(rawCatId: String): String {
+            resolvedCategoryCache[rawCatId]?.let { return it }
+            val resolved =
+                categoriesRepository.getCategoryById(rawCatId)?.id
+                    ?: categoriesRepository.getCategoryByCodeOrName(rawCatId)?.id
+                    ?: targetCatId
+            resolvedCategoryCache[rawCatId] = resolved
+            return resolved
+        }
+
+        fun isAllowedEntityCategory(
+            rawCatId: String,
+            resolvedCatId: String,
+        ): Boolean {
+            if (allowedCategorySlugs.isEmpty() && allowedCategoryIds.isEmpty()) return true
+            if (rawCatId.isBlank()) return true
+            val slug = normalizeCategorySlug(rawCatId)
+            return slug in allowedCategorySlugs ||
+                resolvedCatId in allowedCategoryIds ||
+                normalizeCategorySlug(resolvedCatId) in allowedCategorySlugs
+        }
+
+        val sectionIdRemap = mutableMapOf<String, String>()
+        val existingSectionsByKey = mutableMapOf<Triple<String, String, String>, String>()
+        val loadedSectionCategories = mutableSetOf<String>()
+
         exportData.sections?.forEach { sec ->
             try {
+                val rawCatId = sec.categoryId.trim()
                 val validCatId =
-                    categoriesRepository.getCategoryById(sec.categoryId)?.id
-                        ?: categoriesRepository.getCategoryByCodeOrName(sec.categoryId)?.id
-                        ?: targetCatId
-                val validCountryId =
-                    sec.countryId?.let { cid ->
-                        countryIdMap[cid] ?: countryIdMap[cid.lowercase()]
+                    if (rawCatId.isNotEmpty()) {
+                        resolveEntityCategoryId(rawCatId)
+                    } else {
+                        targetCatId
                     }
+                if (!isAllowedEntityCategory(rawCatId, validCatId)) {
+                    errors.add("Section '${sec.name}' (${sec.id}) has mismatched category '$rawCatId'")
+                    return@forEach
+                }
+
+                val validCountryId =
+                    if (sec.appliesToAllCountries || sec.countryId.isNullOrBlank()) {
+                        null
+                    } else {
+                        resolveCountryReference(sec.countryId)
+                            ?: catalogSectionRepository?.getSectionById(sec.id)?.firstOrNull()?.countryId
+                            ?: run {
+                                errors.add("Section '${sec.name}' (${sec.id}) references unknown country '${sec.countryId}'")
+                                return@forEach
+                            }
+                    }
+
+                if (validCatId !in loadedSectionCategories) {
+                    loadedSectionCategories.add(validCatId)
+                    catalogSectionRepository?.getSectionsByCategory(validCatId)?.firstOrNull().orEmpty().forEach { existing ->
+                        val key = Triple(validCatId, existing.countryId ?: "", existing.name.trim().lowercase())
+                        existingSectionsByKey.getOrPut(key) { existing.id }
+                    }
+                }
+
+                val dedupeKey = Triple(validCatId, validCountryId ?: "", sec.name.trim().lowercase())
+                val existingCanonicalId = existingSectionsByKey[dedupeKey]
+                val canonicalSecId =
+                    if (existingCanonicalId != null && existingCanonicalId != sec.id) {
+                        sectionIdRemap[sec.id] = existingCanonicalId
+                        existingCanonicalId
+                    } else {
+                        sec.id
+                    }
+                existingSectionsByKey.getOrPut(dedupeKey) { canonicalSecId }
+
                 catalogSectionRepository?.saveSection(
                     sec.copy(
+                        id = canonicalSecId,
                         categoryId = validCatId,
                         countryId = validCountryId,
+                        appliesToAllCountries = validCountryId == null,
                     ),
                 )
             } catch (e: Exception) {
@@ -376,16 +501,6 @@ class OmnixJsonImporter(
             }
         }
 
-        val isDrupalImport =
-            exportData.header?.source?.contains("drupal", ignoreCase = true) == true ||
-                exportData.source.contains("drupal", ignoreCase = true) ||
-                exportData.items.any {
-                    it.source?.id == "src_drupal" ||
-                        it.item.sourceId?.value == "src_drupal" ||
-                        it.source?.name?.contains("drupal", ignoreCase = true) == true ||
-                        it.inventoryItem?.conditionGrade.equals("CIRC", ignoreCase = true) ||
-                        it.item.details["Grade"].equals("CIRC", ignoreCase = true)
-                }
         val archiveUsesImages =
             exportData.items.any {
                 !it.images.isNullOrEmpty() ||
@@ -444,20 +559,10 @@ class OmnixJsonImporter(
                                     ?: cond.code
                             conditionsRepository.addOrUpdateCondition(cond.code, desc, catId)
                         }
-
-                        if (isDrupalImport && condList.none { it.code.trim().equals("CIRC", ignoreCase = true) }) {
-                            conditionsRepository.addOrUpdateCondition("CIRC", "Circulated", catId)
-                        }
                     } catch (e: Exception) {
                         OmnixLogger.e("OmnixJsonImporter", "Failed to synchronize conditions for category '$catId': ${e.message}", e)
                         errors.add("Failed to synchronize conditions for category '$catId': ${e.message}")
                     }
-                }
-            } else if (isDrupalImport) {
-                try {
-                    conditionsRepository.addOrUpdateCondition("CIRC", "Circulated", targetCatId)
-                } catch (e: Exception) {
-                    OmnixLogger.e("OmnixJsonImporter", "Failed to ensure CIRC condition for category '$targetCatId': ${e.message}", e)
                 }
             }
 
@@ -479,13 +584,7 @@ class OmnixJsonImporter(
                     if (!grade.isNullOrBlank() && conditionsRepository != null) {
                         resolveConditionId(grade, targetCatId)
                     }
-                    val rawLoc = exportItem.inventoryItem?.location?.trim()
-                    val loc =
-                        if (isDrupalImport && !rawLoc.isNullOrBlank() && rawLoc.startsWith("Store Stock >", ignoreCase = true)) {
-                            defaultStoreStockLocation(exportItem.item.categoryName ?: exportData.categoryName)
-                        } else {
-                            rawLoc
-                        }
+                    val loc = exportItem.inventoryItem?.location?.trim()
                     if (!loc.isNullOrBlank() && !preResolvedLocations.containsKey(loc)) {
                         val locId =
                             inventoryRepository.ensureLocationExists(
@@ -676,6 +775,7 @@ class OmnixJsonImporter(
                                 id = existingId ?: exportItem.item.id,
                                 categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(categoryIdToUse),
                                 countryId = countryIdToUse?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) },
+                                sectionId = exportItem.item.sectionId?.let { sectionIdRemap[it] ?: it },
                                 dataSourceId = org.edranor.omnix.feature.catalog.domain.DataSourceId(sourceIdToUse),
                                 denominationId = finalDenominationId?.let { org.edranor.omnix.feature.catalog.domain.DenominationId(it) },
                                 title = safeTitle,
@@ -732,12 +832,14 @@ class OmnixJsonImporter(
                                     if (rawStatusStr == "FOR_SALE_VALIDATION") {
                                         org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID
                                     } else {
-                                        try {
+                                        runCatching {
                                             org.edranor.omnix.feature.inventory.domain.InventoryStatus.valueOf(rawStatusStr)
-                                        } catch (_: Exception) {
-                                            org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
-                                        }
+                                        }.getOrNull()
                                     }
+                                if (declaredStatus == null) {
+                                    errors.add("Invalid inventory status '$rawStatusStr' on item '${itemToInsert.id}'")
+                                    continue
+                                }
 
                                 val cleanGrade = invExport.conditionGrade?.trim()
                                 val conditionId =
@@ -777,9 +879,6 @@ class OmnixJsonImporter(
                                         sectionText.contains("Bulk", ignoreCase = true) ||
                                         sectionText.contains("Lot", ignoreCase = true) ||
                                         invExport.customAttributes?.get("is_lot") == "true"
-                                val hasCountry =
-                                    !countryIdToUse.isNullOrBlank() &&
-                                        !exportItem.item.countryName.equals("Unknown Country", ignoreCase = true)
                                 val hasDenomOrTitle =
                                     !itemToInsert.faceValue.isNullOrBlank() ||
                                         itemToInsert.denominationId != null ||
@@ -792,15 +891,13 @@ class OmnixJsonImporter(
                                         exportItem.source?.name.equals("Colnect", ignoreCase = true)
 
                                 // If on migration an item has zero or missing price, it must not be given FOR_SALE status.
-                                // If it is priced FOR_SALE but missing vital catalog fields or (on Drupal import) missing images,
-                                // hold it in FOR_SALE_INVALID.
+                                // If it is priced FOR_SALE but missing vital catalog fields or required media, hold it in FOR_SALE_INVALID.
                                 val isForSaleCandidate =
                                     declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE ||
                                         declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID
                                 val hasMissingOrZeroPrice = askingPrice == null || askingPrice <= 0.0
-                                val missingDrupalMedia = archiveUsesImages && !hasEmbeddedOrReferencedImage
-                                val missingDrupalFields = isDrupalImport && (!hasCountry || missingDrupalMedia)
-                                val missingRequiredSaleFields = !hasYearOrSet || !hasDenomOrTitle || missingDrupalFields
+                                val missingMedia = !isColnectItem && archiveUsesImages && !hasEmbeddedOrReferencedImage
+                                val missingRequiredSaleFields = !hasYearOrSet || !hasDenomOrTitle || missingMedia
                                 val status =
                                     if (isForSaleCandidate && !isColnectItem && hasMissingOrZeroPrice) {
                                         org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
@@ -827,13 +924,7 @@ class OmnixJsonImporter(
 
                                 val locQuantities =
                                     if (!invExport.location.isNullOrBlank()) {
-                                        val rawLocName = invExport.location.trim()
-                                        val locName =
-                                            if (isDrupalImport && rawLocName.startsWith("Store Stock >", ignoreCase = true)) {
-                                                defaultStoreStockLocation(exportItem.item.categoryName ?: exportData.categoryName)
-                                            } else {
-                                                rawLocName
-                                            }
+                                        val locName = invExport.location.trim()
                                         val locId = preResolvedLocations[locName]
                                         if (locId != null) {
                                             listOf(
@@ -931,25 +1022,29 @@ class OmnixJsonImporter(
 
         exportData.sets?.forEach { setExport ->
             try {
+                val rawSetCatId = setExport.categoryId.trim()
+                val validCatId =
+                    if (rawSetCatId.isNotEmpty()) {
+                        resolveEntityCategoryId(rawSetCatId)
+                    } else {
+                        targetCatId
+                    }
+                if (!isAllowedEntityCategory(rawSetCatId, validCatId)) {
+                    errors.add("Set '${setExport.name}' (${setExport.id}) has mismatched category '$rawSetCatId'")
+                    return@forEach
+                }
                 val existing = collectibleSetRepository?.getSetById(setExport.id)?.firstOrNull()
                 val setId =
                     if (existing != null) {
                         existing.id
                     } else {
-                        val validCatId =
-                            categoriesRepository.getCategoryById(setExport.categoryId)?.id
-                                ?: categoriesRepository.getCategoryByCodeOrName(setExport.categoryId)?.id
-                                ?: targetCatId
-                        val validCountryId =
-                            setExport.countryId?.let { cid ->
-                                countryIdMap[cid] ?: countryIdMap[cid.lowercase()]
-                            }
+                        val validCountryId = resolveCountryReference(setExport.countryId)
                         collectibleSetRepository?.saveSet(
                             CollectibleSetModel(
                                 id = setExport.id,
                                 categoryId = validCatId,
                                 countryId = validCountryId,
-                                sectionId = setExport.sectionId,
+                                sectionId = setExport.sectionId?.let { sectionIdRemap[it] ?: it },
                                 parentSetId = setExport.parentSetId,
                                 name = setExport.name,
                                 code = setExport.code,
@@ -972,7 +1067,11 @@ class OmnixJsonImporter(
                             sequenceOrder = member.sequenceOrder,
                         )
                     } catch (e: Exception) {
-                        // Ignore individual item association errors
+                        OmnixLogger.w(
+                            "OmnixJsonImporter",
+                            "Failed to associate item '${member.referenceItemId}' to set '${setExport.name}': ${e.message}",
+                        )
+                        errors.add("Failed to associate item '${member.referenceItemId}' to set '${setExport.name}': ${e.message}")
                     }
                 }
             } catch (e: Exception) {
@@ -1100,14 +1199,15 @@ class OmnixJsonImporter(
         return if (titleMatches && sourceRefMatches) existingItem.id else null
     }
 
-    private fun defaultStoreStockLocation(categoryName: String?): String {
-        val lower = (categoryName ?: "Coins").lowercase()
-        return when {
-            lower.contains("banknote") || lower.contains("note") -> "Store Banknote Stock"
-            lower.contains("stamp") -> "Store Stamp Stock"
-            lower.contains("medal") || lower.contains("token") -> "Store Medal & Token Stock"
-            lower.contains("coin") -> "Store Coin Stock"
-            else -> "Store ${categoryName ?: "Item"} Stock"
+    private fun normalizeCategorySlug(rawCategory: String): String = rawCategory.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+
+    private fun resolvePublisherDisplayName(code: String): Pair<String, String> =
+        when (code.uppercase()) {
+            "SPINK" -> Pair("SPINK", "Spink Standard Catalogue of British Coins")
+            "KM" -> Pair("KM", "Krause-Mishler Standard Catalog of World Coins")
+            "P", "PICK" -> Pair("P", "Pick Standard Catalog of World Paper Money")
+            "SG" -> Pair("SG", "Stanley Gibbons")
+            "SN", "SCOTT" -> Pair("Sn", "Scott")
+            else -> Pair(code, code)
         }
-    }
 }
