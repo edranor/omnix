@@ -23,14 +23,14 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
    - [Geographic & Thematic Sidebar Navigation](#geographic--thematic-sidebar-navigation)
    - [Visual Image Search](#visual-image-search)
 4. [Adding Items to Your Catalog](#4-adding-items-to-your-catalog)
+   - [EZEntry Quick Add (Ctrl+E / Cmd+E)](#ezentry-quick-add-ctrle--cmde)
    - [Adding Items Manually](#adding-items-manually)
-   - [Importing from Colnect](#importing-from-colnect)
-   - [Importing Spreadsheets (CSV / JSON)](#importing-spreadsheets-csv--json)
+   - [Importing Data (Colnect, OCF, Omnix Backups & Spreadsheets)](#importing-data-colnect-ocf-omnix-backups--spreadsheets)
    - [Adding Photos & Images](#adding-photos--images)
 5. [Managing Your Physical Inventory](#5-managing-your-physical-inventory)
    - [Owned Items vs. Want List](#owned-items-vs-want-list)
-   - [Quick Status Filtering (Owned, Wanted, Sold, Traded)](#quick-status-filtering-owned-wanted-sold-traded)
-   - [Managing Multiple Specimens & Duplicates](#managing-multiple-specimens--duplicates)
+   - [Quick Status Filtering](#quick-status-filtering)
+   - [Managing Multiple Specimens, Lots & Duplicates](#managing-multiple-specimens-lots--duplicates)
    - [Condition, Grading & Certification](#condition-grading--certification)
    - [Physical Locations & Storage](#physical-locations--storage)
    - [Financial Tracking: Cost, Value & Sales](#financial-tracking-cost-value--sales)
@@ -58,9 +58,14 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
     - [Creating a Backup](#creating-a-backup)
     - [Restoring from a Backup](#restoring-from-a-backup)
 11. [Settings & Preferences](#11-settings--preferences)
-    - [Currency & Measurement Units](#currency--measurement-units)
-    - [Configuring Physical Locations](#configuring-physical-locations)
+    - [Currencies & Exchange Rates](#currencies--exchange-rates)
+    - [Embedded Local API Server & AI Keys](#embedded-local-api-server--ai-keys)
+    - [Custom Fonts](#custom-fonts)
+    - [Workspace Folders vs. Physical Storage Locations](#workspace-folders-vs-physical-storage-locations)
+    - [External Tools & Built-in Plugins](#external-tools--built-in-plugins)
     - [Data Transformation & Formatting Rules](#data-transformation--formatting-rules)
+12. [Companion Mode & Wi-Fi Mobile Sync](#12-companion-mode--wi-fi-mobile-sync)
+13. [Selling via Omnix BackOffice & Storefront](#13-selling-via-omnix-backoffice--storefront)
     - [Next Steps & Advanced Features](#next-steps--advanced-features)
 
 ---
@@ -132,18 +137,22 @@ The navigation drawer gives you one-click access to all primary sections:
 | Section | What You Do There |
 | :--- | :--- |
 | **Catalog** | Explore your master reference library, add new items, or import catalog data. |
-| **Inventory** | View and manage everything you physically own, track values, and check your want list. |
-| **Sets** | Group related items into definitive series, commemorative issues, or annual sets. |
-| **Page Sets** | Assemble digital album pages and generate printable PDFs for physical albums. |
-| **Reports** | Run inventory manifests, financial gain/loss summaries, and export want lists. |
-| **Settings** | Configure currencies, storage locations, external tools, and system preferences. |
-| **Configuration > Advanced** | Manage data transformation rules, category schemas, and core taxonomy definitions. |
+| **Inventory** | View and manage everything you physically own, track values, check your want list, or bulk-publish for sale. |
+| **EZEntry Quick Add** | Launch the high-speed specimen & reference intake workbench (`Ctrl+E` / `Cmd+E`). |
+| **Companion Mode** | Switch into the streamlined 4-tab mobile/bourse shell directly on your local database. |
+| **Collections (Sets / Page Sets / Page Templates)** | Group series/sets, design printable album pages, and manage `.omnix` templates. |
+| **Reports** | Run inventory manifests, financial gain/loss summaries, web showcases, and want lists. |
+| **Database** | Import/export data, bulk import images, back up/restore `.db` files, switch/delete databases, or run **Sync to Mobile...**. |
+| **Configuration > Reference Data / Advanced** | Curate Reference Data, Grading Schemas, Layout Blueprints, Import Overrides, and Transformation Rules. |
+| **Settings** | Configure General, Financial, Selling, Locations, Tools, Reports, Report Triggers, APIs, Importers, and Transformation Rules. |
 
 ### Desktop Ergonomics & Keyboard Accelerators
 Omnix adheres to desktop ergonomics standards with responsive modal containers, pinned action footers, and native keyboard accelerators:
+- <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>E</kbd>: Instantly opens **EZEntry Quick Add** from anywhere in the main shell.
+- <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>1</kbd>–<kbd>5</kbd> (or <kbd>F1</kbd>, <kbd>F2</kbd>, <kbd>F4</kbd>, <kbd>F5</kbd>, <kbd>F6</kbd>, configurable in **Settings > General**): Jump directly between **Catalog**, **Inventory**, **Sets**, **Page Sets**, and **Reports**.
 - <kbd>Esc</kbd>: Instantly dismisses or cancels open dialogs, inspectors, and full-screen lightboxes.
 - <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (or <kbd>Cmd</kbd> + <kbd>Enter</kbd> on macOS): Instantly saves or confirms dialog actions without requiring mouse interaction.
-- **Sidebar Dialogs**: High-density editors (such as **Edit Item** and **Edit Inventory Item**) feature an integrated left navigation rail, allowing you to jump directly between general specifications, condition/grading, and photos without vertical scrolling fatigue.
+- **Sidebar Dialogs**: High-density editors (such as **Edit Item** and **Edit Inventory Item**) feature an integrated left navigation rail, allowing you to jump directly between general specifications, condition/grading, financials, selling, notes, and photos without vertical scrolling fatigue.
 
 ---
 
@@ -188,7 +197,15 @@ Omnix includes an integrated **Visual Similarity Search** engine that lets you i
 
 ## 4. Adding Items to Your Catalog
 
-You can populate your collection using three convenient methods:
+You can populate your collection using EZEntry rapid intake, manual entry, or automated imports:
+
+### EZEntry Quick Add (Ctrl+E / Cmd+E)
+For fast cataloging of new coins, stamps, or specimens into your collection (and optionally staging them for sale):
+1. Press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>E</kbd> (or click **EZEntry Quick Add** in the drawer / bolt icon in Inventory).
+2. Type a shorthand line such as `gb 1953 crown vf £5` (supports historical calendar years, pre-decimal denominations like `2/6`, `KM#`/`Spink#`/`SG#` codes, and shorthand monarchs like `gv`, `gvi`, `qe2`).
+3. Omnix matches against local catalog items, built-in **British Coin Concordance**, or **Numista** (when configured under **Settings > APIs**), pre-filling specifications and previewing a live **Storefront Direct** card on the right.
+4. Attach specimen photos from four channels: **drag-and-drop** files, **clipboard paste**, **Wi-Fi smartphone camera** (`/camera`), or a connected **SANE/WIA flatbed scanner**, with 1-click 90° rotation, 1:1 center-square crop, and Obverse/Reverse swap.
+5. Press <kbd>Ctrl</kbd>/<kbd>Enter</kbd> to save to inventory (staying ready for the next item) or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> to save and mark for **Direct** publishing when Selling is enabled.
 
 ### Adding Items Manually
 If you have unique items, unlisted varieties, or prefer typing your own descriptions:
@@ -219,9 +236,10 @@ Omnix provides several pathways to bring collection data into your catalog:
    - Because spreadsheets from Excel or external clubs use widely different column layouts and field names, Omnix uses lightweight **Custom JavaScript Importers** powered by an embedded QuickJS engine.
    - If your spreadsheet does not match the Colnect or Omnix export format, you can register a parsing script under **Settings > Importers** (or select one from the **Custom JS Importer** dropdown in the import dialog) to map your spreadsheet's unique columns into Omnix catalog fields.
 
-4. **Omnix Common Format (OCF / E-Commerce Feeds)**:
-   - For web stores or external catalog databases (such as Shopify, WooCommerce, or Drupal/Ubercart exports), Omnix automatically recognizes the **Omnix Common Format (OCF)** (`"omnix_common_v1"`, as well as legacy `"omnix_catalog_v1"`).
-   - When importing an OCF `.json` file, Omnix Desktop processes catalog & inventory entries (`items[]`), creating catalog reference entries (monarch/period sections, series sets, item specifications) and active physical inventory specimens (`FOR_SALE`), while cleanly ignoring storefront-only sections (`customers[]`, `orders[]`, `pages`) and stripping buyer PII (`Sold To`, `Buyer`, `Email`, `Phone`, etc.).
+4. **Omnix Common Format (OCF / Pre-Sanitized E-Commerce Feeds)**:
+   - Omnix automatically recognizes pre-sanitized **Omnix Common Format (OCF)** files explicitly declaring `"format": "omnix_common_v1"` (or legacy `"omnix_catalog_v1"`).
+   - For legacy Drupal 7 / Ubercart migrations, run `./tools/run_migration_pipeline.sh` first so data is cleaned and buyer PII is scrubbed before import (see [Migration Workflow](../MIGRATION_WORKFLOW.md)). OCF imports validate header counts, SKUs, categories, dates, and sections fail-fast before writing to SQLite; incomplete `FOR_SALE` items missing required fields or photos are held in `FOR_SALE_INVALID` for review.
+   - When importing an OCF `.json` file, Omnix Desktop processes catalog & inventory entries (`items[]`), creating catalog reference entries (monarch/period sections, series sets, item specifications) and active physical inventory specimens, while cleanly ignoring storefront-only sections (`customers[]`, `orders[]`, `pages`) and stripping buyer PII.
    - By default, sold items do not create inventory records in Omnix Desktop; check **"Include sold inventory items"** in the import dialog when selecting an OCF `.json` file to include `SOLD` specimens (with non-PII references like `Order #...` preserved and buyer PII omitted).
 
 ### Data Cleansing & Filtering at Import (`cleanItem`)
@@ -280,19 +298,23 @@ To allocate an item to your inventory:
 2. Click **+ Add to Inventory** (or **Add to Want List**).
 3. Specify your acquisition details and click **Save**.
 
-### Quick Status Filtering (Owned, Wanted, Sold, Traded)
+### Quick Status Filtering
 Located prominently in the top bar of the **Inventory** screen, quick status filter chips provide 1-click dataset filtering without requiring manual search tokens:
 - **All**: Displays your entire inventory collection.
-- **Owned**: Filters exclusively to items currently in your physical possession.
-- **Wanted**: Filters to items on your active want list.
-- **Sold**: Displays records of copies you have sold or deaccessioned.
-- **Traded**: Displays records of copies transferred via collector trades.
+- **Owned**: Items currently in your physical possession.
+- **For Sale** & **For Sale (Invalid)**: Items staged or published for sale (with `For Sale (Invalid)` flagging imported items missing required sale fields or photos).
+- **Reserved**: Items currently on hold for a buyer inquiry or active Storefront checkout lock.
+- **Wanted**: Items on your active want list.
+- **In Transit**: Purchased or incoming items awaiting arrival.
+- **Sold**, **Traded**, & **Disposal**: Disposed copies retained for financial history and gain/loss reporting.
 
-### Managing Multiple Specimens & Duplicates
+### Managing Multiple Specimens, Lots & Duplicates
 If you own multiple copies of the same collectible (for example, a mint never hinged copy in an album, a used copy in a duplicate stockbook, and a third copy for trading):
 1. Open the catalog item.
 2. Click **+ Add Another Copy**.
 3. Assign each copy its own independent condition, storage location, and purchase cost.
+
+- **Inventory Lots (`Purchase as Lot...`)**: When acquiring bulk auction lots or mixed collections, group multiple inventory copies into a shared **Inventory Lot** (`inventory_lot`) so acquisition cost allocates pro-rata across member specimens.
 
 ### Condition, Grading & Certification
 Accurate condition tracking is vital for collectors:
@@ -300,10 +322,10 @@ Accurate condition tracking is vital for collectors:
 - **Grading & Certification**: Record third-party grading certificates (e.g., *PCGS*, *NGC*, *PSE*, *BPA*) along with certificate numbers and assigned grades.
 
 ### Physical Locations & Storage
-Keep track of exactly where your collectibles live:
-- Create a hierarchy of physical locations under **Settings > Locations** (for example: `Living Room Safe > Album 1 > Page 12` or `Bank Vault > Box B`).
-- When allocating an inventory item, select its location from the dropdown.
-- When you want to find an item in real life, filter the Inventory screen by location to see everything stored in that album, box, or drawer.
+Keep track of where your collectibles live:
+- Manage your physical storage hierarchy under **Configuration > Reference Data -> Locations** (or via **Inventory -> Manage Locations** / inline location creation in EZEntry), for example `Living Room Safe > Album 1 > Page 12` or `Bank Vault > Box B`. *(Note: **Settings > Locations** configures filesystem folders on disk for databases, backups, templates, and plugins.)*
+- When allocating an inventory item, select its physical location from the dropdown.
+- Filter the Inventory screen by location whenever you want to inspect everything stored in a specific album, box, or tray.
 
 ### Financial Tracking: Cost, Value & Sales
 Omnix helps you monitor your collection’s financial health:
@@ -547,39 +569,56 @@ If you move to a new computer or wish to roll back changes:
 
 ## 11. Settings & Preferences
 
-Customize Omnix to match your collecting habits by visiting **Settings** in the navigation drawer:
+Customize Omnix to match your collecting habits by visiting **Settings** in the navigation drawer (10 sections: **General**, **Financial**, **Selling**, **Locations**, **Tools**, **Reports**, **Report Triggers**, **APIs**, **Importers**, and **Transformation Rules**):
 
-### Currency & Measurement Units
-- **Primary Currency**: Set your preferred display currency (e.g., `USD ($)`, `GBP (£)`, `EUR (€)`). All valuations, costs, and profit calculations will display in this currency.
-- **Measurement Units**: Choose between millimeters (`mm`) and inches (`in`) for stamp and coin dimensions.
+### Currencies & Exchange Rates
+Under **Settings > Financial**, set your preferred base currency (e.g., `USD ($)`, `GBP (£)`, `EUR (€)`) so all valuations, costs, and profit calculations convert consistently. You can also refresh live exchange rates or configure custom QuickJS exchange-rate parsers.
 
-### Embedded Local API Server
-Under **Settings > General**, you can configure Omnix's embedded HTTP server:
-- **Enable Local API Server**: Enables local background communication for the smartphone camera capture bridge, visual search, and browser extensions.
-- **Server Port**: Configures the TCP listening port (default `8765`).
+### Embedded Local API Server & AI Keys
+Under **Settings > APIs**, configure Omnix's embedded HTTP server (for smartphone `/camera` photo capture, visual search, and Wi-Fi Mobile Sync, default port `8765`), Google Gemini AI identification keys, and **Numista API** credentials for EZEntry lookups.
 
 ### Custom Fonts
-Under **Settings > General**, the **Custom Fonts** panel allows you to register custom TrueType (`.ttf`) or OpenType (`.otf`) fonts with two-letter aliases (e.g. `MY`, `G1`). These custom fonts immediately appear in typography selectors across Page Set and Page editors.
+Under **Settings > Reports**, the **AlbumEasy / Page Typography & Custom Fonts** controls let you register TrueType (`.ttf`) or OpenType (`.otf`) fonts with two-letter aliases (`MY`, `G1`, etc.) for use across digital album pages, alongside report themes and confirmations.
 
-### Configuring Physical Locations
-Under **Settings > Locations**, you can build a customized tree of your storage spaces (e.g. *Safe*, *Bookshelf A*, *Lighthouse Binder 1*). These locations become instantly selectable when adding items to your inventory.
+### Workspace Folders vs. Physical Storage Locations
+- **Settings > Locations** configures **filesystem folders** on disk for Databases, Backups, Imports, Exports, Generated PDFs/Reports, UI Layouts, Templates, Reference Data, and Plugins.
+- **Physical storage locations** (safes, binders, boxes, trays) are managed in **Configuration > Reference Data** or inside the **Inventory** screen.
 
 ### External Tools & Built-in Plugins
-Under **Settings > Tools**, you can configure external applications, web searches, and Python plugins. Omnix includes bundled built-in plugins—including Visual Image Search, Image Feature Indexer, Event Hook Tester, and Pre-Decimal Currency Converters—ready for 1-click activation via the **Install Built-in Plugin** button.
+Under **Settings > Tools**, configure web searches, external binaries, and two-way JSON plugins. Omnix includes `manifest.json`-registered bundled plugins—**Coin Data Sanitizer**, **Image Feature Indexer**, **Image Disk Exporter**, **Event Hook Tester**, **React TSX Exporter**, and **Sample Python Plugin**—ready for 1-click installation via **Install Built-in Plugin**.
 
 ### Data Transformation & Formatting Rules
-Located under **Configuration > Advanced** in the navigation drawer, you can inspect, customize, and re-apply automated transformation and parsing rules (e.g. normalizing denomination notation, extracting dimensions, or standardizing catalog aliases). Clicking **Re-apply Formatting Rules** recalculates formatted fields across existing collection items based on your latest rule definitions.
+Located under **Settings > Transformation Rules** (or **Configuration > Advanced** in the drawer), you can inspect, customize, and re-apply automated formatting and parsing rules across existing collection items.
+
+---
+
+## 12. Companion Mode & Wi-Fi Mobile Sync
+
+Taking your collection to a coin fair or stamp bourse works in two ways without any cloud server:
+1. **In-App Companion Mode:** Toggle **Companion Mode** in the navigation drawer to switch any Omnix instance (especially iPad/Android) into a streamlined 4-tab field shell (**Catalog**, **Want List**, **Identify**, **Sync**) operating directly on the local database.
+2. **Peer-to-Peer Wi-Fi Sync (`Database > Sync to Mobile...`):**
+   - Enable the Local API Server under **Settings > APIs** on Desktop, open **Menu (☰) -> Database -> Sync to Mobile...**, and pair via the QR code (saving a persistent pairing key so you do not need to re-scan every time).
+   - On Mobile Companion, tap **Sync** to pull an atomic snapshot over local Wi-Fi, browse offline at the show, log new acquisitions or want-list finds, and merge deltas back to Desktop afterward.
+
+---
+
+## 13. Selling via Omnix BackOffice & Storefront
+
+To list excess stock or run an online shop from your desktop catalog without exposing private collector data:
+1. Enable **Enable Selling Integration** under **Settings > Selling**, configure your **Primary BackOffice URL** (default local daemon `http://127.0.0.1:8090`), optional **Alternate Publish Queue URL** (e.g. your public Omnix Storefront `/api/v1/listings?mode=queue`), API token, and sync interval, then click **Test Connection**.
+2. Use the **Selling** tab when editing an inventory specimen (or select rows in **Inventory** and choose **Bulk Publish to Storefront**) to assign a SKU, asking price, Best Offer bounds, and sales channel (`Direct Showcase` / `Colnect`). Restricted jurisdictions route automatically to Direct only.
+3. Click **Open Omnix BackOffice** from **Settings > Selling** to manage commercial inquiries, print A4 Packing Slips / Commercial Invoices / 4"×6" Shipping Labels, configure Storefront themes & pages, and reconcile completed sales back into your inventory. Note that databases containing `ACTIVE`, `RESERVED`, or `QUEUED` listings cannot be deleted until listings are settled.
 
 ---
 
 ## Next Steps & Advanced Features
 
-Once you have mastered the basics of cataloging and inventory tracking, Omnix offers powerful features for power users:
+Once you have mastered the basics of cataloging and inventory tracking, Omnix offers powerful capabilities for power users:
 
 - **Custom Omnix Page DSL Templates**: Create tailored album page layouts using the readable Omnix Page DSL (`.omnix` files).
 - **Omnix DSL Reporting Templates & Static Website Generator (SSG)**: Turn your collection into valuations, want lists, or standalone searchable HTML websites and Astro/Hugo SSG bundles.
-- **Automated Report Triggers**: Automatically update website exhibits or inventory manifests whenever items are added or edited.
-- **Custom JavaScript Importers**: Write custom QuickJS import scripts to parse bespoke auction catalogs and spreadsheets.
+- **Automated Report Triggers**: Configure automatic report execution on domain events in **Settings > Report Triggers**.
+- **Custom JavaScript Importers**: Write custom QuickJS import scripts under **Settings > Importers** to parse bespoke auction catalogs and spreadsheets.
 - **Two-Way Tool Plugins**: Connect Python scripts, image scanners, and currency converters directly into the item menu.
 
 To explore these capabilities in depth, read the [**Omnix Advanced User Manual**](ADVANCED_USER_GUIDE.md).

@@ -24,17 +24,19 @@ Welcome to the **Omnix Advanced User Manual** — an in-depth technical and arch
 3. [Catalog & Items](#3-catalog--items)
    - [Catalog Extension Menu & Bulk Operations](#catalog-extension-menu--bulk-operations)
    - [Item Context Menu & "Exclude from View"](#item-context-menu--exclude-from-view)
+   - [EZEntry Rapid Intake, Shorthand Grammar & Scanners](#ezentry-rapid-intake-shorthand-grammar--scanners)
    - [Advanced Search & Grouping](#advanced-search--grouping)
    - [View-Specific Layout Editors (Catalog vs Inventory)](#view-specific-layout-editors-catalog-vs-inventory)
    - [Layout Blueprints (Sharing & Syncing Layouts)](#layout-blueprints-sharing--syncing-layouts)
-   - [Viewing and Editing Items](#view-editing-items)
+   - [Viewing and Editing Items](#viewing-and-editing-items)
 4. [Sets & Series (Valuation & Completeness)](#4-sets--series-valuation--completeness)
    - [Set Types & Completeness Tracking](#set-types--completeness-tracking)
    - [Heuristic Auto-Discovery & The Review Queue](#heuristic-auto-discovery--the-review-queue)
    - [Completeness-Driven Set Valuations](#completeness-driven-set-valuations)
    - [Pro-Rata Allocation Hierarchy & Remainder Cent Reconciliation](#pro-rata-allocation-hierarchy--remainder-cent-reconciliation)
 5. [Data Transfer & Security (Import/Export vs Backup/Restore)](#5-data-transfer--security-importexport-vs-backuprestore)
-   - [Embedded QuickJS & Custom Importer Plugins](#embedded-quickjs--custom-importer-plugins)
+   - [Omnix Common Format (OCF) & Fail-Fast Migration Pipeline](#omnix-common-format-ocf--fail-fast-migration-pipeline)
+   - [Embedded QuickJS & Custom Importer Scripts](#embedded-quickjs--custom-importer-scripts)
    - [Bulk Image Import](#bulk-image-import)
 6. [Dynamic Data Mapping: Category Schema vs. Transformation Rules](#6-dynamic-data-mapping-category-schema-vs-transformation-rules)
 7. [Page Sets & Printing](#7-page-sets--printing)
@@ -48,16 +50,21 @@ Welcome to the **Omnix Advanced User Manual** — an in-depth technical and arch
    - [Managing Templates](#managing-templates)
 8. [Templated Reporting System & Static Website Creator](#8-templated-reporting-system--static-website-creator)
    - [Built-In System Templates](#built-in-system-templates)
-   - [Single-File vs. Directory-Bundle SSG Modes](#single-file-vs-directory-bundle-ssg-modes)
-   - [Privacy Filtering & Public Sanitization](#privacy-filtering--public-sanitization)
+   - [Categorized & Alphabetical Group Navigation](#categorized--alphabetical-group-navigation)
    - [Running, Previewing & Customizing Reports](#running-previewing--customizing-reports)
 9. [Inventory Allocation, Lifecycle & Physical Locations](#9-inventory-allocation-lifecycle--physical-locations)
-   - [Tabbed Allocation Dialog (Details, Financials, Certification, Photos)](#allocating--managing-inventory-items-inventoryallocationdialog)
+   - [Digital Page Sets vs. Physical Storage](#digital-page-sets-vs-physical-storage)
+   - [Allocating & Managing Inventory Items (`InventoryAllocationDialog`)](#allocating--managing-inventory-items-inventoryallocationdialog)
+   - [Inventory Lots & Cost Allocation](#inventory-lots--cost-allocation)
+   - [Selling, Storefront Integration & Omnix Commerce Ecosystem](#selling-storefront-integration--omnix-commerce-ecosystem)
    - [Inventory Bulk Operations & Schema Customization](#inventory-bulk-operations--schema-customization)
-10. [Settings & External Tools](#10-settings--external-tools)
-    - [General and Location Settings](#general-and-location-settings)
+10. [Settings, External Tools & Mobile Sync](#10-settings--external-tools)
+    - [Settings Categories (10 Sections)](#general-and-location-settings)
     - [External Tools & Custom Plugins](#external-tools--custom-plugins)
+    - [Embedded Local API Server & Mobile Camera Bridge](#embedded-local-api-server--mobile-camera-bridge)
+    - [Peer-to-Peer Mobile Sync & Companion Mode](#peer-to-peer-mobile-sync--companion-mode)
     - [Custom Importer Scripts Manager](#custom-importer-scripts-manager)
+    - [Automated Report Triggers & Event Automation](#automated-report-triggers--event-automation)
 11. [Appendix: Database Design Architecture](#11-appendix-database-design-architecture)
 12. [Appendix: Formula Engine](#12-appendix-formula-engine)
 
@@ -81,27 +88,31 @@ Omnix organizes its features into a clean, collapsible side navigation drawer ac
 | Menu Section | Destination / Action | Description |
 | :--- | :--- | :--- |
 | **Catalog** | Main Catalog Screen | Master encyclopedia and reference browsing (table, card, and gallery views). |
-| **Inventory** | Inventory Screen | Master physical specimen registry, financial valuation, and stock allocations. |
+| **Inventory** | Inventory Screen | Master physical specimen registry, financial valuation, stock lots, and selling queues. |
+| **EZEntry Quick Add** | EZEntry Workbench (`Ctrl+E` / `Cmd+E`) | Rapid shorthand intake, concordance/Numista lookup, 4-channel photo capture, and Storefront Direct preview. |
+| **Companion Mode** | Field / Bourse Shell | 1-tap toggle into the compact 4-tab mobile/bourse shell operating directly on the local SQLite database. |
 | **Collections** | ▾ *Collapsible* | |
 | ↳ *Sets* | Sets Screen | Curate definitive series, commemorative issues, auto-discovery review queue, completeness-driven valuations, and pro-rata distributions. |
 | ↳ *Page Sets* | Page Sets Screen | Create and curate digital album pages and compile printable vector PDFs via Omnix's native Direct PDF engine. |
 | ↳ *Page Templates* | Templates Screen | Manage Omnix Page DSL (`.omnix`) page layout templates for custom album styling. |
 | **Reports** | Reports Screen | Run valuation, audit, want list, and gain/loss reports, or generate standalone web showcases and SSG directory bundles. |
 | **Database** | ▾ *Collapsible* | |
-| ↳ *Import Data...* | File Picker / Import Dialog | Non-destructive import of Omnix JSON, CSV, or QuickJS-parsed data. |
+| ↳ *Import Data...* | File Picker / Import Dialog | Non-destructive import of OCF (`omnix_common_v1`), Omnix JSON, Colnect CSV, or QuickJS-parsed data. |
 | ↳ *Bulk Import Images...* | Bulk Image Picker | Multi-threaded bulk matcher and importer for local image folders. |
+| ↳ *Sync to Mobile...* | Wi-Fi Mobile Sync Dialog | Generate QR pairing code / monitor peer-to-peer `VACUUM INTO` snapshot & delta sync. |
 | ↳ *Export Data...* | Export Dialog | Export active collections to standalone JSON (with images) or CSV. |
 | ↳ *Backup Database...* | Save Dialog | Create a full 1:1 security backup copy of the active SQLite database file. |
 | ↳ *Restore Database...* | File Picker | Overwrite active workspace state from a previously saved backup file. |
 | ↳ *Switch Database...* | Database Selection | Switch to another collection workspace without quitting the app. |
-| ↳ *Delete Database...* | Confirmation Dialog | Permanently remove a database file from your device. |
+| ↳ *Delete Database...* | Confirmation Dialog | Permanently remove an unlocked database file from your device (blocked while active Storefront listings exist). |
 | **Configuration** | ▾ *Collapsible* | |
-| ↳ *Reference Data* | Reference Data Editor | Centrally curate Categories, Countries, Conditions, and Catalog Publishers. |
+| ↳ *Reference Data* | Reference Data Editor | Centrally curate Categories, Countries, Themes, Conditions, Locations, and Catalog Publishers. |
 | ↳ *Grading Schemas* | Grading Editor | Configure per-category condition codes and custom advanced grading fields. |
-| ↳ *Import/Export Blueprints* | Blueprints Manager | Share and synchronize layout blueprint JSON files across workspaces. |
-| ↳ *Core Fields Default Schema...* | Core Schema Dialog | Customize display labels and default system column mappings. |
+| ↳ *Import/Export UI Layouts* | Layouts Manager | Share and synchronize layout blueprint JSON files across workspaces. |
+| ↳ *Default Item Fields...* | Core Schema Dialog | Customize display labels and default system column mappings. |
 | ↳ *Import Overrides (Global)...* | Import Overrides Editor | Tailor `*_reference_data.json` profile mappings for automated seeding. |
-| **Settings** | Application Settings | Configure General, Locations, Tools, Custom Fonts, and Importers. |
+| ↳ *Data Transformation Rules* | Transformation Rules Editor | Manage import-time field normalization rules and re-apply formatting. |
+| **Settings** | Application Settings | Configure General, Financial, Selling, Locations, Tools, Reports, Report Triggers, APIs, Importers, and Transformation Rules. |
 | **About** | About Dialog | App version info, license agreements, and system diagnostics. |
 | **Exit Omnix** | Exit Action | Safely flush database buffers and exit the application. |
 
@@ -140,7 +151,7 @@ When you create a brand new database, it acts as a completely blank slate. While
 > [!IMPORTANT]
 > **Colnect Reference Data & Plugin Setup**:
 > 1. **Reference Data Blueprint**: A comprehensive Colnect reference data profile is provided at `shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json`. You can copy this file into your local `Omnix/Config/ReferenceData` folder (by default `~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`) if you wish to customize it before importing Colnect CSV files. This guarantees that publishers, default catalogs, short country names, denominations, and starter inventory locations are automatically configured during the import.
-> 2. **Pre-decimal GB Stamps Converter Plugin**: For British (GB) stamps, Colnect often exports face values with irregular apostrophe, shilling, or pence notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of the `pre_decimal_converter.py` plugin is to fix face values like `2'6s` &rarr; `2/6`, `10s` &rarr; `10/-`, and pre-decimal `6p` &rarr; `6d`. Copy `<project_root>/plugins/pre_decimal_converter.py` into your local `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`). In Omnix, register it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). Running this plugin against imported GB items:
+> 2. **Pre-decimal GB Stamps Converter Plugin**: For British (GB) stamps, Colnect often exports face values with irregular apostrophe, shilling, or pence notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). Omnix bundles `pre_decimal_converter.py` inside compose resources and automatically extracts it on startup to `~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`. Register it under **Settings > Tools > Add Tool** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`), or use the cross-platform `cleanItem` QuickJS hook during CSV import. Running it against imported GB items:
 >    - Fixes malformed strings (e.g., `2'6s` &rarr; `2/6`, `10s` &rarr; `10/-`, `6p` &rarr; `6d`) and injects explicit currency symbol prefix/suffix overrides (`_override_currency_prefix`, `_override_currency_suffix`), ensuring values display with their canonical currency symbols (`1d`, `2/6`, `10/-`, `£1`) in cards, tables, the page editor, and album page exports.
 >    - Accurately computes the total numeric value in pence (`face_value_num`, converting 12d per shilling, 240d per pound, and fractions like `½` or `1/2`), allowing items to sort correctly by face value in catalog and inventory views.
 
@@ -215,6 +226,23 @@ Key item actions include:
 - **Add to Page Set**: Adds the reference item to an album page layout.
 - **Custom Tools & Plugins**: Executes registered external tools or scripts directly for the selected item.
 - **Delete**: Permanently removes the item and associated records after confirmation.
+
+### EZEntry Rapid Intake, Shorthand Grammar & Scanners
+
+Opened from anywhere via <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>E</kbd>, the navigation drawer (**EZEntry Quick Add**), or the Inventory toolbar bolt icon, the **EZEntry Workbench** (`EZEntryDialog.kt`) enables high-throughput intake:
+
+- **Single-Line Shorthand Grammar (`IntakeSanitizer` & `IntakeQueryTokenizer`):**
+  - Type natural shorthand such as `gb 1953 crown vf £5`, `gvi 2/6 xf`, or catalog refs like `KM# 907`, `S.4147`, `SG 462`, `Sc 230`, `Mi 120`, `Yt 88`.
+  - Recognizes shorthand monarch tokens (`vic`, `ed7`/`edvii`, `gv`, `gvi`, `qe2`), British pre-decimal denominations (`2/6`, `2/-`, `1/2d`, `1d`), world currencies, condition grades, and asking/purchase prices.
+  - **Calendar Normalization:** Automatically converts non-Gregorian issue dates (Thai Buddhist Era `BE`, Islamic Hijri `AH`, Iranian Solar Hijri `SH`, Taiwan `ROC`), Ancient `BC` dates, No-Date (`ND`), and starred/circa years.
+- **Pluggable Reference Resolvers & Image Rights:**
+  - **Local Catalog Search:** Ranked SQL matching over `reference_item_view`.
+  - **British Coin Concordance (`BritishCoinConcordanceResolver`):** Instant 0ms offline lookup for standard UK coins (Spink, KM#, composition, weight, diameter, edge).
+  - **Numista v3 API (`NumistaReferenceResolver`):** When a Numista key is configured in **Settings > APIs**, queries `api.numista.com/api/v3/types` for specifications. External reference photos fetched from Numista are automatically tagged `ImageRightsStatus.THIRD_PARTY_RESTRICTED` so they remain local reference previews and are never published to public storefronts.
+- **Four-Channel Specimen Photography & Sticky Defaults:**
+  - Attach copies via **drag-and-drop** (multi-file), **clipboard paste**, **Wi-Fi smartphone camera** (`/camera?mode=clip&itemId=__ezentry__`), or desktop **flatbed scanners** (Linux SANE `scanimage` and Windows WIA). Includes 90° clockwise rotation, 1:1 center-square crop, and Obverse/Reverse swap.
+  - Persists sticky session defaults (`Category`, `Location` + inline location creation, `Lot`, `Currency`, `Scanner`, `DPI`).
+- **Live Storefront Preview & Rapid-Fire Submission:** Preview renders the item strictly using `OWNED` specimen photos (`StorefrontCardPreview.kt`). Press <kbd>Ctrl</kbd>/<kbd>Enter</kbd> to save (`OWNED`) and stay open on a blank card for rapid-fire entry, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> to save and mark `DIRECT` for Storefront publishing (when Selling is enabled).
 
 ### Advanced Search & Grouping
 Omnix supports powerful querying using both a visual **Advanced Search Dialog** and a text-based **Search Bar**.
@@ -473,13 +501,22 @@ When you export a category to a CSV, Omnix writes all standard properties along 
 Omnix provides an intelligent, multi-engine import pipeline:
 
 - **Omnix JSON & CSV**: When you import a native Omnix file, the app intelligently scans the metadata tags and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Omnix will recreate them perfectly. You will also be prompted to optionally import any custom **System Settings** found in the file.
-- **Import Directory & Folder Override**: When opening **File > Import Data...**, Omnix defaults to your standard Imports directory (`~/Documents/Omnix/Data/Imports/`), but displays a **Browse...** button (or **Choose Folder...** when empty). Clicking this button allows you to select any folder on your system and immediately scans and lists its supported CSV and JSON files for import.
+- **Import Directory & Folder Override**: When opening **Menu (☰) -> Database -> Import Data...**, Omnix defaults to your standard Imports directory (`~/Documents/Omnix/Data/Imports/`), and displays a **Browse...** button (or **Choose Folder...** when empty). Clicking this button lets you select any folder on your system and scans its supported CSV and JSON files (files > 2 MB are checked rapidly via `SelectFileDialog.detectOcfFileFast`).
 - **Built-in Colnect Importer (QuickJS)**: If you export CSV records from Colnect, Omnix uses its integrated embedded **QuickJS engine** to parse the raw CSV in-memory and convert it into high-fidelity catalog items, standardizing variant groups, publishers, and images automatically without external dependencies.
   > [!TIP]
   > **Pre-import Setup for Colnect**:
   > - **Reference Data Blueprint**: You can copy `shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json` to your local `Omnix/Config/ReferenceData` folder (`~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`) to inspect or customize defaults. This ensures that default catalogs, country display names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
   > - **Pre-decimal GB Stamps Cleansing**: For British stamps, face values like `2'6s` or pre-decimal `6p` can be cleansed at import time using the cross-platform `cleanItem(item)` JavaScript hook (see below). On Desktop, the standalone Python plugin `pre_decimal_converter.py` is also available under `Omnix/Config/Plugins`.
 - **Custom JavaScript Importers (QuickJS)**: Omnix allows collectors to import data from *any* external source, spreadsheet format, or auction export by writing lightweight JavaScript scripts. When you click **Import Data...**, a dropdown lets you select from your registered **Custom Importer Scripts** (configured in **Settings > Importers**). QuickJS executes the script safely in a background coroutine, parsing each CSV row and transforming it into Omnix's canonical JSON schema.
+
+### Omnix Common Format (OCF) & Fail-Fast Migration Pipeline
+
+Omnix supports importing pre-sanitized catalog and inventory feeds via **Omnix Common Format (`"format": "omnix_common_v1"` or legacy `"omnix_catalog_v1"`)**. For the complete Drupal 7 / Ubercart export, cleanup, BackOffice order import, and enrichment workflow, see [**Migration Workflow**](../MIGRATION_WORKFLOW.md).
+
+- **Pre-Import Sanitization (`tools/run_migration_pipeline.sh`):** Legacy dumps must be sanitized before Desktop import via `tools/clean_migration_json.py` + `tools/coin_sanitizer.py`. This keeps monarch sections scoped strictly to `Great Britain` in `Coins`, isolates specialty sections (`Proof & Mint Sets`, `Bulk Lots & Accumulations`) to `All Countries` (`countryId = null`), eliminates pseudo-countries, materializes `sets[]`, prunes dangling `member_skus`, downgrades zero-price `FOR_SALE` items to `OWNED`, and strips buyer PII unconditionally.
+- **Strict Format Detection (`OcfQuickJsImporter.isOcfFormat`):** Payloads must explicitly specify `"format": "omnix_common_v1"` or `"omnix_catalog_v1"` (and must not carry native `dbSchemaVersion`).
+- **Fail-Fast Validation (`tools/ocf_to_omnix.js` / `OcfScript.kt`):** Before modifying SQLite, OCF imports validate header counts (`total_items`, `sections_count`, `sets_count`, `conditions_count`), trimmed unique item identifiers (`sku`, `source_ref`, `drupal_nid`, `id`, with `src_colnect` `catalog_codes` fallback), item identifiability, pseudo-country rejection, valid integer years (`1000..9999`), valid ISO dates (`YYYY-MM-DD`), valid inventory statuses, non-negative prices, `quantity >= 1`, section/set category matching, declared section/set references, and valid `member_skus`. Any error aborts the file with `0` rows written and surfaces diagnostics in the UI.
+- **1:1 Ingestion, Buyer PII Redaction & `FOR_SALE_INVALID`:** Titles, notes/`additionalText`, declared conditions (no undeclared `CIRC` auto-injection), and storage locations are imported verbatim; default publishers are consulted from `default_catalogs`; buyer PII fields remain stripped (`soldTo: null`); **"Include sold inventory items"** (`excludeSoldInventory`) defaults to unchecked so sold history stays in BackOffice; and `FOR_SALE` items missing required sale metadata or images (when the archive uses images) are held cleanly in `FOR_SALE_INVALID` for review.
 
 ### Embedded QuickJS & Custom Importer Scripts
 Under the hood, Omnix embeds the ultra-fast QuickJS JavaScript runtime directly within the application:
@@ -1027,27 +1064,50 @@ Omnix provides a comprehensive system for managing your physical collection, tra
 
 When you add a physical item to your collection (via **"Add to Collection"**, **"Add to Wishlist"**, or by editing an existing copy in the **Inventory** tab or **Inventory screen**), Omnix presents the **Inventory Allocation Dialog**.
 
-To provide a structured and consistent experience across editing workflows, the dialog maintains a stable dialog size organized into four tabs:
-1. **Details**: Configure core lifecycle status, condition grading, category-specific dynamic custom attributes, storage location, and copy quantity.
+To provide a structured and consistent experience across editing workflows, the dialog organizes specimen fields across up to **6 tabs** (`Selling` appears when enabled in **Settings > Selling**):
+1. **Details**: Configure core lifecycle status, condition grading, category-specific dynamic custom attributes, storage location, lot association, and copy quantity.
 2. **Financials**: Comprehensive multi-currency acquisition accounting, valuation equity, and disposition tracking.
 3. **Certification**: Third-party authentication, certification serial numbers, numeric/text grades, and online verification links.
 4. **Item Photos**: Manage high-resolution photos of your physical specimen with live side-by-side comparison against the official catalog reference image.
+5. **Notes**: Chronological specimen and buyer/inquiry notes (`ItemNotes.sq`).
+6. **Selling** *(when Storefront integration is enabled)*: Asking price, currency, Best Offer rules (`allowBestOffer`, `autoAcceptPrice`, `minimumOfferPrice`), listing title override, seller notes, and target channel (`DIRECT` / `COLNECT`).
 
 [![Inventory Allocation Dialog](../screenshots/inventory_allocation_dialog.png)](../screenshots/inventory_allocation_dialog.png)
 *Figure: Inventory Allocation Dialog ("Add to Collection") for configuring lifecycle status, condition grading, physical location, and acquisition financials.*
 
 #### Collector Lifecycle Statuses
-Omnix supports five distinct lifecycle statuses for physical specimens:
-- **`Owned`**: Actively owned items in your collection.
-- **`Wanted`**: Wishlist items you are searching for or plan to acquire.
-- **`In Transit`**: Items purchased or incoming, not yet placed into final physical storage.
-- **`Sold`**: Items permanently disposed of through a sale.
-- **`Traded`**: Items permanently exchanged or traded with another collector.
+Omnix supports nine distinct lifecycle statuses for physical specimens:
+- **`OWNED`**: Actively owned items in your collection.
+- **`FOR_SALE`**: Priced and complete items staged or actively listed for sale.
+- **`FOR_SALE_INVALID`**: Holding status for imported `FOR_SALE` items missing required sale fields (year/set, title/denomination, or required images) awaiting review.
+- **`RESERVED`**: Physical copies placed on temporary hold via buyer inquiry or active Storefront checkout lock.
+- **`WANTED`**: Wishlist items you are searching for or plan to acquire.
+- **`IN_TRANSIT`**: Items purchased or incoming, not yet placed into final physical storage.
+- **`SOLD`**: Items disposed of through a sale.
+- **`TRADED`**: Items exchanged or traded with another collector.
+- **`DISPOSAL`**: Gifted, written-off, or scrapped specimens.
 
 #### Storage Location & Quantity Validation Rules
-- **Active Physical Copies (`Owned`, `In Transit`)**: A storage **Location** (e.g., a stockbook, box, or album page) and a **Quantity** greater than zero are **strictly required**. Omnix validates this before saving to ensure your physical catalog never contains orphaned stock.
+- **Active Physical Copies (`Owned`, `For Sale`, `For Sale (Invalid)`, `Reserved`, `In Transit`)**: A storage **Location** (e.g., a stockbook, box, or album page) and a **Quantity** greater than zero are **required**. Omnix validates this before saving to ensure your physical catalog never contains orphaned stock.
 - **Wishlist Entries (`Wanted`)**: Location is not required, as you do not yet physically possess the item.
-- **Disposed Copies (`Sold`, `Traded`)**: Physical storage location is **optional**. Once an item is sold or traded, its physical slot may be vacated while historical financial records are preserved.
+- **Disposed Copies (`Sold`, `Traded`, `Disposal`)**: Physical storage location is **optional**. Once an item is disposed of, its physical slot may be vacated while historical financial records are preserved.
+
+### Inventory Lots & Cost Allocation
+When acquiring bulk auction parcels or mixed bags (`Purchase as Lot...`), Omnix groups related `inventory_item` holdings under an `inventory_lot` parent and allocates the aggregate cost across individual items via `LotValuationEngine`.
+
+### Selling, Storefront Integration & Omnix Commerce Ecosystem
+
+Omnix participates cleanly in a decoupled four-application commerce architecture without poll-bloating or exposing private collector data:
+- **Omnix Desktop (Catalog & Warehouse Stockroom):** Owns the offline master catalog, physical locations, and `inventory_item_storefront`.
+- **Omnix BackOffice (`127.0.0.1:8090` / `--daemon`):** Commercial desk owning immutable SKUs (`COIN-10001`, ...), inquiry replies, PDF A4 packing slips/invoices/thermal labels, Margin VAT accounting, Storefront CMS, and real-time SSE synchronization (`backoffice.db` isolates buyer PII from `omnix.db`).
+- **Omnix Storefront:** Public SvelteKit web showcase, image server, collector basket/checkout, and ULID event queue.
+- **Omnix Pulse:** Read-only Android/iOS mobile monitor polling `GET /api/v1/pulse/health` via `omnix_pk_...`.
+
+Key Desktop controls:
+- **Opt-In Configuration (`Settings > Selling`):** Toggle **Enable Selling Integration**, configure **Primary BackOffice URL** (default `http://127.0.0.1:8090`), optional **Alternate Publish Queue URL** (`.../api/v1/listings?mode=queue`), Bearer token, and sync interval; test connectivity or focus BackOffice via **Open Omnix BackOffice** (`POST /api/v1/local/show-window`).
+- **3-Tier Sales Channel Resolution (`SalesChannelRegistry`):** Resolves channels from (1) cached live `/api/v1/adapters/capabilities` &rarr; (2) user `<ReferenceDataDir>/sales_channels.json` &rarr; (3) bundled `files/reference_data/sales_channels.json`.
+- **OFAC Restricted Jurisdictions (`BulkPublishStorefrontDialog`):** Restricted jurisdictions automatically route to `DIRECT` showcase-only publishing rather than third-party marketplace channels.
+- **Copyright & DB Deletion Guards:** Only `inventory_item_image` (or local `isCoinOnABudget` stock photos) are eligible for public upload—reference images tagged `THIRD_PARTY_RESTRICTED` are never exported publicly; databases containing `ACTIVE`, `RESERVED`, or `QUEUED` listings cannot be deleted in `Database > Delete Database...`.
 
 #### Financial Tracking & Unrealized Equity (`Financials` Tab)
 For all active collection items, Omnix tracks comprehensive cost basis and market valuation metrics:
@@ -1110,20 +1170,15 @@ To place catalog reference items onto digital pages for printing:
 
 ## 10. Settings & External Tools
 
-The **Settings** screen (accessible via the navigation drawer or top menu) lets you configure application-wide preferences across five dedicated tabs:
+The **Settings** screen (accessible via the navigation drawer or top menu) organizes application-wide preferences across **10 categories**: **General**, **Financial**, **Selling**, **Locations**, **Tools**, **Reports**, **Report Triggers**, **APIs**, **Importers**, and **Transformation Rules**.
 
 ### General and Location Settings
 
-#### 1. General Settings
-- **Theme**: Toggle between Dark, Light, or System default appearance.
-- **Auto-Save Interval**: Configure how frequently Omnix automatically saves workspace states and layout preferences.
-- **UI Font Scaling**: Adjust the global font scale multiplier to increase or decrease text sizing across all screens.
-- **Default Formatting Rules**: Reapply system formatting rules to normalize strings, dates, and currency representations.
-- **Backup on Exit**: Toggle option to automatically create a timestamped SQLite snapshot backup (`<db>_backup_YYYYMMDD.HHmmssSSS.db`) whenever the application window is closed or exited.
-- **Custom Fonts**: Register custom TrueType (`.ttf`) and OpenType (`.otf`) font families to use across your page headers, item captions, paragraphs, and exhibits:
-  - **Font Aliases**: Assign 2-letter uppercase identifiers (e.g. `MY`, `G1`, `FT`) to custom font files.
-  - **Typography Dropdowns**: Registered custom fonts immediately appear alongside built-in fonts in typography selectors across Page Set Settings and Page Attribute dialogs, complete with font previews.
-  - **System Font Discovery**: Discover and register installed system fonts across your operating system.
+#### 1. General & Financial Settings
+- **General (`Settings > General`):** Theme (`Light`, `Dark`, `System`), auto-save interval, global UI font scaling, navigation keyboard shortcut mode (`Both`, `Ctrl/Cmd+1–5`, `F1/F2/F4/F5/F6`, `Disabled`), and automatic exit backup (`<db>_backup_YYYYMMDD.HHmmssSSS.db`).
+- **Financial (`Settings > Financial`):** Default base currency, live exchange-rate refresh via `ExchangeRateService`, and custom QuickJS exchange-rate parser configuration (`default_exchange_rate_parser.js`).
+- **Selling (`Settings > Selling`):** Opt-in BackOffice/Storefront URLs, API token, sync polling interval, connectivity check, and **Open Omnix BackOffice** launcher.
+- **Reports & Custom Fonts (`Settings > Reports`):** HTML report styling/confirmation thresholds and **Custom Fonts** registration (TrueType `.ttf` / OpenType `.otf` font families with 2-letter aliases such as `MY`, `G1`, `FT` and system font discovery for Page Set & Page editors).
 
 #### 2. Locations Settings
 Configure default filesystem directories for all data and configuration operations, organized into two dedicated sections:
@@ -1172,33 +1227,38 @@ You can configure tools via **Settings > Tools**:
       - **IPC Protocol**: Omnix runs the plugin executable, streaming the report's canonical AST as a JSON payload directly into `stdin`.
       - **Output Destination**: Omnix appends `--out <filepath>` to the plugin command arguments. The plugin writes its output directly to the specified path.
       - **File Extension**: The tool definition specifies `outputExtension` (e.g. `".tsx"`), ensuring generated files are created with the correct format extension.
-    - **Bundled Core Plugins (1-Click Install)**: Omnix bundles essential plugins inside the application binary. On startup, Omnix automatically extracts them to `Documents/Omnix/Config/Plugins/` so they are immediately accessible to external interpreters (`python3`, `node`). In **Settings > Tools**, click **Install Built-in Plugin** to register any of the following:
-      - **React TSX Component Exporter (`react_exporter.js`)**: Compiles any report AST into a fully standalone, typed React TypeScript (`.tsx`) component with modern Tailwind/CSS styling, interactive tabbed navigation, live search, summary cards, and thumbnail modals.
-      - **Visual Image Search (`image_search_bridge.py`)**: Search the catalog visually by selecting an image file from your computer. Automatically extracts multi-orientation pHash/dHash, 3D HSV color histograms, denomination/cartouche hashes, and ORB descriptors with adaptive item segmentation and deskew.
-      - **Image Feature Indexer (`image_indexer.py`)**: Multi-threaded OpenCV feature extractor computing 64-bit DCT pHash, 64-bit gradient dHash, 64-bin 3D HSV color histograms, and ORB descriptors stored in SQLite (`image_index`). Triggered automatically on `ON_IMAGE_CHANGED`.
-      - **Event Hook Tester (`event_hook_tester.py`)**: Diagnostic script testing reactive event triggers and logging event details and database item records.
-      - **British Penny Fixer (`british_penny_fix.py`)**: Automatically standardizes British Victorian penny denominations and catalog designations.
-      - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Normalizes irregular historical British notations (e.g. `2'6s` &rarr; `2/6`, `10s` &rarr; `10/-`, `6p` &rarr; `6d`), calculates numeric pence (`face_value_num`) for accurate sorting, and sets currency overrides.
-      - **Sample Python Plugin (`samples/sample_plugin.py`)**: Example starter script demonstrating the Omnix stdin/stdout JSON protocol.
+    - **Bundled Core Plugins (1-Click Install):** Omnix bundles core plugins inside application resources and extracts them on startup to `Documents/Omnix/Config/Plugins/`. In **Settings > Tools**, click **Install Built-in Plugin** to register any `manifest.json` plugin:
+      - **Coin Data Sanitizer (`coin_sanitizer_plugin.py` / `coin_sanitizer.py`)**: Standardizes messy titles, denomination typos, GB monarch/specialty sections, and pre-decimal face values (`ON_ITEM_UPDATED`).
+      - **Event Hook Tester (`event_hook_tester.py`)**: Diagnostic script testing reactive event triggers and logging event metadata (`ON_ITEM_UPDATED`).
+      - **Image Feature Indexer (`image_indexer.py`)**: Multi-threaded OpenCV feature extractor computing 64-bit DCT pHash, 64-bit gradient dHash, 64-bin 3D HSV color histograms, and ORB descriptors stored in SQLite (`image_index`, `ON_IMAGE_CHANGED`).
+      - **Image Disk Exporter (`image_exporter.py`)**: Exports images from SQLite with SHA-256 deduplication and conflict resolution (`ON_IMAGE_CHANGED`).
+      - **Sample Python Plugin (`samples/sample_plugin.py`)**: Starter script illustrating the Omnix `stdin`/`stdout` JSON protocol (`MANUAL`).
+      - **React TSX Component (`react_exporter.js`)**: Compiles report ASTs into standalone typed `.tsx` components (`REPORT_EXPORTER` hook).
+      - *Additional extracted utilities for manual **Add Tool** registration:* `image_search_bridge.py`, `british_penny_fix.py`, `pre_decimal_converter.py`, and `enrich_catalog.py`.
       - *Note*: If you ever modify these scripts and wish to revert to factory versions, click **Restore Plugin Files** in the Install Built-in Plugins dialog.
 
 ### Embedded Local API Server & Mobile Camera Bridge
 
-Omnix embeds a high-performance, zero-dependency local HTTP server (`JvmEmbeddedApiServer`) utilizing Java's built-in `HttpServer`. It provides local inter-process communication, browser extension integration, and seamless smartphone camera capture across your local network:
+Omnix embeds a zero-dependency local HTTP server (`JvmEmbeddedApiServer`) built on Java's `HttpServer`, binding wildcard `0.0.0.0` (default port `8765`, configurable under **Settings > APIs**) so loopback desktop helpers and local-Wi-Fi phones/tablets can connect reliably:
 
-- **Zero-Setup Configuration**: Configurable in **Settings > General** under **Local API Server**. Allows enabling/disabling the server and choosing a custom TCP port (default `8765`).
-- **QR Code Mobile Camera Bridge (`/camera`)**:
-  - In the Catalog toolbar (Visual Search) or Item Details header, clicking the Camera icon opens the **Mobile Camera Dialog** displaying a dynamic QR code.
-  - Scanning this QR code with any smartphone connected to the same local Wi-Fi immediately opens the responsive HTML5 `/camera` web interface in the mobile browser.
-  - Uses native HTML file capture (`accept="image/*"` with `capture="environment"`), providing 100% reliable camera capture on iOS Safari and Android Chrome over local HTTP without requiring HTTPS certificates, WebRTC handshakes, or companion app installations.
-  - Allows collectors to snap specimen photos and instantly attach them to the active catalog item (`POST /api/clip-image`), or launch an instant visual similarity search across the entire collection.
-- **Local REST Endpoints**:
-  - `GET /api/status`: Returns server status, version, LAN IP address, bound port, and currently active reference item info.
-  - `GET /api/active-item`: Retrieves details of the reference item currently selected in the desktop user interface.
-  - `GET /camera`: Serves the responsive mobile camera capture interface with interactive shutter, flash/source selection, and preview.
-  - `POST /api/clip-image` / `POST /api/upload-photo`: Ingests an image (URL, base64, or multipart binary), persists it to the database, and attaches it to the target or active reference item.
-  - `POST /api/visual-search`: Executes visual similarity search against the active catalog using base64 image data and broadcasts ranked matches to the desktop UI.
-  - `POST /api/identify-stamp`: Submits image data to Google Gemini AI (using the user's API key configured in **Settings > API Keys**) for automatic denomination, country, and year identification.
+- **API Server & Service Credentials (`Settings > APIs`):** Toggle **Enable Local API Server**, customize TCP port, view bound LAN IP/URL, and configure Google Gemini AI and **Numista API** keys.
+- **QR Code Mobile Camera Bridge (`/camera`):** Clicking the Camera icon in the Catalog toolbar, Item Details header, or EZEntry opens a pairing QR code (`/camera` or `/camera?mode=clip&itemId=__ezentry__` with selectable LAN IP). Smartphones capture high-resolution photos over local HTTP without HTTPS certificates or companion installs.
+- **Local REST Endpoints:**
+  - `GET /api/status`: Server health, app version, LAN IP, active port, and currently active/EZEntry target item metadata.
+  - `GET /camera`: Serves the HTML5 mobile camera interface (supports `?itemId=` and EZEntry clipboard mode).
+  - `POST /api/clip-image` / `POST /api/upload-photo`: Ingests image data (URL, base64, or multipart binary) into the active item, target `itemId`, or EZEntry specimen clipboard.
+  - `POST /api/visual-search`: Executes native visual similarity search against the active database and broadcasts ranked matches to the desktop UI.
+  - `POST /api/identify-stamp`: Submits image data to Google Gemini AI for denomination, country, and year identification.
+  - `GET /api/sync/info`, `GET /api/sync/download`, `POST /api/sync/merge-deltas`: Peer-to-peer collection sync endpoints (see below).
+
+### Peer-to-Peer Mobile Sync & Companion Mode
+
+Omnix supports field browsing and acquisition logging without cloud servers via two workflows:
+1. **In-App Companion Mode ("Bourse"):** Toggle **Companion Mode** in the navigation drawer to switch into the 4-tab field interface (**Catalog**, **Want List**, **Identify**, **Sync**) running directly on the local SQLite database.
+2. **Wi-Fi Peer-to-Peer Sync (`Database > Sync to Mobile...`):**
+   - **Initial & Full Snapshot:** Desktop checkpoints WAL buffers and executes `VACUUM INTO` (`AppOrchestrator.createSnapshot`), then streams the consistent `.db` snapshot over HTTP `Range` (`206 Partial Content`, 4MB chunks) with `X-Omnix-Database-Hash` SHA-256 verification.
+   - **Persistent Pairing Token (`syncMobileKey`):** Initial QR pairing authorizes the mobile device and optionally persists `syncDesktopAddress` + `syncMobileKey` for one-tap subsequent syncs.
+   - **Bidirectional Delta Merge (`SyncMergeEngine`):** Field edits recorded in `sync_delta_log` (`SqliteSyncDeltaTracker`) are uploaded via `POST /api/sync/merge-deltas` and applied atomically on Desktop.
 
 **Available Placeholders:**
 - `{reference_item.id}`: Internal UUID
@@ -1402,7 +1462,7 @@ When building gallery captions, card templates, or viewing physical inventory da
 #### Storage & Condition
 - `${Location}` → Primary physical storage location path
 - `${Quantity}` or `${Qty}` → Total copy quantity
-- `${Status}` or `${Inventory Status}` → Lifecycle status (`OWNED`, `WANTED`, `IN_TRANSIT`, `SOLD`, `TRADED`)
+- `${Status}` or `${Inventory Status}` → Lifecycle status (`OWNED`, `FOR_SALE`, `FOR_SALE_INVALID`, `RESERVED`, `WANTED`, `IN_TRANSIT`, `SOLD`, `TRADED`, `DISPOSAL`)
 - `${Condition}` or `${Grade}` or `${Condition Name}` → Condition grade description
 - `${Condition Code}` or `${Grade Code}` → Abbreviated grade code (e.g., `MNH`, `VF`)
 - `${Notes}` or `${Remarks}` → Physical inventory notes
@@ -1422,7 +1482,7 @@ Omnix relies on the incredible work of the open-source community and third-party
 - **Kotlin & Compose Multiplatform** (JetBrains)
 - **SQLDelight** (Cash App)
 - **Koin Dependency Injection** (Insert-Koin)
-- **QuickJS Engine** (Fabrice Bellard) — Powering the Colnect importer
+- **QuickJS Engine** (Fabrice Bellard) — Powering Colnect, OCF, custom JS importers, and exchange-rate parser scripts
 - **OpenPDF** — Powering native in-process vector PDF album page compilation
 - **AlbumEasy** (Colin Bogle) — External interchange format support
 - **Colnect** — Providing the massive, community-driven collectibles database that users can import.

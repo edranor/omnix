@@ -33,16 +33,19 @@ This document outlines the architectural patterns, technologies, and structural 
    - [Copy List Thumbnail Previews (`InventoryTab.kt`)](#copy-list-thumbnail-previews-inventorytabkt)
 6f. [Collector Lifecycle & Financial Tracking Engine](#6f-collector-lifecycle--financial-tracking-engine)
    - [Lifecycle Statuses (`InventoryStatus`)](#lifecycle-statuses-inventorystatus)
+   - [Inventory Lots & Cost Allocation (`inventory_lot`)](#inventory-lots--cost-allocation-inventory_lot)
    - [Data Layer & Relational Financial Fields](#data-layer--relational-financial-fields)
    - [Realized & Unrealized Calculations](#realized--unrealized-calculations)
    - [Storage Location Validation Logic](#storage-location-validation-logic)
-6g. [QuickJS Embedded Importer Architecture](#6g-quickjs-embedded-importer-architecture)
+6g. [QuickJS Embedded Importer & OCF Architecture](#6g-quickjs-embedded-importer-architecture)
    - [Component Structure](#component-structure)
    - [The JavaScript Importer Contract](#the-javascript-importer-contract)
    - [Critical Synchronization Requirement](#critical-synchronization-requirement)
    - [Concurrency & Lifecycle](#concurrency--lifecycle)
    - [Reference Data Setup for Colnect Imports](#reference-data-setup-for-colnect-imports)
    - [Pre-Decimal Currency Converter Plugin (`pre_decimal_converter.py`)](#pre-decimal-currency-converter-plugin-pre_decimal_converterpy)
+6h. [EZEntry Rapid Intake Subsystem (`ezentry`)](#6h-ezentry-rapid-intake-subsystem-ezentry)
+6i. [Four-App Omnix Commerce Ecosystem & Storefront Selling (`feature/storefront`)](#6i-four-app-omnix-commerce-ecosystem--storefront-selling-featurestorefront)
 7. [UI Best Practices & "God Files"](#7-ui-best-practices--god-files)
 8. [External Tools & Decoupled Tool Interfaces](#8-external-tools--decoupled-tool-interfaces)
    - [Interface Segregation (`FileSystemManager`, `PlatformProcessLauncher`, `TemplateManager`)](#interface-segregation-filesystemmanager-platformprocesslauncher-templatemanager)
@@ -83,6 +86,9 @@ This document outlines the architectural patterns, technologies, and structural 
 15. [Embedded Local API Server & Mobile Camera Bridge](#15-embedded-local-api-server--mobile-camera-bridge)
     - [Architecture & Components](#architecture--components)
     - [REST API Endpoints](#rest-api-endpoints)
+15b. [Peer-to-Peer Mobile Sync Engine (`feature/sync`) & Companion Dual-Shell (`companion`)](#15b-peer-to-peer-mobile-sync-engine-featuresync)
+    - [Architectural Components & Endpoints](#1-architectural-components)
+    - [Companion 4-Tab Shell vs. In-App Companion Mode](#companion-4-tab-shell-vs-in-app-companion-mode)
 16. [Build & Packaging Prerequisites](#16-build--packaging-prerequisites)
     - [Java Development Kit (JDK 21)](#java-development-kit-jdk-21)
     - [Ubuntu / Debian](#ubuntu--debian)
@@ -143,23 +149,15 @@ Dependencies always point *inward*. The UI knows about the Presentation layer, t
 
 ### Repository Interface Abstraction
 
-All 14 repositories across the codebase expose pure Kotlin interfaces residing in their respective `domain.repository` packages:
-1. `org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository`
-2. `org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository`
-3. `org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository`
-4. `org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository`
-5. `org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository`
-6. `org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository`
-7. `org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository`
-8. `org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository`
-9. `org.edranor.omnix.feature.reports.domain.repository.PageSetRepository`
-10. `org.edranor.omnix.feature.reports.data.ReportsRepository`
-11. `org.edranor.omnix.domain.repository.SettingsRepository`
-12. `org.edranor.omnix.domain.repository.DatabaseSettingsRepository`
-13. `org.edranor.omnix.importer.CustomScriptRepository`
-14. `org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository`
+All 26 repositories registered in `repositoryModule` (`AppModule.kt`) provide modular persistence across catalog, inventory, sets, notes, reporting, scripts, Storefront selling, and reference data:
+1. `ReferenceItemsRepository`, `InventoryRepository`, `ImageRepository`, `TagRepository`, `ThemeRepository`, `VariantsRepository`, `SavedDatasetsRepository`, `CollectibleSetRepository`, `CatalogSectionRepository`, `PublishersRepository`, `ReferenceItemPriceRepository` (`feature.catalog` / `feature.inventory`)
+2. `CategoriesRepository`, `CountriesRepository`, `CountryGroupRepository`, `DataSourcesRepository`, `ConditionsRepository`, `CurrenciesRepository`, `CertificationServicesRepository`, `TransformationRulesRepository` (`feature.referencedata` / `feature.catalog`)
+3. `ReportsRepository`, `PageSetRepository` (`feature.reports`)
+4. `ItemNotesRepository` (`feature.notes`)
+5. `StorefrontRepository` (`feature.storefront`)
+6. `SettingsRepository`, `DatabaseSettingsRepository`, `CustomScriptRepository` (`domain.repository` / `importer`)
 
-Concrete implementations live in `data` packages and are bound to their respective interfaces in Koin (`repositoryModule`).
+Concrete implementations live in `data` packages and are bound in Koin (`repositoryModule`, alongside `SqliteSyncDeltaTracker`, `ExchangeRateService`, and `QuickJsExchangeRateParser`).
 
 ### Domain Use Case Layer
 
@@ -197,7 +195,7 @@ Omnix uses a unidirectional data flow pattern.
 
 We use Koin for DI. The dependency tree is split into modular definitions in `shared/src/commonMain/kotlin/org/edranor/omnix/di/AppModule.kt`:
 - **`appModule`**: Registers UI Use Cases, Exporters, Engines, and all ViewModel factories across Android, iOS, and Desktop.
-- **`repositoryModule`**: Registers all 11 repository implementations mapped strictly to their domain interfaces (e.g., `factory<ReferenceItemsRepository> { ... }`).
+- **`repositoryModule`**: Registers all 26 repository implementations mapped to their domain contracts (e.g., `factory<ReferenceItemsRepository> { ... }`), alongside sync delta tracking, exchange rates, Storefront publishing, and automation coordinators.
 
 **Important Native (iOS) Consideration:**
 When registering ViewModels in `AppModule.kt`, do not use the shorthand `factoryOf(::MyViewModel)`. Because of how Kotlin/Native handles type erasure and nullability, this will cause fatal `NoBeanDefFoundException` crashes on iOS if the ViewModel has nullable parameters.
@@ -398,10 +396,17 @@ Omnix treats collectibles not merely as static catalog entries, but as financial
 
 ### Lifecycle Statuses (`InventoryStatus`)
 - `OWNED`: Actively owned specimen in user collection.
+- `FOR_SALE`: Priced and complete item staged or published for sale.
+- `FOR_SALE_INVALID`: Holding status for imported `FOR_SALE` items missing required sale fields (year/set, denomination/title, or required images) pending curation.
+- `RESERVED`: Physical specimen held by an active buyer inquiry or Storefront checkout lock.
 - `WANTED`: Target wishlist item.
 - `IN_TRANSIT`: Purchased or traded item awaiting physical receipt.
-- `SOLD`: Disposed copy sold to a buyer or auction.
+- `SOLD`: Disposed copy sold to a buyer or through Storefront/BackOffice.
 - `TRADED`: Disposed copy exchanged with a counterparty.
+- `DISPOSAL`: Written-off, gifted, or deaccessioned copy.
+
+### Inventory Lots & Cost Allocation (`inventory_lot`)
+`LotValuationEngine` and `Purchase as Lot...` group multiple `inventory_item` records under a shared `inventory_lot` header (`total_cost`, `currency`, acquisition metadata) and compute pro-rata allocated purchase cost across member specimens.
 
 ### Data Layer & Relational Financial Fields
 The `inventory_item` table and `InventoryItemModel` track:
@@ -411,31 +416,34 @@ The `inventory_item` table and `InventoryItemModel` track:
 - `current_value` (`REAL`): Current market or replacement valuation.
 - `sold_price` (`REAL`): Realized sale price or trade valuation credit.
 - `sold_date` (`TEXT`): Date of sale/disposition (`YYYY-MM-DD`).
-- `disposition_notes` (`TEXT`): Counterparty details, buyer notes, auction lot references.
+- `disposition_notes` (`TEXT`): Counterparty details, buyer notes, order references.
 
 ### Realized & Unrealized Calculations
 Calculated directly in the SQLite projection `inventory_item_view` and mapped to domain models:
-- **Unrealized Gain / Loss**: `current_value - purchase_price` (evaluated whenever both values are present). Displayed in the UI for active holdings (`OWNED`, `IN_TRANSIT`).
-- **Realized Gain / Loss**: `sold_price - purchase_price` (evaluated whenever both values are present). Displayed in the UI for disposed holdings (`SOLD`, `TRADED`).
+- **Unrealized Gain / Loss**: `current_value - total_cost` (where `total_cost = purchase_price + additional_costs`).
+- **Realized Gain / Loss**: `sold_price - total_cost` (evaluated for `SOLD`, `TRADED`, and `DISPOSAL` holdings).
 
 ### Storage Location Validation Logic
 Validation enforced in `InventoryAllocationDialog.kt`:
-- For active holdings (`OWNED`, `IN_TRANSIT`), a valid `location_id` and `quantity > 0` are mandatory (`isLocationRequired = true`).
-- For wishlist targets (`WANTED`) and disposed holdings (`SOLD`, `TRADED`), location selection is optional (`isLocationRequired = false`). This allows collectors to preserve historical transaction records and profit calculations without holding phantom items in physical storage boxes or album pages.
+- For active physical holdings (`OWNED`, `IN_TRANSIT`, `FOR_SALE`, `FOR_SALE_INVALID`, `RESERVED`), a valid `location_id` and `quantity > 0` are required.
+- For wishlist targets (`WANTED`) and disposed holdings (`SOLD`, `TRADED`, `DISPOSAL`), location selection is optional (`isLocationRequired = false`). This preserves historical transaction records without holding phantom items in physical storage.
 
 ---
 
-## 6g. QuickJS Embedded Importer Architecture
+## 6g. QuickJS Embedded Importer & OCF Architecture
 
-Omnix incorporates an embedded JavaScript runtime powered by **QuickJS** (`io.github.dokar3:quickjs-kt`) to parse, transform, and normalize external datasets (such as Colnect CSVs or proprietary collector spreadsheets) directly inside the application process without external Node.js or Python runtimes.
+Omnix incorporates an embedded JavaScript runtime powered by **QuickJS** (`io.github.dokar3:quickjs-kt`) to validate, parse, and transform external datasets (Colnect CSVs, OCF feeds, custom spreadsheets, and exchange-rate feeds) directly inside the application process without external Node.js or Python runtimes.
+
+For the full pre-import Drupal/OCF extraction and sanitization pipeline (`tools/run_migration_pipeline.sh`, `tools/clean_migration_json.py`, `tools/coin_sanitizer.py`), see [**Migration Workflow**](../MIGRATION_WORKFLOW.md).
 
 ### Component Structure
 1. **`CustomScriptRepository` (`importer/CustomScriptRepository.kt`)**: Manages user-registered importer scripts stored in the `custom_script` table (`id`, `name`, `script_content`). Exposed through Koin DI.
 2. **`ColnectQuickJsImporter` (`importer/ColnectQuickJsImporter.kt`)**: Executes the canonical built-in Colnect parsing logic compiled into the application (`ColnectScript.kt`).
-3. **`OcfQuickJsImporter` (`importer/OcfQuickJsImporter.kt`)**: Executes the canonical built-in **Omnix Common Format (OCF)** JSON parsing logic compiled into the application (`OcfScript.kt`), converting `omnix_common_v1` (and backward-compatible `omnix_catalog_v1`) commerce/catalog feeds into standard Omnix JSON with automatic format detection (`isOcfFormat`). Omnix Desktop ingests `items[]` (ignoring `customers[]`, `orders[]`, `pages`), strips buyer PII (`Sold To`, `Buyer`, `Email`, `Phone`, etc.) from `ReferenceItem.details` and `InventoryItem`, and respects `excludeSoldInventory` (default `true`, toggleable via `"Include sold inventory items"` in `SelectFileDialog`).
+3. **`OcfQuickJsImporter` (`importer/OcfQuickJsImporter.kt`)**: Executes the strict fail-fast **Omnix Common Format (OCF)** validator and 1:1 transformer (`OcfScript.kt`), accepting `"omnix_common_v1"` and `"omnix_catalog_v1"` via `isOcfFormat` (and `SelectFileDialog.detectOcfFileFast` for large files > 2 MB), surfacing all validation failures in `ImportResult.errors` before touching SQLite, ignoring commerce-only keys (`customers[]`, `orders[]`, `pages`), stripping buyer PII (`isPiiKey`, `soldTo = null`), and honoring `excludeSoldInventory` (default `true`, toggled via `"Include sold inventory items"`).
 4. **`CustomQuickJsImporter` (`importer/CustomQuickJsImporter.kt`)**: Executes arbitrary user-defined JavaScript parsing scripts stored in `CustomScriptRepository`.
 5. **`OmnixCsvImporter` (`importer/OmnixCsvImporter.kt`)**: Ingests native Omnix CSV files directly.
-6. **`OmnixJsonImporter` (`importer/OmnixJsonImporter.kt`)**: The downstream ingestion engine that deserializes the normalized JSON payload (`OmnixExportData`), staging reference data, catalog items, publisher codes, variants, dynamic schemas, and physical inventory holdings (`inventory_item` + `inventory_item_financial`) into the SQLite database.
+6. **`OmnixJsonImporter` (`importer/OmnixJsonImporter.kt`)**: The downstream ingestion engine that deserializes `OmnixExportData` (including `defaultCatalogs` lookup, declared conditions, section/set error diagnostics, strict `InventoryStatus` parsing, and `FOR_SALE_INVALID` holding checks) into SQLite.
+7. **`QuickJsExchangeRateParser` & `ExchangeRateService` (`feature/referencedata/data/`)**: Executes currency-rate parser scripts (bundled `default_exchange_rate_parser.js`) inside QuickJS to refresh `currency_rate`.
 
 ### The JavaScript Importer Contract
 QuickJS importer scripts support three tiers of interaction:
@@ -504,12 +512,38 @@ For Colnect imports of British (GB) stamps, face values frequently appear with i
 
 ---
 
+## 6h. EZEntry Rapid Intake Subsystem (`ezentry`)
+
+Located under `feature/inventory/domain/ezentry` and `feature/inventory/ui/ezentry` (plus `core/utils/DocumentScannerBridge.jvm.kt`), EZEntry decouples shorthand parsing, reference lookup, multi-channel image acquisition, and rapid submission:
+- **Zero-Latency Domain Sanitizers (`IntakeSanitizer.kt`):** `CoinIntakeSanitizer`, `StampIntakeSanitizer`, `GeneralIntakeSanitizer`, and `IntakeSanitizerRegistry` normalize countries, non-Gregorian calendars (`BE`, `AH`, `SH`, `ROC`, `BC`, `ND`), pre-decimal UK denominations, and redundant title warnings.
+- **Shorthand Query Engine (`IntakeQueryTokenizer.kt`):** Parses shorthand tokens (`gv`, `gvi`, `qe2`, `vic`, `2/6`, catalog codes) into ranked SQL queries over `reference_item_view`.
+- **Pluggable Reference Resolvers (`CollectibleReferenceResolver.kt`):** `BritishCoinConcordanceResolver` (0ms offline UK coin specs) and `NumistaReferenceResolver` (Ktor REST v3 client tagging fetched external images as `ImageRightsStatus.THIRD_PARTY_RESTRICTED` in `images.rights_status`).
+- **Four-Channel Specimen Capture & Workbench UI (`EZEntryDialog.kt`, `EZEntryViewModel.kt`, `EZEntrySubmitUseCase.kt`, `StorefrontCardPreview.kt`):** Supports multi-file drag-and-drop (`onExternalMultiImageDrop`), system clipboard paste, Wi-Fi camera `/camera?mode=clip&itemId=__ezentry__`, and SANE (`scanimage`) / Windows WIA (`powershell`) scanners, plus sticky `EZEntrySettingsExt` persistence.
+
+---
+
+## 6i. Four-App Omnix Commerce Ecosystem & Storefront Selling (`feature/storefront`)
+
+Omnix Desktop integrates with the companion applications while maintaining clean process, GDPR/PII, and copyright boundaries:
+1. **Omnix (`omnix`):** Offline Catalog & Warehouse Stockroom (`Storefront.sq`: `inventory_item_storefront`). Never stores customer emails, addresses, or commerce tables.
+2. **Omnix BackOffice (`omnix-backoffice`):** Desktop/daemon commercial desk running a local HTTP server on `127.0.0.1:8090` (`backoffice.db`, immutable SKU trigger, PDF packing slips/invoices/thermal labels, Margin VAT reports, CMS authoring, real-time Storefront SSE sync).
+3. **Omnix Storefront (`omnix-storefront`):** Self-hosted SvelteKit 5 + Drizzle/SQLite showcase, content-addressed SHA-256 image server, collector accounts/basket/checkout, and monotonic ULID `sync_events` queue.
+4. **Omnix Pulse (`omnix-pulse`):** Read-only Android/iOS KMP monitor polling `/api/v1/pulse/health` using `omnix_pk_...` tokens.
+
+Key `feature/storefront` primitives:
+- **`SalesChannelRegistry`:** 3-tier resolution (live cached `/api/v1/adapters/capabilities` &rarr; `<ReferenceDataDir>/sales_channels.json` &rarr; bundled `files/reference_data/sales_channels.json`).
+- **`StorefrontApiClient` & `BulkPublishStorefrontUseCase`:** Implements the resilient publish cascade (`Primary BackOffice URL :8090` &rarr; `Alternate Publish Queue URL ?mode=queue`), OFAC restricted-country auto-routing to `DIRECT`, `StorefrontPayloadBuilder.SENSITIVE_ATTRIBUTE_KEYS` redaction, and `/api/v1/listings/batch` submission.
+- **`StorefrontSyncOrchestrator`:** Reconciles `ITEM_SOLD`, `ITEM_RESERVED`, `INQUIRY_RECEIVED` (`inventory_item_note`), and `LISTING_ERROR` events cleanly into `InventoryStatus`.
+- **Deletion Guards:** `AppOrchestrator.getDatabaseDeletionLocks` blocks deleting `.db` workspaces containing `ACTIVE`, `RESERVED`, or `QUEUED` Storefront listings.
+
+---
+
 ## 7. UI Best Practices & "God Files"
 
 Because Jetpack Compose makes it incredibly easy to nest UI components, files can quickly balloon into 1000+ line "God Files" (e.g., combining a Screen, 4 Dialogs, and a BottomSheet into one file).
 
 * **Rule:** If a component is a distinct structural piece—such as a `Dialog`, `BottomSheet`, a complex settings tab, or a panel section—it **must** be extracted into its own `.kt` file within a dedicated subpackage (e.g. `tabs` or `components`).
-* **Settings Decomposition**: `SettingsScreen.kt` delegates each tab to dedicated composables: `SettingsGeneralTab.kt` (including `AlbumEasyCustomFontsSettingsPanel.kt`), `SettingsLocationsTab.kt`, and related settings panels.
+* **Settings Decomposition**: `SettingsScreen.kt` delegates across dedicated composables (`SettingsGeneralTab.kt`, `SettingsFinancialTab.kt`, `SettingsStorefrontTab.kt`, `SettingsLocationsTab.kt`, `SettingsApisTab.kt`, `SettingsReportsTab.kt`, `SettingsReportTriggersTab.kt`, plus `SettingsToolsPanel`, `ImportersSettingsPanel`, and `TransformationRulesSettingsPanel`).
 * **Panel Decomposition**: `ColumnSettingsPanel.kt` delegates to modular subcomponents (`ColumnSettingsPanelHeader.kt`, `CardLayoutOptionsSection.kt`, `TableLayoutOptionsSection.kt`, `GalleryLayoutOptionsSection.kt`, `GalleryCaptionSelector.kt`, `ColumnSettingsFieldsSection.kt`).
 * **Dialog Decomposition**: `SetSelectorChip.kt` delegates heavy modal browsing to the dedicated `SetPickerDialog.kt` component, maintaining clean separation of concerns.
 * This improves readability, encourages reusability, minimizes recomposition scope, and keeps file sizes strictly under 300 lines.
@@ -618,13 +652,15 @@ To eliminate manual setup friction, core plugins are bundled directly inside the
    If a user customizes their scripts, `BundledPluginsManager` will not overwrite them unless explicitly requested via "Restore Plugin Files".
 2. **1-Click UI Installation:**
    In **Settings -> Custom Tools**, users can click **"Install Built-in Plugin"** to instantly register any bundled plugin (e.g. Visual Image Search, Image Feature Indexer, Event Hook Tester, British Penny Fixer) with executable, arguments, and lifecycle hooks pre-configured.
-3. **Bundled Core Suite:**
-   - **`image_search_bridge.py`**: Visual similarity search bridge with desktop file selection, multi-orientation pHash/dHash, HSV histograms, and ORB keypoint matching.
-   - **`image_indexer.py`**: Standalone OpenCV feature indexing utility calculating DCT pHash, dHash, HSV color histograms, and ORB keypoints stored in SQLite (`image_index`). Triggered automatically on `ON_IMAGE_CHANGED`.
-   - **`event_hook_tester.py`**: Real-time diagnostic tool for reactive event hooks and metadata verification.
-   - **`british_penny_fix.py`**: Batch normalization for British Victorian pennies.
-   - **`pre_decimal_converter.py`**: Converter for historical British pre-decimal currency (£ s. d. &rarr; pence).
-   - **`samples/sample_plugin.py`**: Starter template for custom Python plugin development.
+3. **Bundled Core Suite (`manifest.json` vs. Additional Extracted Utilities):**
+   - *Registered for 1-click install via `manifest.json`:*
+     - **`coin_sanitizer_plugin.py` / `coin_sanitizer.py`** (`Coin Data Sanitizer`): Standardizes messy coin titles, denomination typos, GB monarch/specialty sections, and pre-decimal face values (`ON_ITEM_UPDATED`).
+     - **`event_hook_tester.py`** (`Event Hook Tester`): Real-time diagnostic tool for reactive event hooks (`ON_ITEM_UPDATED`).
+     - **`image_indexer.py`** (`Image Feature Indexer`): OpenCV feature extractor computing DCT pHash, dHash, HSV histograms, and ORB descriptors (`ON_IMAGE_CHANGED`).
+     - **`image_exporter.py`** (`Image Disk Exporter`): SHA-256 deduplicated image exporter with conflict policies (`ON_IMAGE_CHANGED`).
+     - **`samples/sample_plugin.py`** (`Sample Python Plugin`): Starter stdin/stdout JSON plugin template (`MANUAL`).
+     - **`react_exporter.js`** (`React TSX Component`): Compiles report ASTs into standalone `.tsx` components (`REPORT_EXPORTER` hook).
+   - *Also extracted to `Documents/Omnix/Config/Plugins/` for manual **Settings > Tools > Add Tool** registration:* `image_search_bridge.py`, `british_penny_fix.py`, `pre_decimal_converter.py`, and `enrich_catalog.py`.
 
 ### Catalog Enrichment Engine (`tools/enrich_catalog.py`)
 
@@ -1022,56 +1058,59 @@ Query photos and scanner captures often include dark scanner lids, white album m
 
 ## 15. Embedded Local API Server & Mobile Camera Bridge
 
-Omnix embeds a zero-dependency local HTTP API server (`ApiServer` / `JvmEmbeddedApiServer`) bound to `127.0.0.1` (with configurable TCP port, default `8765`, managed in **Settings > General**). It powers local browser automation, mobile camera bridging, and AI-assisted item identification.
+Omnix embeds a zero-dependency local HTTP API server (`ApiServer` / `JvmEmbeddedApiServer`) bound to wildcard `0.0.0.0` (so both `127.0.0.1` loopback and LAN phones/tablets can connect; default TCP port `8765`, managed in **Settings > APIs**). It powers local browser automation, EZEntry & Item Details mobile camera bridging, AI stamp identification, and peer-to-peer Wi-Fi database sync.
 
 ### Architecture & Components
 
 ```mermaid
 flowchart TD
-    Phone["Smartphone Browser (/camera)"] -->|HTTP GET /camera| ApiServer["JvmEmbeddedApiServer (HttpServer)"]
+    Phone["Smartphone Browser (/camera)"] -->|HTTP GET /camera| ApiServer["JvmEmbeddedApiServer (HttpServer 0.0.0.0)"]
+    Companion["Omnix Companion (MobileSyncClient)"] -->|GET /api/sync/info & /download & POST /merge-deltas| ApiServer
     Phone -->|POST /api/clip-image| ApiServer
     Phone -->|POST /api/visual-search| ApiServer
-    ApiServer --> ActiveItemTracker["ActiveItemTracker (Current Reference Item)"]
+    ApiServer --> ActiveItemTracker["ActiveItemTracker (Active Item & EZEntry Receiver)"]
     ApiServer --> ImageRepo["ImageRepository (Save Image BLOB)"]
     ApiServer --> VisualSearch["NativeVisualSearchUseCase"]
     ApiServer --> Gemini["GeminiAiService (JvmGeminiAiService)"]
     VisualSearch --> AppEventBus["AppEventBus (Broadcast Results)"]
-    AppEventBus --> CatalogUI["CatalogScreen / ItemDetailsScreen"]
+    AppEventBus --> CatalogUI["CatalogScreen / ItemDetailsScreen / EZEntry"]
 ```
 
-1. **`JvmEmbeddedApiServer` (`feature/api/JvmEmbeddedApiServer.kt`)**: Built on the Java Standard Library `com.sun.net.httpserver.HttpServer`. Runs on an independent daemon thread pool (`Executors.newFixedThreadPool(4)`), enabling concurrent image transfers without blocking UI rendering.
-2. **Mobile Camera Web App (`CameraWebPage.kt`)**: Dynamically serves a responsive, dark-themed HTML5 web page to smartphone browsers when users scan the desktop QR code (`MobileCameraDialog.kt`). Uses HTML5 `<input type="file" accept="image/*" capture="environment">` to trigger the smartphone's native camera directly over local HTTP without requiring SSL certificates or WebRTC negotiation.
-3. **`ActiveItemTracker` (`feature/api/ActiveItemTracker.kt`)**: Thread-safe state tracker maintaining the currently selected item UID, category, and title in the desktop UI so incoming camera captures and browser extensions automatically attach photos to the active collectible.
-4. **Cloud AI Identification (`GeminiAiService` / `JvmGeminiAiService.kt`)**: Native integration with Google Gemini AI (`gemini-2.5-flash` / user API key) providing automated item classification, issue year estimation, face value reading, and catalog number extraction.
+1. **`JvmEmbeddedApiServer` (`feature/api/JvmEmbeddedApiServer.kt`)**: Built on `com.sun.net.httpserver.HttpServer`. Runs on an independent daemon thread pool (`Executors.newFixedThreadPool(4)`), enabling concurrent range downloads and image uploads without blocking UI rendering.
+2. **Mobile Camera Web App (`CameraWebPage.kt`)**: Dynamically serves a responsive HTML5 mobile camera interface when users scan a desktop QR code (`MobileCameraDialog.kt` or EZEntry `CameraBridgeQrOverlay`, supporting `?itemId=__ezentry__&mode=clip`). Uses HTML5 `<input type="file" accept="image/*" capture="environment">` over local HTTP without requiring HTTPS certificates or companion app installs.
+3. **`ActiveItemTracker` (`feature/api/ActiveItemTracker.kt`)**: Thread-safe tracker maintaining the currently selected item (`activeItem`) as well as EZEntry specimen photo capture receivers (`hasSpecimenPhotoReceiver()`).
+4. **Cloud AI Identification (`GeminiAiService` / `JvmGeminiAiService.kt`)**: Integration with Google Gemini AI (`gemini-2.5-flash` configured in **Settings > APIs**) providing automated item classification, issue year estimation, face value reading, and catalog number extraction.
 5. **REST API Endpoints**:
-   - `GET /api/status`: Returns server health, active port, LAN IP, and current active item metadata.
-   - `GET /api/active-item`: Retrieves detailed metadata of the active item in the UI.
+   - `GET /api/status`: Returns server health, app version, LAN IP, active port, and current active / EZEntry target item metadata.
    - `GET /camera`: Serves the responsive mobile camera web interface.
-   - `POST /api/clip-image` / `POST /api/upload-photo`: Ingests an image (base64 or binary), stores it via `ImageRepository`, and fires `AppEventBus` image refresh events.
-   - `POST /api/visual-search`: Submits an image for native visual matching against the database.
+   - `POST /api/clip-image` / `POST /api/upload-photo`: Ingests image data (URL, base64, or multipart), stores it via `ImageRepository` or routes to EZEntry clipboard, and fires refresh events.
+   - `POST /api/visual-search`: Submits an image for native perceptual visual matching against the database.
    - `POST /api/identify-stamp`: Calls Gemini AI vision models to identify the collectible.
+   - `GET /api/sync/info`: Returns active database size, file name, SHA-256 snapshot hash, and item counts (authenticated by ephemeral QR token or persistent `syncMobileKey`).
+   - `GET /api/sync/download`: Streams an atomic `VACUUM INTO` database snapshot via HTTP `Range` (`206 Partial Content`, `Accept-Ranges`, `X-Omnix-Database-Hash`).
+   - `POST /api/sync/merge-deltas`: Applies batched JSON delta logs uploaded by a mobile client inside an atomic database transaction.
 
 ---
 
-## 15b. Peer-to-Peer Mobile Sync Engine (`feature/sync`)
+## 15b. Peer-to-Peer Mobile Sync Engine (`feature/sync`) & Companion Dual-Shell (`companion`)
 
-Omnix features a local Wi-Fi synchronization engine enabling desktop workspaces and mobile companion apps (iPadOS, iOS, Android) to synchronize collections, want lists, and inventory changes without third-party cloud servers or external accounts.
+Omnix features a local Wi-Fi synchronization engine enabling desktop workspaces and mobile companions (iPadOS, iOS, Android) to synchronize collections, want lists, and inventory mutations with zero third-party cloud servers.
 
 ### 1. Architectural Components
-1. **Change Tracking (`SqliteSyncDeltaTracker.kt` / `SyncDeltaTracker.kt`)**: 
-   - Tracks mutations across core entities into the `sync_delta_log` SQLite table (`id`, `action_type`, `entity_type`, `entity_id`, `payload`, `created_at`).
-   - Hooks into `InventoryRepository`, `ReferenceItemsRepository`, and `SettingsRepository` to record inserts, updates, and deletes automatically as they occur.
-2. **Conflict Resolution & Merging (`SyncMergeEngine.kt`)**:
-   - Executes bidirectional delta merges using a deterministic last-write-wins (LWW) conflict strategy.
-   - Merges inventory statuses (`OWNED`, `WANTED`, `SOLD`), location quantities, financials (`current_value`, `sold_price`), condition grades, and notes in batch transactions.
-3. **Transport Protocol (`JvmEmbeddedApiServer.kt` & Ktor Client)**:
-   - Desktop acts as a local HTTP sync server when opened or paired.
-   - Endpoints:
-     - `GET /api/sync/delta`: Retrieves recorded deltas since a given timestamp.
-     - `POST /api/sync/delta`: Submits mobile client deltas to desktop.
-     - `GET /api/sync/snapshot`: Transmits full database snapshots for initial pairing.
-4. **UI Single-Action Sync Panel**:
-   - Both Desktop and Mobile Companion feature a streamlined Wi-Fi Sync card that displays paired status, device IP, and a one-tap **Sync Collection** action with live progress indicator.
+1. **Change Tracking (`SqliteSyncDeltaTracker.kt` / `SyncDeltaTracker.kt`)**:
+   - Tracks mutations across `InventoryRepository`, `ReferenceItemsRepository`, `SettingsRepository`, images, and notes into the `sync_delta_log` SQLite table (`id`, `action_type`, `entity_type`, `entity_id`, `payload`, `created_at`).
+2. **Atomic Snapshot Creation & HTTP Range Streaming (`AppOrchestrator.createSnapshot`, `MobileSyncClient.kt`)**:
+   - Before download, Desktop checkpoints WAL (`PRAGMA wal_checkpoint(PASSIVE)`) and executes `VACUUM INTO` to produce a consistent single-file SQLite snapshot, clearing applied delta state cleanly.
+   - `MobileSyncClient` downloads the snapshot in **4 MB** HTTP `Range` chunks directly into `PlatformSnapshotSink` (~256 KB peak stream buffer) and swaps the local DB via `PlatformDatabaseRestorer.{android,ios,jvm}.kt`.
+3. **Conflict Resolution & Merging (`SyncMergeEngine.kt`)**:
+   - Executes transactional delta merges on Desktop (merging images, inventory additions/updates, financial fields, locations, and notes, and auto-provisioning missing currencies/locations as needed).
+4. **Authentication & Pairing (`MobileSyncDialog.kt`, `MobileSyncReceiverDialog.kt`, `PlatformQrScanner`)**:
+   - Initial QR pairing uses short-lived sync tokens and optionally configures persistent `syncDesktopAddress` + `syncMobileKey` credentials so repeat syncs require only one tap.
+
+### Companion 4-Tab Shell vs. In-App Companion Mode
+Omnix supports a two-tier mobile workflow:
+- **Standalone Omnix Companion (`companion/CompanionApp.kt`, `CompanionShell.kt`)**: Launched via `CompanionActivity` on Android or `CompanionViewController()` on iOS, providing a dedicated 4-tab field shell (`CATALOG`, `WANT_LIST`, `IDENTIFY`, `SYNC`), `CompanionItemDetailScreen`, `CompanionTransactionDialogs`, and `CompanionLotTransactionDialogs`.
+- **In-App Companion Mode ("Bourse")**: Users in full `App.kt` (such as iPadOS Split View or tablet setups) can toggle **Companion Mode** directly in the navigation drawer (`AppNavigationDrawer.kt`) to switch immediately to the 4-tab shell against the active local database without needing any network transfer.
 
 ---
 

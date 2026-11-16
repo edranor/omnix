@@ -41,3 +41,5 @@ To run tests against an installed or custom plugins directory instead of Compose
 ```bash
 OMNIX_PLUGINS_DIR="$HOME/Documents/Omnix/Config/Plugins" python3 plugin_tests/run_tests.py
 ```
+
+Additional standalone tooling tests for `coin_sanitizer.py`, `clean_migration_json.py`, and `enrich_catalog.py` live under `tools/` (`python3 tools/test_coin_sanitizer.py`, `python3 tools/test_enrich_catalog.py`).

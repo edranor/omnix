@@ -83,8 +83,9 @@ These recommendations serve as the blueprint for Omnix's compiled factory defaul
 - **Catalog Ref**
 - **Title**
 - **Country**
+- **Section** (Monarch / Ruler / Era or Specialty Section)
 - **Issue Year**
-- **Face Value** / **Denomination**
+- **Face Value** / **Face Value Inscription** / **Denomination**
 - **Composition**
 - **Weight**
 - **Thickness** / **Shape**
@@ -92,6 +93,7 @@ These recommendations serve as the blueprint for Omnix's compiled factory defaul
 - **Orientation**
 - **Known mintage** & **Mints**
 - **Inscriptions**
+- **Additional Text**
 - **Themes** / **Tags**
 - **Description**
 
@@ -130,8 +132,9 @@ These recommendations serve as the blueprint for Omnix's compiled factory defaul
 - **Catalog Ref**
 - **Title**
 - **Country**
+- **Section** (Monarch / Ruler / Era or Specialty Section)
 - **Issue Year**
-- **Face Value** / **Denomination**
+- **Face Value** / **Face Value Inscription** / **Denomination**
 - **Size**
 - **Composition**
 - **Printers**
@@ -150,19 +153,22 @@ Beyond reference catalog data, physical specimen tracking benefits from standard
 - **Specimen Photo** (Thumbnail preview from `inventory_item_image`)
 - **Catalog Ref** & **Title**
 - **Condition Grade** (e.g., MNH, VF, XF, Proof)
-- **Status** (`Owned`, `Wanted`, `In Transit`, `Sold`, `Traded`)
+- **Status** (`Owned`, `For Sale`, `For Sale (Invalid)`, `Reserved`, `Wanted`, `In Transit`, `Sold`, `Traded`, `Disposal`)
 - **Location** (Full storage path, e.g. `Safe > Box 2 > Tray A`)
+- **Lot** (Optional parent acquisition/bulk lot reference)
 - **Quantity**
-- **Purchase Price**
-- **Current Value** (Market replacement valuation)
-- **Unrealized Gain / Loss** (Auto-computed: `Current Value - Purchase Price`)
+- **Purchase Price** & **Additional Costs** (e.g., grading/auction fees)
+- **Current Value** / **Asking Price** & **Selling Channel / SKU** (when published via Storefront/BackOffice)
+- **Certification** (Grading service, numeric/letter grade, certificate number)
+- **Unrealized Gain / Loss** (Auto-computed: `Current Value - Total Cost`)
 - **Acquired From** (Vendor, dealer, auction house)
-- **Realized Disposition Fields** (When status is `Sold` or `Traded`):
+- **Realized Disposition Fields** (When status is `Sold`, `Traded`, or `Disposal`):
   - **Sold Price / Trade Credit**
   - **Sold / Trade Date**
-  - **Realized Gain / Loss** (Auto-computed: `Sold Price - Purchase Price`)
+  - **Realized Gain / Loss** (Auto-computed: `Sold Price - Total Cost`)
   - **Buyer / Counterparty Notes**
 
 ### Item Details Multi-Layer View
+- **Header & Core Tabs**: Structured inspection across **`Details`**, **`Catalogs`**, **`Themes`**, **`Variants`**, **`Sets`**, **`Images`**, **`Inventory`**, and **`Notes`** (chronological specimen/inquiry notes).
 - **Images Tab**: Displays both official catalog reference photos and owned copy photos side-by-side with segmented filter chips (`All`, `Catalog`, `Inventory`), provenance badges (`Cat.` vs `Inv: [Condition] • [Location]`), image captions, and full-screen lightbox zoom/pan inspection.
-- **Inventory Tab**: Card-based list of all owned, wanted, and disposed physical copies with specimen photo thumbnails, condition grades, locations, acquisition sources, and color-coded gain/loss badges.
+- **Inventory Tab**: Card-based list of all owned, for-sale, wanted, and disposed physical copies with specimen photo thumbnails, condition grades, locations, lot/certification details, selling status, and color-coded gain/loss badges.

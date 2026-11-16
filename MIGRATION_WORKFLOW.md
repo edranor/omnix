@@ -88,7 +88,7 @@ Or pass explicit file arguments to `tools/run_migration_pipeline.sh`:
 ## Step 3: Import Catalog & Inventory into Omnix Desktop
 
 1. **Start from a clean database** in Omnix Desktop (create or select a fresh `.db` file so stale un-sanitized sections or sets from earlier imports do not persist).
-2. Open **Settings -> Importers -> Import JSON** (`SelectFileDialog.kt` -> `ImportOrchestrator.kt`).
+2. Open **Menu (☰) -> Database -> Import Data...** (`SelectFileDialog.kt` -> `ImportOrchestrator.kt`). *(Note: **Settings -> Importers** manages Custom JavaScript Import Scripts, whereas JSON/OCF and Colnect CSV files are imported via **Database -> Import Data...**.)*
 3. Select the 4 sanitized category feeds from `/home/robert/PhpstormProjects/coins/export/`:
    - `coins_coins.json`
    - `coins_banknotes.json`

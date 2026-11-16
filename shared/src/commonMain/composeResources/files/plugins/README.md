@@ -58,17 +58,23 @@ Plugins can request reports to be generated automatically upon completion by dec
 
 Omnix comes bundled with core plugins stored in application resources. On application startup, Omnix automatically extracts them to your local `Documents/Omnix/Config/Plugins/` directory without overwriting local modifications.
 
-To activate any of these plugins:
+To activate any of the plugins registered in `manifest.json`:
 1. Open **Settings > Tools**.
 2. Click **Install Built-in Plugin**.
 3. Click **Install** next to the desired tool:
-   - **Visual Image Search (`image_search_bridge.py`)**: Search the catalog visually by selecting an image file from your computer. Automatically extracts multi-orientation pHash/dHash, 3D HSV color histograms, denomination/cartouche hashes, and ORB descriptors with adaptive item segmentation and deskew.
-   - **Image Feature Indexer (`image_indexer.py`)**: Multi-threaded OpenCV feature extractor computing 64-bit DCT pHash, 64-bit gradient dHash, 64-bin 3D HSV color histograms, and ORB keypoint descriptors with packed 16-bit spatial coordinates (36 bytes/keypoint) stored in SQLite (`image_index`). Supports multi-core parallel extraction (`--max-workers`), chunked streaming (`--batch-size`), 480px pre-scale normalization, and adaptive Otsu background/margin segmentation. Automatically triggered on `ON_IMAGE_CHANGED`.
-   - **Event Hook Tester (`event_hook_tester.py`)**: Tests reactive event triggers and inspects event metadata and database item records.
-   - **British Penny Fixer (`british_penny_fix.py`)**: Automatically standardizes British Queen Victoria penny denominations and catalog designations.
-   - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Normalizes historical British notation (`2'6s` &rarr; `2/6`, `6p` &rarr; `6d`, `10s` &rarr; `10/-`) and calculates numeric pence (`face_value_num`).
-   - **Image Disk Exporter (`image_exporter.py`)**: Exports images stored in the SQLite database to an external folder (default: `~/OmnixImages`) with their original filenames (e.g. `<source>-<source_ref>-<colnect_filename>.<ext>`). Validates SHA-256 hashes against existing files to avoid redundant writes. When an existing file has a different hash, resolves conflicts via `--conflict=overwrite` (default), `--conflict=backup`, or `--conflict=skip`. Automatically triggered on `ON_IMAGE_CHANGED` (or run manually with `--all`).
-   - **Sample Python Plugin (`samples/sample_plugin.py`)**: Clean boilerplate demonstrating stdin/stdout JSON IPC.
+   - **Coin Data Sanitizer (`coin_sanitizer_plugin.py` / `coin_sanitizer.py`)**: Standardizes messy titles, corrects denomination typos (e.g. `pennyd` &rarr; `Penny`, `2'6` &rarr; `2/6`), scopes GB monarch/specialty sections, and calculates pre-decimal face values.
+   - **Event Hook Tester (`event_hook_tester.py`)**: Tests reactive event triggers (`ON_ITEM_UPDATED`) and inspects event metadata and database item records.
+   - **Image Feature Indexer (`image_indexer.py`)**: Multi-threaded OpenCV feature extractor computing 64-bit DCT pHash, 64-bit gradient dHash, 64-bin 3D HSV color histograms, and ORB keypoint descriptors stored in SQLite (`image_index`). Automatically triggered on `ON_IMAGE_CHANGED`.
+   - **Image Disk Exporter (`image_exporter.py`)**: Exports images stored in the SQLite database to an external folder (default: `~/OmnixImages`) with SHA-256 deduplication and configurable conflict handling (`--conflict=overwrite`, `backup`, or `skip`). Automatically triggered on `ON_IMAGE_CHANGED` (or run manually with `--all`).
+   - **Sample Python Plugin (`samples/sample_plugin.py`)**: Clean boilerplate demonstrating `stdin`/`stdout` JSON IPC (`MANUAL` hook).
+   - **React TSX Component (`react_exporter.js`)**: Exports report items as an interactive TypeScript React functional component (`.tsx`) via the `REPORT_EXPORTER` hook.
+
+### Additional Bundled Utility Scripts (Manual Tool Registration)
+The following scripts are also extracted to `Documents/Omnix/Config/Plugins/` for manual configuration under **Settings > Tools > Add Tool**:
+- **`image_search_bridge.py`:** External Python visual search bridge using OpenCV feature extraction.
+- **`british_penny_fix.py`:** Batch standardizer for British Queen Victoria penny denominations and catalog designations.
+- **`pre_decimal_converter.py`:** Standalone normalizer for historical British notation (`2'6s` &rarr; `2/6`, `6p` &rarr; `6d`, `10s` &rarr; `10/-`) and numeric pence (`face_value_num`).
+- **`enrich_catalog.py`:** Standalone catalog metadata & numismatic specification enrichment script.
 
 If you ever wish to revert any bundled scripts to factory defaults, click **Restore Plugin Files** in the same dialog.
 

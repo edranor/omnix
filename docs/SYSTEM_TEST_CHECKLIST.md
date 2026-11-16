@@ -32,7 +32,7 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ## Tier 1: 12-Step Sequential Smoke Test
 
-> **Note on Counts**: The checklist below uses a sample file of **10 items** (with 3 items from the year 1943) as a clear example. Substitute your actual test file numbers when verifying.
+> **Note on Counts**: The steps below walk through importing a sample CSV of UK Stamps (1937–1938, e.g. 39 items where `1937` Definite stamps yield 6 items before excluding 1 to leave 5) alongside creating a `1937 Definitives` 2-item set. Substitute your own exact test file numbers if using a different CSV sample.
 
 ### - [ ] Step 1: Clean Startup & Baseline Check
 - **Actions**:
@@ -47,15 +47,15 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ### - [ ] Step 2: Import CSV
 - **Actions**:
-  1. Open menu: `File -> Import Data` or click the Import CSV button.
+  1. Open menu: `Menu (☰) -> Database -> Import Data...` or click the Import CSV button.
   2. Verify the dialog shows the default import directory path and includes a `Browse...` button to choose an alternate directory if desired.
   3. Select Colnect CSV files for UK Stamps 1937 and 1938.
   4. Click `Import`.
 - **Expected Results**:
-  - [ ] The import dialog completes and displays 'Successfully imported 39 items into your collection'.
+  - [ ] The import dialog completes and reports the imported item count (`39 items` with the standard 1937–1938 UK sample).
   - [ ] Main Catalog screen updates immediately without requiring an application restart.
-  - [ ] The status bar displays Data: omnix | Stamps and 'Total:39'.
-  - [ ] All 39 imported items are displayed in the catalog table or card grid.
+  - [ ] The status bar displays `Data: omnix | Stamps` and `Total:39`.
+  - [ ] All imported items are displayed in the catalog table or card grid.
 
 ---
 
@@ -93,49 +93,49 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 ### - [ ] Step 5: Search Query & Dataset Filter
 - **Actions**:
   1. Return to the Catalog screen.
-  2. In the search bar enter query format = Stamp AND emission = Definitive AND year = 1937
-  3. Verify 6 items displayed then open the first row menu and click on Exclude from View.
-  4. Verify the narrowed thea count is 5.
+  2. In the search bar enter query `format = Stamp AND emission = Definitive AND year = 1937`
+  3. Verify the matching items are displayed, then open the first row menu and click **Exclude from View**.
+  4. Verify the narrowed count drops by 1 (e.g., 6 &rarr; 5 in the standard sample).
   5. Click `Save Dataset`, name it `1937 Definitives`, and save.
-  6. Use the dataset dropdown selector chip to switch between "All Items" and `1937 Definitives`.
+  6. Use the dataset dropdown selector chip to switch between `All Items` and `1937 Definitives`.
 - **Expected Results**:
-    - [ ] Status bar displays Data: omnix | Stamps | 1937 Definitives and 5 of 39 items
-    - [ ] Saved dataset `1937 Definitives` appears in the dropdown chip selector.
-    - [ ] Selecting `1937 Definitives` shows exactly 5 items.
-    - [ ] Selecting `All Items` immediately restores all 39 items.
+  - [ ] Status bar displays `Data: omnix | Stamps | 1937 Definitives` and the filtered item count (`5 of 39` items in the standard sample).
+  - [ ] Saved dataset `1937 Definitives` appears in the dropdown chip selector.
+  - [ ] Selecting `1937 Definitives` shows only the saved subset.
+  - [ ] Selecting `All Items` immediately restores all imported items (`39`).
 
 ---
 
 ### - [ ] Step 6: Sets & Valuation Verification
 - **Actions**:
   1. Open the navigation drawer and navigate to **Sets**.
-  2. Click `Create Set`, name it `1943 Definitives`.
+  2. Click `Create Set`, name it `1937 Definitives Set`.
   3. Add 2 items from your catalog into this set.
   4. Enter a catalog set valuation of `£50.00`.
   5. Return to the Catalog screen and open Item Details for one of those 2 member items.
 - **Expected Results**:
-  - [ ] The Sets screen displays the card `1943 Definitives` showing **2 items** and **Value: £50.00**.
+  - [ ] The Sets screen displays the card `1937 Definitives Set` showing **2 items** and **Value: £50.00**.
   - [ ] Completeness indicator displays set status (e.g. "Complete" or "2/2 items").
-  - [ ] On the member item's Details screen under the Sets section, `1943 Definitives` appears with an allocated valuation estimate (e.g. `£25.00`).
+  - [ ] On the member item's Details screen under the **Sets** tab, `1937 Definitives Set` appears with an allocated valuation estimate (e.g. `£25.00`).
 
 ---
 
 ### - [ ] Step 7: Add Items to Inventory
 - **Actions**:
-  1. In Catalog, open the extension menu (More options).
-  2. Click `Add xx to Inventory...`.
-  3. Go to Sets and 1936 Definitives, status shoult be the members should be listed as Owned.
-  4. Enter a quantity of 1.
+  1. In Catalog, open the extension menu (More options) or Item Details -> Inventory tab.
+  2. Click `Add to Inventory...`.
+  3. Open `1937 Definitives Set` in **Sets** and add a copy for members as `Owned`.
+  4. Enter a quantity of `1`.
   5. Click `Save`.
 - **Expected Results**:
-  - [ ] The Inventory screen displays the added item with a quantity of 1.
-  - [ ] The item's Details screen displays the added item with a quantity of 1.
+  - [ ] The Inventory screen displays the added item with a quantity of `1` and status `Owned`.
+  - [ ] The item's Details screen displays the added physical specimen under the **Inventory** tab.
 
 ---
 
 ### - [ ] Step 8: Export JSON
 - **Actions**:
-  1. Open menu: `File -> Export Catalog` (or Settings -> Export).
+  1. Open menu: `Menu (☰) -> Database -> Export Data...` (or `Settings > Tools` / Export).
   2. Select export format: **Omnix JSON Archive**.
   3. Ensure both checkboxes are selected:
      - [x] **Include Images**
@@ -151,9 +151,9 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 ### - [ ] Step 9: Report Generation & Web Publishing
 - **Actions**:
   1. Open the navigation drawer and select **Reports**.
-  2. Select an existing report definition (e.g. *HTML Catalog* or *Markdown Summary*).
+  2. Select an existing report definition (e.g. *Self-Contained Web Showcase* or *HTML Catalog*).
   3. Click `Run Report` (or the Play button) to open the execution dialog.
-  4. Optionally select a dataset override or leave default (All Items).
+  4. Optionally select a dataset override or leave default (`All Items`).
   5. Click `Run Report` to execute the templated generation.
   6. Click `Open in Browser` (for HTML) or `Open Folder` to inspect the generated output.
 - **Expected Results**:
@@ -165,22 +165,22 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ### - [ ] Step 10: Create New Database
 - **Actions**:
-  1. Navigate to `Settings -> Database`.
+  1. Open `Menu (☰) -> Database -> Switch Database...` (or `Database -> Manage Databases...`).
   2. Click `Create Database`.
   3. Enter the name `omnix_test_empty.db` and click `Create`.
 - **Expected Results**:
   - [ ] Omnix switches active connection to `omnix_test_empty.db` without crashing or freezing.
-  - [ ] All 34 internal database tables initialize automatically.
+  - [ ] Internal database tables and views initialize automatically.
   - [ ] The Catalog screen is completely fresh: displays **0 items**.
   - [ ] The Sets screen displays **No sets found**.
-  - [ ] The dataset dropdown chip contains no custom filters (only default "All Items").
+  - [ ] The dataset dropdown chip contains no custom filters (only default `All Items`).
 
 ---
 
 ### - [ ] Step 11: Delete Original Database
 - **Actions**:
-  1. In `Settings -> Database`, click `Manage Databases`.
-  2. Select the original database used in Steps 1–9.
+  1. Open `Menu (☰) -> Database -> Delete Database...` (or `Manage Databases...`).
+  2. Select the original test database used in Steps 1–9 (ensure it has no active Storefront listings).
   3. Click `Delete Database` and confirm the prompt.
 - **Expected Results**:
   - [ ] The original database file is removed from disk.
@@ -191,21 +191,21 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ### - [ ] Step 12: Import JSON & Verification of Success Criteria
 - **Actions**:
-  1. Open menu: `File -> Import Data`.
+  1. Open menu: `Menu (☰) -> Database -> Import Data...`.
   2. Select the file `omnix_test_backup.json` created in Step 8.
   3. Confirm the import and wait for the completion dialog.
 
 #### Criteria for Success (All 5 Must Pass):
 - [ ] **1. Exact Item Count Restored**:
-  - The Catalog header and category badge update from `0 items` back to **exactly 10 items** (matching your original CSV count).
+  - The Catalog header and category badge update from `0 items` back to **exact Step 2 count (e.g. `39 items`)**.
 - [ ] **2. All Images Restored**:
   - Items display their picture thumbnails in both table and card views.
   - Opening an item's `Images` tab displays its pictures, and clicking them opens the full-screen `CatalogLightbox` without blank squares or error icons.
 - [ ] **3. Saved Datasets Restored & Working**:
-  - The saved dataset `1943 Issues` reappears in the dataset dropdown chip and in the *Manage Datasets* dialog.
-  - Selecting `1943 Issues` immediately filters the catalog to the exact **3 items**.
+  - The saved dataset `1937 Definitives` reappears in the dataset dropdown chip and in the *Manage Datasets* dialog.
+  - Selecting `1937 Definitives` immediately filters the catalog to the exact **5 items** saved in Step 5.
 - [ ] **4. Sets & Valuations Restored**:
-  - The Sets screen displays `1943 Definitives` with its **2 member items** and **£50.00 valuation**.
+  - The Sets screen displays `1937 Definitives Set` with its **2 member items** and **£50.00 valuation**.
   - Member items show their allocated value on their Details screen.
 - [ ] **5. Clean Log & Stability**:
   - No error popups, no database constraint errors, and no application freezes occur.
@@ -227,7 +227,8 @@ Run this comprehensive audit prior to tagging releases (`v1.0.0`) or publishing 
   - Items with parent/variant hierarchies.
   - Items with multiple catalog numbers (e.g. SG, Michel, Scott).
   - Items with fractional face values (e.g. `2'6` or `1/2d`).
-- [ ] **Custom QuickJS Script Import**: Execute a custom JavaScript importer script (`tools/sample_import.js`); verify the QuickJS sandbox executes securely without memory leaks.
+- [ ] **Custom QuickJS Script Import**: Execute a custom JavaScript importer script (e.g. a sample script configured in **Settings > Importers**); verify the QuickJS sandbox executes securely without memory leaks.
+- [ ] **OCF (`omnix_common_v1`) Migration & Fail-Fast Validation**: Import a pre-sanitized `coins_coins.json` OCF feed via **Menu (☰) -> Database -> Import Data...**; verify buyer PII stays redacted, GB monarch sections keep `Great Britain` scope, `"Proof & Mint Sets"` and `"Bulk Lots & Accumulations"` get `All Countries` scope, toggling `Include sold inventory items` controls `SOLD` inventory creation, and an invalid OCF feed (e.g., header count mismatch or pseudo-country) fails fast with `0` items written.
 - [ ] **Standalone Dataset Export & Import**:
   - In *Manage Datasets*, export a dataset bundle (`.json`).
   - Switch to a different database and import the dataset bundle.
@@ -276,8 +277,8 @@ Run this comprehensive audit prior to tagging releases (`v1.0.0`) or publishing 
   - Open **Settings > Tools > Install Built-in Plugin**; verify available plugins list, badges ("Installed"), and install a plugin with 1 click.
   - Click **Restore Plugin Files**; verify confirmation banner and factory restore behavior.
 - [ ] **Embedded API Server & Mobile Camera Bridge**:
-  - In **Settings > General**, verify **Enable Local API Server** toggle, port setting (default 8765), and active status display.
-  - In Catalog toolbar or Item Details header, click the Camera icon; verify **Mobile Camera Dialog** renders a valid pairing QR code.
+  - In **Settings > APIs**, verify **Enable Local API Server** toggle, port setting (default `8765`), and active status display alongside Google Gemini and Numista API keys.
+  - In Catalog toolbar, EZEntry dialog, or Item Details header, click the Camera icon; verify **Mobile Camera Dialog** renders a valid pairing QR code.
   - Navigate to `http://127.0.0.1:8765/camera` in a web browser; confirm responsive camera capture page loads cleanly.
 - [ ] **Item Details Sets Tab**:
   - Open Item Details for an item belonging to one or more sets; select the **Sets** tab.
@@ -286,10 +287,24 @@ Run this comprehensive audit prior to tagging releases (`v1.0.0`) or publishing 
 - [ ] **Automated Report Triggers & Event Automation**:
   - In **Reports > Edit Report**, enable an event trigger (e.g., `ITEM_UPDATED`) and set trigger delay.
   - Modify an item in the Catalog; verify report generates automatically in background after the debounce window.
-  - In **Settings > Tools**, verify matrix view reflects the trigger association.
+  - In **Settings > Report Triggers**, verify matrix view reflects the trigger association.
 - [ ] **Plugin Report Triggers & Parameters**:
   - Execute a plugin returning `trigger_reports` (e.g. `"WEB_SHOWCASE"`).
   - Verify report execution succeeds if **Allow execution from plugins** is enabled, or is blocked if disabled.
+
+### 8. EZEntry Rapid Intake (`Ctrl+E`)
+- [ ] **Shorthand & Lookup**: Press `Ctrl+E` (or `Cmd+E` on macOS) to open EZEntry; enter a shorthand line (e.g., `gb 1953 crown vf £5`); verify country, year, face value, grade, price, and British Coin Concordance specs auto-populate cleanly.
+- [ ] **Four-Channel Photo Capture & Editing**: Test drag-and-drop image attach, clipboard paste, Wi-Fi smartphone `/camera?mode=clip&itemId=__ezentry__`, and (if scanner hardware/test driver present) flatbed scan capture; test 90° rotation, 1:1 center-square crop, and Obverse/Reverse swap.
+- [ ] **Rapid Save vs. Publish**: Confirm `Ctrl+Enter` saves as `OWNED` without closing the rapid-entry loop when pinned, and `Ctrl+Shift+Enter` marks for Storefront publishing (when Selling is enabled).
+
+### 9. Companion Mode & Wi-Fi Mobile Sync
+- [ ] **In-App Companion Mode**: Toggle `Companion Mode` in the navigation drawer; verify the 4-tab bourse UI (`Catalog`, `Want List`, `Identify`, `Sync`) opens on the same SQLite database without requiring sync.
+- [ ] **Desktop <-> Mobile Wi-Fi Sync**: Open `Database > Sync to Mobile...`, scan the QR code or pair via `syncMobileKey`, pull the atomic `VACUUM INTO` snapshot over HTTP `Range`, log a bourse acquisition on mobile, and push deltas back via `POST /api/sync/merge-deltas`.
+
+### 10. Selling, Storefront Integration & Lots
+- [ ] **Opt-In & Bulk Publish**: Enable **Settings > Selling**, test connection against Omnix BackOffice (`127.0.0.1:8090`) or Storefront URL, bulk-publish selected items via **Inventory > Bulk Publish to Storefront**, and verify restricted OFAC jurisdictions route to `DIRECT`.
+- [ ] **Database Deletion Guard**: Attempt to delete a database containing `ACTIVE`, `RESERVED`, or `QUEUED` Storefront listings via `Database > Delete Database...`; verify deletion is blocked with a warning.
+- [ ] **Inventory Lots**: Use `Purchase as Lot...` on multiple inventory additions and verify cost allocation splits cleanly across member specimens.
 
 ---
 
