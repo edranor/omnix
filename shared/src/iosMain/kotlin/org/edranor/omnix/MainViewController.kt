@@ -353,6 +353,7 @@ fun processImportedCsv(
             collectibleSetRepository = koin.getOrNull(),
             catalogSectionRepository = koin.getOrNull(),
             conditionsRepository = koin.getOrNull(),
+            storefrontRepository = koin.getOrNull(),
         )
     val customScriptRepo = koin.get<org.edranor.omnix.importer.CustomScriptRepository>()
     val script = customScriptId?.let { customScriptRepo.getScriptById(it) }

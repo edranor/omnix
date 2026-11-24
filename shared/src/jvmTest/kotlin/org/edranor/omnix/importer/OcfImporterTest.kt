@@ -40,6 +40,7 @@ class OcfImporterTest {
         sectionRepository: CatalogSectionRepository? = null,
         setRepository: CollectibleSetRepository? = null,
         inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
+        storefrontRepository: org.edranor.omnix.feature.storefront.domain.repository.StorefrontRepository? = null,
     ): OmnixJsonImporter {
         val categoriesRepo =
             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
@@ -50,6 +51,9 @@ class OcfImporterTest {
         val referenceItemsRepository = ReferenceItemsRepository(database, driver)
         val invRepo = inventoryRepository ?: org.edranor.omnix.feature.inventory.data.InventoryRepository(database, kotlinx.coroutines.Dispatchers.IO)
         val conditionsRepo = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database)
+        val sfRepo =
+            storefrontRepository
+                ?: org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(database, kotlinx.coroutines.Dispatchers.IO)
         return OmnixJsonImporter(
             categoriesRepo,
             org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
@@ -60,6 +64,7 @@ class OcfImporterTest {
             collectibleSetRepository = setRepository,
             catalogSectionRepository = sectionRepository,
             conditionsRepository = conditionsRepo,
+            storefrontRepository = sfRepo,
         )
     }
 
@@ -133,10 +138,23 @@ class OcfImporterTest {
             assertNull(canadaCoin.details["Notes"])
             assertTrue(canadaCoin.details["Images"]?.contains("CANADA  1 CENT 1935  .jpg") == true)
 
-            // Verify Inventory Item for Canada 1 Cent:
-            // Under Option 1 (clean dual-stream separation), SOLD items do not create inventory records in Omnix Desktop
+            // Verify Inventory Item & Storefront Link for Canada 1 Cent (SOLD):
             val canInvList = inventoryRepo.getInventoryItemsForReferenceItem(canadaCoin.id).first()
-            assertTrue(canInvList.isEmpty(), "Under Option 1, sold items must not create inventory records in Omnix Desktop")
+            assertEquals(1, canInvList.size, "SOLD items must create a SOLD inventory record by default")
+            val canInv = canInvList.single()
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.SOLD, canInv.status)
+            assertEquals(0.75, canInv.soldPrice)
+            assertEquals("2011-05-05", canInv.soldDate)
+            assertNull(canInv.soldTo, "Buyer PII must remain null on SOLD inventory records")
+
+            val storefrontRepo =
+                org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(database, kotlinx.coroutines.Dispatchers.IO)
+            val canSf = storefrontRepo.getStorefrontListingSync(canInv.id)
+            assertNotNull(canSf, "SOLD item must create a matching inventory_item_storefront row")
+            assertEquals(canadaCoin.details["SKU"], canSf.sku)
+            assertEquals(canadaCoin.details["Drupal NID"], canSf.storefrontListingId)
+            assertEquals(org.edranor.omnix.feature.storefront.domain.StorefrontListingStatus.SOLD, canSf.listingStatus)
+            assertEquals(0.75, canSf.askingPrice)
             assertEquals("1935", canadaCoin.issueDate)
             assertEquals("CA", canadaCoin.countryCode)
 
@@ -823,7 +841,7 @@ class OcfImporterTest {
         }
 
     @Test
-    fun testOcfImport_soldItemExcludedFromInventory_andActiveItemImported() =
+    fun testOcfImport_soldItemCreatesSoldInventoryAndStorefront_andActiveItemImported() =
         runTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
@@ -836,7 +854,15 @@ class OcfImporterTest {
             val database = OmnixDatabase(driver)
             val referenceItemsRepository = ReferenceItemsRepository(database, driver)
             val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, kotlinx.coroutines.Dispatchers.IO)
-            val jsonImporter = createJsonImporter(database, driver, inventoryRepository = inventoryRepo)
+            val storefrontRepo =
+                org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(database, kotlinx.coroutines.Dispatchers.IO)
+            val jsonImporter =
+                createJsonImporter(
+                    database,
+                    driver,
+                    inventoryRepository = inventoryRepo,
+                    storefrontRepository = storefrontRepo,
+                )
             val importer = OcfQuickJsImporter(jsonImporter)
 
             val payload =
@@ -870,6 +896,8 @@ class OcfImporterTest {
                       "sell_price": 0.75,
                       "sold_price": 0.75,
                       "sold_date": "2011-05-05",
+                      "purchase_price": 0.25,
+                      "acquisition_date": "2010-08-12",
                       "sold_to": "Example Buyer (Order #26)",
                       "custom_attributes": {
                         "order_id": 26,
@@ -896,9 +924,25 @@ class OcfImporterTest {
             assertEquals(1, activeInventory.size, "Active item must have 1 physical inventory item")
             assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE, activeInventory.first().status)
 
-            // Sold item must NOT have physical inventory stock in Omnix Desktop
+            // Sold item must have SOLD inventory stock and matching SOLD storefront row
             val soldInventory = inventoryRepo.getInventoryItemsForReferenceItem(soldRef.id).first()
-            assertTrue(soldInventory.isEmpty(), "SOLD item must have 0 inventory allocations in Omnix Desktop")
+            assertEquals(1, soldInventory.size, "SOLD item must create 1 SOLD inventory record")
+            val soldInv = soldInventory.single()
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.SOLD, soldInv.status)
+            assertEquals(0.75, soldInv.soldPrice)
+            assertEquals("2011-05-05", soldInv.soldDate)
+            assertEquals(0.25, soldInv.purchasePrice)
+            assertEquals("2010-08-12", soldInv.acquisitionDate)
+            assertNull(soldInv.soldTo, "Buyer PII must remain null")
+
+            val soldStorefront = storefrontRepo.getStorefrontListingSync(soldInv.id)
+            assertNotNull(soldStorefront, "SOLD item must have a matching inventory_item_storefront row")
+            assertEquals("102", soldStorefront.sku)
+            assertEquals("102", soldStorefront.storefrontListingId)
+            assertEquals(org.edranor.omnix.feature.storefront.domain.StorefrontListingStatus.SOLD, soldStorefront.listingStatus)
+            assertEquals(0.75, soldStorefront.askingPrice)
+            assertEquals("GBP", soldStorefront.currency)
+            assertEquals(soldInv.id, storefrontRepo.getStorefrontListingBySku("102")?.inventoryItemId)
         }
 
     @Test
@@ -1242,7 +1286,9 @@ class OcfImporterTest {
     @Test
     fun testImportSoldInventoryOptInControlsSoldInventoryCreation() =
         runTest {
-            suspend fun runWithFlag(excludeSold: Boolean): List<org.edranor.omnix.feature.inventory.domain.InventoryItemModel> {
+            suspend fun runWithFlag(
+                excludeSold: Boolean,
+            ): Pair<List<org.edranor.omnix.feature.inventory.domain.InventoryItemModel>, org.edranor.omnix.feature.storefront.domain.InventoryItemStorefrontModel?> {
                 val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
                 OmnixDatabase.Schema.create(driver)
                 driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
@@ -1265,7 +1311,12 @@ class OcfImporterTest {
                         database,
                         kotlinx.coroutines.Dispatchers.IO,
                     )
-                val jsonImporter = createJsonImporter(database, driver, sectionRepo, setRepo, inventoryRepo)
+                val storefrontRepo =
+                    org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(
+                        database,
+                        kotlinx.coroutines.Dispatchers.IO,
+                    )
+                val jsonImporter = createJsonImporter(database, driver, sectionRepo, setRepo, inventoryRepo, storefrontRepo)
                 val importer = OcfQuickJsImporter(jsonImporter)
 
                 val payload =
@@ -1276,12 +1327,16 @@ class OcfImporterTest {
                       "items": [
                         {
                           "sku": "SKU-SOLD-42",
+                          "listingId": "listing-420",
                           "country": "Canada",
                           "face_value": "1 Dollar",
                           "year": 1967,
                           "status": "SOLD",
+                          "asking_price": 20.00,
                           "sold_price": 18.50,
                           "sold_date": "2024-02-10",
+                          "purchase_price": 10.00,
+                          "acquisition_date": "2023-06-15",
                           "sold_to": "Private Collector",
                           "order_id": "26",
                           "buyer_name": "Jane Doe",
@@ -1303,25 +1358,38 @@ class OcfImporterTest {
                 assertNull(ref.details["Sold To"])
                 assertNull(ref.details["Buyer"])
                 assertNull(ref.details["Email"])
-                return inventoryRepo.getInventoryItemsForReferenceItem(ref.id).first()
+                val invList = inventoryRepo.getInventoryItemsForReferenceItem(ref.id).first()
+                val sf = storefrontRepo.getStorefrontListingBySku("SKU-SOLD-42")
+                return invList to sf
             }
 
-            // Default (excludeSold = true): no inventory record created for SOLD items
-            val excludedInv = runWithFlag(excludeSold = true)
+            // Explicit opt-out (excludeSold = true): no inventory or storefront record created for SOLD items
+            val (excludedInv, excludedSf) = runWithFlag(excludeSold = true)
             assertTrue(excludedInv.isEmpty(), "SOLD item must not create inventory when excludeSoldInventory=true")
+            assertNull(excludedSf, "SOLD item must not create storefront row when excludeSoldInventory=true")
 
-            // Opt-in (excludeSold = false): SOLD inventory created without buyer PII
-            val includedInv = runWithFlag(excludeSold = false)
+            // Default (excludeSold = false): SOLD inventory & storefront created without buyer PII
+            val (includedInv, includedSf) = runWithFlag(excludeSold = false)
             assertEquals(1, includedInv.size, "SOLD item must create inventory when excludeSoldInventory=false")
             val inv = includedInv.single()
             assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.SOLD, inv.status)
             assertEquals(18.50, inv.soldPrice)
+            assertEquals("2024-02-10", inv.soldDate)
+            assertEquals(10.00, inv.purchasePrice)
+            assertEquals("2023-06-15", inv.acquisitionDate)
             assertNull(inv.soldTo, "InventoryItemModel.soldTo must stay null (no buyer PII)")
             assertEquals("Order #26", inv.dispositionNotes, "Non-PII order reference must stay in dispositionNotes")
             val attrs = kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(inv.customAttributes)
             assertEquals("UNC", attrs["Grade"])
             assertNull(attrs["Email"])
             assertNull(attrs["Customer Phone"])
+
+            assertNotNull(includedSf, "SOLD item must create matching inventory_item_storefront row")
+            assertEquals(inv.id, includedSf.inventoryItemId)
+            assertEquals("SKU-SOLD-42", includedSf.sku)
+            assertEquals("listing-420", includedSf.storefrontListingId)
+            assertEquals(org.edranor.omnix.feature.storefront.domain.StorefrontListingStatus.SOLD, includedSf.listingStatus)
+            assertEquals(20.00, includedSf.askingPrice)
         }
 
     @Test

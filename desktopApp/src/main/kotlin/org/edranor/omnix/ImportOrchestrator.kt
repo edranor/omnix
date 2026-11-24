@@ -30,7 +30,7 @@ class ImportOrchestrator(
      *
      * @param selectedFiles List of filenames in the transfer directory to import.
      * @param selectedCustomScriptId Optional database ID of a custom script to use for processing.
-     * @param includeSoldInventory Whether SOLD items in OCF imports should also create inventory records. Defaults to false.
+     * @param includeSoldInventory Whether SOLD items in OCF imports should also create inventory records. Defaults to true.
      * @param directory Directory where the selected files are located. Defaults to [transferDir].
      * @param onProgress Callback receiving detailed progress state with file and item metrics.
      * @param onComplete Callback receiving the total imported count and any extracted application settings.
@@ -39,7 +39,7 @@ class ImportOrchestrator(
     suspend fun runImport(
         selectedFiles: List<String>,
         selectedCustomScriptId: Long? = null,
-        includeSoldInventory: Boolean = false,
+        includeSoldInventory: Boolean = true,
         directory: String = transferDir,
         onProgress: (ImportProgressState) -> Unit = {},
         onComplete: (Int, Map<String, String>) -> Unit,
@@ -197,6 +197,7 @@ class ImportOrchestrator(
             collectibleSetRepository = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database),
             catalogSectionRepository = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database),
             conditionsRepository = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database),
+            storefrontRepository = org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(database),
         )
     }
 }

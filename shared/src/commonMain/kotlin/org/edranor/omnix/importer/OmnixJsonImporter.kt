@@ -62,6 +62,7 @@ class OmnixJsonImporter(
     catalogSectionRepository: CatalogSectionRepository? = null,
     private val transformationRulesManager: org.edranor.omnix.feature.catalog.domain.TransformationRulesManager? = null,
     conditionsRepository: org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository? = null,
+    private val storefrontRepository: org.edranor.omnix.feature.storefront.domain.repository.StorefrontRepository? = null,
 ) {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -575,6 +576,7 @@ class OmnixJsonImporter(
         val chunkSize = 250
         exportData.items.chunked(chunkSize).forEach { chunk ->
             val chunkInventoryItems = mutableListOf<org.edranor.omnix.feature.inventory.domain.InventoryItemModel>()
+            val chunkStorefrontListings = mutableListOf<org.edranor.omnix.feature.storefront.domain.InventoryItemStorefrontModel>()
 
             // Pre-resolve condition grades and locations for this chunk outside the transaction
             val preResolvedLocations = mutableMapOf<String, String>()
@@ -960,6 +962,52 @@ class OmnixJsonImporter(
                                     )
 
                                 chunkInventoryItems.add(invModel)
+
+                                val sfExport = exportItem.storefront
+                                if (sfExport != null && storefrontRepository != null) {
+                                    val parsedListingStatus =
+                                        runCatching {
+                                            org.edranor.omnix.feature.storefront.domain.StorefrontListingStatus.valueOf(
+                                                sfExport.listingStatus.trim().uppercase(),
+                                            )
+                                        }.getOrElse {
+                                            if (status == org.edranor.omnix.feature.inventory.domain.InventoryStatus.SOLD) {
+                                                org.edranor.omnix.feature.storefront.domain.StorefrontListingStatus.SOLD
+                                            } else {
+                                                org.edranor.omnix.feature.storefront.domain.StorefrontListingStatus.DRAFT
+                                            }
+                                        }
+                                    val rawChannel = sfExport.targetChannel.trim().uppercase()
+                                    val (parsedChannel, customChannelName) =
+                                        when (rawChannel) {
+                                            "", "DIRECT", "SHOWCASE" ->
+                                                org.edranor.omnix.feature.storefront.domain.StorefrontTargetChannel.DIRECT to null
+                                            "EBAY" ->
+                                                org.edranor.omnix.feature.storefront.domain.StorefrontTargetChannel.EBAY to null
+                                            "COLNECT" ->
+                                                org.edranor.omnix.feature.storefront.domain.StorefrontTargetChannel.COLNECT to null
+                                            else ->
+                                                org.edranor.omnix.feature.storefront.domain.StorefrontTargetChannel.DIRECT to rawChannel
+                                        }
+                                    val cleanSku = sfExport.sku?.trim()?.takeIf { it.isNotBlank() }
+                                    val cleanListingId = sfExport.storefrontListingId?.trim()?.takeIf { it.isNotBlank() }
+                                    val cleanAskingPrice = sfExport.askingPrice?.takeIf { it >= 0.0 }
+                                    if (cleanSku != null || cleanListingId != null) {
+                                        chunkStorefrontListings.add(
+                                            org.edranor.omnix.feature.storefront.domain.InventoryItemStorefrontModel(
+                                                inventoryItemId = invId,
+                                                storefrontListingId = cleanListingId,
+                                                targetChannel = parsedChannel,
+                                                channelCustomName = customChannelName,
+                                                externalListingId = sfExport.externalListingId?.trim()?.takeIf { it.isNotBlank() },
+                                                listingStatus = parsedListingStatus,
+                                                sku = cleanSku,
+                                                askingPrice = cleanAskingPrice,
+                                                currency = sfExport.currency.ifBlank { currency },
+                                            ),
+                                        )
+                                    }
+                                }
                             } catch (invEx: Exception) {
                                 OmnixLogger.w(
                                     "OmnixJsonImporter",
@@ -984,6 +1032,18 @@ class OmnixJsonImporter(
                         "OmnixJsonImporter",
                         "Failed to insert batch of ${chunkInventoryItems.size} inventory records: ${invEx.message}",
                     )
+                }
+            }
+            if (chunkStorefrontListings.isNotEmpty() && storefrontRepository != null) {
+                for (sfListing in chunkStorefrontListings) {
+                    try {
+                        storefrontRepository.saveStorefrontListing(sfListing)
+                    } catch (sfEx: Exception) {
+                        OmnixLogger.w(
+                            "OmnixJsonImporter",
+                            "Failed to save storefront record for '${sfListing.inventoryItemId}' (sku=${sfListing.sku}): ${sfEx.message}",
+                        )
+                    }
                 }
             }
             onProgress?.invoke(importedCount, totalItems, "Importing items...")

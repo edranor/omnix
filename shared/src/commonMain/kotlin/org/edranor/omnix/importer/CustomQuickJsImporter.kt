@@ -38,7 +38,7 @@ class CustomQuickJsImporter(
         content: String,
         fileName: String,
         notifyOnCompletion: Boolean = true,
-        excludeSoldInventory: Boolean = true,
+        excludeSoldInventory: Boolean = false,
         onProgress: ((imported: Int, total: Int, stage: String) -> Unit)? = null,
     ): ImportResult {
         onProgress?.invoke(0, 0, "Executing custom preprocessor...")

@@ -819,7 +819,7 @@ function processOcfContents(inputStr, options) {
         try { options = JSON.parse(options); } catch (e) { options = {}; }
     }
     options = options || {};
-    var excludeSoldInventory = (options.excludeSoldInventory !== false);
+    var excludeSoldInventory = (options.excludeSoldInventory === true);
 
     function failValidation(errList) {
         var summary = "OCF validation failed (" + errList.length + " error(s)): " + errList.slice(0, 10).join("; ");
@@ -1334,8 +1334,9 @@ function processOcfContents(inputStr, options) {
         if (vSoldDate !== undefined && vSoldDate !== null && String(vSoldDate).trim() !== "" && parseIsoDateToNum(vSoldDate) === null) {
             validationErrors.push(itemLabel + ": invalid sold_date '" + vSoldDate + "' (expected YYYY-MM-DD)");
         }
-        if (vInvObj.acquisition_date !== undefined && vInvObj.acquisition_date !== null && String(vInvObj.acquisition_date).trim() !== "" && parseIsoDateToNum(vInvObj.acquisition_date) === null) {
-            validationErrors.push(itemLabel + ": invalid acquisition_date '" + vInvObj.acquisition_date + "' (expected YYYY-MM-DD)");
+        var vAcqDate = (vInvObj.acquisition_date !== undefined && vInvObj.acquisition_date !== null) ? vInvObj.acquisition_date : vItem.acquisition_date;
+        if (vAcqDate !== undefined && vAcqDate !== null && String(vAcqDate).trim() !== "" && parseIsoDateToNum(vAcqDate) === null) {
+            validationErrors.push(itemLabel + ": invalid acquisition_date '" + vAcqDate + "' (expected YYYY-MM-DD)");
         }
 
         var vItemCatName = normalizeCategoryName(vItem.category || feedCategoryName);
@@ -1877,6 +1878,7 @@ function processOcfContents(inputStr, options) {
 
         var inventoryItemPayload = null;
         var financialPayload = null;
+        var storefrontPayload = null;
 
         if (invStatus || invGrade || invAskingPrice !== null || invSoldPrice !== null) {
             var normalizedStatus = invStatus || "OWNED";
@@ -1916,8 +1918,8 @@ function processOcfContents(inputStr, options) {
                 "conditionGrade": invGrade,
                 "location": invLocation,
                 "quantity": invQty,
-                "acquisitionDate": invRaw.acquisition_date || null,
-                "acquiredFrom": invRaw.acquired_from || null,
+                "acquisitionDate": invRaw.acquisition_date || raw.acquisition_date || null,
+                "acquiredFrom": invRaw.acquired_from || raw.acquired_from || null,
                 "soldDate": invSoldDate,
                 "soldTo": null,
                 "dispositionNotes": invNotes,
@@ -1937,6 +1939,32 @@ function processOcfContents(inputStr, options) {
                 "soldPrice": invSoldPrice,
                 "currency": invCurrency
             };
+
+            if (normalizedStatus === "SOLD") {
+                var rawSfObj = (raw.storefront && typeof raw.storefront === 'object') ? raw.storefront : {};
+                var rawListingId = rawSfObj.storefront_listing_id !== undefined && rawSfObj.storefront_listing_id !== null ? rawSfObj.storefront_listing_id :
+                                   (rawSfObj.storefrontListingId !== undefined && rawSfObj.storefrontListingId !== null ? rawSfObj.storefrontListingId :
+                                   (rawSfObj.listing_id !== undefined && rawSfObj.listing_id !== null ? rawSfObj.listing_id :
+                                   (rawSfObj.listingId !== undefined && rawSfObj.listingId !== null ? rawSfObj.listingId :
+                                   (raw.storefront_listing_id !== undefined && raw.storefront_listing_id !== null ? raw.storefront_listing_id :
+                                   (raw.storefrontListingId !== undefined && raw.storefrontListingId !== null ? raw.storefrontListingId :
+                                   (raw.listing_id !== undefined && raw.listing_id !== null ? raw.listing_id :
+                                   (raw.listingId !== undefined && raw.listingId !== null ? raw.listingId :
+                                   (invRaw.listing_id !== undefined && invRaw.listing_id !== null ? invRaw.listing_id :
+                                   (invRaw.listingId !== undefined && invRaw.listingId !== null ? invRaw.listingId :
+                                   (raw.drupal_nid !== undefined && raw.drupal_nid !== null ? raw.drupal_nid : null))))))))));
+                var sfListingId = (rawListingId !== null && String(rawListingId).trim() !== "") ? String(rawListingId).trim() : null;
+                if (sku || sfListingId) {
+                    storefrontPayload = {
+                        "sku": sku || null,
+                        "storefrontListingId": sfListingId,
+                        "targetChannel": "DIRECT",
+                        "listingStatus": "SOLD",
+                        "askingPrice": invAskingPrice !== null ? invAskingPrice : invSoldPrice,
+                        "currency": invCurrency
+                    };
+                }
+            }
         }
 
         var itemIssueDate = (raw.issue_date !== undefined && raw.issue_date !== null && String(raw.issue_date).trim() !== "")
@@ -1988,6 +2016,7 @@ function processOcfContents(inputStr, options) {
             if (excludeSoldInventory) {
                 inventoryItemPayload = null;
                 financialPayload = null;
+                storefrontPayload = null;
             }
         }
 
@@ -2060,7 +2089,8 @@ function processOcfContents(inputStr, options) {
                 "code": itemSourceId.replace(/^src_/, '')
             },
             "inventoryItem": inventoryItemPayload,
-            "financial": financialPayload
+            "financial": financialPayload,
+            "storefront": storefrontPayload
         };
 
         var processed = (typeof cleanItem === 'function') ? cleanItem(exportItem) : exportItem;
@@ -2148,7 +2178,7 @@ function processOcfContents(inputStr, options) {
 
     var activeCount = 0;
     for (var itmI = 0; itmI < items.length; itmI++) {
-        if (items[itmI].inventoryItem !== null) activeCount++;
+        if (items[itmI].inventoryItem !== null && items[itmI].inventoryItem.status !== "SOLD") activeCount++;
     }
 
     var countriesList = [];
@@ -2277,7 +2307,7 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     var inputPath = null;
     var outputPath = null;
     var backOfficePath = null;
-    var excludeSold = true;
+    var excludeSold = false;
 
     for (var aIdx = 0; aIdx < args.length; aIdx++) {
         var arg = args[aIdx];

@@ -67,7 +67,7 @@ class SelectFileDialogTest {
         composeRule.onNodeWithText("colnect_stamps.csv").performMouseInput { click() }
         composeRule.waitForIdle()
 
-        // Selecting an OCF JSON reveals the checkbox (default unchecked -> false)
+        // Selecting an OCF JSON reveals the checkbox (default checked -> true)
         composeRule.onNodeWithText("shop_migration.json").performMouseInput { click() }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Include sold inventory items").assertIsDisplayed()
@@ -75,15 +75,15 @@ class SelectFileDialogTest {
         composeRule.onNodeWithText("Import (1)").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf("shop_migration.json"), selectedResult?.first)
-        assertFalse(selectedResult?.third ?: true)
+        assertTrue(selectedResult?.third ?: false)
 
-        // Toggle checkbox on and import again -> passes true
+        // Toggle checkbox off and import again -> passes false
         selectedResult = null
         composeRule.onNodeWithText("Include sold inventory items").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Import (1)").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf("shop_migration.json"), selectedResult?.first)
-        assertTrue(selectedResult?.third ?: false)
+        assertFalse(selectedResult?.third ?: true)
     }
 }

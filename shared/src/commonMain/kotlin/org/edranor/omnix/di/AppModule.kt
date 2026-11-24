@@ -372,6 +372,7 @@ val appModule =
                 catalogSectionRepository = getOrNull(),
                 transformationRulesManager = getOrNull(),
                 conditionsRepository = getOrNull(),
+                storefrontRepository = getOrNull(),
             )
         }
         factory {

@@ -213,6 +213,20 @@ data class ExportFinancialModel(
 )
 
 /**
+ * Serialized storefront listing metadata associated with an inventory specimen.
+ */
+@Serializable
+data class ExportStorefrontModel(
+    val sku: String? = null,
+    val storefrontListingId: String? = null,
+    val targetChannel: String = "DIRECT",
+    val externalListingId: String? = null,
+    val listingStatus: String = "DRAFT",
+    val askingPrice: Double? = null,
+    val currency: String = "GBP",
+)
+
+/**
  * Enriched catalog item bundle packaged for JSON export.
  *
  * @property item The base collectible reference item model.
@@ -223,6 +237,7 @@ data class ExportFinancialModel(
  * @property images Optional list of embedded Base-64 image records.
  * @property inventoryItem Optional physical inventory specimen metadata.
  * @property financial Optional financial details for the inventory specimen.
+ * @property storefront Optional storefront listing metadata for the inventory specimen.
  */
 @Serializable
 data class OmnixExportItem(
@@ -234,6 +249,7 @@ data class OmnixExportItem(
     val images: List<ExportImageModel>? = null,
     val inventoryItem: ExportInventoryItemModel? = null,
     val financial: ExportFinancialModel? = null,
+    val storefront: ExportStorefrontModel? = null,
 )
 
 /**

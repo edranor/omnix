@@ -124,7 +124,7 @@ fun SelectFileDialog(
     onFileSelected: (List<String>, Long?, Boolean) -> Unit,
 ) {
     var selectedFiles by remember { mutableStateOf(setOf<String>()) }
-    var includeSoldInventory by remember { mutableStateOf(false) }
+    var includeSoldInventory by remember { mutableStateOf(true) }
     val hasSelectedOcfFile =
         remember(selectedFiles, directoryPath, isOcfFileDetector) {
             selectedFiles.any { fileName -> isOcfFileDetector(fileName) }

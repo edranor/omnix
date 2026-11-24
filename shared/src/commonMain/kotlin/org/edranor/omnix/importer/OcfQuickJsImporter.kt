@@ -54,7 +54,7 @@ class OcfQuickJsImporter(
         content: String,
         fileName: String,
         notifyOnCompletion: Boolean = true,
-        excludeSoldInventory: Boolean = true,
+        excludeSoldInventory: Boolean = false,
         onProgress: ((imported: Int, total: Int, stage: String) -> Unit)? = null,
     ): ImportResult {
         onProgress?.invoke(0, 0, "Preprocessing catalog data...")
