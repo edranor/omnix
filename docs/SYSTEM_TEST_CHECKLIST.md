@@ -228,7 +228,7 @@ Run this comprehensive audit prior to tagging releases (`v1.0.0`) or publishing 
   - Items with multiple catalog numbers (e.g. SG, Michel, Scott).
   - Items with fractional face values (e.g. `2'6` or `1/2d`).
 - [ ] **Custom QuickJS Script Import**: Execute a custom JavaScript importer script (e.g. a sample script configured in **Settings > Importers**); verify the QuickJS sandbox executes securely without memory leaks.
-- [ ] **OCF (`omnix_common_v1`) Migration & Fail-Fast Validation**: Import a pre-sanitized `coins_coins.json` OCF feed via **Menu (☰) -> Database -> Import Data...**; verify buyer PII stays redacted, GB monarch sections keep `Great Britain` scope, `"Proof & Mint Sets"` and `"Bulk Lots & Accumulations"` get `All Countries` scope, toggling `Include sold inventory items` controls `SOLD` inventory creation, and an invalid OCF feed (e.g., header count mismatch or pseudo-country) fails fast with `0` items written.
+- [ ] **OCF (`omnix_common_v1`) Migration & Fail-Fast Validation**: Import a pre-sanitized `coins_coins.json` OCF feed via **Menu (☰) -> Database -> Import Data...**; verify buyer PII stays redacted, GB monarch sections keep `Great Britain` scope, `"Proof & Mint Sets"` and `"Bulk Lots & Accumulations"` get `All Countries` scope, `Include sold inventory items` defaults to checked and creates `SOLD` `inventory_item` + `SOLD` `inventory_item_storefront` rows (exact SKU & listing ID) while unchecking omits both, and an invalid OCF feed (e.g., header count mismatch or pseudo-country) fails fast with `0` items written.
 - [ ] **Standalone Dataset Export & Import**:
   - In *Manage Datasets*, export a dataset bundle (`.json`).
   - Switch to a different database and import the dataset bundle.

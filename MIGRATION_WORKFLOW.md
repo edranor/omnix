@@ -17,10 +17,10 @@ Raw OCF JSONs (/home/robert/PhpstormProjects/coins/export/)
 Clean Pre-Sanitized omnix_common_v1 Feeds (PII-free, scoped sections/sets, exact counts)
   │
   ├──► Step 3: Omnix Desktop Import (OcfQuickJsImporter -> OcfScript -> OmnixJsonImporter)
-  │      └── Fail-fast validation + 1:1 SQLite catalog & active inventory import
+  │      └── Fail-fast validation + 1:1 SQLite catalog, inventory (active + SOLD), and SOLD storefront SKU links
   │
   ├──► Step 4: Omnix BackOffice Import (coinsonabudget_backoffice_orders.json)
-  │      └── Customers, addresses & historical orders
+  │      └── Customers, addresses & historical orders (linked by SKU to Omnix SOLD inventory_item_id)
   │
   └──► Step 5: Optional Post-Import Enrichment (tools/enrich_catalog.py)
          └── Spink / KM# codes, composition, weight, diameter & mintage
@@ -74,7 +74,8 @@ To sanitize or preview an individual OCF file outside the full Drupal export:
 python3 tools/clean_migration_json.py --input raw.json --output clean.json
 
 # Validate and preview Native Omnix JSON transformation without writing to SQLite
-node tools/ocf_to_omnix.js --input clean.json --output native_preview.json --exclude-sold
+# (includes SOLD inventory & storefront SKU links by default; pass --exclude-sold to omit them)
+node tools/ocf_to_omnix.js --input clean.json --output native_preview.json
 ```
 
 Or pass explicit file arguments to `tools/run_migration_pipeline.sh`:
@@ -96,8 +97,8 @@ Or pass explicit file arguments to `tools/run_migration_pipeline.sh`:
    - `coins_medals_tokens.json`
    > **Note:** Do not import `coinsonabudget_backoffice_orders.json` in Omnix Desktop catalog mode; the OCF validator rejects commerce-only archives with no `items` array.
 4. **Choose whether to enable "Include sold inventory items":**
-   - **Unchecked (Recommended):** All items (active + sold) are imported into the reference catalog (`reference_item`), while physical `inventory_item` records are created only for active stock (`FOR_SALE`, `OWNED`, etc.). Historical sales are tracked in BackOffice.
-   - **Checked:** Also creates `SOLD` `inventory_item` records in Desktop (with buyer PII removed and non-PII `Order #<id>` kept in `dispositionNotes`).
+   - **Checked (Default & Recommended):** Creates `SOLD` `inventory_item` records (with `sold_price`, `sold_date`, and `purchase_price` / `acquisition_date` when present, buyer PII stripped, and non-PII `Order #<id>` kept in `dispositionNotes`) plus matching `inventory_item_storefront` rows (`sku`, `storefront_listing_id` from Drupal NID / OCF `listingId`, `listing_status = 'SOLD'`, `asking_price`) so Omnix BackOffice order imports link directly by SKU.
+   - **Unchecked:** Imports all items (active + sold) into the reference catalog (`reference_item`), while creating physical `inventory_item` records only for active stock (`FOR_SALE`, `OWNED`, etc.).
 5. **Strict validation & 1:1 ingestion pipeline:**
    - **Format detection (`OcfQuickJsImporter.isOcfFormat`, `SelectFileDialog.detectOcfFileFast`):** Requires explicit `"format"` (`"omnix_common_v1"` or `"omnix_catalog_v1"`) and rejects native Omnix archives containing `dbSchemaVersion`.
    - **Fail-fast OCF validation (`OcfScript.kt` / `tools/ocf_to_omnix.js`):** Validates header counts, unique trimmed item IDs (`sku`, `source_ref`, `drupal_nid`, `id`, plus `catalog_codes` exception for `src_colnect`), item identifiability, absence of pseudo-countries, valid integer years (`1000..9999`), valid ISO dates (`YYYY-MM-DD`), valid inventory statuses, non-negative prices, `quantity >= 1`, matching categories on `sections`/`sets`, declared section/set references, and valid `member_skus`. Any validation error aborts that file before writing any rows to SQLite and surfaces the error list in `ImportResult.errors`.
@@ -116,7 +117,7 @@ Or pass explicit file arguments to `tools/run_migration_pipeline.sh`:
 
 1. Open **Omnix BackOffice -> Settings -> External & Legacy Data Import (OCF)**.
 2. Select `/home/robert/PhpstormProjects/coins/export/coinsonabudget_backoffice_orders.json`.
-3. Import customer profiles, addresses, and historical orders into BackOffice separately from the Omnix Desktop catalog database.
+3. Import customer profiles, addresses, and historical orders into BackOffice separately from the Omnix Desktop catalog database. When the 4 category feeds have been imported into Omnix Desktop with **"Include sold inventory items"** enabled, BackOffice matches each order line item case-insensitively by SKU against `inventory_item_storefront` and links it directly to the corresponding Omnix `SOLD` `inventory_item_id`.
 
 ---
 
