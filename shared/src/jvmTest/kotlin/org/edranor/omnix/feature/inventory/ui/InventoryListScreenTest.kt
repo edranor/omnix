@@ -79,7 +79,7 @@ class InventoryListScreenTest {
         databaseSettingsRepository = DatabaseSettingsRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
-        inventoryRepository = InventoryRepository(database, testDispatcher)
+        inventoryRepository = InventoryRepository(database, testDispatcher, driver = driver)
         coreSchemaManager = CoreSchemaManager(databaseSettingsRepository, settingsRepository)
 
         listViewModel =
@@ -730,5 +730,64 @@ class InventoryListScreenTest {
             composeTestRule.onNode(searchTextFieldMatcher).performTextInput("e")
             composeTestRule.waitForIdle()
             composeTestRule.onNode(searchTextFieldMatcher).assertIsFocused()
+        }
+
+    @Test
+    fun testInventoryListScreen_viewInInventoryById_clearsStaleSidebarFiltersAndFindsItem() =
+        runTest {
+            categoriesRepository.addCategory(code = "coins", name = "Coins", schemaDefinition = "[]", defaultCatalogId = null)
+            advanceUntilIdle()
+            val cat = categoriesRepository.getAllCategories().first().first()
+
+            database.collectiblesQueries.insertCountry("country_us", "United States", "US", null)
+            database.collectiblesQueries.insertCountry("country_bg", "Bulgaria", "BG", null)
+
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref-bg-1962",
+                    title = "1 Stotinka",
+                    categoryId = CategoryId(cat.id),
+                    countryId = org.edranor.omnix.feature.catalog.domain.CountryId("country_bg"),
+                    issueYear = 1962,
+                    catalogCode = "WCC: km59",
+                    details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            val invItem = InventoryItemModel("inv-bg-1962-1", "ref-bg-1962", null, InventoryStatus.OWNED, "{}")
+            inventoryRepository.insertInventoryItem(invItem)
+
+            // Simulate user previously browsing a different country in the same category
+            listViewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(cat.id))
+            listViewModel.selectCountry(
+                org.edranor.omnix.feature.referencedata.domain.CountryModel(
+                    id = "country_us",
+                    code = "US",
+                    name = "United States",
+                ),
+            )
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryListScreen(
+                        onOpenDrawer = {},
+                        onViewItem = {},
+                        initialSearchQuery = "id:\"inv-bg-1962-1\"",
+                        initialCategoryId = cat.id,
+                        clearThemeFilter = true,
+                        viewModel = listViewModel,
+                        layoutViewModel = layoutViewModel,
+                    )
+                }
+            }
+            composeTestRule.waitForIdle()
+            advanceUntilIdle()
+            composeTestRule.waitForIdle()
+
+            assertEquals("id:\"inv-bg-1962-1\"", listViewModel.state.value.searchQuery)
+            assertEquals(null, listViewModel.state.value.selectedCountryId)
+            assertEquals(null, listViewModel.state.value.selectedThemeId)
+            composeTestRule.onNodeWithText("No inventory items found.").assertDoesNotExist()
+            composeTestRule.onNodeWithText("1 Stotinka", substring = true).assertIsDisplayed()
         }
 }

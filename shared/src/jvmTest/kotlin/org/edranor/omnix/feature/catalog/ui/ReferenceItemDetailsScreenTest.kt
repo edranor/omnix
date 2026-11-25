@@ -646,4 +646,75 @@ class ReferenceItemDetailsScreenTest {
         composeTestRule.onNodeWithText("Back").performClick()
         assertTrue(backExitCalled)
     }
+
+    @Test
+    fun testReferenceItemDetailsScreen_viewInInventory_usesExactInventoryIdQuery() {
+        var capturedInvId: String? = null
+        var capturedCategoryId: String? = null
+        var capturedQuery: String? = null
+
+        val bulgariaCoin =
+            ReferenceItemModel(
+                id = "ref-bg-1962-1st",
+                categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat-coins"),
+                title = "1 Stotinka",
+                catalogCode = "WCC: km59",
+            )
+        val viewState =
+            ItemDetailsViewState(
+                item = bulgariaCoin,
+                inventorySummary =
+                    listOf(
+                        org.edranor.omnix.feature.inventory.domain.InventorySummaryModel(
+                            id = "inv-bg-1962-1",
+                            status = "OWNED",
+                        ),
+                    ),
+            )
+
+        composeTestRule.setContent {
+            ReferenceItemDetailsScreen(
+                navigationContext =
+                    ItemDetailsNavigationContext(
+                        itemId = bulgariaCoin.id,
+                        onBack = {},
+                        initialTab = ItemDetailsTab.Inventory,
+                        onViewInInventory = { invId, categoryId, query ->
+                            capturedInvId = invId
+                            capturedCategoryId = categoryId
+                            capturedQuery = query
+                        },
+                    ),
+                displayState =
+                    ItemDetailsDisplayState(
+                        state = viewState,
+                        layoutState = LayoutState(),
+                    ),
+                layoutActions =
+                    ItemDetailsLayoutActions(
+                        onUpdateDetailSettings = {},
+                        onUpdateEditSettings = {},
+                        onReloadLayout = {},
+                        onResetToBlueprint = {},
+                        onSetActiveCategory = {},
+                        onUpdateShowCatalogsAsTab = {},
+                        onUpdateShowTagsAsTab = {},
+                    ),
+                actions =
+                    ItemDetailsActions(
+                        onIntent = {},
+                        uiEvents = MutableSharedFlow(),
+                        onLoadImageBlob = { null },
+                        onGetOrphanKeys = { emptyList() },
+                        onSearchReferenceItem = { _, _ -> emptyList() },
+                    ),
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("View in Inventory").assertIsDisplayed().performClick()
+
+        assertEquals("inv-bg-1962-1", capturedInvId)
+        assertEquals("cat-coins", capturedCategoryId)
+        assertEquals("id:\"inv-bg-1962-1\"", capturedQuery)
+    }
 }

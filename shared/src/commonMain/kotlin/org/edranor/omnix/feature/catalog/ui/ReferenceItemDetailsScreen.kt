@@ -666,11 +666,11 @@ fun ReferenceItemDetailsScreen(
                                             onViewInInventory =
                                                 navigationContext.onViewInInventory?.let { callback ->
                                                     { invId ->
-                                                        val query =
-                                                            currentItem?.catalogCode?.takeIf { it.isNotBlank() }
-                                                                ?: currentItem?.title?.takeIf { it.isNotBlank() }
-                                                                ?: invId
-                                                        callback(invId, currentItem?.categoryId?.value, query)
+                                                        callback(
+                                                            invId,
+                                                            currentItem?.categoryId?.value,
+                                                            buildViewInInventoryQuery(invId),
+                                                        )
                                                     }
                                                 },
                                         )
@@ -847,11 +847,7 @@ fun ReferenceItemDetailsScreen(
                         { invId ->
                             showAllocationDialog = false
                             editingInventoryItemId = null
-                            val query =
-                                item?.catalogCode?.takeIf { it.isNotBlank() }
-                                    ?: item?.title?.takeIf { it.isNotBlank() }
-                                    ?: invId
-                            callback(invId, item?.categoryId?.value, query)
+                            callback(invId, item?.categoryId?.value, buildViewInInventoryQuery(invId))
                         }
                     },
             )
@@ -993,3 +989,8 @@ private fun getItemDetailsTabIcon(title: String): androidx.compose.ui.graphics.v
         "Notes" -> androidx.compose.material.icons.Icons.AutoMirrored.Outlined.Notes
         else -> androidx.compose.material.icons.Icons.Outlined.Info
     }
+
+internal fun buildViewInInventoryQuery(inventoryItemId: String): String {
+    val sanitizedId = inventoryItemId.trim().replace("\"", "")
+    return "id:\"$sanitizedId\""
+}

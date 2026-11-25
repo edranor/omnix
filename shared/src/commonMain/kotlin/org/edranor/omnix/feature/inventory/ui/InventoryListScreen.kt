@@ -216,6 +216,8 @@ fun InventoryListScreen(
             viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(initialCategoryId))
         }
         if (initialSearchQuery != null) {
+            viewModel.selectCountry(null)
+            viewModel.selectTheme(null)
             viewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery(initialSearchQuery))
         }
     }

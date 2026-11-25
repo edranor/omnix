@@ -509,14 +509,15 @@ fun App(
                                             ),
                                         )
                                     },
-                                    onViewInInventory = { _, categoryId, searchQuery ->
+                                    onViewInInventory = { invId, categoryId, searchQuery ->
                                         val returnDest = dest.copy(initialTab = ItemDetailsTab.Inventory)
                                         navigationStack.replaceCurrent(returnDest)
                                         navigationStack.navigateTo(
                                             AppDestination.Inventory(
-                                                initialSearchQuery = searchQuery,
+                                                initialSearchQuery = searchQuery ?: "id:\"${invId.trim().replace("\"", "")}\"",
                                                 initialCategoryId = categoryId,
                                                 returnDestination = returnDest,
+                                                clearThemeFilter = true,
                                             ),
                                         )
                                     },
