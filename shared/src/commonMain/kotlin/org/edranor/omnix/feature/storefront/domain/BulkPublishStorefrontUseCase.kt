@@ -134,7 +134,7 @@ class BulkPublishStorefrontUseCase(
                 val (resolvedChannel, customName) =
                     when (channelMode) {
                         is BulkPublishChannelMode.CountryDefault -> {
-                            val defaultStr = country?.defaultChannel ?: if (isRestricted) "DIRECT" else "EBAY"
+                            val defaultStr = country?.defaultChannel ?: "DIRECT"
                             when (defaultStr.uppercase()) {
                                 "DIRECT", "SHOWCASE" -> StorefrontTargetChannel.DIRECT to null
                                 "COLNECT" -> StorefrontTargetChannel.COLNECT to null

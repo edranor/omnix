@@ -430,13 +430,13 @@ fun isRestrictedCountryJurisdiction(
  * Resolves the default sales channel for a country. Returns "DIRECT" for sanctioned jurisdictions,
  * and "EBAY" for standard unrestricted countries.
  */
+@Suppress("UNUSED_PARAMETER")
 fun resolveDefaultCountryChannel(
     name: String,
     code: String?,
     explicitChannel: String? = null,
 ): String {
-    if (!explicitChannel.isNullOrBlank()) return explicitChannel
-    return if (isRestrictedCountryJurisdiction(name, code)) "DIRECT" else "EBAY"
+    return explicitChannel?.takeIf { it.isNotBlank() } ?: "DIRECT"
 }
 
 /**

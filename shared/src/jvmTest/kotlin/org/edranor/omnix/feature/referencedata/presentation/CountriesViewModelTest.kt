@@ -99,6 +99,11 @@ class CountriesViewModelTest {
 
             val countries = viewModel.countries.first { it.isNotEmpty() }
             val country = countries[0]
+            assertEquals("DIRECT", country.defaultChannel)
+
+            // Open inspector for this country, then delete it -> inspector must close (editingCountry becomes null)
+            viewModel.processIntent(CountriesViewModel.Intent.SetEditingCountry(country))
+            assertEquals(country, viewModel.state.value.editingCountry)
 
             viewModel.processIntent(CountriesViewModel.Intent.AttemptDeleteCountry(country))
             viewModel.state.map { it.deletingCountry }.first { it != null }
@@ -106,6 +111,7 @@ class CountriesViewModelTest {
 
             viewModel.processIntent(CountriesViewModel.Intent.ConfirmDeleteCountry)
             viewModel.state.map { it.deletingCountry }.first { it == null }
+            assertNull(viewModel.state.value.editingCountry, "Deleting the currently edited country must close the inspector")
 
             // Ensure that getAllCountries flow emits the updated list
             var updatedCountries = viewModel.countries.first()

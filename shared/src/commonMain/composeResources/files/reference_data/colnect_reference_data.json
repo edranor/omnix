@@ -96,7 +96,7 @@
             "code": "GB",
             "displayName": "Great Britain",
             "defaultCatalogs": null,
-            "defaultChannel": "EBAY"
+            "defaultChannel": "DIRECT"
         },
         {
             "name": "Iran",
@@ -131,7 +131,7 @@
             "code": "VAR",
             "displayName": "Various",
             "defaultCatalogs": null,
-            "defaultChannel": "EBAY"
+            "defaultChannel": "DIRECT"
         }
     ],
     "denominations": [

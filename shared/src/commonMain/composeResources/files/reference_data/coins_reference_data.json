@@ -60,7 +60,7 @@
       "defaultCatalogs": {
         "coins": "SPINK"
       },
-      "defaultChannel": "EBAY"
+      "defaultChannel": "DIRECT"
     },
     {
       "name": "United Kingdom",
@@ -69,7 +69,7 @@
       "defaultCatalogs": {
         "coins": "SPINK"
       },
-      "defaultChannel": "EBAY"
+      "defaultChannel": "DIRECT"
     },
     {
       "name": "Iran",
@@ -99,7 +99,7 @@
       "name": "Various",
       "code": "VAR",
       "displayName": "Various",
-      "defaultChannel": "EBAY"
+      "defaultChannel": "DIRECT"
     }
   ],
   "catalogAliases": {

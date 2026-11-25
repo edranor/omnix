@@ -103,4 +103,30 @@ class CatalogNavigationSidebarHeaderTest {
         val collapseButtons = composeTestRule.onAllNodesWithContentDescription("Collapse sidebar")
         collapseButtons.assertCountEquals(0)
     }
+
+    @Test
+    fun testAllItemsLabelAndCategoryScopedCountDisplayed() {
+        composeTestRule.setContent {
+            CatalogNavigationSidebar(
+                countries = emptyList(),
+                countryGroups = emptyList(),
+                selectedCountryId = null,
+                selectedCountryGroupId = null,
+                selectedSectionId = null,
+                allSections = emptyList(),
+                totalItemsCount = 45,
+                itemCountsByCountry = emptyMap(),
+                itemCountsBySection = emptyMap(),
+                itemCountsByCountryAndSection = emptyMap(),
+                onSelectAll = {},
+                onSelectCountry = {},
+                onSelectCountryGroup = {},
+                onSelectSection = { _, _ -> },
+                allItemsLabel = "All Banknotes",
+            )
+        }
+
+        composeTestRule.onNodeWithText("All Banknotes").assertIsDisplayed()
+        composeTestRule.onNodeWithText("45").assertIsDisplayed()
+    }
 }

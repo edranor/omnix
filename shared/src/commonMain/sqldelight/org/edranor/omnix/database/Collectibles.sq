@@ -43,7 +43,7 @@ CREATE TABLE country (
     name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
     code TEXT CHECK (code IS NULL OR length(trim(code)) > 0),
     display_name TEXT UNIQUE CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
-    default_channel TEXT NOT NULL DEFAULT 'EBAY',
+    default_channel TEXT NOT NULL DEFAULT 'DIRECT',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 

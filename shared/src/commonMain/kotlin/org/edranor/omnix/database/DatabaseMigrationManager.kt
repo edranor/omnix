@@ -785,20 +785,21 @@ class DatabaseMigrationManager {
 
         if (!hasDefaultChannel) {
             try {
-                driver.execute(null, "ALTER TABLE country ADD COLUMN default_channel TEXT NOT NULL DEFAULT 'EBAY';", 0)
+                driver.execute(null, "ALTER TABLE country ADD COLUMN default_channel TEXT NOT NULL DEFAULT 'DIRECT';", 0)
             } catch (_: Exception) {
                 // Column might already exist
             }
         }
 
-        // Seed or update sanctioned jurisdictions to DIRECT
+        // Normalize legacy EBAY defaults to DIRECT and ensure 'Various' uses DIRECT
         try {
             driver.execute(
                 null,
                 """
-                UPDATE country 
-                SET default_channel = 'DIRECT' 
-                WHERE LOWER(TRIM(name)) IN ('iran', 'cuba', 'north korea', 'syria', 'sudan')
+                UPDATE country
+                SET default_channel = 'DIRECT'
+                WHERE UPPER(TRIM(COALESCE(default_channel, ''))) IN ('', 'EBAY')
+                   OR LOWER(TRIM(name)) IN ('iran', 'cuba', 'north korea', 'syria', 'sudan')
                    OR UPPER(TRIM(COALESCE(code, ''))) IN ('IR', 'CU', 'KP', 'SY', 'SD');
                 """.trimIndent(),
                 0,
@@ -807,7 +808,7 @@ class DatabaseMigrationManager {
                 null,
                 """
                 INSERT OR IGNORE INTO country (id, name, code, display_name, default_channel)
-                VALUES ('co_various', 'Various', 'VAR', 'Various', 'EBAY');
+                VALUES ('co_various', 'Various', 'VAR', 'Various', 'DIRECT');
                 """.trimIndent(),
                 0,
             )

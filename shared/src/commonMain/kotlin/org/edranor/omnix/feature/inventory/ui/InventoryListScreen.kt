@@ -464,7 +464,15 @@ fun InventoryListScreen(
                                 selectedCountryGroupId = viewState.selectedCountryGroupId,
                                 selectedSectionId = viewState.selectedSectionId,
                                 allSections = viewState.allSections.ifEmpty { viewState.catalogSections },
-                                totalItemsCount = totalCount,
+                                totalItemsCount =
+                                    if (viewState.activeCategoryId != null && viewState.itemCountsByCountry.isNotEmpty()) {
+                                        viewState.itemCountsByCountry.values.sum()
+                                    } else {
+                                        totalCount
+                                    },
+                                allItemsLabel =
+                                    viewState.categories.find { it.id == viewState.activeCategoryId }
+                                        ?.name?.takeIf { it.isNotBlank() }?.let { "All $it" } ?: "All Items",
                                 itemCountsByCountry = viewState.itemCountsByCountry,
                                 itemCountsBySection = viewState.itemCountsBySection,
                                 itemCountsByCountryAndSection = viewState.itemCountsByCountryAndSection,
@@ -796,7 +804,15 @@ fun InventoryListScreen(
                                     selectedCountryGroupId = viewState.selectedCountryGroupId,
                                     selectedSectionId = viewState.selectedSectionId,
                                     allSections = viewState.allSections.ifEmpty { viewState.catalogSections },
-                                    totalItemsCount = totalCount,
+                                    totalItemsCount =
+                                        if (viewState.activeCategoryId != null && viewState.itemCountsByCountry.isNotEmpty()) {
+                                            viewState.itemCountsByCountry.values.sum()
+                                        } else {
+                                            totalCount
+                                        },
+                                    allItemsLabel =
+                                        viewState.categories.find { it.id == viewState.activeCategoryId }
+                                            ?.name?.takeIf { it.isNotBlank() }?.let { "All $it" } ?: "All Items",
                                     itemCountsByCountry = viewState.itemCountsByCountry,
                                     itemCountsBySection = viewState.itemCountsBySection,
                                     itemCountsByCountryAndSection = viewState.itemCountsByCountryAndSection,

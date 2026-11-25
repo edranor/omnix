@@ -157,8 +157,8 @@ class BulkPublishStorefrontUseCaseTest {
         assertEquals("DIRECT", resolveDefaultCountryChannel("Iran", "IR"))
         assertEquals("DIRECT", resolveDefaultCountryChannel("Cuba", "CU"))
         assertEquals("DIRECT", resolveDefaultCountryChannel("North Korea", "KP"))
-        assertEquals("EBAY", resolveDefaultCountryChannel("Great Britain", "GB"))
-        assertEquals("EBAY", resolveDefaultCountryChannel("United States", "US"))
+        assertEquals("DIRECT", resolveDefaultCountryChannel("Great Britain", "GB"))
+        assertEquals("DIRECT", resolveDefaultCountryChannel("United States", "US"))
         // Explicit override respected
         assertEquals("COLNECT", resolveDefaultCountryChannel("Iran", "IR", "COLNECT"))
     }

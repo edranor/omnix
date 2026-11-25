@@ -268,7 +268,7 @@ private fun CountryInspectorPane(
     var name by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.name ?: "") }
     var code by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.code ?: "") }
     var displayName by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.displayName ?: "") }
-    var defaultChannel by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.defaultChannel ?: "EBAY") }
+    var defaultChannel by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.defaultChannel ?: "DIRECT") }
 
     var defaultCatalogs by remember(isAdding, editingCountry, countryDefaultCatalogs) {
         mutableStateOf(countryDefaultCatalogs)

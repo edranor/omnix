@@ -497,9 +497,14 @@ fun CatalogScreen(
                                 totalItemsCount =
                                     if (state.sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC) {
                                         state.thematicTotalItems ?: totalCount
+                                    } else if (state.activeCategoryId != null) {
+                                        state.itemCountsByCountry.values.sum()
                                     } else {
                                         databaseTotalItems ?: totalCount
                                     },
+                                allItemsLabel =
+                                    state.categories.find { it.id == state.activeCategoryId }
+                                        ?.name?.takeIf { it.isNotBlank() }?.let { "All $it" } ?: "All Items",
                                 itemCountsByCountry = state.itemCountsByCountry,
                                 itemCountsBySection = state.itemCountsBySection,
                                 itemCountsByCountryAndSection = state.itemCountsByCountryAndSection,
@@ -984,9 +989,14 @@ fun CatalogScreen(
                                         totalItemsCount =
                                             if (state.sidebarMode == org.edranor.omnix.feature.catalog.ui.components.CatalogSidebarMode.THEMATIC) {
                                                 state.thematicTotalItems ?: totalCount
+                                            } else if (state.activeCategoryId != null) {
+                                                state.itemCountsByCountry.values.sum()
                                             } else {
                                                 databaseTotalItems ?: totalCount
                                             },
+                                        allItemsLabel =
+                                            state.categories.find { it.id == state.activeCategoryId }
+                                                ?.name?.takeIf { it.isNotBlank() }?.let { "All $it" } ?: "All Items",
                                         itemCountsByCountry = state.itemCountsByCountry,
                                         itemCountsBySection = state.itemCountsBySection,
                                         itemCountsByCountryAndSection = state.itemCountsByCountryAndSection,

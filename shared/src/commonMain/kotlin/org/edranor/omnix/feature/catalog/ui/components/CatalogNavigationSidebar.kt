@@ -128,6 +128,7 @@ fun CatalogNavigationSidebar(
     onSelectSection: (CountryModel?, CatalogSectionModel) -> Unit,
     modifier: Modifier = Modifier,
     title: String = "Countries / Sections",
+    allItemsLabel: String = "All Items",
     onCloseSidebar: (() -> Unit)? = null,
     sidebarMode: CatalogSidebarMode = CatalogSidebarMode.GEOGRAPHIC,
     onSidebarModeChange: ((CatalogSidebarMode) -> Unit)? = null,
@@ -193,7 +194,7 @@ fun CatalogNavigationSidebar(
                 val nodes = buildVisibleThematicTree(themes, expandedThemes, trimmedFilter)
                 nodes.firstOrNull()?.let { onSelectTheme?.invoke(it.theme) }
             }
-        } else if (trimmedFilter.equals("All Items", ignoreCase = true)) {
+        } else if (trimmedFilter.equals("All Items", ignoreCase = true) || trimmedFilter.equals(allItemsLabel, ignoreCase = true)) {
             onSelectAll()
         } else if (isSearching) {
             val matchingCountries =
@@ -533,13 +534,16 @@ fun CatalogNavigationSidebar(
                         }
                     }
                 } else {
-                    // Root: "All Items"
-                    val showAllItems = !isSearching || "All Items".contains(trimmedFilter, ignoreCase = true)
+                    // Root: "All Items" (or category-scoped e.g. "All Banknotes")
+                    val showAllItems =
+                        !isSearching ||
+                            allItemsLabel.contains(trimmedFilter, ignoreCase = true) ||
+                            "All Items".contains(trimmedFilter, ignoreCase = true)
                     if (showAllItems) {
                         val isAllSelected = selectedCountryId == null && selectedCountryGroupId == null && selectedSectionId == null
                         item(key = "__all_items__") {
                             CatalogTreeItemRow(
-                                title = "All Items",
+                                title = allItemsLabel,
                                 icon = Icons.Outlined.FolderOpen,
                                 count = totalItemsCount,
                                 isSelected = isAllSelected,

@@ -79,7 +79,7 @@ class CountriesViewModel(
             val code: String,
             val displayName: String,
             val defaultCatalogs: Map<String, String?>,
-            val defaultChannel: String = "EBAY",
+            val defaultChannel: String = "DIRECT",
         ) : Intent
     }
 
@@ -205,6 +205,9 @@ class CountriesViewModel(
                 withContext(Dispatchers.Default) {
                     repository.deleteCountry(country.id)
                 }
+                if (_state.value.editingCountry?.id == country.id) {
+                    updateState(Action.SetEditingCountry(null))
+                }
                 updateState(Action.SetDeletingCountry(null))
             }
         }
@@ -227,13 +230,14 @@ class CountriesViewModel(
      * @param code The country code.
      * @param displayName The display name of the country.
      * @param defaultCatalogs A map assigning default catalog IDs to category IDs for this country.
+     * @param defaultChannel The default sales channel for this country (defaults to `"DIRECT"`).
      */
     private fun saveCountry(
         name: String,
         code: String,
         displayName: String,
         defaultCatalogs: Map<String, String?>,
-        defaultChannel: String = "EBAY",
+        defaultChannel: String = "DIRECT",
     ) {
         viewModelScope.launch {
             try {
