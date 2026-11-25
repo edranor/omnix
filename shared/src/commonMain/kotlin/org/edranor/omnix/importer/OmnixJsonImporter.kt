@@ -885,7 +885,35 @@ class OmnixJsonImporter(
                                     !itemToInsert.faceValue.isNullOrBlank() ||
                                         itemToInsert.denominationId != null ||
                                         !itemToInsert.title.isNullOrBlank()
-                                val hasYearOrSet = itemToInsert.issueYear != null || isSpecialtySetOrLot
+                                val isUntitled = itemToInsert.title?.trim()?.equals("Untitled Item", ignoreCase = true) == true
+                                val hasYearOrSet =
+                                    itemToInsert.issueYear != null ||
+                                        isSpecialtySetOrLot ||
+                                        (itemToInsert.title?.contains(Regex("\\b(?:1\\d{3}|2\\d{3})\\b")) == true)
+                                val resolvedCountryName = itemToInsert.countryName?.trim().orEmpty()
+                                val requiresCountry =
+                                    !itemToInsert.faceValue.isNullOrBlank() ||
+                                        itemToInsert.sourceId?.value == "src_drupal" ||
+                                        itemToInsert.details.containsKey("Drupal NID") ||
+                                        itemToInsert.details.containsKey("Source")
+                                val missingOrUnknownCountry =
+                                    requiresCountry &&
+                                        (
+                                            itemToInsert.countryId == null ||
+                                                resolvedCountryName.isBlank() ||
+                                                resolvedCountryName.equals("Unknown Country", ignoreCase = true) ||
+                                                resolvedCountryName.equals("Unknown", ignoreCase = true)
+                                        )
+                                val countryAndYearOnly =
+                                    listOfNotNull(
+                                        resolvedCountryName.takeIf { it.isNotBlank() },
+                                        itemToInsert.issueYear?.toString(),
+                                    ).joinToString(" ")
+                                val missingDenomWhenCountryYearOnly =
+                                    itemToInsert.faceValue.isNullOrBlank() &&
+                                        itemToInsert.denominationId == null &&
+                                        countryAndYearOnly.isNotBlank() &&
+                                        itemToInsert.title?.trim()?.equals(countryAndYearOnly, ignoreCase = true) == true
 
                                 val isColnectItem =
                                     exportItem.source?.id == "src_colnect" ||
@@ -899,7 +927,13 @@ class OmnixJsonImporter(
                                         declaredStatus == org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID
                                 val hasMissingOrZeroPrice = askingPrice == null || askingPrice <= 0.0
                                 val missingMedia = !isColnectItem && archiveUsesImages && !hasEmbeddedOrReferencedImage
-                                val missingRequiredSaleFields = !hasYearOrSet || !hasDenomOrTitle || missingMedia
+                                val missingRequiredSaleFields =
+                                    !hasYearOrSet ||
+                                        !hasDenomOrTitle ||
+                                        isUntitled ||
+                                        missingOrUnknownCountry ||
+                                        missingDenomWhenCountryYearOnly ||
+                                        missingMedia
                                 val status =
                                     if (isForSaleCandidate && !isColnectItem && hasMissingOrZeroPrice) {
                                         org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED

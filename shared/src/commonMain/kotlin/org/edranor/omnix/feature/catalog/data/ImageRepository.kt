@@ -212,8 +212,12 @@ class ImageRepositoryImpl(
 
     override suspend fun deleteReferenceItemImage(id: String) =
         withContext(dispatcher) {
+            val refItemId = queries.getReferenceItemImageReferenceId(id).executeAsOneOrNull()
             ImageMemoryCache.removeBlob(id)
             queries.deleteReferenceItemImage(id)
+            if (refItemId != null) {
+                queries.demoteForSaleValidationByReferenceItem(refItemId)
+            }
         }
 }
 

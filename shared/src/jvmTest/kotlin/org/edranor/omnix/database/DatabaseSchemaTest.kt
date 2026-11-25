@@ -1035,4 +1035,108 @@ class DatabaseSchemaTest {
             legacyDriver.close()
         }
     }
+
+    @Test
+    fun testMigrateIfNeededReconcilesForSaleValidationWithBackofficeRules() {
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(driver)
+        driver.execute(
+            null,
+            "INSERT OR IGNORE INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+            0,
+        )
+        driver.execute(null, "INSERT OR IGNORE INTO country (id, name, code) VALUES ('co_reconcile_gb', 'Great Britain', 'RG');", 0)
+        driver.execute(null, "INSERT OR IGNORE INTO country (id, name, code) VALUES ('co_reconcile_unk', 'Unknown Country', 'RU');", 0)
+        driver.execute(null, "INSERT OR IGNORE INTO images (hash, image_data) VALUES ('h_reconcile_1', X'010203');", 0)
+
+        // 1. Valid FOR_SALE item with image, country, year, face_value, price > 0 -> stays FOR_SALE
+        driver.execute(
+            null,
+            "INSERT INTO reference_item (id, country_id, title, issue_year, face_value) " +
+                "VALUES ('ref_ok', 'co_reconcile_gb', '1935 Crown', 1935, '1 Crown');",
+            0,
+        )
+        driver.execute(
+            null,
+            "INSERT INTO reference_item_image (id, reference_item_id, image_hash, is_primary) " +
+                "VALUES ('img_ok', 'ref_ok', 'h_reconcile_1', 1);",
+            0,
+        )
+        driver.execute(null, "INSERT INTO inventory_item (id, reference_item_id, status) VALUES ('inv_ok', 'ref_ok', 'FOR_SALE');", 0)
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item_financial (inventory_item_id, current_value, currency) VALUES ('inv_ok', 25.0, 'GBP');",
+            0,
+        )
+
+        // 2. FOR_SALE item missing image -> demoted to FOR_SALE_INVALID
+        driver.execute(
+            null,
+            "INSERT INTO reference_item (id, country_id, title, issue_year, face_value) " +
+                "VALUES ('ref_no_img', 'co_reconcile_gb', '1936 Penny', 1936, '1 Penny');",
+            0,
+        )
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item (id, reference_item_id, status) VALUES ('inv_no_img', 'ref_no_img', 'FOR_SALE');",
+            0,
+        )
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item_financial (inventory_item_id, current_value, currency) VALUES ('inv_no_img', 5.0, 'GBP');",
+            0,
+        )
+
+        // 3. FOR_SALE item with Unknown Country (even with image) -> demoted to FOR_SALE_INVALID
+        driver.execute(
+            null,
+            "INSERT INTO reference_item (id, country_id, title, issue_year, face_value) " +
+                "VALUES ('ref_unk_country', 'co_reconcile_unk', 'Mystery Coin', 1950, '1 Unit');",
+            0,
+        )
+        driver.execute(
+            null,
+            "INSERT INTO reference_item_image (id, reference_item_id, image_hash, is_primary) " +
+                "VALUES ('img_unk', 'ref_unk_country', 'h_reconcile_1', 1);",
+            0,
+        )
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item (id, reference_item_id, status) VALUES ('inv_unk_country', 'ref_unk_country', 'FOR_SALE');",
+            0,
+        )
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item_financial (inventory_item_id, current_value, currency) VALUES ('inv_unk_country', 10.0, 'GBP');",
+            0,
+        )
+
+        // 4. FOR_SALE_INVALID item that now has all required fields + image -> healed to FOR_SALE
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item (id, reference_item_id, status) VALUES ('inv_heal', 'ref_ok', 'FOR_SALE_INVALID');",
+            0,
+        )
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item_financial (inventory_item_id, current_value, currency) VALUES ('inv_heal', 30.0, 'GBP');",
+            0,
+        )
+
+        manager.migrateIfNeeded(driver)
+
+        fun statusOf(invId: String): String? =
+            driver.executeQuery(
+                identifier = null,
+                sql = "SELECT status FROM inventory_item WHERE id = '$invId';",
+                mapper = { cursor: SqlCursor -> QueryResult.Value(if (cursor.next().value) cursor.getString(0) else null) },
+                parameters = 0,
+                binders = null,
+            ).value
+
+        assertEquals("FOR_SALE", statusOf("inv_ok"))
+        assertEquals("FOR_SALE_INVALID", statusOf("inv_no_img"))
+        assertEquals("FOR_SALE_INVALID", statusOf("inv_unk_country"))
+        assertEquals("FOR_SALE", statusOf("inv_heal"))
+    }
 }

@@ -1524,4 +1524,102 @@ class OmnixJsonImporterTest {
             val caItem = items.first { it.dataSourceItemId == "ca_1975" }
             assertNull(caItem.sectionId, "Canada 1975 coin must not be backfilled into Elizabeth II")
         }
+
+    @Test
+    fun testImportJson_routesUnknownCountryAndDeletingLastImageToForSaleInvalid() =
+        runTest {
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
+            val jsonImporter =
+                OmnixJsonImporter(
+                    categoriesRepository = categoriesRepository,
+                    countriesRepository = countriesRepository,
+                    publishersRepository = PublishersRepository(database),
+                    referenceItemsRepository = referenceItemsRepository,
+                    dataSourcesRepository = DataSourcesRepository(database),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
+                    inventoryRepository = invRepo,
+                )
+
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 2,
+                  "categoryName": "Coins",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "coin_unk_country_1",
+                        "categoryId": "coins",
+                        "countryName": "Unknown Country",
+                        "title": "Unidentified Silver Coin",
+                        "issueYear": 1920,
+                        "faceValue": "1 Shilling",
+                        "dataSourceId": "src_drupal",
+                        "details": {}
+                      },
+                      "inventoryItem": {
+                        "status": "FOR_SALE",
+                        "quantity": 1
+                      },
+                      "financial": {
+                        "askingPrice": 12.0,
+                        "currency": "GBP"
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": "coin_valid_for_img_del",
+                        "categoryId": "coins",
+                        "countryName": "Great Britain",
+                        "countryCode": "GB",
+                        "title": "1935 Crown",
+                        "issueYear": 1935,
+                        "faceValue": "1 Crown",
+                        "details": {}
+                      },
+                      "inventoryItem": {
+                        "status": "FOR_SALE",
+                        "quantity": 1
+                      },
+                      "financial": {
+                        "askingPrice": 25.0,
+                        "currency": "GBP"
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val res = jsonImporter.importJson(json, notifyOnCompletion = false)
+            assertEquals(2, res.importedCount)
+
+            val unkInv = invRepo.getInventoryItemsForReferenceItem("coin_unk_country_1").first().single()
+            assertEquals(
+                org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID,
+                unkInv.status,
+                "FOR_SALE item with Unknown Country must import as FOR_SALE_INVALID",
+            )
+
+            // Attach an image to coin_valid_for_img_del, then delete it -> must demote to FOR_SALE_INVALID
+            val imgId =
+                imageRepository.insertImage(
+                    itemId = "coin_valid_for_img_del",
+                    imageData = byteArrayOf(1, 2, 3, 4),
+                    originalFilename = "crown.jpg",
+                    isPrimary = true,
+                )
+            assertEquals(
+                org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE,
+                invRepo.getInventoryItemsForReferenceItem("coin_valid_for_img_del").first().single().status,
+            )
+            imageRepository.deleteReferenceItemImage(imgId)
+            assertEquals(
+                org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE_INVALID,
+                invRepo.getInventoryItemsForReferenceItem("coin_valid_for_img_del").first().single().status,
+                "Deleting the last image on a FOR_SALE item must demote it to FOR_SALE_INVALID",
+            )
+        }
 }

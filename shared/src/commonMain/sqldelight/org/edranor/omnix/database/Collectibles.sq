@@ -2022,6 +2022,9 @@ UPDATE reference_item_image SET image_hash = ?, original_filename = ? WHERE id =
 updateReferenceItemImageCaption:
 UPDATE reference_item_image SET caption = ? WHERE id = ?;
 
+getReferenceItemImageReferenceId:
+SELECT reference_item_id FROM reference_item_image WHERE id = ?;
+
 deleteReferenceItemImage:
 DELETE FROM reference_item_image WHERE id = ?;
 
@@ -3198,9 +3201,14 @@ UPDATE inventory_item
 SET status = 'FOR_SALE'
 WHERE reference_item_id = ?
   AND status = 'FOR_SALE_INVALID'
+  AND NOT EXISTS (
+      SELECT 1 FROM inventory_item_storefront sf
+      WHERE sf.inventory_item_id = inventory_item.id AND sf.listing_status = 'ERROR'
+  )
   AND EXISTS (
       SELECT 1 FROM inventory_item_financial iif
-      WHERE iif.inventory_item_id = inventory_item.id AND iif.current_value > 0
+      WHERE iif.inventory_item_id = inventory_item.id
+        AND COALESCE(iif.current_value, iif.purchase_price, 0.0) > 0.0
   )
   AND (
       EXISTS (SELECT 1 FROM reference_item_image rii WHERE rii.reference_item_id = inventory_item.reference_item_id)
@@ -3211,10 +3219,34 @@ WHERE reference_item_id = ?
       LEFT JOIN catalog_section sec ON ri.section_id = sec.id
       LEFT JOIN country co ON ri.country_id = co.id
       WHERE ri.id = inventory_item.reference_item_id
-        AND (co.name IS NULL OR lower(trim(co.name)) NOT IN ('unknown country', 'unknown'))
-        AND (ri.data_source_id IS NULL OR ri.data_source_id != 'src_drupal' OR ri.country_id IS NOT NULL)
-        AND (ri.issue_year IS NOT NULL OR sec.section_type = 'SPECIALTY' OR inventory_item.custom_attributes LIKE '%"is_lot":"true"%')
-        AND (ri.face_value IS NOT NULL OR ri.denomination_id IS NOT NULL OR ri.title IS NOT NULL)
+        AND lower(trim(COALESCE(ri.title, ''))) != 'untitled item'
+        AND (
+            (ri.country_id IS NOT NULL AND lower(trim(COALESCE(co.name, ''))) NOT IN ('', 'unknown country', 'unknown'))
+            OR (
+                trim(COALESCE(ri.face_value, '')) = ''
+                AND COALESCE(ri.data_source_id, '') != 'src_drupal'
+                AND COALESCE(ri.details, '') NOT LIKE '%"Drupal NID"%'
+                AND COALESCE(ri.details, '') NOT LIKE '%"Source"%'
+            )
+        )
+        AND (
+            ri.issue_year IS NOT NULL
+            OR sec.section_type = 'SPECIALTY'
+            OR lower(COALESCE(sec.name, '')) LIKE '%set%'
+            OR lower(COALESCE(sec.name, '')) LIKE '%proof%'
+            OR lower(COALESCE(sec.name, '')) LIKE '%bulk%'
+            OR lower(COALESCE(sec.name, '')) LIKE '%lot%'
+            OR COALESCE(inventory_item.custom_attributes, '') LIKE '%"is_lot":"true"%'
+            OR COALESCE(ri.title, '') GLOB '*[12][0-9][0-9][0-9]*'
+        )
+        AND (trim(COALESCE(ri.face_value, '')) != '' OR ri.denomination_id IS NOT NULL OR trim(COALESCE(ri.title, '')) != '')
+        AND (
+            trim(COALESCE(ri.face_value, '')) != ''
+            OR ri.denomination_id IS NOT NULL
+            OR ri.country_id IS NULL
+            OR ri.issue_year IS NULL
+            OR lower(trim(COALESCE(ri.title, ''))) != lower(trim(COALESCE(co.name, '')) || ' ' || ri.issue_year)
+        )
   );
 
 healForSaleValidationByInventoryItem:
@@ -3222,9 +3254,14 @@ UPDATE inventory_item
 SET status = 'FOR_SALE'
 WHERE id = ?
   AND status = 'FOR_SALE_INVALID'
+  AND NOT EXISTS (
+      SELECT 1 FROM inventory_item_storefront sf
+      WHERE sf.inventory_item_id = inventory_item.id AND sf.listing_status = 'ERROR'
+  )
   AND EXISTS (
       SELECT 1 FROM inventory_item_financial iif
-      WHERE iif.inventory_item_id = inventory_item.id AND iif.current_value > 0
+      WHERE iif.inventory_item_id = inventory_item.id
+        AND COALESCE(iif.current_value, iif.purchase_price, 0.0) > 0.0
   )
   AND (
       EXISTS (SELECT 1 FROM reference_item_image rii WHERE rii.reference_item_id = inventory_item.reference_item_id)
@@ -3235,10 +3272,44 @@ WHERE id = ?
       LEFT JOIN catalog_section sec ON ri.section_id = sec.id
       LEFT JOIN country co ON ri.country_id = co.id
       WHERE ri.id = inventory_item.reference_item_id
-        AND (co.name IS NULL OR lower(trim(co.name)) NOT IN ('unknown country', 'unknown'))
-        AND (ri.data_source_id IS NULL OR ri.data_source_id != 'src_drupal' OR ri.country_id IS NOT NULL)
-        AND (ri.issue_year IS NOT NULL OR sec.section_type = 'SPECIALTY' OR inventory_item.custom_attributes LIKE '%"is_lot":"true"%')
-        AND (ri.face_value IS NOT NULL OR ri.denomination_id IS NOT NULL OR ri.title IS NOT NULL)
+        AND lower(trim(COALESCE(ri.title, ''))) != 'untitled item'
+        AND (
+            (ri.country_id IS NOT NULL AND lower(trim(COALESCE(co.name, ''))) NOT IN ('', 'unknown country', 'unknown'))
+            OR (
+                trim(COALESCE(ri.face_value, '')) = ''
+                AND COALESCE(ri.data_source_id, '') != 'src_drupal'
+                AND COALESCE(ri.details, '') NOT LIKE '%"Drupal NID"%'
+                AND COALESCE(ri.details, '') NOT LIKE '%"Source"%'
+            )
+        )
+        AND (
+            ri.issue_year IS NOT NULL
+            OR sec.section_type = 'SPECIALTY'
+            OR lower(COALESCE(sec.name, '')) LIKE '%set%'
+            OR lower(COALESCE(sec.name, '')) LIKE '%proof%'
+            OR lower(COALESCE(sec.name, '')) LIKE '%bulk%'
+            OR lower(COALESCE(sec.name, '')) LIKE '%lot%'
+            OR COALESCE(inventory_item.custom_attributes, '') LIKE '%"is_lot":"true"%'
+            OR COALESCE(ri.title, '') GLOB '*[12][0-9][0-9][0-9]*'
+        )
+        AND (trim(COALESCE(ri.face_value, '')) != '' OR ri.denomination_id IS NOT NULL OR trim(COALESCE(ri.title, '')) != '')
+        AND (
+            trim(COALESCE(ri.face_value, '')) != ''
+            OR ri.denomination_id IS NOT NULL
+            OR ri.country_id IS NULL
+            OR ri.issue_year IS NULL
+            OR lower(trim(COALESCE(ri.title, ''))) != lower(trim(COALESCE(co.name, '')) || ' ' || ri.issue_year)
+        )
+  );
+
+demoteForSaleValidationByReferenceItem:
+UPDATE inventory_item
+SET status = 'FOR_SALE_INVALID'
+WHERE reference_item_id = ?
+  AND status = 'FOR_SALE'
+  AND (
+      NOT EXISTS (SELECT 1 FROM reference_item_image rii WHERE rii.reference_item_id = inventory_item.reference_item_id)
+      AND NOT EXISTS (SELECT 1 FROM inventory_item_image iii WHERE iii.inventory_item_id = inventory_item.id)
   );
 
 

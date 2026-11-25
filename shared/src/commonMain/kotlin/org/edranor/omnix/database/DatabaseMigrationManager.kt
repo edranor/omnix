@@ -72,6 +72,139 @@ class DatabaseMigrationManager {
         ensureImageTableRightsStatusExists(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
+        reconcileForSaleValidation(driver)
+    }
+
+    /**
+     * Reconciles `FOR_SALE` and `FOR_SALE_INVALID` statuses in SQLite against the same
+     * storefront validation rules used by Omnix BackOffice so the "For Sale (Invalid)" view
+     * in Omnix Desktop stays 1:1 aligned with BackOffice Exceptions.
+     */
+    @Suppress("LongMethod")
+    private fun reconcileForSaleValidation(driver: SqlDriver) {
+        try {
+            // Demote FOR_SALE items that fail fatal (missing image / zero price) or non-fatal metadata checks
+            driver.execute(
+                null,
+                """
+                UPDATE inventory_item
+                SET status = 'FOR_SALE_INVALID'
+                WHERE status = 'FOR_SALE'
+                  AND (
+                      (
+                          NOT EXISTS (SELECT 1 FROM reference_item_image rii WHERE rii.reference_item_id = inventory_item.reference_item_id)
+                          AND NOT EXISTS (SELECT 1 FROM inventory_item_image iii WHERE iii.inventory_item_id = inventory_item.id)
+                      )
+                      OR NOT EXISTS (
+                          SELECT 1 FROM inventory_item_financial iif
+                          WHERE iif.inventory_item_id = inventory_item.id
+                            AND COALESCE(iif.current_value, iif.purchase_price, 0.0) > 0.0
+                      )
+                      OR (
+                          NOT EXISTS (
+                              SELECT 1 FROM inventory_item_storefront sf
+                              WHERE sf.inventory_item_id = inventory_item.id AND sf.listing_status = 'ACTIVE'
+                          )
+                          AND NOT EXISTS (
+                              SELECT 1 FROM reference_item ri
+                              LEFT JOIN catalog_section sec ON ri.section_id = sec.id
+                              LEFT JOIN country co ON ri.country_id = co.id
+                              WHERE ri.id = inventory_item.reference_item_id
+                                AND lower(trim(COALESCE(ri.title, ''))) != 'untitled item'
+                                AND (
+                                    (ri.country_id IS NOT NULL AND lower(trim(COALESCE(co.name, ''))) NOT IN ('', 'unknown country', 'unknown'))
+                                    OR (
+                                        trim(COALESCE(ri.face_value, '')) = ''
+                                        AND COALESCE(ri.data_source_id, '') != 'src_drupal'
+                                        AND COALESCE(ri.details, '') NOT LIKE '%"Drupal NID"%'
+                                        AND COALESCE(ri.details, '') NOT LIKE '%"Source"%'
+                                    )
+                                )
+                                AND (
+                                    ri.issue_year IS NOT NULL
+                                    OR sec.section_type = 'SPECIALTY'
+                                    OR lower(COALESCE(sec.name, '')) LIKE '%set%'
+                                    OR lower(COALESCE(sec.name, '')) LIKE '%proof%'
+                                    OR lower(COALESCE(sec.name, '')) LIKE '%bulk%'
+                                    OR lower(COALESCE(sec.name, '')) LIKE '%lot%'
+                                    OR COALESCE(inventory_item.custom_attributes, '') LIKE '%"is_lot":"true"%'
+                                    OR COALESCE(ri.title, '') GLOB '*[12][0-9][0-9][0-9]*'
+                                )
+                                AND (trim(COALESCE(ri.face_value, '')) != '' OR ri.denomination_id IS NOT NULL OR trim(COALESCE(ri.title, '')) != '')
+                                AND NOT (
+                                    trim(COALESCE(ri.face_value, '')) = ''
+                                    AND ri.denomination_id IS NULL
+                                    AND ri.country_id IS NOT NULL
+                                    AND ri.issue_year IS NOT NULL
+                                    AND lower(trim(COALESCE(ri.title, ''))) = lower(trim(COALESCE(co.name, '')) || ' ' || ri.issue_year)
+                                )
+                          )
+                      )
+                  );
+                """.trimIndent(),
+                0,
+            )
+
+            // Heal FOR_SALE_INVALID items that now satisfy all validation rules (and aren't in storefront ERROR)
+            driver.execute(
+                null,
+                """
+                UPDATE inventory_item
+                SET status = 'FOR_SALE'
+                WHERE status = 'FOR_SALE_INVALID'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM inventory_item_storefront sf
+                      WHERE sf.inventory_item_id = inventory_item.id AND sf.listing_status = 'ERROR'
+                  )
+                  AND EXISTS (
+                      SELECT 1 FROM inventory_item_financial iif
+                      WHERE iif.inventory_item_id = inventory_item.id
+                        AND COALESCE(iif.current_value, iif.purchase_price, 0.0) > 0.0
+                  )
+                  AND (
+                      EXISTS (SELECT 1 FROM reference_item_image rii WHERE rii.reference_item_id = inventory_item.reference_item_id)
+                      OR EXISTS (SELECT 1 FROM inventory_item_image iii WHERE iii.inventory_item_id = inventory_item.id)
+                  )
+                  AND EXISTS (
+                      SELECT 1 FROM reference_item ri
+                      LEFT JOIN catalog_section sec ON ri.section_id = sec.id
+                      LEFT JOIN country co ON ri.country_id = co.id
+                      WHERE ri.id = inventory_item.reference_item_id
+                        AND lower(trim(COALESCE(ri.title, ''))) != 'untitled item'
+                        AND (
+                            (ri.country_id IS NOT NULL AND lower(trim(COALESCE(co.name, ''))) NOT IN ('', 'unknown country', 'unknown'))
+                            OR (
+                                trim(COALESCE(ri.face_value, '')) = ''
+                                AND COALESCE(ri.data_source_id, '') != 'src_drupal'
+                                AND COALESCE(ri.details, '') NOT LIKE '%"Drupal NID"%'
+                                AND COALESCE(ri.details, '') NOT LIKE '%"Source"%'
+                            )
+                        )
+                        AND (
+                            ri.issue_year IS NOT NULL
+                            OR sec.section_type = 'SPECIALTY'
+                            OR lower(COALESCE(sec.name, '')) LIKE '%set%'
+                            OR lower(COALESCE(sec.name, '')) LIKE '%proof%'
+                            OR lower(COALESCE(sec.name, '')) LIKE '%bulk%'
+                            OR lower(COALESCE(sec.name, '')) LIKE '%lot%'
+                            OR COALESCE(inventory_item.custom_attributes, '') LIKE '%"is_lot":"true"%'
+                            OR COALESCE(ri.title, '') GLOB '*[12][0-9][0-9][0-9]*'
+                        )
+                        AND (trim(COALESCE(ri.face_value, '')) != '' OR ri.denomination_id IS NOT NULL OR trim(COALESCE(ri.title, '')) != '')
+                        AND NOT (
+                            trim(COALESCE(ri.face_value, '')) = ''
+                            AND ri.denomination_id IS NULL
+                            AND ri.country_id IS NOT NULL
+                            AND ri.issue_year IS NOT NULL
+                            AND lower(trim(COALESCE(ri.title, ''))) = lower(trim(COALESCE(co.name, '')) || ' ' || ri.issue_year)
+                        )
+                  );
+                """.trimIndent(),
+                0,
+            )
+        } catch (e: Exception) {
+            OmnixLogger.w("DatabaseMigrationManager", "reconcileForSaleValidation skipped: ${e.message}")
+        }
     }
 
     private fun ensureInventoryItemTableIntegrity(driver: SqlDriver) {
