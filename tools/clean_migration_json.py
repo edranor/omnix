@@ -28,9 +28,27 @@ def _normalize_cat_slug(val: str) -> str:
 
 def _is_pseudo_country(val: str) -> bool:
     upper = str(val).strip().upper()
+    if upper in ("TOKENS", "MEDALLIONS"):
+        return True
     return any(
         token in upper
-        for token in ("COIN SETS", "CASED ITEMS", "BULK COLLECTION", "BULK LOT", "COIN SET")
+        for token in (
+            "COIN SETS",
+            "CASED ITEMS",
+            "BULK COLLECTION",
+            "BULK LOT",
+            "COIN SET",
+            "TOKENS/MEDALLIONS",
+            "TOKENS/ MEDALLIONS",
+            "TOKENS / MEDALLIONS",
+            "TOKENS & MEDALLIONS",
+            "TOKENS AND MEDALLIONS",
+            "MEDALS & TOKENS",
+            "MEDALS AND TOKENS",
+            "MEDALS/TOKENS",
+            "MEDALS / TOKENS",
+            "MEDALS/ TOKENS",
+        )
     )
 
 
@@ -358,6 +376,8 @@ def clean_migration_file(input_path: str, output_path: str, verbose: bool = Fals
         for c in data["countries"]:
             if isinstance(c, dict) and c.get("name"):
                 cname = str(c["name"]).strip()
+                if not cname or _is_pseudo_country(cname):
+                    continue
                 countries_map[cname.lower()] = {
                     "name": cname,
                     "code": c.get("code"),

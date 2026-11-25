@@ -615,7 +615,12 @@ fun CatalogScreen(
 
                             if (state.isSelectionBarVisible) {
                                 val activeCountry = state.countries.find { it.id == state.selectedCountryId }
-                                val countryDisplayName = activeCountry?.let { it.shortName ?: it.effectiveDisplayName }
+                                val countryDisplayName =
+                                    if (state.selectedCountryId == "") {
+                                        "Other / Universal Items"
+                                    } else {
+                                        activeCountry?.let { it.shortName ?: it.effectiveDisplayName }
+                                    }
                                 org.edranor.omnix.feature.catalog.ui.components.CatalogActiveSelectionBar(
                                     countryName = countryDisplayName,
                                     countryGroupName = state.countryGroups.find { it.id == state.selectedCountryGroupId }?.name,

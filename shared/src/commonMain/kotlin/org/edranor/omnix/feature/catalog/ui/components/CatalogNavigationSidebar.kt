@@ -713,7 +713,7 @@ fun CatalogNavigationSidebar(
                             !isSearching || unassignedTitle.contains(trimmedFilter, ignoreCase = true)
 
                         if (showUnassigned) {
-                            val isUniversalSelected = selectedCountryId == null && selectedCountryGroupId == null && selectedSectionId != null
+                            val isUniversalSelected = selectedCountryId == "" && selectedCountryGroupId == null
                             item(key = "__unassigned_items__") {
                                 CatalogTreeItemRow(
                                     title = unassignedTitle,

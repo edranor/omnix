@@ -2242,4 +2242,64 @@ class CatalogViewModelTest {
             assertEquals(2, afterAddBackItems.size)
             assertTrue(afterAddBackItems.any { it.referenceItemId == "stamp_1" })
         }
+
+    @Test
+    fun testSelectingUniversalCountryFiltersNullCountryItemsAndStaysSelected() =
+        runTest(testDispatcher) {
+            val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(database)
+            database.collectiblesQueries.insertCountry("co_ca", "Canada", "CA", "Canada")
+            database.collectiblesQueries.insertReferenceItem(
+                id = "medal_ca",
+                data_source_id = null,
+                data_source_item_id = null,
+                category_id = "cat_stamps",
+                country_id = "co_ca",
+                title = "Canadian Medal",
+                issue_year = 1967L,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "medal_universal_1",
+                data_source_id = null,
+                data_source_item_id = null,
+                category_id = "cat_stamps",
+                country_id = null,
+                title = "Universal Table Tennis Medal",
+                issue_year = 1980L,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                details = "{}",
+            )
+
+            val vm =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    countriesRepository = countriesRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            advanceUntilIdle()
+
+            vm.selectCountry(org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "", name = "Universal"))
+            advanceUntilIdle()
+
+            assertEquals("", vm.state.value.selectedCountryId)
+            assertEquals("country_id IS NULL", vm.getEffectiveSearchQuery())
+            val matching = vm.state.value.items.orEmpty()
+            assertTrue(matching.any { it.id == "medal_universal_1" }, "Universal item with null country_id must match")
+            assertTrue(matching.none { it.id == "medal_ca" }, "Item with a real country_id must not match")
+        }
 }

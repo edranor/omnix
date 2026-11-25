@@ -262,7 +262,7 @@ class CoinSanitizer:
     # Title-to-country inference rules for unclassified items or missing raw taxonomy
     COUNTRY_INFERENCE = [
         (r"\b(?:Australia|Australian|Austraia|Aiustralia)\b", "Australia"),
-        (r"\b(?:Austria|Austrian)\b", "Austria"),
+        (r"\b(?:Austria|Austrian|Neue\s+Kronen\s+Zeitung)\b", "Austria"),
         (r"\b(?:Bavaria)\b", "Germany"),
         (r"\b(?:Belgium|Belgian|Belgique|Belgie)\b", "Belgium"),
         (r"\b(?:Bermuda)\b", "Bermuda"),
@@ -270,6 +270,7 @@ class CoinSanitizer:
         (r"\b(?:Brit(?:ish)?\s*Car(?:i|ri)?b(?:b)?(?:ea|e|a)?n?\s*Terr(?:itories|\.)?|Brit\s*Carib\s*Terr\.?|British\s*Carb\s*Terr\.?)\b", "British Caribbean Terr"),
         (r"\b(?:Cameroun|Cameroon)\b", "Cameroon"),
         (r"\b(?:Canada|Canadian)\b", "Canada"),
+        (r"\b(?:China|Chinese)\b", "China"),
         (r"\b(?:Congo(?:\s*Demor?cratic\s*Republic)?|DRC)\b", "Congo Democratic Republic"),
         (r"\b(?:Ceylon)\b", "Ceylon"),
         (r"\b(?:Cayman(?:\s*Islands?)?|Caymen(?:\s*Islands?)?)\b", "Cayman Islands"),
@@ -289,14 +290,15 @@ class CoinSanitizer:
         (r"\b(?:French\s*Overseas\s*Terr(?:itories|\.)?)\b", "French Overseas Terr"),
         (r"\b(?:French\s*Somalia|French\s*Somaliland)\b", "French Somalia"),
         (r"\b(?:French\s*Guiana)\b", "French Guiana"),
-        (r"\b(?:France|French)\b", "France"),
-        (r"\b(?:German(?:\s*(?:States|Empire))?|Germany|Prussia|Preussen)\b", "Germany"),
+        (r"\b(?:France|French|Chateau\s+Mayenne)\b", "France"),
+        (r"\b(?:German(?:\s*(?:States|Empire))?|Germany|Prussia|Preussen|Nurnb[eu]rger?|Nuremberg|Albrec?t\s+Dure[lr])\b", "Germany"),
         (r"\b(?:British\s*Honduras|Honduras)\b", "Honduras"),
         (r"\b(?:Greece|Greek)\b", "Greece"),
         (r"\b(?:India|Indian)\b", "India"),
         (r"\b(?:Kutch|Cutch)\b", "India"),
         (r"\b(?:Iran|Iranian|Persia|Persian)\b", "Iran"),
-        (r"\b(?:Italy|Italian)\b", "Italy"),
+        (r"\b(?:Israel|Israeli)\b", "Israel"),
+        (r"\b(?:Italy|Italian|Gettone)\b", "Italy"),
         (r"\b(?:Japan|Japanese)\b", "Japan"),
         (r"\b(?:Latvia|Latvian)\b", "Latvia"),
         (r"\b(?:Lithuania|Lithuanian)\b", "Lithuania"),
@@ -340,7 +342,7 @@ class CoinSanitizer:
         (r"\b(?:Spain|Spanish)\b", "Spain"),
         (r"\b(?:Sweden|Swedish)\b", "Sweden"),
         (r"\b(?:Switzerland|Swiss)\b", "Switzerland"),
-        (r"\b(?:United\s*States(?:\s*of\s*America)?|USA|U\.S\.A\.|US|American)\b", "United States"),
+        (r"\b(?:United\s*States(?:\s*of\s*America)?|USA|U\.S\.A\.|US|American|Idaho|R\.?\s*J\.?\s*Reynolds)\b", "United States"),
         (r"\b(?:Uruguay|Uruguayan)\b", "Uruguay"),
         (r"\b(?:Vatican)\b", "Vatican City"),
         (r"\b(?:Venezuela|Venezuelan)\b", "Venezuela"),
@@ -354,7 +356,7 @@ class CoinSanitizer:
         (r"\b(?:Uganda)\b", "Uganda"),
         (r"\b(?:Victoria|George\s*(?:V|VI|III|IV|II|I|\d+th|\d+rd|\d+nd|\d+st)|Edward\s*(?:VII|VIII|\d+th)|Elizabeth|Eliz(?!\s*Terr)|William\s*(?:IV|\d+th)|Bun\s*Penny|Brass\s*Threepence)\b", "Great Britain"),
         (r"\b(?:Halfcrown|Crown|Farthing|Halfpenny|Threepence|Sixpence|One\s*Pound|Two\s*Pounds|Five\s*Pounds|New\s*Halfpence|Fifty\s*Pence|Twenty\s*Pence|Ten\s*Pence|Five\s*Pence|Two\s*Pence|One\s*Penny)\b", "Great Britain"),
-        (r"\b(?:Great Britain|United Kingdom|UK|GB|England)\b", "Great Britain"),
+        (r"\b(?:Great Britain|United Kingdom|UK|GB|England|Churchill|Royal\s+Wedding|Silver\s+Jubilee|Royal\s+Horticultu?r?al\s+Society|National\s+Playing\s+Fields|Greenock|Chesterton\s+Cambridge|Cambridge\s+Co-?op|Duckhams)\b", "Great Britain"),
     ]
 
     # World currency units
@@ -1434,7 +1436,28 @@ class CoinSanitizer:
         if norm_upper in ("THIRD FARTHING", "THIRD FARTHINGS", "THIRD FARTHING."):
             changes.append(f"Standardized country '{raw_country}' -> 'Great Britain'")
             return "Great Britain", changes
-        if norm_upper in ("BULK COLLECTIONS", "BULK LOTS", "COIN SETS / CASED ITEMS", "COIN SETS", "CASED ITEMS", "COIN SETS/CASED ITEMS", "BULK COLLECTION", "BULK LOT"):
+        if norm_upper in (
+            "BULK COLLECTIONS",
+            "BULK LOTS",
+            "COIN SETS / CASED ITEMS",
+            "COIN SETS",
+            "CASED ITEMS",
+            "COIN SETS/CASED ITEMS",
+            "BULK COLLECTION",
+            "BULK LOT",
+            "TOKENS/MEDALLIONS",
+            "TOKENS/ MEDALLIONS",
+            "TOKENS / MEDALLIONS",
+            "TOKENS & MEDALLIONS",
+            "TOKENS AND MEDALLIONS",
+            "MEDALS & TOKENS",
+            "MEDALS AND TOKENS",
+            "MEDALS/TOKENS",
+            "MEDALS / TOKENS",
+            "MEDALS/ TOKENS",
+            "TOKENS",
+            "MEDALLIONS",
+        ):
             changes.append(f"Detected pseudo-country '{raw_country}' - flagged for section/lot conversion")
             return None, changes
         if norm_upper in ("UNKNOWN COUNTRY", "UNKOWN COUNTRY", "UNKNOWN", "SILVER WORLD COINS", "WORLD COINS", "WORLD"):

@@ -1649,7 +1649,7 @@ class OcfImporterTest {
                   "category": "Medals_Tokens",
                   "items": [
                     { "sku": "MEDAL-DE-75", "title": "1975 Commemorative Medal", "country": "Germany", "category": "Medals_Tokens", "year": 1975 },
-                    { "sku": "33803", "title": "QUEEN ELIZABETH 80TH B/DAY MEDALLION", "country": "Tokens/ Medallions", "category": "Medals_Tokens", "year": 2006 },
+                    { "sku": "33803", "title": "QUEEN ELIZABETH 80TH B/DAY MEDALLION", "country": "Great Britain", "category": "Medals_Tokens", "year": 2006 },
                     { "sku": "18966", "title": "royal wedding medallion 1981", "country": null, "category": "Medals_Tokens", "year": 1981 }
                   ]
                 }
@@ -2512,5 +2512,39 @@ class OcfImporterTest {
             assertEquals("ebay-item-555", sf.externalListingId)
             assertEquals(org.edranor.omnix.feature.storefront.domain.StorefrontListingStatus.SOLD, sf.listingStatus)
             assertEquals(14.50, sf.askingPrice)
+        }
+
+    @Test
+    fun testTokensMedallionsPseudoCountryRejectedFailFast() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val database = OmnixDatabase(driver)
+            val importer = OcfQuickJsImporter(createJsonImporter(database, driver))
+
+            val payload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Medals_Tokens",
+                  "items": [
+                    {
+                      "sku": "33803",
+                      "title": "QUEEN ELIZABETH 80TH B/DAY MEDALLION",
+                      "country": "Tokens/ Medallions",
+                      "category": "Medals_Tokens",
+                      "year": 2006
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val res = importer.importOcf(payload, "coins_medals_tokens.json")
+            assertEquals(0, res.importedCount)
+            assertTrue(
+                res.errors.any { it.contains("pseudo-country", ignoreCase = true) && it.contains("Tokens/ Medallions") },
+                "Expected fail-fast pseudo-country rejection for 'Tokens/ Medallions', got: ${res.errors}",
+            )
         }
 }

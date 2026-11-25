@@ -304,15 +304,15 @@ class InventoryListViewModel(
                 _state.update { it.copy(countries = countryList, countryGroups = groupList) }
                 if (countryList.size == 1 && groupList.isEmpty()) {
                     val single = countryList.first()
-                    if (_state.value.selectedCountryId != single.id && _state.value.selectedCountryGroupId == null) {
+                    if (_state.value.selectedCountryId == null && _state.value.selectedCountryGroupId == null) {
                         processIntent(InventoryListViewModel.Intent.SelectCountry(single))
                     }
                 } else if (countryList.isEmpty() && groupList.isEmpty()) {
-                    if (_state.value.selectedCountryId != null || _state.value.selectedCountryGroupId != null) {
+                    if (!_state.value.selectedCountryId.isNullOrEmpty() || _state.value.selectedCountryGroupId != null) {
                         processIntent(InventoryListViewModel.Intent.SelectCountry(null))
                     }
                 } else {
-                    if (_state.value.selectedCountryId != null && countryList.none { it.id == _state.value.selectedCountryId }) {
+                    if (!_state.value.selectedCountryId.isNullOrEmpty() && countryList.none { it.id == _state.value.selectedCountryId }) {
                         processIntent(InventoryListViewModel.Intent.SelectCountry(null))
                     }
                     if (_state.value.selectedCountryGroupId != null && groupList.none { it.id == _state.value.selectedCountryGroupId }) {
@@ -675,7 +675,11 @@ class InventoryListViewModel(
 
             if (countryId != null) {
                 baseQuery = org.edranor.omnix.ui.components.removeCountryFilter(baseQuery)
-                tokens.add("country_id:\"$countryId\"")
+                if (countryId.isEmpty()) {
+                    tokens.add("country_id IS NULL")
+                } else {
+                    tokens.add("country_id:\"$countryId\"")
+                }
             } else if (countryGroupId != null) {
                 baseQuery = org.edranor.omnix.ui.components.removeCountryFilter(baseQuery)
                 tokens.add("country_group_id:\"$countryGroupId\"")

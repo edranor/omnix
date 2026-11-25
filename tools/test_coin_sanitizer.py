@@ -2790,6 +2790,28 @@ class TestCoinSanitizer(unittest.TestCase):
         })
         self.assertEqual(gb_elizabeth["section_name"], "Elizabeth II")
 
+    def test_tokens_medallions_pseudo_country_eliminated_and_inferred(self):
+        cases = [
+            ("33803", "QUEEN ELIZABETH 80TH B/DAY MEDALLION", "Great Britain"),
+            ("177", "NURNBURGER TOKEN", "Germany"),
+            ("178", "CAMBRIDGE MD USA TOKEN", "United States"),
+            ("24471", "FRENCH TELEPHONE TOKEN 1937", "France"),
+            ("29655", "GETTONE TOKEN", "Italy"),
+            ("32007", "JINLING HOTEL CHINA MEDALLION/TOKEN", "China"),
+            ("33281", "ISRAEL TELEPHONE TOKEN", "Israel"),
+            ("1924", "NEUE KRONEN ZEITUNG TOKEN", "Austria"),
+            ("28903", "TABLE TENNIS MEDAL", None),
+        ]
+        for sku, title, expected_country in cases:
+            cleaned, _ = CoinSanitizer.sanitize_item({
+                "sku": sku,
+                "title": title,
+                "category": "Medals_Tokens",
+                "country": "Tokens/ Medallions",
+            })
+            self.assertEqual(cleaned.get("country"), expected_country, f"Failed for {title}")
+            self.assertEqual(cleaned.get("countryName"), expected_country, f"Failed for {title}")
+
 
 if __name__ == "__main__":
     unittest.main()

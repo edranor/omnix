@@ -50,6 +50,10 @@ class CountrySelectorChipTest {
         val idQuery = "country_id:c1"
         assertEquals("country_id:c1", extractCountryToken(idQuery))
         assertEquals("", removeCountryFilter(idQuery))
+
+        val nullCountryQuery = "country_id IS NULL AND year:1980"
+        assertEquals("country_id IS NULL", extractCountryToken(nullCountryQuery))
+        assertEquals("year:1980", removeCountryFilter(nullCountryQuery))
     }
 
     @Test

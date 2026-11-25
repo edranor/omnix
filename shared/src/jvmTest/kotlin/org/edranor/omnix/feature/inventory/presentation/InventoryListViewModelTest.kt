@@ -1259,4 +1259,17 @@ class InventoryListViewModelTest {
             assertEquals(40.0, updated2?.financialDetails?.purchasePrice)
             assertEquals(4.0, updated2?.financialDetails?.costAdditional)
         }
+
+    @Test
+    fun testSelectingUniversalCountryProducesCountryIdIsNullQuery() =
+        runTest {
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            viewModel.selectCountry(org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "", name = "Universal"))
+            advanceUntilIdle()
+
+            assertEquals("", viewModel.state.value.selectedCountryId)
+            assertEquals("country_id IS NULL", viewModel.getEffectiveSearchQuery())
+        }
 }

@@ -719,6 +719,18 @@ object OcfScript {
                    u === 'COIN SETS' ||
                    u === 'CASED ITEMS' ||
                    u === 'COIN SETS/CASED ITEMS' ||
+                   u === 'TOKENS/MEDALLIONS' ||
+                   u === 'TOKENS/ MEDALLIONS' ||
+                   u === 'TOKENS / MEDALLIONS' ||
+                   u === 'TOKENS & MEDALLIONS' ||
+                   u === 'TOKENS AND MEDALLIONS' ||
+                   u === 'MEDALS & TOKENS' ||
+                   u === 'MEDALS AND TOKENS' ||
+                   u === 'MEDALS/TOKENS' ||
+                   u === 'MEDALS / TOKENS' ||
+                   u === 'MEDALS/ TOKENS' ||
+                   u === 'TOKENS' ||
+                   u === 'MEDALLIONS' ||
                    u.indexOf('BULK COLLECTION') !== -1 ||
                    u.indexOf('BULK LOT') !== -1 ||
                    u.indexOf('COIN SET') !== -1;

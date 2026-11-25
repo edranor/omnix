@@ -366,11 +366,11 @@ class CatalogViewModel(
                         handleSelectCountry(single)
                     }
                 } else if (countryList.isEmpty() && groupList.isEmpty()) {
-                    if (_state.value.selectedCountryId != null || _state.value.selectedCountryGroupId != null) {
+                    if (!_state.value.selectedCountryId.isNullOrEmpty() || _state.value.selectedCountryGroupId != null) {
                         handleSelectCountry(null)
                     }
                 } else {
-                    if (_state.value.selectedCountryId != null && countryList.none { it.id == _state.value.selectedCountryId }) {
+                    if (!_state.value.selectedCountryId.isNullOrEmpty() && countryList.none { it.id == _state.value.selectedCountryId }) {
                         handleSelectCountry(null)
                     }
                     if (_state.value.selectedCountryGroupId != null && groupList.none { it.id == _state.value.selectedCountryGroupId }) {
@@ -1164,7 +1164,11 @@ class CatalogViewModel(
 
             if (countryId != null) {
                 baseQuery = org.edranor.omnix.ui.components.removeCountryFilter(baseQuery)
-                tokens.add("country_id:\"$countryId\"")
+                if (countryId.isEmpty()) {
+                    tokens.add("country_id IS NULL")
+                } else {
+                    tokens.add("country_id:\"$countryId\"")
+                }
             } else if (countryGroupId != null) {
                 baseQuery = org.edranor.omnix.ui.components.removeCountryFilter(baseQuery)
                 tokens.add("country_group_id:\"$countryGroupId\"")

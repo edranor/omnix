@@ -345,7 +345,7 @@ fun CountrySelectorChip(
 fun extractCountryToken(query: String): String? {
     val countryRegex =
         Regex(
-            "(country|country_name|country\\.name|country_id|country\\.id|country_group|country_group_name|country_group\\.name|country_group_id|country_group\\.id)\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|\\S+)",
+            "(country|country_name|country\\.name|country_id|country\\.id|country_group|country_group_name|country_group\\.name|country_group_id|country_group\\.id)\\s*(?:[:=]\\s*(\"[^\"]*\"|'[^']*'|\\S+)|IS\\s+(?:NOT\\s+)?NULL\\b)",
             RegexOption.IGNORE_CASE,
         )
     return countryRegex.find(query)?.value
@@ -358,7 +358,7 @@ fun removeCountryFilter(query: String): String {
     if (query.isBlank()) return ""
     val countryRegex =
         Regex(
-            "(country|country_name|country\\.name|country_id|country\\.id|country_group|country_group_name|country_group\\.name|country_group_id|country_group\\.id)\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|\\S+)",
+            "(country|country_name|country\\.name|country_id|country\\.id|country_group|country_group_name|country_group\\.name|country_group_id|country_group\\.id)\\s*(?:[:=]\\s*(\"[^\"]*\"|'[^']*'|\\S+)|IS\\s+(?:NOT\\s+)?NULL\\b)",
             RegexOption.IGNORE_CASE,
         )
     var updated = query.replace(countryRegex, "").trim()
