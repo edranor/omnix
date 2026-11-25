@@ -1251,6 +1251,12 @@ WHERE details LIKE '%' || :fileName || '%'
 findReferenceItemIdsByDataSourceItemId:
 SELECT id FROM reference_item WHERE data_source_item_id = :sourceRef;
 
+getReferenceItemsForBulkImageIndex:
+SELECT id, data_source_id, data_source_item_id, details FROM reference_item;
+
+getExistingReferenceItemImagesForBulkIndex:
+SELECT id, reference_item_id, original_filename, is_primary, sort_order FROM reference_item_image;
+
 getReferenceItemIdByPublisherCode:
 SELECT ripc.reference_item_id
 FROM reference_item_publisher_code ripc

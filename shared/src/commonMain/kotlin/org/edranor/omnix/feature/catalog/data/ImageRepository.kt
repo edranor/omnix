@@ -219,6 +219,70 @@ class ImageRepositoryImpl(
                 queries.demoteForSaleValidationByReferenceItem(refItemId)
             }
         }
+
+    override fun getExistingImagesForBulkIndex(): List<org.edranor.omnix.feature.catalog.domain.BulkExistingImageRow> {
+        return queries.getExistingReferenceItemImagesForBulkIndex().executeAsList().map { row ->
+            org.edranor.omnix.feature.catalog.domain.BulkExistingImageRow(
+                id = row.id,
+                referenceItemId = row.reference_item_id,
+                originalFilename = row.original_filename,
+                isPrimary = row.is_primary,
+                sortOrder = row.sort_order,
+            )
+        }
+    }
+
+    override suspend fun applyBulkImageWrites(ops: List<org.edranor.omnix.feature.catalog.domain.BulkImageWriteOp>) {
+        if (ops.isEmpty()) return
+        withContext(dispatcher) {
+            queries.transaction {
+                val healedItemIds = mutableSetOf<String>()
+                val insertedHashes = mutableSetOf<String>()
+                for (op in ops) {
+                    when (op) {
+                        is org.edranor.omnix.feature.catalog.domain.BulkImageWriteOp.Insert -> {
+                            if (insertedHashes.add(op.hash)) {
+                                queries.insertImageBlobWithRights(op.hash, op.imageData, op.rightsStatus.code)
+                            }
+                            if (op.isPrimary) {
+                                queries.clearReferenceItemPrimaryImages(op.itemId)
+                            }
+                            queries.insertReferenceItemImage(
+                                id = op.imageId,
+                                reference_item_id = op.itemId,
+                                image_hash = op.hash,
+                                original_filename = op.originalFilename,
+                                caption = null,
+                                is_primary = if (op.isPrimary) 1L else 0L,
+                                is_alt_image = op.isAltImage,
+                                sort_order = op.sortOrder,
+                            )
+                            if (op.imageData.isNotEmpty() && healedItemIds.add(op.itemId)) {
+                                queries.healForSaleValidationByReferenceItem(op.itemId)
+                            }
+                        }
+                        is org.edranor.omnix.feature.catalog.domain.BulkImageWriteOp.Update -> {
+                            if (insertedHashes.add(op.hash)) {
+                                queries.insertImageBlobWithRights(op.hash, op.imageData, op.rightsStatus.code)
+                            }
+                            queries.updateReferenceItemImage(
+                                image_hash = op.hash,
+                                original_filename = op.originalFilename,
+                                id = op.existingImageId,
+                            )
+                            queries.updateImageRightsStatus(
+                                rightsStatus = op.rightsStatus.code,
+                                hash = op.hash,
+                            )
+                            if (op.imageData.isNotEmpty() && healedItemIds.add(op.itemId)) {
+                                queries.healForSaleValidationByReferenceItem(op.itemId)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**

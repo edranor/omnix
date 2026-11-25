@@ -187,4 +187,43 @@ interface ImageRepository {
      * @param id Image record ID to delete.
      */
     suspend fun deleteReferenceItemImage(id: String)
+
+    /**
+     * Lightweight projection of existing reference item images for bulk import duplicate/primary checks.
+     */
+    fun getExistingImagesForBulkIndex(): List<org.edranor.omnix.feature.catalog.domain.BulkExistingImageRow>? = null
+
+    /**
+     * Applies a batch of image inserts/updates in a single database transaction for high-throughput bulk import.
+     */
+    suspend fun applyBulkImageWrites(ops: List<org.edranor.omnix.feature.catalog.domain.BulkImageWriteOp>) {
+        for (op in ops) {
+            when (op) {
+                is org.edranor.omnix.feature.catalog.domain.BulkImageWriteOp.Insert -> {
+                    insertImage(
+                        itemId = op.itemId,
+                        imageData = op.imageData,
+                        originalFilename = op.originalFilename,
+                        caption = null,
+                        imageId = op.imageId,
+                        isPrimary = op.isPrimary,
+                        isAltImage = op.isAltImage,
+                        sortOrder = op.sortOrder,
+                        rightsStatus = op.rightsStatus,
+                    )
+                }
+                is org.edranor.omnix.feature.catalog.domain.BulkImageWriteOp.Update -> {
+                    updateReferenceItemImage(
+                        id = op.existingImageId,
+                        originalFilename = op.originalFilename,
+                        imageData = op.imageData,
+                    )
+                    updateImageRightsStatus(
+                        imageHash = op.hash,
+                        rightsStatus = op.rightsStatus,
+                    )
+                }
+            }
+        }
+    }
 }

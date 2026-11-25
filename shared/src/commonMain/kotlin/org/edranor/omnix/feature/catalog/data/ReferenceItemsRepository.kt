@@ -338,6 +338,17 @@ class ReferenceItemsRepositoryImpl(
         return queries.findReferenceItemIdsByDataSourceItemId(sourceRef).executeAsList()
     }
 
+    override fun getReferenceItemsForBulkImageIndex(): List<org.edranor.omnix.feature.catalog.domain.BulkImageReferenceRow> {
+        return queries.getReferenceItemsForBulkImageIndex().executeAsList().map { row ->
+            org.edranor.omnix.feature.catalog.domain.BulkImageReferenceRow(
+                id = row.id,
+                dataSourceId = row.data_source_id,
+                dataSourceItemId = row.data_source_item_id,
+                details = row.details,
+            )
+        }
+    }
+
     override fun getReferenceItemIdByPublisherCode(
         publisherCode: String,
         codeValue: String,

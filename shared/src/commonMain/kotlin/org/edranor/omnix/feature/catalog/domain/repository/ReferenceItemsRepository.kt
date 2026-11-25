@@ -185,6 +185,11 @@ interface ReferenceItemsRepository {
     fun getReferenceItemIdsByDataSourceItemId(sourceRef: String): List<String>
 
     /**
+     * Lightweight projection of reference items for building an in-memory bulk image matching index.
+     */
+    fun getReferenceItemsForBulkImageIndex(): List<org.edranor.omnix.feature.catalog.domain.BulkImageReferenceRow>? = null
+
+    /**
      * Looks up a reference item ID by publisher code or name and code value.
      *
      * @param publisherCode The publisher code or name.

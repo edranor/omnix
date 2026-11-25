@@ -153,6 +153,7 @@ fun BulkImportPreviewDialog(
     var isProcessing by remember { mutableStateOf(false) }
     var isFinished by remember { mutableStateOf(false) }
     var hasProcessedAny by remember { mutableStateOf(false) }
+    var processedCount by remember { mutableStateOf(0) }
     var conflictResolution by remember { mutableStateOf(ImportConflictResolution.IGNORE) }
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -174,10 +175,6 @@ fun BulkImportPreviewDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 if (isProcessing) {
-                    val processedCount =
-                        importFiles.count {
-                            it.status != ImportStatus.PENDING && it.status != ImportStatus.PROCESSING
-                        }
                     val progress = if (importFiles.isNotEmpty()) processedCount.toFloat() / importFiles.size else 0f
                     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                         Row(
@@ -369,66 +366,63 @@ fun BulkImportPreviewDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(onClick = {
                                 isProcessing = true
+                                processedCount = 0
                                 coroutineScope.launch {
-                                    for ((index, importFile) in importFiles.withIndex()) {
-                                        importFile.status = ImportStatus.PROCESSING
-                                        try {
-                                            listState.scrollToItem(index)
-                                        } catch (_: Exception) {
+                                    val batchInputs =
+                                        importFiles.mapIndexed { index, importFile ->
+                                            org.edranor.omnix.feature.catalog.domain.BulkImageInput(
+                                                index = index,
+                                                fileName = importFile.file.name,
+                                                readBytes = {
+                                                    withContext(Dispatchers.IO) {
+                                                        try {
+                                                            importFile.file.readBytes()
+                                                        } catch (_: Exception) {
+                                                            null
+                                                        }
+                                                    }
+                                                },
+                                            )
                                         }
-
-                                        val ext = importFile.file.extension.lowercase()
-                                        if (ext !in listOf("jpg", "jpeg", "png", "webp")) {
-                                            importFile.status = ImportStatus.FAILED
-                                            importFile.reason = "Unsupported file extension: $ext"
-                                            continue
-                                        }
-
-                                        val bytes =
-                                            withContext(Dispatchers.IO) {
-                                                try {
-                                                    importFile.file.readBytes()
-                                                } catch (e: Exception) {
-                                                    null
+                                    useCase.processBatch(
+                                        items = batchInputs,
+                                        conflictResolution = conflictResolution,
+                                        rightsStatus = selectedRightsStatus,
+                                        onBatchCompleted = { batchResults ->
+                                            for ((index, result) in batchResults) {
+                                                val importFile = importFiles[index]
+                                                when (result.outcome) {
+                                                    ImageImportOutcome.IMPORTED -> {
+                                                        importFile.status = ImportStatus.IMPORTED
+                                                        importFile.reason = null
+                                                    }
+                                                    ImageImportOutcome.UPDATED -> {
+                                                        importFile.status = ImportStatus.UPDATED
+                                                        importFile.reason = "Updated"
+                                                    }
+                                                    ImageImportOutcome.SKIPPED_DUPLICATE -> {
+                                                        importFile.status = ImportStatus.SKIPPED_DUPLICATE
+                                                        importFile.reason = result.message ?: "Duplicate (already exists)"
+                                                    }
+                                                    ImageImportOutcome.UNMATCHED_REF -> {
+                                                        importFile.status = ImportStatus.UNMATCHED_REF
+                                                        importFile.reason = result.message ?: "Unmatched reference"
+                                                    }
+                                                    ImageImportOutcome.FAILED -> {
+                                                        importFile.status = ImportStatus.FAILED
+                                                        importFile.reason = result.message ?: "Failed"
+                                                    }
                                                 }
                                             }
-
-                                        if (bytes == null) {
-                                            importFile.status = ImportStatus.FAILED
-                                            importFile.reason = "Failed to read file"
-                                            continue
-                                        }
-
-                                        val result =
-                                            useCase.processImageWithResult(
-                                                fileName = importFile.file.name,
-                                                imageData = bytes,
-                                                conflictResolution = conflictResolution,
-                                                rightsStatus = selectedRightsStatus,
-                                            )
-                                        when (result.outcome) {
-                                            ImageImportOutcome.IMPORTED -> {
-                                                importFile.status = ImportStatus.IMPORTED
-                                                importFile.reason = null
+                                            processedCount += batchResults.size
+                                            batchResults.lastOrNull()?.first?.let { lastIdx ->
+                                                try {
+                                                    listState.scrollToItem(lastIdx)
+                                                } catch (_: Exception) {
+                                                }
                                             }
-                                            ImageImportOutcome.UPDATED -> {
-                                                importFile.status = ImportStatus.UPDATED
-                                                importFile.reason = "Updated"
-                                            }
-                                            ImageImportOutcome.SKIPPED_DUPLICATE -> {
-                                                importFile.status = ImportStatus.SKIPPED_DUPLICATE
-                                                importFile.reason = result.message ?: "Duplicate (already exists)"
-                                            }
-                                            ImageImportOutcome.UNMATCHED_REF -> {
-                                                importFile.status = ImportStatus.UNMATCHED_REF
-                                                importFile.reason = result.message ?: "Unmatched reference"
-                                            }
-                                            ImageImportOutcome.FAILED -> {
-                                                importFile.status = ImportStatus.FAILED
-                                                importFile.reason = result.message ?: "Failed"
-                                            }
-                                        }
-                                    }
+                                        },
+                                    )
                                     val eventBus = org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<org.edranor.omnix.core.events.OmnixEventBus>()
                                     val successCount =
                                         importFiles.count {

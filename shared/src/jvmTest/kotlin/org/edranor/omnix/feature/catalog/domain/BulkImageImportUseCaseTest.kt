@@ -384,4 +384,88 @@ class BulkImageImportUseCaseTest {
             assertEquals("THAI 10B FP 34915", images[0].original_filename)
             assertEquals(1L, images[0].is_primary)
         }
+
+    @Test
+    fun `test processBatch matches in memory skips disk reads for unmatched and duplicates and batches writes`() =
+        runBlocking {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ITEM-MULTI",
+                category_id = "CAT-1",
+                country_id = null,
+                title = "Brazil Note",
+                issue_year = null,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "1000 Cruzados",
+                face_value_num = 1000.0,
+                denomination_id = null,
+                data_source_id = "DS-1",
+                data_source_item_id = "35190",
+                details = """{"Images":"BRASIL 1000CRU OBV.jpg; BRASIL 1000CRU REV.jpg"}""",
+            )
+
+            var unmatchedReadCalled = false
+            var duplicateReadCalled = false
+            val resultsByIndex = mutableMapOf<Int, BulkImageResult>()
+
+            // First pass: import two matched images, one _0 suffix match, one unmatched, one unsupported extension
+            val firstPassInputs =
+                listOf(
+                    BulkImageInput(0, "BRASIL 1000CRU OBV.jpg") { byteArrayOf(1, 2, 3) },
+                    BulkImageInput(1, "BRASIL 1000CRU REV_0.jpg") { byteArrayOf(4, 5, 6) },
+                    BulkImageInput(2, "Colnect-12345-front.jpg") { byteArrayOf(7, 8, 9) },
+                    BulkImageInput(3, "totally_unknown_file.jpg") {
+                        unmatchedReadCalled = true
+                        byteArrayOf(9, 9, 9)
+                    },
+                    BulkImageInput(4, "notes.txt") { byteArrayOf(0) },
+                )
+
+            useCase.processBatch(
+                items = firstPassInputs,
+                conflictResolution = ImportConflictResolution.IGNORE,
+                rightsStatus = ImageRightsStatus.OWNED,
+                batchSize = 2,
+                onBatchCompleted = { batch -> batch.forEach { (idx, res) -> resultsByIndex[idx] = res } },
+            )
+
+            assertEquals(ImageImportOutcome.IMPORTED, resultsByIndex[0]?.outcome)
+            assertEquals(ImageImportOutcome.IMPORTED, resultsByIndex[1]?.outcome)
+            assertEquals(ImageImportOutcome.IMPORTED, resultsByIndex[2]?.outcome)
+            assertEquals(ImageImportOutcome.UNMATCHED_REF, resultsByIndex[3]?.outcome)
+            assertEquals(ImageImportOutcome.FAILED, resultsByIndex[4]?.outcome)
+            assertEquals(false, unmatchedReadCalled, "Unmatched file must not trigger disk read")
+
+            val multiImages = database.collectiblesQueries.getImagesForReferenceItem("ITEM-MULTI").executeAsList()
+            assertEquals(2, multiImages.size)
+
+            // Second pass with IGNORE: duplicate must be skipped WITHOUT reading bytes from disk
+            val secondPassResults = mutableMapOf<Int, BulkImageResult>()
+            useCase.processBatch(
+                items =
+                    listOf(
+                        BulkImageInput(0, "BRASIL 1000CRU OBV.jpg") {
+                            duplicateReadCalled = true
+                            byteArrayOf(99, 99, 99)
+                        },
+                    ),
+                conflictResolution = ImportConflictResolution.IGNORE,
+                onBatchCompleted = { batch -> batch.forEach { (idx, res) -> secondPassResults[idx] = res } },
+            )
+            assertEquals(ImageImportOutcome.SKIPPED_DUPLICATE, secondPassResults[0]?.outcome)
+            assertEquals(false, duplicateReadCalled, "IGNORE duplicate must not trigger disk read")
+
+            // Third pass with REPLACE: updates existing image blob
+            val thirdPassResults = mutableMapOf<Int, BulkImageResult>()
+            useCase.processBatch(
+                items = listOf(BulkImageInput(0, "BRASIL 1000CRU OBV.jpg") { byteArrayOf(42, 43, 44, 45) }),
+                conflictResolution = ImportConflictResolution.REPLACE,
+                rightsStatus = ImageRightsStatus.THIRD_PARTY_RESTRICTED,
+                onBatchCompleted = { batch -> batch.forEach { (idx, res) -> thirdPassResults[idx] = res } },
+            )
+            assertEquals(ImageImportOutcome.UPDATED, thirdPassResults[0]?.outcome)
+            val updatedImg = database.collectiblesQueries.getImageByOriginalFilename("ITEM-MULTI", "BRASIL 1000CRU OBV").executeAsOne()
+            val updatedBlob = database.collectiblesQueries.getReferenceItemImageBlob(updatedImg.id).executeAsOne()
+            assertEquals(4, updatedBlob.size)
+        }
 }
