@@ -155,6 +155,12 @@ class AppOrchestrator(
     private var currentApiServer: org.edranor.omnix.feature.api.ApiServer? = null
 
     /**
+     * Optional desktop window callback invoked by the embedded API server (e.g. `/api/open-item`)
+     * to bring the Omnix window to the front.
+     */
+    var onBringWindowToFront: (() -> Unit)? = null
+
+    /**
      * Stops the embedded HTTP API server if running.
      */
     fun stopApiServer() {
@@ -744,6 +750,11 @@ class AppOrchestrator(
                         visualSearchUseCase = getOrNull(),
                         referenceItemsRepository = getOrNull(),
                         databaseSyncProvider = this@AppOrchestrator,
+                        inventoryRepository = getOrNull(),
+                        storefrontSkuResolver = { sku ->
+                            database.storefrontQueries.getStorefrontListingBySku(sku).executeAsOneOrNull()?.inventory_item_id
+                        },
+                        onBringToFront = { onBringWindowToFront?.invoke() },
                     )
                 currentApiServer = server
                 val settings: org.edranor.omnix.domain.repository.SettingsRepository = get()

@@ -22,6 +22,7 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.serialization.Serializable
 import org.edranor.omnix.core.AppInfo
 import org.edranor.omnix.core.eventbus.AppEventBus
@@ -109,6 +110,24 @@ internal data class VisualSearchResponse(
     val error: String? = null,
 )
 
+@Serializable
+internal data class OpenItemRequest(
+    val inventoryItemId: String? = null,
+    val referenceItemId: String? = null,
+    val sku: String? = null,
+    val edit: Boolean = true,
+)
+
+@Serializable
+internal data class OpenItemResponse(
+    val success: Boolean,
+    val inventoryItemId: String? = null,
+    val referenceItemId: String? = null,
+    val title: String? = null,
+    val message: String? = null,
+    val error: String? = null,
+)
+
 internal data class ResolvedItemMatch(
     val itemId: String,
     val role: String?,
@@ -127,6 +146,9 @@ internal data class ResolvedItemMatch(
  * @param visualSearchUseCase Optional native visual similarity search use case.
  * @param referenceItemsRepository Optional catalog repository for resolving items by filename and source reference.
  * @param databaseSyncProvider Optional provider for database metadata and atomic snapshots.
+ * @param inventoryRepository Optional inventory repository for resolving inventory items on `/api/open-item`.
+ * @param storefrontSkuResolver Optional resolver mapping a Storefront SKU to its local inventory item ID.
+ * @param onBringToFront Optional desktop callback invoked to restore and focus the Omnix window.
  */
 @Suppress("LargeClass")
 class JvmEmbeddedApiServer(
@@ -139,6 +161,9 @@ class JvmEmbeddedApiServer(
     private val visualSearchUseCase: org.edranor.omnix.feature.catalog.domain.usecase.NativeVisualSearchUseCase? = null,
     private val referenceItemsRepository: ReferenceItemsRepository? = null,
     private val databaseSyncProvider: DatabaseSyncProvider? = null,
+    private val inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
+    private val storefrontSkuResolver: ((String) -> String?)? = null,
+    private val onBringToFront: (() -> Unit)? = null,
 ) : ApiServer {
     private val json = AppJson
 
@@ -247,6 +272,10 @@ class JvmEmbeddedApiServer(
                     handleCorsAndRoute(exchange) { handleSyncMergeDeltas(exchange) }
                 }
 
+                newServer.createContext("/api/open-item") { exchange ->
+                    handleCorsAndRoute(exchange) { handleOpenItem(exchange) }
+                }
+
                 val executor =
                     Executors.newFixedThreadPool(4) { runnable ->
                         Thread(runnable, "Omnix-ApiServer-Worker").apply { isDaemon = true }
@@ -335,6 +364,122 @@ class JvmEmbeddedApiServer(
                 activeItem = active,
             )
         sendJsonResponse(exchange, 200, json.encodeToString(StatusResponse.serializer(), response))
+    }
+
+    private fun isAllowedLocalBridgeRequest(exchange: HttpExchange): Boolean {
+        val remoteAddr = exchange.remoteAddress?.address
+        if (remoteAddr == null || !remoteAddr.isLoopbackAddress) {
+            return false
+        }
+        val origin = exchange.requestHeaders.getFirst("Origin")?.trim()?.lowercase()
+        if (!origin.isNullOrEmpty() && (origin.startsWith("http://") || origin.startsWith("https://"))) {
+            return false
+        }
+        return true
+    }
+
+    private fun handleOpenItem(exchange: HttpExchange) {
+        if (!exchange.requestMethod.equals("POST", ignoreCase = true)) {
+            sendErrorResponse(exchange, 405, "Method Not Allowed")
+            return
+        }
+
+        if (!isAllowedLocalBridgeRequest(exchange)) {
+            sendErrorResponse(exchange, 403, "Forbidden: /api/open-item only accepts local non-web bridge requests")
+            return
+        }
+
+        val bodyText = exchange.requestBody.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val request =
+            try {
+                json.decodeFromString(OpenItemRequest.serializer(), bodyText)
+            } catch (e: Exception) {
+                val resp = OpenItemResponse(success = false, error = "Invalid JSON: ${e.message}")
+                sendJsonResponse(exchange, 400, json.encodeToString(OpenItemResponse.serializer(), resp))
+                return
+            }
+
+        val requestedInvId = request.inventoryItemId?.trim()?.takeIf { it.isNotEmpty() }
+        val requestedRefId = request.referenceItemId?.trim()?.takeIf { it.isNotEmpty() }
+        val requestedSku = request.sku?.trim()?.takeIf { it.isNotEmpty() }
+
+        if (requestedInvId == null && requestedRefId == null && requestedSku == null) {
+            val resp = OpenItemResponse(success = false, error = "Provide inventoryItemId, referenceItemId, or sku")
+            sendJsonResponse(exchange, 400, json.encodeToString(OpenItemResponse.serializer(), resp))
+            return
+        }
+
+        val resolvedInventoryItem =
+            kotlinx.coroutines.runBlocking {
+                val invRepo = inventoryRepository ?: return@runBlocking null
+                val byId =
+                    requestedInvId?.let { id ->
+                        invRepo.getInventoryItemById(id).firstOrNull()
+                    }
+                if (byId != null) return@runBlocking byId
+
+                val skuInvId = requestedSku?.let { sku -> storefrontSkuResolver?.invoke(sku) }
+                skuInvId?.let { id ->
+                    invRepo.getInventoryItemById(id).firstOrNull()
+                }
+            }
+
+        if (resolvedInventoryItem != null) {
+            val refItem =
+                resolvedInventoryItem.referenceItemId?.let { refId ->
+                    referenceItemsRepository?.getReferenceItemByIdSync(refId)
+                }
+            val title = refItem?.title
+            appEventBus?.notifyOpenItem(
+                org.edranor.omnix.core.eventbus.OpenItemEvent(
+                    referenceItemId = resolvedInventoryItem.referenceItemId,
+                    inventoryItemId = resolvedInventoryItem.id,
+                    openEditDialog = request.edit,
+                    requestId = System.nanoTime(),
+                ),
+            )
+            onBringToFront?.invoke()
+            val resp =
+                OpenItemResponse(
+                    success = true,
+                    inventoryItemId = resolvedInventoryItem.id,
+                    referenceItemId = resolvedInventoryItem.referenceItemId,
+                    title = title,
+                    message = "Opened inventory item in Omnix",
+                )
+            sendJsonResponse(exchange, 200, json.encodeToString(OpenItemResponse.serializer(), resp))
+            return
+        }
+
+        val fallbackRefId = requestedRefId ?: requestedInvId
+        val resolvedReferenceItem = fallbackRefId?.let { referenceItemsRepository?.getReferenceItemByIdSync(it) }
+        if (resolvedReferenceItem != null) {
+            appEventBus?.notifyOpenItem(
+                org.edranor.omnix.core.eventbus.OpenItemEvent(
+                    referenceItemId = resolvedReferenceItem.id,
+                    inventoryItemId = null,
+                    openEditDialog = request.edit,
+                    requestId = System.nanoTime(),
+                ),
+            )
+            onBringToFront?.invoke()
+            val resp =
+                OpenItemResponse(
+                    success = true,
+                    referenceItemId = resolvedReferenceItem.id,
+                    title = resolvedReferenceItem.title,
+                    message = "Opened reference item in Omnix",
+                )
+            sendJsonResponse(exchange, 200, json.encodeToString(OpenItemResponse.serializer(), resp))
+            return
+        }
+
+        val resp =
+            OpenItemResponse(
+                success = false,
+                error = "Item not found in the active Omnix database",
+            )
+        sendJsonResponse(exchange, 404, json.encodeToString(OpenItemResponse.serializer(), resp))
     }
 
     private fun handleCameraWebPage(exchange: HttpExchange) {

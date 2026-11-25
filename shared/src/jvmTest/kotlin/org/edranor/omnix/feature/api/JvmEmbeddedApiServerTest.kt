@@ -21,6 +21,7 @@ package org.edranor.omnix.feature.api
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ImageRepository
@@ -1168,4 +1169,124 @@ class JvmEmbeddedApiServerTest {
         assertEquals(200, respAfterUnbind.statusCode())
         assertTrue(respAfterUnbind.body().contains("cat-item-1"))
     }
+
+    @Test
+    fun testOpenItemByInventoryIdAndSkuEmitsEventAndFocusesWindow() =
+        runBlocking {
+            val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database)
+            inventoryRepo.insertInventoryItem(
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv-storefront-42",
+                    referenceItemId = "item-colnect-1234",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    purchasePrice = null,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                ),
+            )
+
+            var focusedCount = 0
+            val receivedEvents = mutableListOf<org.edranor.omnix.core.eventbus.OpenItemEvent>()
+            val collectorJob =
+                launch(kotlinx.coroutines.Dispatchers.Unconfined) {
+                    appEventBus.openItemEvents.collect { receivedEvents.add(it) }
+                }
+
+            val openServer =
+                JvmEmbeddedApiServer(
+                    activeItemTracker = activeItemTracker,
+                    imageRepository = imageRepository,
+                    appEventBus = appEventBus,
+                    referenceItemsRepository = referenceItemsRepository,
+                    inventoryRepository = inventoryRepo,
+                    storefrontSkuResolver = { sku -> if (sku == "COIN-10042") "inv-storefront-42" else null },
+                    onBringToFront = { focusedCount++ },
+                )
+            assertTrue(openServer.start(0))
+            val openPort = openServer.boundPort.value
+
+            try {
+                // 1. Open by inventoryItemId
+                val reqById =
+                    HttpRequest.newBuilder()
+                        .uri(URI.create("http://127.0.0.1:$openPort/api/open-item"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("""{"inventoryItemId":"inv-storefront-42","edit":true}"""))
+                        .build()
+                val respById = client.send(reqById, HttpResponse.BodyHandlers.ofString())
+                assertEquals(200, respById.statusCode())
+                assertTrue(respById.body().contains("inv-storefront-42"))
+                assertTrue(respById.body().contains("item-colnect-1234"))
+                assertEquals(1, focusedCount)
+                assertEquals(1, receivedEvents.size)
+                assertEquals("inv-storefront-42", receivedEvents[0].inventoryItemId)
+                assertEquals("item-colnect-1234", receivedEvents[0].referenceItemId)
+                assertTrue(receivedEvents[0].openEditDialog)
+
+                // 2. Open by SKU fallback
+                val reqBySku =
+                    HttpRequest.newBuilder()
+                        .uri(URI.create("http://127.0.0.1:$openPort/api/open-item"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("""{"sku":"COIN-10042","edit":false}"""))
+                        .build()
+                val respBySku = client.send(reqBySku, HttpResponse.BodyHandlers.ofString())
+                assertEquals(200, respBySku.statusCode())
+                assertEquals(2, focusedCount)
+                assertEquals(2, receivedEvents.size)
+                assertEquals("inv-storefront-42", receivedEvents[1].inventoryItemId)
+                assertEquals(false, receivedEvents[1].openEditDialog)
+
+                // 3. Open by referenceItemId directly
+                val reqByRef =
+                    HttpRequest.newBuilder()
+                        .uri(URI.create("http://127.0.0.1:$openPort/api/open-item"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("""{"referenceItemId":"item-colnect-1234"}"""))
+                        .build()
+                val respByRef = client.send(reqByRef, HttpResponse.BodyHandlers.ofString())
+                assertEquals(200, respByRef.statusCode())
+                assertEquals(3, focusedCount)
+                assertEquals(3, receivedEvents.size)
+                assertNull(receivedEvents[2].inventoryItemId)
+                assertEquals("item-colnect-1234", receivedEvents[2].referenceItemId)
+
+                // 4. Not found returns 404
+                val reqMissing =
+                    HttpRequest.newBuilder()
+                        .uri(URI.create("http://127.0.0.1:$openPort/api/open-item"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("""{"inventoryItemId":"does-not-exist"}"""))
+                        .build()
+                val respMissing = client.send(reqMissing, HttpResponse.BodyHandlers.ofString())
+                assertEquals(404, respMissing.statusCode())
+                assertEquals(3, focusedCount)
+
+                // 5. Missing identifiers returns 400
+                val reqEmpty =
+                    HttpRequest.newBuilder()
+                        .uri(URI.create("http://127.0.0.1:$openPort/api/open-item"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("""{}"""))
+                        .build()
+                val respEmpty = client.send(reqEmpty, HttpResponse.BodyHandlers.ofString())
+                assertEquals(400, respEmpty.statusCode())
+
+                // 6. Arbitrary web Origin header is rejected with 403
+                val reqWebOrigin =
+                    HttpRequest.newBuilder()
+                        .uri(URI.create("http://127.0.0.1:$openPort/api/open-item"))
+                        .header("Content-Type", "application/json")
+                        .header("Origin", "https://untrusted.example")
+                        .POST(HttpRequest.BodyPublishers.ofString("""{"inventoryItemId":"inv-storefront-42"}"""))
+                        .build()
+                val respWebOrigin = client.send(reqWebOrigin, HttpResponse.BodyHandlers.ofString())
+                assertEquals(403, respWebOrigin.statusCode())
+                assertEquals(3, focusedCount)
+            } finally {
+                collectorJob.cancel()
+                openServer.stop()
+            }
+        }
 }

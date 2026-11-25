@@ -116,7 +116,19 @@ fun FrameWindowScope.DesktopApp(
         window.addPropertyChangeListener("graphicsConfiguration", propChangeListener)
         val detachCursorListener = attachLinuxCursorResetListener(window)
 
+        appOrchestrator.onBringWindowToFront = {
+            javax.swing.SwingUtilities.invokeLater {
+                if ((window.extendedState and java.awt.Frame.ICONIFIED) == java.awt.Frame.ICONIFIED) {
+                    window.extendedState = window.extendedState and java.awt.Frame.ICONIFIED.inv()
+                }
+                window.isVisible = true
+                window.toFront()
+                window.requestFocus()
+            }
+        }
+
         onDispose {
+            appOrchestrator.onBringWindowToFront = null
             window.removeComponentListener(componentListener)
             window.removePropertyChangeListener("graphicsConfiguration", propChangeListener)
             moveDebounceJob?.cancel()

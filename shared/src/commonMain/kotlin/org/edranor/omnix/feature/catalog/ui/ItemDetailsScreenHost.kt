@@ -207,6 +207,8 @@ private fun ItemDetailsScreenContent(
                 databaseTotalItems = databaseTotalItems,
                 initialTab = dest.initialTab,
                 initialItemIds = initialItemIds,
+                initialInventoryItemIdToEdit = dest.initialInventoryItemIdToEdit,
+                openRequestId = dest.openRequestId,
             ),
         displayState =
             ItemDetailsDisplayState(

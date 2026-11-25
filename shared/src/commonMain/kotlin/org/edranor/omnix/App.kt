@@ -217,6 +217,54 @@ fun App(
                 }
             }
             var isCompanionModeActive by remember { mutableStateOf(false) }
+            var directEditInventoryItemId by remember { mutableStateOf<String?>(null) }
+
+            val appEventBus = org.koin.compose.koinInject<org.edranor.omnix.core.eventbus.AppEventBus>()
+            androidx.compose.runtime.LaunchedEffect(appEventBus) {
+                appEventBus.openItemEvents.collect { event ->
+                    isCompanionModeActive = false
+                    if (drawerState.isOpen) {
+                        scope.launch { drawerState.close() }
+                    }
+                    val refId = event.referenceItemId?.takeIf { it.isNotBlank() }
+                    val invId = event.inventoryItemId?.takeIf { it.isNotBlank() }
+                    if (refId != null) {
+                        directEditInventoryItemId = null
+                        val activeDest = navigationStack.currentDestination
+                        val target =
+                            AppDestination.ItemDetails(
+                                itemId = refId,
+                                startInEditMode = invId == null && event.openEditDialog,
+                                source = if (invId != null) ItemDetailsSource.Inventory else ItemDetailsSource.Catalog,
+                                initialTab = if (invId != null) ItemDetailsTab.Inventory else ItemDetailsTab.Details,
+                                returnDestination =
+                                    if (activeDest is AppDestination.ItemDetails) {
+                                        activeDest.returnDestination ?: AppDestination.Catalog
+                                    } else {
+                                        activeDest
+                                    },
+                                initialInventoryItemIdToEdit = if (event.openEditDialog) invId else null,
+                                openRequestId = event.requestId,
+                            )
+                        if (activeDest is AppDestination.ItemDetails) {
+                            navigationStack.replaceCurrent(target)
+                        } else {
+                            navigationStack.navigateTo(target)
+                        }
+                    } else if (invId != null) {
+                        directEditInventoryItemId = invId
+                    }
+                }
+            }
+
+            directEditInventoryItemId?.let { invId ->
+                org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog(
+                    referenceItemId = "",
+                    inventoryItemId = invId,
+                    initialStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    onDismiss = { directEditInventoryItemId = null },
+                )
+            }
 
             if (isCompanionModeActive) {
                 org.edranor.omnix.companion.ui.CompanionShell(

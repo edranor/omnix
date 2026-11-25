@@ -95,4 +95,11 @@ object DatabaseSettingsEventBus : AppEventBus {
     override fun notifySyncMerge(event: org.edranor.omnix.core.eventbus.SyncMergeEvent) {
         defaultInstance.notifySyncMerge(event)
     }
+
+    override val openItemEvents: SharedFlow<org.edranor.omnix.core.eventbus.OpenItemEvent>
+        get() = defaultInstance.openItemEvents
+
+    override fun notifyOpenItem(event: org.edranor.omnix.core.eventbus.OpenItemEvent) {
+        defaultInstance.notifyOpenItem(event)
+    }
 }

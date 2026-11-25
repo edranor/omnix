@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Omnix Storefront Bridge",
+  "version": "1.0.0",
+  "description": "One-click Edit in Omnix Desktop from any Omnix Storefront item page or catalog card.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Omnix Storefront Bridge",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "open-in-omnix": {
+      "suggested_key": {
+        "default": "Alt+E"
+      },
+      "description": "Open current Storefront item in Omnix Desktop"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "storefront-bridge@omnix.local",
+      "strict_min_version": "109.0"
+    }
+  }
+}

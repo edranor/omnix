@@ -290,6 +290,20 @@ fun ReferenceItemDetailsScreen(
     var allocationStatus by remember { mutableStateOf(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED) }
     var showCameraDialog by remember { mutableStateOf(false) }
 
+    LaunchedEffect(navigationContext.initialInventoryItemIdToEdit, navigationContext.openRequestId) {
+        val targetInvId = navigationContext.initialInventoryItemIdToEdit
+        if (!targetInvId.isNullOrBlank()) {
+            editingInventoryItemId = targetInvId
+            showAllocationDialog = true
+        }
+    }
+
+    LaunchedEffect(startInEditMode, navigationContext.openRequestId) {
+        if (startInEditMode && navigationContext.openRequestId > 0L) {
+            showEditDialog = true
+        }
+    }
+
     val navState = state.navigationState
 
     Scaffold(

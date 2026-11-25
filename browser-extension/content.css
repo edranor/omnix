@@ -1,0 +1,103 @@
+.omnix-bridge-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2147483000;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+  background: #18181b;
+  color: #ffffff;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.omnix-bridge-fab:hover {
+  background: #2563eb;
+  transform: translateY(-1px);
+}
+
+.omnix-bridge-fab:active {
+  transform: translateY(0);
+}
+
+.omnix-bridge-card-btn {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: rgba(24, 24, 27, 0.85);
+  color: #ffffff;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+[data-omnix-item-id]:hover .omnix-bridge-card-btn,
+.omnix-bridge-card-btn:focus-visible {
+  opacity: 1;
+}
+
+.omnix-bridge-card-btn:hover {
+  background: #2563eb;
+}
+
+.omnix-bridge-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.omnix-bridge-busy {
+  opacity: 0.65 !important;
+  pointer-events: none;
+}
+
+.omnix-bridge-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 68px;
+  z-index: 2147483001;
+  max-width: 340px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #18181b;
+  color: #ffffff;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.omnix-bridge-toast--visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.omnix-bridge-toast--error {
+  background: #991b1b;
+}

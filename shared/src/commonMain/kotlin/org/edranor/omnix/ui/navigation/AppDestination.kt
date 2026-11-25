@@ -306,6 +306,8 @@ sealed class AppDestination {
      * @property source The origin context from which the item details screen was opened.
      * @property returnDestination Optional destination to navigate back to when closing the details view.
      * @property initialTab The initially active tab on the item details screen.
+     * @property initialInventoryItemIdToEdit Optional inventory item ID to open immediately in the allocation editor.
+     * @property openRequestId Monotonic request token used to re-trigger external open/edit requests for the same item.
      */
     data class ItemDetails(
         val itemId: String,
@@ -318,5 +320,7 @@ sealed class AppDestination {
             } else {
                 ItemDetailsTab.Details
             },
+        val initialInventoryItemIdToEdit: String? = null,
+        val openRequestId: Long = 0L,
     ) : AppDestination()
 }

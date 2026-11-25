@@ -92,7 +92,28 @@ interface AppEventBus {
      * Emits a mobile sync merge completion event.
      */
     fun notifySyncMerge(event: SyncMergeEvent)
+
+    /**
+     * Shared flow emitting requests to open (and optionally edit) a specific item from external tools
+     * such as the Storefront browser extension.
+     */
+    val openItemEvents: SharedFlow<OpenItemEvent>
+
+    /**
+     * Emits a request to navigate to and optionally edit a specific item.
+     */
+    fun notifyOpenItem(event: OpenItemEvent)
 }
+
+/**
+ * Event requesting Omnix to open a specific reference or inventory item in the UI.
+ */
+data class OpenItemEvent(
+    val referenceItemId: String? = null,
+    val inventoryItemId: String? = null,
+    val openEditDialog: Boolean = true,
+    val requestId: Long = 0L,
+)
 
 /**
  * Event notifying UI components that mobile field acquisitions have been merged into the master database.
@@ -213,6 +234,22 @@ class DefaultAppEventBus : AppEventBus {
     override fun notifySyncMerge(event: SyncMergeEvent) {
         try {
             _syncMergeEvents.tryEmit(event)
+        } catch (_: Throwable) {
+            // Ignore subscriber dispatch failures in unit test environments
+        }
+    }
+
+    private val _openItemEvents =
+        MutableSharedFlow<OpenItemEvent>(
+            extraBufferCapacity = 10,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
+
+    override val openItemEvents: SharedFlow<OpenItemEvent> = _openItemEvents
+
+    override fun notifyOpenItem(event: OpenItemEvent) {
+        try {
+            _openItemEvents.tryEmit(event)
         } catch (_: Throwable) {
             // Ignore subscriber dispatch failures in unit test environments
         }
