@@ -664,7 +664,7 @@ class DatabaseSchemaTest {
         )
 
         // Insert storefront listing
-        database.storefrontQueries.insertOrReplaceStorefrontListing(
+        database.storefrontQueries.upsertStorefrontListing(
             inventory_item_id = "inv_sov_01",
             storefront_listing_id = "lst_01J9TEST",
             target_channel = "EBAY",
@@ -783,7 +783,7 @@ class DatabaseSchemaTest {
                 disposition_notes = null,
             )
 
-            db.storefrontQueries.insertOrReplaceStorefrontListing(
+            db.storefrontQueries.upsertStorefrontListing(
                 inventory_item_id = "inv_test_migrated",
                 storefront_listing_id = "lst_direct_123",
                 target_channel = "DIRECT",

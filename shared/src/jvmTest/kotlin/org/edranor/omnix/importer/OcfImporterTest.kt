@@ -2039,13 +2039,16 @@ class OcfImporterTest {
             assertNotNull(realSfRepo.getStorefrontListingBySku("SKU-BATCH-1"))
             assertNotNull(realSfRepo.getStorefrontListingBySku("SKU-BATCH-2"))
 
-            // 2. Storefront failure is surfaced in ImportResult.errors (not silently swallowed)
+            // 2. Non-constraint DB-wide storefront failure is surfaced as a single batch error (no N-item retry flood)
             batchCalls = 0
             singleCalls = 0
             failStorefrontBatch = true
             val sfFailRes = importer.importOcf(twoSoldPayload, "batch_sf_fail.json")
+            assertEquals(1, batchCalls, "Expected 1 batch call on DB-wide storefront failure")
+            assertEquals(0, singleCalls, "Non-constraint DB-wide failure must not retry every item individually")
+            assertEquals(1, sfFailRes.errors.size, "Expected single batch error, got: ${sfFailRes.errors}")
             assertTrue(
-                sfFailRes.errors.any { it.contains("simulated storefront", ignoreCase = true) },
+                sfFailRes.errors.single().contains("simulated storefront batch failure", ignoreCase = true),
                 "Storefront failure must be reported in errors, got: ${sfFailRes.errors}",
             )
 
@@ -2438,5 +2441,76 @@ class OcfImporterTest {
             assertEquals("inv_ref_dup_1", persisted.inventoryItemId)
             assertEquals("lst-first", persisted.storefrontListingId)
             assertNull(storefrontRepo.getStorefrontListingSync("inv_ref_dup_2"))
+        }
+
+    @Test
+    fun testSoldStorefrontChannelExternalIdAndZeroAskingPriceFallback() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            val database = OmnixDatabase(driver)
+            val sectionRepo = CatalogSectionRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val setRepo =
+                CollectibleSetRepository(
+                    database = database,
+                    dispatcher = kotlinx.coroutines.Dispatchers.IO,
+                    referenceItemsRepository = referenceItemsRepository,
+                )
+            val inventoryRepo =
+                org.edranor.omnix.feature.inventory.data.InventoryRepository(
+                    database,
+                    kotlinx.coroutines.Dispatchers.IO,
+                )
+            val storefrontRepo =
+                org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(
+                    database,
+                    kotlinx.coroutines.Dispatchers.IO,
+                )
+            val jsonImporter = createJsonImporter(database, driver, sectionRepo, setRepo, inventoryRepo, storefrontRepo)
+            val importer = OcfQuickJsImporter(jsonImporter)
+
+            val payload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Coins",
+                  "items": [
+                    {
+                      "source_ref": "legacy-ebay-1",
+                      "country": "Great Britain",
+                      "face_value": "1 Crown",
+                      "year": 1935,
+                      "status": "SOLD",
+                      "sell_price": 0,
+                      "sold_price": 14.50,
+                      "storefront": {
+                        "sku": "SKU-EBAY-99",
+                        "storefront_listing_id": "lst-ebay-99",
+                        "target_channel": "ebay",
+                        "external_listing_id": "ebay-item-555"
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val res = importer.importOcf(payload, "ebay_sold.json")
+            assertEquals(1, res.importedCount)
+            assertTrue(res.errors.isEmpty(), "Unexpected errors: ${res.errors}")
+
+            val sf = storefrontRepo.getStorefrontListingBySku("SKU-EBAY-99")
+            assertNotNull(sf)
+            assertEquals("lst-ebay-99", sf.storefrontListingId)
+            assertEquals(org.edranor.omnix.feature.storefront.domain.StorefrontTargetChannel.EBAY, sf.targetChannel)
+            assertEquals("ebay-item-555", sf.externalListingId)
+            assertEquals(org.edranor.omnix.feature.storefront.domain.StorefrontListingStatus.SOLD, sf.listingStatus)
+            assertEquals(14.50, sf.askingPrice)
         }
 }

@@ -1043,7 +1043,8 @@ class OmnixJsonImporter(
                 try {
                     storefrontRepository.saveStorefrontListings(chunkStorefrontListings)
                 } catch (sfBatchEx: Exception) {
-                    if (chunkStorefrontListings.size > 1) {
+                    val isConstraintFailure = isStorefrontConstraintViolation(sfBatchEx)
+                    if (isConstraintFailure && chunkStorefrontListings.size > 1) {
                         var perItemErrors = 0
                         for (sfListing in chunkStorefrontListings) {
                             try {
@@ -1064,11 +1065,17 @@ class OmnixJsonImporter(
                             OmnixLogger.w("OmnixJsonImporter", msg)
                             errors.add(msg)
                         }
-                    } else {
+                    } else if (chunkStorefrontListings.size == 1) {
                         val sfListing = chunkStorefrontListings.single()
                         val msg =
                             "Failed to save storefront record for '${sfListing.inventoryItemId}' " +
                                 "(sku=${sfListing.sku}): ${sfBatchEx.message}"
+                        OmnixLogger.w("OmnixJsonImporter", msg)
+                        errors.add(msg)
+                    } else {
+                        val msg =
+                            "Failed to save batch of ${chunkStorefrontListings.size} storefront records: " +
+                                "${sfBatchEx.message}"
                         OmnixLogger.w("OmnixJsonImporter", msg)
                         errors.add(msg)
                     }
@@ -1288,6 +1295,19 @@ class OmnixJsonImporter(
     }
 
     private fun normalizeCategorySlug(rawCategory: String): String = rawCategory.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+
+    private fun isStorefrontConstraintViolation(error: Throwable): Boolean {
+        val constraintTokens = listOf("CONSTRAINT", "UNIQUE", "FOREIGN KEY", "CHECK CONSTRAINT", "NOT NULL")
+        var current: Throwable? = error
+        while (current != null) {
+            val msg = current.message?.uppercase().orEmpty()
+            if (constraintTokens.any { token -> msg.contains(token) }) {
+                return true
+            }
+            current = current.cause
+        }
+        return false
+    }
 
     private fun resolvePublisherDisplayName(code: String): Pair<String, String> =
         when (code.uppercase()) {

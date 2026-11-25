@@ -80,7 +80,7 @@ class StorefrontRepositoryImpl(
     }
 
     private fun insertOrUpdateStorefrontListing(listing: InventoryItemStorefrontModel) {
-        database.storefrontQueries.insertOrReplaceStorefrontListing(
+        database.storefrontQueries.upsertStorefrontListing(
             inventory_item_id = listing.inventoryItemId,
             storefront_listing_id = listing.storefrontListingId,
             target_channel = listing.effectiveChannel,

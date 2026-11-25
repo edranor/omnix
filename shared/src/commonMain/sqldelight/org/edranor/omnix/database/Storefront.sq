@@ -47,7 +47,7 @@ SELECT * FROM inventory_item_storefront ORDER BY updated_at DESC;
 getAllActiveStorefrontListings:
 SELECT * FROM inventory_item_storefront WHERE listing_status = 'ACTIVE' ORDER BY updated_at DESC;
 
-insertOrReplaceStorefrontListing:
+upsertStorefrontListing:
 INSERT INTO inventory_item_storefront (
     inventory_item_id,
     storefront_listing_id,

@@ -1952,6 +1952,7 @@ function processOcfContents(inputStr, options) {
 
             if (normalizedStatus === "SOLD") {
                 var rawSfObj = (raw.storefront && typeof raw.storefront === 'object') ? raw.storefront : {};
+                var sfSku = firstNonBlank(sku, rawSfObj.sku);
                 var sfListingId = firstNonBlank(
                     rawSfObj.storefront_listing_id,
                     rawSfObj.storefrontListingId,
@@ -1965,13 +1966,29 @@ function processOcfContents(inputStr, options) {
                     invRaw.listingId,
                     raw.drupal_nid
                 );
-                if (sku || sfListingId) {
+                var sfTargetChannel = firstNonBlank(
+                    rawSfObj.target_channel,
+                    rawSfObj.targetChannel,
+                    raw.target_channel,
+                    raw.targetChannel
+                );
+                var sfExternalListingId = firstNonBlank(
+                    rawSfObj.external_listing_id,
+                    rawSfObj.externalListingId,
+                    raw.external_listing_id,
+                    raw.externalListingId
+                );
+                var sfAskingPrice = (invAskingPrice !== null && invAskingPrice > 0)
+                    ? invAskingPrice
+                    : (invSoldPrice !== null ? invSoldPrice : invAskingPrice);
+                if (sfSku || sfListingId) {
                     storefrontPayload = {
-                        "sku": sku || null,
+                        "sku": sfSku,
                         "storefrontListingId": sfListingId,
-                        "targetChannel": "DIRECT",
+                        "targetChannel": sfTargetChannel ? sfTargetChannel.toUpperCase() : "DIRECT",
+                        "externalListingId": sfExternalListingId,
                         "listingStatus": "SOLD",
-                        "askingPrice": invAskingPrice !== null ? invAskingPrice : invSoldPrice,
+                        "askingPrice": sfAskingPrice,
                         "currency": invCurrency
                     };
                 }
