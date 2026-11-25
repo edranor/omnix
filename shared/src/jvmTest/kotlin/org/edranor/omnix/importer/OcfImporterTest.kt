@@ -1634,8 +1634,8 @@ class OcfImporterTest {
                   "category": "Stamps",
                   "items": [
                     { "sku": "STAMP-FR-75", "title": "1975 1 Franc Stamp", "country": "France", "category": "Stamps", "year": 1975 },
-                    { "sku": "33274", "title": "BAHRAIN O/PRINT 1NP ON ELIZ 5D", "country": "World Stamps", "category": "Stamps" },
-                    { "sku": "35263", "title": "TANGANYKA GEORGE V 2 SHILLINGs", "country": "World Stamps", "category": "Stamps" },
+                    { "sku": "33274", "title": "BAHRAIN O/PRINT 1NP ON ELIZ 5D", "country": "Bahrain", "category": "Stamps" },
+                    { "sku": "35263", "title": "TANGANYKA GEORGE V 2 SHILLINGs", "country": "Tanganyika", "category": "Stamps" },
                     { "sku": "33785", "title": "GUERNSEY £5.00 STAMP AND COIN PRESENTATION PACK", "country": "Guernsey", "category": "Stamps", "year": 2004 }
                   ]
                 }
@@ -2545,6 +2545,72 @@ class OcfImporterTest {
             assertTrue(
                 res.errors.any { it.contains("pseudo-country", ignoreCase = true) && it.contains("Tokens/ Medallions") },
                 "Expected fail-fast pseudo-country rejection for 'Tokens/ Medallions', got: ${res.errors}",
+            )
+        }
+
+    @Test
+    fun testWorldBanknotesPseudoCountryRejectedFailFast() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val database = OmnixDatabase(driver)
+            val importer = OcfQuickJsImporter(createJsonImporter(database, driver))
+
+            val payload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Banknotes",
+                  "items": [
+                    {
+                      "sku": "35186",
+                      "title": "BURMA 1 KYAT",
+                      "country": "World Banknotes",
+                      "category": "Banknotes"
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val res = importer.importOcf(payload, "coins_banknotes.json")
+            assertEquals(0, res.importedCount)
+            assertTrue(
+                res.errors.any { it.contains("pseudo-country", ignoreCase = true) && it.contains("World Banknotes") },
+                "Expected fail-fast pseudo-country rejection for 'World Banknotes', got: ${res.errors}",
+            )
+        }
+
+    @Test
+    fun testWorldStampsPseudoCountryRejectedFailFast() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            val database = OmnixDatabase(driver)
+            val importer = OcfQuickJsImporter(createJsonImporter(database, driver))
+
+            val payload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Stamps",
+                  "items": [
+                    {
+                      "sku": "7531",
+                      "title": "NETHERLANDS USED STAMP COLLECTION",
+                      "country": "World Stamps",
+                      "category": "Stamps"
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val res = importer.importOcf(payload, "coins_stamps.json")
+            assertEquals(0, res.importedCount)
+            assertTrue(
+                res.errors.any { it.contains("pseudo-country", ignoreCase = true) && it.contains("World Stamps") },
+                "Expected fail-fast pseudo-country rejection for 'World Stamps', got: ${res.errors}",
             )
         }
 }

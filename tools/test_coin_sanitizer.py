@@ -2664,7 +2664,7 @@ class TestCoinSanitizer(unittest.TestCase):
             for it in cleaned_stamps["items"]:
                 self.assertIsNone(it.get("section_name"))
             stamp_countries = [c["name"] for c in cleaned_stamps["countries"]]
-            self.assertEqual(sorted(stamp_countries), ["France", "Guernsey", "World Stamps"])
+            self.assertEqual(sorted(stamp_countries), ["Bahrain", "France", "Guernsey", "Tanganyika"])
 
             self.assertEqual(len(cleaned_coins["sections"]), 3)
             self.assertEqual(cleaned_coins["header"]["sections_count"], 3)
@@ -2811,6 +2811,90 @@ class TestCoinSanitizer(unittest.TestCase):
             })
             self.assertEqual(cleaned.get("country"), expected_country, f"Failed for {title}")
             self.assertEqual(cleaned.get("countryName"), expected_country, f"Failed for {title}")
+
+    def test_world_banknotes_pseudo_country_eliminated_and_inferred(self):
+        cases = [
+            ("35186", "BURMA 1 KYAT", None, "Myanmar"),
+            ("35190", "BRAZIL 1000 CRUZADOS OVERPRINTED ONE NEW CRUZADO", None, "Brazil"),
+            ("30788", None, "TAJIKSTAN", "Tajikistan"),
+            ("30894", "UZBEKISTAN 500 & 200 CYM", None, "Uzbekistan"),
+            ("31371", None, "KENYA SHILLINGI CRISP", "Kenya"),
+            ("31373", None, "NIGERIA CRISP - HAS A COUPLE OF FOLDS", "Nigeria"),
+            ("31382", "BELARUS FIFTY KAHEEK 1992", None, "Belarus"),
+            ("31402", "LEBANON 1 livre", None, "Lebanon"),
+            ("35197", "MALAYSIA 1 RINGGITT", None, "Malaysia"),
+            ("35205", "BANGLEDESH TEN TAKA", None, "Bangladesh"),
+            ("35210", None, "BULGARIA - LIGHT CREASES SOME STAINING", "Bulgaria"),
+            ("35215", None, "POLAND", "Poland"),
+            ("35329", "BIAFRA 1 POUND CRISP AND CLEAN", None, "Biafra"),
+            ("35336", "BRITISH ARMED FORCES VOUCHERS CRISP & CLEAN", None, "Great Britain"),
+            ("35574", None, "DANSKE BANK NORTHERN IRELAND NOTE", "Great Britain"),
+            ("35709", None, "cayman islands x - consecutive numbers", "Cayman Islands"),
+            ("30878", "GALT PLAY MONEY X 8", None, None),
+            ("35320", "DE LA RUE TEST NOTE CRISP AND CLEAN", None, None),
+        ]
+        for sku, title, additional_text, expected_country in cases:
+            cleaned, _ = CoinSanitizer.sanitize_item({
+                "sku": sku,
+                "title": title,
+                "additional_text": additional_text,
+                "category": "Banknotes",
+                "country": "World Banknotes",
+            })
+            self.assertEqual(cleaned.get("country"), expected_country, f"Failed for {sku} ({title or additional_text})")
+            self.assertEqual(cleaned.get("countryName"), expected_country, f"Failed for {sku} ({title or additional_text})")
+
+        # Regression: re-sanitizing a titleless item with existing face_value (e.g. '100 Rupees')
+        # must NOT downgrade face_value to '1 Rupee' via standalone-unit inference.
+        india_100, _ = CoinSanitizer.sanitize_item({
+            "drupal_nid": 31422,
+            "sku": "31422",
+            "title": None,
+            "denomination": "Rupees",
+            "face_value": "100 Rupees",
+            "year": 2007,
+            "additional_text": "INDIA CRISP - PIN HOLES CENTER FOLD",
+            "category": "Banknotes",
+            "country": "World Banknotes",
+        })
+        self.assertEqual(india_100.get("country"), "India")
+        self.assertEqual(india_100.get("face_value"), "100 Rupees")
+        self.assertEqual(india_100.get("face_value_num"), 100.0)
+
+    def test_world_stamps_pseudo_country_eliminated_and_inferred(self):
+        cases = [
+            ("7531", "NETHERLANDS USED STAMP COLLECTION", "Netherlands"),
+            ("28440", "PAPUA & NEW GUINEA 5D PART SHEET", "Papua New Guinea"),
+            ("28525", "PORTUGAL USED STAMP COLLECTION", "Portugal"),
+            ("29069", "ARGENTINA USED STAMP COLLECTION", "Argentina"),
+            ("29077", "CZECHOSLOVAKIA MMINT AND USED STAMP", "Czechoslovakia"),
+            ("31832", "DENMARK USED STAMP COLLECTION", "Denmark"),
+            ("31833", "HUNGARY USED STAMP COLLECTION", "Hungary"),
+            ("33274", "BAHRAIN O/PRINT 1NP ON ELIZ 5D", "Bahrain"),
+            ("35253", "ZIMBABWE USED STAMPS", "Zimbabwe"),
+            ("35254", "ZAMBIA USED STAMPS", "Zambia"),
+            ("35260", "NYASALAND STH RHODESIA NTH RHODESIA MINT 6Ds", "Rhodesia & Nyasaland"),
+            ("35263", "TANGANYKA GEORGE V 2 SHILLINGs", "Tanganyika"),
+            ("35266", "SOUTH WEST AFRICA USED STAMPS", "South West Africa"),
+            ("35275", "BECHUANALAND & BOTSWANA STAMPS", "Botswana"),
+            ("36820", "KENYA UGANDA TANGANIKA USED", "Kenya, Uganda & Tanganyika"),
+            ("36823", "MALTA MINT & USED STAMPS", "Malta"),
+            ("36826", "JAMAICA USED STAMP COLLECTION", "Jamaica"),
+            ("36836", "YUGOSLAVIA USED STAMP COLLECTION", "Yugoslavia"),
+            ("37025", "TUNISIA MINT/USED STAMP COLLECTION", "Tunisia"),
+            ("28535", "COINS MEDALS STAMPS ON WORLD STAMP COLLECTION", None),
+            ("33759", "FLOWERS AND PLANTS ON WORLD STAMPS", None),
+            ("36818", "AIRCRAFT ON USED WORLD STAMPS ##", None),
+        ]
+        for sku, title, expected_country in cases:
+            cleaned, _ = CoinSanitizer.sanitize_item({
+                "sku": sku,
+                "title": title,
+                "category": "Stamps",
+                "country": "World Stamps",
+            })
+            self.assertEqual(cleaned.get("country"), expected_country, f"Failed for {sku} ({title})")
+            self.assertEqual(cleaned.get("countryName"), expected_country, f"Failed for {sku} ({title})")
 
 
 if __name__ == "__main__":

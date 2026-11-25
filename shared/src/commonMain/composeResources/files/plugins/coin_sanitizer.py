@@ -257,16 +257,33 @@ class CoinSanitizer:
         "fiji": r"Fiji",
         "vatican city": r"Vatican(?:\s*City)?",
         "vatican": r"Vatican(?:\s*City)?",
+        "bangladesh": r"Bangladesh|Bangledesh|Bangladeshi",
+        "belarus": r"Belarus|Belarusian|Byelorussia",
+        "biafra": r"Biafra|Biafran",
+        "bulgaria": r"Bulgaria|Bulgarian",
+        "kenya": r"Kenya|Kenyan",
+        "lebanon": r"Lebanon|Lebanese",
+        "nigeria": r"Nigeria|Nigerian",
+        "tajikistan": r"Tajikistan|Tajikstan|Tajik",
+        "uzbekistan": r"Uzbekistan|Uzbek",
+        "vietnam": r"Vietnam|Viet\s*Nam|Vietnamese",
     }
 
     # Title-to-country inference rules for unclassified items or missing raw taxonomy
     COUNTRY_INFERENCE = [
+        (r"\b(?:Argentina|Argentine|Argentinian)\b", "Argentina"),
         (r"\b(?:Australia|Australian|Austraia|Aiustralia)\b", "Australia"),
         (r"\b(?:Austria|Austrian|Neue\s+Kronen\s+Zeitung)\b", "Austria"),
+        (r"\b(?:Bahrain|Bahraini)\b", "Bahrain"),
+        (r"\b(?:Bangladesh|Bangledesh|Bangladeshi)\b", "Bangladesh"),
         (r"\b(?:Bavaria)\b", "Germany"),
+        (r"\b(?:Belarus|Belarusian|Byelorussia)\b", "Belarus"),
         (r"\b(?:Belgium|Belgian|Belgique|Belgie)\b", "Belgium"),
         (r"\b(?:Bermuda)\b", "Bermuda"),
+        (r"\b(?:Biafra|Biafran)\b", "Biafra"),
+        (r"\b(?:Botswana|Bechuanaland)\b", "Botswana"),
         (r"\b(?:Brazil|Brasil|Brasuil)\b", "Brazil"),
+        (r"\b(?:Bulgaria|Bulgarian)\b", "Bulgaria"),
         (r"\b(?:Brit(?:ish)?\s*Car(?:i|ri)?b(?:b)?(?:ea|e|a)?n?\s*Terr(?:itories|\.)?|Brit\s*Carib\s*Terr\.?|British\s*Carb\s*Terr\.?)\b", "British Caribbean Terr"),
         (r"\b(?:Cameroun|Cameroon)\b", "Cameroon"),
         (r"\b(?:Canada|Canadian)\b", "Canada"),
@@ -275,6 +292,8 @@ class CoinSanitizer:
         (r"\b(?:Ceylon)\b", "Ceylon"),
         (r"\b(?:Cayman(?:\s*Islands?)?|Caymen(?:\s*Islands?)?)\b", "Cayman Islands"),
         (r"\b(?:Czech\s*Slovak\s*Federal\s*Republic)\b", "Czech Slovak Fed Rep"),
+        (r"\b(?:Czechoslovakia|Czechoslovakian)\b", "Czechoslovakia"),
+        (r"\b(?:Denmark|Danish)\b", "Denmark"),
         (r"\b(?:Dominica(?!\s*n))\b", "Dominica"),
         (r"\b(?:Dominican(?:\s*Rep(?:ublic|\.)?)?)\b", "Dominican Republic"),
         (r"\b(?:East\s*German(?:y)?|German\s*Democratic\s*Republic|GDR|DDR)\b", "East Germany"),
@@ -294,25 +313,36 @@ class CoinSanitizer:
         (r"\b(?:German(?:\s*(?:States|Empire))?|Germany|Prussia|Preussen|Nurnb[eu]rger?|Nuremberg|Albrec?t\s+Dure[lr])\b", "Germany"),
         (r"\b(?:British\s*Honduras|Honduras)\b", "Honduras"),
         (r"\b(?:Greece|Greek)\b", "Greece"),
+        (r"\b(?:Hungary|Hungarian)\b", "Hungary"),
         (r"\b(?:India|Indian)\b", "India"),
         (r"\b(?:Kutch|Cutch)\b", "India"),
         (r"\b(?:Iran|Iranian|Persia|Persian)\b", "Iran"),
         (r"\b(?:Israel|Israeli)\b", "Israel"),
         (r"\b(?:Italy|Italian|Gettone)\b", "Italy"),
+        (r"\b(?:Jamaica|Jamaican)\b", "Jamaica"),
         (r"\b(?:Japan|Japanese)\b", "Japan"),
+        (r"\b(?:Kenya[\s,&]+Uganda[\s,&]+Tangany?i?ka)\b", "Kenya, Uganda & Tanganyika"),
+        (r"\b(?:Kenya|Kenyan)\b", "Kenya"),
         (r"\b(?:Latvia|Latvian)\b", "Latvia"),
+        (r"\b(?:Lebanon|Lebanese)\b", "Lebanon"),
         (r"\b(?:Lithuania|Lithuanian)\b", "Lithuania"),
         (r"\b(?:North\s*Macedonia|Macedonia|Macedonian)\b", "Macedonia"),
         (r"\b(?:Malaya\s*(?:&|and)?\s*Brit(?:ish)?\s*Borneo|Malay\s*Brit(?:ish)?\s*Borneo)\b", "Malaya & British Borneo"),
+        (r"\b(?:Malaysia|Malaysian|Malasia)\b", "Malaysia"),
         (r"\b(?:Maldives|Maldive|Maldivian)\b", "Maldives"),
+        (r"\b(?:Malta|Maltese)\b", "Malta"),
         (r"\b(?:Morocco|Moroccan)\b", "Morocco"),
         (r"\b(?:Muscat\s*(?:&|and)\s*O[bm]an|Oman)\b", "Muscat & Oman"),
         (r"\b(?:Myanmar|Burma|Burmese)\b", "Myanmar"),
         (r"\b(?:Nepal|Nepalese)\b", "Nepal"),
         (r"\b(?:Netherland(?:s)?\s*East\s*Indies|Dutch\s*East\s*Indies)\b", "Netherlands East Indies"),
         (r"\b(?:Nicaragua|Nicaraguan)\b", "Nicaragua"),
+        (r"\b(?:Nigeria|Nigerian)\b", "Nigeria"),
         (r"\b(?:Pakistan|Pakistani)\b", "Pakistan"),
         (r"\b(?:Peru|Peruvian)\b", "Peru"),
+        (r"\b(?:Poland|Polish)\b", "Poland"),
+        (r"\b(?:Portugal|Portuguese)\b", "Portugal"),
+        (r"\b(?:Rhodesia\s*(?:&|and)?\s*Nyasaland|Nyasaland)\b", "Rhodesia & Nyasaland"),
         (r"\b(?:Romania|Rumania|Roumania|Romanian)\b", "Romania"),
         (r"\b(?:Western\s*Samoa|Samoa|Samoan)\b", "Samoa"),
         (r"\b(?:San\s*Marino|Sanmarino)\b", "San Marino"),
@@ -328,16 +358,25 @@ class CoinSanitizer:
         (r"\b(?:Suriname|Surinam|Surinamese)\b", "Suriname"),
         (r"\b(?:Syria(?:\s*United\s*Arab\s*Rep(?:ublic)?)?|Syrian(?:\s*Arab\s*Republic)?|Syrian)\b", "Syria"),
         (r"\b(?:Taiwan|Republic\s*of\s*China|Taiwanese)\b", "Taiwan"),
+        (r"\b(?:Tajikistan|Tajikstan|Tajik)\b", "Tajikistan"),
+        (r"\b(?:Tangany?i?ka)\b", "Tanganyika"),
         (r"\b(?:Thailand|Siam|Thai|Siamese)\b", "Thailand"),
         (r"\b(?:Tonga|Tongan)\b", "Tonga"),
+        (r"\b(?:Tunisia|Tunisian)\b", "Tunisia"),
         (r"\b(?:United\s*Arab\s*Emirates|UAE|U\.A\.E\.)\b", "United Arab Emirates"),
         (r"\b(?:Turkey|Turkish|Turkiye|Türkiye|Ottoman(?:\s*Empire)?)\b", "Turkey"),
+        (r"\b(?:Uzbekistan|Uzbek)\b", "Uzbekistan"),
+        (r"\b(?:Vietnam|Viet\s*Nam|Vietnamese)\b", "Vietnam"),
+        (r"\b(?:Yugoslavia|Yugoslav|Yugoslavian)\b", "Yugoslavia"),
+        (r"\b(?:Zambia|Zambian)\b", "Zambia"),
+        (r"\b(?:Zimbabwe|Zimbabwean)\b", "Zimbabwe"),
         (r"\b(?:Netherlands|Dutch|Holland)\b", "Netherlands"),
         (r"\b(?:New Zealand)\b", "New Zealand"),
         (r"\b(?:Norway|Norwegian)\b", "Norway"),
         (r"\b(?:Panama|Panamanian)\b", "Panama"),
-        (r"\b(?:Papua(?:\s*and)?\s*New\s*Guinea)\b", "Papua New Guinea"),
+        (r"\b(?:Papua(?:\s*(?:and|&))?\s*New\s*Guinea)\b", "Papua New Guinea"),
         (r"\b(?:Russia|Russian|Soviet|USSR)\b", "Russia"),
+        (r"\b(?:South\s*West\s*Africa)\b", "South West Africa"),
         (r"\b(?:South Africa|South African|Suid-Afrika)\b", "South Africa"),
         (r"\b(?:Spain|Spanish)\b", "Spain"),
         (r"\b(?:Sweden|Swedish)\b", "Sweden"),
@@ -351,12 +390,13 @@ class CoinSanitizer:
         (r"\b(?:Guernsey)\b", "Guernsey"),
         (r"\b(?:Jersey)\b", "Jersey"),
         (r"\b(?:Isle of Man|IOM)\b", "Isle of Man"),
+        (r"\b(?:Northern\s*Ireland)\b", "Great Britain"),
         (r"\b(?:Ireland|Irish|Eire)\b", "Ireland"),
         (r"\b(?:New Caledonia)\b", "New Caledonia"),
         (r"\b(?:Uganda)\b", "Uganda"),
         (r"\b(?:Victoria|George\s*(?:V|VI|III|IV|II|I|\d+th|\d+rd|\d+nd|\d+st)|Edward\s*(?:VII|VIII|\d+th)|Elizabeth|Eliz(?!\s*Terr)|William\s*(?:IV|\d+th)|Bun\s*Penny|Brass\s*Threepence)\b", "Great Britain"),
         (r"\b(?:Halfcrown|Crown|Farthing|Halfpenny|Threepence|Sixpence|One\s*Pound|Two\s*Pounds|Five\s*Pounds|New\s*Halfpence|Fifty\s*Pence|Twenty\s*Pence|Ten\s*Pence|Five\s*Pence|Two\s*Pence|One\s*Penny)\b", "Great Britain"),
-        (r"\b(?:Great Britain|United Kingdom|UK|GB|England|Churchill|Royal\s+Wedding|Silver\s+Jubilee|Royal\s+Horticultu?r?al\s+Society|National\s+Playing\s+Fields|Greenock|Chesterton\s+Cambridge|Cambridge\s+Co-?op|Duckhams)\b", "Great Britain"),
+        (r"\b(?:Great Britain|United Kingdom|UK|GB|England|British\s+Armed\s+Forces|Churchill|Royal\s+Wedding|Silver\s+Jubilee|Royal\s+Horticultu?r?al\s+Society|National\s+Playing\s+Fields|Greenock|Chesterton\s+Cambridge|Cambridge\s+Co-?op|Duckhams)\b", "Great Britain"),
     ]
 
     # World currency units
@@ -1103,7 +1143,13 @@ class CoinSanitizer:
         return raw_fv or raw_denom or None
 
     @classmethod
-    def sanitize_denomination(cls, raw_denom: str, title: str = "", country: str = "") -> Tuple[Optional[str], Optional[str], Optional[float], List[str]]:
+    def sanitize_denomination(
+        cls,
+        raw_denom: str,
+        title: str = "",
+        country: str = "",
+        allow_standalone_unit: bool = True,
+    ) -> Tuple[Optional[str], Optional[str], Optional[float], List[str]]:
         """
         Normalizes a denomination string or infers it from the title.
         Returns: (canonical_denomination_name, face_value, face_value_num, changes)
@@ -1198,34 +1244,35 @@ class CoinSanitizer:
                 changes.append(f"Standardized denomination '{denom}' -> '{world_denom}'")
             return world_denom, world_fv, world_num, changes
 
-        # Check standalone singular Cent for US if no number preceded
-        c_low = (country or "").lower()
-        if c_low in ("united states", "usa") and re.search(r"\bcent\b", title or denom, re.IGNORECASE):
-            changes.append("Inferred US 1 Cent denomination")
-            return "Cent", "1 Cent", 1.0, changes
+        if allow_standalone_unit:
+            # Check standalone singular Cent for US if no number preceded
+            c_low = (country or "").lower()
+            if c_low in ("united states", "usa") and re.search(r"\bcent\b", title or denom, re.IGNORECASE):
+                changes.append("Inferred US 1 Cent denomination")
+                return "Cent", "1 Cent", 1.0, changes
 
-        # Check standalone singular Schilling if no number preceded (e.g. Austria)
-        if re.search(r"\bschillings?\b", title or denom, re.IGNORECASE) and not re.search(r"\b\d+\s*schillings?\b", title or denom, re.IGNORECASE):
+            # Check standalone singular Schilling if no number preceded (e.g. Austria)
+            if re.search(r"\bschillings?\b", title or denom, re.IGNORECASE) and not re.search(r"\b\d+\s*schillings?\b", title or denom, re.IGNORECASE):
+                words_pat = "|".join(sorted(cls.NUM_WORDS.keys(), key=len, reverse=True)).replace(" ", r"\s*")
+                if not re.search(r"\b(" + words_pat + r")\s*schillings?\b", title or denom, re.IGNORECASE):
+                    changes.append("Inferred standalone Schilling as '1 Schilling'")
+                    return "Schilling", "1 Schilling", 1.0, changes
+
+            # Check standalone singular Rupee, Dollar, Chiao, or Cash Coin when no number preceded
             words_pat = "|".join(sorted(cls.NUM_WORDS.keys(), key=len, reverse=True)).replace(" ", r"\s*")
-            if not re.search(r"\b(" + words_pat + r")\s*schillings?\b", title or denom, re.IGNORECASE):
-                changes.append("Inferred standalone Schilling as '1 Schilling'")
-                return "Schilling", "1 Schilling", 1.0, changes
-
-        # Check standalone singular Rupee, Dollar, Chiao, or Cash Coin when no number preceded
-        words_pat = "|".join(sorted(cls.NUM_WORDS.keys(), key=len, reverse=True)).replace(" ", r"\s*")
-        check_src = title or denom
-        if re.search(r"\brupees?\b", check_src, re.IGNORECASE) and not re.search(r"\b(?:\d+|" + words_pat + r")\s*(?:new\s+|silver\s+)?rupees?\b", check_src, re.IGNORECASE):
-            changes.append("Inferred standalone Rupee as '1 Rupee'")
-            return "Rupee", "1 Rupee", 1.0, changes
-        if re.search(r"\bdollars?\b", check_src, re.IGNORECASE) and not re.search(r"\b(?:\d+|" + words_pat + r")\s*dollars?\b", check_src, re.IGNORECASE):
-            changes.append("Inferred standalone Dollar as '1 Dollar'")
-            return "Dollar", "1 Dollar", 1.0, changes
-        if re.search(r"\bchiao\b", check_src, re.IGNORECASE) and not re.search(r"\b(?:\d+|" + words_pat + r")\s*chiao\b", check_src, re.IGNORECASE):
-            changes.append("Inferred standalone Chiao as '1 Chiao'")
-            return "Chiao", "1 Chiao", 1.0, changes
-        if re.search(r"\bcash\s+coin\b", check_src, re.IGNORECASE) and not re.search(r"\bx\s*\d+\b", check_src, re.IGNORECASE):
-            changes.append("Inferred standalone Cash Coin as '1 Cash'")
-            return "Cash", "1 Cash", 1.0, changes
+            check_src = title or denom
+            if re.search(r"\brupees?\b", check_src, re.IGNORECASE) and not re.search(r"\b(?:\d+|" + words_pat + r")\s*(?:new\s+|silver\s+)?rupees?\b", check_src, re.IGNORECASE):
+                changes.append("Inferred standalone Rupee as '1 Rupee'")
+                return "Rupee", "1 Rupee", 1.0, changes
+            if re.search(r"\bdollars?\b", check_src, re.IGNORECASE) and not re.search(r"\b(?:\d+|" + words_pat + r")\s*dollars?\b", check_src, re.IGNORECASE):
+                changes.append("Inferred standalone Dollar as '1 Dollar'")
+                return "Dollar", "1 Dollar", 1.0, changes
+            if re.search(r"\bchiao\b", check_src, re.IGNORECASE) and not re.search(r"\b(?:\d+|" + words_pat + r")\s*chiao\b", check_src, re.IGNORECASE):
+                changes.append("Inferred standalone Chiao as '1 Chiao'")
+                return "Chiao", "1 Chiao", 1.0, changes
+            if re.search(r"\bcash\s+coin\b", check_src, re.IGNORECASE) and not re.search(r"\bx\s*\d+\b", check_src, re.IGNORECASE):
+                changes.append("Inferred standalone Cash Coin as '1 Cash'")
+                return "Cash", "1 Cash", 1.0, changes
 
         # 4. Fallback: check typo replacements and unit normalization on raw denomination
         clean_denom = denom
@@ -1457,6 +1504,14 @@ class CoinSanitizer:
             "MEDALS/ TOKENS",
             "TOKENS",
             "MEDALLIONS",
+            "WORLD BANKNOTES",
+            "WORLD BANKNOTE",
+            "BANKNOTES",
+            "BANKNOTE",
+            "WORLD STAMPS",
+            "WORLD STAMP",
+            "STAMPS",
+            "STAMP",
         ):
             changes.append(f"Detected pseudo-country '{raw_country}' - flagged for section/lot conversion")
             return None, changes
@@ -1875,13 +1930,29 @@ class CoinSanitizer:
             or (c_check in ("malaya", "malaysia") and re.search(r"\b(?:British\s*Borneo|Brit\s*Borneo)\b", clean_title or orig_title, re.IGNORECASE))
             or (c_check in ("austria", "australia") and re.match(r"^(?:AUSTRALIA|AUSTRIA|AUSTRAIA|AIUSTRALIA|UNITED STATES)\b", clean_title or orig_title, re.IGNORECASE))
         )
-        if needs_inference and (orig_title or clean_title):
-            for pat, inf_country in cls.COUNTRY_INFERENCE:
-                if (orig_title and re.search(pat, orig_title, re.IGNORECASE)) or (clean_title and re.search(pat, clean_title, re.IGNORECASE)):
-                    if clean_country != inf_country:
-                        country_changes.append(f"Inferred country '{inf_country}' from title (overriding '{clean_country or orig_country}')")
-                        clean_country = inf_country
-                    break
+        if needs_inference:
+            inferred_from_title = False
+            if orig_title or clean_title:
+                for pat, inf_country in cls.COUNTRY_INFERENCE:
+                    if (orig_title and re.search(pat, orig_title, re.IGNORECASE)) or (clean_title and re.search(pat, clean_title, re.IGNORECASE)):
+                        if clean_country != inf_country:
+                            country_changes.append(f"Inferred country '{inf_country}' from title (overriding '{clean_country or orig_country}')")
+                            clean_country = inf_country
+                        inferred_from_title = True
+                        break
+            if not inferred_from_title and (
+                is_pseudo_country
+                or not c_check
+                or c_check in ("unknown country", "unkown country", "unknown", "silver world coins", "world coins")
+            ):
+                orig_additional = str(item.get("additional_text") or item.get("additionalText") or "")
+                if orig_additional:
+                    for pat, inf_country in cls.COUNTRY_INFERENCE:
+                        if re.search(pat, orig_additional, re.IGNORECASE):
+                            if clean_country != inf_country:
+                                country_changes.append(f"Inferred country '{inf_country}' from additional_text (overriding '{clean_country or orig_country}')")
+                                clean_country = inf_country
+                            break
 
         raw_item_cat = (
             item.get("category")
@@ -1958,7 +2029,13 @@ class CoinSanitizer:
         orig_denom = item.get("denominationName") or item.get("denomination_name") or item.get("denomination") or ""
         orig_fv = item.get("faceValue") or item.get("face_value")
         eff_country = clean_country or orig_country
-        canon_denom, fv, num_val, denom_changes = cls.sanitize_denomination(orig_denom, clean_title or orig_title, country=eff_country)
+        allow_standalone = bool(clean_title or orig_title or not orig_fv)
+        canon_denom, fv, num_val, denom_changes = cls.sanitize_denomination(
+            orig_denom,
+            clean_title or orig_title,
+            country=eff_country,
+            allow_standalone_unit=allow_standalone,
+        )
         if not fv and orig_title and orig_title != clean_title:
             canon_denom, fv, num_val, denom_changes = cls.sanitize_denomination(orig_denom, orig_title, country=eff_country)
 

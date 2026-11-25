@@ -28,7 +28,7 @@ def _normalize_cat_slug(val: str) -> str:
 
 def _is_pseudo_country(val: str) -> bool:
     upper = str(val).strip().upper()
-    if upper in ("TOKENS", "MEDALLIONS"):
+    if upper in ("TOKENS", "MEDALLIONS", "BANKNOTES", "BANKNOTE", "WORLD BANKNOTES", "WORLD BANKNOTE", "STAMPS", "STAMP", "WORLD STAMPS", "WORLD STAMP"):
         return True
     return any(
         token in upper

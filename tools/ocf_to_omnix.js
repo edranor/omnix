@@ -703,6 +703,14 @@ function isPseudoCountry(str) {
            u === 'MEDALS/ TOKENS' ||
            u === 'TOKENS' ||
            u === 'MEDALLIONS' ||
+           u === 'WORLD BANKNOTES' ||
+           u === 'WORLD BANKNOTE' ||
+           u === 'BANKNOTES' ||
+           u === 'BANKNOTE' ||
+           u === 'WORLD STAMPS' ||
+           u === 'WORLD STAMP' ||
+           u === 'STAMPS' ||
+           u === 'STAMP' ||
            u.indexOf('BULK COLLECTION') !== -1 ||
            u.indexOf('BULK LOT') !== -1 ||
            u.indexOf('COIN SET') !== -1;
