@@ -503,6 +503,17 @@ object OcfScript {
             return allCatalogs;
         }
 
+        function firstNonBlank() {
+            for (var i = 0; i < arguments.length; i++) {
+                var val = arguments[i];
+                if (val !== undefined && val !== null) {
+                    var trimmed = String(val).trim();
+                    if (trimmed !== "") return trimmed;
+                }
+            }
+            return null;
+        }
+
         function parseIsoDateToNum(dateStr) {
             if (dateStr === null || dateStr === undefined) return null;
             var clean = String(dateStr).trim();
@@ -1358,12 +1369,12 @@ object OcfScript {
                     }
                 }
 
-                var vSoldDate = (vInvObj.sold_date !== undefined && vInvObj.sold_date !== null) ? vInvObj.sold_date : vItem.sold_date;
-                if (vSoldDate !== undefined && vSoldDate !== null && String(vSoldDate).trim() !== "" && parseIsoDateToNum(vSoldDate) === null) {
+                var vSoldDate = firstNonBlank(vInvObj.sold_date, vItem.sold_date);
+                if (vSoldDate !== null && parseIsoDateToNum(vSoldDate) === null) {
                     validationErrors.push(itemLabel + ": invalid sold_date '" + vSoldDate + "' (expected YYYY-MM-DD)");
                 }
-                var vAcqDate = (vInvObj.acquisition_date !== undefined && vInvObj.acquisition_date !== null) ? vInvObj.acquisition_date : vItem.acquisition_date;
-                if (vAcqDate !== undefined && vAcqDate !== null && String(vAcqDate).trim() !== "" && parseIsoDateToNum(vAcqDate) === null) {
+                var vAcqDate = firstNonBlank(vInvObj.acquisition_date, vItem.acquisition_date);
+                if (vAcqDate !== null && parseIsoDateToNum(vAcqDate) === null) {
                     validationErrors.push(itemLabel + ": invalid acquisition_date '" + vAcqDate + "' (expected YYYY-MM-DD)");
                 }
 
@@ -1872,8 +1883,7 @@ object OcfScript {
                     invSoldPrice = invAskingPrice;
                 }
 
-                var invSoldDate = invRaw.sold_date || raw.sold_date || null;
-                if (invSoldDate) invSoldDate = String(invSoldDate).trim();
+                var invSoldDate = firstNonBlank(invRaw.sold_date, raw.sold_date);
 
                 var invSoldTo = invRaw.sold_to || raw.sold_to || null;
                 if (invSoldTo) invSoldTo = sanitizeValue(invSoldTo);
@@ -1946,8 +1956,8 @@ object OcfScript {
                         "conditionGrade": invGrade,
                         "location": invLocation,
                         "quantity": invQty,
-                        "acquisitionDate": invRaw.acquisition_date || raw.acquisition_date || null,
-                        "acquiredFrom": invRaw.acquired_from || raw.acquired_from || null,
+                        "acquisitionDate": firstNonBlank(invRaw.acquisition_date, raw.acquisition_date),
+                        "acquiredFrom": firstNonBlank(invRaw.acquired_from, raw.acquired_from),
                         "soldDate": invSoldDate,
                         "soldTo": null,
                         "dispositionNotes": invNotes,
@@ -1970,18 +1980,19 @@ object OcfScript {
 
                     if (normalizedStatus === "SOLD") {
                         var rawSfObj = (raw.storefront && typeof raw.storefront === 'object') ? raw.storefront : {};
-                        var rawListingId = rawSfObj.storefront_listing_id !== undefined && rawSfObj.storefront_listing_id !== null ? rawSfObj.storefront_listing_id :
-                                           (rawSfObj.storefrontListingId !== undefined && rawSfObj.storefrontListingId !== null ? rawSfObj.storefrontListingId :
-                                           (rawSfObj.listing_id !== undefined && rawSfObj.listing_id !== null ? rawSfObj.listing_id :
-                                           (rawSfObj.listingId !== undefined && rawSfObj.listingId !== null ? rawSfObj.listingId :
-                                           (raw.storefront_listing_id !== undefined && raw.storefront_listing_id !== null ? raw.storefront_listing_id :
-                                           (raw.storefrontListingId !== undefined && raw.storefrontListingId !== null ? raw.storefrontListingId :
-                                           (raw.listing_id !== undefined && raw.listing_id !== null ? raw.listing_id :
-                                           (raw.listingId !== undefined && raw.listingId !== null ? raw.listingId :
-                                           (invRaw.listing_id !== undefined && invRaw.listing_id !== null ? invRaw.listing_id :
-                                           (invRaw.listingId !== undefined && invRaw.listingId !== null ? invRaw.listingId :
-                                           (raw.drupal_nid !== undefined && raw.drupal_nid !== null ? raw.drupal_nid : null))))))))));
-                        var sfListingId = (rawListingId !== null && String(rawListingId).trim() !== "") ? String(rawListingId).trim() : null;
+                        var sfListingId = firstNonBlank(
+                            rawSfObj.storefront_listing_id,
+                            rawSfObj.storefrontListingId,
+                            rawSfObj.listing_id,
+                            rawSfObj.listingId,
+                            raw.storefront_listing_id,
+                            raw.storefrontListingId,
+                            raw.listing_id,
+                            raw.listingId,
+                            invRaw.listing_id,
+                            invRaw.listingId,
+                            raw.drupal_nid
+                        );
                         if (sku || sfListingId) {
                             storefrontPayload = {
                                 "sku": sku || null,

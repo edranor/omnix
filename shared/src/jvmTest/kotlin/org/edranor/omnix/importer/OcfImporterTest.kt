@@ -2062,4 +2062,143 @@ class OcfImporterTest {
                 "Inventory batch failure must be reported in errors, got: ${invFailRes.errors}",
             )
         }
+
+    @Test
+    fun testBlankStorefrontListingIdAndDateFallbacksAndTrimming() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            val database = OmnixDatabase(driver)
+            val sectionRepo = CatalogSectionRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val setRepo =
+                CollectibleSetRepository(
+                    database = database,
+                    dispatcher = kotlinx.coroutines.Dispatchers.IO,
+                    referenceItemsRepository = referenceItemsRepository,
+                )
+            val inventoryRepo =
+                org.edranor.omnix.feature.inventory.data.InventoryRepository(
+                    database,
+                    kotlinx.coroutines.Dispatchers.IO,
+                )
+            val storefrontRepo =
+                org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(
+                    database,
+                    kotlinx.coroutines.Dispatchers.IO,
+                )
+            val jsonImporter = createJsonImporter(database, driver, sectionRepo, setRepo, inventoryRepo, storefrontRepo)
+            val importer = OcfQuickJsImporter(jsonImporter)
+
+            // 1. Blank higher-priority listing IDs must fall through to drupal_nid, and dates/acquiredFrom must be trimmed
+            val fallbackPayload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Coins",
+                  "items": [
+                    {
+                      "sku": "SKU-FALLBACK-1",
+                      "storefront": {
+                        "storefront_listing_id": "",
+                        "listing_id": "   "
+                      },
+                      "listingId": "",
+                      "drupal_nid": 777,
+                      "country": "Canada",
+                      "face_value": "1 Dollar",
+                      "year": 1967,
+                      "status": "SOLD",
+                      "sold_price": 18.00,
+                      "acquisition_date": "  2023-06-15  ",
+                      "acquired_from": "  Heritage Auctions  ",
+                      "sold_date": " 2024-02-10 ",
+                      "inventory": {
+                        "acquisition_date": "",
+                        "acquired_from": "   ",
+                        "sold_date": ""
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val res = importer.importOcf(fallbackPayload, "fallback_ok.json")
+            assertEquals(1, res.importedCount)
+            assertTrue(res.errors.isEmpty(), "Unexpected errors: ${res.errors}")
+
+            val sf = storefrontRepo.getStorefrontListingBySku("SKU-FALLBACK-1")
+            assertNotNull(sf)
+            assertEquals("777", sf.storefrontListingId)
+
+            val ref = referenceItemsRepository.getAllReferenceItems().first().single()
+            val inv = inventoryRepo.getInventoryItemsForReferenceItem(ref.id).first().single()
+            assertEquals("2023-06-15", inv.acquisitionDate)
+            assertEquals(20230615L, inv.acquisitionDateNum)
+            assertEquals("Heritage Auctions", inv.acquiredFrom)
+            assertEquals("2024-02-10", inv.soldDate)
+            assertEquals(20240210L, inv.soldDateNum)
+
+            // 2. Empty inventory.acquisition_date must not bypass validation of an invalid top-level acquisition_date
+            val invalidAcqDatePayload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Coins",
+                  "items": [
+                    {
+                      "sku": "SKU-BAD-ACQ",
+                      "country": "Canada",
+                      "face_value": "1 Dollar",
+                      "year": 1967,
+                      "status": "SOLD",
+                      "acquisition_date": "not-a-date",
+                      "inventory": {
+                        "acquisition_date": ""
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+            val badAcqRes = importer.importOcf(invalidAcqDatePayload, "bad_acq.json")
+            assertEquals(0, badAcqRes.importedCount)
+            assertTrue(
+                badAcqRes.errors.any { it.contains("invalid acquisition_date", ignoreCase = true) },
+                "Expected invalid acquisition_date validation error, got: ${badAcqRes.errors}",
+            )
+
+            // 3. Blank inventory.sold_date must not bypass validation of an invalid top-level sold_date
+            val invalidSoldDatePayload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Coins",
+                  "items": [
+                    {
+                      "sku": "SKU-BAD-SOLD",
+                      "country": "Canada",
+                      "face_value": "1 Dollar",
+                      "year": 1967,
+                      "status": "SOLD",
+                      "sold_date": "not-a-date",
+                      "inventory": {
+                        "sold_date": "   "
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+            val badSoldRes = importer.importOcf(invalidSoldDatePayload, "bad_sold.json")
+            assertEquals(0, badSoldRes.importedCount)
+            assertTrue(
+                badSoldRes.errors.any { it.contains("invalid sold_date", ignoreCase = true) },
+                "Expected invalid sold_date validation error, got: ${badSoldRes.errors}",
+            )
+        }
 }

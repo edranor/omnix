@@ -943,6 +943,10 @@ class OmnixJsonImporter(
                                         emptyList()
                                     }
 
+                                val cleanAcquisitionDate = invExport.acquisitionDate?.trim()?.takeIf { it.isNotBlank() }
+                                val cleanAcquiredFrom = invExport.acquiredFrom?.trim()?.takeIf { it.isNotBlank() }
+                                val cleanSoldDate = invExport.soldDate?.trim()?.takeIf { it.isNotBlank() }
+
                                 val invModel =
                                     org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
                                         id = invId,
@@ -951,11 +955,11 @@ class OmnixJsonImporter(
                                         status = status,
                                         locationQuantities = locQuantities,
                                         customAttributes = customAttrsJson,
-                                        acquisitionDate = invExport.acquisitionDate,
-                                        acquisitionDateNum = invExport.acquisitionDate?.replace("-", "")?.toLongOrNull(),
-                                        acquiredFrom = invExport.acquiredFrom,
-                                        soldDate = invExport.soldDate,
-                                        soldDateNum = invExport.soldDate?.replace("-", "")?.toLongOrNull(),
+                                        acquisitionDate = cleanAcquisitionDate,
+                                        acquisitionDateNum = cleanAcquisitionDate?.replace("-", "")?.toLongOrNull(),
+                                        acquiredFrom = cleanAcquiredFrom,
+                                        soldDate = cleanSoldDate,
+                                        soldDateNum = cleanSoldDate?.replace("-", "")?.toLongOrNull(),
                                         soldTo = invExport.soldTo,
                                         dispositionNotes = invExport.dispositionNotes,
                                         financialDetails = finDetails,
