@@ -294,7 +294,15 @@ class CategoriesRepositoryImpl(
     }
 
     override fun deleteCategory(id: String) {
-        queries.deleteCategory(id)
+        queries.transaction {
+            queries.deleteInventoryItemFinancialByCategoryId(id)
+            queries.deleteInventoryItemLocationQuantityByCategoryId(id)
+            queries.deleteInventoryItemStorefrontByCategoryId(id)
+            queries.deleteInventoryItemImagesByCategoryId(id)
+            queries.deleteInventoryItemCertificationByCategoryId(id)
+            queries.deleteInventoryItemsByCategoryId(id)
+            queries.deleteCategory(id)
+        }
     }
 
     override fun countCategoryItems(categoryId: String): Long {

@@ -41,6 +41,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReferenceItemsRepositoryTest {
+    private lateinit var driver: JdbcSqliteDriver
     private lateinit var database: OmnixDatabase
     private lateinit var repository: ReferenceItemsRepositoryImpl
     private lateinit var categoriesRepository: CategoriesRepository
@@ -50,7 +51,7 @@ class ReferenceItemsRepositoryTest {
 
     @Before
     fun setup() {
-        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
@@ -520,6 +521,65 @@ class ReferenceItemsRepositoryTest {
 
             repository.deleteReferenceItem("item-to-delete")
             kotlin.test.assertNull(repository.getReferenceItemById("item-to-delete").first())
+        }
+
+    @Test
+    fun testDeleteReferenceItemsAndCategoryRemoveLinkedInventory() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(createDummyItem("ref-1", "Stamp 1"))
+            repository.insertReferenceItem(createDummyItem("ref-2", "Stamp 2"))
+            repository.insertReferenceItem(createDummyItem("ref-3", "Stamp 3"))
+
+            listOf("1", "2", "3").forEach { n ->
+                driver.execute(
+                    null,
+                    "INSERT INTO inventory_item (id, reference_item_id, status) VALUES ('inv-$n', 'ref-$n', 'FOR_SALE');",
+                    0,
+                )
+                driver.execute(
+                    null,
+                    "INSERT INTO inventory_item_financial (inventory_item_id, current_value, currency) VALUES ('inv-$n', 5.0, 'GBP');",
+                    0,
+                )
+                driver.execute(
+                    null,
+                    "INSERT INTO inventory_item_storefront (inventory_item_id, sku, target_channel, listing_status) " +
+                        "VALUES ('inv-$n', 'SKU-$n', 'DIRECT', 'ACTIVE');",
+                    0,
+                )
+            }
+
+            fun countTable(sql: String): Long =
+                driver.executeQuery(
+                    identifier = null,
+                    sql = sql,
+                    mapper = { c: app.cash.sqldelight.db.SqlCursor ->
+                        c.next()
+                        app.cash.sqldelight.db.QueryResult.Value(c.getLong(0) ?: 0L)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+
+            // Single delete removes linked inventory + child rows
+            repository.deleteReferenceItem("ref-1")
+            assertEquals(0L, countTable("SELECT COUNT(*) FROM inventory_item WHERE id = 'inv-1';"))
+            assertEquals(0L, countTable("SELECT COUNT(*) FROM inventory_item_financial WHERE inventory_item_id = 'inv-1';"))
+            assertEquals(0L, countTable("SELECT COUNT(*) FROM inventory_item_storefront WHERE inventory_item_id = 'inv-1';"))
+
+            // Batch delete removes linked inventory + child rows
+            repository.deleteReferenceItems(listOf("ref-2"))
+            assertEquals(0L, countTable("SELECT COUNT(*) FROM inventory_item WHERE id = 'inv-2';"))
+            assertEquals(0L, countTable("SELECT COUNT(*) FROM inventory_item_financial WHERE inventory_item_id = 'inv-2';"))
+
+            // Category delete removes remaining linked inventory + child rows
+            repository.deleteCategory("cat1")
+            assertEquals(0L, countTable("SELECT COUNT(*) FROM inventory_item WHERE id = 'inv-3';"))
+            assertEquals(0L, countTable("SELECT COUNT(*) FROM inventory_item_financial WHERE inventory_item_id = 'inv-3';"))
+            assertEquals(0L, countTable("SELECT COUNT(*) FROM inventory_item_storefront WHERE inventory_item_id = 'inv-3';"))
         }
 
     @Test

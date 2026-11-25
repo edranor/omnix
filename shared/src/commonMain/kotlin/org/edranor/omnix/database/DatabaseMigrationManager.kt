@@ -72,7 +72,36 @@ class DatabaseMigrationManager {
         ensureImageTableRightsStatusExists(driver)
         ensureSystemReportsSeeded(driver)
         ensureDefaultTransformationRules(driver)
+        // Clean up orphaned inventory rows left by deleted reference items before reconciling FOR_SALE status.
+        cleanupOrphanedInventoryItems(driver)
         reconcileForSaleValidation(driver)
+    }
+
+    /**
+     * Removes orphaned `inventory_item` rows whose non-null `reference_item_id` points to a
+     * deleted `reference_item` (plus their child financial/location/storefront/image/certification
+     * rows), preventing stale pre-reimport rows from inflating `FOR_SALE_INVALID` exceptions.
+     */
+    private fun cleanupOrphanedInventoryItems(driver: SqlDriver) {
+        try {
+            val orphanSubquery =
+                "SELECT id FROM inventory_item " +
+                    "WHERE reference_item_id IS NOT NULL " +
+                    "AND reference_item_id NOT IN (SELECT id FROM reference_item)"
+            driver.execute(null, "DELETE FROM inventory_item_financial WHERE inventory_item_id IN ($orphanSubquery);", 0)
+            driver.execute(null, "DELETE FROM inventory_item_location_quantity WHERE inventory_item_id IN ($orphanSubquery);", 0)
+            driver.execute(null, "DELETE FROM inventory_item_storefront WHERE inventory_item_id IN ($orphanSubquery);", 0)
+            driver.execute(null, "DELETE FROM inventory_item_image WHERE inventory_item_id IN ($orphanSubquery);", 0)
+            driver.execute(null, "DELETE FROM inventory_item_certification WHERE inventory_item_id IN ($orphanSubquery);", 0)
+            driver.execute(
+                null,
+                "DELETE FROM inventory_item WHERE reference_item_id IS NOT NULL " +
+                    "AND reference_item_id NOT IN (SELECT id FROM reference_item);",
+                0,
+            )
+        } catch (e: Exception) {
+            OmnixLogger.w("DatabaseMigrationManager", "cleanupOrphanedInventoryItems skipped: ${e.message}")
+        }
     }
 
     /**

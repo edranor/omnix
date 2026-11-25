@@ -192,7 +192,7 @@ fun CatalogDialogOrchestrator(
         onDeleteConfirm = {
             viewModel.deleteAllMatchingItems(
                 onSuccess = {
-                    coroutineScope.launch { snackbarHostState.showSnackbar("Deleted \$totalCount items") }
+                    coroutineScope.launch { snackbarHostState.showSnackbar("Deleted $totalCount items") }
                 },
                 onError = { error ->
                     coroutineScope.launch { snackbarHostState.showSnackbar(error) }

@@ -421,8 +421,18 @@ class ReferenceItemsRepositoryImpl(
             queries.getDistinctValuesForDetailKey(key, categoryId).executeAsList().mapNotNull { it.json_extract }.sorted()
         }
 
+    private fun deleteLinkedInventoryForReferenceItem(id: String) {
+        queries.deleteInventoryItemFinancialByReferenceItemId(id)
+        queries.deleteInventoryItemLocationQuantityByReferenceItemId(id)
+        queries.deleteInventoryItemStorefrontByReferenceItemId(id)
+        queries.deleteInventoryItemImagesByReferenceItemId(id)
+        queries.deleteInventoryItemCertificationByReferenceItemId(id)
+        queries.deleteInventoryItemsByReferenceItemId(id)
+    }
+
     override fun deleteReferenceItem(id: String) {
         queries.transaction {
+            deleteLinkedInventoryForReferenceItem(id)
             variantsRepository.deleteVariantsForItem(id)
             publishersRepository.deletePublisherCodesForItem(id)
             queries.deleteReferenceItemImages(id)
@@ -433,6 +443,7 @@ class ReferenceItemsRepositoryImpl(
     override fun deleteReferenceItems(ids: List<String>) {
         queries.transaction {
             ids.forEach { id ->
+                deleteLinkedInventoryForReferenceItem(id)
                 variantsRepository.deleteVariantsForItem(id)
                 publishersRepository.deletePublisherCodesForItem(id)
                 queries.deleteReferenceItemImages(id)
@@ -497,7 +508,15 @@ class ReferenceItemsRepositoryImpl(
         }
 
     override fun deleteCategory(id: String) {
-        queries.deleteCategory(id)
+        queries.transaction {
+            queries.deleteInventoryItemFinancialByCategoryId(id)
+            queries.deleteInventoryItemLocationQuantityByCategoryId(id)
+            queries.deleteInventoryItemStorefrontByCategoryId(id)
+            queries.deleteInventoryItemImagesByCategoryId(id)
+            queries.deleteInventoryItemCertificationByCategoryId(id)
+            queries.deleteInventoryItemsByCategoryId(id)
+            queries.deleteCategory(id)
+        }
     }
 
     @Suppress("LongParameterList")

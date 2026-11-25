@@ -1139,4 +1139,61 @@ class DatabaseSchemaTest {
         assertEquals("FOR_SALE_INVALID", statusOf("inv_unk_country"))
         assertEquals("FOR_SALE", statusOf("inv_heal"))
     }
+
+    @Test
+    fun testCleanupOrphanedInventoryItemsOnDatabaseOpen() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(driver)
+
+        driver.execute(null, "INSERT INTO country (id, name) VALUES ('co_orphan_gb', 'Great Britain');", 0)
+        driver.execute(
+            null,
+            "INSERT INTO reference_item (id, country_id, title, issue_year, face_value) " +
+                "VALUES ('ref_valid', 'co_orphan_gb', '1935 Crown', 1935, '5/-');",
+            0,
+        )
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item (id, reference_item_id, status) VALUES ('inv_valid', 'ref_valid', 'OWNED');",
+            0,
+        )
+        // Simulate pre-existing orphaned inventory row with dangling reference_item_id (created while FK was OFF)
+        driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item (id, reference_item_id, status) VALUES ('inv_orphan', 'ref_deleted_old', 'FOR_SALE_INVALID');",
+            0,
+        )
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item_financial (inventory_item_id, current_value, currency) VALUES ('inv_orphan', 10.0, 'GBP');",
+            0,
+        )
+        // Standalone specimen with NULL reference_item_id must be preserved
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item (id, reference_item_id, status) VALUES ('inv_null_ref', NULL, 'OWNED');",
+            0,
+        )
+        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+
+        DatabaseMigrationManager().migrateIfNeeded(driver)
+
+        fun count(sql: String): Long =
+            driver.executeQuery(
+                identifier = null,
+                sql = sql,
+                mapper = { cursor: SqlCursor ->
+                    cursor.next()
+                    QueryResult.Value(cursor.getLong(0) ?: 0L)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+
+        assertEquals(0L, count("SELECT COUNT(*) FROM inventory_item WHERE id = 'inv_orphan';"))
+        assertEquals(0L, count("SELECT COUNT(*) FROM inventory_item_financial WHERE inventory_item_id = 'inv_orphan';"))
+        assertEquals(1L, count("SELECT COUNT(*) FROM inventory_item WHERE id = 'inv_valid';"))
+        assertEquals(1L, count("SELECT COUNT(*) FROM inventory_item WHERE id = 'inv_null_ref';"))
+    }
 }
