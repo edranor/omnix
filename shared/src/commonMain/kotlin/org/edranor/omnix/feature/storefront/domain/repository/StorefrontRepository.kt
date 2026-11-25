@@ -30,6 +30,11 @@ interface StorefrontRepository {
 
     suspend fun saveStorefrontListing(listing: InventoryItemStorefrontModel)
 
+    /**
+     * Persists a batch of storefront listings transactionally in chunks.
+     */
+    suspend fun saveStorefrontListings(listings: List<InventoryItemStorefrontModel>)
+
     suspend fun updateListingStatus(
         inventoryItemId: String,
         status: StorefrontListingStatus,

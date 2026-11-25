@@ -1930,4 +1930,136 @@ class OcfImporterTest {
             assertEquals(0, danglingRes.importedCount)
             assertTrue(danglingRes.errors.any { it.contains("unknown item SKU", ignoreCase = true) })
         }
+
+    @Test
+    fun testStorefrontImportUsesBatchSaveSkipsOnInventoryFailureAndReportsErrors() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            val database = OmnixDatabase(driver)
+            val sectionRepo = CatalogSectionRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val setRepo =
+                CollectibleSetRepository(
+                    database = database,
+                    dispatcher = kotlinx.coroutines.Dispatchers.IO,
+                    referenceItemsRepository = referenceItemsRepository,
+                )
+            val realInvRepo =
+                org.edranor.omnix.feature.inventory.data.InventoryRepository(
+                    database,
+                    kotlinx.coroutines.Dispatchers.IO,
+                )
+            val realSfRepo =
+                org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(
+                    database,
+                    kotlinx.coroutines.Dispatchers.IO,
+                )
+
+            var batchCalls = 0
+            var singleCalls = 0
+            var failStorefrontBatch = false
+            var failInventoryBatch = false
+
+            val spyInvRepo =
+                object : org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository by realInvRepo {
+                    override suspend fun upsertInventoryItems(items: List<org.edranor.omnix.feature.inventory.domain.InventoryItemModel>) {
+                        if (failInventoryBatch) {
+                            error("simulated inventory batch failure")
+                        }
+                        realInvRepo.upsertInventoryItems(items)
+                    }
+                }
+            val spySfRepo =
+                object : org.edranor.omnix.feature.storefront.domain.repository.StorefrontRepository by realSfRepo {
+                    override suspend fun saveStorefrontListing(
+                        listing: org.edranor.omnix.feature.storefront.domain.InventoryItemStorefrontModel,
+                    ) {
+                        singleCalls++
+                        if (failStorefrontBatch) {
+                            error("simulated storefront failure")
+                        }
+                        realSfRepo.saveStorefrontListing(listing)
+                    }
+
+                    override suspend fun saveStorefrontListings(
+                        listings: List<org.edranor.omnix.feature.storefront.domain.InventoryItemStorefrontModel>,
+                    ) {
+                        batchCalls++
+                        if (failStorefrontBatch) {
+                            error("simulated storefront batch failure")
+                        }
+                        realSfRepo.saveStorefrontListings(listings)
+                    }
+                }
+
+            val jsonImporter = createJsonImporter(database, driver, sectionRepo, setRepo, spyInvRepo, spySfRepo)
+            val importer = OcfQuickJsImporter(jsonImporter)
+
+            val twoSoldPayload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "category": "Coins",
+                  "items": [
+                    {
+                      "sku": "SKU-BATCH-1",
+                      "listingId": "lst-b1",
+                      "country": "Canada",
+                      "face_value": "1 Dollar",
+                      "year": 1967,
+                      "status": "SOLD",
+                      "sold_price": 15.00
+                    },
+                    {
+                      "sku": "SKU-BATCH-2",
+                      "listingId": "lst-b2",
+                      "country": "Canada",
+                      "face_value": "50 Cents",
+                      "year": 1968,
+                      "status": "SOLD",
+                      "sold_price": 12.00
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            // 1. Happy path uses a single batched saveStorefrontListings call and 0 per-row calls
+            val okRes = importer.importOcf(twoSoldPayload, "batch_ok.json")
+            assertEquals(2, okRes.importedCount)
+            assertTrue(okRes.errors.isEmpty(), "Unexpected errors: ${okRes.errors}")
+            assertEquals(1, batchCalls, "Expected exactly 1 batched saveStorefrontListings call")
+            assertEquals(0, singleCalls, "Expected 0 per-row saveStorefrontListing calls on happy path")
+            assertNotNull(realSfRepo.getStorefrontListingBySku("SKU-BATCH-1"))
+            assertNotNull(realSfRepo.getStorefrontListingBySku("SKU-BATCH-2"))
+
+            // 2. Storefront failure is surfaced in ImportResult.errors (not silently swallowed)
+            batchCalls = 0
+            singleCalls = 0
+            failStorefrontBatch = true
+            val sfFailRes = importer.importOcf(twoSoldPayload, "batch_sf_fail.json")
+            assertTrue(
+                sfFailRes.errors.any { it.contains("simulated storefront", ignoreCase = true) },
+                "Storefront failure must be reported in errors, got: ${sfFailRes.errors}",
+            )
+
+            // 3. Inventory batch failure skips storefront writes completely and reports error
+            batchCalls = 0
+            singleCalls = 0
+            failStorefrontBatch = false
+            failInventoryBatch = true
+            val invFailRes = importer.importOcf(twoSoldPayload, "batch_inv_fail.json")
+            assertEquals(0, batchCalls, "Storefront batch save must be skipped when inventory chunk fails")
+            assertEquals(0, singleCalls, "Storefront per-row save must be skipped when inventory chunk fails")
+            assertTrue(
+                invFailRes.errors.any { it.contains("simulated inventory batch failure", ignoreCase = true) },
+                "Inventory batch failure must be reported in errors, got: ${invFailRes.errors}",
+            )
+        }
 }

@@ -62,27 +62,44 @@ class StorefrontRepositoryImpl(
 
     override suspend fun saveStorefrontListing(listing: InventoryItemStorefrontModel) {
         withContext(dispatcher) {
-            database.storefrontQueries.insertOrReplaceStorefrontListing(
-                inventory_item_id = listing.inventoryItemId,
-                storefront_listing_id = listing.storefrontListingId,
-                target_channel = listing.effectiveChannel,
-                external_listing_id = listing.externalListingId,
-                external_listing_url = listing.externalListingUrl,
-                showcase_url = listing.showcaseUrl,
-                listing_status = listing.listingStatus.name,
-                sku = listing.sku,
-                asking_price = listing.askingPrice,
-                currency = listing.currency,
-                allow_best_offer = if (listing.allowBestOffer) 1L else 0L,
-                auto_accept_price = listing.autoAcceptPrice,
-                minimum_offer_price = listing.minimumOfferPrice,
-                listing_title_override = listing.listingTitleOverride,
-                seller_notes = listing.sellerNotes,
-                last_error_message = listing.lastErrorMessage,
-                last_synced_at = listing.lastSyncedAt,
-                created_at = listing.createdAt,
-            )
+            insertOrUpdateStorefrontListing(listing)
         }
+    }
+
+    override suspend fun saveStorefrontListings(listings: List<InventoryItemStorefrontModel>) {
+        if (listings.isEmpty()) return
+        withContext(dispatcher) {
+            listings.chunked(500).forEach { chunk ->
+                database.storefrontQueries.transaction {
+                    chunk.forEach { listing ->
+                        insertOrUpdateStorefrontListing(listing)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun insertOrUpdateStorefrontListing(listing: InventoryItemStorefrontModel) {
+        database.storefrontQueries.insertOrReplaceStorefrontListing(
+            inventory_item_id = listing.inventoryItemId,
+            storefront_listing_id = listing.storefrontListingId,
+            target_channel = listing.effectiveChannel,
+            external_listing_id = listing.externalListingId,
+            external_listing_url = listing.externalListingUrl,
+            showcase_url = listing.showcaseUrl,
+            listing_status = listing.listingStatus.name,
+            sku = listing.sku,
+            asking_price = listing.askingPrice,
+            currency = listing.currency,
+            allow_best_offer = if (listing.allowBestOffer) 1L else 0L,
+            auto_accept_price = listing.autoAcceptPrice,
+            minimum_offer_price = listing.minimumOfferPrice,
+            listing_title_override = listing.listingTitleOverride,
+            seller_notes = listing.sellerNotes,
+            last_error_message = listing.lastErrorMessage,
+            last_synced_at = listing.lastSyncedAt,
+            created_at = listing.createdAt,
+        )
     }
 
     override suspend fun updateListingStatus(

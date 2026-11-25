@@ -1024,25 +1024,49 @@ class OmnixJsonImporter(
                 }
             }
 
+            var inventoryChunkSucceeded = true
             if (chunkInventoryItems.isNotEmpty() && inventoryRepository != null) {
                 try {
                     inventoryRepository.upsertInventoryItems(chunkInventoryItems)
                 } catch (invEx: Exception) {
-                    OmnixLogger.w(
-                        "OmnixJsonImporter",
-                        "Failed to insert batch of ${chunkInventoryItems.size} inventory records: ${invEx.message}",
-                    )
+                    inventoryChunkSucceeded = false
+                    val msg = "Failed to insert batch of ${chunkInventoryItems.size} inventory records: ${invEx.message}"
+                    OmnixLogger.w("OmnixJsonImporter", msg)
+                    errors.add(msg)
                 }
             }
-            if (chunkStorefrontListings.isNotEmpty() && storefrontRepository != null) {
-                for (sfListing in chunkStorefrontListings) {
-                    try {
-                        storefrontRepository.saveStorefrontListing(sfListing)
-                    } catch (sfEx: Exception) {
-                        OmnixLogger.w(
-                            "OmnixJsonImporter",
-                            "Failed to save storefront record for '${sfListing.inventoryItemId}' (sku=${sfListing.sku}): ${sfEx.message}",
-                        )
+            if (inventoryChunkSucceeded && chunkStorefrontListings.isNotEmpty() && storefrontRepository != null) {
+                try {
+                    storefrontRepository.saveStorefrontListings(chunkStorefrontListings)
+                } catch (sfBatchEx: Exception) {
+                    if (chunkStorefrontListings.size > 1) {
+                        var perItemErrors = 0
+                        for (sfListing in chunkStorefrontListings) {
+                            try {
+                                storefrontRepository.saveStorefrontListing(sfListing)
+                            } catch (sfEx: Exception) {
+                                perItemErrors++
+                                val msg =
+                                    "Failed to save storefront record for '${sfListing.inventoryItemId}' " +
+                                        "(sku=${sfListing.sku}): ${sfEx.message}"
+                                OmnixLogger.w("OmnixJsonImporter", msg)
+                                errors.add(msg)
+                            }
+                        }
+                        if (perItemErrors == 0) {
+                            val msg =
+                                "Failed to save batch of ${chunkStorefrontListings.size} storefront records: " +
+                                    "${sfBatchEx.message}"
+                            OmnixLogger.w("OmnixJsonImporter", msg)
+                            errors.add(msg)
+                        }
+                    } else {
+                        val sfListing = chunkStorefrontListings.single()
+                        val msg =
+                            "Failed to save storefront record for '${sfListing.inventoryItemId}' " +
+                                "(sku=${sfListing.sku}): ${sfBatchEx.message}"
+                        OmnixLogger.w("OmnixJsonImporter", msg)
+                        errors.add(msg)
                     }
                 }
             }
