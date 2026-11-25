@@ -48,7 +48,7 @@ getAllActiveStorefrontListings:
 SELECT * FROM inventory_item_storefront WHERE listing_status = 'ACTIVE' ORDER BY updated_at DESC;
 
 insertOrReplaceStorefrontListing:
-INSERT OR REPLACE INTO inventory_item_storefront (
+INSERT INTO inventory_item_storefront (
     inventory_item_id,
     storefront_listing_id,
     target_channel,
@@ -88,7 +88,26 @@ INSERT OR REPLACE INTO inventory_item_storefront (
     :last_synced_at,
     COALESCE(:created_at, CURRENT_TIMESTAMP),
     CURRENT_TIMESTAMP
-);
+)
+ON CONFLICT(inventory_item_id) DO UPDATE SET
+    storefront_listing_id = excluded.storefront_listing_id,
+    target_channel = excluded.target_channel,
+    external_listing_id = excluded.external_listing_id,
+    external_listing_url = excluded.external_listing_url,
+    showcase_url = excluded.showcase_url,
+    listing_status = excluded.listing_status,
+    sku = excluded.sku,
+    asking_price = excluded.asking_price,
+    currency = excluded.currency,
+    allow_best_offer = excluded.allow_best_offer,
+    auto_accept_price = excluded.auto_accept_price,
+    minimum_offer_price = excluded.minimum_offer_price,
+    listing_title_override = excluded.listing_title_override,
+    seller_notes = excluded.seller_notes,
+    last_error_message = excluded.last_error_message,
+    last_synced_at = excluded.last_synced_at,
+    created_at = COALESCE(inventory_item_storefront.created_at, excluded.created_at),
+    updated_at = CURRENT_TIMESTAMP;
 
 updateStorefrontListingStatus:
 UPDATE inventory_item_storefront

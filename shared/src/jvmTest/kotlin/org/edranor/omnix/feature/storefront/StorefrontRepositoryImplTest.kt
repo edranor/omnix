@@ -28,7 +28,9 @@ import org.edranor.omnix.feature.storefront.domain.StorefrontTargetChannel
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class StorefrontRepositoryImplTest {
     private lateinit var database: OmnixDatabase
@@ -115,6 +117,63 @@ class StorefrontRepositoryImplTest {
         }
 
     @Test
+    fun upsertUpdatesSameInventoryItemInPlaceAndRejectsCrossItemSkuCollision() =
+        runTest {
+            repository.saveStorefrontListing(
+                InventoryItemStorefrontModel(
+                    inventoryItemId = "inv_1",
+                    storefrontListingId = "lst_original",
+                    targetChannel = StorefrontTargetChannel.DIRECT,
+                    listingStatus = StorefrontListingStatus.ACTIVE,
+                    sku = "COIN-30001",
+                    askingPrice = 50.0,
+                    currency = "GBP",
+                    createdAt = "2026-01-01 00:00:00",
+                ),
+            )
+
+            // Updating the same inventory_item_id succeeds and preserves createdAt
+            repository.saveStorefrontListing(
+                InventoryItemStorefrontModel(
+                    inventoryItemId = "inv_1",
+                    storefrontListingId = "lst_updated",
+                    targetChannel = StorefrontTargetChannel.EBAY,
+                    listingStatus = StorefrontListingStatus.SOLD,
+                    sku = "COIN-30001",
+                    askingPrice = 55.0,
+                    currency = "GBP",
+                    createdAt = null,
+                ),
+            )
+            val updated = repository.getStorefrontListingSync("inv_1")
+            assertNotNull(updated)
+            assertEquals("lst_updated", updated.storefrontListingId)
+            assertEquals(StorefrontTargetChannel.EBAY, updated.targetChannel)
+            assertEquals("2026-01-01 00:00:00", updated.createdAt)
+
+            // Saving a different inventory_item_id with the same SKU must fail instead of evicting inv_1
+            assertFailsWith<Exception> {
+                repository.saveStorefrontListing(
+                    InventoryItemStorefrontModel(
+                        inventoryItemId = "inv_2",
+                        storefrontListingId = "lst_intruder",
+                        targetChannel = StorefrontTargetChannel.DIRECT,
+                        listingStatus = StorefrontListingStatus.SOLD,
+                        sku = "COIN-30001",
+                        askingPrice = 12.0,
+                        currency = "GBP",
+                    ),
+                )
+            }
+
+            val stillOriginal = repository.getStorefrontListingSync("inv_1")
+            assertNotNull(stillOriginal, "Existing storefront row for inv_1 must not be evicted on SKU collision")
+            assertEquals("lst_updated", stillOriginal.storefrontListingId)
+            assertEquals("COIN-30001", stillOriginal.sku)
+            assertNull(repository.getStorefrontListingSync("inv_2"))
+        }
+
+    @Test
     fun multipleListingsWithNullSkuCanCoexist() =
         runTest {
             repository.saveStorefrontListings(
@@ -177,5 +236,39 @@ class StorefrontRepositoryImplTest {
             assertEquals("inv_500", repository.getStorefrontListingBySku("COIN-BULK-500")?.inventoryItemId)
             assertEquals("inv_501", repository.getStorefrontListingBySku("COIN-BULK-501")?.inventoryItemId)
             assertEquals("inv_505", repository.getStorefrontListingBySku("COIN-BULK-505")?.inventoryItemId)
+        }
+
+    @Test
+    fun updatingExistingItemToAnotherItemsSkuFailsWithoutEvictingEitherRow() =
+        runTest {
+            repository.saveStorefrontListings(
+                listOf(
+                    InventoryItemStorefrontModel(
+                        inventoryItemId = "inv_1",
+                        storefrontListingId = "lst_a",
+                        sku = "COIN-A",
+                    ),
+                    InventoryItemStorefrontModel(
+                        inventoryItemId = "inv_2",
+                        storefrontListingId = "lst_b",
+                        sku = "COIN-B",
+                    ),
+                ),
+            )
+
+            assertFailsWith<Exception> {
+                repository.saveStorefrontListing(
+                    InventoryItemStorefrontModel(
+                        inventoryItemId = "inv_2",
+                        storefrontListingId = "lst_b_updated",
+                        sku = "COIN-A",
+                    ),
+                )
+            }
+
+            assertEquals("COIN-A", repository.getStorefrontListingSync("inv_1")?.sku)
+            assertEquals("lst_a", repository.getStorefrontListingSync("inv_1")?.storefrontListingId)
+            assertEquals("COIN-B", repository.getStorefrontListingSync("inv_2")?.sku)
+            assertEquals("lst_b", repository.getStorefrontListingSync("inv_2")?.storefrontListingId)
         }
 }

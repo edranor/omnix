@@ -2201,4 +2201,242 @@ class OcfImporterTest {
                 "Expected invalid sold_date validation error, got: ${badSoldRes.errors}",
             )
         }
+
+    @Test
+    fun testImportSkuCollisionPreservesExistingStorefrontRowAndReportsError() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            val database = OmnixDatabase(driver)
+            val sectionRepo = CatalogSectionRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val setRepo =
+                CollectibleSetRepository(
+                    database = database,
+                    dispatcher = kotlinx.coroutines.Dispatchers.IO,
+                    referenceItemsRepository = referenceItemsRepository,
+                )
+            val inventoryRepo =
+                org.edranor.omnix.feature.inventory.data.InventoryRepository(
+                    database,
+                    kotlinx.coroutines.Dispatchers.IO,
+                )
+            val storefrontRepo =
+                org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(
+                    database,
+                    kotlinx.coroutines.Dispatchers.IO,
+                )
+            val jsonImporter = createJsonImporter(database, driver, sectionRepo, setRepo, inventoryRepo, storefrontRepo)
+            val importer = OcfQuickJsImporter(jsonImporter)
+
+            // Pre-existing active inventory item (different inventory_item_id) already owns SKU-COLLIDE-1
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_existing_active",
+                data_source_id = null,
+                data_source_item_id = null,
+                category_id = null,
+                country_id = null,
+                title = "Existing Active Coin",
+                issue_year = 1967L,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "1 Dollar",
+                face_value_num = 1.0,
+                denomination_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_existing_active",
+                reference_item_id = "ref_existing_active",
+                condition_id = null,
+                status = "FOR_SALE",
+                custom_attributes = "{}",
+                acquisition_date = null,
+                acquisition_date_num = null,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
+                disposition_notes = null,
+            )
+            storefrontRepo.saveStorefrontListing(
+                org.edranor.omnix.feature.storefront.domain.InventoryItemStorefrontModel(
+                    inventoryItemId = "inv_existing_active",
+                    storefrontListingId = "orig-listing",
+                    targetChannel = org.edranor.omnix.feature.storefront.domain.StorefrontTargetChannel.DIRECT,
+                    listingStatus = org.edranor.omnix.feature.storefront.domain.StorefrontListingStatus.ACTIVE,
+                    sku = "SKU-COLLIDE-1",
+                    askingPrice = 25.00,
+                    currency = "GBP",
+                ),
+            )
+            val originalSf = storefrontRepo.getStorefrontListingBySku("SKU-COLLIDE-1")
+            assertNotNull(originalSf)
+            assertEquals("inv_existing_active", originalSf.inventoryItemId)
+            assertEquals("orig-listing", originalSf.storefrontListingId)
+
+            // Importing an OCF file with a different inventory_item_id that collides on SKU-COLLIDE-1 alongside a valid sibling
+            val secondPayload =
+                """
+                {
+                  "format": "omnix_common_v1",
+                  "source": "Second Feed",
+                  "category": "Coins",
+                  "items": [
+                    {
+                      "sku": "SKU-COLLIDE-1",
+                      "listingId": "intruder-listing",
+                      "country": "Great Britain",
+                      "face_value": "1 Crown",
+                      "year": 1935,
+                      "status": "SOLD",
+                      "sold_price": 30.00
+                    },
+                    {
+                      "sku": "SKU-UNIQUE-2",
+                      "listingId": "valid-sibling",
+                      "country": "Great Britain",
+                      "face_value": "2 Shillings",
+                      "year": 1936,
+                      "status": "SOLD",
+                      "sold_price": 12.00
+                    }
+                  ]
+                }
+                """.trimIndent()
+            val secondRes = importer.importOcf(secondPayload, "second_feed.json")
+            assertTrue(
+                secondRes.errors.any { it.contains("SKU-COLLIDE-1") },
+                "Expected SKU collision error mentioning SKU-COLLIDE-1, got: ${secondRes.errors}",
+            )
+
+            // Original storefront row must remain intact (not evicted)
+            val afterSf = storefrontRepo.getStorefrontListingBySku("SKU-COLLIDE-1")
+            assertNotNull(afterSf)
+            assertEquals(originalSf.inventoryItemId, afterSf.inventoryItemId)
+            assertEquals("orig-listing", afterSf.storefrontListingId)
+
+            // Non-colliding sibling in the same chunk must still be saved
+            val siblingSf = storefrontRepo.getStorefrontListingBySku("SKU-UNIQUE-2")
+            assertNotNull(siblingSf)
+            assertEquals("valid-sibling", siblingSf.storefrontListingId)
+        }
+
+    @Test
+    fun testSameChunkDuplicateSkuPersistsFirstAndReportsErrorForSecond() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            driver.execute(
+                null,
+                "INSERT INTO currency_rate (code, name, symbol, rate_to_base, is_base) VALUES ('GBP', 'British Pound', '£', 1.0, 1);",
+                0,
+            )
+            val database = OmnixDatabase(driver)
+            val sectionRepo = CatalogSectionRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val setRepo =
+                CollectibleSetRepository(
+                    database = database,
+                    dispatcher = kotlinx.coroutines.Dispatchers.IO,
+                    referenceItemsRepository = referenceItemsRepository,
+                )
+            val inventoryRepo =
+                org.edranor.omnix.feature.inventory.data.InventoryRepository(
+                    database,
+                    kotlinx.coroutines.Dispatchers.IO,
+                )
+            val storefrontRepo =
+                org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(
+                    database,
+                    kotlinx.coroutines.Dispatchers.IO,
+                )
+            val jsonImporter = createJsonImporter(database, driver, sectionRepo, setRepo, inventoryRepo, storefrontRepo)
+
+            val directJson =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Coins",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "ref_dup_1",
+                        "categoryId": "coins",
+                        "title": "First Coin",
+                        "issueYear": 1967,
+                        "faceValue": "1 Dollar",
+                        "details": {}
+                      },
+                      "inventoryItem": {
+                        "status": "SOLD",
+                        "quantity": 1,
+                        "soldDate": " 2024-03-01 "
+                      },
+                      "financial": {
+                        "soldPrice": 20.0,
+                        "currency": "GBP"
+                      },
+                      "storefront": {
+                        "sku": "SKU-SAME-CHUNK-DUP",
+                        "storefrontListingId": "lst-first",
+                        "targetChannel": "DIRECT",
+                        "listingStatus": "SOLD",
+                        "askingPrice": 20.0,
+                        "currency": "GBP"
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": "ref_dup_2",
+                        "categoryId": "coins",
+                        "title": "Second Coin",
+                        "issueYear": 1968,
+                        "faceValue": "2 Dollars",
+                        "details": {}
+                      },
+                      "inventoryItem": {
+                        "status": "SOLD",
+                        "quantity": 1,
+                        "soldDate": "2024-03-02"
+                      },
+                      "financial": {
+                        "soldPrice": 25.0,
+                        "currency": "GBP"
+                      },
+                      "storefront": {
+                        "sku": "SKU-SAME-CHUNK-DUP",
+                        "storefrontListingId": "lst-second",
+                        "targetChannel": "DIRECT",
+                        "listingStatus": "SOLD",
+                        "askingPrice": 25.0,
+                        "currency": "GBP"
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val res = jsonImporter.importJson(directJson)
+            assertEquals(2, res.importedCount)
+            assertTrue(
+                res.errors.any { it.contains("inv_ref_dup_2") && it.contains("SKU-SAME-CHUNK-DUP") },
+                "Expected SKU collision error for second item in chunk, got: ${res.errors}",
+            )
+
+            val persisted = storefrontRepo.getStorefrontListingBySku("SKU-SAME-CHUNK-DUP")
+            assertNotNull(persisted)
+            assertEquals("inv_ref_dup_1", persisted.inventoryItemId)
+            assertEquals("lst-first", persisted.storefrontListingId)
+            assertNull(storefrontRepo.getStorefrontListingSync("inv_ref_dup_2"))
+        }
 }
