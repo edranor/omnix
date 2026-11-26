@@ -172,6 +172,12 @@ data class InventoryFieldDefinition(
                     type = FieldDataType.TEXT,
                     core_mapping = "notes",
                 ),
+                InventoryFieldDefinition(
+                    name = "SKU",
+                    label = "SKU",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "sku",
+                ),
             )
     }
 }

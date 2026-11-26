@@ -82,6 +82,7 @@ object CoreFieldResolver {
         val clean = coreMapping.trim().removePrefix("fix_").removePrefix("dyn_").lowercase()
         return when (clean) {
             "id", "uuid", "item_uuid", "item uuid", "item id", "item_id" -> item.id
+            "sku", "item_sku", "item sku" -> item.sku
             "inventory_status", "inventory status", "status" -> item.inventoryStatus
             "purchase_price", "purchase price", "price" -> item.purchasePrice?.toString()
             "current_value", "current value", "catalog_value", "catalog value", "estimated_value", "estimated value", "value" ->

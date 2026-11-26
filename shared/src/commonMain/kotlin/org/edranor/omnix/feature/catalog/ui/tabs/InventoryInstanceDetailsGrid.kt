@@ -133,6 +133,9 @@ fun InventoryInstanceDetailsGrid(
                 gainLossColor,
             ) {
                 buildList {
+                    if (!summary.sku.isNullOrBlank()) {
+                        add(InventoryFieldData("SKU", summary.sku, valueWeight = FontWeight.SemiBold))
+                    }
                     if (conditionText != null) {
                         add(InventoryFieldData("Condition", conditionText))
                     }

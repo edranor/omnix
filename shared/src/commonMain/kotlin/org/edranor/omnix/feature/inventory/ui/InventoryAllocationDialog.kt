@@ -33,7 +33,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
@@ -66,7 +68,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -229,12 +235,55 @@ fun InventoryAllocationDialog(
     val resolvedSettingsRepo =
         org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<org.edranor.omnix.domain.repository.SettingsRepository>()
     val isSellingEnabled = resolvedSettingsRepo?.isSellingEnabled?.collectAsState()?.value ?: false
+    val resolvedStorefrontRepo =
+        org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()
+            ?.getOrNull<org.edranor.omnix.feature.storefront.domain.repository.StorefrontRepository>()
+    val storefrontListing by
+        remember(inventoryItemId, resolvedStorefrontRepo) {
+            if (inventoryItemId != null && resolvedStorefrontRepo != null) {
+                resolvedStorefrontRepo.getStorefrontListing(inventoryItemId)
+            } else {
+                kotlinx.coroutines.flow.flowOf(null)
+            }
+        }.collectAsState(initial = null)
+    val effectiveSku =
+        storefrontListing?.sku?.takeIf { it.isNotBlank() }
+            ?: state.value.editingItem?.sku?.takeIf { it.isNotBlank() }
+            ?: state.value.catalogItem?.details?.entries
+                ?.firstOrNull { it.key.equals("sku", ignoreCase = true) }
+                ?.value
+                ?.takeIf { it.isNotBlank() }
+    val storefrontTitle =
+        storefrontListing?.listingTitleOverride?.takeIf { it.isNotBlank() }
+            ?: state.value.catalogItem?.displayTitle?.takeIf { it.isNotBlank() }
+    val catalogItem = state.value.catalogItem
+    val isSellerOwnedCatalogPhotos =
+        remember(catalogItem) {
+            catalogItem?.let {
+                org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(
+                    sourceCode = it.sourceCode,
+                    sourceName = it.sourceFullName,
+                    sourceRef = it.sourceRef,
+                    dataSourceId = it.dataSourceId?.toString(),
+                    details = it.details,
+                )
+            } ?: false
+        }
+    val effectivePhotoCount =
+        if (state.value.itemImages.isNotEmpty()) {
+            state.value.itemImages.size
+        } else if (isSellerOwnedCatalogPhotos) {
+            catalogItem?.images?.count { it.isNotBlank() }?.takeIf { it > 0 }
+                ?: if (!catalogItem?.primaryImage.isNullOrBlank()) 1 else 0
+        } else {
+            0
+        }
     val tabs =
         buildList {
             add("Details")
             add("Financials")
             add("Certification")
-            add("Item Photos (${state.value.itemImages.size})")
+            add("Item Photos ($effectivePhotoCount)")
             if (inventoryItemId != null) {
                 val notesLabel = if (state.value.notes.isNotEmpty()) "Notes (${state.value.notes.size})" else "Notes"
                 add(notesLabel)
@@ -277,15 +326,39 @@ fun InventoryAllocationDialog(
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header
+                val headerThumbnailPath =
+                    state.value.itemImages.firstOrNull()?.let { "db://image/${it.id}" }
+                        ?: state.value.editingItem?.inventoryImage?.takeIf { it.isNotBlank() }
+                        ?: catalogItem?.primaryImage?.takeIf { it.isNotBlank() }
+                        ?: catalogItem?.images?.firstOrNull { it.isNotBlank() }
                 Row(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (catalogItem != null && !headerThumbnailPath.isNullOrBlank()) {
+                        Surface(
+                            modifier = Modifier.size(48.dp),
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            org.edranor.omnix.feature.catalog.ui.CatalogItemImage(
+                                item = catalogItem,
+                                imagePath = headerThumbnailPath,
+                                onLoadImageBlob = viewModel::loadImageBlob,
+                                enableHoverZoom = false,
+                                enableLightbox = true,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         val titleText =
                             when {
                                 inventoryItemId != null -> "Edit Inventory Item"
@@ -293,12 +366,43 @@ fun InventoryAllocationDialog(
                                     if (matchingExistingWantedItem != null) "Edit Wishlist Item (Already in Wishlist)" else "Add to Wishlist"
                                 else -> "Add to Collection"
                             }
-                        Text(
-                            text = titleText,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                        ) {
+                            Text(
+                                text = titleText,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            if (effectiveSku != null) {
+                                SkuReadOnlyBadge(sku = effectiveSku)
+                            } else if (inventoryItemId != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                ) {
+                                    Text(
+                                        text = "SKU: Not assigned",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                        }
+                        if (storefrontTitle != null) {
+                            Text(
+                                text = storefrontTitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         if (matchingExistingWantedItem != null) {
                             Text(
                                 text = "Item already in wishlist with this specification. Saving will update it.",
@@ -891,6 +995,50 @@ private fun InventoryConditionDropdown(
                     onConditionSelected(condition.id)
                     conditionExpanded = false
                 },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SkuReadOnlyBadge(
+    sku: String,
+    modifier: Modifier = Modifier,
+) {
+    val clipboardManager = LocalClipboardManager.current
+    var copiedSku by remember(sku) { mutableStateOf(false) }
+    LaunchedEffect(copiedSku) {
+        if (copiedSku) {
+            kotlinx.coroutines.delay(1500)
+            copiedSku = false
+        }
+    }
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+        modifier =
+            modifier.clickable {
+                clipboardManager.setText(AnnotatedString(sku))
+                copiedSku = true
+            },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = "SKU: $sku",
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Icon(
+                imageVector = if (copiedSku) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                contentDescription = if (copiedSku) "SKU Copied" else "Copy SKU",
+                modifier = Modifier.size(13.dp),
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
     }

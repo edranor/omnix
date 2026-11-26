@@ -54,6 +54,7 @@ class InventoryMapperTest {
                 cert_number = "12345",
                 cert_grade = "10",
                 cert_url = "https://psa.com/cert/12345",
+                sku = "COIN-10101",
             )
 
         val model = entity.toDomainModel()
@@ -84,6 +85,7 @@ class InventoryMapperTest {
         assertEquals("12345", model.certNumber)
         assertEquals("10", model.certGrade)
         assertEquals("https://psa.com/cert/12345", model.certUrl)
+        assertEquals("COIN-10101", model.sku)
     }
 
     @Test
@@ -117,6 +119,7 @@ class InventoryMapperTest {
                 cert_number = null,
                 cert_grade = null,
                 cert_url = null,
+                sku = null,
             )
 
         val model = entity.toDomainModel()
@@ -162,6 +165,7 @@ class InventoryMapperTest {
                 cert_number = null,
                 cert_grade = null,
                 cert_url = null,
+                sku = null,
             )
 
         val model = entity.toDomainModel()
@@ -229,6 +233,7 @@ class InventoryMapperTest {
                 quantity = 1.0,
                 location = "",
                 locations_string = "",
+                sku = null,
             )
 
         val model = view.toDomainModel()
@@ -267,6 +272,7 @@ class InventoryMapperTest {
                 cert_number = null,
                 cert_grade = null,
                 cert_url = null,
+                sku = null,
             )
 
         val model = entity.toDomainModel()

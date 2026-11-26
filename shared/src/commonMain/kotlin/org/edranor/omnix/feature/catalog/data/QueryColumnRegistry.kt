@@ -847,5 +847,15 @@ object QueryColumnRegistry {
                 scope = QueryFieldScope.INVENTORY,
                 userFacing = true,
             ),
+            SearchFieldDefinition(
+                "Inventory",
+                "SKU",
+                "sku",
+                tableName = "inventory_item_view",
+                sqlExpression = "sku",
+                aliases = listOf("sku", "item_sku", "item sku"),
+                scope = QueryFieldScope.INVENTORY,
+                userFacing = true,
+            ),
         )
 }

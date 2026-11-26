@@ -31,7 +31,7 @@ class TableColumnTest {
         val fields = InventoryFieldDefinition.DEFAULT_INVENTORY_FIELDS
 
         assertEquals(fields.size, columns.size, "Column count should match inventory field count")
-        assertEquals(16, columns.size)
+        assertEquals(17, columns.size)
 
         for (i in fields.indices) {
             val field = fields[i]

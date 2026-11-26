@@ -31,12 +31,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.RadioButtonChecked
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -44,15 +44,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,7 +61,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.firstOrNull
@@ -75,7 +75,6 @@ import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsReposit
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.storefront.data.StorefrontApiClient
 import org.edranor.omnix.feature.storefront.domain.InventoryItemStorefrontModel
-import org.edranor.omnix.feature.storefront.domain.StoreFeature
 import org.edranor.omnix.feature.storefront.domain.StorefrontListingStatus
 import org.edranor.omnix.feature.storefront.domain.StorefrontPayloadBuilder
 import org.edranor.omnix.feature.storefront.domain.StorefrontSyncOrchestrator
@@ -137,12 +136,8 @@ fun StorefrontInventoryPanel(
             } ?: false
         }
 
-    var targetChannel by remember { mutableStateOf(StorefrontTargetChannel.DIRECT) }
     var askingPriceStr by remember { mutableStateOf("") }
     var currencyStr by remember { mutableStateOf(baseCurrency.ifBlank { "GBP" }) }
-    var allowBestOffer by remember { mutableStateOf(false) }
-    var autoAcceptPriceStr by remember { mutableStateOf("") }
-    var minimumOfferPriceStr by remember { mutableStateOf("") }
     var titleOverride by remember { mutableStateOf("") }
     var sellerNotes by remember { mutableStateOf("") }
 
@@ -153,12 +148,8 @@ fun StorefrontInventoryPanel(
     // Initialize from database listing
     LaunchedEffect(listingState) {
         listingState?.let { l ->
-            targetChannel = l.targetChannel
             askingPriceStr = l.askingPrice?.toString() ?: ""
             currencyStr = l.currency.ifBlank { baseCurrency.ifBlank { "GBP" } }
-            allowBestOffer = l.allowBestOffer
-            autoAcceptPriceStr = l.autoAcceptPrice?.toString() ?: ""
-            minimumOfferPriceStr = l.minimumOfferPrice?.toString() ?: ""
             titleOverride = l.listingTitleOverride ?: ""
             sellerNotes = l.sellerNotes ?: ""
         } ?: run {
@@ -204,8 +195,7 @@ fun StorefrontInventoryPanel(
         return
     }
 
-    val selectedChannelCap = capabilities.find { it.adapterId.equals(targetChannel.name, ignoreCase = true) }
-    val offersEnabled = selectedChannelCap?.features?.contains(StoreFeature.OFFERS_ENABLED) == true
+    val selectedChannelCap = capabilities.find { it.adapterId.equals("direct", ignoreCase = true) }
     val maxPhotosAllowed = selectedChannelCap?.imagePolicy?.maxPhotos ?: 24
     val hasPhotoExceeded = effectivePhotoHashes.size > maxPhotosAllowed
 
@@ -214,13 +204,10 @@ fun StorefrontInventoryPanel(
     val validationErrors =
         buildList {
             if (isItemSold) {
-                add("This item is marked as SOLD in your inventory and cannot be published to marketplaces.")
-            }
-            if (targetChannel != StorefrontTargetChannel.DIRECT && selectedChannelCap?.isConfigured != true) {
-                add("The selected channel (${targetChannel.name}) is not configured on the storefront server.")
+                add("This item is marked as SOLD in your inventory and cannot be published to the storefront.")
             }
             if (hasPhotoExceeded) {
-                add("Item has ${effectivePhotoHashes.size} photos, but ${targetChannel.name} allows a maximum of $maxPhotosAllowed.")
+                add("Item has ${effectivePhotoHashes.size} photos, but Storefront allows a maximum of $maxPhotosAllowed.")
             }
             if (effectivePhotoHashes.isEmpty()) {
                 add("Item has no photos attached (neither specimen nor catalog). At least one photo is required to publish.")
@@ -278,6 +265,50 @@ fun StorefrontInventoryPanel(
                         )
                     }
 
+                    val listingSku =
+                        listingState?.sku?.takeIf { it.isNotBlank() }
+                            ?: activeRef?.details?.entries?.firstOrNull { it.key.equals("sku", ignoreCase = true) }?.value?.takeIf { it.isNotBlank() }
+                    if (listingSku != null) {
+                        val clipboardManager = LocalClipboardManager.current
+                        var copiedSku by remember(listingSku) { mutableStateOf(false) }
+                        LaunchedEffect(copiedSku) {
+                            if (copiedSku) {
+                                kotlinx.coroutines.delay(1500)
+                                copiedSku = false
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                            modifier =
+                                Modifier.clickable {
+                                    clipboardManager.setText(AnnotatedString(listingSku))
+                                    copiedSku = true
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "SKU: $listingSku",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                                Icon(
+                                    imageVector = if (copiedSku) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                                    contentDescription = if (copiedSku) "SKU Copied" else "Copy SKU",
+                                    modifier = Modifier.size(12.dp),
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
+                    }
+
                     if (listingState?.lastSyncedAt != null) {
                         Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                         Text(
@@ -298,7 +329,7 @@ fun StorefrontInventoryPanel(
                         ) {
                             Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(12.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("View on Showcase", style = MaterialTheme.typography.labelSmall)
+                            Text("View on Storefront", style = MaterialTheme.typography.labelSmall)
                         }
                     }
 
@@ -310,8 +341,7 @@ fun StorefrontInventoryPanel(
                         ) {
                             Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(12.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            val extLabel = if (targetChannel == StorefrontTargetChannel.EBAY) "View on eBay" else "View External"
-                            Text(extLabel, style = MaterialTheme.typography.labelSmall)
+                            Text("View External", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -336,70 +366,9 @@ fun StorefrontInventoryPanel(
             }
         }
 
-        // Channel Selection
+        // Pricing Controls
         Text(
-            text = "Target Transaction Channel",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(
-                checked = true,
-                onCheckedChange = null,
-                enabled = false,
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = "Publish to Omnix Storefront Web Showcase (Mandatory)",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-        ) {
-            ChannelRadioButton(
-                label = "Direct (Contact Seller)",
-                description = "0% fee, offline postal or direct invoice",
-                selected = targetChannel == StorefrontTargetChannel.DIRECT,
-                onClick = { targetChannel = StorefrontTargetChannel.DIRECT },
-                modifier = Modifier.weight(1f),
-            )
-
-            val ebayCap = capabilities.find { it.adapterId.equals("ebay", ignoreCase = true) }
-            val ebayConfigured = ebayCap?.isConfigured == true
-            ChannelRadioButton(
-                label = "eBay UK / US",
-                description = if (ebayConfigured) "Automated checkout & escrow" else "Not configured on server",
-                selected = targetChannel == StorefrontTargetChannel.EBAY,
-                enabled = ebayConfigured,
-                onClick = { targetChannel = StorefrontTargetChannel.EBAY },
-                modifier = Modifier.weight(1f),
-            )
-
-            val colnectCap = capabilities.find { it.adapterId.equals("colnect", ignoreCase = true) }
-            val colnectConfigured = colnectCap?.isConfigured == true
-            ChannelRadioButton(
-                label = "Colnect Marketplace",
-                description = if (colnectConfigured) "0% fee catalog matching" else "Not configured on server",
-                selected = targetChannel == StorefrontTargetChannel.COLNECT,
-                enabled = colnectConfigured,
-                onClick = { targetChannel = StorefrontTargetChannel.COLNECT },
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-
-        // Dynamic Pricing & Offer Controls
-        Text(
-            text = "Pricing & Marketplace Offers",
+            text = "Storefront Listing Pricing",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
         )
@@ -431,40 +400,6 @@ fun StorefrontInventoryPanel(
                             },
                         )
                     }
-                }
-            }
-        }
-
-        if (offersEnabled || targetChannel == StorefrontTargetChannel.DIRECT) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Allow Best Offer",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                )
-                Switch(checked = allowBestOffer, onCheckedChange = { allowBestOffer = it })
-            }
-
-            if (allowBestOffer) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
-                    DesktopFormField(
-                        value = autoAcceptPriceStr,
-                        onValueChange = { autoAcceptPriceStr = it },
-                        label = "Auto-Accept Price (Optional)",
-                        placeholder = "e.g. 450.00",
-                        modifier = Modifier.weight(1f),
-                    )
-                    DesktopFormField(
-                        value = minimumOfferPriceStr,
-                        onValueChange = { minimumOfferPriceStr = it },
-                        label = "Minimum Offer Price (Optional)",
-                        placeholder = "e.g. 400.00",
-                        modifier = Modifier.weight(1f),
-                    )
                 }
             }
         }
@@ -577,15 +512,26 @@ fun StorefrontInventoryPanel(
                                     return@launch
                                 }
 
+                                val effectiveSku =
+                                    listingState?.sku?.takeIf { it.isNotBlank() }
+                                        ?: inv.sku?.takeIf { it.isNotBlank() }
+                                        ?: storefrontRepo.getNextSku(
+                                            org.edranor.omnix.feature.storefront.domain.resolveCategoryPrefix(
+                                                ref.categoryCode,
+                                                ref.categoryName,
+                                            ),
+                                        )
+
                                 val listingModel =
                                     InventoryItemStorefrontModel(
                                         inventoryItemId = inventoryItemId,
-                                        targetChannel = targetChannel,
+                                        targetChannel = StorefrontTargetChannel.DIRECT,
+                                        sku = effectiveSku,
                                         askingPrice = askingPriceStr.toDoubleOrNull(),
                                         currency = currencyStr,
-                                        allowBestOffer = allowBestOffer,
-                                        autoAcceptPrice = autoAcceptPriceStr.toDoubleOrNull(),
-                                        minimumOfferPrice = minimumOfferPriceStr.toDoubleOrNull(),
+                                        allowBestOffer = false,
+                                        autoAcceptPrice = null,
+                                        minimumOfferPrice = null,
                                         listingTitleOverride = titleOverride.ifBlank { null },
                                         sellerNotes = sellerNotes.ifBlank { null },
                                         listingStatus = StorefrontListingStatus.ACTIVE,
@@ -679,12 +625,12 @@ fun StorefrontInventoryPanel(
                             if (ref != null && inv != null) {
                                 val updatedModel =
                                     (listingState ?: InventoryItemStorefrontModel(inventoryItemId)).copy(
-                                        targetChannel = targetChannel,
+                                        targetChannel = StorefrontTargetChannel.DIRECT,
                                         askingPrice = askingPriceStr.toDoubleOrNull(),
                                         currency = currencyStr,
-                                        allowBestOffer = allowBestOffer,
-                                        autoAcceptPrice = autoAcceptPriceStr.toDoubleOrNull(),
-                                        minimumOfferPrice = minimumOfferPriceStr.toDoubleOrNull(),
+                                        allowBestOffer = false,
+                                        autoAcceptPrice = null,
+                                        minimumOfferPrice = null,
                                         listingTitleOverride = titleOverride.ifBlank { null },
                                         sellerNotes = sellerNotes.ifBlank { null },
                                         lastSyncedAt = "Just now",
@@ -753,76 +699,6 @@ fun StorefrontInventoryPanel(
                     style = MaterialTheme.typography.bodySmall,
                     color = if (isFeedbackError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChannelRadioButton(
-    label: String,
-    description: String,
-    selected: Boolean,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surface,
-        modifier =
-            modifier
-                .border(
-                    width = 1.dp,
-                    color =
-                        if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(
-                                alpha = 0.5f,
-                            )
-                        },
-                    shape = RoundedCornerShape(8.dp),
-                )
-                .clickable(enabled = enabled, onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(Dimens.paddingMedium),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = if (selected) Icons.Outlined.RadioButtonChecked else Icons.Outlined.RadioButtonUnchecked,
-                contentDescription = null,
-                tint =
-                    if (!enabled) {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                    } else if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-            Column {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color =
-                        if (enabled) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                alpha = 0.4f,
-                            )
-                        },
                 )
             }
         }

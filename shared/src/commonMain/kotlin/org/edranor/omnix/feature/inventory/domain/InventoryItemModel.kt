@@ -79,6 +79,7 @@ data class InventoryItemModel(
     val lotId: String? = null,
     val lotName: String? = null,
     val lotType: String? = null,
+    val sku: String? = null,
 ) {
     val purchasePrice: Double? get() = financialDetails?.purchasePrice
     val currentValue: Double? get() = financialDetails?.currentValue

@@ -35,7 +35,7 @@ class InventoryFieldDefinitionTest {
         val parsedAttributes =
             org.edranor.omnix.feature.catalog.domain.ItemAttributeDefinition.parseItemAttributes(rawJson)
         val inventoryFields = parsedAttributes.filter { it.inInventoryLayout }
-        assertEquals(16, inventoryFields.size, "Expected exactly 16 default inventory fields in item attributes JSON")
+        assertEquals(17, inventoryFields.size, "Expected exactly 17 default inventory fields in item attributes JSON")
         assertEquals(rawJson, InventoryFieldDefinition.loadInventoryFieldsJson())
     }
 
@@ -44,8 +44,8 @@ class InventoryFieldDefinitionTest {
         val defaultFields = InventoryFieldDefinition.DEFAULT_INVENTORY_FIELDS
         val fallbackFields = InventoryFieldDefinition.FALLBACK_INVENTORY_FIELDS
 
-        assertEquals(16, defaultFields.size)
-        assertEquals(16, fallbackFields.size)
+        assertEquals(17, defaultFields.size)
+        assertEquals(17, fallbackFields.size)
 
         for (i in defaultFields.indices) {
             val def = defaultFields[i]
@@ -82,6 +82,7 @@ class InventoryFieldDefinitionTest {
         assertEquals(FieldDataType.TEXT, fields["Condition Code"]?.type)
         assertEquals(FieldDataType.TEXT, fields["Condition Name"]?.type)
         assertEquals(FieldDataType.TEXT, fields["Notes"]?.type)
+        assertEquals(FieldDataType.TEXT, fields["SKU"]?.type)
     }
 
     @Test
@@ -104,6 +105,7 @@ class InventoryFieldDefinitionTest {
         assertEquals("condition_code", fields["Condition Code"]?.core_mapping)
         assertEquals("condition_name", fields["Condition Name"]?.core_mapping)
         assertEquals("notes", fields["Notes"]?.core_mapping)
+        assertEquals("sku", fields["SKU"]?.core_mapping)
     }
 
     @Test
@@ -116,7 +118,7 @@ class InventoryFieldDefinitionTest {
     @Test
     fun testParseInventoryFieldsMalformedFallback() {
         val result = InventoryFieldDefinition.parseInventoryFields("not valid json")
-        assertEquals(16, result.size)
+        assertEquals(17, result.size)
         assertEquals(InventoryFieldDefinition.FALLBACK_INVENTORY_FIELDS, result)
     }
 

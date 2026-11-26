@@ -264,6 +264,7 @@ class InventoryItemModelTest {
                 quantity = 3.0,
                 location = "Vault",
                 locations_string = "loc1::Vault::1|||loc2::Album A::2",
+                sku = "STMP-10001",
             )
 
         val domain = itemView.toDomainModel()
@@ -306,5 +307,6 @@ class InventoryItemModelTest {
         assertEquals("12345678", domain.certification?.certNumber)
         assertEquals("9", domain.certification?.grade)
         assertEquals("https://psa.com/cert/12345678", domain.certification?.url)
+        assertEquals("STMP-10001", domain.sku)
     }
 }

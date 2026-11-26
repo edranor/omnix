@@ -28,6 +28,7 @@ interface TableRowData {
     val isInventoryItem: Boolean get() = inventoryStatus != null
     val isOwnedImage: Boolean get() = false
     val inventoryStatus: String? get() = null
+    val sku: String? get() = null
     val purchasePrice: Double? get() = null
     val currentValue: Double? get() = null
     val acquiredFrom: String? get() = null

@@ -1964,4 +1964,159 @@ class InventoryRepositoryTest {
             assertEquals("Direct Set Acquisition", retrieved.lotName)
             assertEquals("SET", retrieved.lotType)
         }
+
+    @Test
+    fun testInventoryItemSkuLoadedAndSearchable() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_coins_sku", "coins", "Coins", "[]", "[]", null)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_coin_sku_1",
+                data_source_id = "ds1",
+                data_source_item_id = "ds_sku_1",
+                category_id = "cat_coins_sku",
+                country_id = null,
+                title = "1921 Morgan Silver Dollar",
+                issue_date = null,
+                issue_date_num = null,
+                issue_year = 1921,
+                face_value = "1 Dollar",
+                face_value_num = 1.0,
+                denomination_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_coin_sku_2",
+                data_source_id = "ds1",
+                data_source_item_id = "ds_sku_2",
+                category_id = "cat_coins_sku",
+                country_id = null,
+                title = "1935 Silver Crown",
+                issue_date = null,
+                issue_date_num = null,
+                issue_year = 1935,
+                face_value = "5 Shillings",
+                face_value_num = 5.0,
+                denomination_id = null,
+                details = "{}",
+            )
+
+            repository.insertInventoryItem(
+                InventoryItemModel(
+                    id = "inv_sku_1",
+                    referenceItemId = "ref_coin_sku_1",
+                    conditionId = null,
+                    status = InventoryStatus.FOR_SALE,
+                    customAttributes = "{}",
+                ),
+            )
+            repository.insertInventoryItem(
+                InventoryItemModel(
+                    id = "inv_sku_2",
+                    referenceItemId = "ref_coin_sku_2",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                ),
+            )
+
+            database.storefrontQueries.upsertStorefrontListing(
+                inventory_item_id = "inv_sku_1",
+                storefront_listing_id = "sf_1",
+                target_channel = "DIRECT",
+                external_listing_id = null,
+                external_listing_url = null,
+                showcase_url = null,
+                listing_status = "ACTIVE",
+                sku = "COIN-10042",
+                asking_price = 45.0,
+                currency = "GBP",
+                allow_best_offer = 0L,
+                auto_accept_price = null,
+                minimum_offer_price = null,
+                listing_title_override = null,
+                seller_notes = null,
+                last_error_message = null,
+                last_synced_at = null,
+                created_at = null,
+            )
+
+            // 1. Verify SKU is hydrated onto InventoryItemModel via inventory_item_view
+            val loadedWithSku = repository.getInventoryItemById("inv_sku_1").first()
+            assertNotNull(loadedWithSku)
+            assertEquals("COIN-10042", loadedWithSku.sku)
+
+            val loadedWithoutSku = repository.getInventoryItemById("inv_sku_2").first()
+            assertNotNull(loadedWithoutSku)
+            assertNull(loadedWithoutSku.sku)
+
+            // 2. Verify SKU is hydrated on getInventorySummaryForReferenceItem
+            val summaryRows = database.collectiblesQueries.getInventorySummaryForReferenceItem("ref_coin_sku_1").executeAsList()
+            assertEquals(1, summaryRows.size)
+            assertEquals("COIN-10042", summaryRows.first().toDomainModel().sku)
+
+            // 3. Free-text search by full and partial SKU
+            val freeTextFull = repository.searchInventoryItemsPaged("COIN-10042", 10, 0, "cat_coins_sku")
+            assertEquals(listOf("inv_sku_1"), freeTextFull.map { it.inventoryItem.id })
+            assertEquals("COIN-10042", freeTextFull.first().sku)
+            assertEquals(
+                "COIN-10042",
+                org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(freeTextFull.first(), "sku"),
+            )
+            assertEquals(1L, repository.searchInventoryItemsCount("COIN-10042", "cat_coins_sku"))
+
+            val freeTextPartial = repository.searchInventoryItemsPaged("10042", 10, 0, "cat_coins_sku")
+            assertEquals(listOf("inv_sku_1"), freeTextPartial.map { it.inventoryItem.id })
+
+            // 4. Structured column query by SKU
+            val exactQuery = repository.searchInventoryItemsPaged("sku = \"COIN-10042\"", 10, 0, "cat_coins_sku")
+            assertEquals(listOf("inv_sku_1"), exactQuery.map { it.inventoryItem.id })
+            assertEquals(1L, repository.searchInventoryItemsCount("sku = \"COIN-10042\"", "cat_coins_sku"))
+
+            val likeQuery = repository.searchInventoryItemsPaged("sku LIKE \"COIN-%\"", 10, 0, "cat_coins_sku")
+            assertEquals(listOf("inv_sku_1"), likeQuery.map { it.inventoryItem.id })
+        }
+
+    @Test
+    fun testInventoryItemSkuFallsBackToReferenceDetailsSku() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_coins_ref_sku", "coins", "Coins", "[]", "[]", null)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_coin_58599",
+                data_source_id = "ds1",
+                data_source_item_id = "COIN-58599",
+                category_id = "cat_coins_ref_sku",
+                country_id = null,
+                title = "1902 Edward VII Florin",
+                issue_date = null,
+                issue_date_num = null,
+                issue_year = 1902,
+                face_value = "2 Shillings",
+                face_value_num = 2.0,
+                denomination_id = null,
+                details = """{"SKU":"COIN-58599"}""",
+            )
+
+            repository.insertInventoryItem(
+                InventoryItemModel(
+                    id = "inv_coin_58599",
+                    referenceItemId = "ref_coin_58599",
+                    conditionId = null,
+                    status = InventoryStatus.FOR_SALE,
+                    customAttributes = "{}",
+                ),
+            )
+
+            // Even with no inventory_item_storefront row, SKU falls back to reference_item.details['SKU']
+            val loaded = repository.getInventoryItemById("inv_coin_58599").first()
+            assertNotNull(loaded)
+            assertEquals("COIN-58599", loaded.sku)
+
+            val summaryRows = database.collectiblesQueries.getInventorySummaryForReferenceItem("ref_coin_58599").executeAsList()
+            assertEquals(1, summaryRows.size)
+            assertEquals("COIN-58599", summaryRows.first().toDomainModel().sku)
+
+            val searchResults = repository.searchInventoryItemsPaged("COIN-58599", 10, 0, "cat_coins_ref_sku")
+            assertEquals(listOf("inv_coin_58599"), searchResults.map { it.inventoryItem.id })
+            assertEquals("COIN-58599", searchResults.first().sku)
+        }
 }

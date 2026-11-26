@@ -183,7 +183,8 @@ class DynamicQueryBuilder(
             }
             is QueryExpr.TextSearch -> {
                 val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
-                val basePredicates = TEXT_SEARCH_COLUMNS.map { "$it LIKE ?" }
+                val textColumns = if (isInventoryQuery) TEXT_SEARCH_COLUMNS + "sku" else TEXT_SEARCH_COLUMNS
+                val basePredicates = textColumns.map { "$it LIKE ?" }
                 val setPredicate =
                     "$targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
                         "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name LIKE ?)"

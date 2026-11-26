@@ -62,11 +62,25 @@ fun InventorySpecimenPhotosSection(
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
     ) {
         val catalogItem = state.catalogItem
-        val refImagePath =
-            catalogItem?.primaryImage?.takeIf { it.isNotBlank() }
-                ?: catalogItem?.images?.firstOrNull { it.isNotBlank() }
+        val catalogImagePaths =
+            buildList {
+                catalogItem?.primaryImage?.takeIf { it.isNotBlank() }?.let { add(it) }
+                catalogItem?.images?.forEach { img ->
+                    if (img.isNotBlank() && img !in this) add(img)
+                }
+            }
+        val isSellerOwned =
+            catalogItem?.let {
+                org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(
+                    sourceCode = it.sourceCode,
+                    sourceName = it.sourceFullName,
+                    sourceRef = it.sourceRef,
+                    dataSourceId = it.dataSourceId?.toString(),
+                    details = it.details,
+                )
+            } ?: false
 
-        if (catalogItem != null && refImagePath != null) {
+        if (catalogItem != null && catalogImagePaths.isNotEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
@@ -78,29 +92,38 @@ fun InventorySpecimenPhotosSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Surface(
-                        modifier = Modifier.size(56.dp),
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                    ) {
-                        CatalogItemImage(
-                            item = catalogItem,
-                            imagePath = refImagePath,
-                            onLoadImageBlob = viewModel::loadImageBlob,
-                            enableHoverZoom = false,
-                            enableLightbox = true,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        catalogImagePaths.take(4).forEach { imgPath ->
+                            Surface(
+                                modifier = Modifier.size(56.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                            ) {
+                                CatalogItemImage(
+                                    item = catalogItem,
+                                    imagePath = imgPath,
+                                    onLoadImageBlob = viewModel::loadImageBlob,
+                                    enableHoverZoom = false,
+                                    enableLightbox = true,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Catalog Reference Photo",
+                            if (isSellerOwned) {
+                                val countSuffix = if (catalogImagePaths.size > 1) " (${catalogImagePaths.size})" else ""
+                                "Owned Item Photo$countSuffix (Linked from Catalog)"
+                            } else {
+                                "Catalog Reference Photo"
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            catalogItem.title ?: "Official Stock Image",
+                            catalogItem.title ?: if (isSellerOwned) "Imported Specimen Photo" else "Official Stock Image",
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -108,7 +131,7 @@ fun InventorySpecimenPhotosSection(
                         )
                     }
                     Text(
-                        "Click to inspect standard",
+                        if (isSellerOwned) "Click to inspect" else "Click to inspect standard",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline,
                     )

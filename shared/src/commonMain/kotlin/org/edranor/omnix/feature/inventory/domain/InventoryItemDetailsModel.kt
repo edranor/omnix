@@ -35,6 +35,7 @@ data class InventoryItemDetailsModel(
     override val isOwnedImage: Boolean get() = inventoryItem.inventoryImage != null
     override val id: String get() = inventoryItem.id
     override val inventoryStatus: String? get() = inventoryItem.status.name
+    override val sku: String? get() = inventoryItem.sku
     override val purchasePrice: Double? get() = inventoryItem.financialDetails?.purchasePrice
     override val currentValue: Double? get() = inventoryItem.financialDetails?.currentValue
     override val acquiredFrom: String? get() = inventoryItem.acquiredFrom

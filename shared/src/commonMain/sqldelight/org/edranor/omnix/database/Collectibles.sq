@@ -549,6 +549,11 @@ SELECT
     iic.cert_number,
     iic.cert_grade,
     iic.cert_url,
+    COALESCE(
+        NULLIF(TRIM(iis.sku), ''),
+        NULLIF(TRIM(json_extract(riv.details, '$.SKU')), ''),
+        NULLIF(TRIM(json_extract(riv.details, '$.sku')), '')
+    ) AS sku,
     CASE
         WHEN iif.sold_price IS NOT NULL THEN iif.sold_price - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
         ELSE NULL
@@ -610,6 +615,7 @@ FROM inventory_item i
 LEFT JOIN inventory_lot lot ON i.lot_id = lot.id
 LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
 LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
+LEFT JOIN inventory_item_storefront iis ON i.id = iis.inventory_item_id
 LEFT JOIN condition_grade cond ON i.condition_id = cond.id
 LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
 
@@ -1542,6 +1548,7 @@ FROM inventory_item_view
 WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (
     :query = '' OR
     id LIKE '%' || :query || '%' OR
+    sku LIKE '%' || :query || '%' OR
     title LIKE '%' || :query || '%' OR
     catalog_code LIKE '%' || :query || '%' OR
     country_name LIKE '%' || :query || '%' OR
@@ -1557,6 +1564,7 @@ FROM inventory_item_view
 WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (
     :query = '' OR
     id LIKE '%' || :query || '%' OR
+    sku LIKE '%' || :query || '%' OR
     title LIKE '%' || :query || '%' OR
     catalog_code LIKE '%' || :query || '%' OR
     country_name LIKE '%' || :query || '%' OR
@@ -2359,12 +2367,19 @@ SELECT i.id,
        cert.cert_service,
        cert.cert_number,
        cert.cert_grade,
-       cert.cert_url
+       cert.cert_url,
+       COALESCE(
+           NULLIF(TRIM(iis.sku), ''),
+           NULLIF(TRIM(json_extract(ri.details, '$.SKU')), ''),
+           NULLIF(TRIM(json_extract(ri.details, '$.sku')), '')
+       ) AS sku
 FROM inventory_item i
+LEFT JOIN reference_item ri ON i.reference_item_id = ri.id
 LEFT JOIN condition_grade cond ON i.condition_id = cond.id
 LEFT JOIN inventory_item_location_view loc ON i.id = loc.inventory_item_id
 LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
 LEFT JOIN inventory_item_certification cert ON i.id = cert.inventory_item_id
+LEFT JOIN inventory_item_storefront iis ON i.id = iis.inventory_item_id
 WHERE i.reference_item_id = ?;
 
 getAllDataSourceItemIdsForDataSource:

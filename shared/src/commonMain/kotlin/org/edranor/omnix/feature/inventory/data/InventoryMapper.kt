@@ -94,6 +94,7 @@ fun GetInventorySummaryForReferenceItem.toDomainModel(): InventorySummaryModel {
         dispositionNotes = disposition_notes,
         financialDetails = financials,
         certification = cert,
+        sku = sku,
     )
 }
 
@@ -188,6 +189,7 @@ fun Inventory_item_view.toDomainModel(): InventoryItemModel {
         dispositionNotes = this.disposition_notes,
         financialDetails = financials,
         certification = cert,
+        sku = sku,
     )
 }
 

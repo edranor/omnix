@@ -1944,5 +1944,32 @@
     "in_reports": false,
     "core_mapping": "section_id",
     "description": "Unique identifier of the catalog section"
+  },
+  {
+    "external_name": "sku",
+    "internal_name": "sku",
+    "display_label": "SKU",
+    "canonical_field": "sku",
+    "type": "string",
+    "scope": "INVENTORY",
+    "entity_group": "Inventory",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "sku",
+    "table_name": "inventory_item_view",
+    "aliases": [
+      "sku",
+      "item_sku",
+      "item sku"
+    ],
+    "user_facing": true,
+    "in_reports": true,
+    "description": "Read-only stock keeping unit assigned for storefront and BackOffice order linkage",
+    "example": "COIN-10001",
+    "snippet": "{{ item.sku }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 17,
+    "inventory_field_name": "SKU",
+    "inventory_field_label": "SKU",
+    "core_mapping": "sku"
   }
 ]

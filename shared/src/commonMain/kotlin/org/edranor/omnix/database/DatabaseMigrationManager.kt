@@ -61,9 +61,9 @@ class DatabaseMigrationManager {
         ensureReportDefinitionOutputFormatConstraint(driver)
         ensureInventoryItemTableIntegrity(driver)
         ensureInventoryItemStatusConstraint(driver)
+        ensureStorefrontSchemaExists(driver)
         ensureInventoryLotSchemaExists(driver)
         ensureSyncDeltaLogExists(driver)
-        ensureStorefrontSchemaExists(driver)
         ensureReferenceItemColumnsExist(driver)
         ensureCountryDefaultChannelExists(driver)
         ensureLocationCategoryIdsNormalized(driver)
@@ -441,6 +441,7 @@ class DatabaseMigrationManager {
                 "Migrating inventory_item_storefront to update CHECK constraints (DIRECT channel and QUEUED status)...",
             )
             try {
+                driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
                 driver.execute(null, "ALTER TABLE inventory_item_storefront RENAME TO inventory_item_storefront_old;", 0)
                 driver.execute(
                     null,
@@ -534,6 +535,10 @@ class DatabaseMigrationManager {
             driver.execute(null, "ALTER TABLE inventory_item_storefront ADD COLUMN sku TEXT;", 0)
         } catch (_: Exception) {
             // Column already exists
+        }
+
+        if (needsMigration) {
+            recreateInventoryItemViews(driver)
         }
     }
 
@@ -1516,6 +1521,11 @@ class DatabaseMigrationManager {
                     iic.cert_number,
                     iic.cert_grade,
                     iic.cert_url,
+                    COALESCE(
+                        NULLIF(TRIM(iis.sku), ''),
+                        NULLIF(TRIM(json_extract(riv.details, '$.SKU')), ''),
+                        NULLIF(TRIM(json_extract(riv.details, '$.sku')), '')
+                    ) AS sku,
                     CASE
                         WHEN iif.sold_price IS NOT NULL THEN iif.sold_price - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
                         ELSE NULL
@@ -1577,6 +1587,7 @@ class DatabaseMigrationManager {
                 LEFT JOIN inventory_lot lot ON i.lot_id = lot.id
                 LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
                 LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
+                LEFT JOIN inventory_item_storefront iis ON i.id = iis.inventory_item_id
                 LEFT JOIN condition_grade cond ON i.condition_id = cond.id
                 LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
                 """.trimIndent(),

@@ -21,6 +21,7 @@ import kotlinx.serialization.Serializable
  * @property dispositionNotes Notes detailing the disposal or sale.
  * @property financialDetails Financial and monetary details for this inventory item.
  * @property certification Certification and grading details for this inventory item.
+ * @property sku Read-only storefront/BackOffice SKU linked to this inventory item, if assigned.
  */
 @Serializable
 data class InventorySummaryModel(
@@ -40,6 +41,7 @@ data class InventorySummaryModel(
     val dispositionNotes: String? = null,
     val financialDetails: FinancialDetails? = null,
     val certification: CertificationDetails? = null,
+    val sku: String? = null,
 ) {
     val purchasePrice: Double? get() = financialDetails?.purchasePrice
     val currentValue: Double? get() = financialDetails?.currentValue

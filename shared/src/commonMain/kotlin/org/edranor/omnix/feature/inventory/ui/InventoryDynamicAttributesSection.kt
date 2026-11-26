@@ -68,6 +68,7 @@ private val CORE_EXCLUDED_INVENTORY_KEYS =
         "disposition notes",
         "realized_gain_loss",
         "unrealized_gain_loss",
+        "sku",
     )
 
 /**

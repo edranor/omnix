@@ -443,6 +443,8 @@ class BulkPublishStorefrontUseCaseTest {
         assertTrue(org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(sourceName = "Coins on a Budget Drupal 7 (Sample)"))
         assertTrue(org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(sourceCode = "coinonabudget"))
         assertTrue(org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(details = mapOf("source" to "Coins on a Budget")))
+        assertTrue(org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(dataSourceId = "src_drupal"))
+        assertTrue(org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(details = mapOf("Drupal NID" to "58599")))
         assertFalse(org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(sourceName = "Colnect"))
         assertFalse(org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(sourceCode = "KRAUSE"))
     }

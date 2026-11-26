@@ -1709,6 +1709,7 @@ open class GenerateReportUseCase(
         val result =
             mutableMapOf<String, Any?>(
                 "id" to inv.id,
+                "sku" to (inv.sku ?: ""),
                 "referenceId" to (inv.referenceItemId ?: ""),
                 "title" to (ref?.title ?: "Item ${inv.id}"),
                 "status" to inv.status.name,

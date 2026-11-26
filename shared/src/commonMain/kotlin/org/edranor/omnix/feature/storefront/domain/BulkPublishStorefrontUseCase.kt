@@ -312,10 +312,12 @@ class BulkPublishStorefrontUseCase(
                     val existingListing = storefrontRepository.getStorefrontListingSync(candidate.inventoryItem.id)
                     val prefix = resolveCategoryPrefix(candidate.referenceItem.categoryCode, candidate.referenceItem.categoryName)
                     val effectiveSku =
-                        existingListing?.sku?.takeIf { it.isNotBlank() } ?: run {
-                            currentNextNum++
-                            generateSku(prefix, currentNextNum)
-                        }
+                        existingListing?.sku?.takeIf { it.isNotBlank() }
+                            ?: candidate.inventoryItem.sku?.takeIf { it.isNotBlank() }
+                            ?: run {
+                                currentNextNum++
+                                generateSku(prefix, currentNextNum)
+                            }
 
                     val listingModel =
                         (existingListing ?: InventoryItemStorefrontModel(inventoryItemId = candidate.inventoryItem.id)).copy(

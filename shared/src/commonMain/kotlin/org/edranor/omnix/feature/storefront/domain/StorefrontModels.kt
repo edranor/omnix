@@ -367,11 +367,16 @@ fun isCoinOnABudget(
             details["publisher"],
             details["Publisher"],
         )
+    val hasDrupalNid =
+        !details["Drupal NID"].isNullOrBlank() ||
+            !details["drupal_nid"].isNullOrBlank()
+    if (hasDrupalNid) return true
     return candidates.any {
         it.contains("coinonabudget", ignoreCase = true) ||
             it.contains("coinsonabudget", ignoreCase = true) ||
             it.contains("coin on a budget", ignoreCase = true) ||
-            it.contains("coins on a budget", ignoreCase = true)
+            it.contains("coins on a budget", ignoreCase = true) ||
+            it.contains("drupal", ignoreCase = true)
     }
 }
 
