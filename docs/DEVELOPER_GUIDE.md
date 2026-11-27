@@ -1244,12 +1244,12 @@ Once the project reaches 1.0, remove the placeholder override and use `packageDm
    ```
    Ensure `JAVA_HOME` is set to your installation directory (e.g. `C:\Program Files\Microsoft\jdk-21.x.y`) and `%JAVA_HOME%\bin` is in your `PATH`.
 
-2. **WiX Toolset 3.11+** (Mandatory for `.msi` Installers):
-   `jpackage` relies on the WiX toolset (`candle.exe` and `light.exe`) to compile Windows Installer (`.msi`) packages:
+2. **WiX Toolset v3 (3.11+ / 3.14)** (Mandatory for `.msi` Installers):
+   JDK 21's `jpackage` relies on WiX Toolset v3 (`candle.exe` and `light.exe`; WiX v4+ is not supported by JDK 21) to compile Windows Installer (`.msi`) packages:
    ```cmd
-   winget install WiX.Toolset
+   winget install --id WiXToolset.WiXToolset --exact
    ```
-   *Important*: Ensure `C:\Program Files (x86)\WiX Toolset v3.11\bin` (or your WiX install directory) is added to your Windows system `PATH`. If missing, `jpackage` will abort with:
+   *Important*: Ensure `C:\Program Files (x86)\WiX Toolset v3.14\bin` (or your WiX install directory) is added to your Windows system `PATH`. If missing, `jpackage` will abort with:
    `Error: Can not find WiX tools (candle.exe, light.exe)`.
 
 3. **Visual C++ Redistributable**:

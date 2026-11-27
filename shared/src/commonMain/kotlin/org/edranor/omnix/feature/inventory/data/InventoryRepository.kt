@@ -855,8 +855,10 @@ class InventoryRepositoryImpl(
     override suspend fun updateInventoryItemImageCaption(
         imageId: String,
         caption: String?,
-    ) = withContext(dispatcher) {
-        queries.updateInventoryItemImageCaption(caption, imageId)
+    ) {
+        withContext(dispatcher) {
+            queries.updateInventoryItemImageCaption(caption, imageId)
+        }
     }
 
     override suspend fun setInventoryItemImagePrimary(

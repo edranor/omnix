@@ -31,6 +31,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.utils.testPythonExecutable
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ImageRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
@@ -2001,8 +2002,8 @@ class GenerateReportUseCaseTest {
                     type = org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN,
                     hook = org.edranor.omnix.core.domain.tools.ToolHook.REPORT_EXPORTER,
                     outputExtension = ".tsx",
-                    path = "python3",
-                    arguments = scriptFile.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${scriptFile.absolutePath}\"",
                 )
             customToolsManager.saveTools(listOf(pluginTool))
 
@@ -2055,8 +2056,8 @@ class GenerateReportUseCaseTest {
                     name = "Override Exporter",
                     type = org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN,
                     outputExtension = ".tsx",
-                    path = "python3",
-                    arguments = scriptFile.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${scriptFile.absolutePath}\"",
                 )
             customToolsManager.saveTools(listOf(pluginTool))
 
@@ -2106,8 +2107,8 @@ class GenerateReportUseCaseTest {
                     type = org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN,
                     hook = org.edranor.omnix.core.domain.tools.ToolHook.REPORT_EXPORTER,
                     outputExtension = null,
-                    path = "python3",
-                    arguments = scriptFile.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${scriptFile.absolutePath}\"",
                 )
             customToolsManager.saveTools(listOf(legacyTool))
 

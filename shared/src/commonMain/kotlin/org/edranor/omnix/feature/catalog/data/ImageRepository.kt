@@ -206,8 +206,10 @@ class ImageRepositoryImpl(
     override suspend fun setAltImage(
         imageId: String,
         isAltImage: Boolean,
-    ) = withContext(dispatcher) {
-        queries.updateImageAltState(if (isAltImage) 1L else 0L, imageId)
+    ) {
+        withContext(dispatcher) {
+            queries.updateImageAltState(if (isAltImage) 1L else 0L, imageId)
+        }
     }
 
     override suspend fun deleteReferenceItemImage(id: String) =

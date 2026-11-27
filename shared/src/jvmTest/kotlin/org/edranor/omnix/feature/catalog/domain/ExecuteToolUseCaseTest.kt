@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.utils.testPythonExecutable
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
@@ -148,8 +149,8 @@ class ExecuteToolUseCaseTest {
                     id = "tool3",
                     name = "Denom Plugin",
                     type = CustomToolType.LOCAL_PLUGIN,
-                    path = "python3",
-                    arguments = tempFile.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${tempFile.absolutePath}\"",
                 )
 
             val result = useCase.execute(tool, item)
@@ -248,8 +249,8 @@ class ExecuteToolUseCaseTest {
                     id = "tool_report_code",
                     name = "Report Trigger by Code",
                     type = CustomToolType.LOCAL_PLUGIN,
-                    path = "python3",
-                    arguments = tempFileByCode.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${tempFileByCode.absolutePath}\"",
                 )
 
             val resultByCode = useCaseWithReports.execute(toolByCode, item)
@@ -271,8 +272,8 @@ class ExecuteToolUseCaseTest {
                     id = "tool_report_name",
                     name = "Report Trigger by Name",
                     type = CustomToolType.LOCAL_PLUGIN,
-                    path = "python3",
-                    arguments = tempFileByName.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${tempFileByName.absolutePath}\"",
                 )
 
             val resultByName = useCaseWithReports.execute(toolByName, item)
@@ -294,8 +295,8 @@ class ExecuteToolUseCaseTest {
                     id = "tool_report_id",
                     name = "Report Trigger by ID",
                     type = CustomToolType.LOCAL_PLUGIN,
-                    path = "python3",
-                    arguments = tempFileById.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${tempFileById.absolutePath}\"",
                 )
 
             val resultById = useCaseWithReports.execute(toolById, item)
@@ -318,8 +319,8 @@ class ExecuteToolUseCaseTest {
                     id = "tool_report_params",
                     name = "Report Trigger with Params",
                     type = CustomToolType.LOCAL_PLUGIN,
-                    path = "python3",
-                    arguments = tempFileWithParams.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${tempFileWithParams.absolutePath}\"",
                 )
 
             val resultWithParams = useCaseWithReports.execute(toolWithParams, item)
@@ -354,8 +355,8 @@ class ExecuteToolUseCaseTest {
                     id = "tool_report_blocked",
                     name = "Report Trigger Blocked",
                     type = CustomToolType.LOCAL_PLUGIN,
-                    path = "python3",
-                    arguments = tempFileBlocked.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${tempFileBlocked.absolutePath}\"",
                 )
 
             val resultBlocked = useCaseWithReports.execute(toolBlocked, item)
@@ -392,8 +393,8 @@ class ExecuteToolUseCaseTest {
                     id = "tool_quoted_args",
                     name = "Quoted Arguments Runner",
                     type = CustomToolType.LOCAL_PLUGIN,
-                    path = "python3",
-                    arguments = "${tempFile.absolutePath} \"Preserved Argument With Spaces\"",
+                    path = testPythonExecutable,
+                    arguments = "\"${tempFile.absolutePath}\" \"Preserved Argument With Spaces\"",
                 )
 
             val result = useCase.execute(tool, item)
@@ -429,8 +430,8 @@ class ExecuteToolUseCaseTest {
                     id = "tool_noop",
                     name = "NoOp Plugin",
                     type = CustomToolType.LOCAL_PLUGIN,
-                    path = "python3",
-                    arguments = tempFile.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${tempFile.absolutePath}\"",
                 )
 
             val bulkResult = useCase.executeBulk(tool, listOf(item))
@@ -529,7 +530,13 @@ class ExecuteToolUseCaseTest {
         val launcher = ExternalToolsLauncher()
         // Run a command that immediately exits and prints JSON without reading standard input
         val largeStdin = "x".repeat(100_000)
-        val output = launcher.executePlugin("echo", listOf("{\"success\": true}"), largeStdin, null)
+        val output =
+            launcher.executePlugin(
+                testPythonExecutable,
+                listOf("-c", "import json; print(json.dumps({'success': True}))"),
+                largeStdin,
+                null,
+            )
         assertNotNull(output)
         assertTrue(output.contains("{\"success\": true}"))
     }
@@ -591,8 +598,8 @@ class ExecuteToolUseCaseTest {
                     id = "gemini_tool",
                     name = "Gemini AI Stamp Identifier",
                     type = CustomToolType.LOCAL_PLUGIN,
-                    path = "python3",
-                    arguments = tempFile.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${tempFile.absolutePath}\"",
                 )
 
             val result = useCase.executeBulk(tool, emptyList())
@@ -637,8 +644,8 @@ class ExecuteToolUseCaseTest {
                     id = "echo_tool",
                     name = "Echo Tool",
                     type = CustomToolType.LOCAL_PLUGIN,
-                    path = "python3",
-                    arguments = tempFile.absolutePath,
+                    path = testPythonExecutable,
+                    arguments = "\"${tempFile.absolutePath}\"",
                 )
 
             val item =

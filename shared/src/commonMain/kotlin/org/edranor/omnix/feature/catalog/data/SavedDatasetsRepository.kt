@@ -88,38 +88,50 @@ class SavedDatasetsRepositoryImpl(
         name: String,
         queryString: String,
         sortQuery: String?,
-    ) = withContext(dispatcher) {
-        val id = generateUuidString()
-        val target = determineDatasetTarget(queryString, sortQuery)
-        queries.insertSavedFilter(
-            id = id,
-            category_id = categoryId,
-            name = name,
-            query_string = queryString,
-            sort_query = sortQuery,
-            target = target,
-        )
+    ) {
+        withContext(dispatcher) {
+            val id = generateUuidString()
+            val target = determineDatasetTarget(queryString, sortQuery)
+            queries.insertSavedFilter(
+                id = id,
+                category_id = categoryId,
+                name = name,
+                query_string = queryString,
+                sort_query = sortQuery,
+                target = target,
+            )
+        }
     }
 
-    override suspend fun deleteDataset(id: String) =
+    override suspend fun deleteDataset(id: String) {
         withContext(dispatcher) {
             queries.deleteSavedFilter(id)
         }
+    }
 
     override suspend fun updateDataset(
         id: String,
         newQueryString: String,
         newSortQuery: String?,
-    ) = withContext(dispatcher) {
-        val target = determineDatasetTarget(newQueryString, newSortQuery)
-        queries.updateSavedFilter(query_string = newQueryString, sort_query = newSortQuery, target = target, id = id)
+    ) {
+        withContext(dispatcher) {
+            val target = determineDatasetTarget(newQueryString, newSortQuery)
+            queries.updateSavedFilter(
+                query_string = newQueryString,
+                sort_query = newSortQuery,
+                target = target,
+                id = id,
+            )
+        }
     }
 
     override suspend fun renameDataset(
         id: String,
         newName: String,
-    ) = withContext(dispatcher) {
-        queries.renameSavedFilter(name = newName, id = id)
+    ) {
+        withContext(dispatcher) {
+            queries.renameSavedFilter(name = newName, id = id)
+        }
     }
 
     override suspend fun upsertDataset(
@@ -130,18 +142,21 @@ class SavedDatasetsRepositoryImpl(
         sortQuery: String?,
         target: String,
         createdAt: String?,
-    ) = withContext(dispatcher) {
-        val existing = queries.getSavedFilterByNameCategoryAndTarget(categoryId, target, name).executeAsOneOrNull()
-        val targetId = existing?.id ?: id
-        queries.upsertSavedFilter(
-            id = targetId,
-            category_id = categoryId,
-            name = name,
-            query_string = queryString,
-            sort_query = sortQuery,
-            target = target,
-            created_at = createdAt,
-        )
+    ) {
+        withContext(dispatcher) {
+            val existing =
+                queries.getSavedFilterByNameCategoryAndTarget(categoryId, target, name).executeAsOneOrNull()
+            val targetId = existing?.id ?: id
+            queries.upsertSavedFilter(
+                id = targetId,
+                category_id = categoryId,
+                name = name,
+                query_string = queryString,
+                sort_query = sortQuery,
+                target = target,
+                created_at = createdAt,
+            )
+        }
     }
 
     override suspend fun getAllDatasets(): List<SavedDatasetModel> =

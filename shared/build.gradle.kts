@@ -109,7 +109,7 @@ sqldelight {
     databases {
         create("OmnixDatabase") {
             packageName.set("org.edranor.omnix.database")
-            dialect("app.cash.sqldelight:sqlite-3-38-dialect:2.0.2")
+            dialect("app.cash.sqldelight:sqlite-3-38-dialect:${libs.versions.sqldelight.get()}")
         }
     }
 }

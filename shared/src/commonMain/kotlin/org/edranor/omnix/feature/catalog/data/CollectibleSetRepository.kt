@@ -262,11 +262,13 @@ class CollectibleSetRepositoryImpl(
     override suspend fun assignSectionToSetItems(
         setId: String,
         sectionId: String?,
-    ) = withContext(dispatcher) {
-        queries.updateReferenceItemsSectionBySetId(
-            sectionId = sectionId,
-            setId = setId,
-        )
+    ) {
+        withContext(dispatcher) {
+            queries.updateReferenceItemsSectionBySetId(
+                sectionId = sectionId,
+                setId = setId,
+            )
+        }
     }
 
     override suspend fun addItemToSet(
@@ -296,11 +298,13 @@ class CollectibleSetRepositoryImpl(
     override suspend fun removeItemFromSet(
         setId: String,
         referenceItemId: String,
-    ) = withContext(dispatcher) {
-        queries.removeCollectibleSetItem(
-            set_id = setId,
-            reference_item_id = referenceItemId,
-        )
+    ) {
+        withContext(dispatcher) {
+            queries.removeCollectibleSetItem(
+                set_id = setId,
+                reference_item_id = referenceItemId,
+            )
+        }
     }
 
     override fun getSetsForReferenceItem(referenceItemId: String): Flow<List<CollectibleSetModel>> =
@@ -337,10 +341,11 @@ class CollectibleSetRepositoryImpl(
             id
         }
 
-    override suspend fun deleteValuation(id: String) =
+    override suspend fun deleteValuation(id: String) {
         withContext(dispatcher) {
             queries.deleteCollectibleSetValuation(id)
         }
+    }
 
     override suspend fun discoverCandidates(
         categoryId: String?,

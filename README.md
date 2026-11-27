@@ -194,11 +194,11 @@ sudo dnf install -y \
    winget install Microsoft.OpenJDK.21
    ```
    Set `JAVA_HOME` pointing to your JDK installation (e.g., `C:\Program Files\Microsoft\jdk-21.x.y`) and add `%JAVA_HOME%\bin` to your `PATH`.
-2. **WiX Toolset 3.11+** (required by `jpackage` for `.msi` installers):
+2. **WiX Toolset v3 (3.11+ / 3.14)** (required by JDK 21's `jpackage` for `.msi` installers; WiX v4+ is not supported by JDK 21):
    ```cmd
-   winget install WiX.Toolset
+   winget install --id WiXToolset.WiXToolset --exact
    ```
-   Ensure `candle.exe` and `light.exe` (e.g., `C:\Program Files (x86)\WiX Toolset v3.11\bin`) are in your system `PATH`.
+   Ensure `candle.exe` and `light.exe` (e.g., `C:\Program Files (x86)\WiX Toolset v3.14\bin`) are in your system `PATH`.
 3. **Microsoft Visual C++ Redistributable**:
    ```cmd
    winget install Microsoft.VCRedist.2015+.x64
