@@ -9,6 +9,27 @@ plugins {
     jacoco
 }
 
+val appVersion = providers.gradleProperty("omnix.version").get()
+val appVersionSuffix = providers.gradleProperty("omnix.versionSuffix").orElse("").get()
+val appVersionFull = "$appVersion$appVersionSuffix"
+
+val generateBuildVersion by tasks.registering {
+    val outputDir = layout.buildDirectory.dir("generated/omnixVersion/kotlin")
+    val version = appVersionFull
+    inputs.property("version", version)
+    outputs.dir(outputDir)
+    doLast {
+        val file = outputDir.get().file("org/edranor/omnix/core/BuildVersion.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            "package org.edranor.omnix.core\n\n" +
+                "internal object BuildVersion {\n" +
+                "    const val VERSION = \"$version\"\n" +
+                "}\n",
+        )
+    }
+}
+
 kotlin {
     compilerOptions {
         freeCompilerArgs.addAll(
@@ -47,6 +68,9 @@ kotlin {
             implementation(libs.sqldelight.android)
             implementation(libs.ktor.client.okhttp)
             implementation("com.google.zxing:core:3.5.3")
+        }
+        commonMain {
+            kotlin.srcDir(generateBuildVersion)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)

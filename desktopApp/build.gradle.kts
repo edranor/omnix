@@ -27,6 +27,10 @@ dependencies {
     testImplementation("org.jetbrains.compose.ui:ui-test-junit4:${libs.versions.composeMultiplatform.get()}")
 }
 
+val appVersion = providers.gradleProperty("omnix.version").get()
+val appVersionSuffix = providers.gradleProperty("omnix.versionSuffix").orElse("").get()
+val appVersionFull = "$appVersion$appVersionSuffix"
+
 compose.desktop {
     application {
         mainClass = "org.edranor.omnix.MainKt"
@@ -39,7 +43,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Pkg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "Omnix"
-            packageVersion = "0.9.0"
+            packageVersion = appVersion
             description = "Omnix Stamp Collection Manager"
 
             modules(
@@ -55,22 +59,22 @@ compose.desktop {
             macOS {
                 bundleID = "org.edranor.omnix"
                 dockName = "Omnix"
-                // Placeholder only: jpackage rejects MAJOR = 0 on macOS.
+                // Placeholder only while MAJOR = 0: jpackage rejects MAJOR = 0 on macOS.
                 // Use `./gradlew :desktopApp:packageMacBeta` to produce a DMG with the real version.
-                packageVersion = "1.0.0"
+                packageVersion = if (appVersion.startsWith("0.")) "1.0.0" else appVersion
                 iconFile.set(project.file("src/main/resources/icons/icon.icns"))
             }
             linux {
                 packageName = "omnix"
-                debPackageVersion = "0.9.0-beta.1"
-                rpmPackageVersion = "0.9.0"
+                debPackageVersion = appVersionFull
+                rpmPackageVersion = appVersion
                 iconFile.set(project.file("src/main/resources/icons/icon.png"))
                 shortcut = true
                 appCategory = "Utility"
                 menuGroup = "Utility"
             }
             windows {
-                packageVersion = "0.9.0"
+                packageVersion = appVersion
                 upgradeUuid = "1895ab43-f0c3-4a1e-9ab7-ac839ceee0ac"
                 iconFile.set(project.file("src/main/resources/icons/icon.ico"))
                 shortcut = true
@@ -90,8 +94,8 @@ tasks.register("packageMacBeta") {
     onlyIf { System.getProperty("os.name").startsWith("Mac") }
 
     // Locals (not script-level vals) so the task is configuration-cache safe.
-    val macBetaVersion = "0.9.0" // CFBundleShortVersionString (shown in Finder/About)
-    val macBetaLabel = "0.9.0-beta.1" // CFBundleVersion + DMG file name
+    val macBetaVersion = appVersion // CFBundleShortVersionString (shown in Finder/About)
+    val macBetaLabel = appVersionFull // CFBundleVersion + DMG file name
     val macAppName = "Omnix" // must match nativeDistributions.packageName
     val appDir = layout.buildDirectory.dir("compose/binaries/main/app")
     val outDir = layout.buildDirectory.dir("compose/binaries/main/dmg-beta")

@@ -23,6 +23,10 @@ dependencies {
     implementation(libs.multiplatform.settings)
 }
 
+val appVersion = providers.gradleProperty("omnix.version").get()
+val appVersionSuffix = providers.gradleProperty("omnix.versionSuffix").orElse("").get()
+val appVersionFull = "$appVersion$appVersionSuffix"
+
 android {
     namespace = "org.edranor.omnix"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -32,7 +36,7 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
-        versionName = "0.9.0-beta.1"
+        versionName = appVersionFull
         manifestPlaceholders["appName"] = "Omnix"
     }
     flavorDimensions += "mode"

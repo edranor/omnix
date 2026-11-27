@@ -25,7 +25,8 @@ class AppInfoTest {
     @Test
     fun testAppInfoConstants() {
         assertEquals("Omnix", AppInfo.APP_NAME)
-        assertEquals("0.9.0-beta.1", AppInfo.APP_VERSION)
+        assertEquals(BuildVersion.VERSION, AppInfo.APP_VERSION)
+        assertTrue(AppInfo.APP_VERSION.matches(Regex("""\d+\.\d+\.\d+(-.+)?""")))
         assertTrue(AppInfo.SCHEMA_VERSION >= 1L)
     }
 }
