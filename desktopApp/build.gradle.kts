@@ -71,6 +71,7 @@ compose.desktop {
             }
             windows {
                 packageVersion = "0.9.0"
+                upgradeUuid = "1895ab43-f0c3-4a1e-9ab7-ac839ceee0ac"
                 iconFile.set(project.file("src/main/resources/icons/icon.ico"))
                 shortcut = true
                 menu = true
