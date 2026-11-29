@@ -434,7 +434,7 @@ Validation enforced in `InventoryAllocationDialog.kt`:
 
 Omnix incorporates an embedded JavaScript runtime powered by **QuickJS** (`io.github.dokar3:quickjs-kt`) to validate, parse, and transform external datasets (Colnect CSVs, OCF feeds, custom spreadsheets, and exchange-rate feeds) directly inside the application process without external Node.js or Python runtimes.
 
-For the full pre-import Drupal/OCF extraction and sanitization pipeline (`tools/run_migration_pipeline.sh`, `tools/clean_migration_json.py`, `tools/coin_sanitizer.py`), see [**Migration Workflow**](../MIGRATION_WORKFLOW.md).
+For the full pre-import Drupal/OCF extraction and sanitization pipeline (`tools/run_migration_pipeline.sh`, `tools/clean_migration_json.py`, `tools/coin_sanitizer.py`), see [**Migration Workflow**](MIGRATION_WORKFLOW.md).
 
 ### Component Structure
 1. **`CustomScriptRepository` (`importer/CustomScriptRepository.kt`)**: Manages user-registered importer scripts stored in the `custom_script` table (`id`, `name`, `script_content`). Exposed through Koin DI.

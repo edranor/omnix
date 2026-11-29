@@ -44,7 +44,7 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Pkg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "Omnix"
             packageVersion = appVersion
-            description = "Omnix Stamp Collection Manager"
+            description = "Omnix Cross-Platform Collection Manager"
 
             modules(
                 "java.sql",

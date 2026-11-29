@@ -4,7 +4,7 @@
 # ===============================================================
 #
 # Usage:
-#   ./tools/run_migration_pipeline.sh
+#   COINS_PROJECT=/path/to/drupal-project ./tools/run_migration_pipeline.sh
 #   ./tools/run_migration_pipeline.sh <input.json> [output.json] [omnix_active.json] [backoffice_orders.json]
 #
 # Default (0 args):
@@ -17,7 +17,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-COINS_PROJECT="/home/robert/PhpstormProjects/coins"
+COINS_PROJECT="${COINS_PROJECT:-$(cd "$SCRIPT_DIR/../.." && pwd)/coins}"
 EXPORT_DIR="$COINS_PROJECT/export"
 
 if [ $# -eq 0 ]; then

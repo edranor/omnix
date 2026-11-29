@@ -40,6 +40,7 @@ subprojects {
 tasks.register("installGitHooks", Exec::class) {
     description = "Installs Git hooks by setting the hooksPath to .githooks"
     group = "build setup"
+    onlyIf { rootProject.file(".git").exists() }
     commandLine("git", "config", "core.hooksPath", ".githooks")
 }
 

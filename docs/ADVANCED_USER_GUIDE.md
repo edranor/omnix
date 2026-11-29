@@ -511,7 +511,7 @@ Omnix provides an intelligent, multi-engine import pipeline:
 
 ### Omnix Common Format (OCF) & Fail-Fast Migration Pipeline
 
-Omnix supports importing pre-sanitized catalog and inventory feeds via **Omnix Common Format (`"format": "omnix_common_v1"` or legacy `"omnix_catalog_v1"`)**. For the complete Drupal 7 / Ubercart export, cleanup, BackOffice order import, and enrichment workflow, see [**Migration Workflow**](../MIGRATION_WORKFLOW.md).
+Omnix supports importing pre-sanitized catalog and inventory feeds via **Omnix Common Format (`"format": "omnix_common_v1"` or legacy `"omnix_catalog_v1"`)**. For the complete Drupal 7 / Ubercart export, cleanup, BackOffice order import, and enrichment workflow, see [**Migration Workflow**](MIGRATION_WORKFLOW.md).
 
 - **Pre-Import Sanitization (`tools/run_migration_pipeline.sh`):** Legacy dumps must be sanitized before Desktop import via `tools/clean_migration_json.py` + `tools/coin_sanitizer.py`. This keeps monarch sections scoped strictly to `Great Britain` in `Coins`, isolates specialty sections (`Proof & Mint Sets`, `Bulk Lots & Accumulations`) to `All Countries` (`countryId = null`), eliminates pseudo-countries, materializes `sets[]`, prunes dangling `member_skus`, downgrades zero-price `FOR_SALE` items to `OWNED`, and strips buyer PII unconditionally.
 - **Strict Format Detection (`OcfQuickJsImporter.isOcfFormat`):** Payloads must explicitly specify `"format": "omnix_common_v1"` or `"omnix_catalog_v1"` (and must not carry native `dbSchemaVersion`).

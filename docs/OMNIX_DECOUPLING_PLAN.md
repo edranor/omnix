@@ -33,15 +33,15 @@ flowchart LR
 
 ## Codebase Audit Baseline
 
-- **Clean UI/Core boundary:** Only `shared/src/commonMain/kotlin/org/edranor/omnix/core/utils/ImageMemoryCache.kt` and `ImageBitmapUtils.kt` import `androidx.compose` inside non-UI packages; both stay in `:shared`.
+- **Clean UI/Core boundary:** Only `../shared/src/commonMain/kotlin/org/edranor/omnix/core/utils/ImageMemoryCache.kt` and `ImageBitmapUtils.kt` import `androidx.compose` inside non-UI packages; both stay in `:shared`.
 - **3 direct `OmnixDatabase` leaks in UI:**
-  - `shared/src/commonMain/kotlin/org/edranor/omnix/feature/settings/ui/SettingsScreen.kt`
-  - `shared/src/commonMain/kotlin/org/edranor/omnix/feature/storefront/ui/StorefrontInventoryPanel.kt`
-  - `shared/src/commonMain/kotlin/org/edranor/omnix/feature/settings/ui/tabs/SettingsStorefrontTab.kt`
+  - `../shared/src/commonMain/kotlin/org/edranor/omnix/feature/settings/ui/SettingsScreen.kt`
+  - `../shared/src/commonMain/kotlin/org/edranor/omnix/feature/storefront/ui/StorefrontInventoryPanel.kt`
+  - `../shared/src/commonMain/kotlin/org/edranor/omnix/feature/settings/ui/tabs/SettingsStorefrontTab.kt`
 - **Synchronous repository methods:** Several methods in `ImageRepository` and `ReferenceItemsRepository` are non-`suspend`, which would block threads in a remote Ktor client.
-- **Content-addressed image BLOBs:** `shared/src/commonMain/sqldelight/org/edranor/omnix/database/Collectibles.sq` already stores `images(hash, image_data BLOB, rights_status)` keyed by SHA-256 `hash` (alongside `image_index` visual search BLOBs).
-- **Multi-database workspace:** `desktopApp/src/main/kotlin/org/edranor/omnix/AppOrchestrator.kt` manages multiple `.db` files in a workspace directory, including Storefront deletion locks (`inventory_item_storefront`).
-- **Existing embedded HTTP surface:** `shared/src/jvmMain/kotlin/org/edranor/omnix/feature/api/JvmEmbeddedApiServer.kt` already exposes `/api/status`, `/api/clip-image`, `/api/upload-photo`, `/camera`, `/api/identify-stamp`, `/api/visual-search`, and `/api/sync/*`.
+- **Content-addressed image BLOBs:** `../shared/src/commonMain/sqldelight/org/edranor/omnix/database/Collectibles.sq` already stores `images(hash, image_data BLOB, rights_status)` keyed by SHA-256 `hash` (alongside `image_index` visual search BLOBs).
+- **Multi-database workspace:** `../desktopApp/src/main/kotlin/org/edranor/omnix/AppOrchestrator.kt` manages multiple `.db` files in a workspace directory, including Storefront deletion locks (`inventory_item_storefront`).
+- **Existing embedded HTTP surface:** `../shared/src/jvmMain/kotlin/org/edranor/omnix/feature/api/JvmEmbeddedApiServer.kt` already exposes `/api/status`, `/api/clip-image`, `/api/upload-photo`, `/camera`, `/api/identify-stamp`, `/api/visual-search`, and `/api/sync/*`.
 
 ---
 
@@ -88,7 +88,7 @@ flowchart LR
 
 **Goal:** Allow Omnix Desktop, Android, and iOS GUIs to operate as thin clients against `:omnix-daemon`.
 
-1. **Implement `RemoteWarehouseEngine` using Ktor Client** (already configured for JVM, Android, and iOS in `shared/build.gradle.kts`):
+1. **Implement `RemoteWarehouseEngine` using Ktor Client** (already configured for JVM, Android, and iOS in `../shared/build.gradle.kts`):
    - Implements `WarehouseEngine` and all 26 repository interfaces over `/api/v1/warehouses/{db}/rpc`.
    - Subscribes to the daemon SSE change-feed (with automatic reconnect + cursor catch-up) to re-emit affected `Flow`s transparently to ViewModels.
    - Delegates batch imports, exports, and visual search directly to the daemon.
