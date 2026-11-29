@@ -21,3 +21,5 @@ node_modules/
 tools/scratch_scripts/
 __pycache__/
 *.pyc
+export/
+

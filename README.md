@@ -292,5 +292,6 @@ This project is dual-licensed:
 
 - **Open Source**: The source code in this repository is licensed under the [GNU General Public License v3.0 (GPLv3)](LICENSE).
 - **Commercial/App Stores**: Official distributions of this application on platforms like the Apple App Store are distributed under a proprietary license to comply with platform Terms of Service.
+- **Third-Party Assets**: Bundled fonts and third-party notices are documented in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 If you would like to contribute to this project, please read the [CONTRIBUTING.md](CONTRIBUTING.md) which includes details on our Contributor License Agreement (CLA) required to maintain this dual-licensing model.
