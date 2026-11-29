@@ -1,0 +1,16 @@
+#!/bin/bash
+echo "================================================================"
+echo "🧪 Running Pre-Push Checks (JVM Unit Tests)"
+echo "================================================================"
+
+./gradlew :shared:jvmTest :desktopApp:test --daemon
+
+status=$?
+
+if [ "$status" = 0 ] ; then
+    echo "✅ Tests passed! Pushing..."
+    exit 0
+else
+    echo "❌ Tests failed! Fix failing tests before pushing."
+    exit 1
+fi

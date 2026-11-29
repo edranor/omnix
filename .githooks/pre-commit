@@ -1,9 +1,16 @@
 #!/bin/bash
+STAGED_KT=$(git diff --cached --name-only --diff-filter=ACMR -- '*.kt' '*.kts')
+
+if [ -z "$STAGED_KT" ]; then
+    echo "ℹ️ No Kotlin files staged — skipping static analysis."
+    exit 0
+fi
+
 echo "================================================================"
-echo "🚀 Running Pre-Commit Checks (Linters & Tests)"
+echo "🚀 Running Pre-Commit Checks (ktlint & detekt)"
 echo "================================================================"
 
-./gradlew check --daemon
+./gradlew ktlintCheck detekt --daemon
 
 # Store the exit code of the gradle command
 status=$?
