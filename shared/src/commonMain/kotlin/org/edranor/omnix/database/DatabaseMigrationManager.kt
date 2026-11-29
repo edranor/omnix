@@ -19,6 +19,7 @@ package org.edranor.omnix.database
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.db.SqlSchema
 import kotlinx.serialization.encodeToString
 import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.serialization.AppJson
@@ -40,22 +41,9 @@ class DatabaseMigrationManager {
         executePragma(driver, "PRAGMA busy_timeout = 30000;")
         executePragma(driver, "PRAGMA journal_mode = WAL;")
         executePragma(driver, "PRAGMA synchronous = NORMAL;")
-        val currentVer = getCurrentVersion(driver)
-        val schemaVer = OmnixDatabase.Schema.version
 
-        if (currentVer == 0L) {
-            if (!isSchemaPresent(driver)) {
-                try {
-                    OmnixDatabase.Schema.create(driver).value
-                } catch (e: Exception) {
-                    OmnixLogger.w("DatabaseMigrationManager", "Schema create encountered non-fatal error: ${e.message}")
-                }
-            }
-            driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
-        } else if (currentVer < schemaVer) {
-            OmnixDatabase.Schema.migrate(driver, currentVer, schemaVer).value
-            driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
-        }
+        val database = OmnixDatabase(driver)
+        applySchema(driver, database, OmnixDatabase.Schema)
 
         ensureDefaultCountrySeeded(driver)
         ensureAutoUuidTriggersExist(driver)
@@ -64,6 +52,115 @@ class DatabaseMigrationManager {
         // Clean up orphaned inventory rows left by deleted reference items before reconciling FOR_SALE status.
         cleanupOrphanedInventoryItems(driver)
         reconcileForSaleValidation(driver)
+    }
+
+    internal fun applySchema(
+        driver: SqlDriver,
+        database: OmnixDatabase,
+        schema: SqlSchema<QueryResult.Value<Unit>>,
+    ) {
+        val targetVersion = schema.version
+        val currentVersion = getCurrentVersion(driver)
+
+        check(currentVersion >= 0L) {
+            "Omnix database has invalid schema version $currentVersion."
+        }
+
+        check(currentVersion <= targetVersion) {
+            "Omnix database schema version $currentVersion is newer than supported version $targetVersion. " +
+                "Please upgrade Omnix before opening this database."
+        }
+
+        if (currentVersion == 0L) {
+            if (!isSchemaPresent(driver)) {
+                database.transaction {
+                    schema.create(driver).value
+                    setUserVersion(driver, targetVersion)
+                }
+                return
+            }
+
+            // Adopt an existing pre-versioning v1 database and apply any pending migrations forward.
+            if (LEGACY_BASELINE_VERSION < targetVersion) {
+                migrateWithForeignKeysDisabled(
+                    driver = driver,
+                    database = database,
+                    schema = schema,
+                    fromVersion = LEGACY_BASELINE_VERSION,
+                    toVersion = targetVersion,
+                )
+            } else {
+                database.transaction {
+                    setUserVersion(driver, targetVersion)
+                }
+            }
+            return
+        }
+
+        if (currentVersion < targetVersion) {
+            OmnixLogger.d(
+                TAG,
+                "Migrating Omnix database schema from v$currentVersion to v$targetVersion",
+            )
+            migrateWithForeignKeysDisabled(
+                driver = driver,
+                database = database,
+                schema = schema,
+                fromVersion = currentVersion,
+                toVersion = targetVersion,
+            )
+        }
+    }
+
+    private fun migrateWithForeignKeysDisabled(
+        driver: SqlDriver,
+        database: OmnixDatabase,
+        schema: SqlSchema<QueryResult.Value<Unit>>,
+        fromVersion: Long,
+        toVersion: Long,
+    ) {
+        driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+        try {
+            database.transaction {
+                schema.migrate(driver, fromVersion, toVersion).value
+                verifyForeignKeyIntegrity(driver)
+                setUserVersion(driver, toVersion)
+            }
+        } finally {
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+        }
+    }
+
+    private fun verifyForeignKeyIntegrity(driver: SqlDriver) {
+        val violation =
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA foreign_key_check;",
+                mapper = { cursor ->
+                    val message =
+                        if (cursor.next().value) {
+                            val table = cursor.getString(0) ?: "unknown"
+                            val rowId = cursor.getLong(1)
+                            val parent = cursor.getString(2) ?: "unknown"
+                            "table=$table, rowid=$rowId, parent=$parent"
+                        } else {
+                            null
+                        }
+                    QueryResult.Value(message)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+        check(violation == null) {
+            "Foreign key violation detected after schema migration ($violation)"
+        }
+    }
+
+    private fun setUserVersion(
+        driver: SqlDriver,
+        version: Long,
+    ) {
+        driver.execute(null, "PRAGMA user_version = $version;", 0)
     }
 
     /**
@@ -340,7 +437,7 @@ class DatabaseMigrationManager {
             binders = null,
         ).value
 
-    private fun getCurrentVersion(driver: SqlDriver): Long =
+    internal fun getCurrentVersion(driver: SqlDriver): Long =
         driver.executeQuery(
             identifier = null,
             sql = "PRAGMA user_version;",
@@ -399,5 +496,10 @@ class DatabaseMigrationManager {
             val jsonString = AppJson.encodeToString(TransformationRulesManager.DEFAULT_RULES)
             database.collectiblesQueries.upsertSystemSetting("global_transformation_rules", jsonString)
         }
+    }
+
+    companion object {
+        private const val TAG = "DatabaseMigrationManager"
+        private const val LEGACY_BASELINE_VERSION = 1L
     }
 }
