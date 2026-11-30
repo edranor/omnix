@@ -232,9 +232,13 @@ fun SettingsFinancialTab(
             }
         }
 
-        org.edranor.omnix.feature.valuation.ui.MetalSpotRatesPanel(
-            defaultCurrency = state.defaultCurrency.ifBlank { "USD" },
-        )
+        val resolvedValuationViewModel = org.edranor.omnix.feature.valuation.ui.resolveValuationViewModel()
+        if (resolvedValuationViewModel != null) {
+            org.edranor.omnix.feature.valuation.ui.MetalSpotRatesPanel(
+                defaultCurrency = state.defaultCurrency.ifBlank { "USD" },
+                viewModel = resolvedValuationViewModel,
+            )
+        }
 
         // Multi-Currency & Valuation Context Card
         Card(

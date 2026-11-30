@@ -40,6 +40,7 @@ kotlin {
         namespace = "org.edranor.omnix.core"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
     }
 
     iosArm64()

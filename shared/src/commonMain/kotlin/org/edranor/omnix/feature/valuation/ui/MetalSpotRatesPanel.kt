@@ -49,7 +49,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
 import org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel
-import org.koin.compose.viewmodel.koinViewModel
 
 private val SUPPORTED_METALS =
     listOf(
@@ -67,7 +66,7 @@ private val SUPPORTED_METALS =
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod")
 fun MetalSpotRatesPanel(
     defaultCurrency: String = "USD",
-    viewModel: ValuationWorkbenchViewModel = koinViewModel(),
+    viewModel: ValuationWorkbenchViewModel,
 ) {
     val state by viewModel.state.collectAsState()
     val ratesByCode = remember(state.metalSpotRates) { state.metalSpotRates.associateBy { it.metalCode.uppercase() } }
