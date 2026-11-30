@@ -58,6 +58,7 @@ import org.edranor.omnix.feature.catalog.ui.CatalogPriceDialog
 import org.edranor.omnix.feature.catalog.ui.DetailFieldData
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
+import org.edranor.omnix.feature.valuation.ui.ValuationWorkbenchSection
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 
@@ -262,6 +263,13 @@ fun CatalogsTab(
                 }
             }
         }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+
+        ValuationWorkbenchSection(
+            item = item,
+            currencies = currencies,
+        )
     }
 
     if (showDialog) {

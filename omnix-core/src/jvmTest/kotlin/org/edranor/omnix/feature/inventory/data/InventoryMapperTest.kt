@@ -234,6 +234,9 @@ class InventoryMapperTest {
                 location = "",
                 locations_string = "",
                 sku = null,
+                valuation_basis = "MANUAL",
+                valuation_reviewed_at = null,
+                valuation_locked = 0L,
             )
 
         val model = view.toDomainModel()

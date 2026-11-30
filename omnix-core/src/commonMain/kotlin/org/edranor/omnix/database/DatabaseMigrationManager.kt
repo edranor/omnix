@@ -44,6 +44,7 @@ class DatabaseMigrationManager {
 
         val database = OmnixDatabase(driver)
         applySchema(driver, database, OmnixDatabase.Schema)
+        ensureValuationSchema(driver)
 
         ensureDefaultCountrySeeded(driver)
         ensureAutoUuidTriggersExist(driver)
@@ -497,6 +498,317 @@ class DatabaseMigrationManager {
         if (existing == null) {
             val jsonString = AppJson.encodeToString(TransformationRulesManager.DEFAULT_RULES)
             database.collectiblesQueries.upsertSystemSetting("global_transformation_rules", jsonString)
+        }
+    }
+
+    /**
+     * Idempotently ensures the Collector-Assisted Valuation Workbench tables and `inventory_item_financial`
+     * provenance columns exist on existing 1.0.0 databases without bumping `omnix.version`.
+     */
+    @Suppress("LongMethod")
+    private fun ensureValuationSchema(driver: SqlDriver) {
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS reference_market_comp (
+                    id TEXT PRIMARY KEY,
+                    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+                    market_state TEXT NOT NULL CHECK (length(trim(market_state)) > 0),
+                    grade_label TEXT,
+                    sale_price REAL NOT NULL CHECK (sale_price >= 0),
+                    shipping_cost REAL NOT NULL DEFAULT 0.0 CHECK (shipping_cost >= 0),
+                    currency_code TEXT NOT NULL DEFAULT 'USD',
+                    sale_date TEXT NOT NULL CHECK (length(trim(sale_date)) > 0),
+                    source_name TEXT NOT NULL CHECK (length(trim(source_name)) > 0),
+                    source_url TEXT,
+                    is_excluded INTEGER NOT NULL DEFAULT 0 CHECK (is_excluded IN (0, 1)),
+                    is_pinned INTEGER NOT NULL DEFAULT 0 CHECK (is_pinned IN (0, 1)),
+                    notes TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_ref_market_comp_item_state ON reference_market_comp(reference_item_id, market_state);",
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_ref_market_comp_item_date ON reference_market_comp(reference_item_id, sale_date DESC);",
+                0,
+            )
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS reference_catalog_baseline (
+                    id TEXT PRIMARY KEY,
+                    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+                    market_state TEXT NOT NULL CHECK (length(trim(market_state)) > 0),
+                    catalog_value REAL NOT NULL CHECK (catalog_value >= 0),
+                    currency_code TEXT NOT NULL DEFAULT 'USD',
+                    catalog_source TEXT NOT NULL CHECK (length(trim(catalog_source)) > 0),
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE (reference_item_id, market_state, catalog_source)
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_ref_cat_baseline_item ON reference_catalog_baseline(reference_item_id);",
+                0,
+            )
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS valuation_rule (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+                    category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
+                    country_id TEXT REFERENCES country(id) ON DELETE CASCADE,
+                    year_from INTEGER,
+                    year_to INTEGER,
+                    market_state TEXT,
+                    rule_type TEXT NOT NULL CHECK (rule_type IN ('CATALOG_PERCENTAGE', 'BULK_FLOOR')),
+                    multiplier REAL CHECK (multiplier IS NULL OR multiplier >= 0),
+                    max_catalog_threshold REAL CHECK (max_catalog_threshold IS NULL OR max_catalog_threshold >= 0),
+                    fixed_floor_value REAL CHECK (fixed_floor_value IS NULL OR fixed_floor_value >= 0),
+                    currency_code TEXT NOT NULL DEFAULT 'USD',
+                    priority INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_valuation_rule_priority ON valuation_rule(priority DESC, name ASC);",
+                0,
+            )
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS metal_spot_rate (
+                    metal_code TEXT PRIMARY KEY CHECK (length(trim(metal_code)) > 0),
+                    price_per_troy_oz REAL NOT NULL CHECK (price_per_troy_oz >= 0),
+                    currency_code TEXT NOT NULL DEFAULT 'USD',
+                    source_name TEXT NOT NULL DEFAULT 'Manual',
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+
+            val existingCols =
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "PRAGMA table_info(inventory_item_financial);",
+                    mapper = { cursor ->
+                        val cols = mutableSetOf<String>()
+                        while (cursor.next().value) {
+                            cursor.getString(1)?.let { cols.add(it.lowercase()) }
+                        }
+                        QueryResult.Value(cols)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+
+            var altered = false
+            if ("valuation_basis" !in existingCols) {
+                driver.execute(
+                    null,
+                    "ALTER TABLE inventory_item_financial ADD COLUMN valuation_basis TEXT NOT NULL DEFAULT 'MANUAL';",
+                    0,
+                )
+                altered = true
+            }
+            if ("valuation_reviewed_at" !in existingCols) {
+                driver.execute(
+                    null,
+                    "ALTER TABLE inventory_item_financial ADD COLUMN valuation_reviewed_at TEXT;",
+                    0,
+                )
+                altered = true
+            }
+            if ("valuation_locked" !in existingCols) {
+                driver.execute(
+                    null,
+                    "ALTER TABLE inventory_item_financial ADD COLUMN valuation_locked INTEGER NOT NULL DEFAULT 0 CHECK (valuation_locked IN (0, 1));",
+                    0,
+                )
+                altered = true
+            }
+
+            if (altered) {
+                driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
+                driver.execute(
+                    null,
+                    """
+                    CREATE VIEW inventory_item_view AS
+                    SELECT
+                        i.id,
+                        i.lot_id,
+                        lot.name AS lot_name,
+                        lot.lot_type AS lot_type,
+                        i.reference_item_id,
+                        i.condition_id,
+                        i.status,
+                        i.custom_attributes,
+                        i.created_at,
+                        iif.currency,
+                        iif.purchase_price,
+                        iif.original_purchase_price,
+                        iif.original_currency,
+                        iif.cost_additional,
+                        iif.current_value,
+                        iif.sold_price,
+                        COALESCE(iif.valuation_basis, 'MANUAL') AS valuation_basis,
+                        iif.valuation_reviewed_at,
+                        COALESCE(iif.valuation_locked, 0) AS valuation_locked,
+                        i.acquisition_date,
+                        i.acquisition_date_num,
+                        i.sold_date,
+                        i.sold_date_num,
+                        i.acquired_from,
+                        i.sold_to,
+                        i.disposition_notes,
+                        iic.cert_service,
+                        iic.cert_number,
+                        iic.cert_grade,
+                        iic.cert_url,
+                        COALESCE(
+                            NULLIF(TRIM(iis.sku), ''),
+                            NULLIF(TRIM(json_extract(riv.details, '$.SKU')), ''),
+                            NULLIF(TRIM(json_extract(riv.details, '$.sku')), '')
+                        ) AS sku,
+                        CASE
+                            WHEN iif.sold_price IS NOT NULL THEN iif.sold_price - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
+                            ELSE NULL
+                        END AS realized_gain_loss,
+                        CASE
+                            WHEN iif.current_value IS NOT NULL THEN iif.current_value - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
+                            ELSE NULL
+                        END AS unrealized_gain_loss,
+                        cond.code AS condition_code,
+                        cond.code AS condition_grade,
+                        cond.description AS condition_description,
+                        riv.title,
+                        riv.category_id,
+                        riv.country_name,
+                        riv.issue_year,
+                        riv.section_id,
+                        riv.section_name,
+                        riv.section_display_name,
+                        NULLIF(COALESCE(
+                            (SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1),
+                            riv.primary_image_path
+                        ), '') AS primary_image_path,
+                        NULLIF((SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS inventory_image_path,
+                        COALESCE(
+                            (SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY sort_order ASC, created_at ASC)),
+                            ''
+                        ) AS all_inventory_images_string,
+                        riv.catalog_code,
+                        riv.catalog_code_prefix,
+                        riv.catalog_code_number,
+                        riv.catalog_code_suffix,
+                        riv.face_value,
+                        riv.face_value_num,
+                        riv.face_value_inscription,
+                        riv.additional_text,
+                        riv.issue_date,
+                        riv.issue_date_num,
+                        riv.details,
+                        COALESCE(
+                            (SELECT SUM(loc.quantity)
+                             FROM inventory_item_location_view loc
+                             WHERE loc.inventory_item_id = i.id),
+                            0
+                        ) AS quantity,
+                        COALESCE(
+                            (SELECT loc.location_name
+                             FROM inventory_item_location_view loc
+                             WHERE loc.inventory_item_id = i.id
+                             ORDER BY loc.location_name ASC LIMIT 1),
+                            ''
+                        ) AS location,
+                        COALESCE(
+                            (SELECT GROUP_CONCAT(loc.location_id || '::' || COALESCE(loc.location_name, '') || '::' || loc.quantity, '|||')
+                             FROM inventory_item_location_view loc
+                             WHERE loc.inventory_item_id = i.id),
+                            ''
+                        ) AS locations_string
+                    FROM inventory_item i
+                    LEFT JOIN inventory_lot lot ON i.lot_id = lot.id
+                    LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
+                    LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
+                    LEFT JOIN inventory_item_storefront iis ON i.id = iis.inventory_item_id
+                    LEFT JOIN condition_grade cond ON i.condition_id = cond.id
+                    LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
+                    """.trimIndent(),
+                    0,
+                )
+            }
+
+            // Upgrade legacy 1.0.0 inventory_item_valuation_history if it still has the restrictive CHECK constraint
+            val historySql =
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'inventory_item_valuation_history';",
+                    mapper = { cursor ->
+                        QueryResult.Value(if (cursor.next().value) cursor.getString(0) else null)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            if (historySql != null && historySql.contains("INSURANCE_APPRAISAL", ignoreCase = true)) {
+                driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+                try {
+                    driver.execute(
+                        null,
+                        """
+                        CREATE TABLE inventory_item_valuation_history_new (
+                            id TEXT PRIMARY KEY,
+                            inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
+                            valuation_date TEXT NOT NULL CHECK (length(trim(valuation_date)) > 0),
+                            valuation_date_num INTEGER CHECK (valuation_date_num IS NULL OR (valuation_date_num >= 10000101 AND valuation_date_num <= 99991231)),
+                            value REAL NOT NULL CHECK (value >= 0),
+                            currency TEXT NOT NULL DEFAULT 'USD' REFERENCES currency_rate(code) ON DELETE RESTRICT,
+                            valuation_type TEXT NOT NULL DEFAULT 'MANUAL' CHECK (length(trim(valuation_type)) > 0),
+                            notes TEXT,
+                            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                        );
+                        """.trimIndent(),
+                        0,
+                    )
+                    driver.execute(
+                        null,
+                        """
+                        INSERT INTO inventory_item_valuation_history_new (
+                            id, inventory_item_id, valuation_date, valuation_date_num, value, currency, valuation_type, notes, created_at
+                        )
+                        SELECT id, inventory_item_id, valuation_date, valuation_date_num, value, currency, valuation_type, notes, created_at
+                        FROM inventory_item_valuation_history;
+                        """.trimIndent(),
+                        0,
+                    )
+                    driver.execute(null, "DROP TABLE inventory_item_valuation_history;", 0)
+                    driver.execute(null, "ALTER TABLE inventory_item_valuation_history_new RENAME TO inventory_item_valuation_history;", 0)
+                    driver.execute(
+                        null,
+                        "CREATE INDEX IF NOT EXISTS idx_inv_val_hist_item_date ON inventory_item_valuation_history(inventory_item_id, valuation_date_num DESC);",
+                        0,
+                    )
+                } finally {
+                    driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+                }
+            }
+        } catch (e: Exception) {
+            OmnixLogger.w(TAG, "ensureValuationSchema skipped: ${e.message}")
         }
     }
 

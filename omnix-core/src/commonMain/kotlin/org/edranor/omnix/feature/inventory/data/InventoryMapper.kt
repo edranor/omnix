@@ -148,6 +148,9 @@ fun Inventory_item_view.toDomainModel(): InventoryItemModel {
                 soldPrice = sold_price,
                 realizedGainLoss = realized_gain_loss,
                 unrealizedGainLoss = unrealized_gain_loss,
+                valuationBasis = valuation_basis,
+                valuationReviewedAt = valuation_reviewed_at,
+                valuationLocked = valuation_locked != 0L,
             )
         } else {
             null

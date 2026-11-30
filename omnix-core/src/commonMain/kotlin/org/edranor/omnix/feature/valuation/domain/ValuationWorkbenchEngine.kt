@@ -1,0 +1,400 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.valuation.domain
+
+import kotlin.math.round
+
+/**
+ * Pure Kotlin domain engine for the Collector-Assisted Valuation Workbench.
+ *
+ * Handles:
+ * - Currency normalization using `currency_rate.rate_to_base`
+ * - State-stratified comparable sales statistics (never mixing Used & MNH)
+ * - Transparent realization % and bulk-floor rule evaluation
+ * - Side-by-side auditable [ValuationSuggestion] assembly for the Assisted Value Picker
+ */
+object ValuationWorkbenchEngine {
+    /**
+     * Converts [amount] from [fromCurrency] to [toCurrency] using a map of `currencyCode -> rateToBase`
+     * (where `rateToBase` is the value of 1 unit of that currency in the workspace base currency).
+     */
+    fun convertCurrency(
+        amount: Double,
+        fromCurrency: String,
+        toCurrency: String,
+        ratesToBase: Map<String, Double>,
+    ): Double? {
+        val from = fromCurrency.trim().uppercase()
+        val to = toCurrency.trim().uppercase()
+        if (from == to) return amount
+        val fromRate = ratesToBase[from]?.takeIf { it > 0.0 } ?: return null
+        val toRate = ratesToBase[to]?.takeIf { it > 0.0 } ?: return null
+        return (amount * fromRate) / toRate
+    }
+
+    /**
+     * Summarizes [comps] grouped by discrete `marketState` (case-insensitive), normalized into [targetCurrency].
+     * Comps marked `isExcluded = true` are counted in `excludedCount` and omitted from statistics.
+     */
+    fun summarizeCompsByState(
+        comps: List<MarketCompModel>,
+        targetCurrency: String,
+        ratesToBase: Map<String, Double>,
+    ): List<StateCompSummary> {
+        val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
+        val grouped = comps.groupBy { it.marketState.trim().lowercase() }
+
+        return grouped.entries.mapNotNull { (state, stateComps) ->
+            val excludedCount = stateComps.count { it.isExcluded }
+            val included = stateComps.filterNot { it.isExcluded }
+            val normalizedTotals =
+                included.mapNotNull { comp ->
+                    convertCurrency(
+                        amount = comp.totalPrice,
+                        fromCurrency = comp.currencyCode,
+                        toCurrency = normalizedTarget,
+                        ratesToBase = ratesToBase,
+                    )
+                }.sorted()
+
+            if (normalizedTotals.isEmpty()) return@mapNotNull null
+
+            val median = computeMedian(normalizedTotals)
+            val low = normalizedTotals.first()
+            val high = normalizedTotals.last()
+            val latestDate = included.map { it.saleDate }.maxOrNull()
+            val pinned = included.firstOrNull { it.isPinned }
+
+            StateCompSummary(
+                marketState = state,
+                includedCount = normalizedTotals.size,
+                excludedCount = excludedCount,
+                median = roundCents(median),
+                low = roundCents(low),
+                high = roundCents(high),
+                currencyCode = normalizedTarget,
+                latestSaleDate = latestDate,
+                pinnedComp = pinned,
+            )
+        }.sortedBy { it.marketState }
+    }
+
+    /**
+     * Selects the highest-priority matching [ValuationRuleModel] for an item context.
+     */
+    fun findMatchingRule(
+        rules: List<ValuationRuleModel>,
+        categoryId: String?,
+        countryId: String?,
+        issueYear: Int?,
+        marketState: String?,
+        catalogValueInTarget: Double?,
+        targetCurrency: String,
+        ratesToBase: Map<String, Double>,
+    ): ValuationRuleModel? {
+        val normalizedState = marketState?.trim()?.lowercase()
+        return rules
+            .sortedByDescending { it.priority }
+            .firstOrNull { rule ->
+                matchesScope(
+                    rule = rule,
+                    categoryId = categoryId,
+                    countryId = countryId,
+                    issueYear = issueYear,
+                    marketState = normalizedState,
+                    catalogValueInTarget = catalogValueInTarget,
+                    targetCurrency = targetCurrency,
+                    ratesToBase = ratesToBase,
+                )
+            }
+    }
+
+    /**
+     * Evaluates a single [ValuationRuleModel] against an optional [baseline], returning a transparent
+     * [ValuationSuggestion] in [targetCurrency] if applicable.
+     */
+    fun evaluateRule(
+        rule: ValuationRuleModel,
+        baseline: CatalogBaselineModel?,
+        targetCurrency: String,
+        ratesToBase: Map<String, Double>,
+    ): ValuationSuggestion? {
+        val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
+        return when (rule.ruleType) {
+            ValuationRuleType.CATALOG_PERCENTAGE -> {
+                val base = baseline ?: return null
+                val mult = rule.multiplier?.takeIf { it >= 0.0 } ?: return null
+                val convertedBaseline =
+                    convertCurrency(base.catalogValue, base.currencyCode, normalizedTarget, ratesToBase)
+                        ?: return null
+                val computed = roundCents(convertedBaseline * mult)
+                val pct = round(mult * 100.0).toInt()
+                ValuationSuggestion(
+                    basis = ValuationBasis.CATALOG_RULE,
+                    label = "${rule.name} ($pct% of ${base.catalogSource})",
+                    amount = computed,
+                    currencyCode = normalizedTarget,
+                    explanation = "$pct% × ${formatMoney(
+                        convertedBaseline,
+                        normalizedTarget,
+                    )} (${MarketStates.displayName(base.marketState)})",
+                )
+            }
+            ValuationRuleType.BULK_FLOOR -> {
+                val floor = rule.fixedFloorValue?.takeIf { it >= 0.0 } ?: return null
+                val convertedFloor =
+                    convertCurrency(floor, rule.currencyCode, normalizedTarget, ratesToBase)
+                        ?: return null
+                ValuationSuggestion(
+                    basis = ValuationBasis.BULK_FLOOR,
+                    label = "${rule.name} (Bulk Floor)",
+                    amount = roundCents(convertedFloor),
+                    currencyCode = normalizedTarget,
+                    explanation = "Fixed bulk floor rule (${rule.name})",
+                )
+            }
+        }
+    }
+
+    /**
+     * Assembles all transparent valuation signals side-by-side for the Inventory Assisted Value Picker.
+     */
+    @Suppress("LongParameterList", "LongMethod")
+    fun buildSuggestions(
+        targetCurrency: String,
+        ratesToBase: Map<String, Double>,
+        marketState: String?,
+        categoryId: String?,
+        countryId: String?,
+        issueYear: Int?,
+        purchasePrice: Double? = null,
+        faceValueNum: Double? = null,
+        faceValueCurrency: String? = null,
+        metalSpec: PreciousMetalSpec? = null,
+        spotRates: List<MetalSpotRateModel> = emptyList(),
+        comps: List<MarketCompModel> = emptyList(),
+        baselines: List<CatalogBaselineModel> = emptyList(),
+        rules: List<ValuationRuleModel> = emptyList(),
+    ): List<ValuationSuggestion> {
+        val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
+        val normalizedState = marketState?.trim()?.lowercase()
+        val suggestions = mutableListOf<ValuationSuggestion>()
+
+        // 1. Logged Comps (matching state first, otherwise all available states)
+        val summaries = summarizeCompsByState(comps, normalizedTarget, ratesToBase)
+        val stateSummary =
+            if (!normalizedState.isNullOrBlank()) {
+                summaries.firstOrNull { it.marketState == normalizedState }
+            } else {
+                summaries.firstOrNull()
+            }
+        if (stateSummary != null) {
+            val stateLabel = MarketStates.displayName(stateSummary.marketState)
+            val dateHint = stateSummary.latestSaleDate?.let { ", latest $it" }.orEmpty()
+            suggestions.add(
+                ValuationSuggestion(
+                    basis = ValuationBasis.COMPS_MEDIAN,
+                    label = "Logged Comps ($stateLabel)",
+                    amount = stateSummary.median,
+                    currencyCode = normalizedTarget,
+                    explanation = "Median of ${stateSummary.includedCount} comp(s) (${formatMoney(
+                        stateSummary.low,
+                        normalizedTarget,
+                    )}–${formatMoney(stateSummary.high, normalizedTarget)}$dateHint)",
+                ),
+            )
+            stateSummary.pinnedComp?.let { pinned ->
+                val pinnedTotal =
+                    convertCurrency(pinned.totalPrice, pinned.currencyCode, normalizedTarget, ratesToBase)
+                if (pinnedTotal != null) {
+                    suggestions.add(
+                        ValuationSuggestion(
+                            basis = ValuationBasis.COMPS_MEDIAN,
+                            label = "Pinned Comp (${pinned.sourceName})",
+                            amount = roundCents(pinnedTotal),
+                            currencyCode = normalizedTarget,
+                            explanation = "${pinned.saleDate} • ${pinned.gradeLabel ?: stateLabel}",
+                        ),
+                    )
+                }
+            }
+        }
+
+        // 2. State-Based Catalog Baseline + Realization / Bulk-Floor Rule
+        val matchingBaseline =
+            if (!normalizedState.isNullOrBlank()) {
+                baselines.firstOrNull { it.marketState.equals(normalizedState, ignoreCase = true) }
+            } else {
+                baselines.firstOrNull()
+            }
+        val baselineInTarget =
+            matchingBaseline?.let {
+                convertCurrency(it.catalogValue, it.currencyCode, normalizedTarget, ratesToBase)
+            }
+        val matchedRule =
+            findMatchingRule(
+                rules = rules,
+                categoryId = categoryId,
+                countryId = countryId,
+                issueYear = issueYear,
+                marketState = normalizedState ?: matchingBaseline?.marketState,
+                catalogValueInTarget = baselineInTarget,
+                targetCurrency = normalizedTarget,
+                ratesToBase = ratesToBase,
+            )
+        if (matchedRule != null) {
+            evaluateRule(matchedRule, matchingBaseline, normalizedTarget, ratesToBase)?.let {
+                suggestions.add(it)
+            }
+        } else if (matchingBaseline != null && baselineInTarget != null) {
+            suggestions.add(
+                ValuationSuggestion(
+                    basis = ValuationBasis.CATALOG_RULE,
+                    label = "Catalog Baseline (${matchingBaseline.catalogSource})",
+                    amount = roundCents(baselineInTarget),
+                    currencyCode = normalizedTarget,
+                    explanation = "100% of ${matchingBaseline.catalogSource} (${MarketStates.displayName(matchingBaseline.marketState)})",
+                ),
+            )
+        }
+
+        // 3. Precious Metal Melt Floor
+        if (metalSpec != null) {
+            val spot = spotRates.firstOrNull { it.metalCode.equals(metalSpec.metalCode, ignoreCase = true) }
+            if (spot != null) {
+                val melt = MeltValueCalculator.calculateMeltValue(metalSpec, spot, normalizedTarget, ratesToBase)
+                if (melt != null && melt > 0.0) {
+                    val ozRounded = round(metalSpec.fineTroyOz * 10000.0) / 10000.0
+                    suggestions.add(
+                        ValuationSuggestion(
+                            basis = ValuationBasis.MELT_FLOOR,
+                            label = "Melt Value Floor (${metalSpec.metalCode})",
+                            amount = melt,
+                            currencyCode = normalizedTarget,
+                            explanation = "$ozRounded oz fine ${metalSpec.metalCode} @ ${formatMoney(
+                                spot.pricePerTroyOz,
+                                spot.currencyCode,
+                            )}/oz",
+                        ),
+                    )
+                }
+            }
+        }
+
+        // 4. Face Value Floor
+        if (faceValueNum != null && faceValueNum > 0.0 && !faceValueCurrency.isNullOrBlank()) {
+            val faceConverted = convertCurrency(faceValueNum, faceValueCurrency, normalizedTarget, ratesToBase)
+            if (faceConverted != null && faceConverted > 0.0) {
+                suggestions.add(
+                    ValuationSuggestion(
+                        basis = ValuationBasis.FACE_VALUE,
+                        label = "Face Value Floor",
+                        amount = roundCents(faceConverted),
+                        currencyCode = normalizedTarget,
+                        explanation = "Face value (${formatMoney(faceValueNum, faceValueCurrency)})",
+                    ),
+                )
+            }
+        }
+
+        // 5. Cost Basis Reference
+        if (purchasePrice != null && purchasePrice > 0.0) {
+            suggestions.add(
+                ValuationSuggestion(
+                    basis = ValuationBasis.PURCHASE_PRICE,
+                    label = "Cost Basis (Purchase Price)",
+                    amount = roundCents(purchasePrice),
+                    currencyCode = normalizedTarget,
+                    explanation = "Recorded acquisition cost",
+                ),
+            )
+        }
+
+        return suggestions
+    }
+
+    /**
+     * Maps a specimen's condition code/description to a canonical discrete market state when possible.
+     */
+    fun inferMarketStateFromCondition(conditionCode: String?): String? {
+        if (conditionCode.isNullOrBlank()) return null
+        val lower = conditionCode.trim().lowercase()
+        return when {
+            lower in setOf("mnh", "um", "u/m", "mint never hinged", "mint unhinged", "n.h.") -> "mint_unhinged"
+            lower in setOf("mh", "mlh", "vlh", "mint hinged", "mint lightly hinged", "mint") -> "mint_hinged"
+            lower in setOf("mng", "mint no gum", "ng") -> "mint_no_gum"
+            lower == "cto" -> "cto"
+            lower.contains("cover") || lower == "fdc" -> "on_cover"
+            lower.contains("used") || lower in setOf("u", "fu", "vfu", "gu") -> "used"
+            lower.startsWith("pcgs") || lower.startsWith("ngc") || lower.startsWith("pmg") -> "graded_ms_pf"
+            lower in setOf("unc", "bu", "ms", "pf", "proof", "fdc") -> "unc_raw"
+            lower in setOf("xf", "ef", "au") -> "xf_au"
+            lower in setOf("f", "vf", "fine", "very fine") -> "f_vf"
+            lower in setOf("p", "g", "vg", "poor", "good", "very good") -> "g_vg"
+            else -> null
+        }
+    }
+
+    private fun matchesScope(
+        rule: ValuationRuleModel,
+        categoryId: String?,
+        countryId: String?,
+        issueYear: Int?,
+        marketState: String?,
+        catalogValueInTarget: Double?,
+        targetCurrency: String,
+        ratesToBase: Map<String, Double>,
+    ): Boolean {
+        if (rule.categoryId != null && rule.categoryId != categoryId) return false
+        if (rule.countryId != null && rule.countryId != countryId) return false
+        if (rule.yearFrom != null && (issueYear == null || issueYear < rule.yearFrom)) return false
+        if (rule.yearTo != null && (issueYear == null || issueYear > rule.yearTo)) return false
+        if (!rule.marketState.isNullOrBlank() && !rule.marketState.equals(marketState, ignoreCase = true)) return false
+
+        if (rule.maxCatalogThreshold != null) {
+            val catVal = catalogValueInTarget ?: return false
+            val thresholdInTarget =
+                convertCurrency(rule.maxCatalogThreshold, rule.currencyCode, targetCurrency, ratesToBase)
+                    ?: return false
+            if (catVal > thresholdInTarget) return false
+        }
+        return true
+    }
+
+    internal fun computeMedian(sortedValues: List<Double>): Double {
+        require(sortedValues.isNotEmpty())
+        val mid = sortedValues.size / 2
+        return if (sortedValues.size % 2 == 1) {
+            sortedValues[mid]
+        } else {
+            (sortedValues[mid - 1] + sortedValues[mid]) / 2.0
+        }
+    }
+
+    private fun roundCents(value: Double): Double = round(value * 100.0) / 100.0
+
+    private fun formatMoney(
+        value: Double,
+        currency: String,
+    ): String {
+        val cents = round(value * 100.0).toLong()
+        val whole = cents / 100
+        val frac = (cents % 100).toString().padStart(2, '0')
+        return "$currency $whole.$frac"
+    }
+}

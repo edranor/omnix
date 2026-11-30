@@ -43,6 +43,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepo
 import org.edranor.omnix.feature.reports.data.ReportsRepository
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 import org.edranor.omnix.feature.storefront.domain.repository.StorefrontRepository
+import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
 import org.edranor.omnix.importer.CustomScriptRepository
 import org.edranor.omnix.importer.ImportResult
 
@@ -104,6 +105,7 @@ interface CatalogPort {
     val themes: ThemeRepository
     val transformationRules: TransformationRulesRepository
     val prices: ReferenceItemPriceRepository
+    val valuation: ValuationRepository
     val images: ImageRepository
 }
 

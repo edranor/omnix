@@ -1,0 +1,228 @@
+-- ==============================================================================
+-- Collector-Assisted Valuation Workbench Schema (1.0.0)
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS reference_market_comp (
+    id TEXT PRIMARY KEY,
+    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+    market_state TEXT NOT NULL CHECK (length(trim(market_state)) > 0),
+    grade_label TEXT,
+    sale_price REAL NOT NULL CHECK (sale_price >= 0),
+    shipping_cost REAL NOT NULL DEFAULT 0.0 CHECK (shipping_cost >= 0),
+    currency_code TEXT NOT NULL DEFAULT 'USD',
+    sale_date TEXT NOT NULL CHECK (length(trim(sale_date)) > 0),
+    source_name TEXT NOT NULL CHECK (length(trim(source_name)) > 0),
+    source_url TEXT,
+    is_excluded INTEGER NOT NULL DEFAULT 0 CHECK (is_excluded IN (0, 1)),
+    is_pinned INTEGER NOT NULL DEFAULT 0 CHECK (is_pinned IN (0, 1)),
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_ref_market_comp_item_state
+    ON reference_market_comp(reference_item_id, market_state);
+CREATE INDEX IF NOT EXISTS idx_ref_market_comp_item_date
+    ON reference_market_comp(reference_item_id, sale_date DESC);
+
+CREATE TABLE IF NOT EXISTS reference_catalog_baseline (
+    id TEXT PRIMARY KEY,
+    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+    market_state TEXT NOT NULL CHECK (length(trim(market_state)) > 0),
+    catalog_value REAL NOT NULL CHECK (catalog_value >= 0),
+    currency_code TEXT NOT NULL DEFAULT 'USD',
+    catalog_source TEXT NOT NULL CHECK (length(trim(catalog_source)) > 0),
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (reference_item_id, market_state, catalog_source)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ref_cat_baseline_item
+    ON reference_catalog_baseline(reference_item_id);
+
+CREATE TABLE IF NOT EXISTS valuation_rule (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
+    country_id TEXT REFERENCES country(id) ON DELETE CASCADE,
+    year_from INTEGER,
+    year_to INTEGER,
+    market_state TEXT,
+    rule_type TEXT NOT NULL CHECK (rule_type IN ('CATALOG_PERCENTAGE', 'BULK_FLOOR')),
+    multiplier REAL CHECK (multiplier IS NULL OR multiplier >= 0),
+    max_catalog_threshold REAL CHECK (max_catalog_threshold IS NULL OR max_catalog_threshold >= 0),
+    fixed_floor_value REAL CHECK (fixed_floor_value IS NULL OR fixed_floor_value >= 0),
+    currency_code TEXT NOT NULL DEFAULT 'USD',
+    priority INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_valuation_rule_priority
+    ON valuation_rule(priority DESC, name ASC);
+
+CREATE TABLE IF NOT EXISTS metal_spot_rate (
+    metal_code TEXT PRIMARY KEY CHECK (length(trim(metal_code)) > 0),
+    price_per_troy_oz REAL NOT NULL CHECK (price_per_troy_oz >= 0),
+    currency_code TEXT NOT NULL DEFAULT 'USD',
+    source_name TEXT NOT NULL DEFAULT 'Manual',
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ==============================================================================
+-- Market Comps Queries
+-- ==============================================================================
+
+getMarketCompsForReferenceItem:
+SELECT *
+FROM reference_market_comp
+WHERE reference_item_id = :referenceItemId
+ORDER BY is_pinned DESC, sale_date DESC, created_at DESC;
+
+upsertMarketComp:
+INSERT INTO reference_market_comp (
+    id, reference_item_id, market_state, grade_label, sale_price, shipping_cost,
+    currency_code, sale_date, source_name, source_url, is_excluded, is_pinned, notes
+) VALUES (
+    :id, :referenceItemId, :marketState, :gradeLabel, :salePrice, :shippingCost,
+    :currencyCode, :saleDate, :sourceName, :sourceUrl, :isExcluded, :isPinned, :notes
+)
+ON CONFLICT(id) DO UPDATE SET
+    market_state = excluded.market_state,
+    grade_label = excluded.grade_label,
+    sale_price = excluded.sale_price,
+    shipping_cost = excluded.shipping_cost,
+    currency_code = excluded.currency_code,
+    sale_date = excluded.sale_date,
+    source_name = excluded.source_name,
+    source_url = excluded.source_url,
+    is_excluded = excluded.is_excluded,
+    is_pinned = excluded.is_pinned,
+    notes = excluded.notes;
+
+setMarketCompExcluded:
+UPDATE reference_market_comp
+SET is_excluded = :isExcluded
+WHERE id = :id;
+
+setMarketCompPinned:
+UPDATE reference_market_comp
+SET is_pinned = :isPinned
+WHERE id = :id;
+
+deleteMarketComp:
+DELETE FROM reference_market_comp
+WHERE id = :id;
+
+-- ==============================================================================
+-- Catalog Baselines Queries
+-- ==============================================================================
+
+getCatalogBaselinesForReferenceItem:
+SELECT *
+FROM reference_catalog_baseline
+WHERE reference_item_id = :referenceItemId
+ORDER BY market_state ASC, catalog_source ASC;
+
+upsertCatalogBaseline:
+INSERT INTO reference_catalog_baseline (
+    id, reference_item_id, market_state, catalog_value, currency_code, catalog_source, updated_at
+) VALUES (
+    :id, :referenceItemId, :marketState, :catalogValue, :currencyCode, :catalogSource, CURRENT_TIMESTAMP
+)
+ON CONFLICT(reference_item_id, market_state, catalog_source) DO UPDATE SET
+    catalog_value = excluded.catalog_value,
+    currency_code = excluded.currency_code,
+    updated_at = CURRENT_TIMESTAMP;
+
+deleteCatalogBaseline:
+DELETE FROM reference_catalog_baseline
+WHERE id = :id;
+
+-- ==============================================================================
+-- Valuation Rules Queries
+-- ==============================================================================
+
+getAllValuationRules:
+SELECT *
+FROM valuation_rule
+ORDER BY priority DESC, name ASC;
+
+upsertValuationRule:
+INSERT INTO valuation_rule (
+    id, name, category_id, country_id, year_from, year_to, market_state,
+    rule_type, multiplier, max_catalog_threshold, fixed_floor_value, currency_code, priority
+) VALUES (
+    :id, :name, :categoryId, :countryId, :yearFrom, :yearTo, :marketState,
+    :ruleType, :multiplier, :maxCatalogThreshold, :fixedFloorValue, :currencyCode, :priority
+)
+ON CONFLICT(id) DO UPDATE SET
+    name = excluded.name,
+    category_id = excluded.category_id,
+    country_id = excluded.country_id,
+    year_from = excluded.year_from,
+    year_to = excluded.year_to,
+    market_state = excluded.market_state,
+    rule_type = excluded.rule_type,
+    multiplier = excluded.multiplier,
+    max_catalog_threshold = excluded.max_catalog_threshold,
+    fixed_floor_value = excluded.fixed_floor_value,
+    currency_code = excluded.currency_code,
+    priority = excluded.priority;
+
+deleteValuationRule:
+DELETE FROM valuation_rule
+WHERE id = :id;
+
+-- ==============================================================================
+-- Metal Spot Rates Queries
+-- ==============================================================================
+
+getAllMetalSpotRates:
+SELECT *
+FROM metal_spot_rate
+ORDER BY metal_code ASC;
+
+getMetalSpotRateByCode:
+SELECT *
+FROM metal_spot_rate
+WHERE metal_code = :metalCode;
+
+upsertMetalSpotRate:
+INSERT INTO metal_spot_rate (
+    metal_code, price_per_troy_oz, currency_code, source_name, updated_at
+) VALUES (
+    :metalCode, :pricePerTroyOz, :currencyCode, :sourceName, CURRENT_TIMESTAMP
+)
+ON CONFLICT(metal_code) DO UPDATE SET
+    price_per_troy_oz = excluded.price_per_troy_oz,
+    currency_code = excluded.currency_code,
+    source_name = excluded.source_name,
+    updated_at = CURRENT_TIMESTAMP;
+
+deleteMetalSpotRate:
+DELETE FROM metal_spot_rate
+WHERE metal_code = :metalCode;
+
+-- ==============================================================================
+-- Inventory Valuation Provenance & History Queries
+-- ==============================================================================
+
+currentUtcDate:
+SELECT date('now');
+
+updateInventoryValuationProvenance:
+UPDATE inventory_item_financial
+SET
+    currency = :currency,
+    current_value = :currentValue,
+    valuation_basis = :valuationBasis,
+    valuation_reviewed_at = :valuationReviewedAt,
+    valuation_locked = :valuationLocked
+WHERE inventory_item_id = :inventoryItemId;
+
+setInventoryValuationLocked:
+UPDATE inventory_item_financial
+SET valuation_locked = :valuationLocked
+WHERE inventory_item_id = :inventoryItemId;
+
+deleteInventoryItemValuationHistoryEntry:
+DELETE FROM inventory_item_valuation_history
+WHERE id = :id;

@@ -538,6 +538,9 @@ SELECT
     iif.cost_additional,
     iif.current_value,
     iif.sold_price,
+    COALESCE(iif.valuation_basis, 'MANUAL') AS valuation_basis,
+    iif.valuation_reviewed_at,
+    COALESCE(iif.valuation_locked, 0) AS valuation_locked,
     i.acquisition_date,
     i.acquisition_date_num,
     i.sold_date,
@@ -812,10 +815,9 @@ CREATE TABLE inventory_item_valuation_history (
     valuation_date_num INTEGER CHECK (valuation_date_num IS NULL OR (valuation_date_num >= 10000101 AND valuation_date_num <= 99991231)),
     value REAL NOT NULL CHECK (value >= 0),
     currency TEXT NOT NULL DEFAULT 'USD' REFERENCES currency_rate(code) ON DELETE RESTRICT,
-    valuation_type TEXT NOT NULL DEFAULT 'REVALUATION' CHECK (valuation_type IN ('PURCHASE', 'INSURANCE_APPRAISAL', 'REVALUATION', 'OFFER')),
+    valuation_type TEXT NOT NULL DEFAULT 'MANUAL' CHECK (length(trim(valuation_type)) > 0),
     notes TEXT,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (inventory_item_id, valuation_date_num, valuation_type)
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_inv_val_hist_item_date ON inventory_item_valuation_history(inventory_item_id, valuation_date_num DESC);
@@ -850,6 +852,9 @@ CREATE TABLE inventory_item_financial (
     cost_additional REAL DEFAULT 0.0 CHECK (cost_additional IS NULL OR cost_additional >= 0),
     current_value REAL CHECK (current_value IS NULL OR current_value >= 0),
     sold_price REAL CHECK (sold_price IS NULL OR sold_price >= 0),
+    valuation_basis TEXT NOT NULL DEFAULT 'MANUAL',
+    valuation_reviewed_at TEXT,
+    valuation_locked INTEGER NOT NULL DEFAULT 0 CHECK (valuation_locked IN (0, 1)),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -1668,10 +1673,18 @@ FROM inventory_item
 WHERE lot_id = :lotId;
 
 insertInventoryItemFinancial:
-INSERT OR REPLACE INTO inventory_item_financial (
+INSERT INTO inventory_item_financial (
     inventory_item_id, currency, purchase_price, original_purchase_price, original_currency,
     cost_additional, current_value, sold_price
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(inventory_item_id) DO UPDATE SET
+    currency = excluded.currency,
+    purchase_price = excluded.purchase_price,
+    original_purchase_price = excluded.original_purchase_price,
+    original_currency = excluded.original_currency,
+    cost_additional = excluded.cost_additional,
+    current_value = excluded.current_value,
+    sold_price = excluded.sold_price;
 
 deleteInventoryItemFinancial:
 DELETE FROM inventory_item_financial WHERE inventory_item_id = ?;

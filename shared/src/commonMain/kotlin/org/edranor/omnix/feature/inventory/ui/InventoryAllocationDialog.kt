@@ -132,6 +132,12 @@ fun InventoryAllocationDialog(
     var certNumberStr by remember { mutableStateOf("") }
     var certGradeStr by remember { mutableStateOf("") }
     var certUrlStr by remember { mutableStateOf("") }
+    val valuationViewModel: org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel = koinViewModel()
+    var pendingValuationBasis by remember(inventoryItemId) {
+        mutableStateOf<org.edranor.omnix.feature.valuation.domain.ValuationBasis?>(null)
+    }
+    var pendingValuationNotes by remember(inventoryItemId) { mutableStateOf<String?>(null) }
+    var pendingValuationLocked by remember(inventoryItemId) { mutableStateOf<Boolean?>(null) }
     var quantityStr by remember {
         mutableStateOf(if (initialStatus == InventoryStatus.SOLD || initialStatus == InventoryStatus.TRADED) "0" else "1")
     }
@@ -658,6 +664,31 @@ fun InventoryAllocationDialog(
                                                 onAcquisitionDateChange = { acquisitionDateStr = it },
                                             )
 
+                                            val selectedCondCode =
+                                                conditions.firstOrNull { it.id == selectedConditionId }?.code
+                                            val editingItem = state.value.editingItem ?: state.value.existingItems.firstOrNull { it.id == inventoryItemId }
+                                            org.edranor.omnix.feature.valuation.ui.AssistedValuationPanel(
+                                                referenceItem = state.value.catalogItem,
+                                                referenceItemId = referenceItemId,
+                                                inventoryItemId = inventoryItemId,
+                                                conditionCode = selectedCondCode ?: editingItem?.conditionCode,
+                                                currency = currency,
+                                                purchasePrice = purchasePriceStr.toDoubleOrNull(),
+                                                initialValuationBasis = pendingValuationBasis?.name ?: editingItem?.valuationBasis ?: "MANUAL",
+                                                initialReviewedAt = editingItem?.valuationReviewedAt,
+                                                initialLocked = pendingValuationLocked ?: editingItem?.valuationLocked ?: false,
+                                                onApplySuggestion = { suggestion ->
+                                                    currentValueStr =
+                                                        org.edranor.omnix.feature.valuation.ui.formatTwoDecimals(suggestion.amount)
+                                                    pendingValuationBasis = suggestion.basis
+                                                    pendingValuationNotes = suggestion.explanation
+                                                },
+                                                onLockChanged = { locked ->
+                                                    pendingValuationLocked = locked
+                                                },
+                                                viewModel = valuationViewModel,
+                                            )
+
                                             if (isDisposed) {
                                                 InventoryDispositionSection(
                                                     selectedStatus = selectedStatus,
@@ -849,6 +880,25 @@ fun InventoryAllocationDialog(
                                                     certUrl = cUrl,
                                                 ),
                                             )
+                                            val effectiveLocked =
+                                                pendingValuationLocked
+                                                    ?: (state.value.editingItem?.valuationLocked ?: false)
+                                            if (pendingValuationBasis != null && currVal != null) {
+                                                valuationViewModel.applyInventoryValuation(
+                                                    inventoryItemId = inventoryItemId,
+                                                    value = currVal,
+                                                    currencyCode = currency,
+                                                    basis = pendingValuationBasis!!,
+                                                    reviewedAt = "",
+                                                    locked = effectiveLocked,
+                                                    notes = pendingValuationNotes,
+                                                )
+                                            } else if (pendingValuationLocked != null) {
+                                                valuationViewModel.setInventoryValuationLocked(
+                                                    inventoryItemId = inventoryItemId,
+                                                    locked = effectiveLocked,
+                                                )
+                                            }
                                         } else {
                                             viewModel.processIntent(
                                                 InventoryAllocationIntent.AllocateItem(

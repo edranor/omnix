@@ -62,6 +62,8 @@ import org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl
 import org.edranor.omnix.feature.storefront.domain.repository.StorefrontRepository
 import org.edranor.omnix.feature.sync.data.SqliteSyncDeltaTracker
 import org.edranor.omnix.feature.sync.domain.SyncDeltaTracker
+import org.edranor.omnix.feature.valuation.data.ValuationRepositoryImpl
+import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
 import org.edranor.omnix.importer.ColnectVariantNormalizer
 import org.edranor.omnix.importer.CustomScriptRepository
 import org.edranor.omnix.importer.ImportResult
@@ -244,6 +246,10 @@ class LocalWarehouseEngine(
         StorefrontRepositoryImpl(database)
     }
 
+    private val valuationRepo: ValuationRepository by lazy {
+        ValuationRepositoryImpl(database, dispatcher)
+    }
+
     private val reportsRepo: ReportsRepository by lazy {
         ReportsRepositoryImpl(database)
     }
@@ -268,6 +274,7 @@ class LocalWarehouseEngine(
             override val themes: ThemeRepository get() = themesRepo
             override val transformationRules: TransformationRulesRepository get() = transformationRulesRepo
             override val prices: ReferenceItemPriceRepository get() = pricesRepo
+            override val valuation: ValuationRepository get() = valuationRepo
             override val images: ImageRepository get() = imagesRepo
         }
 

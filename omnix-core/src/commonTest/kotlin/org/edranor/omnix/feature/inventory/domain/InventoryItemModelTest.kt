@@ -265,6 +265,9 @@ class InventoryItemModelTest {
                 location = "Vault",
                 locations_string = "loc1::Vault::1|||loc2::Album A::2",
                 sku = "STMP-10001",
+                valuation_basis = "MANUAL",
+                valuation_reviewed_at = null,
+                valuation_locked = 0L,
             )
 
         val domain = itemView.toDomainModel()

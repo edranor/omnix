@@ -214,6 +214,7 @@ val appModule =
         factory { SectionsViewModel(get(), get(), get(), getOrNull()) }
         factory { CountryGroupsViewModel(get(), get()) }
         factory { ThemesViewModel(get()) }
+        factory { org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel(get(), getOrNull()) }
         factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull(), exchangeRateService = getOrNull()) }
 
         factory {
@@ -605,6 +606,9 @@ val repositoryModule =
         }
         single<org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemPriceRepository> {
             get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.prices
+        }
+        single<org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.valuation
         }
         single { org.edranor.omnix.core.domain.tools.CustomToolsManager(get()) }
         single { org.edranor.omnix.core.domain.tools.BundledPluginsManager(get()) }

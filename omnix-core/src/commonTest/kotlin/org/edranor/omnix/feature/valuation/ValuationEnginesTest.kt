@@ -1,0 +1,273 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.valuation
+
+import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
+import org.edranor.omnix.feature.valuation.domain.MarketCompModel
+import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
+import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
+import org.edranor.omnix.feature.valuation.domain.PreciousMetalSpec
+import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
+import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
+import org.edranor.omnix.feature.valuation.domain.ValuationBasis
+import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
+import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
+import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ValuationEnginesTest {
+    private val ratesToBase =
+        mapOf(
+            "USD" to 1.0,
+            "GBP" to 1.25,
+            "EUR" to 1.10,
+        )
+
+    @Test
+    fun researchLinkBuilderFiltersByCategoryAndAppendsNegativeKeywords() {
+        val ctx =
+            ResearchQueryContext(
+                categoryCode = "stamps",
+                countryName = "Great Britain",
+                issueYear = 1840,
+                title = "Penny Black",
+                catalogCode = "SG 1",
+                faceValue = "1d",
+                marketState = "used",
+            )
+        val links = ResearchLinkBuilder.buildLinks(ctx)
+        val ids = links.map { it.templateId }
+
+        assertTrue("ebay_sold" in ids)
+        assertTrue("hipstamp" in ids)
+        assertTrue("delcampe" in ids)
+        assertTrue("coinarchives" !in ids)
+        assertTrue("numista" !in ids)
+
+        val ebay = links.first { it.templateId == "ebay_sold" }
+        assertTrue(ebay.queryText.contains("Great Britain"))
+        assertTrue(ebay.queryText.contains("1840"))
+        assertTrue(ebay.queryText.contains("SG 1"))
+        assertTrue(ebay.queryText.contains("-lot"))
+        assertTrue(ebay.queryText.contains("-reprint"))
+        assertTrue(ebay.url.contains("LH_Sold=1"))
+        assertTrue(ebay.url.contains("Great%20Britain"))
+    }
+
+    @Test
+    fun meltValueCalculatorComputesMorganDollarSilverMeltAccurately() {
+        // US Morgan Dollar: 26.73g, 90% silver => ~0.77344 oz fine silver
+        val spec =
+            MeltValueCalculator.extractSpecFromDetails(
+                mapOf(
+                    "Weight" to "26.73 g",
+                    "Composition" to "Silver (.900)",
+                ),
+            )
+        assertNotNull(spec)
+        assertEquals("XAG", spec.metalCode)
+        assertEquals(26.73, spec.weightGrams, 0.001)
+        assertEquals(0.900, spec.fineness, 0.001)
+
+        val spot = MetalSpotRateModel(metalCode = "XAG", pricePerTroyOz = 30.0, currencyCode = "USD")
+        val meltUsd = MeltValueCalculator.calculateMeltValue(spec, spot, "USD", ratesToBase)
+        assertNotNull(meltUsd)
+        // 26.73 * 0.9 / 31.1034768 * 30 = 23.203 -> 23.20
+        assertEquals(23.20, meltUsd, 0.01)
+
+        val meltGbp = MeltValueCalculator.calculateMeltValue(spec, spot, "GBP", ratesToBase)
+        assertNotNull(meltGbp)
+        // 23.203 / 1.25 = 18.56
+        assertEquals(18.56, meltGbp, 0.02)
+    }
+
+    @Test
+    fun meltValueCalculatorReturnsNullForBaseMetal() {
+        val spec =
+            MeltValueCalculator.extractSpecFromDetails(
+                mapOf("Weight" to "5.0 g", "Composition" to "Copper-Nickel"),
+            )
+        assertNull(spec)
+    }
+
+    @Test
+    fun summarizeCompsStratifiesByStateExcludesOutliersAndNormalizesCurrency() {
+        val comps =
+            listOf(
+                MarketCompModel(
+                    id = "c1",
+                    referenceItemId = "ref1",
+                    marketState = "used",
+                    salePrice = 100.0,
+                    shippingCost = 5.0,
+                    currencyCode = "GBP",
+                    saleDate = "2026-09-01",
+                    sourceName = "eBay Sold",
+                ),
+                MarketCompModel(
+                    id = "c2",
+                    referenceItemId = "ref1",
+                    marketState = "used",
+                    salePrice = 125.0,
+                    shippingCost = 0.0,
+                    // 125 / 1.25 = 100 GBP
+                    currencyCode = "USD",
+                    saleDate = "2026-10-01",
+                    sourceName = "HipStamp",
+                    isPinned = true,
+                ),
+                MarketCompModel(
+                    id = "c3",
+                    referenceItemId = "ref1",
+                    marketState = "used",
+                    salePrice = 9999.0,
+                    shippingCost = 0.0,
+                    currencyCode = "GBP",
+                    saleDate = "2026-10-02",
+                    sourceName = "eBay Sold",
+                    isExcluded = true,
+                ),
+                MarketCompModel(
+                    id = "c4",
+                    referenceItemId = "ref1",
+                    marketState = "mint_unhinged",
+                    salePrice = 2000.0,
+                    shippingCost = 0.0,
+                    currencyCode = "GBP",
+                    saleDate = "2026-10-10",
+                    sourceName = "Heritage",
+                ),
+            )
+
+        val summaries = ValuationWorkbenchEngine.summarizeCompsByState(comps, "GBP", ratesToBase)
+        assertEquals(2, summaries.size)
+
+        val used = summaries.first { it.marketState == "used" }
+        assertEquals(2, used.includedCount)
+        assertEquals(1, used.excludedCount)
+        assertEquals(100.0, used.low, 0.01)
+        assertEquals(105.0, used.high, 0.01)
+        assertEquals(102.5, used.median, 0.01)
+        assertEquals("c2", used.pinnedComp?.id)
+
+        val mnh = summaries.first { it.marketState == "mint_unhinged" }
+        assertEquals(1, mnh.includedCount)
+        assertEquals(2000.0, mnh.median, 0.01)
+    }
+
+    @Test
+    fun bulkFloorRulePreventsCommonItemInflationAndRespectsThreshold() {
+        val bulkRule =
+            ValuationRuleModel(
+                id = "r_bulk",
+                name = "Modern Common Bulk Floor",
+                categoryId = "stamps",
+                yearFrom = 1960,
+                marketState = "used",
+                ruleType = ValuationRuleType.BULK_FLOOR,
+                maxCatalogThreshold = 1.00,
+                fixedFloorValue = 0.05,
+                currencyCode = "GBP",
+                priority = 10,
+            )
+        val pctRule =
+            ValuationRuleModel(
+                id = "r_pct",
+                name = "Standard 35% of Catalog",
+                categoryId = "stamps",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.35,
+                currencyCode = "GBP",
+                priority = 1,
+            )
+
+        val commonBaseline =
+            CatalogBaselineModel(
+                id = "b1",
+                referenceItemId = "ref_common",
+                marketState = "used",
+                catalogValue = 0.40,
+                currencyCode = "GBP",
+                catalogSource = "SG 2026",
+            )
+        val rareBaseline =
+            CatalogBaselineModel(
+                id = "b2",
+                referenceItemId = "ref_rare",
+                marketState = "used",
+                catalogValue = 200.0,
+                currencyCode = "GBP",
+                catalogSource = "SG 2026",
+            )
+
+        val commonSuggestions =
+            ValuationWorkbenchEngine.buildSuggestions(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                marketState = "used",
+                categoryId = "stamps",
+                countryId = "gb",
+                issueYear = 1985,
+                baselines = listOf(commonBaseline),
+                rules = listOf(bulkRule, pctRule),
+            )
+        val commonRuleSuggestion = commonSuggestions.first { it.basis == ValuationBasis.BULK_FLOOR }
+        assertEquals(0.05, commonRuleSuggestion.amount, 0.001)
+
+        val rareSuggestions =
+            ValuationWorkbenchEngine.buildSuggestions(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                marketState = "used",
+                categoryId = "stamps",
+                countryId = "gb",
+                issueYear = 1985,
+                baselines = listOf(rareBaseline),
+                rules = listOf(bulkRule, pctRule),
+            )
+        val rareRuleSuggestion = rareSuggestions.first { it.basis == ValuationBasis.CATALOG_RULE }
+        assertEquals(70.0, rareRuleSuggestion.amount, 0.01)
+    }
+
+    @Test
+    fun buildSuggestionsIncludesMeltFloorAndCostBasis() {
+        val suggestions =
+            ValuationWorkbenchEngine.buildSuggestions(
+                targetCurrency = "USD",
+                ratesToBase = ratesToBase,
+                marketState = "xf_au",
+                categoryId = "coins",
+                countryId = "us",
+                issueYear = 1921,
+                purchasePrice = 28.50,
+                metalSpec = PreciousMetalSpec("XAG", 26.73, 0.900),
+                spotRates = listOf(MetalSpotRateModel("XAG", 30.0, "USD")),
+            )
+
+        val melt = suggestions.firstOrNull { it.basis == ValuationBasis.MELT_FLOOR }
+        val cost = suggestions.firstOrNull { it.basis == ValuationBasis.PURCHASE_PRICE }
+        assertNotNull(melt)
+        assertNotNull(cost)
+        assertEquals(23.20, melt.amount, 0.01)
+        assertEquals(28.50, cost.amount, 0.01)
+    }
+}

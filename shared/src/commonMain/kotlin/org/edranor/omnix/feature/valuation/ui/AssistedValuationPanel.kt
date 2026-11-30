@@ -1,0 +1,325 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.valuation.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
+import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
+import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
+import org.edranor.omnix.feature.valuation.domain.ValuationBasis
+import org.edranor.omnix.feature.valuation.domain.ValuationSuggestion
+import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
+import org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel
+import org.edranor.omnix.theme.Dimens
+import org.koin.compose.viewmodel.koinViewModel
+
+/**
+ * Assisted Value Picker, Valuation Lock, and History panel embedded in the Inventory Financial Editor.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod", "LongParameterList")
+fun AssistedValuationPanel(
+    referenceItem: ReferenceItemModel?,
+    referenceItemId: String,
+    inventoryItemId: String?,
+    conditionCode: String?,
+    currency: String,
+    purchasePrice: Double?,
+    initialValuationBasis: String = "MANUAL",
+    initialReviewedAt: String? = null,
+    initialLocked: Boolean = false,
+    onApplySuggestion: (ValuationSuggestion) -> Unit,
+    onLockChanged: ((Boolean) -> Unit)? = null,
+    viewModel: ValuationWorkbenchViewModel = koinViewModel(),
+) {
+    LaunchedEffect(referenceItemId) {
+        viewModel.bindReferenceItem(referenceItemId)
+    }
+    LaunchedEffect(inventoryItemId) {
+        viewModel.bindInventoryItem(inventoryItemId)
+    }
+
+    val state by viewModel.state.collectAsState()
+    val uriHandler = LocalUriHandler.current
+
+    var valuationLocked by remember(inventoryItemId, initialLocked) { mutableStateOf(initialLocked) }
+    var activeBasis by remember(inventoryItemId, initialValuationBasis) {
+        mutableStateOf(ValuationBasis.fromCode(initialValuationBasis))
+    }
+
+    val inferredState = remember(conditionCode) { ValuationWorkbenchEngine.inferMarketStateFromCondition(conditionCode) }
+
+    val researchLinks =
+        remember(referenceItem, inferredState) {
+            if (referenceItem == null) {
+                emptyList()
+            } else {
+                ResearchLinkBuilder.buildLinks(
+                    ResearchQueryContext(
+                        categoryCode = referenceItem.categoryId?.value,
+                        countryName = referenceItem.countryName,
+                        issueYear = referenceItem.issueYear?.toInt(),
+                        title = referenceItem.title,
+                        catalogCode = referenceItem.catalogCode,
+                        faceValue = referenceItem.faceValue,
+                        marketState = inferredState,
+                    ),
+                )
+            }
+        }
+
+    val metalSpec =
+        remember(referenceItem?.details) {
+            val map = referenceItem?.details ?: emptyMap()
+            MeltValueCalculator.extractSpecFromDetails(map)
+        }
+
+    val suggestions =
+        remember(
+            currency,
+            state.ratesToBase,
+            inferredState,
+            referenceItem,
+            purchasePrice,
+            metalSpec,
+            state.metalSpotRates,
+            state.marketComps,
+            state.catalogBaselines,
+            state.valuationRules,
+        ) {
+            ValuationWorkbenchEngine.buildSuggestions(
+                targetCurrency = currency,
+                ratesToBase = state.ratesToBase,
+                marketState = inferredState,
+                categoryId = referenceItem?.categoryId?.value,
+                countryId = referenceItem?.countryId?.value,
+                issueYear = referenceItem?.issueYear?.toInt(),
+                purchasePrice = purchasePrice,
+                metalSpec = metalSpec,
+                spotRates = state.metalSpotRates,
+                comps = state.marketComps,
+                baselines = state.catalogBaselines,
+                rules = state.valuationRules,
+            )
+        }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+        ) {
+            // Header: Basis + Lock Toggle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = "Assisted Valuation",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Basis: ${activeBasis.displayLabel}${initialReviewedAt?.take(10)?.let { " • Reviewed $it" }.orEmpty()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (inventoryItemId != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (valuationLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (valuationLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text("Lock", style = MaterialTheme.typography.labelMedium)
+                        Switch(
+                            checked = valuationLocked,
+                            onCheckedChange = { locked ->
+                                valuationLocked = locked
+                                onLockChanged?.invoke(locked)
+                            },
+                        )
+                    }
+                }
+            }
+
+            // Smart Comps Quick Links
+            if (researchLinks.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    researchLinks.take(4).forEach { link ->
+                        AssistChip(
+                            onClick = { runCatching { uriHandler.openUri(link.url) } },
+                            label = { Text(link.name, style = MaterialTheme.typography.labelSmall) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+
+            // Suggestions list
+            if (suggestions.isEmpty()) {
+                Text(
+                    text = "No logged comps, state baselines, or melt floors yet. Log comps in the Catalogs tab to populate suggestions.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    suggestions.forEach { suggestion ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = suggestion.label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = suggestion.explanation,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = "${suggestion.currencyCode} ${formatTwoDecimals(suggestion.amount)}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    FilledTonalButton(
+                                        onClick = {
+                                            activeBasis = suggestion.basis
+                                            onApplySuggestion(suggestion)
+                                        },
+                                    ) {
+                                        Text("Apply")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Valuation History (when editing an existing inventory item)
+            if (state.valuationHistory.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = "Valuation History (${state.valuationHistory.size})",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    state.valuationHistory.take(5).forEach { entry ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "${entry.valuationDate} • ${entry.valuationBasis.displayLabel} • ${entry.currency} ${formatTwoDecimals(
+                                    entry.value,
+                                )}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = { viewModel.deleteHistoryEntry(entry.id) },
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(Icons.Outlined.Delete, contentDescription = "Delete history entry", modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

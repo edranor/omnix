@@ -42,6 +42,9 @@ data class FinancialDetails(
     val soldPrice: Double? = null,
     val realizedGainLoss: Double? = null,
     val unrealizedGainLoss: Double? = null,
+    val valuationBasis: String = "MANUAL",
+    val valuationReviewedAt: String? = null,
+    val valuationLocked: Boolean = false,
 )
 
 /**
@@ -90,6 +93,9 @@ data class InventoryItemModel(
     val costAdditional: Double? get() = financialDetails?.costAdditional
     val originalPurchasePrice: Double? get() = financialDetails?.originalPurchasePrice
     val originalCurrency: String? get() = financialDetails?.originalCurrency
+    val valuationBasis: String get() = financialDetails?.valuationBasis ?: "MANUAL"
+    val valuationReviewedAt: String? get() = financialDetails?.valuationReviewedAt
+    val valuationLocked: Boolean get() = financialDetails?.valuationLocked ?: false
 
     constructor(
         id: String,
