@@ -1,25 +1,25 @@
 #!/bin/bash
-STAGED_KT=$(git diff --cached --name-only --diff-filter=ACMR -- '*.kt' '*.kts')
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR -- '*.kt' '*.kts' '*.sq')
 
-if [ -z "$STAGED_KT" ]; then
-    echo "ℹ️ No Kotlin files staged — skipping static analysis."
+if [ -z "$STAGED_FILES" ]; then
+    echo "ℹ️ No Kotlin or SQLDelight files staged — skipping pre-commit checks."
     exit 0
 fi
 
 echo "================================================================"
-echo "🚀 Running Pre-Commit Checks (ktlint & detekt)"
+echo "🚀 Running Pre-Commit Checks (ktlint, detekt & :omnix-core:jvmTest)"
 echo "================================================================"
 
-./gradlew ktlintCheck detekt --daemon
+./gradlew ktlintCheck detekt :omnix-core:jvmTest --daemon
 
 # Store the exit code of the gradle command
 status=$?
 
 if [ "$status" = 0 ] ; then
-    echo "✅ Static analysis passed! Committing..."
+    echo "✅ Pre-commit checks passed! Committing..."
     exit 0
 else
-    echo "❌ Static analysis failed! Please fix the errors above."
+    echo "❌ Pre-commit checks failed! Please fix the errors above."
     echo "💡 Tip: You can often auto-fix formatting by running './gradlew ktlintFormat'"
     exit 1
 fi
