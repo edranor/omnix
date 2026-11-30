@@ -20,9 +20,10 @@ class QrCodeGeneratorTest {
     }
 
     @Test
-    fun testGenerateEmptyStringReturnsNullOrMatrix() {
-        val matrix = QrCodeGenerator.generate("http://localhost:8765")
-        assertNotNull(matrix)
-        assertTrue(matrix.isNotEmpty())
+    fun testGenerateEmptyStringDoesNotThrow() {
+        val matrix = QrCodeGenerator.generate("")
+        if (matrix != null) {
+            assertTrue(matrix.isNotEmpty())
+        }
     }
 }

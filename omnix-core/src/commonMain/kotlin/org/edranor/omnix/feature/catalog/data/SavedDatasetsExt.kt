@@ -17,7 +17,7 @@ fun org.edranor.omnix.database.Saved_filter.toDomainModel() =
     )
 
 /** Determines whether a saved dataset query targets `inventory` or `catalog`. */
-fun determineDatasetTarget(
+internal fun determineDatasetTarget(
     queryString: String,
     sortQuery: String?,
 ): String {

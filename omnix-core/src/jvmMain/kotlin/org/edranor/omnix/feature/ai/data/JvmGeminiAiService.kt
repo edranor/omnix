@@ -183,10 +183,10 @@ class JvmGeminiAiService(
     }
 
     /** Scales down large images before sending them to the Gemini API. */
-    fun preScaleImage(imageBytes: ByteArray): ByteArray = preScaleImageIfLarge(imageBytes)
+    internal fun preScaleImage(imageBytes: ByteArray): ByteArray = preScaleImageIfLarge(imageBytes)
 
     /** Extracts a concise error message from a raw Gemini HTTP error body. */
-    fun extractErrorMessage(body: String): String {
+    internal fun extractErrorMessage(body: String): String {
         if (body.isBlank()) return "Unknown error"
         return try {
             val messageMatch = Regex(""""message"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"""").find(body)
@@ -206,7 +206,7 @@ class JvmGeminiAiService(
 
     /** Parses a raw Gemini API JSON response into [AiIdentificationData]. */
     @Suppress("ThrowsCount")
-    fun parseGeminiApiResponse(body: String): AiIdentificationData {
+    internal fun parseGeminiApiResponse(body: String): AiIdentificationData {
         val parsedResponse = json.decodeFromString(GeminiResponsePayload.serializer(), body)
         val rawText =
             parsedResponse.candidates

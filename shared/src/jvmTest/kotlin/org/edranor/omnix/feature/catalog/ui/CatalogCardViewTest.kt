@@ -132,9 +132,6 @@ class CatalogCardViewTest {
         }
         composeTestRule.waitForIdle()
 
-        println(
-            "Initial: index=$initialIndex, offset=$initialOffset; After: index=${state.firstVisibleItemIndex}, offset=${state.firstVisibleItemScrollOffset}",
-        )
         assertTrue(
             state.firstVisibleItemIndex > initialIndex || state.firstVisibleItemScrollOffset > initialOffset,
             "Card view should scroll on PageDown after clicking a card",

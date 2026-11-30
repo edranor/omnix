@@ -231,7 +231,7 @@ class StorefrontSyncOrchestrator(
     /**
      * Automated event reconciliation inside SQLite transaction.
      */
-    suspend fun reconcileEvent(event: SyncEvent) {
+    internal suspend fun reconcileEvent(event: SyncEvent) {
         when (event.type.uppercase()) {
             "ITEM_SOLD" -> reconcileItemSold(event)
             "INQUIRY_RECEIVED" -> reconcileInquiryReceived(event)

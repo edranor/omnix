@@ -464,7 +464,7 @@ class OmnixReportToAlbumAstMapper {
     }
 
     /** Strips HTML markup tags and decodes common HTML entities from [input]. */
-    fun stripHtmlAndDecodeEntities(input: String): String {
+    internal fun stripHtmlAndDecodeEntities(input: String): String {
         if (input.isEmpty()) return ""
         // Strip HTML tags first so encoded entities like &lt; and &gt; aren't accidentally stripped after decoding
         var text = Regex("<[^>]*>").replace(input, "")

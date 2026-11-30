@@ -228,7 +228,6 @@ class TemplateManagementViewModelTest {
     fun testGenerateSamplePdf_internalDefaultTemplate_generatesPdfSuccessfully() =
         runTest {
             val tmp = System.getProperty("java.io.tmpdir")
-            println("TMPDIR_IS: $tmp")
             val targetPdf = File(tmp, "sample_template_preview.pdf")
             if (targetPdf.exists()) targetPdf.delete()
 
@@ -240,7 +239,6 @@ class TemplateManagementViewModelTest {
                 Thread.sleep(50)
             }
 
-            println("PDF_EXISTS: ${targetPdf.exists()}, size: ${if (targetPdf.exists()) targetPdf.length() else 0}")
             assertEquals(null, viewModel.state.value.errorMessage)
             assertTrue(targetPdf.exists())
         }

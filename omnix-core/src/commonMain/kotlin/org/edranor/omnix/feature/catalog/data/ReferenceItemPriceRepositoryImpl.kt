@@ -98,7 +98,7 @@ class ReferenceItemPriceRepositoryImpl(
      * Parses a date string (e.g. "2024" or "2024-05-15") into an 8-digit numeric integer (e.g. 20240101, 20240515)
      * satisfying the database constraint `price_date_num >= 10000101 AND price_date_num <= 99991231`.
      */
-    fun parseDateNum(dateStr: String): Long? = ReferenceItemPriceModel.parseDateNum(dateStr)
+    internal fun parseDateNum(dateStr: String): Long? = ReferenceItemPriceModel.parseDateNum(dateStr)
 }
 
 /**

@@ -55,7 +55,7 @@ class DatabaseMigrationManager {
     }
 
     /** Applies schema creation or incremental migrations to [driver] for [schema]. */
-    fun applySchema(
+    internal fun applySchema(
         driver: SqlDriver,
         database: OmnixDatabase,
         schema: SqlSchema<QueryResult.Value<Unit>>,
@@ -439,7 +439,7 @@ class DatabaseMigrationManager {
         ).value
 
     /** Reads the current SQLite `PRAGMA user_version` from [driver]. */
-    fun getCurrentVersion(driver: SqlDriver): Long =
+    internal fun getCurrentVersion(driver: SqlDriver): Long =
         driver.executeQuery(
             identifier = null,
             sql = "PRAGMA user_version;",

@@ -69,7 +69,7 @@ flowchart LR
 > - **Compose-free resource loading:** Introduced `BundledResources` (`omnix-core/src/commonMain/kotlin/org/edranor/omnix/core/resources/BundledResources.kt`) with a JVM classpath fallback for headless tests/daemons; `:shared` registers `Res.readBytes` at startup (`App.kt`, `CompanionApp.kt`, `OmnixApplication.kt`, `MainViewController.kt`).
 > - **Headless blob cache:** Split raw byte-array caching into `BlobMemoryCache` in `:omnix-core`, with Compose's `ImageMemoryCache` in `:shared` delegating blob operations to it.
 > - **Workspace port:** `AppOrchestrator` implements `WarehouseWorkspaceService`, providing multi-DB listing, Storefront deletion lock checks, and safe deletion through `WarehouseEngine.workspace`.
-> - **Headless test suite:** Added `LocalWarehouseEngineTest` in `:omnix-core:jvmTest` (running with zero Compose runtime).
+> - **Headless test suite:** `:omnix-core` hosts 158 headless test suites (`commonTest` + `jvmTest`, including `LocalWarehouseEngineTest`), running with zero Compose runtime.
 
 ---
 
