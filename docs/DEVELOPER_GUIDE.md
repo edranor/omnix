@@ -115,7 +115,12 @@ Omnix is a modern, cross-platform application built using the latest Kotlin ecos
 
 ## 2. Clean Architecture & Modularization
 
-Omnix strictly adheres to **Clean Architecture** principles. The `shared/src/` directory is modularized by **Feature** (e.g., `catalog`, `inventory`, `referencedata`, `reports`, `settings`), and each feature is further divided into strict architectural layers:
+Omnix strictly adheres to **Clean Architecture** principles and enforces a compile-time boundary between the headless warehouse engine and the Compose Multiplatform GUI across two KMP library modules:
+
+- **`:omnix-core` (Headless Core — Zero Compose Dependencies):** Owns SQLDelight (`OmnixDatabase` `.sq` schemas and `DatabaseMigrationManager`), the `WarehouseEngine` service port (`LocalWarehouseEngine`), all 26 repository interfaces + SQLDelight implementations, pure domain models, query parsers, importers/exporters, `BundledResources`, and `BlobMemoryCache`.
+- **`:shared` (Compose UI & Presentation):** Depends on `:omnix-core` (`api(project(":omnix-core"))`) and owns Compose UI screens, ViewModels, Koin DI wiring (`AppModule.kt`), `ImageMemoryCache` / `ImageBitmapUtils`, `ComposeBundledResources`, and platform UI bridges. UI screens must never inject `OmnixDatabase` directly.
+
+Within `:omnix-core` and `:shared`, code is modularized by **Feature** (e.g., `catalog`, `inventory`, `referencedata`, `reports`, `settings`, `storefront`, `sync`), and each feature is further divided into strict architectural layers:
 
 ### The Layers (Dependency Rule)
 
@@ -157,7 +162,9 @@ All 26 repositories registered in `repositoryModule` (`AppModule.kt`) provide mo
 5. `StorefrontRepository` (`feature.storefront`)
 6. `SettingsRepository`, `DatabaseSettingsRepository`, `CustomScriptRepository` (`domain.repository` / `importer`)
 
-Concrete implementations live in `data` packages and are bound in Koin (`repositoryModule`, alongside `SqliteSyncDeltaTracker`, `ExchangeRateService`, and `QuickJsExchangeRateParser`).
+Concrete implementations live in `omnix-core` `data` packages and are exposed behind the **`WarehouseEngine`** service port (`omnix-core/src/commonMain/kotlin/org/edranor/omnix/core/warehouse/WarehouseEngine.kt`), which groups repositories into cohesive ports (`catalog`, `inventory`, `referenceData`, `notes`, `storefront`, `reports`, `settings`), coarse-grained batch commands (`WarehouseBatchCommands`: `importJson`, `importCsv`, `searchSimilarImages`), and optional multi-database workspace management (`WarehouseWorkspaceService`).
+
+In Koin (`repositoryModule`), `LocalWarehouseEngine` is bound as the active `WarehouseEngine` singleton and every warehouse repository interface resolves directly from `get<WarehouseEngine>()` (alongside `SqliteSyncDeltaTracker`, `ExchangeRateService`, and `QuickJsExchangeRateParser`). See [OMNIX_DECOUPLING_PLAN.md](OMNIX_DECOUPLING_PLAN.md) for the Phase 1 boundary and deferred remote-daemon roadmap.
 
 ### Domain Use Case Layer
 
@@ -195,7 +202,7 @@ Omnix uses a unidirectional data flow pattern.
 
 We use Koin for DI. The dependency tree is split into modular definitions in `shared/src/commonMain/kotlin/org/edranor/omnix/di/AppModule.kt`:
 - **`appModule`**: Registers UI Use Cases, Exporters, Engines, and all ViewModel factories across Android, iOS, and Desktop.
-- **`repositoryModule`**: Registers all 26 repository implementations mapped to their domain contracts (e.g., `factory<ReferenceItemsRepository> { ... }`), alongside sync delta tracking, exchange rates, Storefront publishing, and automation coordinators.
+- **`repositoryModule`**: Binds the active `WarehouseEngine` singleton (defaulting to `LocalWarehouseEngine`) and resolves all 25 database-backed repository contracts through it (plus local `SettingsRepository`), alongside sync delta tracking, exchange rates, Storefront publishing, and automation coordinators.
 
 **Important Native (iOS) Consideration:**
 When registering ViewModels in `AppModule.kt`, do not use the shorthand `factoryOf(::MyViewModel)`. Because of how Kotlin/Native handles type erasure and nullability, this will cause fatal `NoBeanDefFoundException` crashes on iOS if the ViewModel has nullable parameters.
@@ -492,8 +499,8 @@ When importing via `OmnixJsonImporter`, incoming payloads can contain both catal
 
 ### Critical Synchronization Requirement
 Whenever changes are made to the Colnect or OCF import parsing or transformation logic, you **MUST** update both standalone and embedded scripts:
-1. **Colnect**: `tools/colnect_to_omnix.js` <-> `shared/src/commonMain/kotlin/org/edranor/omnix/importer/ColnectScript.kt` (both `processColnectCsvContents` and `processCsvContents` entry points; verified by `CustomQuickJsImporterTest.kt`).
-2. **OCF (`omnix_common_v1` / `omnix_catalog_v1`)**: `tools/ocf_to_omnix.js` <-> `shared/src/commonMain/kotlin/org/edranor/omnix/importer/OcfScript.kt` (verified by `OcfImporterTest.kt`).
+1. **Colnect**: `tools/colnect_to_omnix.js` <-> `omnix-core/src/commonMain/kotlin/org/edranor/omnix/importer/ColnectScript.kt` (both `processColnectCsvContents` and `processCsvContents` entry points; verified by `CustomQuickJsImporterTest.kt`).
+2. **OCF (`omnix_common_v1` / `omnix_catalog_v1`)**: `tools/ocf_to_omnix.js` <-> `omnix-core/src/commonMain/kotlin/org/edranor/omnix/importer/OcfScript.kt` (verified by `OcfImporterTest.kt`).
 
 ### Concurrency & Lifecycle
 - QuickJS instances are instantiated on `Dispatchers.Default` using `QuickJs.create(Dispatchers.Default)`.
@@ -762,7 +769,7 @@ Omnix supports reactive, lifecycle-driven execution of internal actions and exte
 
 #### Generated Domain Lifecycle Events (`OmnixEvent`)
 
-All domain events implement the `OmnixEvent` sealed interface (`shared/src/commonMain/kotlin/org/edranor/omnix/core/events/OmnixEvent.kt`). The following events are fired across the application:
+All domain events implement the `OmnixEvent` sealed interface (`omnix-core/src/commonMain/kotlin/org/edranor/omnix/core/events/OmnixEvent.kt`). The following events are fired across the application:
 
 | Event Signature | Emitted By | Trigger Description |
 | :--- | :--- | :--- |
@@ -855,7 +862,7 @@ The architecture uses a strict 3-tier fallback system to determine what layout c
 
 1. **Local DB Overrides (Tier 1):** The user's active session layout tweaks (e.g., column reordering, adding sections, hiding fields) are saved to the local SQLite database (`system_settings` table) via `LayoutSettingsManager`. **This takes absolute precedence.** Once a user modifies a layout in the app, their Local DB override is used forever for that category and scope.
 2. **External Custom Blueprints (Tier 2):** If no local DB override exists (which happens when a **new category is created** or the user explicitly clicks "Reset to Blueprint"), `LayoutDefaultsManager` checks the external `~/Documents/Omnix/Config/Layouts/` folder for a user-provided `<category>_layouts.json` file.
-3. **Dynamic Factory Blueprints (Tier 3):** If no external JSON file is present in the Layouts directory, the system safely falls back to canonical JSON blueprints loaded dynamically from `shared/src/commonMain/composeResources/files/blueprints/` via `Res.readBytes` and mapped in `SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS` (e.g. `STAMPS_LAYOUT_BLUEPRINTS`, `COINS_LAYOUT_BLUEPRINTS`, `BANKNOTES_LAYOUT_BLUEPRINTS`, and `GENERIC_LAYOUTS`).
+3. **Dynamic Factory Blueprints (Tier 3):** If no external JSON file is present in the Layouts directory, the system safely falls back to canonical JSON blueprints loaded dynamically from `shared/src/commonMain/composeResources/files/blueprints/` via `BundledResources.readBytes` (backed by Compose `Res.readBytes` in UI apps and JVM classpath resources in headless `:omnix-core`) and mapped in `SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS` (e.g. `STAMPS_LAYOUT_BLUEPRINTS`, `COINS_LAYOUT_BLUEPRINTS`, `BANKNOTES_LAYOUT_BLUEPRINTS`, and `GENERIC_LAYOUTS`).
 
 *Note: Layout blueprints (Tiers 2 & 3) are ONLY invoked to seed the layout upon initial category creation or explicit reset. After that, any user tweaks are saved to Tier 1 and shadow the blueprints.*
 
@@ -870,16 +877,16 @@ If an external `<category>_layouts.json` blueprint exists but is missing specifi
 
 The layout architecture relies on three primary files:
 
-1. **`SysCategoryDefaults.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/SysCategoryDefaults.kt`)**
+1. **`SysCategoryDefaults.kt` (`omnix-core/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/SysCategoryDefaults.kt`)**
    
    - **`COINS_LAYOUT_BLUEPRINTS`, `STAMPS_LAYOUT_BLUEPRINTS`, `BANKNOTES_LAYOUT_BLUEPRINTS`, `GENERIC_LAYOUTS`**: JSON layout blueprints loaded dynamically from `composeResources/files/blueprints/` providing canonical UI layout templates (for table, card, gallery, and detail views) and embedded `schemaDefinition` field arrays.
    - **`FACTORY_LAYOUT_BLUEPRINTS`**: Maps category IDs (`"coins"`, `"stamps"`, `"banknotes"`) to their dynamic layout blueprints.
 
-2. **`CoreSchemaManager.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/CoreSchemaManager.kt`)**
+2. **`CoreSchemaManager.kt` (`omnix-core/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/CoreSchemaManager.kt`)**
    
    - Defines `DEFAULT_SCHEMA`, outlining the strict static properties that every item must have (e.g., `image`, `title`, `country`, `issue_year`, `category`).
 
-3. **`TableColumn.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/ui/components/table/TableColumn.kt`)**
+3. **`TableColumn.kt` (`omnix-core/src/commonMain/kotlin/org/edranor/omnix/ui/components/table/TableColumn.kt`)**
    
    - Defines core column data structures (`CoreDetail`, `DynamicDetail`) bridging JSON schemas to the Compose UI framework.
 

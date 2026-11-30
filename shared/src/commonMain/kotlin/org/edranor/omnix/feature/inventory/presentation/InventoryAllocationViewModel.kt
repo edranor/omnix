@@ -575,10 +575,11 @@ class InventoryAllocationViewModel(
 
         val stagedImages = _state.value.itemImages
         stagedImages.forEach { staged ->
-            if (staged.imageData != null) {
+            val imageData = staged.imageData
+            if (imageData != null) {
                 inventoryRepository.insertInventoryItemImage(
                     inventoryItemId = newItemId,
-                    imageData = staged.imageData,
+                    imageData = imageData,
                     originalFilename = staged.originalFilename,
                     caption = staged.caption,
                     isPrimary = staged.isPrimary == 1L,

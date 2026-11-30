@@ -959,9 +959,10 @@ fun ReportCard(
                         )
                     }
 
-                    if (!report.description.isNullOrBlank()) {
+                    val reportDescription = report.description
+                    if (!reportDescription.isNullOrBlank()) {
                         Text(
-                            text = report.description,
+                            text = reportDescription,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

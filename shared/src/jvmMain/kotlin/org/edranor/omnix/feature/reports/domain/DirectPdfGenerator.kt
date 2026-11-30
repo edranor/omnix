@@ -433,8 +433,9 @@ actual class DirectPdfGenerator actual constructor(
         }
 
         // 4. Optional embedded image
-        if (!item.path.isNullOrBlank()) {
-            loadImageObject(doc, item.path, workingDir)?.let { imgObj ->
+        val itemPath = item.path
+        if (!itemPath.isNullOrBlank()) {
+            loadImageObject(doc, itemPath, workingDir)?.let { imgObj ->
                 val pad = item.style.imagePadding
                 val availX = mmToPt(item.innerXMm + pad.leftMm)
                 val availY = yPt(item.innerYMm + item.innerHeightMm - pad.bottomMm)

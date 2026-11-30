@@ -75,8 +75,9 @@ fun SchemaFieldAccordionItem(
                 )
 
                 Column(modifier = Modifier.weight(1f)) {
-                    if (!field.label.isNullOrBlank() && field.label != field.name) {
-                        Text(field.label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                    val label = field.label
+                    if (!label.isNullOrBlank() && label != field.name) {
+                        Text(label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                         Text(
                             field.name,
                             style = MaterialTheme.typography.bodySmall,

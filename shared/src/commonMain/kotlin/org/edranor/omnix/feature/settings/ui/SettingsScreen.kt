@@ -452,12 +452,10 @@ fun SettingsScreen(
                             val settingsRepo = org.koin.compose.koinInject<org.edranor.omnix.domain.repository.SettingsRepository>()
                             val syncOrchestrator = org.koin.compose.koinInject<org.edranor.omnix.feature.storefront.domain.StorefrontSyncOrchestrator>()
                             val apiClient = org.koin.compose.koinInject<org.edranor.omnix.feature.storefront.data.StorefrontApiClient>()
-                            val database = org.koin.compose.koinInject<org.edranor.omnix.database.OmnixDatabase>()
                             org.edranor.omnix.feature.settings.ui.tabs.SettingsSellingTab(
                                 settingsRepository = settingsRepo,
                                 syncOrchestrator = syncOrchestrator,
                                 apiClient = apiClient,
-                                database = database,
                             )
                         }
                         "reports" -> {

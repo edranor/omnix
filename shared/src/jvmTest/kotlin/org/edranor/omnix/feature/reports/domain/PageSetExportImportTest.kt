@@ -793,9 +793,9 @@ class PageSetExportImportTest {
 
             // Export bundle WITH items and images
             val bundle = pageSetExporter.exportPageSet(pageSet.id, includeCatalogItemsAndImages = true)
-            assertNotNull(bundle.embeddedItems)
-            assertEquals(1, bundle.embeddedItems.size)
-            val exportedItem = bundle.embeddedItems[0]
+            val embeddedItems = assertNotNull(bundle.embeddedItems)
+            assertEquals(1, embeddedItems.size)
+            val exportedItem = embeddedItems[0]
             assertEquals("Epaulettes 10c", exportedItem.item.title)
             val images = exportedItem.images
             assertNotNull(images)
@@ -1126,8 +1126,8 @@ class PageSetExportImportTest {
 
             // Export bundle WITH embedded items and images
             val bundle = pageSetExporter.exportPageSet(pageSet.id, includeCatalogItemsAndImages = true)
-            assertNotNull(bundle.embeddedItems)
-            assertEquals(1, bundle.embeddedItems.size)
+            val embeddedItems = assertNotNull(bundle.embeddedItems)
+            assertEquals(1, embeddedItems.size)
 
             // 2. Clean up export source records to prepare the target DB state
             pageSetRepository.deletePageSet(pageSet.id)
@@ -1173,10 +1173,13 @@ class PageSetExportImportTest {
                 assertTrue(eventReceived, "Catalog UI should receive referenceItemEvents to refresh without manual search")
 
                 // 5. Verify target item in catalog view NOW HAS its primary thumbnail populated!
-                val afterItem = referenceItemsRepository.getReferenceItemById(targetExistingItem.id).first()
-                assertNotNull(afterItem)
-                assertNotNull(afterItem.primaryImage, "Catalog thumbnail (primaryImage) must be populated for existing item")
-                assertTrue(afterItem.primaryImage.startsWith("db://image/"))
+                val afterItem = assertNotNull(referenceItemsRepository.getReferenceItemById(targetExistingItem.id).first())
+                val primaryImage =
+                    assertNotNull(
+                        afterItem.primaryImage,
+                        "Catalog thumbnail (primaryImage) must be populated for existing item",
+                    )
+                assertTrue(primaryImage.startsWith("db://image/"))
 
                 // Verify image records exist for the target item
                 val targetImages = imageRepository.getImagesForReferenceItem(targetExistingItem.id).first()
@@ -1333,15 +1336,15 @@ class PageSetExportImportTest {
             assertEquals("target_kgvi_one_d_local_uid", elem2.referenceItemId)
 
             // Elem 1 (1/2d) and Elem 3 (1 1/2d) must be linked to distinct items, NOT to targetExistingOneD
-            assertNotNull(elem1.referenceItemId)
-            assertNotNull(elem3.referenceItemId)
-            assertTrue(elem1.referenceItemId != "target_kgvi_one_d_local_uid", "1/2d must not resolve to 1d stamp")
-            assertTrue(elem3.referenceItemId != "target_kgvi_one_d_local_uid", "1 1/2d must not resolve to 1d stamp")
-            assertTrue(elem1.referenceItemId != elem3.referenceItemId, "1/2d and 1 1/2d must be distinct items")
+            val elem1RefId = assertNotNull(elem1.referenceItemId)
+            val elem3RefId = assertNotNull(elem3.referenceItemId)
+            assertTrue(elem1RefId != "target_kgvi_one_d_local_uid", "1/2d must not resolve to 1d stamp")
+            assertTrue(elem3RefId != "target_kgvi_one_d_local_uid", "1 1/2d must not resolve to 1d stamp")
+            assertTrue(elem1RefId != elem3RefId, "1/2d and 1 1/2d must be distinct items")
 
-            val item1 = referenceItemsRepository.getReferenceItemById(elem1.referenceItemId).first()!!
+            val item1 = referenceItemsRepository.getReferenceItemById(elem1RefId).first()!!
             val item2 = referenceItemsRepository.getReferenceItemById(elem2.referenceItemId!!).first()!!
-            val item3 = referenceItemsRepository.getReferenceItemById(elem3.referenceItemId).first()!!
+            val item3 = referenceItemsRepository.getReferenceItemById(elem3RefId).first()!!
 
             assertEquals("½", item1.faceValue)
             assertEquals("1", item2.faceValue)

@@ -299,9 +299,10 @@ fun MobileSyncReceiverDialog(
                                                     val cleanHostPort = "${parsed.host}:${parsed.port}"
                                                     addressInput = cleanHostPort
                                                     addressError = null
-                                                    if (!parsed.token.isNullOrBlank()) {
-                                                        tokenInput = parsed.token
-                                                        settingsRepository?.updateSyncMobileKey(parsed.token)
+                                                    val parsedToken = parsed.token
+                                                    if (!parsedToken.isNullOrBlank()) {
+                                                        tokenInput = parsedToken
+                                                        settingsRepository?.updateSyncMobileKey(parsedToken)
                                                     }
                                                     settingsRepository?.updateSyncDesktopAddress(cleanHostPort)
 
@@ -362,9 +363,9 @@ fun MobileSyncReceiverDialog(
                                 onValueChange = {
                                     addressInput = it
                                     addressError = null
-                                    val parsed = SyncConnectionConfig.parse(it)
-                                    if (parsed?.token != null && tokenInput.isBlank()) {
-                                        tokenInput = parsed.token
+                                    val parsedToken = SyncConnectionConfig.parse(it)?.token
+                                    if (parsedToken != null && tokenInput.isBlank()) {
+                                        tokenInput = parsedToken
                                     }
                                 },
                                 label = { Text("Desktop IP / Link (e.g. 192.168.1.100:8765)") },

@@ -169,8 +169,8 @@ class InventoryMapperTest {
             )
 
         val model = entity.toDomainModel()
-        kotlin.test.assertNotNull(model.financialDetails)
-        assertEquals("GBP", model.financialDetails.currency)
+        val financialDetails = kotlin.test.assertNotNull(model.financialDetails)
+        assertEquals("GBP", financialDetails.currency)
     }
 
     @Test
@@ -237,8 +237,8 @@ class InventoryMapperTest {
             )
 
         val model = view.toDomainModel()
-        kotlin.test.assertNotNull(model.financialDetails)
-        assertEquals(15.0, model.financialDetails.costAdditional)
+        val financialDetails = kotlin.test.assertNotNull(model.financialDetails)
+        assertEquals(15.0, financialDetails.costAdditional)
     }
 
     @Test

@@ -313,15 +313,16 @@ fun CatalogSearchBar(
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
                                             )
+                                            val rawValue = item.value
                                             val displayValue =
-                                                if (item.value is Double && item.value % 1.0 == 0.0) {
-                                                    item.value.toLong().toString()
-                                                } else if (item.value is Float && item.value % 1.0f == 0.0f) {
-                                                    item.value.toLong().toString()
-                                                } else if (item.value is List<*>) {
-                                                    item.value.joinToString(", ", "(", ")")
+                                                if (rawValue is Double && rawValue % 1.0 == 0.0) {
+                                                    rawValue.toLong().toString()
+                                                } else if (rawValue is Float && rawValue % 1.0f == 0.0f) {
+                                                    rawValue.toLong().toString()
+                                                } else if (rawValue is List<*>) {
+                                                    rawValue.joinToString(", ", "(", ")")
                                                 } else {
-                                                    item.value.toString()
+                                                    rawValue.toString()
                                                 }
                                             Text(
                                                 displayValue,

@@ -71,10 +71,12 @@ class ExecuteToolUseCase(
         }
 
         val triggeredReports = triggerRequestedReports(response.triggerReports, response.reportParameters)
+        val phash = response.phash
+        val dhash = response.dhash
         val visualSearchPayload =
-            if (response.action == "IMAGE_SEARCH" && response.phash != null && response.dhash != null) {
-                val phashes = if (!response.queryPhashes.isNullOrEmpty()) response.queryPhashes else listOf(response.phash)
-                val dhashes = if (!response.queryDhashes.isNullOrEmpty()) response.queryDhashes else listOf(response.dhash)
+            if (response.action == "IMAGE_SEARCH" && phash != null && dhash != null) {
+                val phashes = response.queryPhashes?.takeIf { it.isNotEmpty() } ?: listOf(phash)
+                val dhashes = response.queryDhashes?.takeIf { it.isNotEmpty() } ?: listOf(dhash)
                 val queryColorHist =
                     response.colorHistBase64?.let {
                         try {
@@ -104,8 +106,8 @@ class ExecuteToolUseCase(
                     ) ?: emptyList()
                 org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
                     queryImageBase64 = response.queryImageBase64,
-                    queryPhash = response.phash,
-                    queryDhash = response.dhash,
+                    queryPhash = phash,
+                    queryDhash = dhash,
                     matches = matches,
                     queryAspectRatio = response.aspectRatio,
                     queryColorHistBase64 = response.colorHistBase64,
@@ -149,17 +151,20 @@ class ExecuteToolUseCase(
         items: List<ReferenceItemModel>,
     ): ExecuteBulkResult {
         val response = toolExecutor.executeBulk(tool, items) ?: return ExecuteBulkResult(null, null, 0)
+        val bulkUpdates = response.bulkUpdates
         val updatedCount =
-            if (response.action == "UPDATE_ITEMS" && response.bulkUpdates != null) {
-                applyBulkUpdates(items, response.bulkUpdates)
+            if (response.action == "UPDATE_ITEMS" && bulkUpdates != null) {
+                applyBulkUpdates(items, bulkUpdates)
             } else {
                 0
             }
         val triggeredReports = triggerRequestedReports(response.triggerReports, response.reportParameters)
+        val phash = response.phash
+        val dhash = response.dhash
         val visualSearchPayload =
-            if (response.action == "IMAGE_SEARCH" && response.phash != null && response.dhash != null) {
-                val phashes = if (!response.queryPhashes.isNullOrEmpty()) response.queryPhashes else listOf(response.phash)
-                val dhashes = if (!response.queryDhashes.isNullOrEmpty()) response.queryDhashes else listOf(response.dhash)
+            if (response.action == "IMAGE_SEARCH" && phash != null && dhash != null) {
+                val phashes = response.queryPhashes?.takeIf { it.isNotEmpty() } ?: listOf(phash)
+                val dhashes = response.queryDhashes?.takeIf { it.isNotEmpty() } ?: listOf(dhash)
                 val queryColorHist =
                     response.colorHistBase64?.let {
                         try {
@@ -189,8 +194,8 @@ class ExecuteToolUseCase(
                     ) ?: emptyList()
                 org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
                     queryImageBase64 = response.queryImageBase64,
-                    queryPhash = response.phash,
-                    queryDhash = response.dhash,
+                    queryPhash = phash,
+                    queryDhash = dhash,
                     matches = matches,
                     queryAspectRatio = response.aspectRatio,
                     queryColorHistBase64 = response.colorHistBase64,

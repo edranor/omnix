@@ -103,8 +103,8 @@ class JvmPerceptualHashCalculatorTest {
         assertTrue(diff < 0.05, "Aspect ratio should be ~1.5, got ${features.aspectRatio}")
 
         // Thumbnail base64
-        assertNotNull(features.thumbnailBase64)
-        assertTrue(features.thumbnailBase64.startsWith("data:image/jpeg;base64,"))
+        val thumbnailBase64 = assertNotNull(features.thumbnailBase64)
+        assertTrue(thumbnailBase64.startsWith("data:image/jpeg;base64,"))
     }
 
     @Test

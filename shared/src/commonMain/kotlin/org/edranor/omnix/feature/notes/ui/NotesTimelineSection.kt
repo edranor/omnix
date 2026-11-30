@@ -339,10 +339,11 @@ private fun NoteCard(
                 }
             }
 
-            if (!note.title.isNullOrBlank()) {
+            val noteTitle = note.title
+            if (!noteTitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = note.title,
+                    text = noteTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,

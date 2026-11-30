@@ -128,10 +128,11 @@ Omnix runs natively via Kotlin/Native on Apple Silicon, taking full advantage of
 * [/desktopApp](./desktopApp) contains the Compose Desktop (JVM) application entry point, windowing, and packaging configuration.
 * [/androidApp](./androidApp) contains the Android application entry point (Omnix + standalone Omnix Companion activity).
 * [/iosApp](./iosApp/iosApp) contains the iOS / iPadOS application entry point.
-* [/shared](./shared/src) contains shared KMP business logic and Compose Multiplatform UI code:
-  - [commonMain](./shared/src/commonMain/kotlin): Core domain, Clean Architecture repositories, UI screens, EZEntry, Storefront integration, and bundled `composeResources`.
-  - [androidMain](./shared/src/androidMain/kotlin): Android platform implementations (camera scanner, SQLite/snapshot streaming, file pickers).
-  - [iosMain](./shared/src/iosMain/kotlin): iOS/iPadOS platform implementations.
+* [/omnix-core](./omnix-core/src) contains the headless Kotlin Multiplatform core library (zero Compose dependencies): SQLDelight database (`OmnixDatabase` `.sq` schemas and migrations), the `WarehouseEngine` service port and `LocalWarehouseEngine`, all 26 Clean Architecture repositories, domain models, importers/exporters, `BundledResources`, and `BlobMemoryCache`.
+* [/shared](./shared/src) depends on `:omnix-core` (`api`) and contains the Compose Multiplatform UI, ViewModels, Koin DI wiring (`AppModule.kt`), platform UI bridges, and bundled `composeResources`:
+  - [commonMain](./shared/src/commonMain/kotlin): Compose UI screens, ViewModels, EZEntry/Storefront/Companion UI, and bundled `composeResources`.
+  - [androidMain](./shared/src/androidMain/kotlin): Android UI/platform implementations (camera scanner, file pickers, bitmap decoding).
+  - [iosMain](./shared/src/iosMain/kotlin): iOS/iPadOS UI/platform implementations (`MainViewController`, `CompanionViewController`).
   - [jvmMain](./shared/src/jvmMain/kotlin): Desktop (JVM) implementations (`JvmEmbeddedApiServer`, SANE/WIA document scanning bridge, PDF generation).
 * [/tools](./tools) contains standalone CLI utilities for OCF migration (`run_migration_pipeline.sh`, `clean_migration_json.py`, `coin_sanitizer.py`, `ocf_to_omnix.js`), catalog enrichment (`enrich_catalog.py`), and validators.
 
@@ -267,8 +268,9 @@ Run directly from the project source tree during development:
 
 ## Running tests
 
+- Headless core tests: `./gradlew :omnix-core:jvmTest`
 - Android tests: `./gradlew :androidApp:test`
-- Desktop tests: `./gradlew :shared:jvmTest`
+- Desktop & shared tests: `./gradlew :shared:jvmTest :desktopApp:test`
 - iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
 - Full test suite & static analysis: `./gradlew check`
 

@@ -218,8 +218,9 @@ fun PageEditorImageDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            if (currentItem.altImage != null) {
-                                val isSelected = imagePath == currentItem.altImage
+                            val altImage = currentItem.altImage
+                            if (altImage != null) {
+                                val isSelected = imagePath == altImage
                                 Card(
                                     modifier =
                                         Modifier
@@ -229,7 +230,7 @@ fun PageEditorImageDialog(
                                                 color = if (isSelected) MaterialTheme.colorScheme.primary else Color.LightGray,
                                                 shape = RoundedCornerShape(8.dp),
                                             ).clickable {
-                                                imagePath = currentItem.altImage
+                                                imagePath = altImage
                                                 selectedReferenceItemId = currentItem.id
                                                 if (caption.isBlank()) caption = "Watermark"
                                             },
@@ -241,7 +242,7 @@ fun PageEditorImageDialog(
                                     ) {
                                         CatalogItemImage(
                                             item = currentItem,
-                                            imagePath = currentItem.altImage,
+                                            imagePath = altImage,
                                             onLoadImageBlob = onLoadImageBlob,
                                             enableHoverZoom = false,
                                             enableLightbox = false,
@@ -257,8 +258,9 @@ fun PageEditorImageDialog(
                                 }
                             }
 
-                            if (currentItem.primaryImage != null) {
-                                val isSelected = imagePath == currentItem.primaryImage
+                            val primaryImage = currentItem.primaryImage
+                            if (primaryImage != null) {
+                                val isSelected = imagePath == primaryImage
                                 Card(
                                     modifier =
                                         Modifier
@@ -268,7 +270,7 @@ fun PageEditorImageDialog(
                                                 color = if (isSelected) MaterialTheme.colorScheme.primary else Color.LightGray,
                                                 shape = RoundedCornerShape(8.dp),
                                             ).clickable {
-                                                imagePath = currentItem.primaryImage
+                                                imagePath = primaryImage
                                                 selectedReferenceItemId = currentItem.id
                                             },
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

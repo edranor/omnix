@@ -48,13 +48,13 @@ class OmnixReportAstBuilderTest {
         assertEquals(15.0, ast.config.marginsMm.bottom)
         assertEquals(10.0, ast.config.marginsMm.left)
         assertEquals(10.0, ast.config.marginsMm.right)
-        assertNotNull(ast.header)
-        assertEquals("CONFIDENTIAL", ast.header.text)
-        assertEquals("Times", ast.header.font)
-        assertEquals(ColumnAlign.CENTER, ast.header.align)
-        assertNotNull(ast.footer)
-        assertEquals("Page {page_number}", ast.footer.text)
-        assertEquals(ColumnAlign.RIGHT, ast.footer.align)
+        val header = assertNotNull(ast.header)
+        assertEquals("CONFIDENTIAL", header.text)
+        assertEquals("Times", header.font)
+        assertEquals(ColumnAlign.CENTER, header.align)
+        val footer = assertNotNull(ast.footer)
+        assertEquals("Page {page_number}", footer.text)
+        assertEquals(ColumnAlign.RIGHT, footer.align)
     }
 
     @Test
@@ -151,8 +151,8 @@ class OmnixReportAstBuilderTest {
         assertEquals(listOf("GB-001", "Penny Black", "250.0"), table.rows[0].cells)
         assertEquals(listOf("GB-002", "Two Pence Blue", "—"), table.rows[1].cells)
 
-        assertNotNull(table.totalRow)
-        assertEquals(listOf("Grand Total", "", "$250.0"), table.totalRow.cells)
+        val totalRow = assertNotNull(table.totalRow)
+        assertEquals(listOf("Grand Total", "", "$250.0"), totalRow.cells)
     }
 
     @Test

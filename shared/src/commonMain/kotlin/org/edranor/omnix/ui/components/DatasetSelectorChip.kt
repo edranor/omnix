@@ -256,8 +256,9 @@ fun DatasetSelectorChip(
                         showMenu = false
                         val newQuery = combineQueryWithCascadingFilters(dataset.queryString, countryToken, sectionToken, setToken)
                         onSetSearchQuery(newQuery)
-                        if (dataset.sortQuery != null) {
-                            onSetSortQuery?.invoke(dataset.sortQuery)
+                        val sortQuery = dataset.sortQuery
+                        if (sortQuery != null) {
+                            onSetSortQuery?.invoke(sortQuery)
                         } else {
                             onSetSortQuery?.invoke("")
                         }

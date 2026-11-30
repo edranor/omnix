@@ -606,9 +606,10 @@ fun CatalogPickerDialog(
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
                                             }
-                                            if (!item.issueDate.isNullOrBlank()) {
+                                            val issueDate = item.issueDate
+                                            if (!issueDate.isNullOrBlank()) {
                                                 Text(
-                                                    item.issueDate,
+                                                    issueDate,
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )

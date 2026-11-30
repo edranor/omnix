@@ -76,6 +76,7 @@ class OmnixApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        org.edranor.omnix.core.resources.registerComposeBundledResources()
         org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer.appContext = applicationContext
         org.edranor.omnix.feature.sync.domain.PlatformDatabaseRestorer.closeDatabaseAction = {
             closeDatabase()

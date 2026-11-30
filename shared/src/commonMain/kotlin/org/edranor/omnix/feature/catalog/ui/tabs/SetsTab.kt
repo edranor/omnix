@@ -167,9 +167,10 @@ fun SetsTab(
                                             }
                                         yearRange?.let { add(it) }
                                         if (set.memberItemsCount > 0) {
+                                            val expectedCount = set.expectedItemsCount
                                             val countText =
-                                                if (set.expectedItemsCount != null && set.expectedItemsCount > 0) {
-                                                    "${set.memberItemsCount}/${set.expectedItemsCount} items"
+                                                if (expectedCount != null && expectedCount > 0) {
+                                                    "${set.memberItemsCount}/$expectedCount items"
                                                 } else {
                                                     "${set.memberItemsCount} items"
                                                 }
@@ -203,10 +204,11 @@ fun SetsTab(
                             }
                         }
 
-                        if (!set.description.isNullOrBlank()) {
+                        val setDescription = set.description
+                        if (!setDescription.isNullOrBlank()) {
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = set.description,
+                                text = setDescription,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

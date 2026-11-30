@@ -246,9 +246,10 @@ private fun SchemaFieldListSourceEditor(
 ) {
     val field = editorField.field
     var customSelected by remember(editorField.id) {
+        val selectList = field.select_list
         mutableStateOf(
-            !field.select_list.isNullOrBlank() &&
-                field.select_list.lowercase() !in listOf("countries", "publishers", "denominations"),
+            !selectList.isNullOrBlank() &&
+                selectList.lowercase() !in listOf("countries", "publishers", "denominations"),
         )
     }
 
@@ -406,9 +407,10 @@ private fun SchemaFieldListSourceEditor(
                     }
                 }
 
+                val currentSelectList = field.select_list
                 if (customSelected || (
-                        !field.select_list.isNullOrBlank() &&
-                            field.select_list.lowercase() !in listOf("countries", "publishers", "denominations")
+                        !currentSelectList.isNullOrBlank() &&
+                            currentSelectList.lowercase() !in listOf("countries", "publishers", "denominations")
                     )
                 ) {
                     var customTableText by remember(editorField.id) {

@@ -189,18 +189,22 @@ fun CreateEditSectionInspectorPane(
     val parsedEnd = org.edranor.omnix.feature.catalog.domain.SectionDateUtils.parseEnd(endDateText)
     val isStartDateValid = startDateText.isBlank() || parsedStart != null
     val isEndDateValid = endDateText.isBlank() || parsedEnd != null
+    val startDateNum = parsedStart?.dateNum
+    val endDateNum = parsedEnd?.dateNum
     val isDateRangeValid =
         parsedStart == null || parsedEnd == null ||
-            (parsedStart.dateNum != null && parsedEnd.dateNum != null && parsedStart.dateNum <= parsedEnd.dateNum) ||
+            (startDateNum != null && endDateNum != null && startDateNum <= endDateNum) ||
             (parsedStart.year <= parsedEnd.year)
 
     val parsedEffStart = org.edranor.omnix.feature.catalog.domain.SectionDateUtils.parseStart(effectiveStartDateText)
     val parsedEffEnd = org.edranor.omnix.feature.catalog.domain.SectionDateUtils.parseEnd(effectiveEndDateText)
     val isEffStartDateValid = effectiveStartDateText.isBlank() || parsedEffStart != null
     val isEffEndDateValid = effectiveEndDateText.isBlank() || parsedEffEnd != null
+    val effStartDateNum = parsedEffStart?.dateNum
+    val effEndDateNum = parsedEffEnd?.dateNum
     val isEffDateRangeValid =
         parsedEffStart == null || parsedEffEnd == null ||
-            (parsedEffStart.dateNum != null && parsedEffEnd.dateNum != null && parsedEffStart.dateNum <= parsedEffEnd.dateNum) ||
+            (effStartDateNum != null && effEndDateNum != null && effStartDateNum <= effEndDateNum) ||
             (parsedEffStart.year <= parsedEffEnd.year)
 
     val saveAction = {

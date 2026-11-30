@@ -3,31 +3,9 @@ plugins {
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
-    alias(libs.plugins.sqldelight)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.dokka)
     jacoco
-}
-
-val appVersion = providers.gradleProperty("omnix.version").get()
-val appVersionSuffix = providers.gradleProperty("omnix.versionSuffix").orElse("").get()
-val appVersionFull = "$appVersion$appVersionSuffix"
-
-val generateBuildVersion by tasks.registering {
-    val outputDir = layout.buildDirectory.dir("generated/omnixVersion/kotlin")
-    val version = appVersionFull
-    inputs.property("version", version)
-    outputs.dir(outputDir)
-    doLast {
-        val file = outputDir.get().file("org/edranor/omnix/core/BuildVersion.kt").asFile
-        file.parentFile.mkdirs()
-        file.writeText(
-            "package org.edranor.omnix.core\n\n" +
-                "internal object BuildVersion {\n" +
-                "    const val VERSION = \"$version\"\n" +
-                "}\n",
-        )
-    }
 }
 
 kotlin {
@@ -51,6 +29,7 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
+            export(project(":omnix-core"))
             binaryOption("bundleId", "org.edranor.omnix.shared")
             // Required to link the system SQLite library used by SQLDelight's NativeSqliteDriver.
             // Without this, Xcode reports: Undefined symbol: _sqlite3_bind_blob
@@ -69,10 +48,8 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             implementation("com.google.zxing:core:3.5.3")
         }
-        commonMain {
-            kotlin.srcDir(generateBuildVersion)
-        }
         commonMain.dependencies {
+            api(project(":omnix-core"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
@@ -127,15 +104,6 @@ kotlin {
 
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
-}
-
-sqldelight {
-    databases {
-        create("OmnixDatabase") {
-            packageName.set("org.edranor.omnix.database")
-            dialect("app.cash.sqldelight:sqlite-3-38-dialect:${libs.versions.sqldelight.get()}")
-        }
-    }
 }
 
 tasks.named<Test>("jvmTest") {

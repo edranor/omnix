@@ -208,9 +208,10 @@ fun PageElementsList(
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .combinedClickable(
                                     onDoubleClick = {
+                                        val refItemId = element.referenceItemId
                                         if (element.elementType == PageElementType.ITEM) {
-                                            if (element.referenceItemId != null) {
-                                                onViewItemDetail(element.referenceItemId)
+                                            if (refItemId != null) {
+                                                onViewItemDetail(refItemId)
                                             } else {
                                                 onEdit(element)
                                             }
@@ -220,8 +221,9 @@ fun PageElementsList(
                                     },
                                     onClick = {
                                         if (selectedElementId == element.id) {
-                                            if (element.elementType == PageElementType.ITEM && element.referenceItemId != null) {
-                                                onViewItemDetail(element.referenceItemId)
+                                            val refItemId = element.referenceItemId
+                                            if (element.elementType == PageElementType.ITEM && refItemId != null) {
+                                                onViewItemDetail(refItemId)
                                             } else {
                                                 onEdit(element)
                                             }

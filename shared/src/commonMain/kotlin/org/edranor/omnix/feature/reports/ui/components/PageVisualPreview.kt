@@ -784,9 +784,10 @@ private fun resolveEffectiveSubtitle(
     page: PageModel?,
     subtitleSpacing: Double,
 ): AlbumHeaderInfo? {
+    val pageSubtitle = page?.subtitle
     val effectiveText =
-        if (page?.subtitle != null) {
-            page.subtitle.takeIf { it.isNotBlank() }
+        if (pageSubtitle != null) {
+            pageSubtitle.takeIf { it.isNotBlank() }
         } else {
             pageSet?.subtitle?.takeIf { it.isNotBlank() }
         } ?: return null
@@ -821,9 +822,10 @@ private fun resolveEffectiveFootnote(
     page: PageModel?,
     footnoteBottomOffset: Double,
 ): AlbumHeaderInfo? {
+    val pageFootnote = page?.footnote
     val effectiveText =
-        if (page?.footnote != null) {
-            page.footnote.takeIf { it.isNotBlank() }
+        if (pageFootnote != null) {
+            pageFootnote.takeIf { it.isNotBlank() }
         } else {
             pageSet?.footnote?.takeIf { it.isNotBlank() }
         } ?: return null
@@ -841,9 +843,10 @@ private fun resolveEffectivePageFooter(
     pageSet: PageSetModel?,
     page: PageModel?,
 ): AlbumHeaderInfo? {
+    val pageFooter = page?.pageFooter
     val effectiveText =
-        if (page?.pageFooter != null) {
-            page.pageFooter.takeIf { it.isNotBlank() }
+        if (pageFooter != null) {
+            pageFooter.takeIf { it.isNotBlank() }
         } else {
             pageSet?.pageFooter?.takeIf { it.isNotBlank() }
         } ?: return null
@@ -2163,10 +2166,11 @@ fun PageVisualPreview(
                                                     )
                                                 }
                                             }
-                                            if (!element.imageCaption.isNullOrBlank()) {
+                                            val imageCaption = element.imageCaption
+                                            if (!imageCaption.isNullOrBlank()) {
                                                 Spacer(modifier = Modifier.height((1.5 * scale).dp))
                                                 Text(
-                                                    text = element.imageCaption,
+                                                    text = imageCaption,
                                                     fontSize = (fontSizeMm * scale * 0.85).sp,
                                                     fontFamily = resolvedFontFamily,
                                                     textAlign = TextAlign.Center,
@@ -3140,7 +3144,8 @@ fun PageVisualPreview(
                                             }
                                         }
 
-                                        if (!element.imageCaption.isNullOrBlank()) {
+                                        val imageCaption = element.imageCaption
+                                        if (!imageCaption.isNullOrBlank()) {
                                             val captionWidth = maxOf(w, 40.0)
                                             val captionX = currentX - (captionWidth - w) / 2.0
                                             Box(
@@ -3154,7 +3159,7 @@ fun PageVisualPreview(
                                                         .then(imageClickModifier),
                                             ) {
                                                 Text(
-                                                    text = element.imageCaption,
+                                                    text = imageCaption,
                                                     fontSize = (rowFontSizeMm * scale).sp,
                                                     lineHeight = (rowFontSizeMm * scale).sp,
                                                     letterSpacing = 0.sp,

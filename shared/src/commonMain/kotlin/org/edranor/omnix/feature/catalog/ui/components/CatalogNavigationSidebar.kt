@@ -921,8 +921,9 @@ internal fun matchesCatalogSection(
     val nameAcronym = extractSectionAcronym(sec.name)
     if (nameAcronym.isNotEmpty() && nameAcronym.contains(trimmed, ignoreCase = true)) return true
 
-    if (sec.displayName != null) {
-        val dispAcronym = extractSectionAcronym(sec.displayName)
+    val displayName = sec.displayName
+    if (displayName != null) {
+        val dispAcronym = extractSectionAcronym(displayName)
         if (dispAcronym.isNotEmpty() && dispAcronym.contains(trimmed, ignoreCase = true)) return true
     }
 
@@ -1086,11 +1087,12 @@ internal fun findBestSidebarNavigationTarget(
             // 1. Try exact match on code, acronym, or title
             val exactMatch =
                 allVisibleSections.firstOrNull { (_, sec) ->
+                    val displayName = sec.displayName
                     sec.code?.equals(sectionQuery, ignoreCase = true) == true ||
                         extractSectionAcronym(sec.name).equals(sectionQuery, ignoreCase = true) ||
-                        (sec.displayName != null && extractSectionAcronym(sec.displayName).equals(sectionQuery, ignoreCase = true)) ||
+                        (displayName != null && extractSectionAcronym(displayName).equals(sectionQuery, ignoreCase = true)) ||
                         sec.name.equals(sectionQuery, ignoreCase = true) ||
-                        (sec.displayName?.equals(sectionQuery, ignoreCase = true) == true)
+                        (displayName?.equals(sectionQuery, ignoreCase = true) == true)
                 }
             if (exactMatch != null) {
                 return TreeNavigationTarget(exactMatch.first, exactMatch.second)

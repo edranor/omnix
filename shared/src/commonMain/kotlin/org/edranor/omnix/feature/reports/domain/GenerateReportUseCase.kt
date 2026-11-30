@@ -1644,6 +1644,7 @@ open class GenerateReportUseCase(
         var query = ""
         var filterSortQuery: String? = null
 
+        val reportQueryOverride = report.queryOverride
         if (datasetIdOverride != null) {
             if (datasetIdOverride.isNotBlank() && savedDatasetsRepository != null) {
                 val datasets = savedDatasetsRepository.getAllSavedDatasetViews().firstOrNull()
@@ -1655,8 +1656,8 @@ open class GenerateReportUseCase(
             } else if (datasetIdOverride.isBlank()) {
                 query = getDefaultQuery(report)
             }
-        } else if (!report.queryOverride.isNullOrBlank()) {
-            query = report.queryOverride
+        } else if (!reportQueryOverride.isNullOrBlank()) {
+            query = reportQueryOverride
         } else if (!targetDatasetId.isNullOrBlank() && savedDatasetsRepository != null) {
             val datasets = savedDatasetsRepository.getAllSavedDatasetViews().firstOrNull()
             val match = datasets?.find { it.id == targetDatasetId }
@@ -1668,11 +1669,12 @@ open class GenerateReportUseCase(
             query = getDefaultQuery(report)
         }
 
+        val reportSortQuery = report.sortQuery
         val effectiveSort: String? =
             if (sortQueryOverride != null) {
                 sortQueryOverride.trim().ifBlank { null }
-            } else if (!report.sortQuery.isNullOrBlank()) {
-                report.sortQuery.trim()
+            } else if (!reportSortQuery.isNullOrBlank()) {
+                reportSortQuery.trim()
             } else if (!filterSortQuery.isNullOrBlank()) {
                 filterSortQuery.trim()
             } else {

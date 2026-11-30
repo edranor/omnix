@@ -28,15 +28,8 @@ import androidx.compose.ui.input.key.type
 
 /**
  * Configurable modes for global navigation keyboard shortcuts across top-level screens.
- *
- * @property displayName User-facing description for preferences and dropdowns.
  */
-enum class NavigationShortcutsMode(val displayName: String) {
-    BOTH("Both (Ctrl/Cmd+1–5 & Function Keys)"),
-    STANDARD("Standard (Ctrl/Cmd+1–5)"),
-    FUNCTION_KEYS("Function Keys (F1, F2, F4, F5, F6)"),
-    DISABLED("Disabled"),
-}
+typealias NavigationShortcutsMode = org.edranor.omnix.domain.model.NavigationShortcutsMode
 
 /**
  * Top-level application destinations that can be reached via global keyboard shortcuts.

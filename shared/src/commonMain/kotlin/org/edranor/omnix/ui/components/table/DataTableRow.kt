@@ -310,10 +310,11 @@ fun DataTableRow(
                             } else {
                                 refItem?.catalogCode ?: "n/a"
                             }
-                        if (isMixedCatalog && refItem?.defaultCatalogFullName != null) {
+                        val catalogFullName = refItem?.defaultCatalogFullName
+                        if (isMixedCatalog && catalogFullName != null) {
                             CodeWithInfoPopup(
                                 text = catalogDisplay,
-                                infoText = refItem.defaultCatalogFullName,
+                                infoText = catalogFullName,
                                 style = textStyle,
                                 color = color,
                                 showIcon = false,

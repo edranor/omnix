@@ -92,6 +92,7 @@ fun App(
     koin: Koin? = null,
     onDatabaseReloaded: () -> Unit = {},
 ) {
+    org.edranor.omnix.core.resources.registerComposeBundledResources()
     val isDark = isSystemInDarkTheme()
     val colors =
         if (isDark) {

@@ -492,119 +492,119 @@ val appModule =
     }
 
 /**
- * Koin module containing all repository factories.
- * Repositories depend on a platform-provided [org.edranor.omnix.database.OmnixDatabase]
- * and [com.russhwolf.settings.Settings] singleton, which must be provided by a platform module.
+ * Koin module containing the active [org.edranor.omnix.core.warehouse.WarehouseEngine] and all
+ * repository bindings resolved through it.
+ *
+ * By default, binds [org.edranor.omnix.core.warehouse.LocalWarehouseEngine] backed by a
+ * platform-provided [org.edranor.omnix.database.OmnixDatabase] and [app.cash.sqldelight.db.SqlDriver].
+ * A platform module may override `single<WarehouseEngine>` to plug in an alternative engine implementation.
  */
 val repositoryModule =
     module {
-        factory<org.edranor.omnix.feature.reports.data.ReportsRepository> {
-            org.edranor.omnix.feature.reports.data.ReportsRepositoryImpl(get())
-        }
-        factory<org.edranor.omnix.feature.reports.domain.repository.PageSetRepository> {
-            org.edranor.omnix.feature.reports.data.PageSetRepository(get())
-        }
-        factory<ImageRepository> {
-            org.edranor.omnix.feature.catalog.data.ImageRepository(
-                get(),
-                eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
-            )
-        }
-        factory<TagRepository> { org.edranor.omnix.feature.catalog.data.TagRepository(get()) }
-        factory<ThemeRepository> { org.edranor.omnix.feature.catalog.data.ThemeRepositoryImpl(get()) }
+        single<org.edranor.omnix.core.events.OmnixEventBus> { org.edranor.omnix.core.events.DefaultOmnixEventBus() }
+        single<org.edranor.omnix.core.eventbus.AppEventBus> { org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance }
+        single<SettingsRepository> { org.edranor.omnix.data.repository.SettingsRepository(get()) }
         factory<org.edranor.omnix.feature.catalog.domain.VariantNormalizer> { org.edranor.omnix.importer.ColnectVariantNormalizer() }
-        factory<VariantsRepository> {
-            org.edranor.omnix.feature.catalog.data.VariantsRepository(
-                database = get(),
-                normalizer = get(),
-            )
-        }
-        factory<SavedDatasetsRepository> { org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(get()) }
-        factory<CollectibleSetRepository> {
-            org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(
-                database = get(),
-                savedDatasetsRepository = getOrNull(),
-                referenceItemsRepository = getOrNull(),
-            )
-        }
-        factory<CatalogSectionRepository> {
-            org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(
-                database = get(),
-                appEventBus = get(),
-            )
-        }
-        factory<CountryGroupRepository> {
-            org.edranor.omnix.feature.referencedata.data.CountryGroupRepository(
-                database = get(),
-            )
-        }
-        single { SectionResolutionEngine() }
-        factory<TransformationRulesRepository> {
-            org.edranor.omnix.feature.catalog.data.TransformationRulesRepository(get(), get())
-        }
-        factory<PublishersRepository> { org.edranor.omnix.feature.catalog.data.PublishersRepository(get()) }
-        factory<ReferenceItemsRepository> {
-            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(
-                database = get(),
-                driver = get(),
-                variantsRepository = get(),
-                publishersRepository = get(),
-                transformationRulesRepository = get(),
-                eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
-            )
-        }
         single<org.edranor.omnix.feature.sync.domain.SyncDeltaTracker> {
             org.edranor.omnix.feature.sync.data.SqliteSyncDeltaTracker(get())
         }
-        factory<InventoryRepository> {
-            org.edranor.omnix.feature.inventory.data.InventoryRepository(
-                get(),
+
+        single<org.edranor.omnix.core.warehouse.WarehouseEngine> {
+            val dbPathProvider: () -> String? =
+                getOrNull(org.koin.core.qualifier.named("activeDatabasePathProvider")) ?: { null }
+            org.edranor.omnix.core.warehouse.LocalWarehouseEngine(
+                database = get(),
                 driver = get(),
+                settingsRepository = get(),
                 eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
-                appEventBus = getOrNull<org.edranor.omnix.core.eventbus.AppEventBus>(),
+                appEventBus = get(),
                 syncDeltaTracker = getOrNull<org.edranor.omnix.feature.sync.domain.SyncDeltaTracker>(),
+                variantNormalizer = get(),
+                databaseNameProvider = {
+                    dbPathProvider()?.substringAfterLast('/')?.substringAfterLast('\\')
+                },
+                workspace = getOrNull<org.edranor.omnix.core.warehouse.WarehouseWorkspaceService>(),
             )
+        }
+
+        factory<org.edranor.omnix.feature.reports.data.ReportsRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().reports.reports
+        }
+        factory<org.edranor.omnix.feature.reports.domain.repository.PageSetRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().reports.pageSets
+        }
+        factory<ImageRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.images
+        }
+        factory<TagRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.tags
+        }
+        factory<ThemeRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.themes
+        }
+        factory<VariantsRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.variants
+        }
+        factory<SavedDatasetsRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.savedDatasets
+        }
+        factory<CollectibleSetRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.collectibleSets
+        }
+        factory<CatalogSectionRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.catalogSections
+        }
+        factory<CountryGroupRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().referenceData.countryGroups
+        }
+        single { SectionResolutionEngine() }
+        factory<TransformationRulesRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.transformationRules
+        }
+        factory<PublishersRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.publishers
+        }
+        factory<ReferenceItemsRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.referenceItems
+        }
+        factory<InventoryRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().inventory.inventory
         }
         single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }
         factory<CategoriesRepository> {
-            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
-                get(),
-                get(),
-                get(),
-                settingsRepository = getOrNull(),
-                appEventBus = get(),
-            )
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().referenceData.categories
         }
         factory<CountriesRepository> {
-            org.edranor.omnix.feature.referencedata.data.CountriesRepository(
-                get(),
-                settingsRepository = getOrNull(),
-            )
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().referenceData.countries
         }
-        factory<DataSourcesRepository> { org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(get()) }
-        single<SettingsRepository> { org.edranor.omnix.data.repository.SettingsRepository(get()) }
-        single<DatabaseSettingsRepository> { org.edranor.omnix.data.repository.DatabaseSettingsRepository(get()) }
-        factory<ConditionsRepository> { org.edranor.omnix.feature.referencedata.data.ConditionsRepository(get()) }
+        factory<DataSourcesRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().referenceData.dataSources
+        }
+        single<DatabaseSettingsRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().settings.databaseSettings
+        }
+        factory<ConditionsRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().referenceData.conditions
+        }
         factory<org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository> {
-            org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(
-                database = get(),
-                settingsRepository = get(),
-            )
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().referenceData.currencies
         }
         single { org.edranor.omnix.feature.referencedata.data.QuickJsExchangeRateParser() }
         single { org.edranor.omnix.feature.referencedata.data.ExchangeRateService(get(), get()) }
         factory<org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository> {
-            org.edranor.omnix.feature.referencedata.data.CertificationServicesRepositoryImpl(get())
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().referenceData.certificationServices
         }
         factory<org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository> {
-            org.edranor.omnix.feature.notes.data.ItemNotesRepositoryImpl(get())
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().notes.itemNotes
         }
         factory { org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase(get(), get()) }
         single { TransformationRulesManager(get()) }
 
-        single<org.edranor.omnix.importer.CustomScriptRepository> { org.edranor.omnix.importer.CustomScriptRepository(get()) }
+        single<org.edranor.omnix.importer.CustomScriptRepository> {
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().settings.customScripts
+        }
         single<org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemPriceRepository> {
-            org.edranor.omnix.feature.catalog.data.ReferenceItemPriceRepositoryImpl(get())
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.prices
         }
         single { org.edranor.omnix.core.domain.tools.CustomToolsManager(get()) }
         single { org.edranor.omnix.core.domain.tools.BundledPluginsManager(get()) }
@@ -616,7 +616,7 @@ val repositoryModule =
         single { org.edranor.omnix.feature.storefront.data.StorefrontApiClient() }
         single { org.edranor.omnix.feature.storefront.domain.SalesChannelRegistry(get(), get()) }
         single<org.edranor.omnix.feature.storefront.domain.repository.StorefrontRepository> {
-            org.edranor.omnix.feature.storefront.data.StorefrontRepositoryImpl(get())
+            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().storefront.storefront
         }
         single {
             org.edranor.omnix.feature.storefront.domain.StorefrontSyncOrchestrator(
@@ -642,8 +642,6 @@ val repositoryModule =
                 database = get(),
             )
         }
-        single<org.edranor.omnix.core.events.OmnixEventBus> { org.edranor.omnix.core.events.DefaultOmnixEventBus() }
-        single<org.edranor.omnix.core.eventbus.AppEventBus> { org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance }
         single {
             val dbPathProvider: () -> String? =
                 getOrNull(org.koin.core.qualifier.named("activeDatabasePathProvider")) ?: { null }

@@ -83,22 +83,24 @@ class OmnixDslParserTest {
         assertEquals(297.0, page1.config.heightMm)
         assertEquals(25.0, page1.config.leftMarginMm)
         assertEquals(15.0, page1.config.rightMarginMm)
-        assertNotNull(page1.config.pageBorder)
-        assertTrue(page1.config.pageBorder.enabled)
+        val page1Border = assertNotNull(page1.config.pageBorder)
+        assertTrue(page1Border.enabled)
         assertEquals(6.0, page1.config.horizontalSpacingMm)
         assertEquals(6.0, page1.config.verticalSpacingMm)
-        assertNotNull(page1.config.aboveBorderHeader)
-        assertEquals("GB Collection", page1.config.aboveBorderHeader.centerText)
+        val page1AboveHeader = assertNotNull(page1.config.aboveBorderHeader)
+        assertEquals("GB Collection", page1AboveHeader.centerText)
         assertNotNull(page1.config.footer)
 
         val page2 = ast.pages[1]
         assertEquals(215.9, page2.config.widthMm)
         assertEquals(279.4, page2.config.heightMm)
         assertEquals(20.0, page2.config.leftMarginMm)
-        assertTrue(page2.config.pageBorder == null || !page2.config.pageBorder.enabled)
+        val page2Border = page2.config.pageBorder
+        assertTrue(page2Border == null || !page2Border.enabled)
         assertEquals(8.0, page2.config.horizontalSpacingMm)
         assertEquals(10.0, page2.config.verticalSpacingMm)
-        assertTrue(page2.config.aboveBorderHeader == null || !page2.config.aboveBorderHeader.enabled)
+        val page2AboveHeader = page2.config.aboveBorderHeader
+        assertTrue(page2AboveHeader == null || !page2AboveHeader.enabled)
         assertEquals("Custom Footer", page2.config.footer?.centerText)
     }
 
@@ -955,13 +957,13 @@ class OmnixDslParserTest {
             """.trimIndent()
 
         val ast = builder.parseScript(script)
-        assertNotNull(ast.defaultPageConfig.footnote)
-        assertEquals("Album footnote", ast.defaultPageConfig.footnote.centerText)
-        assertEquals(3.5, ast.defaultPageConfig.footnote.offsetMm)
+        val defaultFootnote = assertNotNull(ast.defaultPageConfig.footnote)
+        assertEquals("Album footnote", defaultFootnote.centerText)
+        assertEquals(3.5, defaultFootnote.offsetMm)
 
-        assertNotNull(ast.defaultPageConfig.pageFooter)
-        assertEquals("Page footer", ast.defaultPageConfig.pageFooter.rightText)
-        assertEquals(2.5, ast.defaultPageConfig.pageFooter.offsetMm)
+        val defaultPageFooter = assertNotNull(ast.defaultPageConfig.pageFooter)
+        assertEquals("Page footer", defaultPageFooter.rightText)
+        assertEquals(2.5, defaultPageFooter.offsetMm)
 
         assertEquals(1, ast.pages.size)
         val p = ast.pages[0]
@@ -973,11 +975,11 @@ class OmnixDslParserTest {
         assertEquals(7.0, p.config.sectionSummarySpacing)
         assertEquals(4.5, p.config.footnoteBottomOffset)
 
-        assertNotNull(p.config.footnote)
-        assertEquals("Page footnote override", p.config.footnote.leftText)
+        val pageFootnote = assertNotNull(p.config.footnote)
+        assertEquals("Page footnote override", pageFootnote.leftText)
 
-        assertNotNull(p.config.pageFooter)
-        assertEquals("Custom running footer", p.config.pageFooter.centerText)
+        val pageFooter = assertNotNull(p.config.pageFooter)
+        assertEquals("Custom running footer", pageFooter.centerText)
     }
 
     @Test

@@ -26,7 +26,8 @@ class AppOrchestrator(
     private val prefs: Preferences,
     private val defaultDatabaseName: String = "omnix.db",
     private val userHomeDir: String = System.getProperty("user.home"),
-) : org.edranor.omnix.feature.api.DatabaseSyncProvider {
+) : org.edranor.omnix.feature.api.DatabaseSyncProvider,
+    org.edranor.omnix.core.warehouse.WarehouseWorkspaceService {
     private var currentDriver: app.cash.sqldelight.db.SqlDriver? = null
     private var currentDatabase: OmnixDatabase? = null
 
@@ -706,6 +707,22 @@ class AppOrchestrator(
         return response
     }
 
+    override suspend fun listWarehouses(): List<org.edranor.omnix.core.warehouse.WarehouseWorkspaceInfo> {
+        val activeName = prefs.get("active_database_name", defaultDatabaseName)
+        val locks = getDatabaseDeletionLocks()
+        return getAvailableDatabases().map { name ->
+            org.edranor.omnix.core.warehouse.WarehouseWorkspaceInfo(
+                name = name,
+                isActive = name.equals(activeName, ignoreCase = true),
+                deletionLockReason = locks[name],
+            )
+        }
+    }
+
+    override suspend fun getDeletionLocks(): Map<String, String> = getDatabaseDeletionLocks()
+
+    override suspend fun deleteWarehouse(name: String): Boolean = deleteDatabase(name)
+
     /**
      * Creates a Koin DI module providing desktop platform-specific dependencies.
      *
@@ -714,6 +731,7 @@ class AppOrchestrator(
      */
     fun createPlatformModule(database: org.edranor.omnix.database.OmnixDatabase) =
         org.koin.dsl.module {
+            single<org.edranor.omnix.core.warehouse.WarehouseWorkspaceService> { this@AppOrchestrator }
             single<app.cash.sqldelight.db.SqlDriver> { currentDriver!! }
             single {
                 currentDatabase = database

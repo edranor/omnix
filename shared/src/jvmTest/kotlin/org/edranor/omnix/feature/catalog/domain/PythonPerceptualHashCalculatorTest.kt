@@ -120,8 +120,8 @@ class PythonPerceptualHashCalculatorTest {
         assertTrue(features.rotationPhashes.isNotEmpty())
         assertTrue(features.rotationDhashes.isNotEmpty())
         assertTrue(features.aspectRatio > 0.0)
-        assertNotNull(features.colorHistogram)
-        assertEquals(256, features.colorHistogram.size)
+        val colorHistogram = assertNotNull(features.colorHistogram)
+        assertEquals(256, colorHistogram.size)
         assertTrue(features.thumbnailBase64?.startsWith("data:image/jpeg;base64,") == true)
         // Fallback should not have been called because python extraction succeeded
         assertEquals(0, fallback.callCount)

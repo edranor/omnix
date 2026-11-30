@@ -48,6 +48,7 @@ fun CompanionApp(
     onExitCompanionMode: (() -> Unit)? = null,
     onDatabaseReloaded: () -> Unit = {},
 ) {
+    org.edranor.omnix.core.resources.registerComposeBundledResources()
     val isDark = isSystemInDarkTheme()
     val colors = if (isDark) DarkColors else LightColors
 

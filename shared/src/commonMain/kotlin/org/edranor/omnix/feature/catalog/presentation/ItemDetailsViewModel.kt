@@ -956,10 +956,11 @@ class ItemDetailsViewModel(
         viewModelScope.launch {
             try {
                 priceRepository?.saveReferenceItemPrice(price)
-                if (!newCatalogNumber.isNullOrBlank() && price.publisherId != null) {
+                val publisherId = price.publisherId
+                if (!newCatalogNumber.isNullOrBlank() && publisherId != null) {
                     referenceItemsRepository.insertPublisherCode(
                         itemId = price.referenceItemId,
-                        catalogId = price.publisherId,
+                        catalogId = publisherId,
                         code = newCatalogNumber.trim(),
                     )
                     loadItem(price.referenceItemId)

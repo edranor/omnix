@@ -71,7 +71,6 @@ import org.edranor.omnix.ui.components.DesktopFormField
  * @param settingsRepository Repository for persisting connection preferences.
  * @param syncOrchestrator Orchestrator handling background inventory sync.
  * @param apiClient Client for communicating with BackOffice and Storefront services.
- * @param database Optional Omnix database reference.
  * @param modifier Composable modifier.
  */
 @Composable
@@ -79,7 +78,6 @@ fun SettingsSellingTab(
     settingsRepository: SettingsRepository,
     syncOrchestrator: StorefrontSyncOrchestrator,
     apiClient: StorefrontApiClient,
-    database: org.edranor.omnix.database.OmnixDatabase? = null,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -435,14 +433,12 @@ fun SettingsStorefrontTab(
     settingsRepository: SettingsRepository,
     syncOrchestrator: StorefrontSyncOrchestrator,
     apiClient: StorefrontApiClient,
-    database: org.edranor.omnix.database.OmnixDatabase? = null,
     modifier: Modifier = Modifier,
 ) {
     SettingsSellingTab(
         settingsRepository = settingsRepository,
         syncOrchestrator = syncOrchestrator,
         apiClient = apiClient,
-        database = database,
         modifier = modifier,
     )
 }

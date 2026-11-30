@@ -254,10 +254,11 @@ fun RunReportDialog(
                                 )
                             }
                         }
-                        if (!report.description.isNullOrBlank()) {
+                        val reportDescription = report.description
+                        if (!reportDescription.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = report.description,
+                                text = reportDescription,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

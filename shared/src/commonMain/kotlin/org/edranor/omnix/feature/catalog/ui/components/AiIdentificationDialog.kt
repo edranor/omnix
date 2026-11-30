@@ -162,9 +162,10 @@ fun AiIdentificationDialog(
                                     )
                                 }
 
-                                if (!data.series.isNullOrBlank()) {
+                                val series = data.series
+                                if (!series.isNullOrBlank()) {
                                     Text(
-                                        text = data.series,
+                                        text = series,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.primary,
@@ -236,10 +237,11 @@ fun AiIdentificationDialog(
                                             },
                                         )
                                     }
-                                    if (!data.color.isNullOrBlank()) {
+                                    val color = data.color
+                                    if (!color.isNullOrBlank()) {
                                         SuggestionChip(
                                             onClick = {},
-                                            label = { Text(data.color) },
+                                            label = { Text(color) },
                                         )
                                     }
                                 }
@@ -248,7 +250,8 @@ fun AiIdentificationDialog(
                     }
 
                     // Description Section
-                    if (!data.description.isNullOrBlank()) {
+                    val description = data.description
+                    if (!description.isNullOrBlank()) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
@@ -265,7 +268,7 @@ fun AiIdentificationDialog(
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                                 Text(
-                                    text = data.description,
+                                    text = description,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -274,7 +277,8 @@ fun AiIdentificationDialog(
                     }
 
                     // Philatelic Notes Section
-                    if (!data.notes.isNullOrBlank()) {
+                    val notes = data.notes
+                    if (!notes.isNullOrBlank()) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
@@ -291,7 +295,7 @@ fun AiIdentificationDialog(
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                                 Text(
-                                    text = data.notes,
+                                    text = notes,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )

@@ -352,8 +352,9 @@ internal fun EditSetDialog(
                                     text = { Text(parentCandidate.name) },
                                     onClick = {
                                         selectedParentSetId = parentCandidate.id
-                                        if (selectedCountryId.isBlank() && !parentCandidate.countryId.isNullOrBlank()) {
-                                            selectedCountryId = parentCandidate.countryId
+                                        val parentCountryId = parentCandidate.countryId
+                                        if (selectedCountryId.isBlank() && !parentCountryId.isNullOrBlank()) {
+                                            selectedCountryId = parentCountryId
                                         }
                                         if (selectedSectionId == null && !parentCandidate.sectionId.isNullOrBlank()) {
                                             selectedSectionId = parentCandidate.sectionId

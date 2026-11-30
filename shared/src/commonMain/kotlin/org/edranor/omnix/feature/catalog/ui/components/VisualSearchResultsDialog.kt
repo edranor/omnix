@@ -171,12 +171,13 @@ fun VisualSearchResultsDialog(
                             (if (hasCart && cartSim != null) tw else 0.0)
 
                     val baseScore = if (totalWeight > 0.0) (weightedBase / totalWeight).coerceIn(0.0, 1.0) else geomSim
+                    val colorSim = match.colorSimilarity
                     val colorPenalty =
                         when {
-                            match.colorSimilarity == null || match.colorSimilarity >= 0.20 -> 1.0
+                            colorSim == null || colorSim >= 0.20 -> 1.0
                             orbSim >= 0.70 -> 1.0
-                            match.colorSimilarity < 0.10 -> 0.65 + (match.colorSimilarity / 0.10) * 0.15
-                            else -> 0.80 + ((match.colorSimilarity - 0.10) / 0.10) * 0.20
+                            colorSim < 0.10 -> 0.65 + (colorSim / 0.10) * 0.15
+                            else -> 0.80 + ((colorSim - 0.10) / 0.10) * 0.20
                         }
                     val finalScore = (baseScore * colorPenalty).coerceIn(0.0, 1.0)
 
@@ -749,17 +750,19 @@ private fun VisualMatchCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (!match.catalogCode.isNullOrBlank()) {
+                    val catalogCode = match.catalogCode
+                    if (!catalogCode.isNullOrBlank()) {
                         Text(
-                            text = match.catalogCode,
+                            text = catalogCode,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    if (match.issueYear != null && match.issueYear > 0) {
+                    val issueYear = match.issueYear
+                    if (issueYear != null && issueYear > 0) {
                         Text(
-                            text = "(${match.issueYear})",
+                            text = "($issueYear)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -774,15 +777,17 @@ private fun VisualMatchCard(
                         val dhashSim = 1.0 - (match.dhashDistance.toDouble() / 64.0)
                         val geomPct = (((phashSim * 0.60) + (dhashSim * 0.40)) * 100.0).toInt().coerceIn(0, 100)
                         append("Geometry: $geomPct%")
-                        if (match.colorSimilarity != null) {
-                            val colPct = (match.colorSimilarity * 100.0).toInt().coerceIn(0, 100)
+                        val colorSim = match.colorSimilarity
+                        if (colorSim != null) {
+                            val colPct = (colorSim * 100.0).toInt().coerceIn(0, 100)
                             append("  •  Color: $colPct%")
                         }
                         if (match.orbMatches != null) {
                             append("  •  Features: ${match.orbMatches} pts")
                         }
-                        if (match.cartoucheSimilarity != null) {
-                            val cartPct = (match.cartoucheSimilarity * 100.0).toInt().coerceIn(0, 100)
+                        val cartSim = match.cartoucheSimilarity
+                        if (cartSim != null) {
+                            val cartPct = (cartSim * 100.0).toInt().coerceIn(0, 100)
                             append("  •  Tablet: $cartPct%")
                         }
                         if (!match.matchedText.isNullOrBlank()) {

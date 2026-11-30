@@ -7,5 +7,5 @@ Do not consider a bug fix complete until a test confirms it. UI/Visual bugs (e.g
 
 ## Importer Scripts Synchronization
 Whenever changes are made to the Colnect or OCF import parsing or transformation logic, you MUST update both standalone and embedded scripts:
-1. Colnect standalone script: `tools/colnect_to_omnix.js` <-> embedded script: `shared/src/commonMain/kotlin/org/edranor/omnix/importer/ColnectScript.kt` (both `processColnectCsvContents` and `processCsvContents` entry points).
-2. OCF standalone script: `tools/ocf_to_omnix.js` <-> embedded script: `shared/src/commonMain/kotlin/org/edranor/omnix/importer/OcfScript.kt` (supporting `omnix_common_v1` and backward-compatible `omnix_catalog_v1`, stripping buyer PII from catalog/inventory outputs).
+1. Colnect standalone script: `tools/colnect_to_omnix.js` <-> embedded script: `omnix-core/src/commonMain/kotlin/org/edranor/omnix/importer/ColnectScript.kt` (both `processColnectCsvContents` and `processCsvContents` entry points).
+2. OCF standalone script: `tools/ocf_to_omnix.js` <-> embedded script: `omnix-core/src/commonMain/kotlin/org/edranor/omnix/importer/OcfScript.kt` (supporting `omnix_common_v1` and backward-compatible `omnix_catalog_v1`, stripping buyer PII from catalog/inventory outputs).

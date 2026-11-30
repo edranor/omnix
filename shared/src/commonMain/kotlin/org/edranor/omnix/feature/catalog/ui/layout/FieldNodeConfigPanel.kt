@@ -288,11 +288,13 @@ fun FieldNodeConfigPanel(
                     when (fieldDef.type) {
                         FieldDataType.TEXT -> "Text"
                         FieldDataType.LIST -> {
+                            val selectList = fieldDef.select_list
+                            val allowedValues = fieldDef.allowed_values
                             when {
-                                !fieldDef.select_list.isNullOrBlank() ->
-                                    "List • ${formatFieldLabel(fieldDef.select_list)}"
-                                !fieldDef.allowed_values.isNullOrEmpty() ->
-                                    "List • ${fieldDef.allowed_values.size} values"
+                                !selectList.isNullOrBlank() ->
+                                    "List • ${formatFieldLabel(selectList)}"
+                                !allowedValues.isNullOrEmpty() ->
+                                    "List • ${allowedValues.size} values"
                                 else -> "List • Existing Values"
                             }
                         }

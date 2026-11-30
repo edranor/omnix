@@ -92,10 +92,11 @@ fun DynamicFieldEditor(
             var errorMsg = if (isValueBlank && isRequired) "Required" else null
 
             if (!isValueBlank && rule != null) {
+                val regex = rule.regex
                 if (rule.type == FieldDataType.NUMBER && value.toDoubleOrNull() == null) {
                     isError = true
                     errorMsg = "Invalid"
-                } else if (rule.regex != null && !Regex(rule.regex).matches(value)) {
+                } else if (regex != null && !Regex(regex).matches(value)) {
                     isError = true
                     errorMsg = "Format"
                 }

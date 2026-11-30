@@ -105,7 +105,6 @@ fun StorefrontInventoryPanel(
     val refRepo = org.koin.compose.koinInject<ReferenceItemsRepository>()
     val invRepo = org.koin.compose.koinInject<InventoryRepository>()
     val imageRepo = org.koin.compose.koinInject<ImageRepository>()
-    val database = org.koin.compose.koinInject<org.edranor.omnix.database.OmnixDatabase>()
 
     val storefrontUrl by settingsRepo.storefrontUrl.collectAsState()
     val storefrontAlternateUrl by settingsRepo.storefrontAlternateUrl.collectAsState()
@@ -113,12 +112,8 @@ fun StorefrontInventoryPanel(
     val capabilities by syncOrchestrator.cachedCapabilities.collectAsState()
     val listingState by storefrontRepo.getStorefrontListing(inventoryItemId).collectAsState(initial = null)
 
-    val catalogPhotoHashes =
-        remember(referenceItemId) {
-            database.collectiblesQueries.getImagesForReferenceItem(referenceItemId)
-                .executeAsList()
-                .mapNotNull { it.image_hash }
-        }
+    val catalogImages by imageRepo.getImagesForReferenceItem(referenceItemId).collectAsState(initial = emptyList())
+    val catalogPhotoHashes = remember(catalogImages) { catalogImages.mapNotNull { it.imageHash } }
     val effectivePhotoHashes: List<String> = if (itemPhotoHashes.isNotEmpty()) itemPhotoHashes else catalogPhotoHashes
     val hasOnlyCatalogImages = itemPhotoHashes.isEmpty() && catalogPhotoHashes.isNotEmpty()
 
@@ -543,7 +538,7 @@ fun StorefrontInventoryPanel(
                                     if (checkRes.isSuccess) {
                                         val missingHashes = checkRes.getOrThrow()
                                         for (hash in missingHashes) {
-                                            val imgBlob = database.collectiblesQueries.getImageBlobByHash(hash).executeAsOneOrNull()
+                                            val imgBlob = imageRepo.getImageBlobByHash(hash)
                                             if (imgBlob != null) {
                                                 apiClient.uploadImage(
                                                     baseUrl = storefrontUrl,

@@ -3,7 +3,7 @@ echo "================================================================"
 echo "🧪 Running Pre-Push Checks (JVM Unit Tests)"
 echo "================================================================"
 
-./gradlew :shared:jvmTest :desktopApp:test --daemon
+./gradlew :omnix-core:jvmTest :shared:jvmTest :desktopApp:test --daemon
 
 status=$?
 

@@ -133,8 +133,9 @@ fun InventoryInstanceDetailsGrid(
                 gainLossColor,
             ) {
                 buildList {
-                    if (!summary.sku.isNullOrBlank()) {
-                        add(InventoryFieldData("SKU", summary.sku, valueWeight = FontWeight.SemiBold))
+                    val sku = summary.sku
+                    if (!sku.isNullOrBlank()) {
+                        add(InventoryFieldData("SKU", sku, valueWeight = FontWeight.SemiBold))
                     }
                     if (conditionText != null) {
                         add(InventoryFieldData("Condition", conditionText))
@@ -152,8 +153,9 @@ fun InventoryInstanceDetailsGrid(
                     if (fin?.purchasePrice != null) {
                         add(InventoryFieldData("Purchase Price", fin.purchasePrice.toString()))
                     }
-                    if (fin?.costAdditional != null && fin.costAdditional > 0.0) {
-                        add(InventoryFieldData("Additional Costs", fin.costAdditional.toString()))
+                    val costAdditional = fin?.costAdditional
+                    if (costAdditional != null && costAdditional > 0.0) {
+                        add(InventoryFieldData("Additional Costs", costAdditional.toString()))
                     }
                     if (fin?.originalPurchasePrice != null) {
                         val origCurr = fin.originalCurrency?.takeIf { it.isNotBlank() } ?: fin.currency
@@ -163,26 +165,29 @@ fun InventoryInstanceDetailsGrid(
                     if (fin?.currentValue != null) {
                         add(InventoryFieldData("Current Value", fin.currentValue.toString()))
                     }
-                    if (summary.acquiredFrom != null) {
-                        add(InventoryFieldData("Source", summary.acquiredFrom))
+                    summary.acquiredFrom?.let {
+                        add(InventoryFieldData("Source", it))
                     }
-                    if (summary.acquisitionDate != null) {
-                        add(InventoryFieldData("Acquired", summary.acquisitionDate))
+                    summary.acquisitionDate?.let {
+                        add(InventoryFieldData("Acquired", it))
                     }
                     if (fin?.soldPrice != null) {
                         val label = if (summary.status == "TRADED") "Trade Credit" else "Sold Price"
                         add(InventoryFieldData(label, fin.soldPrice.toString()))
                     }
-                    if (summary.soldDate != null) {
+                    summary.soldDate?.let {
                         val label = if (summary.status == "TRADED") "Trade Date" else "Sold Date"
-                        add(InventoryFieldData(label, summary.soldDate))
+                        add(InventoryFieldData(label, it))
                     }
-                    if (summary.soldTo != null && summary.soldTo.isNotBlank()) {
+                    val soldTo = summary.soldTo
+                    if (!soldTo.isNullOrBlank()) {
                         val label = if (summary.status == "TRADED") "Traded To" else "Sold To"
-                        add(InventoryFieldData(label, summary.soldTo))
+                        add(InventoryFieldData(label, soldTo))
                     }
-                    if (fin?.realizedGainLoss != null) {
-                        val valueStr = formatGainLossWithRoi(fin.realizedGainLoss, costBase)
+                    val realizedGainLoss = fin?.realizedGainLoss
+                    val unrealizedGainLoss = fin?.unrealizedGainLoss
+                    if (realizedGainLoss != null) {
+                        val valueStr = formatGainLossWithRoi(realizedGainLoss, costBase)
                         add(
                             InventoryFieldData(
                                 label = "Realized Gain/Loss",
@@ -191,8 +196,8 @@ fun InventoryInstanceDetailsGrid(
                                 valueWeight = FontWeight.SemiBold,
                             ),
                         )
-                    } else if (fin?.unrealizedGainLoss != null) {
-                        val valueStr = formatGainLossWithRoi(fin.unrealizedGainLoss, costBase)
+                    } else if (unrealizedGainLoss != null) {
+                        val valueStr = formatGainLossWithRoi(unrealizedGainLoss, costBase)
                         add(
                             InventoryFieldData(
                                 label = "Unrealized Gain/Loss",
@@ -209,11 +214,13 @@ fun InventoryInstanceDetailsGrid(
                     if (cert?.certNumber != null && cert.certNumber.isNotBlank()) {
                         add(InventoryFieldData("Cert Number", cert.certNumber))
                     }
-                    if (cert?.grade != null && cert.grade.isNotBlank()) {
-                        add(InventoryFieldData("Grade", cert.grade))
+                    val certGrade = cert?.grade
+                    if (!certGrade.isNullOrBlank()) {
+                        add(InventoryFieldData("Grade", certGrade))
                     }
-                    if (cert?.url != null && cert.url.isNotBlank()) {
-                        add(InventoryFieldData("Verification URL", cert.url))
+                    val certUrl = cert?.url
+                    if (!certUrl.isNullOrBlank()) {
+                        add(InventoryFieldData("Verification URL", certUrl))
                     }
                     dynamicFields.forEach { (label, value) ->
                         add(InventoryFieldData(label, value))
@@ -261,11 +268,11 @@ fun InventoryInstanceDetailsGrid(
                     }
                 }
             }
-            if (summary.dispositionNotes != null) {
+            summary.dispositionNotes?.let { dispositionNotes ->
                 val label = if (summary.status == "TRADED") "Trade Details" else "Disposition"
                 InventoryFieldItem(
                     label = label,
-                    value = summary.dispositionNotes,
+                    value = dispositionNotes,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

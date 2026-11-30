@@ -139,8 +139,8 @@ class ColnectReferenceDataImportTest {
             assertEquals(1, items.size)
             val item = items[0]
             assertEquals("King George VI", item.title)
-            assertNotNull(item.denominationId)
-            val den = countriesRepo.getDenominationById(item.denominationId.value)
+            val denominationId = assertNotNull(item.denominationId)
+            val den = countriesRepo.getDenominationById(denominationId.value)
             assertNotNull(den)
             assertEquals(12.0, den.baseMultiplier)
             assertEquals("shilling", den.displayName)
@@ -261,8 +261,8 @@ class ColnectReferenceDataImportTest {
                 // 3. Verify denomination base multiplier override from disk (2.5 * 24.0 = 60.0)
                 val itemsRepo = ReferenceItemsRepository(database, driver)
                 val item = itemsRepo.getAllReferenceItems().first()[0]
-                assertNotNull(item.denominationId)
-                val den = countriesRepo.getDenominationById(item.denominationId.value)
+                val denominationId = assertNotNull(item.denominationId)
+                val den = countriesRepo.getDenominationById(denominationId.value)
                 assertNotNull(den)
                 assertEquals(24.0, den.baseMultiplier)
                 assertEquals("custom_shilling", den.displayName)

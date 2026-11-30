@@ -311,13 +311,14 @@ internal fun SetMembersDialog(
                                             )
                                         }
                                         Spacer(Modifier.width(8.dp))
-                                        if (!item.catalogCode.isNullOrBlank()) {
+                                        val catalogCode = item.catalogCode
+                                        if (!catalogCode.isNullOrBlank()) {
                                             Surface(
                                                 color = MaterialTheme.colorScheme.primaryContainer,
                                                 shape = RoundedCornerShape(4.dp),
                                             ) {
                                                 Text(
-                                                    text = item.catalogCode,
+                                                    text = catalogCode,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),

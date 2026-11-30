@@ -50,6 +50,7 @@ private var koinAppInstance: org.koin.core.KoinApplication? = null
 private val databaseReloadTrigger = MutableStateFlow(0)
 
 private fun getOrCreateIosDatabase(): Pair<NativeSqliteDriver, OmnixDatabase> {
+    org.edranor.omnix.core.resources.registerComposeBundledResources()
     val existingDriver = iosDriverInstance
     val existingDb = iosDatabaseInstance
     if (existingDriver != null && existingDb != null) {
@@ -130,6 +131,7 @@ fun MainViewController(
     onRestoreRequested: () -> Unit = {},
 ): UIViewController {
     exceptionHookInstalled
+    org.edranor.omnix.core.resources.registerComposeBundledResources()
 
     var startupError: String? = null
     try {

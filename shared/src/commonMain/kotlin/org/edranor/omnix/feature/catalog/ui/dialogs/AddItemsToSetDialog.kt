@@ -483,13 +483,14 @@ internal fun AddItemsToSetDialog(
                                         enableLightbox = false,
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
-                                        if (!item.catalogCode.isNullOrBlank()) {
+                                        val catalogCode = item.catalogCode
+                                        if (!catalogCode.isNullOrBlank()) {
                                             Surface(
                                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                                 shape = RoundedCornerShape(4.dp),
                                             ) {
                                                 Text(
-                                                    text = item.catalogCode,
+                                                    text = catalogCode,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),

@@ -1,6 +1,6 @@
 # Omnix Decoupling Plan: Core/Daemon + Compose GUI
 
-> **Status:** Proposed (Deferred / Post-1.0 Roadmap)  
+> **Status:** Phase 1 Implemented (In-Process Service Boundary Complete); Phases 2–5 Deferred (Post-1.0 Remote Transport Roadmap)  
 > **Goal:** Decouple the Omnix Warehouse database and domain logic from the Compose GUI behind a `WarehouseEngine` port—matching the `:backoffice-daemon` architecture—while keeping **local-first SQLite** as the zero-setup default and adding an **optional remote server mode** (NAS / Home Server / Cloud VPS over HTTPS/Tailscale).
 
 ```mermaid
@@ -26,8 +26,8 @@ flowchart LR
 
 ## Scope & Timing Guidance
 
-- **Low-cost hygiene (safe anytime):** Remove the 3 direct `OmnixDatabase` UI injections and avoid introducing new synchronous (non-`suspend`) repository methods. This keeps the door open for decoupling at near-zero cost.
-- **Full Phases 1–5 execution:** Best triggered once `:backoffice-daemon` NAS/VPS hosting or multi-device live editing (Desktop + Laptop + iPad) becomes an active day-to-day need, as `RemoteWarehouseEngine` introduces ongoing dual-mode maintenance (local SQLite vs. RPC + SSE + network resiliency).
+- **Phase 1 (Implemented):** Extracting headless `:omnix-core` (zero Compose dependencies) and routing all GUI/presentation access through the `WarehouseEngine` port (`LocalWarehouseEngine`) provides immediate clean-architecture compile-time enforcement with zero ongoing dual-mode maintenance tax.
+- **Phases 2–5 (Deferred):** Best triggered once `:backoffice-daemon` NAS/VPS hosting or multi-device live editing (Desktop + Laptop + iPad) becomes an active day-to-day need, as `RemoteWarehouseEngine` introduces ongoing dual-mode maintenance (local SQLite vs. RPC + SSE + network resiliency).
 
 ---
 
@@ -39,13 +39,13 @@ flowchart LR
   - `../shared/src/commonMain/kotlin/org/edranor/omnix/feature/storefront/ui/StorefrontInventoryPanel.kt`
   - `../shared/src/commonMain/kotlin/org/edranor/omnix/feature/settings/ui/tabs/SettingsStorefrontTab.kt`
 - **Synchronous repository methods:** Several methods in `ImageRepository` and `ReferenceItemsRepository` are non-`suspend`, which would block threads in a remote Ktor client.
-- **Content-addressed image BLOBs:** `../shared/src/commonMain/sqldelight/org/edranor/omnix/database/Collectibles.sq` already stores `images(hash, image_data BLOB, rights_status)` keyed by SHA-256 `hash` (alongside `image_index` visual search BLOBs).
+- **Content-addressed image BLOBs:** `../omnix-core/src/commonMain/sqldelight/org/edranor/omnix/database/Collectibles.sq` already stores `images(hash, image_data BLOB, rights_status)` keyed by SHA-256 `hash` (alongside `image_index` visual search BLOBs).
 - **Multi-database workspace:** `../desktopApp/src/main/kotlin/org/edranor/omnix/AppOrchestrator.kt` manages multiple `.db` files in a workspace directory, including Storefront deletion locks (`inventory_item_storefront`).
 - **Existing embedded HTTP surface:** `../shared/src/jvmMain/kotlin/org/edranor/omnix/feature/api/JvmEmbeddedApiServer.kt` already exposes `/api/status`, `/api/clip-image`, `/api/upload-photo`, `/camera`, `/api/identify-stamp`, `/api/visual-search`, and `/api/sync/*`.
 
 ---
 
-## Phase 1 — Extract Headless `:omnix-core` & Define the `WarehouseEngine` Port
+## Phase 1 — Extract Headless `:omnix-core` & Define the `WarehouseEngine` Port (Implemented)
 
 **Goal:** Separate pure domain models, DTOs, SQLDelight database, migrations, and repository/workflow implementations from Compose UI, and make every repository boundary async-safe.
 
@@ -62,7 +62,14 @@ flowchart LR
    - Implement `LocalWarehouseEngine` backed by `OmnixDatabase`.
 5. **Wire `:shared` against `WarehouseEngine`:**
    - `:shared` depends on `:omnix-core` and binds repositories/facades in `AppModule.kt` from the active `WarehouseEngine`.
-6. **Verification:** Full `jvmTest` suite passes; `:desktopApp`, `:androidApp`, and `iosApp` compile and run identically in default local-first mode.
+6. **Verification:** Full `jvmTest` suite passes (`:omnix-core:jvmTest`, `:shared:jvmTest`, `:desktopApp:test`); `:desktopApp`, `:androidApp` (`full` & `companion`), and `iosApp` compile cleanly in default local-first mode.
+
+> [!NOTE]
+> **Phase 1 Implementation Details:**
+> - **Compose-free resource loading:** Introduced `BundledResources` (`omnix-core/src/commonMain/kotlin/org/edranor/omnix/core/resources/BundledResources.kt`) with a JVM classpath fallback for headless tests/daemons; `:shared` registers `Res.readBytes` at startup (`App.kt`, `CompanionApp.kt`, `OmnixApplication.kt`, `MainViewController.kt`).
+> - **Headless blob cache:** Split raw byte-array caching into `BlobMemoryCache` in `:omnix-core`, with Compose's `ImageMemoryCache` in `:shared` delegating blob operations to it.
+> - **Workspace port:** `AppOrchestrator` implements `WarehouseWorkspaceService`, providing multi-DB listing, Storefront deletion lock checks, and safe deletion through `WarehouseEngine.workspace`.
+> - **Headless test suite:** Added `LocalWarehouseEngineTest` in `:omnix-core:jvmTest` (running with zero Compose runtime).
 
 ---
 

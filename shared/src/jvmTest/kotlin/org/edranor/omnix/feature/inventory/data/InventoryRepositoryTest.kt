@@ -1378,8 +1378,9 @@ class InventoryRepositoryTest {
             assertEquals("inv-copy-1", firstImg.inventoryItemId)
             assertEquals("Copy 1 Front", firstImg.caption)
             assertEquals("XF", firstImg.conditionCode)
-            assertTrue(firstImg.locationName?.contains("Vault 101") == true)
-            assertTrue(firstImg.locationName.contains("Safe 202"))
+            val locationName = assertNotNull(firstImg.locationName)
+            assertTrue(locationName.contains("Vault 101"))
+            assertTrue(locationName.contains("Safe 202"))
             assertEquals(1L, firstImg.isPrimary)
 
             val secondImg = ownedImages.first { it.id == imgId2 }

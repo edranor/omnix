@@ -282,10 +282,9 @@ class ReferenceItemsRepositoryTest {
             assertEquals(dummyBytes.toList(), images[0].imageData?.toList())
 
             val allImages = imageRepository.getAllReferenceItemImages()
-            val insertedImage = allImages.find { it.id == images[0].id }
-            assertNotNull(insertedImage)
-            assertNotNull(insertedImage.imageData)
-            assertEquals(dummyBytes.toList(), insertedImage.imageData.toList())
+            val insertedImage = assertNotNull(allImages.find { it.id == images[0].id })
+            val insertedImageData = assertNotNull(insertedImage.imageData)
+            assertEquals(dummyBytes.toList(), insertedImageData.toList())
         }
 
     @Test

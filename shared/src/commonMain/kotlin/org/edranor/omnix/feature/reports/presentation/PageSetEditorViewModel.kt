@@ -804,11 +804,8 @@ class PageSetEditorViewModel(
                 val ast: OmnixAlbumAst =
                     if (!hasCustomPageTemplates) {
                         val templateFile =
-                            if (currentPageSet.templateFilename.isNullOrBlank()) {
-                                BuiltInTemplates.DEFAULT_TEMPLATE_NAME
-                            } else {
-                                currentPageSet.templateFilename
-                            }
+                            currentPageSet.templateFilename?.takeIf { it.isNotBlank() }
+                                ?: BuiltInTemplates.DEFAULT_TEMPLATE_NAME
                         val templateContent =
                             if (templateFile.isNotBlank()) {
                                 val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)

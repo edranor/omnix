@@ -180,13 +180,14 @@ fun CatalogsTab(
                                             fontWeight = FontWeight.Bold,
                                         )
 
-                                        if (!price.conditionCode.isNullOrBlank()) {
+                                        val conditionCode = price.conditionCode
+                                        if (!conditionCode.isNullOrBlank()) {
                                             Surface(
                                                 shape = RoundedCornerShape(4.dp),
                                                 color = MaterialTheme.colorScheme.primaryContainer,
                                             ) {
                                                 Text(
-                                                    text = price.conditionCode,
+                                                    text = conditionCode,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -213,9 +214,10 @@ fun CatalogsTab(
                                         )
                                     }
 
-                                    if (!price.sourceNotes.isNullOrBlank()) {
+                                    val sourceNotes = price.sourceNotes
+                                    if (!sourceNotes.isNullOrBlank()) {
                                         Text(
-                                            text = price.sourceNotes,
+                                            text = sourceNotes,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
