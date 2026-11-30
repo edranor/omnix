@@ -211,4 +211,18 @@ class ValuationWorkbenchViewModel(
             valuationRepository.deleteValuationHistoryEntry(id)
         }
     }
+
+    /** Saves or updates a precious-metal spot rate. */
+    fun saveMetalSpotRate(rate: MetalSpotRateModel) {
+        viewModelScope.launch {
+            valuationRepository.saveMetalSpotRate(rate)
+        }
+    }
+
+    /** Deletes a cached precious-metal spot rate by [metalCode]. */
+    fun deleteMetalSpotRate(metalCode: String) {
+        viewModelScope.launch {
+            valuationRepository.deleteMetalSpotRate(metalCode)
+        }
+    }
 }

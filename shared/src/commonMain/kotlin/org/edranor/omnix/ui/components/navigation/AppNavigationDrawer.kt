@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.AttachMoney
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Build
@@ -600,6 +601,32 @@ fun AppNavigationDrawer(
                                         mode = navigationShortcutsMode,
                                     )
                                 },
+                            )
+
+                            NavigationDrawerItem(
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.AttachMoney,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = "Valuation Workbench",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (currentDestination is AppDestination.ValuationWorkbench) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                },
+                                selected = currentDestination is AppDestination.ValuationWorkbench,
+                                onClick = {
+                                    closeDrawerAnd {
+                                        onNavigate(AppDestination.ValuationWorkbench())
+                                    }
+                                },
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
+                                colors = itemColors,
                             )
 
                             HorizontalDivider(

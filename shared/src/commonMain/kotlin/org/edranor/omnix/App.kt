@@ -493,6 +493,20 @@ fun App(
                                     onExportRequested = onExportRequested,
                                 )
                             }
+                            is AppDestination.ValuationWorkbench ->
+                                org.edranor.omnix.feature.valuation.ui.ValuationWorkbenchScreen(
+                                    onBack = {
+                                        navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
+                                    },
+                                    onOpenReferenceItem = { refId ->
+                                        navigationStack.navigateTo(
+                                            AppDestination.ItemDetails(
+                                                itemId = refId,
+                                                returnDestination = dest,
+                                            ),
+                                        )
+                                    },
+                                )
                             is AppDestination.TransformationRules ->
                                 org.edranor.omnix.feature.catalog.ui.TransformationRulesScreen(onBack = {
                                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)

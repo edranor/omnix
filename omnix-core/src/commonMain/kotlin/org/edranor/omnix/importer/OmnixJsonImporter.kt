@@ -63,6 +63,7 @@ class OmnixJsonImporter(
     private val transformationRulesManager: org.edranor.omnix.feature.catalog.domain.TransformationRulesManager? = null,
     conditionsRepository: org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository? = null,
     private val storefrontRepository: org.edranor.omnix.feature.storefront.domain.repository.StorefrontRepository? = null,
+    private val valuationRepository: org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository? = null,
 ) {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -1206,6 +1207,34 @@ class OmnixJsonImporter(
             } catch (e: Exception) {
                 OmnixLogger.e("OmnixJsonImporter", "Failed to import set '${setExport.name}': ${e.message}", e)
                 errors.add("Failed to import set '${setExport.name}': ${e.message}")
+            }
+        }
+
+        val valRepo = valuationRepository
+        if (valRepo != null) {
+            exportData.metalSpotRates?.forEach { rate ->
+                runCatching { valRepo.saveMetalSpotRate(rate) }
+                    .onFailure { e ->
+                        OmnixLogger.w("OmnixJsonImporter", "Failed to import metal spot rate '${rate.metalCode}': ${e.message}")
+                    }
+            }
+            exportData.valuationRules?.forEach { rule ->
+                runCatching { valRepo.saveValuationRule(rule) }
+                    .onFailure { e ->
+                        OmnixLogger.w("OmnixJsonImporter", "Failed to import valuation rule '${rule.name}': ${e.message}")
+                    }
+            }
+            exportData.catalogBaselines?.forEach { baseline ->
+                runCatching { valRepo.saveCatalogBaseline(baseline) }
+                    .onFailure { e ->
+                        OmnixLogger.w("OmnixJsonImporter", "Failed to import catalog baseline '${baseline.id}': ${e.message}")
+                    }
+            }
+            exportData.marketComps?.forEach { comp ->
+                runCatching { valRepo.saveMarketComp(comp) }
+                    .onFailure { e ->
+                        OmnixLogger.w("OmnixJsonImporter", "Failed to import market comp '${comp.id}': ${e.message}")
+                    }
             }
         }
 

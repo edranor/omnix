@@ -71,6 +71,31 @@ class ValuationRepositoryImpl(
                 }
             }
 
+    override fun getAllMarketComps(): Flow<List<MarketCompModel>> =
+        valQueries.getAllMarketComps()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { rows ->
+                rows.map { r ->
+                    MarketCompModel(
+                        id = r.id,
+                        referenceItemId = r.reference_item_id,
+                        marketState = r.market_state,
+                        gradeLabel = r.grade_label,
+                        salePrice = r.sale_price,
+                        shippingCost = r.shipping_cost,
+                        currencyCode = r.currency_code,
+                        saleDate = r.sale_date,
+                        sourceName = r.source_name,
+                        sourceUrl = r.source_url,
+                        isExcluded = r.is_excluded != 0L,
+                        isPinned = r.is_pinned != 0L,
+                        notes = r.notes,
+                        createdAt = r.created_at,
+                    )
+                }
+            }
+
     override suspend fun saveMarketComp(comp: MarketCompModel): String =
         withContext(dispatcher) {
             val id = comp.id.ifBlank { generateUuidString() }
@@ -124,6 +149,24 @@ class ValuationRepositoryImpl(
 
     override fun getCatalogBaselines(referenceItemId: String): Flow<List<CatalogBaselineModel>> =
         valQueries.getCatalogBaselinesForReferenceItem(referenceItemId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { rows ->
+                rows.map { r ->
+                    CatalogBaselineModel(
+                        id = r.id,
+                        referenceItemId = r.reference_item_id,
+                        marketState = r.market_state,
+                        catalogValue = r.catalog_value,
+                        currencyCode = r.currency_code,
+                        catalogSource = r.catalog_source,
+                        updatedAt = r.updated_at,
+                    )
+                }
+            }
+
+    override fun getAllCatalogBaselines(): Flow<List<CatalogBaselineModel>> =
+        valQueries.getAllCatalogBaselines()
             .asFlow()
             .mapToList(dispatcher)
             .map { rows ->
@@ -373,4 +416,14 @@ class ValuationRepositoryImpl(
             valQueries.deleteInventoryItemValuationHistoryEntry(id)
         }
     }
+
+    override suspend fun getProtectedStorefrontInventoryIds(): Set<String> =
+        withContext(dispatcher) {
+            valQueries.getProtectedStorefrontInventoryIds().executeAsList().toSet()
+        }
+
+    override suspend fun getCurrentUtcDate(): String =
+        withContext(dispatcher) {
+            valQueries.currentUtcDate().executeAsOne()
+        }
 }

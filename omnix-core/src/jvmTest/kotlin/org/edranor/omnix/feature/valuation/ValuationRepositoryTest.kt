@@ -233,4 +233,109 @@ class ValuationRepositoryTest {
             val fin = db.collectiblesQueries.getInventoryItemFinancial(invId).executeAsOne()
             assertEquals(1L, fin.valuation_locked)
         }
+
+    @Test
+    fun protectedStorefrontIdsAndBulkQueriesWorkCorrectly() =
+        runTest {
+            val (driver, _, repo) = createTestDatabase()
+            val (refId, invId) = seedReferenceAndInventory(driver)
+
+            driver.execute(
+                null,
+                "INSERT INTO inventory_item_storefront (inventory_item_id, listing_status, sku) VALUES ('$invId', 'ACTIVE', 'SKU-1');",
+                0,
+            )
+
+            val protectedIds = repo.getProtectedStorefrontInventoryIds()
+            assertTrue(invId in protectedIds)
+
+            repo.saveMarketComp(
+                MarketCompModel(
+                    referenceItemId = refId,
+                    marketState = "used",
+                    salePrice = 50.0,
+                    currencyCode = "GBP",
+                    saleDate = "2026-11-01",
+                    sourceName = "eBay Sold",
+                ),
+            )
+            repo.saveCatalogBaseline(
+                CatalogBaselineModel(
+                    referenceItemId = refId,
+                    marketState = "used",
+                    catalogValue = 120.0,
+                    currencyCode = "GBP",
+                    catalogSource = "SG 2026",
+                ),
+            )
+
+            assertEquals(1, repo.getAllMarketComps().first().size)
+            assertEquals(1, repo.getAllCatalogBaselines().first().size)
+            assertTrue(repo.getCurrentUtcDate().matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
+        }
+
+    @Test
+    fun omnixExportDataRoundTripsValuationEntities() {
+        val exportData =
+            org.edranor.omnix.exporter.OmnixExportData(
+                dbSchemaVersion = 1L,
+                categoryName = "Stamps",
+                marketComps =
+                    listOf(
+                        MarketCompModel(
+                            id = "comp_1",
+                            referenceItemId = "ref_1",
+                            marketState = "used",
+                            salePrice = 120.0,
+                            shippingCost = 5.0,
+                            currencyCode = "GBP",
+                            saleDate = "2026-10-01",
+                            sourceName = "eBay Sold",
+                        ),
+                    ),
+                catalogBaselines =
+                    listOf(
+                        CatalogBaselineModel(
+                            id = "base_1",
+                            referenceItemId = "ref_1",
+                            marketState = "used",
+                            catalogValue = 350.0,
+                            currencyCode = "GBP",
+                            catalogSource = "SG 2026",
+                        ),
+                    ),
+                valuationRules =
+                    listOf(
+                        ValuationRuleModel(
+                            id = "rule_1",
+                            name = "GB 35%",
+                            ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                            multiplier = 0.35,
+                            currencyCode = "GBP",
+                            priority = 10,
+                        ),
+                    ),
+                metalSpotRates = listOf(MetalSpotRateModel("XAG", 31.0, "USD", "Manual")),
+            )
+
+        val encoded =
+            org.edranor.omnix.core.serialization.AppJson.encodeToString(
+                org.edranor.omnix.exporter.OmnixExportData.serializer(),
+                exportData,
+            )
+        val decoded =
+            org.edranor.omnix.core.serialization.AppJson.decodeFromString(
+                org.edranor.omnix.exporter.OmnixExportData.serializer(),
+                encoded,
+            )
+
+        assertEquals(1, decoded.marketComps?.size)
+        assertEquals(125.0, decoded.marketComps?.first()?.totalPrice)
+        assertEquals(1, decoded.catalogBaselines?.size)
+        assertEquals(350.0, decoded.catalogBaselines?.first()?.catalogValue)
+        assertEquals(1, decoded.valuationRules?.size)
+        assertEquals(0.35, decoded.valuationRules?.first()?.multiplier)
+        assertEquals(1, decoded.metalSpotRates?.size)
+        assertEquals("XAG", decoded.metalSpotRates?.first()?.metalCode)
+    }
 }

@@ -76,6 +76,11 @@ FROM reference_market_comp
 WHERE reference_item_id = :referenceItemId
 ORDER BY is_pinned DESC, sale_date DESC, created_at DESC;
 
+getAllMarketComps:
+SELECT *
+FROM reference_market_comp
+ORDER BY reference_item_id ASC, sale_date DESC;
+
 upsertMarketComp:
 INSERT INTO reference_market_comp (
     id, reference_item_id, market_state, grade_label, sale_price, shipping_cost,
@@ -120,6 +125,11 @@ SELECT *
 FROM reference_catalog_baseline
 WHERE reference_item_id = :referenceItemId
 ORDER BY market_state ASC, catalog_source ASC;
+
+getAllCatalogBaselines:
+SELECT *
+FROM reference_catalog_baseline
+ORDER BY reference_item_id ASC, market_state ASC;
 
 upsertCatalogBaseline:
 INSERT INTO reference_catalog_baseline (
@@ -207,6 +217,11 @@ WHERE metal_code = :metalCode;
 
 currentUtcDate:
 SELECT date('now');
+
+getProtectedStorefrontInventoryIds:
+SELECT inventory_item_id
+FROM inventory_item_storefront
+WHERE listing_status IN ('ACTIVE', 'RESERVED', 'QUEUED');
 
 updateInventoryValuationProvenance:
 UPDATE inventory_item_financial

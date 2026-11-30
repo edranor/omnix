@@ -1,0 +1,341 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.valuation.domain
+
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import kotlin.math.abs
+
+/**
+ * 80/20 Triage bucket identifying where collector valuation review has the highest impact.
+ */
+enum class TriageCategory(val displayLabel: String) {
+    HIGH_VALUE_UNVALUED("High-Value Unvalued"),
+    BELOW_MELT("Below Melt Floor"),
+    STALE_REVIEW("Stale Review"),
+    BULK_CANDIDATE("Bulk Floor Candidates"),
+}
+
+/**
+ * A single inventory specimen surfaced in the 80/20 Valuation Triage Queue.
+ */
+data class TriageItem(
+    val category: TriageCategory,
+    val inventoryItemId: String,
+    val referenceItemId: String,
+    val title: String,
+    val catalogCode: String?,
+    val conditionCode: String?,
+    val currencyCode: String,
+    val purchasePrice: Double?,
+    val currentValue: Double?,
+    val suggestedFloorValue: Double?,
+    val reason: String,
+)
+
+/**
+ * Result of dry-running realization % and bulk-floor rules against an owned inventory item.
+ */
+data class BatchRulePreviewItem(
+    val inventoryItemId: String,
+    val referenceItemId: String,
+    val title: String,
+    val catalogCode: String?,
+    val conditionCode: String?,
+    val currencyCode: String,
+    val oldValue: Double?,
+    val newValue: Double?,
+    val basis: ValuationBasis?,
+    val ruleName: String?,
+    val skippedReason: String? = null,
+) {
+    /** True when this item is eligible to be updated by a batch rule application. */
+    val isApplicable: Boolean
+        get() = skippedReason == null && newValue != null && (oldValue == null || abs(newValue - oldValue) >= 0.005)
+}
+
+/**
+ * Pure Kotlin domain engine powering the 80/20 Valuation Triage Queue and safe Batch Rule Preview.
+ */
+object ValuationTriageEngine {
+    private val ACTIVE_OWNED_STATUSES = setOf(InventoryStatus.OWNED, InventoryStatus.IN_TRANSIT, InventoryStatus.FOR_SALE)
+
+    /**
+     * Classifies owned inventory items into 80/20 triage buckets so collectors spend time where it matters most.
+     */
+    @Suppress("LongParameterList")
+    fun evaluateTriage(
+        inventoryItems: List<InventoryItemModel>,
+        referenceItemsById: Map<String, ReferenceItemModel>,
+        spotRates: List<MetalSpotRateModel>,
+        ratesToBase: Map<String, Double>,
+        baseCurrency: String,
+        todayIso: String,
+        highValueThreshold: Double = 25.0,
+        staleDaysThreshold: Int = 365,
+    ): List<TriageItem> {
+        val results = mutableListOf<TriageItem>()
+        val todayDays = parseIsoDateToEpochDays(todayIso)
+
+        for (item in inventoryItems) {
+            if (item.status !in ACTIVE_OWNED_STATUSES) continue
+            val refId = item.referenceItemId ?: continue
+            val ref = referenceItemsById[refId] ?: continue
+            val itemCurrency = item.currency ?: baseCurrency
+
+            evaluateHighValueUnvalued(item, ref, itemCurrency, highValueThreshold)?.let { results.add(it) }
+            evaluateBelowMelt(item, ref, itemCurrency, spotRates, ratesToBase)?.let { results.add(it) }
+            evaluateStaleReview(item, ref, itemCurrency, todayDays, staleDaysThreshold)?.let { results.add(it) }
+            evaluateBulkCandidate(item, ref, itemCurrency, highValueThreshold)?.let { results.add(it) }
+        }
+
+        return results
+    }
+
+    private fun evaluateHighValueUnvalued(
+        item: InventoryItemModel,
+        ref: ReferenceItemModel,
+        itemCurrency: String,
+        highValueThreshold: Double,
+    ): TriageItem? {
+        if (item.currentValue != null) return null
+        val isCertified = item.certification != null
+        val cost = item.purchasePrice
+        val isHighCost = cost != null && cost >= highValueThreshold
+        if (!isCertified && !isHighCost) return null
+
+        val reason =
+            if (isCertified) {
+                "Certified (${item.certification?.service}) with no valuation"
+            } else {
+                "Purchase cost $itemCurrency ${cost ?: 0.0} with no valuation"
+            }
+        return buildTriageItem(TriageCategory.HIGH_VALUE_UNVALUED, item, ref, itemCurrency, cost, reason)
+    }
+
+    private fun evaluateBelowMelt(
+        item: InventoryItemModel,
+        ref: ReferenceItemModel,
+        itemCurrency: String,
+        spotRates: List<MetalSpotRateModel>,
+        ratesToBase: Map<String, Double>,
+    ): TriageItem? {
+        val metalSpec = MeltValueCalculator.extractSpecFromDetails(ref.details) ?: return null
+        val spot = spotRates.firstOrNull { it.metalCode.equals(metalSpec.metalCode, ignoreCase = true) } ?: return null
+        val melt = MeltValueCalculator.calculateMeltValue(metalSpec, spot, itemCurrency, ratesToBase) ?: return null
+        if (melt <= 0.0) return null
+
+        val currentVal = item.currentValue
+        val isBelow = currentVal == null || currentVal + 0.005 < melt
+        if (!isBelow) return null
+
+        return buildTriageItem(
+            category = TriageCategory.BELOW_MELT,
+            item = item,
+            ref = ref,
+            itemCurrency = itemCurrency,
+            suggestedFloorValue = melt,
+            reason = "Below ${metalSpec.metalCode} melt floor ($itemCurrency $melt)",
+        )
+    }
+
+    private fun evaluateStaleReview(
+        item: InventoryItemModel,
+        ref: ReferenceItemModel,
+        itemCurrency: String,
+        todayDays: Int?,
+        staleDaysThreshold: Int,
+    ): TriageItem? {
+        if (item.currentValue == null || todayDays == null) return null
+        val reviewedDays = item.valuationReviewedAt?.take(10)?.let { parseIsoDateToEpochDays(it) }
+        val isStale = reviewedDays == null || (todayDays - reviewedDays) >= staleDaysThreshold
+        if (!isStale) return null
+
+        val ageText =
+            if (reviewedDays == null) {
+                "Never formally reviewed"
+            } else {
+                "Last reviewed ${item.valuationReviewedAt?.take(10)}"
+            }
+        return buildTriageItem(TriageCategory.STALE_REVIEW, item, ref, itemCurrency, null, ageText)
+    }
+
+    private fun evaluateBulkCandidate(
+        item: InventoryItemModel,
+        ref: ReferenceItemModel,
+        itemCurrency: String,
+        highValueThreshold: Double,
+    ): TriageItem? {
+        if (item.currentValue != null || item.valuationLocked || item.certification != null) return null
+        val cost = item.purchasePrice
+        if (cost != null && cost >= highValueThreshold) return null
+
+        return buildTriageItem(
+            category = TriageCategory.BULK_CANDIDATE,
+            item = item,
+            ref = ref,
+            itemCurrency = itemCurrency,
+            suggestedFloorValue = null,
+            reason = "Unvalued common item eligible for bulk floor",
+        )
+    }
+
+    private fun buildTriageItem(
+        category: TriageCategory,
+        item: InventoryItemModel,
+        ref: ReferenceItemModel,
+        itemCurrency: String,
+        suggestedFloorValue: Double?,
+        reason: String,
+    ): TriageItem =
+        TriageItem(
+            category = category,
+            inventoryItemId = item.id,
+            referenceItemId = ref.id,
+            title = ref.title.orEmpty(),
+            catalogCode = ref.catalogCode,
+            conditionCode = item.conditionCode,
+            currencyCode = itemCurrency,
+            purchasePrice = item.purchasePrice,
+            currentValue = item.currentValue,
+            suggestedFloorValue = suggestedFloorValue,
+            reason = reason,
+        )
+
+    /**
+     * Generates a pre-flight diff of applying [rules] to owned inventory items.
+     *
+     * Safeguards:
+     * - Items with `valuationLocked == true` are ALWAYS skipped (`"Valuation Locked"`).
+     * - Items in [protectedStorefrontInventoryIds] (`ACTIVE`, `RESERVED`, or `QUEUED` Storefront listings)
+     *   are ALWAYS skipped (`"Active Storefront Listing"`) so BackOffice asking prices never drift silently.
+     */
+    @Suppress("LongParameterList")
+    fun previewBatchRules(
+        inventoryItems: List<InventoryItemModel>,
+        referenceItemsById: Map<String, ReferenceItemModel>,
+        baselinesByRefId: Map<String, List<CatalogBaselineModel>>,
+        rules: List<ValuationRuleModel>,
+        ratesToBase: Map<String, Double>,
+        baseCurrency: String,
+        protectedStorefrontInventoryIds: Set<String> = emptySet(),
+    ): List<BatchRulePreviewItem> {
+        if (rules.isEmpty()) return emptyList()
+
+        return inventoryItems.mapNotNull { item ->
+            if (item.status !in ACTIVE_OWNED_STATUSES) return@mapNotNull null
+            val refId = item.referenceItemId ?: return@mapNotNull null
+            val ref = referenceItemsById[refId] ?: return@mapNotNull null
+            val itemCurrency = item.currency ?: baseCurrency
+            val safeTitle = ref.title.orEmpty()
+
+            if (item.id in protectedStorefrontInventoryIds) {
+                return@mapNotNull BatchRulePreviewItem(
+                    inventoryItemId = item.id,
+                    referenceItemId = refId,
+                    title = safeTitle,
+                    catalogCode = ref.catalogCode,
+                    conditionCode = item.conditionCode,
+                    currencyCode = itemCurrency,
+                    oldValue = item.currentValue,
+                    newValue = null,
+                    basis = null,
+                    ruleName = null,
+                    skippedReason = "Active Storefront Listing",
+                )
+            }
+
+            if (item.valuationLocked) {
+                return@mapNotNull BatchRulePreviewItem(
+                    inventoryItemId = item.id,
+                    referenceItemId = refId,
+                    title = safeTitle,
+                    catalogCode = ref.catalogCode,
+                    conditionCode = item.conditionCode,
+                    currencyCode = itemCurrency,
+                    oldValue = item.currentValue,
+                    newValue = null,
+                    basis = null,
+                    ruleName = null,
+                    skippedReason = "Valuation Locked",
+                )
+            }
+
+            val inferredState = ValuationWorkbenchEngine.inferMarketStateFromCondition(item.conditionCode)
+            val baselines = baselinesByRefId[refId].orEmpty()
+            val matchingBaseline =
+                if (!inferredState.isNullOrBlank()) {
+                    baselines.firstOrNull { it.marketState.equals(inferredState, ignoreCase = true) }
+                } else {
+                    baselines.firstOrNull()
+                }
+            val baselineInTarget =
+                matchingBaseline?.let {
+                    ValuationWorkbenchEngine.convertCurrency(it.catalogValue, it.currencyCode, itemCurrency, ratesToBase)
+                }
+
+            val matchedRule =
+                ValuationWorkbenchEngine.findMatchingRule(
+                    rules = rules,
+                    categoryId = ref.categoryId?.value,
+                    countryId = ref.countryId?.value,
+                    issueYear = ref.issueYear?.toInt(),
+                    marketState = inferredState ?: matchingBaseline?.marketState,
+                    catalogValueInTarget = baselineInTarget,
+                    targetCurrency = itemCurrency,
+                    ratesToBase = ratesToBase,
+                ) ?: return@mapNotNull null
+
+            val suggestion =
+                ValuationWorkbenchEngine.evaluateRule(
+                    rule = matchedRule,
+                    baseline = matchingBaseline,
+                    targetCurrency = itemCurrency,
+                    ratesToBase = ratesToBase,
+                ) ?: return@mapNotNull null
+
+            BatchRulePreviewItem(
+                inventoryItemId = item.id,
+                referenceItemId = refId,
+                title = safeTitle,
+                catalogCode = ref.catalogCode,
+                conditionCode = item.conditionCode,
+                currencyCode = itemCurrency,
+                oldValue = item.currentValue,
+                newValue = suggestion.amount,
+                basis = suggestion.basis,
+                ruleName = matchedRule.name,
+                skippedReason = null,
+            )
+        }
+    }
+
+    /**
+     * Converts a `YYYY-MM-DD` ISO date string into an approximate monotonic day count for staleness comparison.
+     */
+    internal fun parseIsoDateToEpochDays(isoDate: String): Int? {
+        val parts = isoDate.trim().take(10).split('-')
+        if (parts.size != 3) return null
+        val year = parts[0].toIntOrNull() ?: return null
+        val month = parts[1].toIntOrNull() ?: return null
+        val day = parts[2].toIntOrNull() ?: return null
+        if (month !in 1..12 || day !in 1..31) return null
+        return year * 365 + (year / 4) + (month - 1) * 30 + day
+    }
+}

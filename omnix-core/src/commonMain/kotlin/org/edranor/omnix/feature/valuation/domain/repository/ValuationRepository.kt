@@ -32,6 +32,9 @@ interface ValuationRepository {
     /** Observes all collector-logged comparable market sales for [referenceItemId]. */
     fun getMarketComps(referenceItemId: String): Flow<List<MarketCompModel>>
 
+    /** Observes all logged comparable market sales across the workspace. */
+    fun getAllMarketComps(): Flow<List<MarketCompModel>>
+
     /** Inserts or updates a comparable market sale and returns its ID. */
     suspend fun saveMarketComp(comp: MarketCompModel): String
 
@@ -52,6 +55,9 @@ interface ValuationRepository {
 
     /** Observes state-based catalog guide baselines for [referenceItemId]. */
     fun getCatalogBaselines(referenceItemId: String): Flow<List<CatalogBaselineModel>>
+
+    /** Observes all state-based catalog guide baselines across the workspace. */
+    fun getAllCatalogBaselines(): Flow<List<CatalogBaselineModel>>
 
     /** Inserts or updates a state-based catalog baseline and returns its ID. */
     suspend fun saveCatalogBaseline(baseline: CatalogBaselineModel): String
@@ -101,4 +107,10 @@ interface ValuationRepository {
 
     /** Deletes a single valuation history entry by [id]. */
     suspend fun deleteValuationHistoryEntry(id: String)
+
+    /** Returns inventory item IDs with ACTIVE, RESERVED, or QUEUED Storefront listings (protected from batch rules). */
+    suspend fun getProtectedStorefrontInventoryIds(): Set<String>
+
+    /** Returns the current UTC date (`YYYY-MM-DD`) from SQLite. */
+    suspend fun getCurrentUtcDate(): String
 }

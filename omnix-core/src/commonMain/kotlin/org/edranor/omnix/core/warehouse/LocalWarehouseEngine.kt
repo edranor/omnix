@@ -342,6 +342,7 @@ class LocalWarehouseEngine(
                         transformationRulesManager = transformationRulesManager,
                         conditionsRepository = conditionsRepo,
                         storefrontRepository = storefrontRepo,
+                        valuationRepository = valuationRepo,
                     )
                 return importer.importJson(jsonContent, onProgress = onProgress)
             }

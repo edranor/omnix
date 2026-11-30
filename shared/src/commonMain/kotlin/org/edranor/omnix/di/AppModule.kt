@@ -85,6 +85,7 @@ val appModule =
                 getOrNull(),
                 getOrNull(),
                 getOrNull(),
+                valuationRepository = getOrNull(),
             )
         }
         factory {
@@ -215,6 +216,16 @@ val appModule =
         factory { CountryGroupsViewModel(get(), get()) }
         factory { ThemesViewModel(get()) }
         factory { org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel(get(), getOrNull()) }
+        factory {
+            org.edranor.omnix.feature.valuation.presentation.ValuationToolsViewModel(
+                valuationRepository = get(),
+                inventoryRepository = get(),
+                referenceItemsRepository = get(),
+                categoriesRepository = get(),
+                countriesRepository = get(),
+                currenciesRepository = getOrNull(),
+            )
+        }
         factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull(), exchangeRateService = getOrNull()) }
 
         factory {

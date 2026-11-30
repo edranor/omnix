@@ -101,6 +101,10 @@ data class OmnixExportData(
     val sets: List<ExportCollectibleSetModel>? = null,
     val conditions: List<ExportConditionModel>? = null,
     val defaultCatalogs: Map<String, String>? = null,
+    val marketComps: List<org.edranor.omnix.feature.valuation.domain.MarketCompModel>? = null,
+    val catalogBaselines: List<org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel>? = null,
+    val valuationRules: List<org.edranor.omnix.feature.valuation.domain.ValuationRuleModel>? = null,
+    val metalSpotRates: List<org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel>? = null,
 )
 
 /**
@@ -266,6 +270,7 @@ class JsonExporter(
     savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = null,
     collectibleSetRepository: CollectibleSetRepository? = null,
     catalogSectionRepository: CatalogSectionRepository? = null,
+    private val valuationRepository: org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository? = null,
 ) {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = savedDatasetsRepository
@@ -390,6 +395,23 @@ class JsonExporter(
                 )
             }.takeIf { it.isNotEmpty() }
 
+        val exportedRefIds = items.map { it.id }.toSet()
+        val exportComps =
+            valuationRepository?.getAllMarketComps()?.firstOrNull()
+                ?.filter { it.referenceItemId in exportedRefIds }
+                ?.takeIf { it.isNotEmpty() }
+        val exportBaselines =
+            valuationRepository?.getAllCatalogBaselines()?.firstOrNull()
+                ?.filter { it.referenceItemId in exportedRefIds }
+                ?.takeIf { it.isNotEmpty() }
+        val exportRules =
+            valuationRepository?.getAllValuationRules()?.firstOrNull()
+                ?.filter { it.categoryId == null || it.categoryId == categoryId }
+                ?.takeIf { it.isNotEmpty() }
+        val exportSpotRates =
+            valuationRepository?.getAllMetalSpotRates()?.firstOrNull()
+                ?.takeIf { it.isNotEmpty() }
+
         val exportData =
             OmnixExportData(
                 dbSchemaVersion = org.edranor.omnix.database.OmnixDatabase.Schema.version,
@@ -411,6 +433,10 @@ class JsonExporter(
                 datasets = exportDatasets,
                 sections = exportSections,
                 sets = exportSets,
+                marketComps = exportComps,
+                catalogBaselines = exportBaselines,
+                valuationRules = exportRules,
+                metalSpotRates = exportSpotRates,
             )
 
         val json =

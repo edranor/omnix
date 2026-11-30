@@ -259,6 +259,15 @@ sealed class AppDestination {
     ) : AppDestination()
 
     /**
+     * Destination for the Collector-Assisted Valuation Workbench (Triage, Rules & Batch Apply, Quick-Pricing Grid).
+     *
+     * @property returnDestination Optional destination to navigate back to upon closing the workbench.
+     */
+    data class ValuationWorkbench(
+        val returnDestination: AppDestination? = null,
+    ) : AppDestination()
+
+    /**
      * Destination for the page sets list screen.
      *
      * @property returnDestination Optional destination to navigate back to upon returning from page sets.
