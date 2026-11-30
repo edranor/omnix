@@ -98,6 +98,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onViewCatalogItem Optional callback to navigate to the catalog item view.
  * @param onViewInInventory Optional callback to navigate to the inventory item view.
  * @param viewModel ViewModel managing inventory allocation and editing state.
+ * @param valuationViewModel Optional valuation workbench view model (resolved from Koin when available).
  */
 @Composable
 fun InventoryAllocationDialog(
@@ -108,6 +109,7 @@ fun InventoryAllocationDialog(
     onViewCatalogItem: ((String) -> Unit)? = null,
     onViewInInventory: ((String) -> Unit)? = null,
     viewModel: InventoryAllocationViewModel = koinViewModel<InventoryAllocationViewModel>(),
+    valuationViewModel: org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel? = null,
 ) {
     val state = viewModel.state.collectAsState()
     val conditions = state.value.conditions
@@ -132,7 +134,9 @@ fun InventoryAllocationDialog(
     var certNumberStr by remember { mutableStateOf("") }
     var certGradeStr by remember { mutableStateOf("") }
     var certUrlStr by remember { mutableStateOf("") }
-    val valuationViewModel: org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel = koinViewModel()
+    val resolvedValuationViewModel =
+        valuationViewModel
+            ?: org.edranor.omnix.feature.valuation.ui.resolveValuationViewModel()
     var pendingValuationBasis by remember(inventoryItemId) {
         mutableStateOf<org.edranor.omnix.feature.valuation.domain.ValuationBasis?>(null)
     }
@@ -664,30 +668,32 @@ fun InventoryAllocationDialog(
                                                 onAcquisitionDateChange = { acquisitionDateStr = it },
                                             )
 
-                                            val selectedCondCode =
-                                                conditions.firstOrNull { it.id == selectedConditionId }?.code
-                                            val editingItem = state.value.editingItem ?: state.value.existingItems.firstOrNull { it.id == inventoryItemId }
-                                            org.edranor.omnix.feature.valuation.ui.AssistedValuationPanel(
-                                                referenceItem = state.value.catalogItem,
-                                                referenceItemId = referenceItemId,
-                                                inventoryItemId = inventoryItemId,
-                                                conditionCode = selectedCondCode ?: editingItem?.conditionCode,
-                                                currency = currency,
-                                                purchasePrice = purchasePriceStr.toDoubleOrNull(),
-                                                initialValuationBasis = pendingValuationBasis?.name ?: editingItem?.valuationBasis ?: "MANUAL",
-                                                initialReviewedAt = editingItem?.valuationReviewedAt,
-                                                initialLocked = pendingValuationLocked ?: editingItem?.valuationLocked ?: false,
-                                                onApplySuggestion = { suggestion ->
-                                                    currentValueStr =
-                                                        org.edranor.omnix.feature.valuation.ui.formatTwoDecimals(suggestion.amount)
-                                                    pendingValuationBasis = suggestion.basis
-                                                    pendingValuationNotes = suggestion.explanation
-                                                },
-                                                onLockChanged = { locked ->
-                                                    pendingValuationLocked = locked
-                                                },
-                                                viewModel = valuationViewModel,
-                                            )
+                                            if (resolvedValuationViewModel != null) {
+                                                val selectedCondCode =
+                                                    conditions.firstOrNull { it.id == selectedConditionId }?.code
+                                                val editingItem = state.value.editingItem ?: state.value.existingItems.firstOrNull { it.id == inventoryItemId }
+                                                org.edranor.omnix.feature.valuation.ui.AssistedValuationPanel(
+                                                    referenceItem = state.value.catalogItem,
+                                                    referenceItemId = referenceItemId,
+                                                    inventoryItemId = inventoryItemId,
+                                                    conditionCode = selectedCondCode ?: editingItem?.conditionCode,
+                                                    currency = currency,
+                                                    purchasePrice = purchasePriceStr.toDoubleOrNull(),
+                                                    initialValuationBasis = pendingValuationBasis?.name ?: editingItem?.valuationBasis ?: "MANUAL",
+                                                    initialReviewedAt = editingItem?.valuationReviewedAt,
+                                                    initialLocked = pendingValuationLocked ?: editingItem?.valuationLocked ?: false,
+                                                    onApplySuggestion = { suggestion ->
+                                                        currentValueStr =
+                                                            org.edranor.omnix.feature.valuation.ui.formatTwoDecimals(suggestion.amount)
+                                                        pendingValuationBasis = suggestion.basis
+                                                        pendingValuationNotes = suggestion.explanation
+                                                    },
+                                                    onLockChanged = { locked ->
+                                                        pendingValuationLocked = locked
+                                                    },
+                                                    viewModel = resolvedValuationViewModel,
+                                                )
+                                            }
 
                                             if (isDisposed) {
                                                 InventoryDispositionSection(
@@ -884,7 +890,7 @@ fun InventoryAllocationDialog(
                                                 pendingValuationLocked
                                                     ?: (state.value.editingItem?.valuationLocked ?: false)
                                             if (pendingValuationBasis != null && currVal != null) {
-                                                valuationViewModel.applyInventoryValuation(
+                                                resolvedValuationViewModel?.applyInventoryValuation(
                                                     inventoryItemId = inventoryItemId,
                                                     value = currVal,
                                                     currencyCode = currency,
@@ -894,7 +900,7 @@ fun InventoryAllocationDialog(
                                                     notes = pendingValuationNotes,
                                                 )
                                             } else if (pendingValuationLocked != null) {
-                                                valuationViewModel.setInventoryValuationLocked(
+                                                resolvedValuationViewModel?.setInventoryValuationLocked(
                                                     inventoryItemId = inventoryItemId,
                                                     locked = effectiveLocked,
                                                 )

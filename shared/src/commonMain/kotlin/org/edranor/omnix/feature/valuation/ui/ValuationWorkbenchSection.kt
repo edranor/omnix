@@ -69,7 +69,18 @@ import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
 import org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel
 import org.edranor.omnix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.mp.KoinPlatformTools
 import kotlin.math.roundToInt
+
+/**
+ * Safely resolves [ValuationWorkbenchViewModel] from Koin when Koin is started, or returns `null`
+ * in headless Compose tests and previews where Koin has not been initialized.
+ */
+@Composable
+internal fun resolveValuationViewModel(): ValuationWorkbenchViewModel? {
+    KoinPlatformTools.defaultContext().getOrNull() ?: return null
+    return koinViewModel()
+}
 
 /**
  * Collector-Assisted Valuation Workbench section embedded in the Reference Catalog Inspector.
@@ -82,8 +93,10 @@ import kotlin.math.roundToInt
 fun ValuationWorkbenchSection(
     item: ReferenceItemModel,
     currencies: List<CurrencyModel> = emptyList(),
-    viewModel: ValuationWorkbenchViewModel = koinViewModel(),
+    viewModel: ValuationWorkbenchViewModel? = resolveValuationViewModel(),
 ) {
+    if (viewModel == null) return
+
     LaunchedEffect(item.id) {
         viewModel.bindReferenceItem(item.id)
     }

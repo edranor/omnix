@@ -58,7 +58,9 @@ import org.edranor.omnix.feature.catalog.ui.CatalogPriceDialog
 import org.edranor.omnix.feature.catalog.ui.DetailFieldData
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
+import org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel
 import org.edranor.omnix.feature.valuation.ui.ValuationWorkbenchSection
+import org.edranor.omnix.feature.valuation.ui.resolveValuationViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 
@@ -72,6 +74,7 @@ import org.edranor.omnix.ui.components.TooltipIconButton
  * @param currencies Available currencies.
  * @param onSavePrice Callback when a catalog price is added or updated (with optional new catalog reference).
  * @param onDeletePrice Callback when a catalog price is deleted.
+ * @param valuationViewModel Optional valuation workbench view model (resolved from Koin when available).
  */
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod")
@@ -83,6 +86,7 @@ fun CatalogsTab(
     currencies: List<CurrencyModel> = emptyList(),
     onSavePrice: ((ReferenceItemPriceModel, String?) -> Unit)? = null,
     onDeletePrice: ((String) -> Unit)? = null,
+    valuationViewModel: ValuationWorkbenchViewModel? = null,
 ) {
     var showDialog by remember { mutableStateOf(false) }
     var priceToEdit by remember { mutableStateOf<ReferenceItemPriceModel?>(null) }
@@ -264,12 +268,16 @@ fun CatalogsTab(
             }
         }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+        val resolvedValuationViewModel = valuationViewModel ?: resolveValuationViewModel()
+        if (resolvedValuationViewModel != null) {
+            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
 
-        ValuationWorkbenchSection(
-            item = item,
-            currencies = currencies,
-        )
+            ValuationWorkbenchSection(
+                item = item,
+                currencies = currencies,
+                viewModel = resolvedValuationViewModel,
+            )
+        }
     }
 
     if (showDialog) {

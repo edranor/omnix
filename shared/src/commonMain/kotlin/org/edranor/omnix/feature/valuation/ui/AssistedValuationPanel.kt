@@ -63,7 +63,6 @@ import org.edranor.omnix.feature.valuation.domain.ValuationSuggestion
 import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
 import org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel
 import org.edranor.omnix.theme.Dimens
-import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Assisted Value Picker, Valuation Lock, and History panel embedded in the Inventory Financial Editor.
@@ -83,8 +82,10 @@ fun AssistedValuationPanel(
     initialLocked: Boolean = false,
     onApplySuggestion: (ValuationSuggestion) -> Unit,
     onLockChanged: ((Boolean) -> Unit)? = null,
-    viewModel: ValuationWorkbenchViewModel = koinViewModel(),
+    viewModel: ValuationWorkbenchViewModel? = resolveValuationViewModel(),
 ) {
+    if (viewModel == null) return
+
     LaunchedEffect(referenceItemId) {
         viewModel.bindReferenceItem(referenceItemId)
     }
