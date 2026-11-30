@@ -115,10 +115,20 @@ fun ValuationWorkbenchSection(
     var showAddBaselineDialog by remember { mutableStateOf(false) }
 
     val researchLinks =
-        remember(item.id, item.categoryId, item.countryName, item.issueYear, item.catalogCode, item.title, item.faceValue) {
+        remember(
+            item.id,
+            item.categoryId,
+            item.categoryCode,
+            item.categoryName,
+            item.countryName,
+            item.issueYear,
+            item.catalogCode,
+            item.title,
+            item.faceValue,
+        ) {
             ResearchLinkBuilder.buildLinks(
                 ResearchQueryContext(
-                    categoryCode = item.categoryId?.value,
+                    categoryCode = item.categoryName ?: item.categoryCode ?: item.categoryId?.value,
                     countryName = item.countryName,
                     issueYear = item.issueYear?.toInt(),
                     title = item.title,

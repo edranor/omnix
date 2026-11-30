@@ -648,7 +648,18 @@ fun InventoryAllocationDialog(
                                                 purchasePriceStr = purchasePriceStr,
                                                 onPurchasePriceChange = { purchasePriceStr = it },
                                                 currentValueStr = currentValueStr,
-                                                onCurrentValueChange = { currentValueStr = it },
+                                                onCurrentValueChange = {
+                                                    currentValueStr = it
+                                                    val currentBasis =
+                                                        pendingValuationBasis?.name ?: state.value.editingItem?.valuationBasis
+                                                    if (currentBasis != null &&
+                                                        currentBasis != org.edranor.omnix.feature.valuation.domain.ValuationBasis.MANUAL.name
+                                                    ) {
+                                                        pendingValuationBasis =
+                                                            org.edranor.omnix.feature.valuation.domain.ValuationBasis.MANUAL
+                                                        pendingValuationNotes = null
+                                                    }
+                                                },
                                                 acquiredFromStr = acquiredFromStr,
                                                 onAcquiredFromChange = { acquiredFromStr = it },
                                                 isDisposed = isDisposed,
@@ -884,27 +895,11 @@ fun InventoryAllocationDialog(
                                                     certNumber = cNumber,
                                                     certGrade = cGrade,
                                                     certUrl = cUrl,
+                                                    valuationBasis = pendingValuationBasis,
+                                                    valuationNotes = pendingValuationNotes,
+                                                    valuationLocked = pendingValuationLocked,
                                                 ),
                                             )
-                                            val effectiveLocked =
-                                                pendingValuationLocked
-                                                    ?: (state.value.editingItem?.valuationLocked ?: false)
-                                            if (pendingValuationBasis != null && currVal != null) {
-                                                resolvedValuationViewModel?.applyInventoryValuation(
-                                                    inventoryItemId = inventoryItemId,
-                                                    value = currVal,
-                                                    currencyCode = currency,
-                                                    basis = pendingValuationBasis!!,
-                                                    reviewedAt = "",
-                                                    locked = effectiveLocked,
-                                                    notes = pendingValuationNotes,
-                                                )
-                                            } else if (pendingValuationLocked != null) {
-                                                resolvedValuationViewModel?.setInventoryValuationLocked(
-                                                    inventoryItemId = inventoryItemId,
-                                                    locked = effectiveLocked,
-                                                )
-                                            }
                                         } else {
                                             viewModel.processIntent(
                                                 InventoryAllocationIntent.AllocateItem(
@@ -929,6 +924,9 @@ fun InventoryAllocationDialog(
                                                     certNumber = cNumber,
                                                     certGrade = cGrade,
                                                     certUrl = cUrl,
+                                                    valuationBasis = pendingValuationBasis,
+                                                    valuationNotes = pendingValuationNotes,
+                                                    valuationLocked = pendingValuationLocked,
                                                 ),
                                             )
                                         }

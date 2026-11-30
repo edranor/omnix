@@ -1028,4 +1028,86 @@ class InventoryAllocationViewModelTest {
             assertEquals(3, withAttributesItems.size)
             assertTrue(withAttributesItems.any { it.conditionId == 2L && it.dispositionNotes == "XF grade wanted copy" })
         }
+
+    @Test
+    fun testAllocateAndUpdateItem_persistsValuationProvenanceAndLock() =
+        runTest {
+            val valuationRepo = org.edranor.omnix.feature.valuation.data.ValuationRepositoryImpl(database, testDispatcher)
+            val categoriesRepository =
+                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                    null,
+                    testDispatcher,
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            val vmWithValuation =
+                InventoryAllocationViewModel(
+                    inventoryRepository = inventoryRepository,
+                    conditionsRepository = conditionsRepository,
+                    referenceItemsRepository = refItemsRepository,
+                    categoriesRepository = categoriesRepository,
+                    valuationRepository = valuationRepo,
+                )
+
+            database.collectiblesQueries.insertCategory("cat_val", "STP", "Stamps", "[]", "[]", null)
+            refItemsRepository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "ref_val",
+                    categoryId = CategoryId("cat_val"),
+                    title = "Penny Black",
+                    details = emptyMap(),
+                ),
+            )
+            database.collectiblesQueries.insertLocation("loc_val", "cat_val", null, "BOX", "Box 1")
+
+            // 1. Allocate new item with valuation provenance and lock
+            vmWithValuation.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_val",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    currentValue = 120.0,
+                    currency = "USD",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = listOf(InventoryItemLocationQuantityModel("loc_val", "Box 1", 1)),
+                    valuationBasis = org.edranor.omnix.feature.valuation.domain.ValuationBasis.COMPS_MEDIAN,
+                    valuationNotes = "Median of 3 comps",
+                    valuationLocked = true,
+                ),
+            )
+            advanceUntilIdle()
+
+            val created = inventoryRepository.getInventoryItemsForReferenceItem("ref_val").first().single()
+            assertEquals("COMPS_MEDIAN", created.valuationBasis)
+            assertTrue(created.valuationLocked)
+            val historyAfterCreate = valuationRepo.getInventoryValuationHistory(created.id).first()
+            assertEquals(1, historyAfterCreate.size)
+            assertEquals(120.0, historyAfterCreate.first().value, 0.001)
+            assertEquals("Median of 3 comps", historyAfterCreate.first().notes)
+
+            // 2. Update item with manual override and unlock
+            vmWithValuation.processIntent(
+                InventoryAllocationIntent.UpdateItem(
+                    inventoryItemId = created.id,
+                    referenceItemId = "ref_val",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    currentValue = 135.0,
+                    currency = "USD",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = listOf(InventoryItemLocationQuantityModel("loc_val", "Box 1", 1)),
+                    valuationBasis = org.edranor.omnix.feature.valuation.domain.ValuationBasis.MANUAL,
+                    valuationNotes = null,
+                    valuationLocked = false,
+                ),
+            )
+            advanceUntilIdle()
+
+            val updated = inventoryRepository.getInventoryItemsForReferenceItem("ref_val").first().single()
+            assertEquals("MANUAL", updated.valuationBasis)
+            assertEquals(false, updated.valuationLocked)
+            val historyAfterUpdate = valuationRepo.getInventoryValuationHistory(created.id).first()
+            assertEquals(2, historyAfterUpdate.size)
+        }
 }

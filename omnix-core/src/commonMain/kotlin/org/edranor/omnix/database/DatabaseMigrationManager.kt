@@ -766,49 +766,61 @@ class DatabaseMigrationManager {
                     binders = null,
                 ).value
             if (historySql != null && historySql.contains("INSURANCE_APPRAISAL", ignoreCase = true)) {
-                driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
-                try {
-                    driver.execute(
-                        null,
-                        """
-                        CREATE TABLE inventory_item_valuation_history_new (
-                            id TEXT PRIMARY KEY,
-                            inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
-                            valuation_date TEXT NOT NULL CHECK (length(trim(valuation_date)) > 0),
-                            valuation_date_num INTEGER CHECK (valuation_date_num IS NULL OR (valuation_date_num >= 10000101 AND valuation_date_num <= 99991231)),
-                            value REAL NOT NULL CHECK (value >= 0),
-                            currency TEXT NOT NULL DEFAULT 'USD' REFERENCES currency_rate(code) ON DELETE RESTRICT,
-                            valuation_type TEXT NOT NULL DEFAULT 'MANUAL' CHECK (length(trim(valuation_type)) > 0),
-                            notes TEXT,
-                            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-                        );
-                        """.trimIndent(),
-                        0,
-                    )
-                    driver.execute(
-                        null,
-                        """
-                        INSERT INTO inventory_item_valuation_history_new (
-                            id, inventory_item_id, valuation_date, valuation_date_num, value, currency, valuation_type, notes, created_at
-                        )
-                        SELECT id, inventory_item_id, valuation_date, valuation_date_num, value, currency, valuation_type, notes, created_at
-                        FROM inventory_item_valuation_history;
-                        """.trimIndent(),
-                        0,
-                    )
-                    driver.execute(null, "DROP TABLE inventory_item_valuation_history;", 0)
-                    driver.execute(null, "ALTER TABLE inventory_item_valuation_history_new RENAME TO inventory_item_valuation_history;", 0)
-                    driver.execute(
-                        null,
-                        "CREATE INDEX IF NOT EXISTS idx_inv_val_hist_item_date ON inventory_item_valuation_history(inventory_item_id, valuation_date_num DESC);",
-                        0,
-                    )
-                } finally {
-                    driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-                }
+                rebuildValuationHistoryTableAtomically(driver)
             }
         } catch (e: Exception) {
             OmnixLogger.w(TAG, "ensureValuationSchema skipped: ${e.message}")
+        }
+    }
+
+    private fun rebuildValuationHistoryTableAtomically(driver: SqlDriver) {
+        driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+        try {
+            driver.execute(null, "BEGIN IMMEDIATE;", 0)
+            try {
+                driver.execute(null, "DROP TABLE IF EXISTS inventory_item_valuation_history_new;", 0)
+                driver.execute(
+                    null,
+                    """
+                    CREATE TABLE inventory_item_valuation_history_new (
+                        id TEXT PRIMARY KEY,
+                        inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
+                        valuation_date TEXT NOT NULL CHECK (length(trim(valuation_date)) > 0),
+                        valuation_date_num INTEGER CHECK (valuation_date_num IS NULL OR (valuation_date_num >= 10000101 AND valuation_date_num <= 99991231)),
+                        value REAL NOT NULL CHECK (value >= 0),
+                        currency TEXT NOT NULL DEFAULT 'USD' REFERENCES currency_rate(code) ON DELETE RESTRICT,
+                        valuation_type TEXT NOT NULL DEFAULT 'MANUAL' CHECK (length(trim(valuation_type)) > 0),
+                        notes TEXT,
+                        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                    );
+                    """.trimIndent(),
+                    0,
+                )
+                driver.execute(
+                    null,
+                    """
+                    INSERT INTO inventory_item_valuation_history_new (
+                        id, inventory_item_id, valuation_date, valuation_date_num, value, currency, valuation_type, notes, created_at
+                    )
+                    SELECT id, inventory_item_id, valuation_date, valuation_date_num, value, currency, valuation_type, notes, created_at
+                    FROM inventory_item_valuation_history;
+                    """.trimIndent(),
+                    0,
+                )
+                driver.execute(null, "DROP TABLE inventory_item_valuation_history;", 0)
+                driver.execute(null, "ALTER TABLE inventory_item_valuation_history_new RENAME TO inventory_item_valuation_history;", 0)
+                driver.execute(
+                    null,
+                    "CREATE INDEX IF NOT EXISTS idx_inv_val_hist_item_date ON inventory_item_valuation_history(inventory_item_id, valuation_date_num DESC);",
+                    0,
+                )
+                driver.execute(null, "COMMIT;", 0)
+            } catch (rebuildError: Exception) {
+                runCatching { driver.execute(null, "ROLLBACK;", 0) }
+                throw rebuildError
+            }
+        } finally {
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
         }
     }
 

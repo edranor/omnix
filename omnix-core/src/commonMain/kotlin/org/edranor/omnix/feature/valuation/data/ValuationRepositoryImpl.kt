@@ -338,10 +338,33 @@ class ValuationRepositoryImpl(
         locked: Boolean,
     ) {
         withContext(dispatcher) {
-            valQueries.setInventoryValuationLocked(
-                valuationLocked = if (locked) 1L else 0L,
-                inventoryItemId = inventoryItemId,
-            )
+            database.transaction {
+                if (coreQueries.getInventoryItemFinancial(inventoryItemId).executeAsOneOrNull() == null) {
+                    if (coreQueries.getCurrencyRateByCode("USD").executeAsOneOrNull() == null) {
+                        coreQueries.insertCurrencyRate(
+                            code = "USD",
+                            name = "USD",
+                            symbol = "USD",
+                            rate_to_base = 1.0,
+                            is_base = 0L,
+                        )
+                    }
+                    coreQueries.insertInventoryItemFinancial(
+                        inventory_item_id = inventoryItemId,
+                        currency = "USD",
+                        purchase_price = null,
+                        original_purchase_price = null,
+                        original_currency = null,
+                        cost_additional = 0.0,
+                        current_value = null,
+                        sold_price = null,
+                    )
+                }
+                valQueries.setInventoryValuationLocked(
+                    valuationLocked = if (locked) 1L else 0L,
+                    inventoryItemId = inventoryItemId,
+                )
+            }
         }
     }
 

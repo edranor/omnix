@@ -272,6 +272,7 @@ val appModule =
                 currenciesRepository = getOrNull(),
                 certificationServicesRepository = getOrNull(),
                 itemNotesRepository = getOrNull(),
+                valuationRepository = getOrNull(),
             )
         }
         factory {

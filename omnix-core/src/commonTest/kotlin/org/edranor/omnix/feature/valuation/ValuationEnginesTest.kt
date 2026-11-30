@@ -270,4 +270,30 @@ class ValuationEnginesTest {
         assertEquals(23.20, melt.amount, 0.01)
         assertEquals(28.50, cost.amount, 0.01)
     }
+
+    @Test
+    fun researchLinkBuilderMatchesShortCategoryCodesAndDisplayNames() {
+        val stampLinks =
+            ResearchLinkBuilder.buildLinks(
+                ResearchQueryContext(
+                    categoryCode = "STP",
+                    countryName = "Great Britain",
+                    title = "Penny Black",
+                ),
+            )
+        assertTrue(stampLinks.any { it.templateId == "hipstamp" })
+        assertTrue(stampLinks.none { it.templateId == "coinarchives" })
+
+        val coinLinks =
+            ResearchLinkBuilder.buildLinks(
+                ResearchQueryContext(
+                    categoryCode = "Coins",
+                    countryName = "United States",
+                    title = "Morgan Dollar",
+                ),
+            )
+        assertTrue(coinLinks.any { it.templateId == "coinarchives" })
+        assertTrue(coinLinks.any { it.templateId == "numista" })
+        assertTrue(coinLinks.none { it.templateId == "hipstamp" })
+    }
 }

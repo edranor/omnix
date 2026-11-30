@@ -218,4 +218,19 @@ class ValuationRepositoryTest {
             assertTrue(history.first().valuationDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
             assertEquals("USD", db.collectiblesQueries.getInventoryItemFinancial(invId).executeAsOne().currency)
         }
+
+    @Test
+    fun setInventoryValuationLockedCreatesFinancialRowWhenMissing() =
+        runTest {
+            val (driver, db, repo) = createTestDatabase()
+            val (_, invId) = seedReferenceAndInventory(driver)
+
+            // Confirm no financial row exists initially
+            assertEquals(null, db.collectiblesQueries.getInventoryItemFinancial(invId).executeAsOneOrNull())
+
+            repo.setInventoryValuationLocked(invId, locked = true)
+
+            val fin = db.collectiblesQueries.getInventoryItemFinancial(invId).executeAsOne()
+            assertEquals(1L, fin.valuation_locked)
+        }
 }

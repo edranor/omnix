@@ -110,7 +110,7 @@ fun AssistedValuationPanel(
             } else {
                 ResearchLinkBuilder.buildLinks(
                     ResearchQueryContext(
-                        categoryCode = referenceItem.categoryId?.value,
+                        categoryCode = referenceItem.categoryName ?: referenceItem.categoryCode ?: referenceItem.categoryId?.value,
                         countryName = referenceItem.countryName,
                         issueYear = referenceItem.issueYear?.toInt(),
                         title = referenceItem.title,

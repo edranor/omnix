@@ -88,10 +88,13 @@ object ResearchLinkBuilder {
         templates: List<ResearchLinkTemplate> = DEFAULT_TEMPLATES,
     ): List<ResolvedResearchLink> {
         val normalizedCategory =
-            context.categoryCode
-                ?.trim()
-                ?.lowercase()
-                ?.removePrefix("cat_")
+            when (val raw = context.categoryCode?.trim()?.lowercase()?.removePrefix("cat_")) {
+                "stp", "stamp" -> "stamps"
+                "coin", "cn" -> "coins"
+                "bnk", "banknote", "note", "notes" -> "banknotes"
+                "med", "medal" -> "medals"
+                else -> raw
+            }
         val matchingTemplates =
             templates.filter { tpl ->
                 tpl.categories.isEmpty() ||

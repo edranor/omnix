@@ -342,7 +342,7 @@ object ValuationWorkbenchEngine {
             lower.contains("cover") || lower == "fdc" -> "on_cover"
             lower.contains("used") || lower in setOf("u", "fu", "vfu", "gu") -> "used"
             lower.startsWith("pcgs") || lower.startsWith("ngc") || lower.startsWith("pmg") -> "graded_ms_pf"
-            lower in setOf("unc", "bu", "ms", "pf", "proof", "fdc") -> "unc_raw"
+            lower in setOf("unc", "bu", "ms", "pf", "proof") -> "unc_raw"
             lower in setOf("xf", "ef", "au") -> "xf_au"
             lower in setOf("f", "vf", "fine", "very fine") -> "f_vf"
             lower in setOf("p", "g", "vg", "poor", "good", "very good") -> "g_vg"
@@ -394,7 +394,7 @@ object ValuationWorkbenchEngine {
     ): String {
         val cents = round(value * 100.0).toLong()
         val whole = cents / 100
-        val frac = (cents % 100).toString().padStart(2, '0')
+        val frac = kotlin.math.abs(cents % 100).toString().padStart(2, '0')
         return "$currency $whole.$frac"
     }
 }

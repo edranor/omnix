@@ -26,6 +26,8 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepos
 import org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
+import org.edranor.omnix.feature.valuation.domain.ValuationBasis
+import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
 
 /**
  * UI state for allocating or editing an inventory item.
@@ -109,6 +111,9 @@ sealed interface InventoryAllocationIntent {
         val certUrl: String? = null,
         val financialDetails: FinancialDetails? = null,
         val certification: CertificationDetails? = null,
+        val valuationBasis: ValuationBasis? = null,
+        val valuationNotes: String? = null,
+        val valuationLocked: Boolean? = null,
     ) : InventoryAllocationIntent
 
     /** Updates an existing inventory item. */
@@ -137,6 +142,9 @@ sealed interface InventoryAllocationIntent {
         val certUrl: String? = null,
         val financialDetails: FinancialDetails? = null,
         val certification: CertificationDetails? = null,
+        val valuationBasis: ValuationBasis? = null,
+        val valuationNotes: String? = null,
+        val valuationLocked: Boolean? = null,
     ) : InventoryAllocationIntent
 
     /** Adds an image to the item being edited. */
@@ -214,6 +222,7 @@ sealed interface InventoryAllocationAction {
  * @param currenciesRepository Optional repository for querying currency rates.
  * @param certificationServicesRepository Optional repository for querying certification services.
  * @param itemNotesRepository Optional repository for querying and managing item notes.
+ * @param valuationRepository Optional repository for persisting valuation provenance and lock state.
  */
 class InventoryAllocationViewModel(
     private val inventoryRepository: InventoryRepository,
@@ -224,6 +233,7 @@ class InventoryAllocationViewModel(
     private val currenciesRepository: CurrenciesRepository? = null,
     private val certificationServicesRepository: CertificationServicesRepository? = null,
     itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = null,
+    private val valuationRepository: ValuationRepository? = null,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
     private val itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = itemNotesRepository
@@ -526,30 +536,10 @@ class InventoryAllocationViewModel(
                 certUrl = intent.certUrl,
             )
 
-        if (intent.status == InventoryStatus.WANTED) {
-            val existingItems =
-                inventoryRepository.getInventoryItemsForReferenceItem(intent.referenceItemId).firstOrNull() ?: emptyList()
-            val existingWanted =
-                existingItems.firstOrNull { existing ->
-                    existing.status == InventoryStatus.WANTED &&
-                        hasSameSpecifications(existing, intent.conditionId, intent.customAttributesMap)
-                }
-            if (existingWanted != null) {
-                val updatedItem =
-                    existingWanted.copy(
-                        conditionId = intent.conditionId ?: existingWanted.conditionId,
-                        customAttributes = customAttributesJson,
-                        locationQuantities = intent.locationQuantities.ifEmpty { existingWanted.locationQuantities },
-                        financialDetails = financialDetails ?: existingWanted.financialDetails,
-                        certification = certification ?: existingWanted.certification,
-                        acquisitionDate = intent.acquisitionDate ?: existingWanted.acquisitionDate,
-                        acquisitionDateNum = parseDateToNum(intent.acquisitionDate) ?: existingWanted.acquisitionDateNum,
-                        acquiredFrom = intent.acquiredFrom ?: existingWanted.acquiredFrom,
-                        dispositionNotes = intent.dispositionNotes ?: existingWanted.dispositionNotes,
-                    )
-                inventoryRepository.updateInventoryItem(updatedItem)
-                return
-            }
+        if (intent.status == InventoryStatus.WANTED &&
+            tryMergeExistingWanted(intent, customAttributesJson, financialDetails, certification)
+        ) {
+            return
         }
 
         val newItemId = "inv_" + generateUuidString()
@@ -572,13 +562,65 @@ class InventoryAllocationViewModel(
                 dispositionNotes = intent.dispositionNotes,
             )
         inventoryRepository.insertInventoryItem(newItem)
+        persistValuationProvenance(
+            inventoryItemId = newItemId,
+            currentValue = intent.currentValue,
+            currency = intent.currency,
+            valuationBasis = intent.valuationBasis,
+            valuationNotes = intent.valuationNotes,
+            valuationLocked = intent.valuationLocked,
+            defaultLocked = false,
+        )
 
+        persistStagedImages(newItemId)
+    }
+
+    private suspend fun tryMergeExistingWanted(
+        intent: InventoryAllocationIntent.AllocateItem,
+        customAttributesJson: String,
+        financialDetails: FinancialDetails?,
+        certification: CertificationDetails?,
+    ): Boolean {
+        val existingItems =
+            inventoryRepository.getInventoryItemsForReferenceItem(intent.referenceItemId).firstOrNull() ?: emptyList()
+        val existingWanted =
+            existingItems.firstOrNull { existing ->
+                existing.status == InventoryStatus.WANTED &&
+                    hasSameSpecifications(existing, intent.conditionId, intent.customAttributesMap)
+            } ?: return false
+
+        val updatedItem =
+            existingWanted.copy(
+                conditionId = intent.conditionId ?: existingWanted.conditionId,
+                customAttributes = customAttributesJson,
+                locationQuantities = intent.locationQuantities.ifEmpty { existingWanted.locationQuantities },
+                financialDetails = financialDetails ?: existingWanted.financialDetails,
+                certification = certification ?: existingWanted.certification,
+                acquisitionDate = intent.acquisitionDate ?: existingWanted.acquisitionDate,
+                acquisitionDateNum = parseDateToNum(intent.acquisitionDate) ?: existingWanted.acquisitionDateNum,
+                acquiredFrom = intent.acquiredFrom ?: existingWanted.acquiredFrom,
+                dispositionNotes = intent.dispositionNotes ?: existingWanted.dispositionNotes,
+            )
+        inventoryRepository.updateInventoryItem(updatedItem)
+        persistValuationProvenance(
+            inventoryItemId = updatedItem.id,
+            currentValue = intent.currentValue,
+            currency = intent.currency,
+            valuationBasis = intent.valuationBasis,
+            valuationNotes = intent.valuationNotes,
+            valuationLocked = intent.valuationLocked,
+            defaultLocked = existingWanted.valuationLocked,
+        )
+        return true
+    }
+
+    private suspend fun persistStagedImages(inventoryItemId: String) {
         val stagedImages = _state.value.itemImages
         stagedImages.forEach { staged ->
             val imageData = staged.imageData
             if (imageData != null) {
                 inventoryRepository.insertInventoryItemImage(
-                    inventoryItemId = newItemId,
+                    inventoryItemId = inventoryItemId,
                     imageData = imageData,
                     originalFilename = staged.originalFilename,
                     caption = staged.caption,
@@ -642,6 +684,46 @@ class InventoryAllocationViewModel(
                 dispositionNotes = intent.dispositionNotes,
             )
         inventoryRepository.updateInventoryItem(updatedItem)
+        persistValuationProvenance(
+            inventoryItemId = intent.inventoryItemId,
+            currentValue = intent.currentValue,
+            currency = intent.currency,
+            valuationBasis = intent.valuationBasis,
+            valuationNotes = intent.valuationNotes,
+            valuationLocked = intent.valuationLocked,
+            defaultLocked = _state.value.editingItem?.valuationLocked ?: false,
+        )
+    }
+
+    @Suppress("LongParameterList")
+    private suspend fun persistValuationProvenance(
+        inventoryItemId: String,
+        currentValue: Double?,
+        currency: String,
+        valuationBasis: ValuationBasis?,
+        valuationNotes: String?,
+        valuationLocked: Boolean?,
+        defaultLocked: Boolean,
+    ) {
+        val repo = valuationRepository ?: return
+        val effectiveLocked = valuationLocked ?: defaultLocked
+        if (valuationBasis != null && currentValue != null) {
+            repo.applyInventoryValuation(
+                inventoryItemId = inventoryItemId,
+                value = currentValue,
+                currencyCode = currency,
+                basis = valuationBasis,
+                reviewedAt = "",
+                locked = effectiveLocked,
+                notes = valuationNotes,
+                recordHistory = true,
+            )
+        } else if (valuationLocked != null) {
+            repo.setInventoryValuationLocked(
+                inventoryItemId = inventoryItemId,
+                locked = effectiveLocked,
+            )
+        }
     }
 
     @Suppress("LongParameterList")
