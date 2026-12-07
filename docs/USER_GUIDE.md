@@ -346,9 +346,11 @@ Omnix includes an offline-first **Valuation Assistant** that helps you research,
    - Infers your copy's market state from its condition and suggests values from logged comps medians, catalog baselines/rules, and melt floors.
    - Click **Apply** to update the value and stamp its valuation basis and review date, toggle **Lock** to protect hand-priced items from batch updates, and audit past changes in **Valuation History**.
 3. **Collection-Wide Tools (Navigation Drawer → Valuation Assistant):**
-   - **Needs Attention:** Surfaces the highest-impact items needing review — *High-Value Unvalued*, *Below Melt Floor* (with 1-click **Apply Melt**), *Stale Review* (>1 year), and *Bulk Floor Candidates*.
-   - **Rules & Batch Apply:** Create **% of Catalog** realization rules (e.g., *35% of catalog* for classic stamps) and **Bulk Floor** rules (e.g., *0.05* for low-catalog commons), inspect the **Pre-Flight Diff**, and apply safely — locked items and items with active/reserved/queued Storefront listings are automatically skipped.
-   - **Catalog Pricing:** Rapidly enter state catalog baselines inline while working from a printed or PDF catalog.
+   - **Portfolio Summary Strip:** Displays collection-wide valuation coverage, total estimated value vs. cost basis, unrealized gain/loss, locked count, and melt/stale alert counts in your base currency.
+   - **Needs Attention:** Surfaces the highest-impact items needing review with inline resolution — *High-Value Unvalued* (inline value entry), *Below Melt Floor* (1-click **Apply Melt** and **Apply All Melt Floors**), *Stale Review* (1-click **Still Valid**), and *Bulk Floor Candidates* (shortcut to **Rules & Batch Apply**).
+   - **Rules & Batch Apply:** Create and edit **% of Catalog** realization rules and **Bulk Floor** rules scoped by Category, Country, Year Range, and Market State; inspect and selectively check/uncheck items in the **Pre-Flight Diff**; and apply safely — locked items and items with active/reserved/queued Storefront listings are automatically skipped.
+   - **Catalog Pricing:** Rapidly enter state catalog baselines inline (single-state or **Side-by-Side** dual-state mode such as *Used* + *MNH*) with Publisher, Edition, Currency, thumbnails, prior-edition hints, and batch saving.
+   - **Comps & Spot:** View and fetch live precious-metal spot rates online alongside a collection-wide overview of logged market comps, highlighting items whose comps disagree with their current valuation with 1-click **Apply Median**.
 
 ---
 

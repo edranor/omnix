@@ -37,17 +37,22 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,6 +66,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.valuation.domain.BatchRulePreviewItem
 import org.edranor.omnix.feature.valuation.domain.MarketStates
 import org.edranor.omnix.feature.valuation.domain.TriageCategory
@@ -73,6 +80,16 @@ import org.edranor.omnix.ui.components.OmnixVerticalScrollbar
 private const val MAX_PREVIEW_APPLICABLE = 100
 private const val MAX_PREVIEW_SKIPPED = 50
 
+/** Action callbacks for [ValuationTriageTab]. */
+internal data class TriageCallbacks(
+    val onApplyMeltFloor: (TriageItem) -> Unit,
+    val onApplyAllMeltFloors: () -> Unit,
+    val onSetInlineValue: (TriageItem, Double) -> Unit,
+    val onMarkReviewed: (TriageItem) -> Unit,
+    val onOpenRulesTab: () -> Unit,
+    val onOpenReferenceItem: (String) -> Unit,
+)
+
 /**
  * Tab 1: Needs Attention queue surfacing unvalued high-cost, below-melt, stale, and bulk-floor candidates.
  */
@@ -81,11 +98,11 @@ private const val MAX_PREVIEW_SKIPPED = 50
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 internal fun ValuationTriageTab(
     triageItems: List<TriageItem>,
-    onApplyMeltFloor: (TriageItem) -> Unit,
-    onOpenReferenceItem: (String) -> Unit,
+    callbacks: TriageCallbacks,
 ) {
     var selectedCategory by remember { mutableStateOf<TriageCategory?>(null) }
     val counts = remember(triageItems) { TriageCategory.entries.associateWith { c -> triageItems.count { it.category == c } } }
+    val meltCount = counts[TriageCategory.BELOW_MELT] ?: 0
     val filtered =
         remember(triageItems, selectedCategory) {
             if (selectedCategory == null) triageItems else triageItems.filter { it.category == selectedCategory }
@@ -98,6 +115,7 @@ internal fun ValuationTriageTab(
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             FilterChip(
                 selected = selectedCategory == null,
@@ -110,6 +128,11 @@ internal fun ValuationTriageTab(
                     onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
                     label = { Text("${cat.displayLabel} (${counts[cat] ?: 0})") },
                 )
+            }
+            if (meltCount > 1) {
+                FilledTonalButton(onClick = callbacks.onApplyAllMeltFloors) {
+                    Text("Apply All Melt Floors ($meltCount)")
+                }
             }
         }
 
@@ -128,11 +151,7 @@ internal fun ValuationTriageTab(
                     modifier = Modifier.fillMaxSize().padding(end = 12.dp),
                 ) {
                     items(filtered, key = { "${it.category.name}_${it.inventoryItemId}" }) { item ->
-                        TriageItemCard(
-                            item = item,
-                            onApplyMeltFloor = onApplyMeltFloor,
-                            onOpenReferenceItem = onOpenReferenceItem,
-                        )
+                        TriageItemCard(item = item, callbacks = callbacks)
                     }
                 }
                 OmnixVerticalScrollbar(
@@ -148,16 +167,20 @@ internal fun ValuationTriageTab(
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun TriageItemCard(
     item: TriageItem,
-    onApplyMeltFloor: (TriageItem) -> Unit,
-    onOpenReferenceItem: (String) -> Unit,
+    callbacks: TriageCallbacks,
 ) {
+    var inlineValueStr by remember(item.inventoryItemId, item.category) {
+        mutableStateOf(item.purchasePrice?.let { formatTwoDecimals(it) }.orEmpty())
+    }
+    val parsedInline = inlineValueStr.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -172,15 +195,46 @@ private fun TriageItemCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (item.category == TriageCategory.BELOW_MELT && item.suggestedFloorValue != null) {
-                    FilledTonalButton(onClick = { onApplyMeltFloor(item) }) {
-                        Text("Apply Melt")
+            when (item.category) {
+                TriageCategory.HIGH_VALUE_UNVALUED -> {
+                    OutlinedTextField(
+                        value = inlineValueStr,
+                        onValueChange = { inlineValueStr = it },
+                        label = { Text(item.currencyCode) },
+                        isError = inlineValueStr.isNotBlank() && parsedInline == null,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.width(120.dp),
+                    )
+                    FilledTonalButton(
+                        enabled = parsedInline != null,
+                        onClick = { parsedInline?.let { callbacks.onSetInlineValue(item, it) } },
+                    ) {
+                        Icon(Icons.Outlined.Save, contentDescription = "Save valuation", modifier = Modifier.size(16.dp))
                     }
                 }
-                TextButton(onClick = { onOpenReferenceItem(item.referenceItemId) }) {
-                    Text("Inspect")
+                TriageCategory.BELOW_MELT -> {
+                    if (item.suggestedFloorValue != null) {
+                        FilledTonalButton(onClick = { callbacks.onApplyMeltFloor(item) }) {
+                            Text("Apply Melt")
+                        }
+                    }
                 }
+                TriageCategory.STALE_REVIEW -> {
+                    FilledTonalButton(onClick = { callbacks.onMarkReviewed(item) }) {
+                        Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Still Valid")
+                    }
+                }
+                TriageCategory.BULK_CANDIDATE -> {
+                    OutlinedButton(onClick = callbacks.onOpenRulesTab) {
+                        Text("Open Rules")
+                    }
+                }
+            }
+            TextButton(onClick = { callbacks.onOpenReferenceItem(item.referenceItemId) }) {
+                Text("Inspect")
             }
         }
     }
@@ -195,11 +249,19 @@ internal fun ValuationRulesBatchTab(
     state: ValuationToolsUiState,
     onSaveRule: (ValuationRuleModel) -> Unit,
     onDeleteRule: (String) -> Unit,
-    onApplyAllApplicable: () -> Unit,
+    onApplySelected: (Set<String>) -> Unit,
 ) {
-    var showAddRule by remember { mutableStateOf(false) }
+    var editingRule by remember { mutableStateOf<ValuationRuleModel?>(null) }
+    var showRuleDialog by remember { mutableStateOf(false) }
     val applicable = remember(state.batchPreviewItems) { state.batchPreviewItems.filter { it.isApplicable } }
     val skipped = remember(state.batchPreviewItems) { state.batchPreviewItems.filter { it.skippedReason != null } }
+    var deselectedIds by remember(applicable) { mutableStateOf<Set<String>>(emptySet()) }
+    val selectedIds =
+        remember(applicable, deselectedIds) {
+            applicable.map { it.inventoryItemId }.filter { it !in deselectedIds }.toSet()
+        }
+    val categoryNames = remember(state.categories) { state.categories.associate { it.id to it.name } }
+    val countryNames = remember(state.countries) { state.countries.associate { it.id to it.name } }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -216,16 +278,21 @@ internal fun ValuationRulesBatchTab(
                 fontWeight = FontWeight.Bold,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { showAddRule = true }) {
+                FilledTonalButton(
+                    onClick = {
+                        editingRule = null
+                        showRuleDialog = true
+                    },
+                ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Add Rule")
                 }
                 Button(
-                    enabled = applicable.isNotEmpty(),
-                    onClick = onApplyAllApplicable,
+                    enabled = selectedIds.isNotEmpty(),
+                    onClick = { onApplySelected(selectedIds) },
                 ) {
-                    Text("Apply ${applicable.size} Updates")
+                    Text("Apply ${selectedIds.size} Updates")
                 }
             }
         }
@@ -246,25 +313,66 @@ internal fun ValuationRulesBatchTab(
                 modifier = Modifier.fillMaxSize().padding(end = 12.dp),
             ) {
                 items(state.rules, key = { it.id }) { rule ->
-                    ValuationRuleCard(rule = rule, onDelete = { onDeleteRule(rule.id) })
+                    ValuationRuleCard(
+                        rule = rule,
+                        categoryName = rule.categoryId?.let { categoryNames[it] },
+                        countryName = rule.countryId?.let { countryNames[it] },
+                        onEdit = {
+                            editingRule = rule
+                            showRuleDialog = true
+                        },
+                        onDelete = { onDeleteRule(rule.id) },
+                    )
                 }
 
                 if (applicable.isNotEmpty() || skipped.isNotEmpty()) {
                     item {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                        Text(
-                            text = "Pre-Flight Diff (${applicable.size} to update, ${skipped.size} protected/skipped)",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Pre-Flight Diff (${selectedIds.size}/${applicable.size} selected, ${skipped.size} protected/skipped)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (applicable.isNotEmpty()) {
+                                TextButton(
+                                    onClick = {
+                                        deselectedIds =
+                                            if (deselectedIds.isEmpty()) {
+                                                applicable.map { it.inventoryItemId }.toSet()
+                                            } else {
+                                                emptySet()
+                                            }
+                                    },
+                                ) {
+                                    Text(if (deselectedIds.isEmpty()) "Deselect All" else "Select All")
+                                }
+                            }
+                        }
                     }
                     items(applicable.take(MAX_PREVIEW_APPLICABLE), key = { "apply_${it.inventoryItemId}" }) { row ->
-                        ApplicablePreviewRow(row)
+                        val isChecked = row.inventoryItemId !in deselectedIds
+                        ApplicablePreviewRow(
+                            row = row,
+                            checked = isChecked,
+                            onToggle = { checked ->
+                                deselectedIds =
+                                    if (checked) {
+                                        deselectedIds - row.inventoryItemId
+                                    } else {
+                                        deselectedIds + row.inventoryItemId
+                                    }
+                            },
+                        )
                     }
                     if (applicable.size > MAX_PREVIEW_APPLICABLE) {
                         item(key = "apply_truncated") {
                             Text(
-                                text = "… and ${applicable.size - MAX_PREVIEW_APPLICABLE} more applicable item(s) not shown (all ${applicable.size} will be updated).",
+                                text = "… and ${applicable.size - MAX_PREVIEW_APPLICABLE} more applicable item(s) not shown (${selectedIds.size} total selected).",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 4.dp),
@@ -293,13 +401,20 @@ internal fun ValuationRulesBatchTab(
         }
     }
 
-    if (showAddRule) {
-        AddValuationRuleDialog(
+    if (showRuleDialog) {
+        AddEditValuationRuleDialog(
+            existingRule = editingRule,
             defaultCurrency = state.baseCurrency,
-            onDismiss = { showAddRule = false },
+            categories = state.categories,
+            countries = state.countries,
+            onDismiss = {
+                showRuleDialog = false
+                editingRule = null
+            },
             onSave = { rule ->
                 onSaveRule(rule)
-                showAddRule = false
+                showRuleDialog = false
+                editingRule = null
             },
         )
     }
@@ -309,8 +424,35 @@ internal fun ValuationRulesBatchTab(
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun ValuationRuleCard(
     rule: ValuationRuleModel,
+    categoryName: String?,
+    countryName: String?,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val detail =
+        when (rule.ruleType) {
+            ValuationRuleType.CATALOG_PERCENTAGE ->
+                "${((rule.multiplier ?: 0.0) * 100).toInt()}% of Catalog"
+            ValuationRuleType.BULK_FLOOR ->
+                "Bulk Floor: ${rule.currencyCode} ${formatTwoDecimals(rule.fixedFloorValue ?: 0.0)}"
+        }
+    val yearRangeLabel =
+        when {
+            rule.yearFrom != null && rule.yearTo != null -> "${rule.yearFrom}–${rule.yearTo}"
+            rule.yearFrom != null -> "${rule.yearFrom}+"
+            rule.yearTo != null -> "≤${rule.yearTo}"
+            else -> null
+        }
+    val scopeParts =
+        listOfNotNull(
+            detail,
+            "Priority ${rule.priority}",
+            categoryName,
+            countryName,
+            yearRangeLabel,
+            rule.marketState?.let { MarketStates.displayName(it) },
+        )
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -322,22 +464,19 @@ private fun ValuationRuleCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(rule.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                val detail =
-                    when (rule.ruleType) {
-                        ValuationRuleType.CATALOG_PERCENTAGE ->
-                            "${((rule.multiplier ?: 0.0) * 100).toInt()}% of Catalog"
-                        ValuationRuleType.BULK_FLOOR ->
-                            "Bulk Floor: ${rule.currencyCode} ${formatTwoDecimals(rule.fixedFloorValue ?: 0.0)}"
-                    }
-                val stateSuffix = rule.marketState?.let { " • ${MarketStates.displayName(it)}" }.orEmpty()
                 Text(
-                    text = "$detail • Priority ${rule.priority}$stateSuffix",
+                    text = scopeParts.joinToString(" • "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Outlined.Delete, contentDescription = "Delete rule")
+            Row {
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "Edit rule")
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Outlined.Delete, contentDescription = "Delete rule")
+                }
             }
         }
     }
@@ -345,11 +484,17 @@ private fun ValuationRuleCard(
 
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
-private fun ApplicablePreviewRow(row: BatchRulePreviewItem) {
+private fun ApplicablePreviewRow(
+    row: BatchRulePreviewItem,
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Checkbox(checked = checked, onCheckedChange = onToggle)
         Text(
             text = "${row.catalogCode?.let { "[$it] " }.orEmpty()}${row.title} (${row.ruleName.orEmpty()})",
             style = MaterialTheme.typography.bodySmall,
@@ -387,26 +532,48 @@ private fun SkippedPreviewRow(row: BatchRulePreviewItem) {
 
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
-private fun AddValuationRuleDialog(
+private fun AddEditValuationRuleDialog(
+    existingRule: ValuationRuleModel?,
     defaultCurrency: String,
+    categories: List<CategoryModel>,
+    countries: List<CountryModel>,
     onDismiss: () -> Unit,
     onSave: (ValuationRuleModel) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var ruleType by remember { mutableStateOf(ValuationRuleType.CATALOG_PERCENTAGE) }
-    var pctStr by remember { mutableStateOf("35") }
-    var floorStr by remember { mutableStateOf("0.05") }
-    var thresholdStr by remember { mutableStateOf("1.00") }
-    var marketState by remember { mutableStateOf("") }
-    var priorityStr by remember { mutableStateOf("10") }
+    var name by remember(existingRule) { mutableStateOf(existingRule?.name.orEmpty()) }
+    var ruleType by remember(existingRule) { mutableStateOf(existingRule?.ruleType ?: ValuationRuleType.CATALOG_PERCENTAGE) }
+    var pctStr by remember(existingRule) {
+        mutableStateOf(existingRule?.multiplier?.let { (it * 100.0).toInt().toString() } ?: "35")
+    }
+    var floorStr by remember(existingRule) {
+        mutableStateOf(existingRule?.fixedFloorValue?.let { formatTwoDecimals(it) } ?: "0.05")
+    }
+    var thresholdStr by remember(existingRule) {
+        mutableStateOf(existingRule?.maxCatalogThreshold?.let { formatTwoDecimals(it) } ?: "1.00")
+    }
+    var categoryId by remember(existingRule) { mutableStateOf(existingRule?.categoryId) }
+    var countryId by remember(existingRule) { mutableStateOf(existingRule?.countryId) }
+    var yearFromStr by remember(existingRule) { mutableStateOf(existingRule?.yearFrom?.toString().orEmpty()) }
+    var yearToStr by remember(existingRule) { mutableStateOf(existingRule?.yearTo?.toString().orEmpty()) }
+    var marketState by remember(existingRule) { mutableStateOf(existingRule?.marketState.orEmpty()) }
+    var priorityStr by remember(existingRule) { mutableStateOf((existingRule?.priority ?: 10).toString()) }
 
+    val sortedCountries = remember(countries) { countries.sortedBy { it.name.lowercase() } }
     val stateOptions =
         remember {
             listOf(DropdownOption("", "All States")) +
                 MarketStates.ALL_PRESETS.map { (code, label) -> DropdownOption(code, "$label ($code)") }
         }
+    val yearFromParsed = yearFromStr.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+    val yearToParsed = yearToStr.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+    val yearRangeValid =
+        (yearFromStr.isBlank() || yearFromParsed != null) &&
+            (yearToStr.isBlank() || yearToParsed != null) &&
+            (yearFromParsed == null || yearToParsed == null || yearFromParsed <= yearToParsed)
+
     val canSave =
         name.isNotBlank() &&
+            yearRangeValid &&
             when (ruleType) {
                 ValuationRuleType.CATALOG_PERCENTAGE -> pctStr.toDoubleOrNull()?.let { it >= 0.0 } == true
                 ValuationRuleType.BULK_FLOOR -> floorStr.toDoubleOrNull()?.let { it >= 0.0 } == true
@@ -414,13 +581,14 @@ private fun AddValuationRuleDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Valuation Rule") },
+        title = { Text(if (existingRule == null) "Add Valuation Rule" else "Edit Valuation Rule") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Rule Name (e.g. GB Classic 35%)") },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -440,6 +608,7 @@ private fun AddValuationRuleDialog(
                         value = pctStr,
                         onValueChange = { pctStr = it },
                         label = { Text("Realization Percentage (e.g. 35)") },
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -449,6 +618,7 @@ private fun AddValuationRuleDialog(
                             value = floorStr,
                             onValueChange = { floorStr = it },
                             label = { Text("Fixed Floor ($defaultCurrency)") },
+                            singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                         )
@@ -456,11 +626,27 @@ private fun AddValuationRuleDialog(
                             value = thresholdStr,
                             onValueChange = { thresholdStr = it },
                             label = { Text("Max Catalog") },
+                            singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
+                RuleScopeSelectors(
+                    categories = categories,
+                    countries = sortedCountries,
+                    categoryId = categoryId,
+                    countryId = countryId,
+                    yearFromStr = yearFromStr,
+                    yearToStr = yearToStr,
+                    yearFromParsed = yearFromParsed,
+                    yearToParsed = yearToParsed,
+                    yearRangeValid = yearRangeValid,
+                    onCategoryChange = { categoryId = it },
+                    onCountryChange = { countryId = it },
+                    onYearFromChange = { yearFromStr = it },
+                    onYearToChange = { yearToStr = it },
+                )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -482,6 +668,7 @@ private fun AddValuationRuleDialog(
                         value = priorityStr,
                         onValueChange = { priorityStr = it },
                         label = { Text("Priority") },
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(90.dp),
                     )
@@ -494,14 +681,20 @@ private fun AddValuationRuleDialog(
                 onClick = {
                     onSave(
                         ValuationRuleModel(
+                            id = existingRule?.id.orEmpty(),
                             name = name.trim(),
+                            categoryId = categoryId,
+                            countryId = countryId,
+                            yearFrom = yearFromParsed,
+                            yearTo = yearToParsed,
                             marketState = marketState.ifBlank { null },
                             ruleType = ruleType,
                             multiplier = if (ruleType == ValuationRuleType.CATALOG_PERCENTAGE) (pctStr.toDoubleOrNull() ?: 0.0) / 100.0 else null,
                             maxCatalogThreshold = if (ruleType == ValuationRuleType.BULK_FLOOR) thresholdStr.toDoubleOrNull() else null,
                             fixedFloorValue = if (ruleType == ValuationRuleType.BULK_FLOOR) floorStr.toDoubleOrNull() else null,
-                            currencyCode = defaultCurrency,
+                            currencyCode = existingRule?.currencyCode ?: defaultCurrency,
                             priority = priorityStr.toIntOrNull() ?: 0,
+                            createdAt = existingRule?.createdAt,
                         ),
                     )
                 },
@@ -511,4 +704,70 @@ private fun AddValuationRuleDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
+private fun RuleScopeSelectors(
+    categories: List<CategoryModel>,
+    countries: List<CountryModel>,
+    categoryId: String?,
+    countryId: String?,
+    yearFromStr: String,
+    yearToStr: String,
+    yearFromParsed: Int?,
+    yearToParsed: Int?,
+    yearRangeValid: Boolean,
+    onCategoryChange: (String?) -> Unit,
+    onCountryChange: (String?) -> Unit,
+    onYearFromChange: (String) -> Unit,
+    onYearToChange: (String) -> Unit,
+) {
+    val categoryOptions =
+        remember(categories) {
+            listOf(DropdownOption<String?>(null, "All Categories")) +
+                categories.map { DropdownOption<String?>(it.id, it.name) }
+        }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val catLabel = categories.firstOrNull { it.id == categoryId }?.name ?: "All Categories"
+        SelectableDropdownPill(
+            buttonLabel = catLabel,
+            contentDescription = "Scope rule to category",
+            options = categoryOptions,
+            selectedValue = categoryId,
+            modifier = Modifier.weight(1f),
+            buttonModifier = Modifier.fillMaxWidth().height(48.dp),
+            onSelect = onCategoryChange,
+        )
+        SearchableCountryDropdownPill(
+            countries = countries,
+            selectedCountryId = countryId,
+            onSelectCountry = onCountryChange,
+            modifier = Modifier.weight(1f),
+            buttonModifier = Modifier.fillMaxWidth().height(48.dp),
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = yearFromStr,
+            onValueChange = onYearFromChange,
+            label = { Text("Year From") },
+            isError = yearFromStr.isNotBlank() && yearFromParsed == null,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+            value = yearToStr,
+            onValueChange = onYearToChange,
+            label = { Text("Year To") },
+            isError = (yearToStr.isNotBlank() && yearToParsed == null) || !yearRangeValid,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(1f),
+        )
+    }
 }

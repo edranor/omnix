@@ -98,10 +98,160 @@ data class QuickPricingFilter(
 )
 
 /**
+ * Collection-wide comparable sales summary for a single (referenceItemId, marketState) group.
+ */
+data class CompValuationDriftItem(
+    val referenceItemId: String,
+    val title: String,
+    val catalogCode: String?,
+    val marketState: String,
+    val compCount: Int,
+    val medianValue: Double,
+    val currencyCode: String,
+    val latestSaleDate: String?,
+    val ownedInventoryItemId: String?,
+    val currentValuation: Double?,
+    val isLockedOrProtected: Boolean,
+) {
+    /** True when an owned specimen exists and its valuation differs meaningfully from [medianValue]. */
+    val disagreesWithValuation: Boolean
+        get() =
+            ownedInventoryItemId != null &&
+                (currentValuation == null || abs(currentValuation - medianValue) >= ValuationTriageEngine.BASELINE_VALUE_EPSILON)
+}
+
+/**
+ * High-level valuation coverage and financial summary across owned inventory items.
+ */
+data class ValuationPortfolioSummary(
+    val ownedCount: Int = 0,
+    val valuedCount: Int = 0,
+    val unvaluedCount: Int = 0,
+    val lockedCount: Int = 0,
+    val belowMeltCount: Int = 0,
+    val staleCount: Int = 0,
+    val totalEstimatedValue: Double = 0.0,
+    val totalCostBasis: Double = 0.0,
+    val baseCurrency: String = "USD",
+) {
+    /** Whole-number percentage of owned items that have a current valuation. */
+    val coveragePercent: Int
+        get() = if (ownedCount <= 0) 0 else ((valuedCount * 100.0) / ownedCount).toInt().coerceIn(0, 100)
+
+    /** Difference between total estimated value and total cost basis in [baseCurrency]. */
+    val unrealizedGainLoss: Double
+        get() = totalEstimatedValue - totalCostBasis
+}
+
+/**
  * Pure Kotlin domain engine powering the 80/20 Valuation Triage Queue and safe Batch Rule Preview.
  */
 object ValuationTriageEngine {
     private val ACTIVE_OWNED_STATUSES = setOf(InventoryStatus.OWNED, InventoryStatus.IN_TRANSIT, InventoryStatus.FOR_SALE)
+
+    /**
+     * Aggregates non-excluded [marketComps] by `(referenceItemId, marketState)` into median values
+     * in [baseCurrency] and compares them against owned inventory valuations.
+     */
+    @Suppress("LongParameterList")
+    fun summarizeMarketComps(
+        marketComps: List<MarketCompModel>,
+        inventoryItems: List<InventoryItemModel>,
+        referenceItemsById: Map<String, ReferenceItemModel>,
+        ratesToBase: Map<String, Double>,
+        baseCurrency: String,
+        protectedStorefrontInventoryIds: Set<String> = emptySet(),
+    ): List<CompValuationDriftItem> {
+        val activeComps = marketComps.filter { !it.isExcluded }
+        if (activeComps.isEmpty()) return emptyList()
+
+        val ownedByRef = inventoryItems.filter { it.status in ACTIVE_OWNED_STATUSES }.groupBy { it.referenceItemId }
+        val grouped = activeComps.groupBy { it.referenceItemId to it.marketState.trim().lowercase().ifBlank { DEFAULT_MARKET_STATE } }
+
+        return grouped.map { (key, comps) ->
+            val (refId, stateCode) = key
+            val ref = referenceItemsById[refId]
+            val convertedPrices =
+                comps
+                    .map {
+                        ValuationWorkbenchEngine.convertCurrency(it.totalPrice, it.currencyCode, baseCurrency, ratesToBase)
+                            ?: it.totalPrice
+                    }.sorted()
+            val mid = convertedPrices.size / 2
+            val median =
+                if (convertedPrices.size % 2 == 1) {
+                    convertedPrices[mid]
+                } else {
+                    (convertedPrices[mid - 1] + convertedPrices[mid]) / 2.0
+                }
+            val ownedCandidates = ownedByRef[refId].orEmpty()
+            val matchedInv =
+                ownedCandidates.firstOrNull {
+                    ValuationWorkbenchEngine.inferMarketStateFromCondition(it.conditionCode).equals(stateCode, ignoreCase = true)
+                } ?: ownedCandidates.firstOrNull()
+            val currentValInBase =
+                matchedInv?.currentValue?.let { v ->
+                    ValuationWorkbenchEngine.convertCurrency(v, matchedInv.currency ?: baseCurrency, baseCurrency, ratesToBase)
+                }
+            val lockedOrProtected =
+                matchedInv != null && (matchedInv.valuationLocked || matchedInv.id in protectedStorefrontInventoryIds)
+
+            CompValuationDriftItem(
+                referenceItemId = refId,
+                title = ref?.displayTitle?.ifBlank { "Untitled Item" } ?: refId,
+                catalogCode = ref?.catalogCode,
+                marketState = stateCode,
+                compCount = comps.size,
+                medianValue = median,
+                currencyCode = baseCurrency,
+                latestSaleDate = comps.mapNotNull { it.saleDate.takeIf(String::isNotBlank) }.maxOrNull(),
+                ownedInventoryItemId = matchedInv?.id,
+                currentValuation = currentValInBase,
+                isLockedOrProtected = lockedOrProtected,
+            )
+        }.sortedWith(compareByDescending<CompValuationDriftItem> { it.latestSaleDate.orEmpty() }.thenBy { it.title.lowercase() })
+    }
+
+    /**
+     * Computes collection-wide valuation coverage, total value, cost basis, and alert counts
+     * across active owned inventory items, normalized into [baseCurrency].
+     */
+    fun computePortfolioSummary(
+        inventoryItems: List<InventoryItemModel>,
+        triageItems: List<TriageItem>,
+        ratesToBase: Map<String, Double>,
+        baseCurrency: String,
+    ): ValuationPortfolioSummary {
+        val owned = inventoryItems.filter { it.status in ACTIVE_OWNED_STATUSES }
+        var valuedCount = 0
+        var lockedCount = 0
+        var totalEstimated = 0.0
+        var totalCost = 0.0
+
+        for (item in owned) {
+            val itemCurrency = item.currency?.takeIf { it.isNotBlank() } ?: baseCurrency
+            if (item.valuationLocked) lockedCount++
+            item.currentValue?.let { v ->
+                valuedCount++
+                totalEstimated += ValuationWorkbenchEngine.convertCurrency(v, itemCurrency, baseCurrency, ratesToBase) ?: v
+            }
+            item.purchasePrice?.let { cost ->
+                totalCost += ValuationWorkbenchEngine.convertCurrency(cost, itemCurrency, baseCurrency, ratesToBase) ?: cost
+            }
+        }
+
+        return ValuationPortfolioSummary(
+            ownedCount = owned.size,
+            valuedCount = valuedCount,
+            unvaluedCount = owned.size - valuedCount,
+            lockedCount = lockedCount,
+            belowMeltCount = triageItems.count { it.category == TriageCategory.BELOW_MELT },
+            staleCount = triageItems.count { it.category == TriageCategory.STALE_REVIEW },
+            totalEstimatedValue = totalEstimated,
+            totalCostBasis = totalCost,
+            baseCurrency = baseCurrency,
+        )
+    }
 
     /**
      * Classifies owned inventory items into 80/20 triage buckets so collectors spend time where it matters most.

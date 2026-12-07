@@ -92,6 +92,7 @@ import org.edranor.omnix.feature.valuation.domain.QuickPricingSort
 import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.presentation.QuickPricingGridState
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsUiState
+import org.edranor.omnix.feature.valuation.presentation.quickPricingDraftKey
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
 import org.edranor.omnix.ui.components.OmnixVerticalScrollbar
 
@@ -110,7 +111,7 @@ internal data class QuickPricingGridCallbacks(
     val fetchMatchCount: suspend (String) -> Long,
     val onSaveBaseline: (referenceItemId: String, marketState: String, value: Double, currency: String, source: String) -> Unit,
     val onSaveBaselinesBatch: (List<CatalogBaselineModel>) -> Unit,
-    val onDeleteBaseline: (baselineId: String, referenceItemId: String) -> Unit,
+    val onDeleteBaseline: (baselineId: String, referenceItemId: String, marketState: String) -> Unit,
     val onLoadImageBlob: suspend (String) -> ByteArray?,
     val onOpenReferenceItem: (String) -> Unit,
 )
@@ -138,6 +139,17 @@ internal fun QuickPricingGridTab(
 
     val grid = state.quickPricingGrid
     val targetState = grid.targetState.ifBlank { ValuationTriageEngine.DEFAULT_MARKET_STATE }
+    val secondaryTargetState =
+        grid.secondaryTargetState
+            .ifBlank { if (targetState.equals("used", ignoreCase = true)) "mint_unhinged" else "used" }
+    val activeStates =
+        remember(grid.sideBySideMode, targetState, secondaryTargetState) {
+            if (grid.sideBySideMode && !secondaryTargetState.equals(targetState, ignoreCase = true)) {
+                listOf(targetState, secondaryTargetState)
+            } else {
+                listOf(targetState)
+            }
+        }
     val selectedEditionYear = if (grid.editionYearInitialized) grid.selectedEditionYear else state.currentYear
     val activeCurrency = grid.selectedCurrencyCode?.takeIf { it.isNotBlank() } ?: state.baseCurrency
     val selectedPublisher =
@@ -148,7 +160,7 @@ internal fun QuickPricingGridTab(
         remember(selectedPublisher, selectedEditionYear) {
             ValuationTriageEngine.formatCatalogSource(selectedPublisher?.name, selectedEditionYear)
         }
-    val activeStateLabel = MarketStates.displayName(targetState)
+    val activeStateLabel = activeStates.joinToString(" & ") { MarketStates.displayName(it) }
 
     val searchQuery = state.quickPricingQuery
     val selectedCategoryId = state.quickPricingCategoryId
@@ -199,11 +211,11 @@ internal fun QuickPricingGridTab(
     val displayedRefs = remember(allMatchingRefs, displayLimit) { allMatchingRefs.take(displayLimit) }
 
     val pendingBatchBaselines =
-        remember(grid.draftValues, state.baselinesByRefId, targetState, catalogSource, activeCurrency) {
+        remember(grid.draftValues, state.baselinesByRefId, activeStates, catalogSource, activeCurrency) {
             buildPendingBaselines(
                 draftValues = grid.draftValues,
                 baselinesByRefId = state.baselinesByRefId,
-                targetState = targetState,
+                activeStates = activeStates,
                 catalogSource = catalogSource,
                 activeCurrency = activeCurrency,
             )
@@ -240,6 +252,8 @@ internal fun QuickPricingGridTab(
             selectedPublisher = selectedPublisher,
             selectedEditionYear = selectedEditionYear,
             targetState = targetState,
+            sideBySideMode = grid.sideBySideMode,
+            secondaryTargetState = secondaryTargetState,
             activeCurrency = activeCurrency,
             pendingBatchBaselines = pendingBatchBaselines,
             onRequestTargetChange = ::requestTargetChange,
@@ -271,8 +285,8 @@ internal fun QuickPricingGridTab(
                         QuickPricingRow(
                             ref = ref,
                             allItemBaselines = state.baselinesByRefId[ref.id].orEmpty(),
-                            draftValue = grid.draftValues[ref.id],
-                            targetState = targetState,
+                            draftValues = grid.draftValues,
+                            activeStates = activeStates,
                             catalogSource = catalogSource,
                             activeCurrency = activeCurrency,
                             rowFocusRequesters = rowFocusRequesters,
@@ -341,17 +355,23 @@ internal fun QuickPricingGridTab(
 private fun buildPendingBaselines(
     draftValues: Map<String, String>,
     baselinesByRefId: Map<String, List<CatalogBaselineModel>>,
-    targetState: String,
+    activeStates: List<String>,
     catalogSource: String,
     activeCurrency: String,
 ): List<CatalogBaselineModel> {
     if (catalogSource.isBlank()) return emptyList()
-    return draftValues.entries.mapNotNull { (refId, rawText) ->
+    val allowedStates = activeStates.map { it.trim().lowercase() }.toSet()
+    return draftValues.entries.mapNotNull { (compositeKey, rawText) ->
+        val sepIndex = compositeKey.lastIndexOf('|')
+        if (sepIndex <= 0) return@mapNotNull null
+        val refId = compositeKey.substring(0, sepIndex)
+        val marketState = compositeKey.substring(sepIndex + 1)
+        if (marketState !in allowedStates) return@mapNotNull null
         val parsed = rawText.trim().toDoubleOrNull()?.takeIf { it >= 0.0 } ?: return@mapNotNull null
         val existing =
             ValuationTriageEngine.findMatchingBaseline(
                 baselines = baselinesByRefId[refId].orEmpty(),
-                marketState = targetState,
+                marketState = marketState,
                 catalogSource = catalogSource,
             )
         if (!ValuationTriageEngine.isBaselineValueChanged(existing, parsed, activeCurrency)) {
@@ -359,7 +379,7 @@ private fun buildPendingBaselines(
         }
         CatalogBaselineModel(
             referenceItemId = refId,
-            marketState = targetState,
+            marketState = marketState,
             catalogValue = parsed,
             currencyCode = activeCurrency,
             catalogSource = catalogSource.trim(),
@@ -474,6 +494,8 @@ private fun QuickPricingTargetStrip(
     selectedPublisher: PublisherModel?,
     selectedEditionYear: Int?,
     targetState: String,
+    sideBySideMode: Boolean,
+    secondaryTargetState: String,
     activeCurrency: String,
     pendingBatchBaselines: List<CatalogBaselineModel>,
     onRequestTargetChange: (() -> Unit) -> Unit,
@@ -583,6 +605,41 @@ private fun QuickPricingTargetStrip(
                 },
             )
 
+            FilterChip(
+                selected = sideBySideMode,
+                onClick = {
+                    val toggled = !sideBySideMode
+                    val resolvedSecondary =
+                        if (secondaryTargetState.equals(targetState, ignoreCase = true)) {
+                            if (targetState.equals("used", ignoreCase = true)) "mint_unhinged" else "used"
+                        } else {
+                            secondaryTargetState
+                        }
+                    onUpdateGridState {
+                        it.copy(sideBySideMode = toggled, secondaryTargetState = resolvedSecondary)
+                    }
+                },
+                label = { Text("Side-by-Side") },
+            )
+
+            if (sideBySideMode) {
+                SelectableDropdownPill(
+                    buttonLabel = "2nd: ${MarketStates.displayName(secondaryTargetState)}",
+                    contentDescription = "Select second market state",
+                    options = stateOptions,
+                    selectedValue = secondaryTargetState,
+                    matchesSelected = { a, b -> a.equals(b, ignoreCase = true) },
+                    minMenuWidth = 240.dp,
+                    onSelect = { code ->
+                        if (!secondaryTargetState.equals(code, ignoreCase = true)) {
+                            onRequestTargetChange {
+                                onUpdateGridState { it.copy(secondaryTargetState = code, draftValues = emptyMap()) }
+                            }
+                        }
+                    },
+                )
+            }
+
             SelectableDropdownPill(
                 buttonLabel = "Currency: $activeCurrency",
                 contentDescription = "Select catalog currency",
@@ -646,54 +703,32 @@ private fun QuickPricingColumnHeader(
 private fun QuickPricingRow(
     ref: ReferenceItemModel,
     allItemBaselines: List<CatalogBaselineModel>,
-    draftValue: String?,
-    targetState: String,
+    draftValues: Map<String, String>,
+    activeStates: List<String>,
     catalogSource: String,
     activeCurrency: String,
     rowFocusRequesters: MutableMap<String, FocusRequester>,
     nextRefId: String?,
     callbacks: QuickPricingGridCallbacks,
 ) {
-    val rowFocusRequester = remember(ref.id) { FocusRequester() }
-    DisposableEffect(ref.id) {
-        rowFocusRequesters[ref.id] = rowFocusRequester
-        onDispose { rowFocusRequesters.remove(ref.id) }
-    }
-
-    val existing =
-        ValuationTriageEngine.findMatchingBaseline(
-            baselines = allItemBaselines,
-            marketState = targetState,
-            catalogSource = catalogSource,
-        )
+    val activeBaselineIds =
+        remember(allItemBaselines, activeStates, catalogSource) {
+            activeStates
+                .mapNotNull { st ->
+                    ValuationTriageEngine.findMatchingBaseline(allItemBaselines, st, catalogSource)?.id
+                }.toSet()
+        }
+    val primaryState = activeStates.firstOrNull() ?: ValuationTriageEngine.DEFAULT_MARKET_STATE
     val otherBaselines =
-        remember(allItemBaselines, existing?.id, targetState) {
+        remember(allItemBaselines, activeBaselineIds, primaryState) {
             allItemBaselines
-                .filter { it.id != existing?.id }
+                .filter { it.id !in activeBaselineIds }
                 .sortedWith(
                     compareByDescending<CatalogBaselineModel> {
-                        it.marketState.equals(targetState, ignoreCase = true)
+                        it.marketState.equals(primaryState, ignoreCase = true)
                     }.thenByDescending { it.catalogSource },
                 )
         }
-    val savedFormatted = existing?.catalogValue?.let { formatTwoDecimals(it) }.orEmpty()
-    val valStr = draftValue ?: savedFormatted
-    val parsedVal = valStr.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
-    val isInvalidInput = valStr.isNotBlank() && parsedVal == null
-    val isDirty =
-        parsedVal != null &&
-            ValuationTriageEngine.isBaselineValueChanged(existing, parsedVal, activeCurrency)
-    val isSavedAndClean =
-        existing != null &&
-            !isDirty &&
-            valStr == savedFormatted &&
-            existing.currencyCode.equals(activeCurrency, ignoreCase = true)
-
-    fun commitRow() {
-        val parsed = parsedVal ?: return
-        if (!isDirty || catalogSource.isBlank()) return
-        callbacks.onSaveBaseline(ref.id, targetState, parsed, activeCurrency, catalogSource.trim())
-    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -722,7 +757,7 @@ private fun QuickPricingRow(
             )
             if (otherBaselines.isNotEmpty()) {
                 Text(
-                    text = formatOtherBaselinesSummary(otherBaselines, targetState),
+                    text = formatOtherBaselinesSummary(otherBaselines, primaryState),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -735,12 +770,93 @@ private fun QuickPricingRow(
                 modifier = Modifier.size(18.dp),
             )
         }
+        activeStates.forEachIndexed { stateIdx, stateCode ->
+            val focusKey = quickPricingDraftKey(ref.id, stateCode)
+            val nextFocusKey =
+                if (stateIdx + 1 < activeStates.size) {
+                    quickPricingDraftKey(ref.id, activeStates[stateIdx + 1])
+                } else {
+                    nextRefId?.let { quickPricingDraftKey(it, primaryState) }
+                }
+            val existing = ValuationTriageEngine.findMatchingBaseline(allItemBaselines, stateCode, catalogSource)
+            BaselinePriceCell(
+                focusKey = focusKey,
+                fieldLabel =
+                    if (activeStates.size > 1) {
+                        "${MarketStates.displayName(stateCode)} ($activeCurrency)"
+                    } else {
+                        "Catalog ($activeCurrency)"
+                    },
+                existing = existing,
+                draftValue = draftValues[focusKey],
+                catalogSource = catalogSource,
+                activeCurrency = activeCurrency,
+                compact = activeStates.size > 1,
+                rowFocusRequesters = rowFocusRequesters,
+                nextFocusKey = nextFocusKey,
+                onDraftChange = { newVal ->
+                    callbacks.onUpdateGridState { it.copy(draftValues = it.draftValues + (focusKey to newVal)) }
+                },
+                onSave = { parsed ->
+                    callbacks.onSaveBaseline(ref.id, stateCode, parsed, activeCurrency, catalogSource.trim())
+                },
+                onDelete = { baselineId ->
+                    callbacks.onDeleteBaseline(baselineId, ref.id, stateCode)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
+private fun BaselinePriceCell(
+    focusKey: String,
+    fieldLabel: String,
+    existing: CatalogBaselineModel?,
+    draftValue: String?,
+    catalogSource: String,
+    activeCurrency: String,
+    compact: Boolean,
+    rowFocusRequesters: MutableMap<String, FocusRequester>,
+    nextFocusKey: String?,
+    onDraftChange: (String) -> Unit,
+    onSave: (Double) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    val cellFocusRequester = remember(focusKey) { FocusRequester() }
+    DisposableEffect(focusKey) {
+        rowFocusRequesters[focusKey] = cellFocusRequester
+        onDispose { rowFocusRequesters.remove(focusKey) }
+    }
+
+    val savedFormatted = existing?.catalogValue?.let { formatTwoDecimals(it) }.orEmpty()
+    val valStr = draftValue ?: savedFormatted
+    val parsedVal = valStr.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
+    val isInvalidInput = valStr.isNotBlank() && parsedVal == null
+    val isDirty =
+        parsedVal != null &&
+            ValuationTriageEngine.isBaselineValueChanged(existing, parsedVal, activeCurrency)
+    val isSavedAndClean =
+        existing != null &&
+            !isDirty &&
+            valStr == savedFormatted &&
+            existing.currencyCode.equals(activeCurrency, ignoreCase = true)
+
+    fun commitCell() {
+        val parsed = parsedVal ?: return
+        if (!isDirty || catalogSource.isBlank()) return
+        onSave(parsed)
+    }
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         OutlinedTextField(
             value = valStr,
-            onValueChange = { newVal ->
-                callbacks.onUpdateGridState { it.copy(draftValues = it.draftValues + (ref.id to newVal)) }
-            },
-            label = { Text("Catalog ($activeCurrency)") },
+            onValueChange = onDraftChange,
+            label = { Text(fieldLabel, maxLines = 1) },
             isError = isInvalidInput,
             singleLine = true,
             keyboardOptions =
@@ -751,12 +867,12 @@ private fun QuickPricingRow(
             keyboardActions =
                 KeyboardActions(
                     onNext = {
-                        commitRow()
-                        if (nextRefId != null) {
-                            rowFocusRequesters[nextRefId]?.requestFocus()
+                        commitCell()
+                        if (nextFocusKey != null) {
+                            rowFocusRequesters[nextFocusKey]?.requestFocus()
                         }
                     },
-                    onDone = { commitRow() },
+                    onDone = { commitCell() },
                 ),
             trailingIcon =
                 if (isSavedAndClean) {
@@ -771,17 +887,19 @@ private fun QuickPricingRow(
                 } else {
                     null
                 },
-            modifier = Modifier.width(160.dp).focusRequester(rowFocusRequester),
+            modifier = Modifier.width(if (compact) 140.dp else 160.dp).focusRequester(cellFocusRequester),
         )
         FilledTonalButton(
             enabled = isDirty && catalogSource.isNotBlank(),
-            onClick = ::commitRow,
+            onClick = ::commitCell,
+            contentPadding = if (compact) PaddingValues(horizontal = 8.dp) else PaddingValues(horizontal = 16.dp),
         ) {
             Icon(Icons.Outlined.Save, contentDescription = "Save baseline", modifier = Modifier.size(16.dp))
         }
         IconButton(
             enabled = existing != null,
-            onClick = { existing?.let { callbacks.onDeleteBaseline(it.id, ref.id) } },
+            onClick = { existing?.let { onDelete(it.id) } },
+            modifier = if (compact) Modifier.size(32.dp) else Modifier,
         ) {
             Icon(
                 imageVector = Icons.Outlined.Delete,
@@ -872,10 +990,12 @@ internal fun <T> SelectableDropdownPill(
 
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
-private fun SearchableCountryDropdownPill(
+internal fun SearchableCountryDropdownPill(
     countries: List<CountryModel>,
     selectedCountryId: String?,
     onSelectCountry: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    buttonModifier: Modifier = Modifier.height(40.dp),
 ) {
     var expanded by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
@@ -893,10 +1013,10 @@ private fun SearchableCountryDropdownPill(
         }
     val countryLabel = countries.firstOrNull { it.id == selectedCountryId }?.name ?: "All Countries"
 
-    Box {
+    Box(modifier = modifier) {
         OutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier.height(40.dp),
+            modifier = buttonModifier,
         ) {
             Text(countryLabel)
             Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Filter by country")

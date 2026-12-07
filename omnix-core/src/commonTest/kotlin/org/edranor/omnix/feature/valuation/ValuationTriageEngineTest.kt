@@ -25,10 +25,12 @@ import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
+import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
 import org.edranor.omnix.feature.valuation.domain.QuickPricingFilter
 import org.edranor.omnix.feature.valuation.domain.QuickPricingSort
 import org.edranor.omnix.feature.valuation.domain.TriageCategory
+import org.edranor.omnix.feature.valuation.domain.TriageItem
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
@@ -432,5 +434,127 @@ class ValuationTriageEngineTest {
         assertTrue(ValuationTriageEngine.isBaselineValueChanged(sg2026, 15.01, "GBP"))
         assertTrue(ValuationTriageEngine.isBaselineValueChanged(sg2026, 15.00, "EUR"))
         assertTrue(ValuationTriageEngine.isBaselineValueChanged(null, 15.00, "GBP"))
+    }
+
+    @Test
+    fun computePortfolioSummaryConvertsCurrenciesAndCountsCoverageAndAlerts() {
+        val rates = mapOf("GBP" to 1.0, "USD" to 0.8)
+        val ownedValued =
+            InventoryItemModel(
+                id = "i1",
+                referenceItemId = "r1",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "GBP", purchasePrice = 100.0, currentValue = 150.0, valuationLocked = true),
+            )
+        val ownedUsdUnvalued =
+            InventoryItemModel(
+                id = "i2",
+                referenceItemId = "r2",
+                conditionId = null,
+                status = InventoryStatus.FOR_SALE,
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "USD", purchasePrice = 50.0, currentValue = null),
+            )
+        val soldIgnored =
+            InventoryItemModel(
+                id = "i3",
+                referenceItemId = "r3",
+                conditionId = null,
+                status = InventoryStatus.SOLD,
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "GBP", purchasePrice = 999.0, currentValue = 999.0),
+            )
+        val triage =
+            listOf(
+                TriageItem(TriageCategory.BELOW_MELT, "i1", "r1", "Coin", null, null, "GBP", 100.0, 150.0, 200.0, "Below melt"),
+                TriageItem(TriageCategory.STALE_REVIEW, "i1", "r1", "Coin", null, null, "GBP", 100.0, 150.0, null, "Stale"),
+            )
+
+        val summary =
+            ValuationTriageEngine.computePortfolioSummary(
+                inventoryItems = listOf(ownedValued, ownedUsdUnvalued, soldIgnored),
+                triageItems = triage,
+                ratesToBase = rates,
+                baseCurrency = "GBP",
+            )
+
+        assertEquals(2, summary.ownedCount)
+        assertEquals(1, summary.valuedCount)
+        assertEquals(1, summary.unvaluedCount)
+        assertEquals(50, summary.coveragePercent)
+        assertEquals(1, summary.lockedCount)
+        assertEquals(1, summary.belowMeltCount)
+        assertEquals(1, summary.staleCount)
+        assertEquals(150.0, summary.totalEstimatedValue, 0.001)
+        assertEquals(140.0, summary.totalCostBasis, 0.001)
+        assertEquals(10.0, summary.unrealizedGainLoss, 0.001)
+    }
+
+    @Test
+    fun summarizeMarketCompsComputesMedianExcludesFlaggedAndDetectsValuationDrift() {
+        val rates = mapOf("GBP" to 1.0, "USD" to 0.8)
+        val ref = ReferenceItemModel(id = "r1", title = "Penny Black", catalogCode = "SG1")
+        val inv =
+            InventoryItemModel(
+                id = "i1",
+                referenceItemId = "r1",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                conditionCode = "Used",
+                financialDetails = FinancialDetails(currency = "GBP", currentValue = 80.0),
+            )
+        val comps =
+            listOf(
+                MarketCompModel(
+                    id = "c1",
+                    referenceItemId = "r1",
+                    marketState = "used",
+                    salePrice = 100.0,
+                    currencyCode = "GBP",
+                    saleDate = "2026-10-01",
+                    sourceName = "eBay",
+                ),
+                MarketCompModel(
+                    id = "c2",
+                    referenceItemId = "r1",
+                    marketState = "used",
+                    salePrice = 150.0,
+                    currencyCode = "USD",
+                    saleDate = "2026-11-15",
+                    sourceName = "Delcampe",
+                ),
+                MarketCompModel(
+                    id = "c3",
+                    referenceItemId = "r1",
+                    marketState = "used",
+                    salePrice = 999.0,
+                    currencyCode = "GBP",
+                    saleDate = "2026-12-01",
+                    sourceName = "Outlier",
+                    isExcluded = true,
+                ),
+            )
+
+        val rows =
+            ValuationTriageEngine.summarizeMarketComps(
+                marketComps = comps,
+                inventoryItems = listOf(inv),
+                referenceItemsById = mapOf("r1" to ref),
+                ratesToBase = rates,
+                baseCurrency = "GBP",
+            )
+
+        assertEquals(1, rows.size)
+        val row = rows.first()
+        assertEquals(2, row.compCount)
+        // c1 = 100 GBP, c2 = 150 * 0.8 = 120 GBP -> median = 110 GBP
+        assertEquals(110.0, row.medianValue, 0.001)
+        assertEquals("2026-11-15", row.latestSaleDate)
+        assertEquals("i1", row.ownedInventoryItemId)
+        assertTrue(row.disagreesWithValuation)
+        assertFalse(row.isLockedOrProtected)
     }
 }

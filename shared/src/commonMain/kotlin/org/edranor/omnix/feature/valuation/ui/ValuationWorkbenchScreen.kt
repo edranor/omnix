@@ -17,10 +17,15 @@
 
 package org.edranor.omnix.feature.valuation.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Refresh
@@ -28,11 +33,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -46,14 +53,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.valuation.domain.ValuationPortfolioSummary
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Top-level `Tools > Valuation Assistant` screen providing:
- * 1. Needs Attention queue
- * 2. Realization % & Bulk-Floor Rules with safe Batch Apply Preview
- * 3. Inline Catalog Pricing grid for rapid manual state baseline entry
+ * 1. Needs Attention queue with inline resolution actions
+ * 2. Realization % & Bulk-Floor Rules with safe selective Batch Apply Preview
+ * 3. Inline Catalog Pricing grid (single or side-by-side dual-state)
+ * 4. Collection-wide Market Comps overview and live Precious Metal Spot Rates
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,7 +75,7 @@ fun ValuationWorkbenchScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Needs Attention", "Rules & Batch Apply", "Catalog Pricing")
+    val tabs = listOf("Needs Attention", "Rules & Batch Apply", "Catalog Pricing", "Comps & Spot")
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(state.statusMessage) {
@@ -99,6 +109,10 @@ fun ValuationWorkbenchScreen(
         Column(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
         ) {
+            if (!state.isLoading) {
+                ValuationSummaryStrip(summary = state.portfolioSummary)
+            }
+
             PrimaryTabRow(selectedTabIndex = selectedTab) {
                 tabs.forEachIndexed { idx, label ->
                     Tab(
@@ -118,17 +132,24 @@ fun ValuationWorkbenchScreen(
                     0 ->
                         ValuationTriageTab(
                             triageItems = state.triageItems,
-                            onApplyMeltFloor = { viewModel.applyMeltFloorToItem(it) },
-                            onOpenReferenceItem = onOpenReferenceItem,
+                            callbacks =
+                                TriageCallbacks(
+                                    onApplyMeltFloor = { viewModel.applyMeltFloorToItem(it) },
+                                    onApplyAllMeltFloors = { viewModel.applyAllMeltFloors() },
+                                    onSetInlineValue = { item, value -> viewModel.setQuickInventoryValuation(item, value) },
+                                    onMarkReviewed = { viewModel.markItemValuationReviewed(it) },
+                                    onOpenRulesTab = { selectedTab = 1 },
+                                    onOpenReferenceItem = onOpenReferenceItem,
+                                ),
                         )
                     1 ->
                         ValuationRulesBatchTab(
                             state = state,
                             onSaveRule = { viewModel.saveRule(it) },
                             onDeleteRule = { viewModel.deleteRule(it) },
-                            onApplyAllApplicable = { viewModel.applyBatchPreview() },
+                            onApplySelected = { ids -> viewModel.applyBatchPreview(selectedInventoryIds = ids) },
                         )
-                    else ->
+                    2 ->
                         QuickPricingGridTab(
                             state = state,
                             callbacks =
@@ -147,15 +168,108 @@ fun ValuationWorkbenchScreen(
                                     onSaveBaselinesBatch = { baselines ->
                                         viewModel.saveQuickBaselinesBatch(baselines)
                                     },
-                                    onDeleteBaseline = { baselineId, refId ->
-                                        viewModel.deleteQuickBaseline(baselineId, refId)
+                                    onDeleteBaseline = { baselineId, refId, mState ->
+                                        viewModel.deleteQuickBaseline(baselineId, refId, mState)
                                     },
                                     onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                                     onOpenReferenceItem = onOpenReferenceItem,
                                 ),
                         )
+                    else ->
+                        MarketCompsAndSpotTab(
+                            state = state,
+                            onFetchSpotRatesOnline = { viewModel.fetchSpotRatesOnline() },
+                            onApplyCompMedian = { viewModel.applyCompMedianToItem(it) },
+                            onOpenReferenceItem = onOpenReferenceItem,
+                        )
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun ValuationSummaryStrip(summary: ValuationPortfolioSummary) {
+    val currency = summary.baseCurrency
+    val gainLoss = summary.unrealizedGainLoss
+    val gainSign = if (gainLoss >= 0.0) "+" else "-"
+    val gainColor =
+        when {
+            gainLoss > 0.0 -> MaterialTheme.colorScheme.primary
+            gainLoss < 0.0 -> MaterialTheme.colorScheme.error
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(10.dp),
+        tonalElevation = 1.dp,
+    ) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SummaryMetricChip(
+                label = "Valued",
+                value = "${summary.valuedCount}/${summary.ownedCount} (${summary.coveragePercent}%)",
+            )
+            SummaryMetricChip(
+                label = "Estimated Value",
+                value = "$currency ${formatTwoDecimals(summary.totalEstimatedValue)}",
+            )
+            SummaryMetricChip(
+                label = "Cost Basis",
+                value = "$currency ${formatTwoDecimals(summary.totalCostBasis)}",
+            )
+            SummaryMetricChip(
+                label = "Unrealized",
+                value = "$gainSign$currency ${formatTwoDecimals(kotlin.math.abs(gainLoss))}",
+                valueColor = gainColor,
+            )
+            SummaryMetricChip(
+                label = "Locked",
+                value = summary.lockedCount.toString(),
+            )
+            if (summary.belowMeltCount > 0) {
+                SummaryMetricChip(
+                    label = "Below Melt",
+                    value = summary.belowMeltCount.toString(),
+                    valueColor = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (summary.staleCount > 0) {
+                SummaryMetricChip(
+                    label = "Stale",
+                    value = summary.staleCount.toString(),
+                    valueColor = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun SummaryMetricChip(
+    label: String,
+    value: String,
+    valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor,
+        )
     }
 }

@@ -40,24 +40,37 @@ import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
+import org.edranor.omnix.feature.valuation.data.MetalSpotRateService
 import org.edranor.omnix.feature.valuation.domain.BatchRulePreviewItem
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
+import org.edranor.omnix.feature.valuation.domain.CompValuationDriftItem
+import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
 import org.edranor.omnix.feature.valuation.domain.QuickPricingSort
+import org.edranor.omnix.feature.valuation.domain.TriageCategory
 import org.edranor.omnix.feature.valuation.domain.TriageItem
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
+import org.edranor.omnix.feature.valuation.domain.ValuationPortfolioSummary
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
 
+/** Builds the composite draft key for a reference item and market state in Catalog Pricing. */
+fun quickPricingDraftKey(
+    referenceItemId: String,
+    marketState: String,
+): String = "$referenceItemId|${marketState.trim().lowercase()}"
+
 /**
- * Persistent UI selections and unsaved price drafts for the Quick-Pricing Grid tab, preserved across tab switches.
+ * Persistent UI selections and unsaved price drafts for the Catalog Pricing tab, preserved across tab switches.
  */
 data class QuickPricingGridState(
     val ownedOnly: Boolean = false,
     val missingBaselineOnly: Boolean = false,
     val sortBy: QuickPricingSort = QuickPricingSort.CATALOG_CODE,
     val targetState: String = ValuationTriageEngine.DEFAULT_MARKET_STATE,
+    val sideBySideMode: Boolean = false,
+    val secondaryTargetState: String = "mint_unhinged",
     val selectedPublisherId: String? = null,
     val selectedEditionYear: Int? = null,
     val editionYearInitialized: Boolean = false,
@@ -90,7 +103,11 @@ data class ValuationToolsUiState(
     val isSearchingQuickPricing: Boolean = false,
     val quickPricingGrid: QuickPricingGridState = QuickPricingGridState(),
     val triageItems: List<TriageItem> = emptyList(),
+    val portfolioSummary: ValuationPortfolioSummary = ValuationPortfolioSummary(),
     val batchPreviewItems: List<BatchRulePreviewItem> = emptyList(),
+    val compSummaries: List<CompValuationDriftItem> = emptyList(),
+    val isFetchingSpotRates: Boolean = false,
+    val canFetchSpotRatesOnline: Boolean = false,
     val protectedStorefrontCount: Int = 0,
 )
 
@@ -107,12 +124,14 @@ class ValuationToolsViewModel(
     private val currenciesRepository: CurrenciesRepository? = null,
     private val publishersRepository: PublishersRepository? = null,
     private val imageRepository: ImageRepository? = null,
+    private val metalSpotRateService: MetalSpotRateService? = null,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(ValuationToolsUiState())
+    private val _state = MutableStateFlow(ValuationToolsUiState(canFetchSpotRatesOnline = metalSpotRateService != null))
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
 
     private var cachedInventory: List<InventoryItemModel> = emptyList()
     private var cachedProtectedIds: Set<String> = emptySet()
+    private var cachedComps: List<MarketCompModel> = emptyList()
     private var quickPricingSearchJob: Job? = null
 
     init {
@@ -132,25 +151,18 @@ class ValuationToolsViewModel(
             val rules = valuationRepository.getAllValuationRules().firstOrNull().orEmpty()
             val spotRates = valuationRepository.getAllMetalSpotRates().firstOrNull().orEmpty()
             val baselines = valuationRepository.getAllCatalogBaselines().firstOrNull().orEmpty()
+            val allComps = valuationRepository.getAllMarketComps().firstOrNull().orEmpty()
             val inventory = inventoryRepository.getAllInventoryItems().firstOrNull().orEmpty()
             val protectedIds = valuationRepository.getProtectedStorefrontInventoryIds()
 
-            // Load reference items across all categories (bounded for responsive UI)
-            val allRefs = mutableListOf<ReferenceItemModel>()
-            for (cat in categories) {
-                val catItems =
-                    referenceItemsRepository
-                        .getReferenceItemsPaged(limit = CATEGORY_REFERENCE_LOAD_LIMIT, offset = 0L, categoryId = cat.id)
-                        .firstOrNull()
-                        .orEmpty()
-                allRefs.addAll(catItems)
-            }
+            val allRefs = loadAllReferenceItems(categories)
             val refMap = allRefs.associateBy { it.id }
             val baselinesByRef = baselines.groupBy { it.referenceItemId }
             val ratesToBase = currencies.associate { it.code.uppercase() to it.rateToBase }
 
             cachedInventory = inventory
             cachedProtectedIds = protectedIds
+            cachedComps = allComps
             val ownedRefIds =
                 inventory
                     .asSequence()
@@ -169,7 +181,23 @@ class ValuationToolsViewModel(
                     baseCurrency = baseCurrency,
                     todayIso = todayIso,
                 )
+            val summary =
+                ValuationTriageEngine.computePortfolioSummary(
+                    inventoryItems = inventory,
+                    triageItems = triage,
+                    ratesToBase = ratesToBase,
+                    baseCurrency = baseCurrency,
+                )
             val preview = computeBatchPreview(refMap, baselinesByRef, rules, currencies, baseCurrency)
+            val compSummaries =
+                ValuationTriageEngine.summarizeMarketComps(
+                    marketComps = allComps,
+                    inventoryItems = inventory,
+                    referenceItemsById = refMap,
+                    ratesToBase = ratesToBase,
+                    baseCurrency = baseCurrency,
+                    protectedStorefrontInventoryIds = protectedIds,
+                )
 
             val (qpResults, qpCount) =
                 loadQuickPricingResults(
@@ -200,7 +228,9 @@ class ValuationToolsViewModel(
                     isSearchingQuickPricing = false,
                     quickPricingGrid = resolveQuickPricingDefaults(it.quickPricingGrid, sortedPublishers, baseCurrency, resolvedYear),
                     triageItems = triage,
+                    portfolioSummary = summary,
                     batchPreviewItems = preview,
+                    compSummaries = compSummaries,
                     protectedStorefrontCount = protectedIds.size,
                 )
             }
@@ -241,6 +271,18 @@ class ValuationToolsViewModel(
                 }
             }
     }
+
+    private suspend fun loadAllReferenceItems(categories: List<CategoryModel>): List<ReferenceItemModel> =
+        buildList {
+            for (cat in categories) {
+                val catItems =
+                    referenceItemsRepository
+                        .getReferenceItemsPaged(limit = CATEGORY_REFERENCE_LOAD_LIMIT, offset = 0L, categoryId = cat.id)
+                        .firstOrNull()
+                        .orEmpty()
+                addAll(catItems)
+            }
+        }
 
     private suspend fun loadQuickPricingResults(
         query: String,
@@ -342,8 +384,7 @@ class ValuationToolsViewModel(
                 )
                 applied++
             }
-            _state.update { it.copy(statusMessage = "Updated $applied item(s) via valuation rules.") }
-            refresh()
+            refreshInventoryMetricsInPlace("Updated $applied item(s) via valuation rules.")
         }
     }
 
@@ -362,8 +403,181 @@ class ValuationToolsViewModel(
                 notes = item.reason,
                 recordHistory = true,
             )
-            _state.update { it.copy(statusMessage = "Applied melt floor (${item.currencyCode} $floor) to ${item.title}.") }
-            refresh()
+            refreshInventoryMetricsInPlace("Applied melt floor (${item.currencyCode} $floor) to ${item.title}.")
+        }
+    }
+
+    /** Applies melt floors to all currently flagged `BELOW_MELT` items in one pass. */
+    fun applyAllMeltFloors() {
+        val meltItems =
+            _state.value.triageItems.filter {
+                it.category == TriageCategory.BELOW_MELT && it.suggestedFloorValue != null
+            }
+        if (meltItems.isEmpty()) return
+        viewModelScope.launch {
+            var applied = 0
+            for (item in meltItems) {
+                val floor = item.suggestedFloorValue ?: continue
+                val existingLocked = cachedInventory.firstOrNull { it.id == item.inventoryItemId }?.valuationLocked ?: false
+                valuationRepository.applyInventoryValuation(
+                    inventoryItemId = item.inventoryItemId,
+                    value = floor,
+                    currencyCode = item.currencyCode,
+                    basis = ValuationBasis.MELT_FLOOR,
+                    reviewedAt = "",
+                    locked = existingLocked,
+                    notes = item.reason,
+                    recordHistory = true,
+                )
+                applied++
+            }
+            refreshInventoryMetricsInPlace("Applied melt floor to $applied item(s).")
+        }
+    }
+
+    /** Sets a manual valuation directly from the Needs Attention tab without triggering a full reload. */
+    fun setQuickInventoryValuation(
+        item: TriageItem,
+        value: Double,
+    ) {
+        if (value < 0.0) return
+        val existing = cachedInventory.firstOrNull { it.id == item.inventoryItemId }
+        viewModelScope.launch {
+            valuationRepository.applyInventoryValuation(
+                inventoryItemId = item.inventoryItemId,
+                value = value,
+                currencyCode = item.currencyCode,
+                basis = ValuationBasis.MANUAL,
+                reviewedAt = "",
+                locked = existing?.valuationLocked ?: false,
+                notes = "Set via Needs Attention",
+                recordHistory = true,
+            )
+            refreshInventoryMetricsInPlace("Saved valuation (${item.currencyCode} $value) for ${item.title}.")
+        }
+    }
+
+    /** Marks a stale item's current valuation as reviewed today without changing its value or basis. */
+    fun markItemValuationReviewed(item: TriageItem) {
+        val existing = cachedInventory.firstOrNull { it.id == item.inventoryItemId }
+        val currentVal = item.currentValue ?: existing?.currentValue ?: return
+        val basis = ValuationBasis.fromCode(existing?.valuationBasis)
+        viewModelScope.launch {
+            valuationRepository.applyInventoryValuation(
+                inventoryItemId = item.inventoryItemId,
+                value = currentVal,
+                currencyCode = item.currencyCode,
+                basis = basis,
+                reviewedAt = "",
+                locked = existing?.valuationLocked ?: false,
+                notes = null,
+                recordHistory = false,
+            )
+            refreshInventoryMetricsInPlace("Marked ${item.title} as reviewed.")
+        }
+    }
+
+    private suspend fun refreshInventoryMetricsInPlace(message: String) {
+        val inventory = inventoryRepository.getAllInventoryItems().firstOrNull().orEmpty()
+        cachedInventory = inventory
+        val currentState = _state.value
+        val refMap = (currentState.referenceItems + currentState.quickPricingResults).associateBy { it.id }
+        val ratesToBase = currentState.currencies.associate { it.code.uppercase() to it.rateToBase }
+        val todayIso = valuationRepository.getCurrentUtcDate()
+        val triage =
+            ValuationTriageEngine.evaluateTriage(
+                inventoryItems = inventory,
+                referenceItemsById = refMap,
+                spotRates = currentState.spotRates,
+                ratesToBase = ratesToBase,
+                baseCurrency = currentState.baseCurrency,
+                todayIso = todayIso,
+            )
+        val summary =
+            ValuationTriageEngine.computePortfolioSummary(
+                inventoryItems = inventory,
+                triageItems = triage,
+                ratesToBase = ratesToBase,
+                baseCurrency = currentState.baseCurrency,
+            )
+        val preview =
+            computeBatchPreview(
+                referenceItemsById = refMap,
+                baselinesByRefId = currentState.baselinesByRefId,
+                rules = currentState.rules,
+                currencies = currentState.currencies,
+                baseCurrency = currentState.baseCurrency,
+            )
+        val compSummaries =
+            ValuationTriageEngine.summarizeMarketComps(
+                marketComps = cachedComps,
+                inventoryItems = inventory,
+                referenceItemsById = refMap,
+                ratesToBase = ratesToBase,
+                baseCurrency = currentState.baseCurrency,
+                protectedStorefrontInventoryIds = cachedProtectedIds,
+            )
+        _state.update {
+            it.copy(
+                triageItems = triage,
+                portfolioSummary = summary,
+                batchPreviewItems = preview,
+                compSummaries = compSummaries,
+                statusMessage = message,
+            )
+        }
+    }
+
+    /** Applies a logged comparable sales median to the matching owned inventory item. */
+    fun applyCompMedianToItem(item: CompValuationDriftItem) {
+        val invId = item.ownedInventoryItemId ?: return
+        if (item.isLockedOrProtected) return
+        viewModelScope.launch {
+            valuationRepository.applyInventoryValuation(
+                inventoryItemId = invId,
+                value = item.medianValue,
+                currencyCode = item.currencyCode,
+                basis = ValuationBasis.COMPS_MEDIAN,
+                reviewedAt = "",
+                locked = false,
+                notes = "Applied median of ${item.compCount} comp(s) (${item.marketState})",
+                recordHistory = true,
+            )
+            refreshInventoryMetricsInPlace("Applied comp median (${item.currencyCode} ${item.medianValue}) to ${item.title}.")
+        }
+    }
+
+    /** Fetches live precious-metal spot rates online, converts to base currency, and updates melt alerts. */
+    fun fetchSpotRatesOnline() {
+        val service = metalSpotRateService ?: return
+        if (_state.value.isFetchingSpotRates) return
+        val baseCurrency = _state.value.baseCurrency.ifBlank { MetalSpotRateService.DEFAULT_CURRENCY }
+        _state.update { it.copy(isFetchingSpotRates = true) }
+        viewModelScope.launch {
+            val result = service.fetchSpotRates(currencyCode = baseCurrency)
+            result.fold(
+                onSuccess = { fetchResult ->
+                    val ratesToBase = _state.value.currencies.associate { it.code.uppercase() to it.rateToBase }
+                    val converted =
+                        fetchResult.rates.map { rate ->
+                            MetalSpotRateService.convertToTargetCurrency(rate, baseCurrency, ratesToBase)
+                        }
+                    converted.forEach { valuationRepository.saveMetalSpotRate(it) }
+                    val updatedSpot = valuationRepository.getAllMetalSpotRates().firstOrNull().orEmpty()
+                    _state.update { it.copy(spotRates = updatedSpot, isFetchingSpotRates = false) }
+                    refreshInventoryMetricsInPlace(
+                        "Updated ${converted.size} spot rate(s) ($baseCurrency) from ${fetchResult.sourceName}.",
+                    )
+                },
+                onFailure = { err ->
+                    _state.update {
+                        it.copy(
+                            isFetchingSpotRates = false,
+                            statusMessage = "Spot rate fetch failed: ${err.message ?: "Unknown error"}",
+                        )
+                    }
+                },
+            )
         }
     }
 
@@ -404,7 +618,7 @@ class ValuationToolsViewModel(
                     "Saved ${baselines.size} catalog baselines."
                 }
             refreshBaselinesInPlace(
-                clearedDraftRefIds = baselines.map { it.referenceItemId }.toSet(),
+                clearedDraftKeys = baselines.map { quickPricingDraftKey(it.referenceItemId, it.marketState) }.toSet(),
                 message = msg,
             )
         }
@@ -414,18 +628,19 @@ class ValuationToolsViewModel(
     fun deleteQuickBaseline(
         baselineId: String,
         referenceItemId: String,
+        marketState: String,
     ) {
         viewModelScope.launch {
             valuationRepository.deleteCatalogBaseline(baselineId)
             refreshBaselinesInPlace(
-                clearedDraftRefIds = setOf(referenceItemId),
+                clearedDraftKeys = setOf(quickPricingDraftKey(referenceItemId, marketState)),
                 message = "Deleted catalog baseline.",
             )
         }
     }
 
     private suspend fun refreshBaselinesInPlace(
-        clearedDraftRefIds: Set<String>,
+        clearedDraftKeys: Set<String>,
         message: String,
     ) {
         val updatedBaselines = valuationRepository.getAllCatalogBaselines().firstOrNull().orEmpty()
@@ -444,7 +659,7 @@ class ValuationToolsViewModel(
             it.copy(
                 baselinesByRefId = updatedByRef,
                 batchPreviewItems = updatedPreview,
-                quickPricingGrid = it.quickPricingGrid.copy(draftValues = it.quickPricingGrid.draftValues - clearedDraftRefIds),
+                quickPricingGrid = it.quickPricingGrid.copy(draftValues = it.quickPricingGrid.draftValues - clearedDraftKeys),
                 statusMessage = message,
             )
         }
