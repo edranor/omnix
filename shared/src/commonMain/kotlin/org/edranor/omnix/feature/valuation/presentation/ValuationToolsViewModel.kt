@@ -58,6 +58,7 @@ data class ValuationToolsUiState(
     val publishers: List<PublisherModel> = emptyList(),
     val currencies: List<CurrencyModel> = emptyList(),
     val baseCurrency: String = "USD",
+    val currentYear: Int = 2026,
     val rules: List<ValuationRuleModel> = emptyList(),
     val spotRates: List<MetalSpotRateModel> = emptyList(),
     val referenceItems: List<ReferenceItemModel> = emptyList(),
@@ -91,6 +92,7 @@ class ValuationToolsViewModel(
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
 
     private var cachedInventory: List<InventoryItemModel> = emptyList()
+    private var cachedProtectedIds: Set<String> = emptySet()
     private var quickPricingSearchJob: Job? = null
 
     init {
@@ -128,6 +130,7 @@ class ValuationToolsViewModel(
             val ratesToBase = currencies.associate { it.code.uppercase() to it.rateToBase }
 
             cachedInventory = inventory
+            cachedProtectedIds = protectedIds
             val ownedStatuses =
                 setOf(
                     org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
@@ -142,6 +145,7 @@ class ValuationToolsViewModel(
                     .toSet()
 
             val todayIso = valuationRepository.getCurrentUtcDate()
+            val resolvedYear = todayIso.take(4).toIntOrNull() ?: 2026
             val triage =
                 ValuationTriageEngine.evaluateTriage(
                     inventoryItems = inventory,
@@ -179,6 +183,7 @@ class ValuationToolsViewModel(
                     publishers = pricingPublishers.sortedBy { it.name.lowercase() },
                     currencies = currencies,
                     baseCurrency = baseCurrency,
+                    currentYear = resolvedYear,
                     rules = rules,
                     spotRates = spotRates,
                     referenceItems = allRefs,
@@ -355,7 +360,7 @@ class ValuationToolsViewModel(
         }
     }
 
-    /** Saves a state-based catalog baseline from the inline Quick-Pricing Grid. */
+    /** Saves a state-based catalog baseline in place without resetting scroll or triggering a full reload. */
     fun saveQuickBaseline(
         referenceItemId: String,
         marketState: String,
@@ -363,8 +368,8 @@ class ValuationToolsViewModel(
         currencyCode: String,
         catalogSource: String,
     ) {
-        viewModelScope.launch {
-            valuationRepository.saveCatalogBaseline(
+        saveQuickBaselinesBatch(
+            listOf(
                 CatalogBaselineModel(
                     referenceItemId = referenceItemId,
                     marketState = marketState,
@@ -372,9 +377,44 @@ class ValuationToolsViewModel(
                     currencyCode = currencyCode,
                     catalogSource = catalogSource,
                 ),
-            )
-            _state.update { it.copy(statusMessage = "Saved baseline ($catalogSource) for $marketState.") }
-            refresh()
+            ),
+        )
+    }
+
+    /** Saves one or more state-based catalog baselines in place and updates batch previews silently. */
+    fun saveQuickBaselinesBatch(baselines: List<CatalogBaselineModel>) {
+        if (baselines.isEmpty()) return
+        viewModelScope.launch {
+            baselines.forEach { valuationRepository.saveCatalogBaseline(it) }
+            val updatedBaselines = valuationRepository.getAllCatalogBaselines().firstOrNull().orEmpty()
+            val updatedByRef = updatedBaselines.groupBy { it.referenceItemId }
+            val currentState = _state.value
+            val refMap = (currentState.referenceItems + currentState.quickPricingResults).associateBy { it.id }
+            val ratesToBase = currentState.currencies.associate { it.code.uppercase() to it.rateToBase }
+            val updatedPreview =
+                ValuationTriageEngine.previewBatchRules(
+                    inventoryItems = cachedInventory,
+                    referenceItemsById = refMap,
+                    baselinesByRefId = updatedByRef,
+                    rules = currentState.rules,
+                    ratesToBase = ratesToBase,
+                    baseCurrency = currentState.baseCurrency,
+                    protectedStorefrontInventoryIds = cachedProtectedIds,
+                )
+            val msg =
+                if (baselines.size == 1) {
+                    val b = baselines.first()
+                    "Saved baseline (${b.catalogSource}) for ${b.marketState}."
+                } else {
+                    "Saved ${baselines.size} catalog baselines."
+                }
+            _state.update {
+                it.copy(
+                    baselinesByRefId = updatedByRef,
+                    batchPreviewItems = updatedPreview,
+                    statusMessage = msg,
+                )
+            }
         }
     }
 

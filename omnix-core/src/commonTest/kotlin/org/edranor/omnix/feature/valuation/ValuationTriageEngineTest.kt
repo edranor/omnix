@@ -27,6 +27,7 @@ import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
 import org.edranor.omnix.feature.valuation.domain.QuickPricingFilter
+import org.edranor.omnix.feature.valuation.domain.QuickPricingSort
 import org.edranor.omnix.feature.valuation.domain.TriageCategory
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
@@ -360,5 +361,35 @@ class ValuationTriageEngineTest {
                 QuickPricingFilter(searchQuery = "france 1849 ceres"),
             )
         assertEquals(listOf("ref_fr_stamp"), searchMatch.map { it.id })
+
+        // Missing baseline scoped to a specific catalog source (SG 2026 vs existing SG)
+        val missingSg2026 =
+            ValuationTriageEngine.filterQuickPricingItems(
+                all,
+                QuickPricingFilter(
+                    ownedOnly = true,
+                    missingBaselineOnly = true,
+                    targetMarketState = "used",
+                    targetCatalogSource = "SG 2026",
+                ),
+                ownedReferenceItemIds = owned,
+                baselinesByRefId = baselines,
+            )
+        assertEquals(listOf("ref_gb_stamp", "ref_gb_coin"), missingSg2026.map { it.id })
+
+        // Sorting by year ascending and catalog code
+        val byYearAsc =
+            ValuationTriageEngine.filterQuickPricingItems(
+                listOf(gbCoin, frStamp, gbStamp),
+                QuickPricingFilter(sortBy = QuickPricingSort.YEAR_ASC),
+            )
+        assertEquals(listOf("ref_gb_stamp", "ref_fr_stamp", "ref_gb_coin"), byYearAsc.map { it.id })
+
+        val byCode =
+            ValuationTriageEngine.filterQuickPricingItems(
+                listOf(frStamp, gbStamp, gbCoin),
+                QuickPricingFilter(sortBy = QuickPricingSort.CATALOG_CODE),
+            )
+        assertEquals(listOf("ref_gb_coin", "ref_gb_stamp", "ref_fr_stamp"), byCode.map { it.id })
     }
 }

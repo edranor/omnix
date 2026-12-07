@@ -150,6 +150,10 @@ fun ValuationWorkbenchScreen(
                             onSaveBaseline = { refId, mState, value, curr, source ->
                                 viewModel.saveQuickBaseline(refId, mState, value, curr, source)
                             },
+                            onSaveBaselinesBatch = { baselines ->
+                                viewModel.saveQuickBaselinesBatch(baselines)
+                            },
+                            onOpenReferenceItem = onOpenReferenceItem,
                         )
                 }
             }

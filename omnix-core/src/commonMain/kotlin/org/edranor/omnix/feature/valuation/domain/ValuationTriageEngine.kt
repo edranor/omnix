@@ -71,6 +71,17 @@ data class BatchRulePreviewItem(
 }
 
 /**
+ * Sort order options for the Quick-Pricing Grid.
+ */
+enum class QuickPricingSort(val displayLabel: String) {
+    DEFAULT("Default"),
+    CATALOG_CODE("Catalog Code"),
+    YEAR_ASC("Year (Oldest)"),
+    YEAR_DESC("Year (Newest)"),
+    TITLE("Title (A–Z)"),
+}
+
+/**
  * Filter criteria for the Quick-Pricing Grid in the Valuation Workbench.
  */
 data class QuickPricingFilter(
@@ -82,6 +93,8 @@ data class QuickPricingFilter(
     val ownedOnly: Boolean = false,
     val missingBaselineOnly: Boolean = false,
     val targetMarketState: String = "used",
+    val targetCatalogSource: String? = null,
+    val sortBy: QuickPricingSort = QuickPricingSort.DEFAULT,
 )
 
 /**
@@ -358,8 +371,41 @@ object ValuationTriageEngine {
                 .filter { it.isNotEmpty() }
         val normalizedState = filter.targetMarketState.trim().lowercase().ifBlank { "used" }
 
-        return referenceItems.filter { ref ->
-            matchesQuickPricingItem(ref, filter, tokens, normalizedState, ownedReferenceItemIds, baselinesByRefId)
+        val filtered =
+            referenceItems.filter { ref ->
+                matchesQuickPricingItem(ref, filter, tokens, normalizedState, ownedReferenceItemIds, baselinesByRefId)
+            }
+        return when (filter.sortBy) {
+            QuickPricingSort.DEFAULT -> filtered
+            QuickPricingSort.CATALOG_CODE ->
+                filtered.sortedWith(
+                    compareBy<ReferenceItemModel>(
+                        { it.catalogCode.isNullOrBlank() },
+                        { it.catalogCode?.lowercase().orEmpty() },
+                        { it.issueYear ?: Long.MAX_VALUE },
+                        { it.displayTitle.lowercase() },
+                    ),
+                )
+            QuickPricingSort.YEAR_ASC ->
+                filtered.sortedWith(
+                    compareBy<ReferenceItemModel>(
+                        { it.issueYear == null },
+                        { it.issueYear ?: Long.MAX_VALUE },
+                        { it.catalogCode?.lowercase().orEmpty() },
+                        { it.displayTitle.lowercase() },
+                    ),
+                )
+            QuickPricingSort.YEAR_DESC ->
+                filtered.sortedWith(
+                    compareBy<ReferenceItemModel>(
+                        { it.issueYear == null },
+                        { -(it.issueYear ?: Long.MIN_VALUE) },
+                        { it.catalogCode?.lowercase().orEmpty() },
+                        { it.displayTitle.lowercase() },
+                    ),
+                )
+            QuickPricingSort.TITLE ->
+                filtered.sortedBy { it.displayTitle.lowercase() }
         }
     }
 
@@ -379,9 +425,13 @@ object ValuationTriageEngine {
         if (filter.yearTo != null && (itemYear == null || itemYear > filter.yearTo)) return false
         if (filter.ownedOnly && ref.id !in ownedReferenceItemIds) return false
         if (filter.missingBaselineOnly) {
+            val targetSource = filter.targetCatalogSource?.trim()?.takeIf { it.isNotEmpty() }
             val hasBaseline =
                 baselinesByRefId[ref.id]
-                    ?.any { it.marketState.equals(normalizedState, ignoreCase = true) } == true
+                    ?.any { baseline ->
+                        baseline.marketState.equals(normalizedState, ignoreCase = true) &&
+                            (targetSource == null || baseline.catalogSource.equals(targetSource, ignoreCase = true))
+                    } == true
             if (hasBaseline) return false
         }
         if (tokens.isEmpty()) return true

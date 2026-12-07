@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,11 +36,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Save
@@ -56,23 +62,30 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
+import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.MarketStates
 import org.edranor.omnix.feature.valuation.domain.QuickPricingFilter
+import org.edranor.omnix.feature.valuation.domain.QuickPricingSort
 import org.edranor.omnix.feature.valuation.domain.TriageCategory
 import org.edranor.omnix.feature.valuation.domain.TriageItem
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
@@ -80,6 +93,8 @@ import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
 import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsUiState
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
+import org.edranor.omnix.ui.components.OmnixVerticalScrollbar
+import kotlin.math.abs
 
 /**
  * Tab 1: 80/20 Triage Queue surfacing unvalued high-cost, below-melt, stale, and bulk-floor candidates.
@@ -326,31 +341,38 @@ internal fun ValuationRulesBatchTab(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod")
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod", "LongParameterList")
 internal fun QuickPricingGridTab(
     state: ValuationToolsUiState,
     onSearchChange: (query: String, categoryId: String?, countryId: String?) -> Unit,
     fetchSuggestions: suspend (String, String) -> List<String>,
     fetchMatchCount: suspend (String) -> Long,
     onSaveBaseline: (referenceItemId: String, marketState: String, value: Double, currency: String, source: String) -> Unit,
+    onSaveBaselinesBatch: (List<CatalogBaselineModel>) -> Unit,
+    onOpenReferenceItem: (String) -> Unit,
 ) {
+    val focusManager = LocalFocusManager.current
+    val listState = rememberLazyListState()
+
     var searchModeRawText by remember { mutableStateOf(false) }
     var showAdvancedSearch by remember { mutableStateOf(false) }
     var ownedOnly by remember { mutableStateOf(false) }
     var missingBaselineOnly by remember { mutableStateOf(false) }
+    var sortBy by remember { mutableStateOf(QuickPricingSort.CATALOG_CODE) }
     var targetState by remember { mutableStateOf("used") }
     var selectedPublisherId by remember(state.publishers) {
         mutableStateOf(state.publishers.firstOrNull()?.id)
     }
-    var selectedEditionYear by remember { mutableStateOf<Int?>(2026) }
+    var selectedEditionYear by remember(state.currentYear) { mutableStateOf<Int?>(state.currentYear) }
 
     var showCategoryMenu by remember { mutableStateOf(false) }
     var showCountryMenu by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
     var showPublisherMenu by remember { mutableStateOf(false) }
     var showEditionMenu by remember { mutableStateOf(false) }
     var showStateMenu by remember { mutableStateOf(false) }
 
-    val editionYears = remember { (2026 downTo 1990).toList() }
+    val editionYears = remember(state.currentYear) { (state.currentYear downTo 1990).toList() }
     val selectedPublisher =
         remember(state.publishers, selectedPublisherId) {
             state.publishers.firstOrNull { it.id == selectedPublisherId } ?: state.publishers.firstOrNull()
@@ -365,6 +387,9 @@ internal fun QuickPricingGridTab(
                 else -> ""
             }
         }
+
+    // Track unsaved edits per reference item for the active (targetState, catalogSource) pair
+    val draftValues = remember(targetState, catalogSource) { mutableStateMapOf<String, String>() }
 
     val searchQuery = state.quickPricingQuery
     val selectedCategoryId = state.quickPricingCategoryId
@@ -387,11 +412,13 @@ internal fun QuickPricingGridTab(
         }
 
     val postFilter =
-        remember(ownedOnly, missingBaselineOnly, targetState) {
+        remember(ownedOnly, missingBaselineOnly, targetState, catalogSource, sortBy) {
             QuickPricingFilter(
                 ownedOnly = ownedOnly,
                 missingBaselineOnly = missingBaselineOnly,
                 targetMarketState = targetState,
+                targetCatalogSource = catalogSource.ifBlank { null },
+                sortBy = sortBy,
             )
         }
 
@@ -404,7 +431,7 @@ internal fun QuickPricingGridTab(
                 baselinesByRefId = state.baselinesByRefId,
             )
         }
-    val displayedRefs = remember(allMatchingRefs) { allMatchingRefs.take(200) }
+    val displayedRefs = remember(allMatchingRefs) { allMatchingRefs.take(250) }
     val hasActiveFilters =
         searchQuery.isNotBlank() ||
             selectedCategoryId != null ||
@@ -412,31 +439,37 @@ internal fun QuickPricingGridTab(
             ownedOnly ||
             missingBaselineOnly
 
+    val pendingBatchBaselines =
+        remember(draftValues.toMap(), state.baselinesByRefId, targetState, catalogSource, state.baseCurrency) {
+            if (catalogSource.isBlank()) {
+                emptyList()
+            } else {
+                draftValues.entries.mapNotNull { (refId, rawText) ->
+                    val parsed = rawText.trim().toDoubleOrNull()?.takeIf { it >= 0.0 } ?: return@mapNotNull null
+                    val savedVal =
+                        state.baselinesByRefId[refId]
+                            ?.firstOrNull {
+                                it.marketState.equals(targetState, ignoreCase = true) &&
+                                    it.catalogSource.equals(catalogSource, ignoreCase = true)
+                            }?.catalogValue
+                    if (savedVal != null && abs(savedVal - parsed) < 0.005) return@mapNotNull null
+                    CatalogBaselineModel(
+                        referenceItemId = refId,
+                        marketState = targetState.ifBlank { "used" },
+                        catalogValue = parsed,
+                        currencyCode = state.baseCurrency,
+                        catalogSource = catalogSource.trim(),
+                    )
+                }
+            }
+        }
+
+    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = "Catalog Baseline Entry",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = "Enter published catalog or price-guide values (e.g., Stanley Gibbons, Scott, Spink, Krause, Pick) for the selected market state. Saving records the catalog baseline only — apply them to owned inventory via Rules & Batch Apply or Assisted Valuation.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
         // Catalog/Inventory-style Search Bar with Search Builder button and visual query chips
         CatalogSearchBar(
             searchQuery = searchQuery,
@@ -448,7 +481,7 @@ internal fun QuickPricingGridTab(
             onClose = { onSearchChange("", selectedCategoryId, selectedCountryId) },
         )
 
-        // Filter & Entry Controls Bar (Category, Country, Quick Chips, Catalog Source, Market State)
+        // Strip 1: Filter & Sort Controls (what items you are viewing)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -469,7 +502,6 @@ internal fun QuickPricingGridTab(
                     onDismissRequest = { showCategoryMenu = false },
                     modifier = Modifier.widthIn(min = 220.dp, max = 340.dp).heightIn(max = 360.dp),
                 ) {
-                    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                     DropdownMenuItem(
                         text = { Text("All Categories") },
                         contentPadding = menuItemPadding,
@@ -518,7 +550,6 @@ internal fun QuickPricingGridTab(
                     onDismissRequest = { showCountryMenu = false },
                     modifier = Modifier.widthIn(min = 220.dp, max = 340.dp).heightIn(max = 360.dp),
                 ) {
-                    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                     DropdownMenuItem(
                         text = { Text("All Countries") },
                         contentPadding = menuItemPadding,
@@ -552,6 +583,38 @@ internal fun QuickPricingGridTab(
                 }
             }
 
+            Box {
+                OutlinedButton(
+                    onClick = { showSortMenu = true },
+                    modifier = Modifier.height(40.dp),
+                ) {
+                    Text("Sort: ${sortBy.displayLabel}")
+                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Sort items")
+                }
+                OmnixDropdownMenu(
+                    expanded = showSortMenu,
+                    onDismissRequest = { showSortMenu = false },
+                    modifier = Modifier.widthIn(min = 200.dp, max = 260.dp).heightIn(max = 360.dp),
+                ) {
+                    QuickPricingSort.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.displayLabel) },
+                            contentPadding = menuItemPadding,
+                            leadingIcon =
+                                if (sortBy == option) {
+                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else {
+                                    null
+                                },
+                            onClick = {
+                                sortBy = option
+                                showSortMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+
             FilterChip(
                 selected = ownedOnly,
                 onClick = { ownedOnly = !ownedOnly },
@@ -563,136 +626,6 @@ internal fun QuickPricingGridTab(
                 onClick = { missingBaselineOnly = !missingBaselineOnly },
                 label = { Text("Missing Baseline") },
             )
-
-            Box {
-                val publisherLabel = selectedPublisher?.name ?: "Select Publisher"
-                OutlinedButton(
-                    onClick = { showPublisherMenu = true },
-                    modifier = Modifier.height(40.dp),
-                ) {
-                    Text("Publisher: $publisherLabel")
-                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select catalog publisher")
-                }
-                OmnixDropdownMenu(
-                    expanded = showPublisherMenu,
-                    onDismissRequest = { showPublisherMenu = false },
-                    modifier = Modifier.widthIn(min = 240.dp, max = 340.dp).heightIn(max = 360.dp),
-                ) {
-                    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
-                    if (state.publishers.isEmpty()) {
-                        DropdownMenuItem(
-                            text = { Text("No publishers in Reference Data") },
-                            contentPadding = menuItemPadding,
-                            enabled = false,
-                            onClick = { showPublisherMenu = false },
-                        )
-                    } else {
-                        state.publishers.forEach { pub ->
-                            val label =
-                                if (pub.code.isNotBlank() && !pub.code.equals(pub.name, ignoreCase = true)) {
-                                    "${pub.name} (${pub.code})"
-                                } else {
-                                    pub.name
-                                }
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                contentPadding = menuItemPadding,
-                                leadingIcon =
-                                    if (selectedPublisher?.id == pub.id) {
-                                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                    } else {
-                                        null
-                                    },
-                                onClick = {
-                                    selectedPublisherId = pub.id
-                                    showPublisherMenu = false
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            Box {
-                val editionLabel = selectedEditionYear?.toString() ?: "Undated"
-                OutlinedButton(
-                    onClick = { showEditionMenu = true },
-                    modifier = Modifier.height(40.dp),
-                ) {
-                    Text("Edition: $editionLabel")
-                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select catalog edition year")
-                }
-                OmnixDropdownMenu(
-                    expanded = showEditionMenu,
-                    onDismissRequest = { showEditionMenu = false },
-                    modifier = Modifier.widthIn(min = 160.dp, max = 220.dp).heightIn(max = 360.dp),
-                ) {
-                    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
-                    DropdownMenuItem(
-                        text = { Text("Undated") },
-                        contentPadding = menuItemPadding,
-                        leadingIcon =
-                            if (selectedEditionYear == null) {
-                                { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            } else {
-                                null
-                            },
-                        onClick = {
-                            selectedEditionYear = null
-                            showEditionMenu = false
-                        },
-                    )
-                    editionYears.forEach { year ->
-                        DropdownMenuItem(
-                            text = { Text(year.toString()) },
-                            contentPadding = menuItemPadding,
-                            leadingIcon =
-                                if (selectedEditionYear == year) {
-                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                } else {
-                                    null
-                                },
-                            onClick = {
-                                selectedEditionYear = year
-                                showEditionMenu = false
-                            },
-                        )
-                    }
-                }
-            }
-
-            Box {
-                OutlinedButton(
-                    onClick = { showStateMenu = true },
-                    modifier = Modifier.height(40.dp),
-                ) {
-                    Text("State: ${MarketStates.displayName(targetState.ifBlank { "used" })}")
-                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select market state")
-                }
-                OmnixDropdownMenu(
-                    expanded = showStateMenu,
-                    onDismissRequest = { showStateMenu = false },
-                    modifier = Modifier.widthIn(min = 240.dp, max = 340.dp).heightIn(max = 360.dp),
-                ) {
-                    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
-                    MarketStates.ALL_PRESETS.forEach { (code, label) ->
-                        DropdownMenuItem(
-                            text = { Text("$label ($code)") },
-                            contentPadding = menuItemPadding,
-                            leadingIcon =
-                                if (targetState.equals(code, ignoreCase = true)) {
-                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                } else {
-                                    null
-                                },
-                            onClick = {
-                                targetState = code
-                                showStateMenu = false
-                            },
-                        )
-                    }
-                }
-            }
 
             if (hasActiveFilters) {
                 TextButton(
@@ -720,6 +653,168 @@ internal fun QuickPricingGridTab(
             )
         }
 
+        // Strip 2: Save-Target Bar (what Publisher / Edition / State baselines are written to)
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Saving catalog baselines as:",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Box {
+                    val publisherLabel = selectedPublisher?.name ?: "Select Publisher"
+                    OutlinedButton(
+                        onClick = { showPublisherMenu = true },
+                        modifier = Modifier.height(40.dp),
+                    ) {
+                        Text("Publisher: $publisherLabel")
+                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select catalog publisher")
+                    }
+                    OmnixDropdownMenu(
+                        expanded = showPublisherMenu,
+                        onDismissRequest = { showPublisherMenu = false },
+                        modifier = Modifier.widthIn(min = 240.dp, max = 340.dp).heightIn(max = 360.dp),
+                    ) {
+                        if (state.publishers.isEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text("No publishers in Reference Data") },
+                                contentPadding = menuItemPadding,
+                                enabled = false,
+                                onClick = { showPublisherMenu = false },
+                            )
+                        } else {
+                            state.publishers.forEach { pub ->
+                                val label =
+                                    if (pub.code.isNotBlank() && !pub.code.equals(pub.name, ignoreCase = true)) {
+                                        "${pub.name} (${pub.code})"
+                                    } else {
+                                        pub.name
+                                    }
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    contentPadding = menuItemPadding,
+                                    leadingIcon =
+                                        if (selectedPublisher?.id == pub.id) {
+                                            { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                        } else {
+                                            null
+                                        },
+                                    onClick = {
+                                        selectedPublisherId = pub.id
+                                        showPublisherMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Box {
+                    val editionLabel = selectedEditionYear?.toString() ?: "Undated"
+                    OutlinedButton(
+                        onClick = { showEditionMenu = true },
+                        modifier = Modifier.height(40.dp),
+                    ) {
+                        Text("Edition: $editionLabel")
+                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select catalog edition year")
+                    }
+                    OmnixDropdownMenu(
+                        expanded = showEditionMenu,
+                        onDismissRequest = { showEditionMenu = false },
+                        modifier = Modifier.widthIn(min = 160.dp, max = 220.dp).heightIn(max = 360.dp),
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Undated") },
+                            contentPadding = menuItemPadding,
+                            leadingIcon =
+                                if (selectedEditionYear == null) {
+                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else {
+                                    null
+                                },
+                            onClick = {
+                                selectedEditionYear = null
+                                showEditionMenu = false
+                            },
+                        )
+                        editionYears.forEach { year ->
+                            DropdownMenuItem(
+                                text = { Text(year.toString()) },
+                                contentPadding = menuItemPadding,
+                                leadingIcon =
+                                    if (selectedEditionYear == year) {
+                                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else {
+                                        null
+                                    },
+                                onClick = {
+                                    selectedEditionYear = year
+                                    showEditionMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+
+                Box {
+                    OutlinedButton(
+                        onClick = { showStateMenu = true },
+                        modifier = Modifier.height(40.dp),
+                    ) {
+                        Text("State: ${MarketStates.displayName(targetState.ifBlank { "used" })}")
+                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select market state")
+                    }
+                    OmnixDropdownMenu(
+                        expanded = showStateMenu,
+                        onDismissRequest = { showStateMenu = false },
+                        modifier = Modifier.widthIn(min = 240.dp, max = 340.dp).heightIn(max = 360.dp),
+                    ) {
+                        MarketStates.ALL_PRESETS.forEach { (code, label) ->
+                            DropdownMenuItem(
+                                text = { Text("$label ($code)") },
+                                contentPadding = menuItemPadding,
+                                leadingIcon =
+                                    if (targetState.equals(code, ignoreCase = true)) {
+                                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else {
+                                        null
+                                    },
+                                onClick = {
+                                    targetState = code
+                                    showStateMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+
+                if (pendingBatchBaselines.isNotEmpty()) {
+                    Button(
+                        onClick = {
+                            onSaveBaselinesBatch(pendingBatchBaselines)
+                            pendingBatchBaselines.forEach { draftValues.remove(it.referenceItemId) }
+                        },
+                        modifier = Modifier.height(40.dp),
+                    ) {
+                        Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Save All Modified (${pendingBatchBaselines.size})")
+                    }
+                }
+            }
+        }
+
         val activeStateLabel = MarketStates.displayName(targetState.ifBlank { "used" })
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -727,13 +822,13 @@ internal fun QuickPricingGridTab(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Reference Item",
+                text = "Reference Item (press Enter in price box to save & advance)",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "Catalog Value ($activeStateLabel • ${state.baseCurrency})",
+                text = "Catalog Value ($catalogSource • $activeStateLabel • ${state.baseCurrency})",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold,
@@ -748,54 +843,105 @@ internal fun QuickPricingGridTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(displayedRefs, key = { it.id }) { ref ->
-                    val existing =
-                        state.baselinesByRefId[ref.id]
-                            ?.firstOrNull {
-                                it.marketState.equals(targetState, ignoreCase = true) &&
-                                    it.catalogSource.equals(catalogSource, ignoreCase = true)
-                            }
-                    var valStr by remember(ref.id, targetState, catalogSource, existing?.catalogValue) {
-                        mutableStateOf(existing?.catalogValue?.let { formatTwoDecimals(it) }.orEmpty())
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            val titleText = ref.displayTitle.ifBlank { "Untitled Item" }
-                            Text(
-                                text = "${ref.catalogCode?.takeIf { it.isNotBlank() }?.let { "[$it] " }.orEmpty()}$titleText",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                text = "${ref.countryName.orEmpty()} ${ref.issueYear?.toString().orEmpty()}".trim(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxSize().padding(end = 12.dp),
+                ) {
+                    items(displayedRefs, key = { it.id }) { ref ->
+                        val existing =
+                            state.baselinesByRefId[ref.id]
+                                ?.firstOrNull {
+                                    it.marketState.equals(targetState, ignoreCase = true) &&
+                                        it.catalogSource.equals(catalogSource, ignoreCase = true)
+                                }
+                        val savedFormatted = existing?.catalogValue?.let { formatTwoDecimals(it) }.orEmpty()
+                        val valStr = draftValues[ref.id] ?: savedFormatted
+                        val parsedVal = valStr.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
+                        val isDirty =
+                            parsedVal != null &&
+                                (existing == null || abs(existing.catalogValue - parsedVal) >= 0.005)
+                        val isSavedAndClean = existing != null && !isDirty && valStr == savedFormatted
+
+                        fun commitRow() {
+                            val parsed = parsedVal ?: return
+                            if (!isDirty || catalogSource.isBlank()) return
+                            onSaveBaseline(ref.id, targetState.ifBlank { "used" }, parsed, state.baseCurrency, catalogSource.trim())
+                            draftValues.remove(ref.id)
                         }
-                        OutlinedTextField(
-                            value = valStr,
-                            onValueChange = { valStr = it },
-                            label = { Text("Catalog (${state.baseCurrency})") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.width(145.dp),
-                        )
-                        FilledTonalButton(
-                            enabled = valStr.toDoubleOrNull()?.let { it >= 0.0 } == true && catalogSource.isNotBlank(),
-                            onClick = {
-                                val parsed = valStr.toDoubleOrNull() ?: return@FilledTonalButton
-                                onSaveBaseline(ref.id, targetState.ifBlank { "used" }, parsed, state.baseCurrency, catalogSource.trim())
-                            },
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Outlined.Save, contentDescription = "Save baseline", modifier = Modifier.size(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                val titleText = ref.displayTitle.ifBlank { "Untitled Item" }
+                                Text(
+                                    text = "${ref.catalogCode?.takeIf { it.isNotBlank() }?.let { "[$it] " }.orEmpty()}$titleText",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    text = "${ref.countryName.orEmpty()} ${ref.issueYear?.toString().orEmpty()}".trim(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            IconButton(onClick = { onOpenReferenceItem(ref.id) }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                    contentDescription = "Inspect reference item",
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            OutlinedTextField(
+                                value = valStr,
+                                onValueChange = { draftValues[ref.id] = it },
+                                label = { Text("Catalog (${state.baseCurrency})") },
+                                singleLine = true,
+                                keyboardOptions =
+                                    KeyboardOptions(
+                                        keyboardType = KeyboardType.Number,
+                                        imeAction = ImeAction.Next,
+                                    ),
+                                keyboardActions =
+                                    KeyboardActions(
+                                        onNext = {
+                                            commitRow()
+                                            focusManager.moveFocus(FocusDirection.Next)
+                                        },
+                                        onDone = { commitRow() },
+                                    ),
+                                trailingIcon =
+                                    if (isSavedAndClean) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Outlined.CheckCircle,
+                                                contentDescription = "Saved",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                modifier = Modifier.width(160.dp),
+                            )
+                            FilledTonalButton(
+                                enabled = isDirty && catalogSource.isNotBlank(),
+                                onClick = { commitRow() },
+                            ) {
+                                Icon(Icons.Outlined.Save, contentDescription = "Save baseline", modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                 }
+                OmnixVerticalScrollbar(
+                    listState = listState,
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                )
             }
         }
     }
