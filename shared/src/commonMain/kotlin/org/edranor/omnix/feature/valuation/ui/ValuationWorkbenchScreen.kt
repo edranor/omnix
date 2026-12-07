@@ -17,12 +17,9 @@
 
 package org.edranor.omnix.feature.valuation.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -31,15 +28,16 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -69,8 +66,20 @@ fun ValuationWorkbenchScreen(
     val state by viewModel.state.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("80/20 Triage", "Rules & Batch Apply", "Quick-Pricing Grid")
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.statusMessage) {
+        val msg = state.statusMessage ?: return@LaunchedEffect
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(
+            message = msg,
+            duration = SnackbarDuration.Short,
+        )
+        viewModel.clearStatusMessage()
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Valuation Workbench", fontWeight = FontWeight.SemiBold) },
@@ -90,24 +99,6 @@ fun ValuationWorkbenchScreen(
         Column(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
         ) {
-            state.statusMessage?.let { msg ->
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(msg, style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { viewModel.clearStatusMessage() }) {
-                            Text("Dismiss")
-                        }
-                    }
-                }
-            }
-
             PrimaryTabRow(selectedTabIndex = selectedTab) {
                 tabs.forEachIndexed { idx, label ->
                     Tab(
@@ -143,6 +134,7 @@ fun ValuationWorkbenchScreen(
                             onSearchChange = { query, categoryId, countryId ->
                                 viewModel.updateQuickPricingSearch(query, categoryId, countryId)
                             },
+                            onUpdateGridState = { transform -> viewModel.updateQuickPricingGrid(transform) },
                             fetchSuggestions = { field, prefix ->
                                 viewModel.fetchQuickPricingSuggestions(field, prefix)
                             },

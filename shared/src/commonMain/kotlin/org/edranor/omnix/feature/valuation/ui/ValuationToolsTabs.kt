@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -66,15 +67,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -91,6 +92,7 @@ import org.edranor.omnix.feature.valuation.domain.TriageItem
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
 import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
+import org.edranor.omnix.feature.valuation.presentation.QuickPricingGridState
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsUiState
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
 import org.edranor.omnix.ui.components.OmnixVerticalScrollbar
@@ -345,25 +347,19 @@ internal fun ValuationRulesBatchTab(
 internal fun QuickPricingGridTab(
     state: ValuationToolsUiState,
     onSearchChange: (query: String, categoryId: String?, countryId: String?) -> Unit,
+    onUpdateGridState: ((QuickPricingGridState) -> QuickPricingGridState) -> Unit,
     fetchSuggestions: suspend (String, String) -> List<String>,
     fetchMatchCount: suspend (String) -> Long,
     onSaveBaseline: (referenceItemId: String, marketState: String, value: Double, currency: String, source: String) -> Unit,
     onSaveBaselinesBatch: (List<CatalogBaselineModel>) -> Unit,
     onOpenReferenceItem: (String) -> Unit,
 ) {
-    val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
+    val rowFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
 
     var searchModeRawText by remember { mutableStateOf(false) }
     var showAdvancedSearch by remember { mutableStateOf(false) }
-    var ownedOnly by remember { mutableStateOf(false) }
-    var missingBaselineOnly by remember { mutableStateOf(false) }
-    var sortBy by remember { mutableStateOf(QuickPricingSort.CATALOG_CODE) }
-    var targetState by remember { mutableStateOf("used") }
-    var selectedPublisherId by remember(state.publishers) {
-        mutableStateOf(state.publishers.firstOrNull()?.id)
-    }
-    var selectedEditionYear by remember(state.currentYear) { mutableStateOf<Int?>(state.currentYear) }
+    var pendingTargetChange by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     var showCategoryMenu by remember { mutableStateOf(false) }
     var showCountryMenu by remember { mutableStateOf(false) }
@@ -371,8 +367,23 @@ internal fun QuickPricingGridTab(
     var showPublisherMenu by remember { mutableStateOf(false) }
     var showEditionMenu by remember { mutableStateOf(false) }
     var showStateMenu by remember { mutableStateOf(false) }
+    var showCurrencyMenu by remember { mutableStateOf(false) }
+
+    val grid = state.quickPricingGrid
+    val ownedOnly = grid.ownedOnly
+    val missingBaselineOnly = grid.missingBaselineOnly
+    val sortBy = grid.sortBy
+    val targetState = grid.targetState
+    val selectedPublisherId = grid.selectedPublisherId
+    val selectedEditionYear = if (grid.editionYearInitialized) grid.selectedEditionYear else state.currentYear
+    val activeCurrency = grid.selectedCurrencyCode?.takeIf { it.isNotBlank() } ?: state.baseCurrency
+    val draftValues = grid.draftValues
 
     val editionYears = remember(state.currentYear) { (state.currentYear downTo 1990).toList() }
+    val sortedCurrencies =
+        remember(state.currencies, state.baseCurrency) {
+            state.currencies.map { it.code.uppercase() }.ifEmpty { listOf(state.baseCurrency.uppercase()) }.distinct().sorted()
+        }
     val selectedPublisher =
         remember(state.publishers, selectedPublisherId) {
             state.publishers.firstOrNull { it.id == selectedPublisherId } ?: state.publishers.firstOrNull()
@@ -387,9 +398,7 @@ internal fun QuickPricingGridTab(
                 else -> ""
             }
         }
-
-    // Track unsaved edits per reference item for the active (targetState, catalogSource) pair
-    val draftValues = remember(targetState, catalogSource) { mutableStateMapOf<String, String>() }
+    val activeStateLabel = MarketStates.displayName(targetState.ifBlank { "used" })
 
     val searchQuery = state.quickPricingQuery
     val selectedCategoryId = state.quickPricingCategoryId
@@ -440,29 +449,41 @@ internal fun QuickPricingGridTab(
             missingBaselineOnly
 
     val pendingBatchBaselines =
-        remember(draftValues.toMap(), state.baselinesByRefId, targetState, catalogSource, state.baseCurrency) {
+        remember(draftValues, state.baselinesByRefId, targetState, catalogSource, activeCurrency) {
             if (catalogSource.isBlank()) {
                 emptyList()
             } else {
                 draftValues.entries.mapNotNull { (refId, rawText) ->
                     val parsed = rawText.trim().toDoubleOrNull()?.takeIf { it >= 0.0 } ?: return@mapNotNull null
-                    val savedVal =
+                    val existingBaseline =
                         state.baselinesByRefId[refId]
                             ?.firstOrNull {
                                 it.marketState.equals(targetState, ignoreCase = true) &&
                                     it.catalogSource.equals(catalogSource, ignoreCase = true)
-                            }?.catalogValue
-                    if (savedVal != null && abs(savedVal - parsed) < 0.005) return@mapNotNull null
+                            }
+                    val unchanged =
+                        existingBaseline != null &&
+                            abs(existingBaseline.catalogValue - parsed) < 0.005 &&
+                            existingBaseline.currencyCode.equals(activeCurrency, ignoreCase = true)
+                    if (unchanged) return@mapNotNull null
                     CatalogBaselineModel(
                         referenceItemId = refId,
                         marketState = targetState.ifBlank { "used" },
                         catalogValue = parsed,
-                        currencyCode = state.baseCurrency,
+                        currencyCode = activeCurrency,
                         catalogSource = catalogSource.trim(),
                     )
                 }
             }
         }
+
+    fun requestTargetChange(apply: () -> Unit) {
+        if (pendingBatchBaselines.isNotEmpty()) {
+            pendingTargetChange = apply
+        } else {
+            apply()
+        }
+    }
 
     val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
 
@@ -607,7 +628,7 @@ internal fun QuickPricingGridTab(
                                     null
                                 },
                             onClick = {
-                                sortBy = option
+                                onUpdateGridState { it.copy(sortBy = option) }
                                 showSortMenu = false
                             },
                         )
@@ -617,21 +638,20 @@ internal fun QuickPricingGridTab(
 
             FilterChip(
                 selected = ownedOnly,
-                onClick = { ownedOnly = !ownedOnly },
+                onClick = { onUpdateGridState { it.copy(ownedOnly = !it.ownedOnly) } },
                 label = { Text("Owned Only (${state.ownedReferenceItemIds.size})") },
             )
 
             FilterChip(
                 selected = missingBaselineOnly,
-                onClick = { missingBaselineOnly = !missingBaselineOnly },
+                onClick = { onUpdateGridState { it.copy(missingBaselineOnly = !it.missingBaselineOnly) } },
                 label = { Text("Missing Baseline") },
             )
 
             if (hasActiveFilters) {
                 TextButton(
                     onClick = {
-                        ownedOnly = false
-                        missingBaselineOnly = false
+                        onUpdateGridState { it.copy(ownedOnly = false, missingBaselineOnly = false) }
                         onSearchChange("", null, null)
                     },
                 ) {
@@ -711,8 +731,12 @@ internal fun QuickPricingGridTab(
                                             null
                                         },
                                     onClick = {
-                                        selectedPublisherId = pub.id
                                         showPublisherMenu = false
+                                        if (selectedPublisher?.id != pub.id) {
+                                            requestTargetChange {
+                                                onUpdateGridState { it.copy(selectedPublisherId = pub.id, draftValues = emptyMap()) }
+                                            }
+                                        }
                                     },
                                 )
                             }
@@ -744,8 +768,18 @@ internal fun QuickPricingGridTab(
                                     null
                                 },
                             onClick = {
-                                selectedEditionYear = null
                                 showEditionMenu = false
+                                if (selectedEditionYear != null) {
+                                    requestTargetChange {
+                                        onUpdateGridState {
+                                            it.copy(
+                                                selectedEditionYear = null,
+                                                editionYearInitialized = true,
+                                                draftValues = emptyMap(),
+                                            )
+                                        }
+                                    }
+                                }
                             },
                         )
                         editionYears.forEach { year ->
@@ -759,8 +793,18 @@ internal fun QuickPricingGridTab(
                                         null
                                     },
                                 onClick = {
-                                    selectedEditionYear = year
                                     showEditionMenu = false
+                                    if (selectedEditionYear != year) {
+                                        requestTargetChange {
+                                            onUpdateGridState {
+                                                it.copy(
+                                                    selectedEditionYear = year,
+                                                    editionYearInitialized = true,
+                                                    draftValues = emptyMap(),
+                                                )
+                                            }
+                                        }
+                                    }
                                 },
                             )
                         }
@@ -791,8 +835,48 @@ internal fun QuickPricingGridTab(
                                         null
                                     },
                                 onClick = {
-                                    targetState = code
                                     showStateMenu = false
+                                    if (!targetState.equals(code, ignoreCase = true)) {
+                                        requestTargetChange {
+                                            onUpdateGridState { it.copy(targetState = code, draftValues = emptyMap()) }
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+
+                Box {
+                    OutlinedButton(
+                        onClick = { showCurrencyMenu = true },
+                        modifier = Modifier.height(40.dp),
+                    ) {
+                        Text("Currency: $activeCurrency")
+                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select catalog currency")
+                    }
+                    OmnixDropdownMenu(
+                        expanded = showCurrencyMenu,
+                        onDismissRequest = { showCurrencyMenu = false },
+                        modifier = Modifier.widthIn(min = 160.dp, max = 220.dp).heightIn(max = 360.dp),
+                    ) {
+                        sortedCurrencies.forEach { code ->
+                            DropdownMenuItem(
+                                text = { Text(code) },
+                                contentPadding = menuItemPadding,
+                                leadingIcon =
+                                    if (activeCurrency.equals(code, ignoreCase = true)) {
+                                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else {
+                                        null
+                                    },
+                                onClick = {
+                                    showCurrencyMenu = false
+                                    if (!activeCurrency.equals(code, ignoreCase = true)) {
+                                        requestTargetChange {
+                                            onUpdateGridState { it.copy(selectedCurrencyCode = code, draftValues = emptyMap()) }
+                                        }
+                                    }
                                 },
                             )
                         }
@@ -801,10 +885,7 @@ internal fun QuickPricingGridTab(
 
                 if (pendingBatchBaselines.isNotEmpty()) {
                     Button(
-                        onClick = {
-                            onSaveBaselinesBatch(pendingBatchBaselines)
-                            pendingBatchBaselines.forEach { draftValues.remove(it.referenceItemId) }
-                        },
+                        onClick = { onSaveBaselinesBatch(pendingBatchBaselines) },
                         modifier = Modifier.height(40.dp),
                     ) {
                         Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -815,7 +896,6 @@ internal fun QuickPricingGridTab(
             }
         }
 
-        val activeStateLabel = MarketStates.displayName(targetState.ifBlank { "used" })
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -828,7 +908,7 @@ internal fun QuickPricingGridTab(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "Catalog Value ($catalogSource • $activeStateLabel • ${state.baseCurrency})",
+                text = "Catalog Value ($catalogSource • $activeStateLabel • $activeCurrency)",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold,
@@ -849,7 +929,13 @@ internal fun QuickPricingGridTab(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxSize().padding(end = 12.dp),
                 ) {
-                    items(displayedRefs, key = { it.id }) { ref ->
+                    itemsIndexed(displayedRefs, key = { _, ref -> ref.id }) { index, ref ->
+                        val rowFocusRequester = remember(ref.id) { FocusRequester() }
+                        DisposableEffect(ref.id) {
+                            rowFocusRequesters[ref.id] = rowFocusRequester
+                            onDispose { rowFocusRequesters.remove(ref.id) }
+                        }
+
                         val existing =
                             state.baselinesByRefId[ref.id]
                                 ?.firstOrNull {
@@ -861,14 +947,21 @@ internal fun QuickPricingGridTab(
                         val parsedVal = valStr.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
                         val isDirty =
                             parsedVal != null &&
-                                (existing == null || abs(existing.catalogValue - parsedVal) >= 0.005)
-                        val isSavedAndClean = existing != null && !isDirty && valStr == savedFormatted
+                                (
+                                    existing == null ||
+                                        abs(existing.catalogValue - parsedVal) >= 0.005 ||
+                                        !existing.currencyCode.equals(activeCurrency, ignoreCase = true)
+                                )
+                        val isSavedAndClean =
+                            existing != null &&
+                                !isDirty &&
+                                valStr == savedFormatted &&
+                                existing.currencyCode.equals(activeCurrency, ignoreCase = true)
 
                         fun commitRow() {
                             val parsed = parsedVal ?: return
                             if (!isDirty || catalogSource.isBlank()) return
-                            onSaveBaseline(ref.id, targetState.ifBlank { "used" }, parsed, state.baseCurrency, catalogSource.trim())
-                            draftValues.remove(ref.id)
+                            onSaveBaseline(ref.id, targetState.ifBlank { "used" }, parsed, activeCurrency, catalogSource.trim())
                         }
 
                         Row(
@@ -898,8 +991,10 @@ internal fun QuickPricingGridTab(
                             }
                             OutlinedTextField(
                                 value = valStr,
-                                onValueChange = { draftValues[ref.id] = it },
-                                label = { Text("Catalog (${state.baseCurrency})") },
+                                onValueChange = { newVal ->
+                                    onUpdateGridState { it.copy(draftValues = it.draftValues + (ref.id to newVal)) }
+                                },
+                                label = { Text("Catalog ($activeCurrency)") },
                                 singleLine = true,
                                 keyboardOptions =
                                     KeyboardOptions(
@@ -910,7 +1005,10 @@ internal fun QuickPricingGridTab(
                                     KeyboardActions(
                                         onNext = {
                                             commitRow()
-                                            focusManager.moveFocus(FocusDirection.Next)
+                                            val nextId = displayedRefs.getOrNull(index + 1)?.id
+                                            if (nextId != null) {
+                                                rowFocusRequesters[nextId]?.requestFocus()
+                                            }
                                         },
                                         onDone = { commitRow() },
                                     ),
@@ -927,7 +1025,7 @@ internal fun QuickPricingGridTab(
                                     } else {
                                         null
                                     },
-                                modifier = Modifier.width(160.dp),
+                                modifier = Modifier.width(160.dp).focusRequester(rowFocusRequester),
                             )
                             FilledTonalButton(
                                 enabled = isDirty && catalogSource.isNotBlank(),
@@ -958,6 +1056,45 @@ internal fun QuickPricingGridTab(
             fetchMatchCount = fetchMatchCount,
             dynamicDetailFields = dynamicDetailFields,
             showInventoryFields = false,
+        )
+    }
+
+    pendingTargetChange?.let { applyChange ->
+        AlertDialog(
+            onDismissRequest = { pendingTargetChange = null },
+            title = { Text("Unsaved Catalog Prices") },
+            text = {
+                Text(
+                    "You have ${pendingBatchBaselines.size} unsaved catalog price(s) for " +
+                        "$catalogSource ($activeStateLabel, $activeCurrency). Save them before switching?",
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onSaveBaselinesBatch(pendingBatchBaselines)
+                        pendingTargetChange = null
+                        applyChange()
+                    },
+                ) {
+                    Text("Save & Switch")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { pendingTargetChange = null }) {
+                        Text("Cancel")
+                    }
+                    TextButton(
+                        onClick = {
+                            pendingTargetChange = null
+                            applyChange()
+                        },
+                    ) {
+                        Text("Discard & Switch")
+                    }
+                }
+            },
         )
     }
 }

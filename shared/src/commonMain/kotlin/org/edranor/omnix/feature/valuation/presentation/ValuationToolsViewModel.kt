@@ -41,11 +41,27 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepos
 import org.edranor.omnix.feature.valuation.domain.BatchRulePreviewItem
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
+import org.edranor.omnix.feature.valuation.domain.QuickPricingSort
 import org.edranor.omnix.feature.valuation.domain.TriageItem
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
+
+/**
+ * Persistent UI selections and unsaved price drafts for the Quick-Pricing Grid tab, preserved across tab switches.
+ */
+data class QuickPricingGridState(
+    val ownedOnly: Boolean = false,
+    val missingBaselineOnly: Boolean = false,
+    val sortBy: QuickPricingSort = QuickPricingSort.CATALOG_CODE,
+    val targetState: String = "used",
+    val selectedPublisherId: String? = null,
+    val selectedEditionYear: Int? = null,
+    val editionYearInitialized: Boolean = false,
+    val selectedCurrencyCode: String? = null,
+    val draftValues: Map<String, String> = emptyMap(),
+)
 
 /**
  * Immutable UI state for the Valuation Workbench tools screen (Triage, Rules & Batch Apply, Quick-Pricing Grid).
@@ -70,6 +86,7 @@ data class ValuationToolsUiState(
     val quickPricingResults: List<ReferenceItemModel> = emptyList(),
     val quickPricingTotalCount: Long = 0L,
     val isSearchingQuickPricing: Boolean = false,
+    val quickPricingGrid: QuickPricingGridState = QuickPricingGridState(),
     val triageItems: List<TriageItem> = emptyList(),
     val batchPreviewItems: List<BatchRulePreviewItem> = emptyList(),
     val protectedStorefrontCount: Int = 0,
@@ -175,12 +192,13 @@ class ValuationToolsViewModel(
                     fallbackAll = allRefs,
                 )
 
+            val sortedPublishers = pricingPublishers.sortedBy { it.name.lowercase() }
             _state.update {
                 it.copy(
                     isLoading = false,
                     categories = categories,
                     countries = countries,
-                    publishers = pricingPublishers.sortedBy { it.name.lowercase() },
+                    publishers = sortedPublishers,
                     currencies = currencies,
                     baseCurrency = baseCurrency,
                     currentYear = resolvedYear,
@@ -192,6 +210,7 @@ class ValuationToolsViewModel(
                     quickPricingResults = qpResults,
                     quickPricingTotalCount = qpCount,
                     isSearchingQuickPricing = false,
+                    quickPricingGrid = resolveQuickPricingDefaults(it.quickPricingGrid, sortedPublishers, baseCurrency, resolvedYear),
                     triageItems = triage,
                     batchPreviewItems = preview,
                     protectedStorefrontCount = protectedIds.size,
@@ -408,15 +427,35 @@ class ValuationToolsViewModel(
                 } else {
                     "Saved ${baselines.size} catalog baselines."
                 }
+            val savedRefIds = baselines.map { it.referenceItemId }.toSet()
             _state.update {
                 it.copy(
                     baselinesByRefId = updatedByRef,
                     batchPreviewItems = updatedPreview,
+                    quickPricingGrid = it.quickPricingGrid.copy(draftValues = it.quickPricingGrid.draftValues - savedRefIds),
                     statusMessage = msg,
                 )
             }
         }
     }
+
+    /** Updates persistent Quick-Pricing Grid selections or unsaved draft values. */
+    fun updateQuickPricingGrid(transform: (QuickPricingGridState) -> QuickPricingGridState) {
+        _state.update { it.copy(quickPricingGrid = transform(it.quickPricingGrid)) }
+    }
+
+    private fun resolveQuickPricingDefaults(
+        current: QuickPricingGridState,
+        publishers: List<PublisherModel>,
+        baseCurrency: String,
+        currentYear: Int,
+    ): QuickPricingGridState =
+        current.copy(
+            selectedPublisherId = current.selectedPublisherId ?: publishers.firstOrNull()?.id,
+            selectedEditionYear = if (current.editionYearInitialized) current.selectedEditionYear else currentYear,
+            editionYearInitialized = true,
+            selectedCurrencyCode = current.selectedCurrencyCode ?: baseCurrency,
+        )
 
     /** Clears the transient status banner message. */
     fun clearStatusMessage() {
