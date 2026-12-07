@@ -19,13 +19,16 @@ package org.edranor.omnix.feature.valuation.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
@@ -52,6 +55,7 @@ data class ValuationToolsUiState(
     val statusMessage: String? = null,
     val categories: List<CategoryModel> = emptyList(),
     val countries: List<CountryModel> = emptyList(),
+    val publishers: List<PublisherModel> = emptyList(),
     val currencies: List<CurrencyModel> = emptyList(),
     val baseCurrency: String = "USD",
     val rules: List<ValuationRuleModel> = emptyList(),
@@ -59,6 +63,12 @@ data class ValuationToolsUiState(
     val referenceItems: List<ReferenceItemModel> = emptyList(),
     val ownedReferenceItemIds: Set<String> = emptySet(),
     val baselinesByRefId: Map<String, List<CatalogBaselineModel>> = emptyMap(),
+    val quickPricingQuery: String = "",
+    val quickPricingCategoryId: String? = null,
+    val quickPricingCountryId: String? = null,
+    val quickPricingResults: List<ReferenceItemModel> = emptyList(),
+    val quickPricingTotalCount: Long = 0L,
+    val isSearchingQuickPricing: Boolean = false,
     val triageItems: List<TriageItem> = emptyList(),
     val batchPreviewItems: List<BatchRulePreviewItem> = emptyList(),
     val protectedStorefrontCount: Int = 0,
@@ -75,11 +85,13 @@ class ValuationToolsViewModel(
     private val categoriesRepository: CategoriesRepository,
     private val countriesRepository: CountriesRepository,
     private val currenciesRepository: CurrenciesRepository? = null,
+    private val publishersRepository: PublishersRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ValuationToolsUiState())
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
 
     private var cachedInventory: List<InventoryItemModel> = emptyList()
+    private var quickPricingSearchJob: Job? = null
 
     init {
         refresh()
@@ -91,6 +103,8 @@ class ValuationToolsViewModel(
             _state.update { it.copy(isLoading = true, statusMessage = null) }
             val categories = categoriesRepository.getAllCategories().firstOrNull().orEmpty()
             val countries = countriesRepository.getAllCountries().firstOrNull().orEmpty()
+            val allPublishers = publishersRepository?.getAllPublishers()?.firstOrNull().orEmpty()
+            val pricingPublishers = allPublishers.filter { it.isPricingCatalog }.ifEmpty { allPublishers }
             val currencies = currenciesRepository?.getAllCurrencies()?.firstOrNull().orEmpty()
             val baseCurrency = currencies.firstOrNull { it.isBase }?.code ?: currencies.firstOrNull()?.code ?: "USD"
             val rules = valuationRepository.getAllValuationRules().firstOrNull().orEmpty()
@@ -148,11 +162,21 @@ class ValuationToolsViewModel(
                     protectedStorefrontInventoryIds = protectedIds,
                 )
 
+            val (qpResults, qpCount) =
+                loadQuickPricingResults(
+                    query = _state.value.quickPricingQuery,
+                    categoryId = _state.value.quickPricingCategoryId,
+                    countryId = _state.value.quickPricingCountryId,
+                    countries = countries,
+                    fallbackAll = allRefs,
+                )
+
             _state.update {
                 it.copy(
                     isLoading = false,
                     categories = categories,
                     countries = countries,
+                    publishers = pricingPublishers.sortedBy { it.name.lowercase() },
                     currencies = currencies,
                     baseCurrency = baseCurrency,
                     rules = rules,
@@ -160,12 +184,111 @@ class ValuationToolsViewModel(
                     referenceItems = allRefs,
                     ownedReferenceItemIds = ownedRefIds,
                     baselinesByRefId = baselinesByRef,
+                    quickPricingResults = qpResults,
+                    quickPricingTotalCount = qpCount,
+                    isSearchingQuickPricing = false,
                     triageItems = triage,
                     batchPreviewItems = preview,
                     protectedStorefrontCount = protectedIds.size,
                 )
             }
         }
+    }
+
+    /** Executes a Catalog-style dynamic search query for the Quick-Pricing Grid. */
+    fun updateQuickPricingSearch(
+        query: String,
+        categoryId: String? = _state.value.quickPricingCategoryId,
+        countryId: String? = _state.value.quickPricingCountryId,
+    ) {
+        quickPricingSearchJob?.cancel()
+        _state.update {
+            it.copy(
+                quickPricingQuery = query,
+                quickPricingCategoryId = categoryId,
+                quickPricingCountryId = countryId,
+                isSearchingQuickPricing = true,
+            )
+        }
+        quickPricingSearchJob =
+            viewModelScope.launch {
+                val (results, total) =
+                    loadQuickPricingResults(
+                        query = query,
+                        categoryId = categoryId,
+                        countryId = countryId,
+                        countries = _state.value.countries,
+                        fallbackAll = _state.value.referenceItems,
+                    )
+                _state.update {
+                    it.copy(
+                        quickPricingResults = results,
+                        quickPricingTotalCount = total,
+                        isSearchingQuickPricing = false,
+                    )
+                }
+            }
+    }
+
+    private suspend fun loadQuickPricingResults(
+        query: String,
+        categoryId: String?,
+        countryId: String?,
+        countries: List<CountryModel>,
+        fallbackAll: List<ReferenceItemModel>,
+    ): Pair<List<ReferenceItemModel>, Long> {
+        val effectiveQuery = buildEffectiveQuickPricingQuery(query, countryId, countries)
+        if (effectiveQuery.isBlank() && categoryId == null) {
+            return fallbackAll to fallbackAll.size.toLong()
+        }
+        val found =
+            referenceItemsRepository
+                .searchReferenceItemsPaged(
+                    query = effectiveQuery,
+                    limit = QUICK_PRICING_LIMIT,
+                    offset = 0L,
+                    categoryId = categoryId,
+                ).firstOrNull()
+                .orEmpty()
+        val count =
+            referenceItemsRepository
+                .searchReferenceItemsCount(query = effectiveQuery, categoryId = categoryId)
+                .firstOrNull() ?: found.size.toLong()
+        return found to count
+    }
+
+    private fun buildEffectiveQuickPricingQuery(
+        query: String,
+        countryId: String?,
+        countries: List<CountryModel>,
+    ): String {
+        val trimmed = query.trim()
+        val countryName = countryId?.let { id -> countries.firstOrNull { it.id == id }?.name }?.trim()
+        if (countryName.isNullOrBlank()) return trimmed
+        val escapedCountry = countryName.replace("\"", "\\\"")
+        val countryClause = "country = \"$escapedCountry\""
+        return if (trimmed.isBlank()) countryClause else "$countryClause AND ($trimmed)"
+    }
+
+    /** Returns autocomplete value suggestions for [field] in the Quick-Pricing Search Builder dialog. */
+    suspend fun fetchQuickPricingSuggestions(
+        field: String,
+        prefix: String,
+    ): List<String> =
+        referenceItemsRepository.getFieldSuggestions(
+            field = field,
+            query = prefix,
+            categoryId = _state.value.quickPricingCategoryId,
+        )
+
+    /** Returns live match count for [query] in the Quick-Pricing Search Builder dialog. */
+    suspend fun fetchQuickPricingMatchCount(query: String): Long {
+        val effective = buildEffectiveQuickPricingQuery(query, _state.value.quickPricingCountryId, _state.value.countries)
+        return referenceItemsRepository
+            .searchReferenceItemsCount(
+                query = effective,
+                categoryId = _state.value.quickPricingCategoryId,
+            ).firstOrNull() ?: 0L
     }
 
     /** Saves or updates a realization % or bulk-floor valuation rule and recomputes previews. */
@@ -258,5 +381,9 @@ class ValuationToolsViewModel(
     /** Clears the transient status banner message. */
     fun clearStatusMessage() {
         _state.update { it.copy(statusMessage = null) }
+    }
+
+    companion object {
+        private const val QUICK_PRICING_LIMIT = 500L
     }
 }

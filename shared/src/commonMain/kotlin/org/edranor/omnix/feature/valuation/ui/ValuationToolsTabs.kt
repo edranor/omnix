@@ -22,19 +22,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Save
@@ -42,7 +47,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -64,6 +68,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
+import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
+import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.feature.valuation.domain.MarketStates
 import org.edranor.omnix.feature.valuation.domain.QuickPricingFilter
 import org.edranor.omnix.feature.valuation.domain.TriageCategory
@@ -72,6 +79,7 @@ import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
 import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsUiState
+import org.edranor.omnix.ui.components.OmnixDropdownMenu
 
 /**
  * Tab 1: 80/20 Triage Queue surfacing unvalued high-cost, below-melt, stale, and bulk-floor candidates.
@@ -321,52 +329,66 @@ internal fun ValuationRulesBatchTab(
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod")
 internal fun QuickPricingGridTab(
     state: ValuationToolsUiState,
+    onSearchChange: (query: String, categoryId: String?, countryId: String?) -> Unit,
+    fetchSuggestions: suspend (String, String) -> List<String>,
+    fetchMatchCount: suspend (String) -> Long,
     onSaveBaseline: (referenceItemId: String, marketState: String, value: Double, currency: String, source: String) -> Unit,
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedCategoryId by remember { mutableStateOf<String?>(null) }
-    var selectedCountryId by remember { mutableStateOf<String?>(null) }
-    var yearFromStr by remember { mutableStateOf("") }
-    var yearToStr by remember { mutableStateOf("") }
+    var searchModeRawText by remember { mutableStateOf(false) }
+    var showAdvancedSearch by remember { mutableStateOf(false) }
     var ownedOnly by remember { mutableStateOf(false) }
     var missingBaselineOnly by remember { mutableStateOf(false) }
     var targetState by remember { mutableStateOf("used") }
-    var catalogSource by remember { mutableStateOf("Catalog 2026") }
+    var selectedPublisherId by remember(state.publishers) {
+        mutableStateOf(state.publishers.firstOrNull()?.id)
+    }
+    var selectedEditionYear by remember { mutableStateOf<Int?>(2026) }
 
     var showCategoryMenu by remember { mutableStateOf(false) }
     var showCountryMenu by remember { mutableStateOf(false) }
+    var showPublisherMenu by remember { mutableStateOf(false) }
+    var showEditionMenu by remember { mutableStateOf(false) }
     var showStateMenu by remember { mutableStateOf(false) }
 
-    val availableCountries =
-        remember(state.referenceItems, state.countries, selectedCategoryId) {
-            val presentIds =
-                state.referenceItems
-                    .asSequence()
-                    .filter { selectedCategoryId == null || it.categoryId?.value == selectedCategoryId }
-                    .mapNotNull { it.countryId?.value }
-                    .toSet()
-            state.countries
-                .filter { it.id in presentIds }
-                .sortedBy { it.name.lowercase() }
+    val editionYears = remember { (2026 downTo 1990).toList() }
+    val selectedPublisher =
+        remember(state.publishers, selectedPublisherId) {
+            state.publishers.firstOrNull { it.id == selectedPublisherId } ?: state.publishers.firstOrNull()
+        }
+    val catalogSource =
+        remember(selectedPublisher, selectedEditionYear) {
+            val pubName = selectedPublisher?.name?.trim().orEmpty()
+            when {
+                pubName.isNotBlank() && selectedEditionYear != null -> "$pubName $selectedEditionYear"
+                pubName.isNotBlank() -> pubName
+                selectedEditionYear != null -> "Catalog $selectedEditionYear"
+                else -> ""
+            }
         }
 
-    val activeFilter =
-        remember(
-            searchQuery,
-            selectedCategoryId,
-            selectedCountryId,
-            yearFromStr,
-            yearToStr,
-            ownedOnly,
-            missingBaselineOnly,
-            targetState,
-        ) {
+    val searchQuery = state.quickPricingQuery
+    val selectedCategoryId = state.quickPricingCategoryId
+    val selectedCountryId = state.quickPricingCountryId
+    val searchChips = remember(searchQuery) { QueryChipHelper.parseSearchChips(searchQuery) }
+    val dynamicDetailFields =
+        remember(state.referenceItems, selectedCategoryId) {
+            state.referenceItems
+                .asSequence()
+                .filter { selectedCategoryId == null || it.categoryId?.value == selectedCategoryId }
+                .flatMap { it.details.keys.asSequence() }
+                .distinct()
+                .sorted()
+                .toList()
+        }
+
+    val sortedCountries =
+        remember(state.countries) {
+            state.countries.sortedBy { it.name.lowercase() }
+        }
+
+    val postFilter =
+        remember(ownedOnly, missingBaselineOnly, targetState) {
             QuickPricingFilter(
-                searchQuery = searchQuery,
-                categoryId = selectedCategoryId,
-                countryId = selectedCountryId,
-                yearFrom = yearFromStr.trim().toIntOrNull(),
-                yearTo = yearToStr.trim().toIntOrNull(),
                 ownedOnly = ownedOnly,
                 missingBaselineOnly = missingBaselineOnly,
                 targetMarketState = targetState,
@@ -374,10 +396,10 @@ internal fun QuickPricingGridTab(
         }
 
     val allMatchingRefs =
-        remember(state.referenceItems, activeFilter, state.ownedReferenceItemIds, state.baselinesByRefId) {
+        remember(state.quickPricingResults, postFilter, state.ownedReferenceItemIds, state.baselinesByRefId) {
             ValuationTriageEngine.filterQuickPricingItems(
-                referenceItems = state.referenceItems,
-                filter = activeFilter,
+                referenceItems = state.quickPricingResults,
+                filter = postFilter,
                 ownedReferenceItemIds = state.ownedReferenceItemIds,
                 baselinesByRefId = state.baselinesByRefId,
             )
@@ -387,8 +409,6 @@ internal fun QuickPricingGridTab(
         searchQuery.isNotBlank() ||
             selectedCategoryId != null ||
             selectedCountryId != null ||
-            yearFromStr.isNotBlank() ||
-            yearToStr.isNotBlank() ||
             ownedOnly ||
             missingBaselineOnly
 
@@ -417,61 +437,18 @@ internal fun QuickPricingGridTab(
             }
         }
 
-        // Row 1: Search + Year Range + Catalog Source + Market State
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                label = { Text("Search (title, code, country, year, face value)") },
-                singleLine = true,
-                modifier = Modifier.weight(1.6f),
-            )
-            OutlinedTextField(
-                value = yearFromStr,
-                onValueChange = { yearFromStr = it.filter { ch -> ch.isDigit() }.take(4) },
-                label = { Text("Year From") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.width(104.dp),
-            )
-            OutlinedTextField(
-                value = yearToStr,
-                onValueChange = { yearToStr = it.filter { ch -> ch.isDigit() }.take(4) },
-                label = { Text("Year To") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.width(104.dp),
-            )
-            OutlinedTextField(
-                value = catalogSource,
-                onValueChange = { catalogSource = it },
-                label = { Text("Catalog Source") },
-                singleLine = true,
-                modifier = Modifier.weight(0.9f),
-            )
-            Box {
-                OutlinedButton(onClick = { showStateMenu = true }) {
-                    Text("State: ${MarketStates.displayName(targetState.ifBlank { "used" })}")
-                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select market state")
-                }
-                DropdownMenu(expanded = showStateMenu, onDismissRequest = { showStateMenu = false }) {
-                    MarketStates.ALL_PRESETS.forEach { (code, label) ->
-                        DropdownMenuItem(
-                            text = { Text("$label ($code)") },
-                            onClick = {
-                                targetState = code
-                                showStateMenu = false
-                            },
-                        )
-                    }
-                }
-            }
-        }
+        // Catalog/Inventory-style Search Bar with Search Builder button and visual query chips
+        CatalogSearchBar(
+            searchQuery = searchQuery,
+            searchChips = searchChips,
+            searchModeRawText = searchModeRawText,
+            onSearchModeRawTextChange = { searchModeRawText = it },
+            onSearchQueryChange = { newQuery -> onSearchChange(newQuery, selectedCategoryId, selectedCountryId) },
+            onShowAdvancedSearch = { showAdvancedSearch = true },
+            onClose = { onSearchChange("", selectedCategoryId, selectedCountryId) },
+        )
 
-        // Row 2: Catalog/Inventory-style Filter Bar (Category, Country, Quick Chips, Clear, Count)
+        // Filter & Entry Controls Bar (Category, Country, Quick Chips, Catalog Source, Market State)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -480,26 +457,46 @@ internal fun QuickPricingGridTab(
             Box {
                 val catLabel =
                     state.categories.firstOrNull { it.id == selectedCategoryId }?.name ?: "All Categories"
-                OutlinedButton(onClick = { showCategoryMenu = true }) {
+                OutlinedButton(
+                    onClick = { showCategoryMenu = true },
+                    modifier = Modifier.height(40.dp),
+                ) {
                     Text(catLabel)
                     Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Filter by category")
                 }
-                DropdownMenu(expanded = showCategoryMenu, onDismissRequest = { showCategoryMenu = false }) {
+                OmnixDropdownMenu(
+                    expanded = showCategoryMenu,
+                    onDismissRequest = { showCategoryMenu = false },
+                    modifier = Modifier.widthIn(min = 220.dp, max = 340.dp).heightIn(max = 360.dp),
+                ) {
+                    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                     DropdownMenuItem(
                         text = { Text("All Categories") },
+                        contentPadding = menuItemPadding,
+                        leadingIcon =
+                            if (selectedCategoryId == null) {
+                                { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else {
+                                null
+                            },
                         onClick = {
-                            selectedCategoryId = null
-                            selectedCountryId = null
                             showCategoryMenu = false
+                            onSearchChange(searchQuery, null, selectedCountryId)
                         },
                     )
                     state.categories.forEach { cat ->
                         DropdownMenuItem(
                             text = { Text(cat.name) },
+                            contentPadding = menuItemPadding,
+                            leadingIcon =
+                                if (selectedCategoryId == cat.id) {
+                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else {
+                                    null
+                                },
                             onClick = {
-                                selectedCategoryId = cat.id
-                                selectedCountryId = null
                                 showCategoryMenu = false
+                                onSearchChange(searchQuery, cat.id, selectedCountryId)
                             },
                         )
                     }
@@ -508,25 +505,47 @@ internal fun QuickPricingGridTab(
 
             Box {
                 val countryLabel =
-                    availableCountries.firstOrNull { it.id == selectedCountryId }?.name ?: "All Countries"
-                OutlinedButton(onClick = { showCountryMenu = true }) {
+                    sortedCountries.firstOrNull { it.id == selectedCountryId }?.name ?: "All Countries"
+                OutlinedButton(
+                    onClick = { showCountryMenu = true },
+                    modifier = Modifier.height(40.dp),
+                ) {
                     Text(countryLabel)
                     Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Filter by country")
                 }
-                DropdownMenu(expanded = showCountryMenu, onDismissRequest = { showCountryMenu = false }) {
+                OmnixDropdownMenu(
+                    expanded = showCountryMenu,
+                    onDismissRequest = { showCountryMenu = false },
+                    modifier = Modifier.widthIn(min = 220.dp, max = 340.dp).heightIn(max = 360.dp),
+                ) {
+                    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                     DropdownMenuItem(
                         text = { Text("All Countries") },
+                        contentPadding = menuItemPadding,
+                        leadingIcon =
+                            if (selectedCountryId == null) {
+                                { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else {
+                                null
+                            },
                         onClick = {
-                            selectedCountryId = null
                             showCountryMenu = false
+                            onSearchChange(searchQuery, selectedCategoryId, null)
                         },
                     )
-                    availableCountries.forEach { country ->
+                    sortedCountries.forEach { country ->
                         DropdownMenuItem(
                             text = { Text(country.name) },
+                            contentPadding = menuItemPadding,
+                            leadingIcon =
+                                if (selectedCountryId == country.id) {
+                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else {
+                                    null
+                                },
                             onClick = {
-                                selectedCountryId = country.id
                                 showCountryMenu = false
+                                onSearchChange(searchQuery, selectedCategoryId, country.id)
                             },
                         )
                     }
@@ -545,16 +564,142 @@ internal fun QuickPricingGridTab(
                 label = { Text("Missing Baseline") },
             )
 
+            Box {
+                val publisherLabel = selectedPublisher?.name ?: "Select Publisher"
+                OutlinedButton(
+                    onClick = { showPublisherMenu = true },
+                    modifier = Modifier.height(40.dp),
+                ) {
+                    Text("Publisher: $publisherLabel")
+                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select catalog publisher")
+                }
+                OmnixDropdownMenu(
+                    expanded = showPublisherMenu,
+                    onDismissRequest = { showPublisherMenu = false },
+                    modifier = Modifier.widthIn(min = 240.dp, max = 340.dp).heightIn(max = 360.dp),
+                ) {
+                    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                    if (state.publishers.isEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text("No publishers in Reference Data") },
+                            contentPadding = menuItemPadding,
+                            enabled = false,
+                            onClick = { showPublisherMenu = false },
+                        )
+                    } else {
+                        state.publishers.forEach { pub ->
+                            val label =
+                                if (pub.code.isNotBlank() && !pub.code.equals(pub.name, ignoreCase = true)) {
+                                    "${pub.name} (${pub.code})"
+                                } else {
+                                    pub.name
+                                }
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                contentPadding = menuItemPadding,
+                                leadingIcon =
+                                    if (selectedPublisher?.id == pub.id) {
+                                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else {
+                                        null
+                                    },
+                                onClick = {
+                                    selectedPublisherId = pub.id
+                                    showPublisherMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            Box {
+                val editionLabel = selectedEditionYear?.toString() ?: "Undated"
+                OutlinedButton(
+                    onClick = { showEditionMenu = true },
+                    modifier = Modifier.height(40.dp),
+                ) {
+                    Text("Edition: $editionLabel")
+                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select catalog edition year")
+                }
+                OmnixDropdownMenu(
+                    expanded = showEditionMenu,
+                    onDismissRequest = { showEditionMenu = false },
+                    modifier = Modifier.widthIn(min = 160.dp, max = 220.dp).heightIn(max = 360.dp),
+                ) {
+                    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                    DropdownMenuItem(
+                        text = { Text("Undated") },
+                        contentPadding = menuItemPadding,
+                        leadingIcon =
+                            if (selectedEditionYear == null) {
+                                { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else {
+                                null
+                            },
+                        onClick = {
+                            selectedEditionYear = null
+                            showEditionMenu = false
+                        },
+                    )
+                    editionYears.forEach { year ->
+                        DropdownMenuItem(
+                            text = { Text(year.toString()) },
+                            contentPadding = menuItemPadding,
+                            leadingIcon =
+                                if (selectedEditionYear == year) {
+                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else {
+                                    null
+                                },
+                            onClick = {
+                                selectedEditionYear = year
+                                showEditionMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+
+            Box {
+                OutlinedButton(
+                    onClick = { showStateMenu = true },
+                    modifier = Modifier.height(40.dp),
+                ) {
+                    Text("State: ${MarketStates.displayName(targetState.ifBlank { "used" })}")
+                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select market state")
+                }
+                OmnixDropdownMenu(
+                    expanded = showStateMenu,
+                    onDismissRequest = { showStateMenu = false },
+                    modifier = Modifier.widthIn(min = 240.dp, max = 340.dp).heightIn(max = 360.dp),
+                ) {
+                    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                    MarketStates.ALL_PRESETS.forEach { (code, label) ->
+                        DropdownMenuItem(
+                            text = { Text("$label ($code)") },
+                            contentPadding = menuItemPadding,
+                            leadingIcon =
+                                if (targetState.equals(code, ignoreCase = true)) {
+                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else {
+                                    null
+                                },
+                            onClick = {
+                                targetState = code
+                                showStateMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+
             if (hasActiveFilters) {
                 TextButton(
                     onClick = {
-                        searchQuery = ""
-                        selectedCategoryId = null
-                        selectedCountryId = null
-                        yearFromStr = ""
-                        yearToStr = ""
                         ownedOnly = false
                         missingBaselineOnly = false
+                        onSearchChange("", null, null)
                     },
                 ) {
                     Icon(Icons.Outlined.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -565,10 +710,10 @@ internal fun QuickPricingGridTab(
 
             Text(
                 text =
-                    if (allMatchingRefs.size > displayedRefs.size) {
-                        "Showing ${displayedRefs.size} of ${allMatchingRefs.size} matching items"
-                    } else {
-                        "${allMatchingRefs.size} item(s)"
+                    when {
+                        state.isSearchingQuickPricing -> "Searching..."
+                        allMatchingRefs.size > displayedRefs.size -> "Showing ${displayedRefs.size} of ${allMatchingRefs.size} items"
+                        else -> "${allMatchingRefs.size} item(s)"
                     },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -598,7 +743,7 @@ internal fun QuickPricingGridTab(
 
         if (displayedRefs.isEmpty()) {
             Text(
-                text = "No catalog items match your current filters.",
+                text = if (state.isSearchingQuickPricing) "Searching catalog..." else "No catalog items match your current filters.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -607,8 +752,11 @@ internal fun QuickPricingGridTab(
                 items(displayedRefs, key = { it.id }) { ref ->
                     val existing =
                         state.baselinesByRefId[ref.id]
-                            ?.firstOrNull { it.marketState.equals(targetState, ignoreCase = true) }
-                    var valStr by remember(ref.id, targetState, existing?.catalogValue) {
+                            ?.firstOrNull {
+                                it.marketState.equals(targetState, ignoreCase = true) &&
+                                    it.catalogSource.equals(catalogSource, ignoreCase = true)
+                            }
+                    var valStr by remember(ref.id, targetState, catalogSource, existing?.catalogValue) {
                         mutableStateOf(existing?.catalogValue?.let { formatTwoDecimals(it) }.orEmpty())
                     }
                     Row(
@@ -650,6 +798,21 @@ internal fun QuickPricingGridTab(
                 }
             }
         }
+    }
+
+    if (showAdvancedSearch) {
+        AdvancedSearchDialog(
+            initialQuery = searchQuery,
+            onDismissRequest = { showAdvancedSearch = false },
+            onApplyQuery = { queryStr ->
+                showAdvancedSearch = false
+                onSearchChange(queryStr, selectedCategoryId, selectedCountryId)
+            },
+            fetchSuggestions = fetchSuggestions,
+            fetchMatchCount = fetchMatchCount,
+            dynamicDetailFields = dynamicDetailFields,
+            showInventoryFields = false,
+        )
     }
 }
 

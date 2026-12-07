@@ -14,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property sortOrder Sorting order among multiple images for the same item.
  * @property createdAt Timestamp string when the image was added.
  * @property caption Optional descriptive caption or note.
+ * @property imageHash SHA-256 content hash of the image blob in `images`.
  */
 @Serializable
 data class ReferenceItemImageModel(
@@ -26,6 +27,7 @@ data class ReferenceItemImageModel(
     override val sortOrder: Long,
     override val createdAt: String?,
     override val caption: String? = null,
+    override val imageHash: String? = null,
 ) : ItemImageModel {
     override fun withPrimary(isPrimary: Long): ReferenceItemImageModel = copy(isPrimary = isPrimary)
 
@@ -41,6 +43,7 @@ data class ReferenceItemImageModel(
         if (referenceItemId != other.referenceItemId) return false
         if (originalFilename != other.originalFilename) return false
         if (caption != other.caption) return false
+        if (imageHash != other.imageHash) return false
         if (isPrimary != other.isPrimary) return false
         if (isAltImage != other.isAltImage) return false
         if (sortOrder != other.sortOrder) return false
@@ -59,6 +62,7 @@ data class ReferenceItemImageModel(
         result = 31 * result + referenceItemId.hashCode()
         result = 31 * result + (originalFilename?.hashCode() ?: 0)
         result = 31 * result + (caption?.hashCode() ?: 0)
+        result = 31 * result + (imageHash?.hashCode() ?: 0)
         result = 31 * result + (imageData?.contentHashCode() ?: 0)
         result = 31 * result + isPrimary.hashCode()
         result = 31 * result + isAltImage.hashCode()

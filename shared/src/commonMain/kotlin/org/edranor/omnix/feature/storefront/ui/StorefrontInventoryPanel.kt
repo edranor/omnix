@@ -116,20 +116,20 @@ fun StorefrontInventoryPanel(
     val catalogPhotoHashes = remember(catalogImages) { catalogImages.mapNotNull { it.imageHash } }
     val effectivePhotoHashes: List<String> = if (itemPhotoHashes.isNotEmpty()) itemPhotoHashes else catalogPhotoHashes
     val hasOnlyCatalogImages = itemPhotoHashes.isEmpty() && catalogPhotoHashes.isNotEmpty()
-
     val activeRef by refRepo.getReferenceItemById(referenceItemId).collectAsState(initial = null)
-    val isCoinBudget =
-        remember(activeRef) {
-            activeRef?.let {
-                org.edranor.omnix.feature.storefront.domain.isCoinOnABudget(
-                    sourceCode = it.sourceCode,
-                    sourceName = it.sourceFullName,
-                    sourceRef = it.sourceRef,
-                    dataSourceId = it.dataSourceId?.toString(),
-                    details = it.details,
-                )
-            } ?: false
-        }
+
+    var hasRestrictedCatalogImages by remember(catalogPhotoHashes) { mutableStateOf(false) }
+    LaunchedEffect(hasOnlyCatalogImages, catalogPhotoHashes) {
+        hasRestrictedCatalogImages =
+            if (hasOnlyCatalogImages) {
+                catalogPhotoHashes.any { hash ->
+                    imageRepo.getImageRightsStatus(hash) ==
+                        org.edranor.omnix.feature.catalog.domain.ImageRightsStatus.THIRD_PARTY_RESTRICTED
+                }
+            } else {
+                false
+            }
+    }
 
     var askingPriceStr by remember { mutableStateOf("") }
     var currencyStr by remember { mutableStateOf(baseCurrency.ifBlank { "GBP" }) }
@@ -415,8 +415,8 @@ fun StorefrontInventoryPanel(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        // Catalog Images Only Copyright Warning Banner
-        if (hasOnlyCatalogImages) {
+        // Third-Party Restricted Catalog Images Copyright Warning Banner
+        if (hasOnlyCatalogImages && hasRestrictedCatalogImages) {
             Surface(
                 color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
                 shape = RoundedCornerShape(8.dp),
@@ -435,18 +435,13 @@ fun StorefrontInventoryPanel(
                     Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                     Column {
                         Text(
-                            text = "Catalog Images Only (Copyright Notice)",
+                            text = "Third-Party Catalog Images (Copyright Notice)",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                         Text(
-                            text =
-                                if (isCoinBudget) {
-                                    "Publishing using Coin on a Budget catalog images (seller-owned inventory photos)."
-                                } else {
-                                    "No physical specimen photos are attached. The listing will use catalog image(s). Ensure you have copyright permission if using third-party catalog images (Coin on a Budget images are seller-owned)."
-                                },
+                            text = "No physical specimen photos are attached, and one or more catalog images are marked as third-party restricted. Attach owned specimen photos or verify copyright permission before publishing.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )

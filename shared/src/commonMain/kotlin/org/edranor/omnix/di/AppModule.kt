@@ -231,6 +231,7 @@ val appModule =
                 categoriesRepository = get(),
                 countriesRepository = get(),
                 currenciesRepository = getOrNull(),
+                publishersRepository = getOrNull(),
             )
         }
         factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull(), exchangeRateService = getOrNull()) }

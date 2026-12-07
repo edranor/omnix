@@ -445,5 +445,25 @@ class ReferenceItemMapperTest {
         assertNotEquals(model1, modelAltDifferent)
         assertNotEquals(model1, modelSortDifferent)
         assertNotEquals(model1, modelDataDifferent)
+        assertNotEquals(model1, model1.copy(imageHash = "abc123"))
+    }
+
+    @Test
+    fun testGetImagesForReferenceItem_mapsImageHash() {
+        val row =
+            org.edranor.omnix.database.GetImagesForReferenceItem(
+                id = "img_ref_1",
+                reference_item_id = "ref_coin_61930",
+                image_hash = "deadbeef1234",
+                original_filename = "coin_61930.jpg",
+                caption = null,
+                is_primary = 1L,
+                is_alt_image = 0L,
+                sort_order = 0L,
+                created_at = "2026-12-07",
+                image_data = byteArrayOf(1, 2, 3),
+            )
+        val model = row.toDomainModel()
+        assertEquals("deadbeef1234", model.imageHash)
     }
 }

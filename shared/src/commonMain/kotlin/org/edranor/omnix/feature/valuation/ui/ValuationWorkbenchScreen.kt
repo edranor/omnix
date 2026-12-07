@@ -140,6 +140,13 @@ fun ValuationWorkbenchScreen(
                     else ->
                         QuickPricingGridTab(
                             state = state,
+                            onSearchChange = { query, categoryId, countryId ->
+                                viewModel.updateQuickPricingSearch(query, categoryId, countryId)
+                            },
+                            fetchSuggestions = { field, prefix ->
+                                viewModel.fetchQuickPricingSuggestions(field, prefix)
+                            },
+                            fetchMatchCount = { query -> viewModel.fetchQuickPricingMatchCount(query) },
                             onSaveBaseline = { refId, mState, value, curr, source ->
                                 viewModel.saveQuickBaseline(refId, mState, value, curr, source)
                             },
