@@ -53,7 +53,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * Top-level `Tools > Valuation Assistant` screen providing:
  * 1. Needs Attention queue
  * 2. Realization % & Bulk-Floor Rules with safe Batch Apply Preview
- * 3. Inline Quick-Pricing Grid for rapid manual state baseline entry
+ * 3. Inline Catalog Pricing grid for rapid manual state baseline entry
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,7 +65,7 @@ fun ValuationWorkbenchScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Needs Attention", "Rules & Batch Apply", "Quick-Pricing Grid")
+    val tabs = listOf("Needs Attention", "Rules & Batch Apply", "Catalog Pricing")
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(state.statusMessage) {

@@ -348,7 +348,7 @@ Omnix includes an offline-first **Valuation Assistant** that helps you research,
 3. **Collection-Wide Tools (Navigation Drawer → Valuation Assistant):**
    - **Needs Attention:** Surfaces the highest-impact items needing review — *High-Value Unvalued*, *Below Melt Floor* (with 1-click **Apply Melt**), *Stale Review* (>1 year), and *Bulk Floor Candidates*.
    - **Rules & Batch Apply:** Create **% of Catalog** realization rules (e.g., *35% of catalog* for classic stamps) and **Bulk Floor** rules (e.g., *0.05* for low-catalog commons), inspect the **Pre-Flight Diff**, and apply safely — locked items and items with active/reserved/queued Storefront listings are automatically skipped.
-   - **Quick-Pricing Grid:** Rapidly enter state catalog baselines inline while working from a printed or PDF catalog.
+   - **Catalog Pricing:** Rapidly enter state catalog baselines inline while working from a printed or PDF catalog.
 
 ---
 
