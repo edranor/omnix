@@ -32,6 +32,7 @@ import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
@@ -56,7 +57,7 @@ data class QuickPricingGridState(
     val ownedOnly: Boolean = false,
     val missingBaselineOnly: Boolean = false,
     val sortBy: QuickPricingSort = QuickPricingSort.CATALOG_CODE,
-    val targetState: String = "used",
+    val targetState: String = ValuationTriageEngine.DEFAULT_MARKET_STATE,
     val selectedPublisherId: String? = null,
     val selectedEditionYear: Int? = null,
     val editionYearInitialized: Boolean = false,
@@ -127,7 +128,7 @@ class ValuationToolsViewModel(
             val allPublishers = publishersRepository?.getAllPublishers()?.firstOrNull().orEmpty()
             val pricingPublishers = allPublishers.filter { it.isPricingCatalog }.ifEmpty { allPublishers }
             val currencies = currenciesRepository?.getAllCurrencies()?.firstOrNull().orEmpty()
-            val baseCurrency = currencies.firstOrNull { it.isBase }?.code ?: currencies.firstOrNull()?.code ?: "USD"
+            val baseCurrency = currencies.firstOrNull { it.isBase }?.code ?: currencies.firstOrNull()?.code ?: DEFAULT_CURRENCY
             val rules = valuationRepository.getAllValuationRules().firstOrNull().orEmpty()
             val spotRates = valuationRepository.getAllMetalSpotRates().firstOrNull().orEmpty()
             val baselines = valuationRepository.getAllCatalogBaselines().firstOrNull().orEmpty()
@@ -139,7 +140,7 @@ class ValuationToolsViewModel(
             for (cat in categories) {
                 val catItems =
                     referenceItemsRepository
-                        .getReferenceItemsPaged(limit = 2000L, offset = 0L, categoryId = cat.id)
+                        .getReferenceItemsPaged(limit = CATEGORY_REFERENCE_LOAD_LIMIT, offset = 0L, categoryId = cat.id)
                         .firstOrNull()
                         .orEmpty()
                 allRefs.addAll(catItems)
@@ -150,21 +151,15 @@ class ValuationToolsViewModel(
 
             cachedInventory = inventory
             cachedProtectedIds = protectedIds
-            val ownedStatuses =
-                setOf(
-                    org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
-                    org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE,
-                    org.edranor.omnix.feature.inventory.domain.InventoryStatus.IN_TRANSIT,
-                )
             val ownedRefIds =
                 inventory
                     .asSequence()
-                    .filter { it.status in ownedStatuses }
+                    .filter { it.status in OWNED_STATUSES }
                     .mapNotNull { it.referenceItemId }
                     .toSet()
 
             val todayIso = valuationRepository.getCurrentUtcDate()
-            val resolvedYear = todayIso.take(4).toIntOrNull() ?: 2026
+            val resolvedYear = todayIso.take(4).toIntOrNull() ?: DEFAULT_FALLBACK_YEAR
             val triage =
                 ValuationTriageEngine.evaluateTriage(
                     inventoryItems = inventory,
@@ -174,16 +169,7 @@ class ValuationToolsViewModel(
                     baseCurrency = baseCurrency,
                     todayIso = todayIso,
                 )
-            val preview =
-                ValuationTriageEngine.previewBatchRules(
-                    inventoryItems = inventory,
-                    referenceItemsById = refMap,
-                    baselinesByRefId = baselinesByRef,
-                    rules = rules,
-                    ratesToBase = ratesToBase,
-                    baseCurrency = baseCurrency,
-                    protectedStorefrontInventoryIds = protectedIds,
-                )
+            val preview = computeBatchPreview(refMap, baselinesByRef, rules, currencies, baseCurrency)
 
             val (qpResults, qpCount) =
                 loadQuickPricingResults(
@@ -446,16 +432,13 @@ class ValuationToolsViewModel(
         val updatedByRef = updatedBaselines.groupBy { it.referenceItemId }
         val currentState = _state.value
         val refMap = (currentState.referenceItems + currentState.quickPricingResults).associateBy { it.id }
-        val ratesToBase = currentState.currencies.associate { it.code.uppercase() to it.rateToBase }
         val updatedPreview =
-            ValuationTriageEngine.previewBatchRules(
-                inventoryItems = cachedInventory,
+            computeBatchPreview(
                 referenceItemsById = refMap,
                 baselinesByRefId = updatedByRef,
                 rules = currentState.rules,
-                ratesToBase = ratesToBase,
+                currencies = currentState.currencies,
                 baseCurrency = currentState.baseCurrency,
-                protectedStorefrontInventoryIds = cachedProtectedIds,
             )
         _state.update {
             it.copy(
@@ -490,7 +473,33 @@ class ValuationToolsViewModel(
         _state.update { it.copy(statusMessage = null) }
     }
 
+    private fun computeBatchPreview(
+        referenceItemsById: Map<String, ReferenceItemModel>,
+        baselinesByRefId: Map<String, List<CatalogBaselineModel>>,
+        rules: List<ValuationRuleModel>,
+        currencies: List<CurrencyModel>,
+        baseCurrency: String,
+    ): List<BatchRulePreviewItem> =
+        ValuationTriageEngine.previewBatchRules(
+            inventoryItems = cachedInventory,
+            referenceItemsById = referenceItemsById,
+            baselinesByRefId = baselinesByRefId,
+            rules = rules,
+            ratesToBase = currencies.associate { it.code.uppercase() to it.rateToBase },
+            baseCurrency = baseCurrency,
+            protectedStorefrontInventoryIds = cachedProtectedIds,
+        )
+
     companion object {
         private const val QUICK_PRICING_LIMIT = 2000L
+        private const val CATEGORY_REFERENCE_LOAD_LIMIT = 2000L
+        private const val DEFAULT_CURRENCY = "USD"
+        private const val DEFAULT_FALLBACK_YEAR = 2026
+        private val OWNED_STATUSES =
+            setOf(
+                InventoryStatus.OWNED,
+                InventoryStatus.FOR_SALE,
+                InventoryStatus.IN_TRANSIT,
+            )
     }
 }

@@ -124,7 +124,7 @@ fun MetalSpotRatesPanel(
             }
 
             Text(
-                text = "Used by the Valuation Workbench and Triage Queue to compute deterministic melt-value floors for gold, silver, platinum, and palladium coins and medals.",
+                text = "Used by the Valuation Assistant and Needs Attention queue to compute deterministic melt-value floors for gold, silver, platinum, and palladium coins and medals.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

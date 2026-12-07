@@ -613,7 +613,7 @@ fun AppNavigationDrawer(
                                 },
                                 label = {
                                     Text(
-                                        text = "Valuation Workbench",
+                                        text = "Valuation Assistant",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = if (currentDestination is AppDestination.ValuationWorkbench) FontWeight.SemiBold else FontWeight.Normal,
                                     )

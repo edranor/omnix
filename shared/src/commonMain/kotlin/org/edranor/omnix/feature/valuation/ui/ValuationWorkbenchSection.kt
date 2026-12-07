@@ -162,7 +162,7 @@ fun ValuationWorkbenchSection(
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
     ) {
         Text(
-            text = "Valuation Workbench",
+            text = "Valuation Assistant",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )

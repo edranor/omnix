@@ -50,8 +50,8 @@ import org.edranor.omnix.feature.valuation.presentation.ValuationToolsViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Top-level `Tools > Valuation Workbench` screen providing:
- * 1. 80/20 Triage Queue
+ * Top-level `Tools > Valuation Assistant` screen providing:
+ * 1. Needs Attention queue
  * 2. Realization % & Bulk-Floor Rules with safe Batch Apply Preview
  * 3. Inline Quick-Pricing Grid for rapid manual state baseline entry
  */
@@ -65,7 +65,7 @@ fun ValuationWorkbenchScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("80/20 Triage", "Rules & Batch Apply", "Quick-Pricing Grid")
+    val tabs = listOf("Needs Attention", "Rules & Batch Apply", "Quick-Pricing Grid")
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(state.statusMessage) {
@@ -82,7 +82,7 @@ fun ValuationWorkbenchScreen(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Valuation Workbench", fontWeight = FontWeight.SemiBold) },
+                title = { Text("Valuation Assistant", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
@@ -131,25 +131,28 @@ fun ValuationWorkbenchScreen(
                     else ->
                         QuickPricingGridTab(
                             state = state,
-                            onSearchChange = { query, categoryId, countryId ->
-                                viewModel.updateQuickPricingSearch(query, categoryId, countryId)
-                            },
-                            onUpdateGridState = { transform -> viewModel.updateQuickPricingGrid(transform) },
-                            fetchSuggestions = { field, prefix ->
-                                viewModel.fetchQuickPricingSuggestions(field, prefix)
-                            },
-                            fetchMatchCount = { query -> viewModel.fetchQuickPricingMatchCount(query) },
-                            onSaveBaseline = { refId, mState, value, curr, source ->
-                                viewModel.saveQuickBaseline(refId, mState, value, curr, source)
-                            },
-                            onSaveBaselinesBatch = { baselines ->
-                                viewModel.saveQuickBaselinesBatch(baselines)
-                            },
-                            onDeleteBaseline = { baselineId, refId ->
-                                viewModel.deleteQuickBaseline(baselineId, refId)
-                            },
-                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                            onOpenReferenceItem = onOpenReferenceItem,
+                            callbacks =
+                                QuickPricingGridCallbacks(
+                                    onSearchChange = { query, categoryId, countryId ->
+                                        viewModel.updateQuickPricingSearch(query, categoryId, countryId)
+                                    },
+                                    onUpdateGridState = { transform -> viewModel.updateQuickPricingGrid(transform) },
+                                    fetchSuggestions = { field, prefix ->
+                                        viewModel.fetchQuickPricingSuggestions(field, prefix)
+                                    },
+                                    fetchMatchCount = { query -> viewModel.fetchQuickPricingMatchCount(query) },
+                                    onSaveBaseline = { refId, mState, value, curr, source ->
+                                        viewModel.saveQuickBaseline(refId, mState, value, curr, source)
+                                    },
+                                    onSaveBaselinesBatch = { baselines ->
+                                        viewModel.saveQuickBaselinesBatch(baselines)
+                                    },
+                                    onDeleteBaseline = { baselineId, refId ->
+                                        viewModel.deleteQuickBaseline(baselineId, refId)
+                                    },
+                                    onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                                    onOpenReferenceItem = onOpenReferenceItem,
+                                ),
                         )
                 }
             }

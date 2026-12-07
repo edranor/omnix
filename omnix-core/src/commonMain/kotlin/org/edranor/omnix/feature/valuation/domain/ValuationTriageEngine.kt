@@ -353,6 +353,47 @@ object ValuationTriageEngine {
         }
     }
 
+    const val DEFAULT_MARKET_STATE: String = "used"
+    const val BASELINE_VALUE_EPSILON: Double = 0.005
+
+    /** Formats a structured catalog source label from an optional publisher name and edition year. */
+    fun formatCatalogSource(
+        publisherName: String?,
+        editionYear: Int?,
+    ): String {
+        val pub = publisherName?.trim().orEmpty()
+        return when {
+            pub.isNotBlank() && editionYear != null -> "$pub $editionYear"
+            pub.isNotBlank() -> pub
+            editionYear != null -> "Catalog $editionYear"
+            else -> ""
+        }
+    }
+
+    /** Finds the baseline matching [marketState] and optional [catalogSource] (case-insensitive). */
+    fun findMatchingBaseline(
+        baselines: List<CatalogBaselineModel>,
+        marketState: String,
+        catalogSource: String? = null,
+    ): CatalogBaselineModel? {
+        val normalizedState = marketState.trim().ifBlank { DEFAULT_MARKET_STATE }
+        val normalizedSource = catalogSource?.trim()?.takeIf { it.isNotEmpty() }
+        return baselines.firstOrNull { baseline ->
+            baseline.marketState.equals(normalizedState, ignoreCase = true) &&
+                (normalizedSource == null || baseline.catalogSource.equals(normalizedSource, ignoreCase = true))
+        }
+    }
+
+    /** Returns true when [newValue] + [currencyCode] differs meaningfully from [existing]. */
+    fun isBaselineValueChanged(
+        existing: CatalogBaselineModel?,
+        newValue: Double,
+        currencyCode: String,
+    ): Boolean =
+        existing == null ||
+            kotlin.math.abs(existing.catalogValue - newValue) >= BASELINE_VALUE_EPSILON ||
+            !existing.currencyCode.equals(currencyCode, ignoreCase = true)
+
     /**
      * Filters [referenceItems] for the Quick-Pricing Grid using category, country, year range,
      * ownership, missing-baseline status, and multi-token text search.
@@ -369,7 +410,7 @@ object ValuationTriageEngine {
                 .lowercase()
                 .split(Regex("\\s+"))
                 .filter { it.isNotEmpty() }
-        val normalizedState = filter.targetMarketState.trim().lowercase().ifBlank { "used" }
+        val normalizedState = filter.targetMarketState.trim().lowercase().ifBlank { DEFAULT_MARKET_STATE }
 
         val filtered =
             referenceItems.filter { ref ->
@@ -409,7 +450,6 @@ object ValuationTriageEngine {
         }
     }
 
-    @Suppress("CyclomaticComplexMethod", "ReturnCount")
     private fun matchesQuickPricingItem(
         ref: ReferenceItemModel,
         filter: QuickPricingFilter,
@@ -418,22 +458,33 @@ object ValuationTriageEngine {
         ownedReferenceItemIds: Set<String>,
         baselinesByRefId: Map<String, List<CatalogBaselineModel>>,
     ): Boolean {
-        if (!filter.categoryId.isNullOrBlank() && ref.categoryId?.value != filter.categoryId) return false
-        if (!filter.countryId.isNullOrBlank() && ref.countryId?.value != filter.countryId) return false
+        val matchesCategory = filter.categoryId.isNullOrBlank() || ref.categoryId?.value == filter.categoryId
+        val matchesCountry = filter.countryId.isNullOrBlank() || ref.countryId?.value == filter.countryId
         val itemYear = ref.issueYear?.toInt()
-        if (filter.yearFrom != null && (itemYear == null || itemYear < filter.yearFrom)) return false
-        if (filter.yearTo != null && (itemYear == null || itemYear > filter.yearTo)) return false
-        if (filter.ownedOnly && ref.id !in ownedReferenceItemIds) return false
-        if (filter.missingBaselineOnly) {
-            val targetSource = filter.targetCatalogSource?.trim()?.takeIf { it.isNotEmpty() }
-            val hasBaseline =
-                baselinesByRefId[ref.id]
-                    ?.any { baseline ->
-                        baseline.marketState.equals(normalizedState, ignoreCase = true) &&
-                            (targetSource == null || baseline.catalogSource.equals(targetSource, ignoreCase = true))
-                    } == true
-            if (hasBaseline) return false
-        }
+        val matchesYearFrom = filter.yearFrom == null || (itemYear != null && itemYear >= filter.yearFrom)
+        val matchesYearTo = filter.yearTo == null || (itemYear != null && itemYear <= filter.yearTo)
+        val matchesOwnership = !filter.ownedOnly || ref.id in ownedReferenceItemIds
+        val matchesMissingBaseline =
+            !filter.missingBaselineOnly ||
+                findMatchingBaseline(
+                    baselines = baselinesByRefId[ref.id].orEmpty(),
+                    marketState = normalizedState,
+                    catalogSource = filter.targetCatalogSource,
+                ) == null
+
+        return matchesCategory &&
+            matchesCountry &&
+            matchesYearFrom &&
+            matchesYearTo &&
+            matchesOwnership &&
+            matchesMissingBaseline &&
+            matchesSearchTokens(ref, tokens)
+    }
+
+    private fun matchesSearchTokens(
+        ref: ReferenceItemModel,
+        tokens: List<String>,
+    ): Boolean {
         if (tokens.isEmpty()) return true
         val haystack =
             listOfNotNull(

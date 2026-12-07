@@ -392,4 +392,45 @@ class ValuationTriageEngineTest {
             )
         assertEquals(listOf("ref_gb_coin", "ref_gb_stamp", "ref_fr_stamp"), byCode.map { it.id })
     }
+
+    @Test
+    fun formatCatalogSourceHandlesPublisherAndEditionCombinations() {
+        assertEquals("Stanley Gibbons 2026", ValuationTriageEngine.formatCatalogSource(" Stanley Gibbons ", 2026))
+        assertEquals("Stanley Gibbons", ValuationTriageEngine.formatCatalogSource("Stanley Gibbons", null))
+        assertEquals("Catalog 2025", ValuationTriageEngine.formatCatalogSource("   ", 2025))
+        assertEquals("Catalog 2025", ValuationTriageEngine.formatCatalogSource(null, 2025))
+        assertEquals("", ValuationTriageEngine.formatCatalogSource(null, null))
+    }
+
+    @Test
+    fun findMatchingBaselineAndDirtyCheckRespectStateSourceValueAndCurrency() {
+        val sg2025 =
+            CatalogBaselineModel(
+                id = "b1",
+                referenceItemId = "ref1",
+                marketState = "used",
+                catalogValue = 12.50,
+                currencyCode = "GBP",
+                catalogSource = "SG 2025",
+            )
+        val sg2026 =
+            CatalogBaselineModel(
+                id = "b2",
+                referenceItemId = "ref1",
+                marketState = "used",
+                catalogValue = 15.00,
+                currencyCode = "GBP",
+                catalogSource = "SG 2026",
+            )
+        val list = listOf(sg2025, sg2026)
+
+        assertEquals("b2", ValuationTriageEngine.findMatchingBaseline(list, "USED", "sg 2026")?.id)
+        assertEquals("b1", ValuationTriageEngine.findMatchingBaseline(list, "used", null)?.id)
+        assertEquals(null, ValuationTriageEngine.findMatchingBaseline(list, "mnh", "SG 2026"))
+
+        assertFalse(ValuationTriageEngine.isBaselineValueChanged(sg2026, 15.002, "gbp"))
+        assertTrue(ValuationTriageEngine.isBaselineValueChanged(sg2026, 15.01, "GBP"))
+        assertTrue(ValuationTriageEngine.isBaselineValueChanged(sg2026, 15.00, "EUR"))
+        assertTrue(ValuationTriageEngine.isBaselineValueChanged(null, 15.00, "GBP"))
+    }
 }

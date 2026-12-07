@@ -34,7 +34,7 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
    - [Condition, Grading & Certification](#condition-grading--certification)
    - [Physical Locations & Storage](#physical-locations--storage)
    - [Financial Tracking: Cost, Value & Sales](#financial-tracking-cost-value--sales)
-   - [Valuation Workbench](#valuation-workbench)
+   - [Valuation Assistant](#valuation-assistant)
 6. [Sets & Series (Tracking Completeness)](#6-sets--series-tracking-completeness)
    - [Viewing and Creating Sets](#viewing-and-creating-sets)
    - [Monitoring Completion Progress](#monitoring-completion-progress)
@@ -334,10 +334,10 @@ Omnix helps you monitor your collection’s financial health:
 - **Current Valuation**: Update current market values to track appreciation over time.
 - **Sales & Dispositions**: When you sell, trade, or gift an item, mark its status as **Disposed / Sold**, enter the sale price and date, and Omnix will automatically compute your realized capital gain or loss.
 
-### Valuation Workbench
-Omnix includes an offline-first **Valuation Workbench** that helps you research, calculate, and maintain realistic market values across stamps, coins, banknotes, and other collectibles:
+### Valuation Assistant
+Omnix includes an offline-first **Valuation Assistant** that helps you research, calculate, and maintain realistic market values across stamps, coins, banknotes, and other collectibles:
 
-1. **Reference Item Research (`Catalogs` tab → Valuation Workbench section):**
+1. **Reference Item Research (`Catalogs` tab → Valuation Assistant section):**
    - **Research Live Comps:** 1-click links launch pre-filled searches for the selected item across relevant marketplaces (**eBay Sold**, **Delcampe**, plus **HipStamp** for stamps/covers, **CoinArchives** / **Numista** for coins/banknotes, and **Heritage Auctions**).
    - **Precious Metal Melt Floor:** Automatically shown for coins and medals with weight and fineness specs when spot rates are set in **Settings > Financial**.
    - **State Catalog Baselines:** Log published catalog values separated by market state (e.g., `Used`, `CTO`, `Mint Hinged (MH)`, `Mint Never Hinged (MNH)`, `On Cover`, `UNC`, or any custom state).
@@ -345,8 +345,8 @@ Omnix includes an offline-first **Valuation Workbench** that helps you research,
 2. **Assisted Valuation on Owned Copies (Inventory Financial Editor):**
    - Infers your copy's market state from its condition and suggests values from logged comps medians, catalog baselines/rules, and melt floors.
    - Click **Apply** to update the value and stamp its valuation basis and review date, toggle **Lock** to protect hand-priced items from batch updates, and audit past changes in **Valuation History**.
-3. **Collection-Wide Tools (Navigation Drawer → Valuation Workbench):**
-   - **80/20 Triage:** Surfaces the highest-impact items needing review — *High-Value Unvalued*, *Below Melt Floor* (with 1-click **Apply Melt**), *Stale Review* (>1 year), and *Bulk Floor Candidates*.
+3. **Collection-Wide Tools (Navigation Drawer → Valuation Assistant):**
+   - **Needs Attention:** Surfaces the highest-impact items needing review — *High-Value Unvalued*, *Below Melt Floor* (with 1-click **Apply Melt**), *Stale Review* (>1 year), and *Bulk Floor Candidates*.
    - **Rules & Batch Apply:** Create **% of Catalog** realization rules (e.g., *35% of catalog* for classic stamps) and **Bulk Floor** rules (e.g., *0.05* for low-catalog commons), inspect the **Pre-Flight Diff**, and apply safely — locked items and items with active/reserved/queued Storefront listings are automatically skipped.
    - **Quick-Pricing Grid:** Rapidly enter state catalog baselines inline while working from a printed or PDF catalog.
 
@@ -591,7 +591,7 @@ Customize Omnix to match your collecting habits by visiting **Settings** in the 
 ### Currencies, Exchange Rates & Metal Spot Rates
 Under **Settings > Financial**, set your preferred base currency (e.g., `USD ($)`, `GBP (£)`, `EUR (€)`) so all valuations, costs, and profit calculations convert consistently. You can refresh live exchange rates or configure custom QuickJS exchange-rate parsers.
 
-In the **Precious Metal Spot Rates (per Troy Oz)** card, you can manage spot prices for Gold (`XAU`), Silver (`XAG`), Platinum (`XPT`), and Palladium (`XPD`) used by the Valuation Workbench and Triage Queue to calculate melt-value floors:
+In the **Precious Metal Spot Rates (per Troy Oz)** card, you can manage spot prices for Gold (`XAU`), Silver (`XAG`), Platinum (`XPT`), and Palladium (`XPD`) used by the Valuation Assistant and Needs Attention queue to calculate melt-value floors:
 - Click **Fetch Online** to pull live spot prices automatically (defaults to the keyless `https://api.gold-api.com/price/{metal}` endpoint, or configure any custom per-metal `{metal}` / batch JSON URL).
 - Fetched quotes are automatically converted into your default/base currency using your configured exchange rates, and you can manually edit, save, or clear any metal rate at any time.
 
