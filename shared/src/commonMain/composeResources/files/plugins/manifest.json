@@ -88,5 +88,19 @@
     "files": [
       "react_exporter.js"
     ]
+  },
+  {
+    "id": "builtin_sync_listing_valuations",
+    "name": "Sync Listing Prices to Valuation",
+    "description": "Copies Storefront listing asking prices into inventory current valuations (respecting locked items and appending valuation history). Supports --all, --multiplier, --overwrite, and --dry-run.",
+    "executable": "python3",
+    "arguments": "sync_listing_valuations.py",
+    "hook": "MANUAL",
+    "showInRowMenu": true,
+    "showInTableContext": true,
+    "showInDetailContext": true,
+    "files": [
+      "sync_listing_valuations.py"
+    ]
   }
 ]

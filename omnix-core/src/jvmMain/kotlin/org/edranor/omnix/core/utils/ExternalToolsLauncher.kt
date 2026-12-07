@@ -429,6 +429,7 @@ actual class ExternalToolsLauncher {
         args: List<String>,
         stdin: String,
         workingDir: String?,
+        environment: Map<String, String>,
     ): String? {
         return try {
             val resolvedExecutable = resolveCommandArg(executable)
@@ -436,11 +437,14 @@ actual class ExternalToolsLauncher {
             val commandList = mutableListOf(resolvedExecutable)
             commandList.addAll(resolvedArgs)
             val dir = if (!workingDir.isNullOrBlank()) File(workingDir) else File(getDefaultPluginsDir())
-            val process =
+            val pb =
                 ProcessBuilder(commandList)
                     .directory(dir)
                     .redirectErrorStream(true) // merge stderr into stdout for diagnostics
-                    .start()
+            if (environment.isNotEmpty()) {
+                pb.environment().putAll(environment)
+            }
+            val process = pb.start()
             ProcessRegistry.register(process)
 
             try {

@@ -14,6 +14,7 @@ import org.edranor.omnix.feature.catalog.domain.ItemImageModel
  * @property sortOrder Sorting order among multiple images for the same item.
  * @property createdAt Timestamp string when the image was added.
  * @property caption Optional descriptive caption or note.
+ * @property imageHash SHA-256 content hash of the image blob in `image_blob`.
  */
 @Serializable
 data class InventoryItemImageModel(
@@ -25,6 +26,7 @@ data class InventoryItemImageModel(
     override val sortOrder: Long,
     override val createdAt: String?,
     override val caption: String? = null,
+    override val imageHash: String? = null,
 ) : ItemImageModel {
     override fun withPrimary(isPrimary: Long): InventoryItemImageModel = copy(isPrimary = isPrimary)
 
@@ -38,6 +40,7 @@ data class InventoryItemImageModel(
         if (inventoryItemId != other.inventoryItemId) return false
         if (originalFilename != other.originalFilename) return false
         if (caption != other.caption) return false
+        if (imageHash != other.imageHash) return false
         if (isPrimary != other.isPrimary) return false
         if (sortOrder != other.sortOrder) return false
         if (createdAt != other.createdAt) return false
@@ -55,6 +58,7 @@ data class InventoryItemImageModel(
         result = 31 * result + inventoryItemId.hashCode()
         result = 31 * result + (originalFilename?.hashCode() ?: 0)
         result = 31 * result + (caption?.hashCode() ?: 0)
+        result = 31 * result + (imageHash?.hashCode() ?: 0)
         result = 31 * result + (imageData?.contentHashCode() ?: 0)
         result = 31 * result + isPrimary.hashCode()
         result = 31 * result + sortOrder.hashCode()

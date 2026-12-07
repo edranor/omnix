@@ -68,6 +68,7 @@ To activate any of the plugins registered in `manifest.json`:
    - **Image Disk Exporter (`image_exporter.py`)**: Exports images stored in the SQLite database to an external folder (default: `~/OmnixImages`) with SHA-256 deduplication and configurable conflict handling (`--conflict=overwrite`, `backup`, or `skip`). Automatically triggered on `ON_IMAGE_CHANGED` (or run manually with `--all`).
    - **Sample Python Plugin (`samples/sample_plugin.py`)**: Clean boilerplate demonstrating `stdin`/`stdout` JSON IPC (`MANUAL` hook).
    - **React TSX Component (`react_exporter.js`)**: Exports report items as an interactive TypeScript React functional component (`.tsx`) via the `REPORT_EXPORTER` hook.
+   - **Sync Listing Prices to Valuation (`sync_listing_valuations.py`)**: Copies Storefront listing asking prices (`inventory_item_storefront.asking_price`) into `inventory_item_financial.current_value` and logs entries in `inventory_item_valuation_history`. Respects `valuation_locked` items and fills unvalued items by default; customize via `--all`, `--multiplier 0.85`, `--overwrite`, `--lock`, or `--dry-run`.
 
 ### Additional Bundled Utility Scripts (Manual Tool Registration)
 The following scripts are also extracted to `Documents/Omnix/Config/Plugins/` for manual configuration under **Settings > Tools > Add Tool**:

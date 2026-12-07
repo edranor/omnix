@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.valuation.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -33,18 +34,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,10 +65,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.valuation.domain.MarketStates
+import org.edranor.omnix.feature.valuation.domain.QuickPricingFilter
 import org.edranor.omnix.feature.valuation.domain.TriageCategory
 import org.edranor.omnix.feature.valuation.domain.TriageItem
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
+import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsUiState
 
 /**
@@ -308,100 +316,336 @@ internal fun ValuationRulesBatchTab(
 /**
  * Tab 3: Fast inline Quick-Pricing Grid for entering state catalog baselines from a desk catalog.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName")
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod")
 internal fun QuickPricingGridTab(
     state: ValuationToolsUiState,
     onSaveBaseline: (referenceItemId: String, marketState: String, value: Double, currency: String, source: String) -> Unit,
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var selectedCategoryId by remember { mutableStateOf<String?>(null) }
+    var selectedCountryId by remember { mutableStateOf<String?>(null) }
+    var yearFromStr by remember { mutableStateOf("") }
+    var yearToStr by remember { mutableStateOf("") }
+    var ownedOnly by remember { mutableStateOf(false) }
+    var missingBaselineOnly by remember { mutableStateOf(false) }
     var targetState by remember { mutableStateOf("used") }
     var catalogSource by remember { mutableStateOf("Catalog 2026") }
 
-    val filteredRefs =
-        remember(state.referenceItems, searchQuery) {
-            val q = searchQuery.trim().lowercase()
-            if (q.isEmpty()) {
-                state.referenceItems.take(100)
-            } else {
-                state.referenceItems.filter {
-                    it.title.orEmpty().lowercase().contains(q) ||
-                        it.catalogCode?.lowercase()?.contains(q) == true ||
-                        it.countryName?.lowercase()?.contains(q) == true ||
-                        it.issueYear?.toString()?.contains(q) == true
-                }.take(100)
-            }
+    var showCategoryMenu by remember { mutableStateOf(false) }
+    var showCountryMenu by remember { mutableStateOf(false) }
+    var showStateMenu by remember { mutableStateOf(false) }
+
+    val availableCountries =
+        remember(state.referenceItems, state.countries, selectedCategoryId) {
+            val presentIds =
+                state.referenceItems
+                    .asSequence()
+                    .filter { selectedCategoryId == null || it.categoryId?.value == selectedCategoryId }
+                    .mapNotNull { it.countryId?.value }
+                    .toSet()
+            state.countries
+                .filter { it.id in presentIds }
+                .sortedBy { it.name.lowercase() }
         }
+
+    val activeFilter =
+        remember(
+            searchQuery,
+            selectedCategoryId,
+            selectedCountryId,
+            yearFromStr,
+            yearToStr,
+            ownedOnly,
+            missingBaselineOnly,
+            targetState,
+        ) {
+            QuickPricingFilter(
+                searchQuery = searchQuery,
+                categoryId = selectedCategoryId,
+                countryId = selectedCountryId,
+                yearFrom = yearFromStr.trim().toIntOrNull(),
+                yearTo = yearToStr.trim().toIntOrNull(),
+                ownedOnly = ownedOnly,
+                missingBaselineOnly = missingBaselineOnly,
+                targetMarketState = targetState,
+            )
+        }
+
+    val allMatchingRefs =
+        remember(state.referenceItems, activeFilter, state.ownedReferenceItemIds, state.baselinesByRefId) {
+            ValuationTriageEngine.filterQuickPricingItems(
+                referenceItems = state.referenceItems,
+                filter = activeFilter,
+                ownedReferenceItemIds = state.ownedReferenceItemIds,
+                baselinesByRefId = state.baselinesByRefId,
+            )
+        }
+    val displayedRefs = remember(allMatchingRefs) { allMatchingRefs.take(200) }
+    val hasActiveFilters =
+        searchQuery.isNotBlank() ||
+            selectedCategoryId != null ||
+            selectedCountryId != null ||
+            yearFromStr.isNotBlank() ||
+            yearToStr.isNotBlank() ||
+            ownedOnly ||
+            missingBaselineOnly
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "Catalog Baseline Entry",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "Enter published catalog or price-guide values (e.g., Stanley Gibbons, Scott, Spink, Krause, Pick) for the selected market state. Saving records the catalog baseline only — apply them to owned inventory via Rules & Batch Apply or Assisted Valuation.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        // Row 1: Search + Year Range + Catalog Source + Market State
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                label = { Text("Filter items (title, code, country, year)") },
+                label = { Text("Search (title, code, country, year, face value)") },
                 singleLine = true,
-                modifier = Modifier.weight(1.5f),
+                modifier = Modifier.weight(1.6f),
+            )
+            OutlinedTextField(
+                value = yearFromStr,
+                onValueChange = { yearFromStr = it.filter { ch -> ch.isDigit() }.take(4) },
+                label = { Text("Year From") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(104.dp),
+            )
+            OutlinedTextField(
+                value = yearToStr,
+                onValueChange = { yearToStr = it.filter { ch -> ch.isDigit() }.take(4) },
+                label = { Text("Year To") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(104.dp),
             )
             OutlinedTextField(
                 value = catalogSource,
                 onValueChange = { catalogSource = it },
                 label = { Text("Catalog Source") },
                 singleLine = true,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(0.9f),
             )
-            OutlinedTextField(
-                value = targetState,
-                onValueChange = { targetState = it.lowercase() },
-                label = { Text("State (used/mnh/unc)") },
-                singleLine = true,
-                modifier = Modifier.width(160.dp),
+            Box {
+                OutlinedButton(onClick = { showStateMenu = true }) {
+                    Text("State: ${MarketStates.displayName(targetState.ifBlank { "used" })}")
+                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select market state")
+                }
+                DropdownMenu(expanded = showStateMenu, onDismissRequest = { showStateMenu = false }) {
+                    MarketStates.ALL_PRESETS.forEach { (code, label) ->
+                        DropdownMenuItem(
+                            text = { Text("$label ($code)") },
+                            onClick = {
+                                targetState = code
+                                showStateMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        // Row 2: Catalog/Inventory-style Filter Bar (Category, Country, Quick Chips, Clear, Count)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                val catLabel =
+                    state.categories.firstOrNull { it.id == selectedCategoryId }?.name ?: "All Categories"
+                OutlinedButton(onClick = { showCategoryMenu = true }) {
+                    Text(catLabel)
+                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Filter by category")
+                }
+                DropdownMenu(expanded = showCategoryMenu, onDismissRequest = { showCategoryMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("All Categories") },
+                        onClick = {
+                            selectedCategoryId = null
+                            selectedCountryId = null
+                            showCategoryMenu = false
+                        },
+                    )
+                    state.categories.forEach { cat ->
+                        DropdownMenuItem(
+                            text = { Text(cat.name) },
+                            onClick = {
+                                selectedCategoryId = cat.id
+                                selectedCountryId = null
+                                showCategoryMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+
+            Box {
+                val countryLabel =
+                    availableCountries.firstOrNull { it.id == selectedCountryId }?.name ?: "All Countries"
+                OutlinedButton(onClick = { showCountryMenu = true }) {
+                    Text(countryLabel)
+                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Filter by country")
+                }
+                DropdownMenu(expanded = showCountryMenu, onDismissRequest = { showCountryMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("All Countries") },
+                        onClick = {
+                            selectedCountryId = null
+                            showCountryMenu = false
+                        },
+                    )
+                    availableCountries.forEach { country ->
+                        DropdownMenuItem(
+                            text = { Text(country.name) },
+                            onClick = {
+                                selectedCountryId = country.id
+                                showCountryMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+
+            FilterChip(
+                selected = ownedOnly,
+                onClick = { ownedOnly = !ownedOnly },
+                label = { Text("Owned Only (${state.ownedReferenceItemIds.size})") },
+            )
+
+            FilterChip(
+                selected = missingBaselineOnly,
+                onClick = { missingBaselineOnly = !missingBaselineOnly },
+                label = { Text("Missing Baseline") },
+            )
+
+            if (hasActiveFilters) {
+                TextButton(
+                    onClick = {
+                        searchQuery = ""
+                        selectedCategoryId = null
+                        selectedCountryId = null
+                        yearFromStr = ""
+                        yearToStr = ""
+                        ownedOnly = false
+                        missingBaselineOnly = false
+                    },
+                ) {
+                    Icon(Icons.Outlined.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Clear Filters")
+                }
+            }
+
+            Text(
+                text =
+                    if (allMatchingRefs.size > displayedRefs.size) {
+                        "Showing ${displayedRefs.size} of ${allMatchingRefs.size} matching items"
+                    } else {
+                        "${allMatchingRefs.size} item(s)"
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(filteredRefs, key = { it.id }) { ref ->
-                val existing =
-                    state.baselinesByRefId[ref.id]
-                        ?.firstOrNull { it.marketState.equals(targetState, ignoreCase = true) }
-                var valStr by remember(ref.id, targetState, existing?.catalogValue) {
-                    mutableStateOf(existing?.catalogValue?.let { formatTwoDecimals(it) }.orEmpty())
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${ref.catalogCode?.let { "[$it] " }.orEmpty()}${ref.title}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            text = "${ref.countryName.orEmpty()} ${ref.issueYear?.toString().orEmpty()}".trim(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+        val activeStateLabel = MarketStates.displayName(targetState.ifBlank { "used" })
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Reference Item",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "Catalog Value ($activeStateLabel • ${state.baseCurrency})",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        HorizontalDivider()
+
+        if (displayedRefs.isEmpty()) {
+            Text(
+                text = "No catalog items match your current filters.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(displayedRefs, key = { it.id }) { ref ->
+                    val existing =
+                        state.baselinesByRefId[ref.id]
+                            ?.firstOrNull { it.marketState.equals(targetState, ignoreCase = true) }
+                    var valStr by remember(ref.id, targetState, existing?.catalogValue) {
+                        mutableStateOf(existing?.catalogValue?.let { formatTwoDecimals(it) }.orEmpty())
                     }
-                    OutlinedTextField(
-                        value = valStr,
-                        onValueChange = { valStr = it },
-                        label = { Text(state.baseCurrency) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(120.dp),
-                    )
-                    FilledTonalButton(
-                        enabled = valStr.toDoubleOrNull()?.let { it >= 0.0 } == true && catalogSource.isNotBlank(),
-                        onClick = {
-                            val parsed = valStr.toDoubleOrNull() ?: return@FilledTonalButton
-                            onSaveBaseline(ref.id, targetState.ifBlank { "used" }, parsed, state.baseCurrency, catalogSource.trim())
-                        },
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Outlined.Save, contentDescription = "Save baseline", modifier = Modifier.size(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            val titleText = ref.displayTitle.ifBlank { "Untitled Item" }
+                            Text(
+                                text = "${ref.catalogCode?.takeIf { it.isNotBlank() }?.let { "[$it] " }.orEmpty()}$titleText",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = "${ref.countryName.orEmpty()} ${ref.issueYear?.toString().orEmpty()}".trim(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedTextField(
+                            value = valStr,
+                            onValueChange = { valStr = it },
+                            label = { Text("Catalog (${state.baseCurrency})") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.width(145.dp),
+                        )
+                        FilledTonalButton(
+                            enabled = valStr.toDoubleOrNull()?.let { it >= 0.0 } == true && catalogSource.isNotBlank(),
+                            onClick = {
+                                val parsed = valStr.toDoubleOrNull() ?: return@FilledTonalButton
+                                onSaveBaseline(ref.id, targetState.ifBlank { "used" }, parsed, state.baseCurrency, catalogSource.trim())
+                            },
+                        ) {
+                            Icon(Icons.Outlined.Save, contentDescription = "Save baseline", modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }

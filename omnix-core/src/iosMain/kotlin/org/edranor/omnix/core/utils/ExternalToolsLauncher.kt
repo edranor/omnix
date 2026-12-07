@@ -431,6 +431,7 @@ actual class ExternalToolsLauncher {
         args: List<String>,
         stdin: String,
         workingDir: String?,
+        environment: Map<String, String>,
     ): String? {
         return null
     }

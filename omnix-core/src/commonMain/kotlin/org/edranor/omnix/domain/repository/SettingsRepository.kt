@@ -54,9 +54,19 @@ interface SettingsRepository {
     /** Resets exchange rates URLs and custom script to defaults. */
     fun resetExchangeRatesSettings()
 
+    /** Observable state of the online precious-metal spot rates API URL template. */
+    val spotMetalRatesUrl: StateFlow<String>
+
+    /** Updates the online precious-metal spot rates API URL template. */
+    fun updateSpotMetalRatesUrl(url: String)
+
+    /** Resets the precious-metal spot rates API URL template to default. */
+    fun resetSpotMetalRatesUrl()
+
     companion object {
         const val DEFAULT_EXCHANGE_RATES_PRIMARY_URL = "https://open.er-api.com/v6/latest/{base}"
         const val DEFAULT_EXCHANGE_RATES_SECONDARY_URL = "https://api.frankfurter.dev/v1/latest?base={base}"
+        const val DEFAULT_SPOT_METAL_RATES_URL = "https://api.gold-api.com/price/{metal}"
         const val DEFAULT_ACQUISITION_LOCATION = "New Acquisitions"
     }
 

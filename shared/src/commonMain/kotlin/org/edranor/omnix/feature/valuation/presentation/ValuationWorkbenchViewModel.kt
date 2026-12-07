@@ -25,8 +25,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
+import org.edranor.omnix.feature.valuation.data.MetalSpotRateService
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.InventoryValuationHistoryModel
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
@@ -48,6 +50,10 @@ data class ValuationWorkbenchUiState(
     val valuationHistory: List<InventoryValuationHistoryModel> = emptyList(),
     val currencies: List<CurrencyModel> = emptyList(),
     val baseCurrency: String = "USD",
+    val spotMetalRatesUrl: String = SettingsRepository.DEFAULT_SPOT_METAL_RATES_URL,
+    val isFetchingSpotRates: Boolean = false,
+    val spotRateFetchMessage: String? = null,
+    val spotRateFetchIsError: Boolean = false,
 ) {
     val ratesToBase: Map<String, Double>
         get() = currencies.associate { it.code.uppercase() to it.rateToBase }
@@ -60,6 +66,8 @@ data class ValuationWorkbenchUiState(
 class ValuationWorkbenchViewModel(
     private val valuationRepository: ValuationRepository,
     private val currenciesRepository: CurrenciesRepository? = null,
+    private val metalSpotRateService: MetalSpotRateService? = null,
+    private val settingsRepository: SettingsRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ValuationWorkbenchUiState())
     val state: StateFlow<ValuationWorkbenchUiState> = _state.asStateFlow()
@@ -83,6 +91,13 @@ class ValuationWorkbenchViewModel(
                 currenciesRepository.getAllCurrencies().collect { currencies ->
                     val base = currencies.firstOrNull { it.isBase }?.code ?: currencies.firstOrNull()?.code ?: "USD"
                     _state.update { it.copy(currencies = currencies, baseCurrency = base) }
+                }
+            }
+        }
+        if (settingsRepository != null) {
+            viewModelScope.launch {
+                settingsRepository.spotMetalRatesUrl.collect { url ->
+                    _state.update { it.copy(spotMetalRatesUrl = url) }
                 }
             }
         }
@@ -224,5 +239,74 @@ class ValuationWorkbenchViewModel(
         viewModelScope.launch {
             valuationRepository.deleteMetalSpotRate(metalCode)
         }
+    }
+
+    /** Updates the configured online precious-metal spot rates API URL template. */
+    fun updateSpotMetalRatesUrl(url: String) {
+        settingsRepository?.updateSpotMetalRatesUrl(url)
+        _state.update { it.copy(spotMetalRatesUrl = url.trim()) }
+    }
+
+    /** Resets the precious-metal spot rates API URL template to its default value. */
+    fun resetSpotMetalRatesUrl() {
+        settingsRepository?.resetSpotMetalRatesUrl()
+        _state.update { it.copy(spotMetalRatesUrl = SettingsRepository.DEFAULT_SPOT_METAL_RATES_URL) }
+    }
+
+    /** Fetches live spot metal rates online, converts to [targetCurrency] when possible, and persists them. */
+    fun fetchSpotRatesOnline(targetCurrency: String? = null) {
+        val service = metalSpotRateService ?: return
+        if (_state.value.isFetchingSpotRates) return
+        val resolvedTarget =
+            targetCurrency?.trim()?.uppercase()?.ifBlank { null }
+                ?: _state.value.baseCurrency.ifBlank { MetalSpotRateService.DEFAULT_CURRENCY }
+        _state.update {
+            it.copy(
+                isFetchingSpotRates = true,
+                spotRateFetchMessage = null,
+                spotRateFetchIsError = false,
+            )
+        }
+        viewModelScope.launch {
+            val result = service.fetchSpotRates(currencyCode = resolvedTarget)
+            result.fold(
+                onSuccess = { fetchResult ->
+                    val ratesToBase = _state.value.ratesToBase
+                    val convertedRates =
+                        fetchResult.rates.map { rate ->
+                            MetalSpotRateService.convertToTargetCurrency(
+                                rate = rate,
+                                targetCurrency = resolvedTarget,
+                                ratesToBase = ratesToBase,
+                            )
+                        }
+                    convertedRates.forEach { rate ->
+                        valuationRepository.saveMetalSpotRate(rate)
+                    }
+                    val savedCurrency = convertedRates.firstOrNull()?.currencyCode ?: resolvedTarget
+                    _state.update {
+                        it.copy(
+                            isFetchingSpotRates = false,
+                            spotRateFetchMessage = "Updated ${convertedRates.size} spot rate(s) ($savedCurrency) from ${fetchResult.sourceName}.",
+                            spotRateFetchIsError = false,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _state.update {
+                        it.copy(
+                            isFetchingSpotRates = false,
+                            spotRateFetchMessage = "Fetch failed: ${err.message ?: "Unknown error"}",
+                            spotRateFetchIsError = true,
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    /** Dismisses the last spot rate fetch status message. */
+    fun clearSpotRateFetchMessage() {
+        _state.update { it.copy(spotRateFetchMessage = null, spotRateFetchIsError = false) }
     }
 }

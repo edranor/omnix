@@ -16,6 +16,7 @@ fun Inventory_item_image.toDomainModel(): InventoryItemImageModel {
         sortOrder = sort_order,
         createdAt = created_at,
         caption = caption,
+        imageHash = image_hash,
     )
 }
 
@@ -30,6 +31,7 @@ fun GetImagesForInventoryItem.toDomainModel(): InventoryItemImageModel {
         sortOrder = sort_order,
         createdAt = created_at,
         caption = caption,
+        imageHash = image_hash,
     )
 }
 
@@ -44,6 +46,7 @@ fun GetAllInventoryItemImages.toDomainModel(): InventoryItemImageModel {
         sortOrder = sort_order,
         createdAt = created_at,
         caption = caption,
+        imageHash = image_hash,
     )
 }
 

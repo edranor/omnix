@@ -26,6 +26,7 @@ import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
+import org.edranor.omnix.feature.valuation.domain.QuickPricingFilter
 import org.edranor.omnix.feature.valuation.domain.TriageCategory
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
@@ -203,5 +204,161 @@ class ValuationTriageEngineTest {
         assertFalse(listedRow.isApplicable)
         assertNotNull(listedRow.skippedReason)
         assertTrue(listedRow.skippedReason!!.contains("Storefront"))
+    }
+
+    @Test
+    fun triageAndBatchPreviewUseDisplayTitleFallbackWhenTitleIsNull() {
+        val refWithDerived =
+            ReferenceItemModel(
+                id = "ref_derived",
+                title = null,
+                countryName = "Great Britain",
+                issueYear = 1953,
+                faceValue = "1 Shilling",
+                catalogCode = "KM#890",
+            )
+        val refEmpty =
+            ReferenceItemModel(
+                id = "ref_empty",
+                title = null,
+            )
+        val invDerived =
+            InventoryItemModel(
+                id = "inv_derived",
+                referenceItemId = "ref_derived",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                conditionCode = "Used",
+                financialDetails = FinancialDetails(currency = "GBP", purchasePrice = 50.0, currentValue = null),
+            )
+        val invEmpty =
+            InventoryItemModel(
+                id = "inv_empty",
+                referenceItemId = "ref_empty",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                conditionCode = "Used",
+                financialDetails = FinancialDetails(currency = "GBP", purchasePrice = 50.0, currentValue = null),
+            )
+
+        val triage =
+            ValuationTriageEngine.evaluateTriage(
+                inventoryItems = listOf(invDerived, invEmpty),
+                referenceItemsById = mapOf("ref_derived" to refWithDerived, "ref_empty" to refEmpty),
+                spotRates = emptyList(),
+                ratesToBase = rates,
+                baseCurrency = "GBP",
+                todayIso = "2026-12-07",
+            )
+
+        val derivedRow = triage.first { it.inventoryItemId == "inv_derived" }
+        assertEquals("Great Britain 1953 One Shilling", derivedRow.title)
+        val emptyRow = triage.first { it.inventoryItemId == "inv_empty" }
+        assertEquals("Untitled Item", emptyRow.title)
+
+        val rule =
+            ValuationRuleModel(
+                id = "r1",
+                name = "Bulk",
+                ruleType = ValuationRuleType.BULK_FLOOR,
+                fixedFloorValue = 0.25,
+                currencyCode = "GBP",
+            )
+        val preview =
+            ValuationTriageEngine.previewBatchRules(
+                inventoryItems = listOf(invDerived, invEmpty),
+                referenceItemsById = mapOf("ref_derived" to refWithDerived, "ref_empty" to refEmpty),
+                baselinesByRefId = emptyMap(),
+                rules = listOf(rule),
+                ratesToBase = rates,
+                baseCurrency = "GBP",
+            )
+        assertEquals("Great Britain 1953 One Shilling", preview.first { it.inventoryItemId == "inv_derived" }.title)
+        assertEquals("Untitled Item", preview.first { it.inventoryItemId == "inv_empty" }.title)
+    }
+
+    @Test
+    fun filterQuickPricingItemsAppliesCategoryCountryYearOwnershipBaselineAndSearch() {
+        val gbStamp =
+            ReferenceItemModel(
+                id = "ref_gb_stamp",
+                title = "Penny Black",
+                categoryId = CategoryId("cat_stp"),
+                countryId = CountryId("gb"),
+                countryName = "Great Britain",
+                issueYear = 1840,
+                catalogCode = "SG1",
+            )
+        val gbCoin =
+            ReferenceItemModel(
+                id = "ref_gb_coin",
+                title = "Crown",
+                categoryId = CategoryId("cat_cn"),
+                countryId = CountryId("gb"),
+                countryName = "Great Britain",
+                issueYear = 1953,
+                catalogCode = "KM894",
+            )
+        val frStamp =
+            ReferenceItemModel(
+                id = "ref_fr_stamp",
+                title = "Ceres 20c",
+                categoryId = CategoryId("cat_stp"),
+                countryId = CountryId("fr"),
+                countryName = "France",
+                issueYear = 1849,
+                catalogCode = "YT3",
+            )
+        val all = listOf(gbStamp, gbCoin, frStamp)
+        val owned = setOf("ref_gb_stamp", "ref_gb_coin")
+        val baselines =
+            mapOf(
+                "ref_gb_stamp" to
+                    listOf(
+                        CatalogBaselineModel(
+                            referenceItemId = "ref_gb_stamp",
+                            marketState = "used",
+                            catalogValue = 300.0,
+                            currencyCode = "GBP",
+                            catalogSource = "SG",
+                        ),
+                    ),
+            )
+
+        // Category + Country
+        val gbStamps =
+            ValuationTriageEngine.filterQuickPricingItems(
+                all,
+                QuickPricingFilter(categoryId = "cat_stp", countryId = "gb"),
+            )
+        assertEquals(listOf("ref_gb_stamp"), gbStamps.map { it.id })
+
+        // Year range
+        val modern =
+            ValuationTriageEngine.filterQuickPricingItems(
+                all,
+                QuickPricingFilter(yearFrom = 1900, yearTo = 1960),
+            )
+        assertEquals(listOf("ref_gb_coin"), modern.map { it.id })
+
+        // Owned only + Missing baseline for "used"
+        val ownedMissing =
+            ValuationTriageEngine.filterQuickPricingItems(
+                all,
+                QuickPricingFilter(ownedOnly = true, missingBaselineOnly = true, targetMarketState = "used"),
+                ownedReferenceItemIds = owned,
+                baselinesByRefId = baselines,
+            )
+        assertEquals(listOf("ref_gb_coin"), ownedMissing.map { it.id })
+
+        // Multi-token search across country + year + title
+        val searchMatch =
+            ValuationTriageEngine.filterQuickPricingItems(
+                all,
+                QuickPricingFilter(searchQuery = "france 1849 ceres"),
+            )
+        assertEquals(listOf("ref_fr_stamp"), searchMatch.map { it.id })
     }
 }

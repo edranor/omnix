@@ -202,6 +202,7 @@ expect class ExternalToolsLauncher() {
         args: List<String>,
         stdin: String,
         workingDir: String? = null,
+        environment: Map<String, String> = emptyMap(),
     ): String?
 
     /**

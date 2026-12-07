@@ -71,6 +71,20 @@ data class BatchRulePreviewItem(
 }
 
 /**
+ * Filter criteria for the Quick-Pricing Grid in the Valuation Workbench.
+ */
+data class QuickPricingFilter(
+    val searchQuery: String = "",
+    val categoryId: String? = null,
+    val countryId: String? = null,
+    val yearFrom: Int? = null,
+    val yearTo: Int? = null,
+    val ownedOnly: Boolean = false,
+    val missingBaselineOnly: Boolean = false,
+    val targetMarketState: String = "used",
+)
+
+/**
  * Pure Kotlin domain engine powering the 80/20 Valuation Triage Queue and safe Batch Rule Preview.
  */
 object ValuationTriageEngine {
@@ -208,7 +222,7 @@ object ValuationTriageEngine {
             category = category,
             inventoryItemId = item.id,
             referenceItemId = ref.id,
-            title = ref.title.orEmpty(),
+            title = ref.displayTitle.ifBlank { "Untitled Item" },
             catalogCode = ref.catalogCode,
             conditionCode = item.conditionCode,
             currencyCode = itemCurrency,
@@ -243,7 +257,7 @@ object ValuationTriageEngine {
             val refId = item.referenceItemId ?: return@mapNotNull null
             val ref = referenceItemsById[refId] ?: return@mapNotNull null
             val itemCurrency = item.currency ?: baseCurrency
-            val safeTitle = ref.title.orEmpty()
+            val safeTitle = ref.displayTitle.ifBlank { "Untitled Item" }
 
             if (item.id in protectedStorefrontInventoryIds) {
                 return@mapNotNull BatchRulePreviewItem(
@@ -324,6 +338,62 @@ object ValuationTriageEngine {
                 skippedReason = null,
             )
         }
+    }
+
+    /**
+     * Filters [referenceItems] for the Quick-Pricing Grid using category, country, year range,
+     * ownership, missing-baseline status, and multi-token text search.
+     */
+    fun filterQuickPricingItems(
+        referenceItems: List<ReferenceItemModel>,
+        filter: QuickPricingFilter,
+        ownedReferenceItemIds: Set<String> = emptySet(),
+        baselinesByRefId: Map<String, List<CatalogBaselineModel>> = emptyMap(),
+    ): List<ReferenceItemModel> {
+        val tokens =
+            filter.searchQuery
+                .trim()
+                .lowercase()
+                .split(Regex("\\s+"))
+                .filter { it.isNotEmpty() }
+        val normalizedState = filter.targetMarketState.trim().lowercase().ifBlank { "used" }
+
+        return referenceItems.filter { ref ->
+            matchesQuickPricingItem(ref, filter, tokens, normalizedState, ownedReferenceItemIds, baselinesByRefId)
+        }
+    }
+
+    @Suppress("CyclomaticComplexMethod", "ReturnCount")
+    private fun matchesQuickPricingItem(
+        ref: ReferenceItemModel,
+        filter: QuickPricingFilter,
+        tokens: List<String>,
+        normalizedState: String,
+        ownedReferenceItemIds: Set<String>,
+        baselinesByRefId: Map<String, List<CatalogBaselineModel>>,
+    ): Boolean {
+        if (!filter.categoryId.isNullOrBlank() && ref.categoryId?.value != filter.categoryId) return false
+        if (!filter.countryId.isNullOrBlank() && ref.countryId?.value != filter.countryId) return false
+        val itemYear = ref.issueYear?.toInt()
+        if (filter.yearFrom != null && (itemYear == null || itemYear < filter.yearFrom)) return false
+        if (filter.yearTo != null && (itemYear == null || itemYear > filter.yearTo)) return false
+        if (filter.ownedOnly && ref.id !in ownedReferenceItemIds) return false
+        if (filter.missingBaselineOnly) {
+            val hasBaseline =
+                baselinesByRefId[ref.id]
+                    ?.any { it.marketState.equals(normalizedState, ignoreCase = true) } == true
+            if (hasBaseline) return false
+        }
+        if (tokens.isEmpty()) return true
+        val haystack =
+            listOfNotNull(
+                ref.displayTitle,
+                ref.catalogCode,
+                ref.countryName,
+                ref.issueYear?.toString(),
+                ref.faceValue,
+            ).joinToString(" ").lowercase()
+        return tokens.all { token -> haystack.contains(token) }
     }
 
     /**

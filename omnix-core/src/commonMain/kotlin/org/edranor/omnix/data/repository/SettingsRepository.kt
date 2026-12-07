@@ -84,6 +84,20 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         updateExchangeRatesCustomScript("")
     }
 
+    private val _spotMetalRatesUrl =
+        MutableStateFlow(getSetting("spot_metal_rates_url", SettingsRepository.DEFAULT_SPOT_METAL_RATES_URL))
+    override val spotMetalRatesUrl: StateFlow<String> = _spotMetalRatesUrl.asStateFlow()
+
+    override fun updateSpotMetalRatesUrl(url: String) {
+        val clean = url.trim()
+        upsertSetting("spot_metal_rates_url", clean)
+        _spotMetalRatesUrl.value = clean
+    }
+
+    override fun resetSpotMetalRatesUrl() {
+        updateSpotMetalRatesUrl(SettingsRepository.DEFAULT_SPOT_METAL_RATES_URL)
+    }
+
     private val _activeDatabaseName = MutableStateFlow(getSetting("active_database_name", "omnix.db"))
     override val activeDatabaseName: StateFlow<String> = _activeDatabaseName.asStateFlow()
 

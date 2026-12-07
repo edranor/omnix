@@ -57,6 +57,7 @@ data class ValuationToolsUiState(
     val rules: List<ValuationRuleModel> = emptyList(),
     val spotRates: List<MetalSpotRateModel> = emptyList(),
     val referenceItems: List<ReferenceItemModel> = emptyList(),
+    val ownedReferenceItemIds: Set<String> = emptySet(),
     val baselinesByRefId: Map<String, List<CatalogBaselineModel>> = emptyMap(),
     val triageItems: List<TriageItem> = emptyList(),
     val batchPreviewItems: List<BatchRulePreviewItem> = emptyList(),
@@ -113,6 +114,18 @@ class ValuationToolsViewModel(
             val ratesToBase = currencies.associate { it.code.uppercase() to it.rateToBase }
 
             cachedInventory = inventory
+            val ownedStatuses =
+                setOf(
+                    org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    org.edranor.omnix.feature.inventory.domain.InventoryStatus.FOR_SALE,
+                    org.edranor.omnix.feature.inventory.domain.InventoryStatus.IN_TRANSIT,
+                )
+            val ownedRefIds =
+                inventory
+                    .asSequence()
+                    .filter { it.status in ownedStatuses }
+                    .mapNotNull { it.referenceItemId }
+                    .toSet()
 
             val todayIso = valuationRepository.getCurrentUtcDate()
             val triage =
@@ -145,6 +158,7 @@ class ValuationToolsViewModel(
                     rules = rules,
                     spotRates = spotRates,
                     referenceItems = allRefs,
+                    ownedReferenceItemIds = ownedRefIds,
                     baselinesByRefId = baselinesByRef,
                     triageItems = triage,
                     batchPreviewItems = preview,

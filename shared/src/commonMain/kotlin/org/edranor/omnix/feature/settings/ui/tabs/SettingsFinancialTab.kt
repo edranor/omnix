@@ -235,7 +235,7 @@ fun SettingsFinancialTab(
         val resolvedValuationViewModel = org.edranor.omnix.feature.valuation.ui.resolveValuationViewModel()
         if (resolvedValuationViewModel != null) {
             org.edranor.omnix.feature.valuation.ui.MetalSpotRatesPanel(
-                defaultCurrency = state.defaultCurrency.ifBlank { "USD" },
+                defaultCurrency = state.defaultCurrency,
                 viewModel = resolvedValuationViewModel,
             )
         }

@@ -2120,4 +2120,47 @@ class InventoryRepositoryTest {
             assertEquals(listOf("inv_coin_58599"), searchResults.map { it.inventoryItem.id })
             assertEquals("COIN-58599", searchResults.first().sku)
         }
+
+    @Test
+    fun testGetImagesForInventoryItemPopulatesImageHash() =
+        runTest {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_coin_58556",
+                data_source_id = "ds1",
+                data_source_item_id = "COIN-58556",
+                category_id = null,
+                country_id = null,
+                title = "Specimen Photo Hash Regression",
+                issue_date = null,
+                issue_date_num = null,
+                issue_year = 1953,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                details = "{}",
+            )
+            repository.insertInventoryItem(
+                InventoryItemModel(
+                    id = "inv_coin_58556",
+                    referenceItemId = "ref_coin_58556",
+                    conditionId = null,
+                    status = InventoryStatus.FOR_SALE,
+                    customAttributes = "{}",
+                ),
+            )
+
+            val photoBytes = "fake-jpeg-bytes-for-coin-58556".encodeToByteArray()
+            repository.insertInventoryItemImage(
+                inventoryItemId = "inv_coin_58556",
+                imageData = photoBytes,
+                originalFilename = "coin_58556.jpg",
+                isPrimary = true,
+            )
+
+            val images = repository.getImagesForInventoryItem("inv_coin_58556").first()
+            assertEquals(1, images.size)
+            val hash = images.first().imageHash
+            assertNotNull(hash, "InventoryItemImageModel.imageHash must be populated for Storefront pre-flight validation")
+            assertTrue(hash.isNotBlank())
+        }
 }

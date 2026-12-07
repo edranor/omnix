@@ -1118,6 +1118,7 @@ For all active collection items, Omnix tracks comprehensive cost basis and marke
   $$\text{Total Cost} = \text{Purchase Price} + \text{Additional Costs}$$
 - **Original Purchase Price & Original Currency**: For items acquired abroad or in historical currencies, record the original face amount and source currency before conversion.
 - **Current Value**: Record the estimated current market replacement value or catalog valuation (`current_value`).
+- **Assisted Valuation, Locks & History**: The embedded **Assisted Valuation** panel suggests values from logged comparable sales medians, state catalog baselines/rules, and precious-metal melt floors; records the provenance (`valuation_basis` and `valuation_reviewed_at`); provides a **Lock** switch to protect hand-appraised items from batch rules; and displays an append-only **Valuation History** audit trail. Collection-wide **80/20 Triage**, **Rules & Batch Apply** (with Pre-Flight Diff and lock/Storefront safeguards), and the **Quick-Pricing Grid** live under **Valuation Workbench** in the navigation drawer.
 - **Unrealized Gain / Loss**: Omnix automatically calculates and displays the unrealized equity:
   $$\text{Unrealized Gain / Loss} = \text{Current Value} - \text{Total Cost}$$
   The dialog renders a real-time summary badge with clear positive (`+` green) or negative (`-` red) indicators.
@@ -1176,7 +1177,7 @@ The **Settings** screen (accessible via the navigation drawer or top menu) organ
 
 #### 1. General & Financial Settings
 - **General (`Settings > General`):** Theme (`Light`, `Dark`, `System`), auto-save interval, global UI font scaling, navigation keyboard shortcut mode (`Both`, `Ctrl/Cmd+1–5`, `F1/F2/F4/F5/F6`, `Disabled`), and automatic exit backup (`<db>_backup_YYYYMMDD.HHmmssSSS.db`).
-- **Financial (`Settings > Financial`):** Default base currency, live exchange-rate refresh via `ExchangeRateService`, and custom QuickJS exchange-rate parser configuration (`default_exchange_rate_parser.js`).
+- **Financial (`Settings > Financial`):** Default base currency, live exchange-rate refresh via `ExchangeRateService` with custom QuickJS parser (`default_exchange_rate_parser.js`), and **Precious Metal Spot Rates** (`XAU`, `XAG`, `XPT`, `XPD`) powered by `MetalSpotRateService` with 1-click **Fetch Online** (configurable `{metal}` / `{currency}` or batch JSON endpoint, defaulting to `https://api.gold-api.com/price/{metal}`), automatic conversion into your default/base currency via `ratesToBase`, and manual overrides.
 - **Selling (`Settings > Selling`):** Opt-in BackOffice/Storefront URLs, API token, sync polling interval, connectivity check, and **Open Omnix BackOffice** launcher.
 - **Reports & Custom Fonts (`Settings > Reports`):** HTML report styling/confirmation thresholds and **Custom Fonts** registration (TrueType `.ttf` / OpenType `.otf` font families with 2-letter aliases such as `MY`, `G1`, `FT` and system font discovery for Page Set & Page editors).
 

@@ -215,7 +215,14 @@ val appModule =
         factory { SectionsViewModel(get(), get(), get(), getOrNull()) }
         factory { CountryGroupsViewModel(get(), get()) }
         factory { ThemesViewModel(get()) }
-        factory { org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel(get(), getOrNull()) }
+        factory {
+            org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel(
+                valuationRepository = get(),
+                currenciesRepository = getOrNull(),
+                metalSpotRateService = getOrNull(),
+                settingsRepository = getOrNull(),
+            )
+        }
         factory {
             org.edranor.omnix.feature.valuation.presentation.ValuationToolsViewModel(
                 valuationRepository = get(),
@@ -235,7 +242,16 @@ val appModule =
             )
         }
         factory { org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel(get()) }
-        factory { org.edranor.omnix.feature.catalog.domain.ToolExecutor(get(), get(), getOrNull()) }
+        factory {
+            val dbPathProvider: () -> String? =
+                getOrNull(org.koin.core.qualifier.named("activeDatabasePathProvider")) ?: { null }
+            org.edranor.omnix.feature.catalog.domain.ToolExecutor(
+                launcher = get(),
+                settingsRepository = get(),
+                imageRepository = getOrNull(),
+                databasePathProvider = dbPathProvider,
+            )
+        }
         factory { org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.presentation.BlueprintManagerViewModel(get(), get(), get()) }
         factory {
@@ -604,6 +620,7 @@ val repositoryModule =
         }
         single { org.edranor.omnix.feature.referencedata.data.QuickJsExchangeRateParser() }
         single { org.edranor.omnix.feature.referencedata.data.ExchangeRateService(get(), get()) }
+        single { org.edranor.omnix.feature.valuation.data.MetalSpotRateService(get()) }
         factory<org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository> {
             get<org.edranor.omnix.core.warehouse.WarehouseEngine>().referenceData.certificationServices
         }

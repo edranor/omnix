@@ -26,16 +26,23 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * @param launcher Helper to spawn external processes, open browsers, or communicate via stdin/stdout.
  * @param settingsRepository Optional settings repository for retrieving custom plugins directory.
  * @param imageRepository Optional image repository for resolving item image blobs for plugins.
+ * @param databasePathProvider Optional provider returning the active SQLite database file path for `{db_path}` substitution.
  */
 open class ToolExecutor(
     private val launcher: ExternalToolsLauncher,
     private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
     private val imageRepository: org.edranor.omnix.feature.catalog.domain.repository.ImageRepository? = null,
+    private val databasePathProvider: () -> String? = { null },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun getPluginsWorkingDir(): String? {
         return settingsRepository?.pluginsLocation?.value?.ifBlank { null }
+    }
+
+    private fun buildPluginEnvironment(): Map<String, String> {
+        val dbPath = databasePathProvider()?.takeIf { it.isNotBlank() } ?: return emptyMap()
+        return mapOf("OMNIX_DB_PATH" to dbPath)
     }
 
     /**
@@ -68,7 +75,14 @@ open class ToolExecutor(
                 CustomToolType.LOCAL_PLUGIN -> {
                     val argsList = parseArguments(substitutedArgs)
                     val inputJson = prepareInputJson(item)
-                    val outputJson = launcher.executePlugin(substitutedPath, argsList, inputJson, getPluginsWorkingDir())
+                    val outputJson =
+                        launcher.executePlugin(
+                            executable = substitutedPath,
+                            args = argsList,
+                            stdin = inputJson,
+                            workingDir = getPluginsWorkingDir(),
+                            environment = buildPluginEnvironment(),
+                        )
                     parsePluginResponse(outputJson)
                 }
             }
@@ -113,14 +127,27 @@ open class ToolExecutor(
         return withContext(Dispatchers.Default) {
             when (tool.type) {
                 CustomToolType.LOCAL_PLUGIN -> {
-                    val argsList = parseArguments(tool.arguments)
+                    val resolvedBulkArgs = substituteGlobalPlaceholders(tool.arguments)
+                    val argsList = parseArguments(resolvedBulkArgs)
                     val inputJson = json.encodeToString(items)
-                    val outputJson = launcher.executePlugin(tool.path, argsList, inputJson, getPluginsWorkingDir())
+                    val outputJson =
+                        launcher.executePlugin(
+                            executable = tool.path,
+                            args = argsList,
+                            stdin = inputJson,
+                            workingDir = getPluginsWorkingDir(),
+                            environment = buildPluginEnvironment(),
+                        )
                     parsePluginResponse(outputJson)
                 }
                 else -> null
             }
         }
+    }
+
+    private fun substituteGlobalPlaceholders(text: String): String {
+        val dbPath = databasePathProvider().orEmpty()
+        return text.replace("{db_path}", dbPath)
     }
 
     @Suppress("CyclomaticComplexMethod")
@@ -129,7 +156,7 @@ open class ToolExecutor(
         item: ReferenceItemModel,
         urlEncodeValues: Boolean,
     ): String {
-        var result = text
+        var result = substituteGlobalPlaceholders(text)
 
         fun processValue(value: String): String {
             return if (urlEncodeValues) urlEncode(value) else value
