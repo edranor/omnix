@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
@@ -104,6 +105,7 @@ class ValuationToolsViewModel(
     private val countriesRepository: CountriesRepository,
     private val currenciesRepository: CurrenciesRepository? = null,
     private val publishersRepository: PublishersRepository? = null,
+    private val imageRepository: ImageRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ValuationToolsUiState())
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
@@ -400,26 +402,14 @@ class ValuationToolsViewModel(
         )
     }
 
+    /** Loads an image blob from local/database storage for reference item thumbnails. */
+    suspend fun loadImageBlob(id: String): ByteArray? = imageRepository?.getImageBlob(id)
+
     /** Saves one or more state-based catalog baselines in place and updates batch previews silently. */
     fun saveQuickBaselinesBatch(baselines: List<CatalogBaselineModel>) {
         if (baselines.isEmpty()) return
         viewModelScope.launch {
             baselines.forEach { valuationRepository.saveCatalogBaseline(it) }
-            val updatedBaselines = valuationRepository.getAllCatalogBaselines().firstOrNull().orEmpty()
-            val updatedByRef = updatedBaselines.groupBy { it.referenceItemId }
-            val currentState = _state.value
-            val refMap = (currentState.referenceItems + currentState.quickPricingResults).associateBy { it.id }
-            val ratesToBase = currentState.currencies.associate { it.code.uppercase() to it.rateToBase }
-            val updatedPreview =
-                ValuationTriageEngine.previewBatchRules(
-                    inventoryItems = cachedInventory,
-                    referenceItemsById = refMap,
-                    baselinesByRefId = updatedByRef,
-                    rules = currentState.rules,
-                    ratesToBase = ratesToBase,
-                    baseCurrency = currentState.baseCurrency,
-                    protectedStorefrontInventoryIds = cachedProtectedIds,
-                )
             val msg =
                 if (baselines.size == 1) {
                     val b = baselines.first()
@@ -427,15 +417,53 @@ class ValuationToolsViewModel(
                 } else {
                     "Saved ${baselines.size} catalog baselines."
                 }
-            val savedRefIds = baselines.map { it.referenceItemId }.toSet()
-            _state.update {
-                it.copy(
-                    baselinesByRefId = updatedByRef,
-                    batchPreviewItems = updatedPreview,
-                    quickPricingGrid = it.quickPricingGrid.copy(draftValues = it.quickPricingGrid.draftValues - savedRefIds),
-                    statusMessage = msg,
-                )
-            }
+            refreshBaselinesInPlace(
+                clearedDraftRefIds = baselines.map { it.referenceItemId }.toSet(),
+                message = msg,
+            )
+        }
+    }
+
+    /** Deletes a catalog baseline in place without resetting scroll or triggering a full reload. */
+    fun deleteQuickBaseline(
+        baselineId: String,
+        referenceItemId: String,
+    ) {
+        viewModelScope.launch {
+            valuationRepository.deleteCatalogBaseline(baselineId)
+            refreshBaselinesInPlace(
+                clearedDraftRefIds = setOf(referenceItemId),
+                message = "Deleted catalog baseline.",
+            )
+        }
+    }
+
+    private suspend fun refreshBaselinesInPlace(
+        clearedDraftRefIds: Set<String>,
+        message: String,
+    ) {
+        val updatedBaselines = valuationRepository.getAllCatalogBaselines().firstOrNull().orEmpty()
+        val updatedByRef = updatedBaselines.groupBy { it.referenceItemId }
+        val currentState = _state.value
+        val refMap = (currentState.referenceItems + currentState.quickPricingResults).associateBy { it.id }
+        val ratesToBase = currentState.currencies.associate { it.code.uppercase() to it.rateToBase }
+        val updatedPreview =
+            ValuationTriageEngine.previewBatchRules(
+                inventoryItems = cachedInventory,
+                referenceItemsById = refMap,
+                baselinesByRefId = updatedByRef,
+                rules = currentState.rules,
+                ratesToBase = ratesToBase,
+                baseCurrency = currentState.baseCurrency,
+                protectedStorefrontInventoryIds = cachedProtectedIds,
+            )
+        _state.update {
+            it.copy(
+                baselinesByRefId = updatedByRef,
+                batchPreviewItems = updatedPreview,
+                quickPricingGrid = it.quickPricingGrid.copy(draftValues = it.quickPricingGrid.draftValues - clearedDraftRefIds),
+                statusMessage = message,
+            )
         }
     }
 
@@ -463,6 +491,6 @@ class ValuationToolsViewModel(
     }
 
     companion object {
-        private const val QUICK_PRICING_LIMIT = 500L
+        private const val QUICK_PRICING_LIMIT = 2000L
     }
 }

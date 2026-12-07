@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -82,6 +83,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
+import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.MarketStates
@@ -145,42 +147,53 @@ internal fun ValuationTriageTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(filtered, key = { "${it.category.name}_${it.inventoryItemId}" }) { item ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+            val triageListState = rememberLazyListState()
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = triageListState,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize().padding(end = 12.dp),
+                ) {
+                    items(filtered, key = { "${it.category.name}_${it.inventoryItemId}" }) { item ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${item.catalogCode?.let { "[$it] " }.orEmpty()}${item.title}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = "${item.category.displayLabel} • ${item.reason}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (item.category == TriageCategory.BELOW_MELT && item.suggestedFloorValue != null) {
-                                    FilledTonalButton(onClick = { onApplyMeltFloor(item) }) {
-                                        Text("Apply Melt")
-                                    }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${item.catalogCode?.let { "[$it] " }.orEmpty()}${item.title}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = "${item.category.displayLabel} • ${item.reason}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                                TextButton(onClick = { onOpenReferenceItem(item.referenceItemId) }) {
-                                    Text("Inspect")
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (item.category == TriageCategory.BELOW_MELT && item.suggestedFloorValue != null) {
+                                        FilledTonalButton(onClick = { onApplyMeltFloor(item) }) {
+                                            Text("Apply Melt")
+                                        }
+                                    }
+                                    TextButton(onClick = { onOpenReferenceItem(item.referenceItemId) }) {
+                                        Text("Inspect")
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                OmnixVerticalScrollbar(
+                    listState = triageListState,
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                )
             }
         }
     }
@@ -238,91 +251,122 @@ internal fun ValuationRulesBatchTab(
             )
         }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.rules, key = { it.id }) { rule ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+        val rulesListState = rememberLazyListState()
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                state = rulesListState,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize().padding(end = 12.dp),
+            ) {
+                items(state.rules, key = { it.id }) { rule ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(rule.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            val detail =
-                                when (rule.ruleType) {
-                                    ValuationRuleType.CATALOG_PERCENTAGE ->
-                                        "${((rule.multiplier ?: 0.0) * 100).toInt()}% of Catalog"
-                                    ValuationRuleType.BULK_FLOOR ->
-                                        "Bulk Floor: ${rule.currencyCode} ${formatTwoDecimals(rule.fixedFloorValue ?: 0.0)}"
-                                }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(rule.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                val detail =
+                                    when (rule.ruleType) {
+                                        ValuationRuleType.CATALOG_PERCENTAGE ->
+                                            "${((rule.multiplier ?: 0.0) * 100).toInt()}% of Catalog"
+                                        ValuationRuleType.BULK_FLOOR ->
+                                            "Bulk Floor: ${rule.currencyCode} ${formatTwoDecimals(rule.fixedFloorValue ?: 0.0)}"
+                                    }
+                                Text(
+                                    text = "$detail • Priority ${rule.priority}${rule.marketState?.let {
+                                        " • ${MarketStates.displayName(
+                                            it,
+                                        )}"
+                                    }.orEmpty()}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            IconButton(onClick = { onDeleteRule(rule.id) }) {
+                                Icon(Icons.Outlined.Delete, contentDescription = "Delete rule")
+                            }
+                        }
+                    }
+                }
+
+                if (applicable.isNotEmpty() || skipped.isNotEmpty()) {
+                    item {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Text(
+                            text = "Pre-Flight Diff (${applicable.size} to update, ${skipped.size} protected/skipped)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    items(applicable.take(100), key = { "apply_${it.inventoryItemId}" }) { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                             Text(
-                                text = "$detail • Priority ${rule.priority}${rule.marketState?.let {
-                                    " • ${MarketStates.displayName(
-                                        it,
-                                    )}"
-                                }.orEmpty()}",
+                                text = "${row.catalogCode?.let { "[$it] " }.orEmpty()}${row.title} (${row.ruleName.orEmpty()})",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "${row.oldValue?.let { formatTwoDecimals(it) } ?: "—"} → ${row.currencyCode} ${formatTwoDecimals(
+                                    row.newValue ?: 0.0,
+                                )}",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    if (applicable.size > 100) {
+                        item(key = "apply_truncated") {
+                            Text(
+                                text = "… and ${applicable.size - 100} more applicable item(s) not shown (all ${applicable.size} will be updated).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 4.dp),
+                            )
+                        }
+                    }
+                    items(skipped.take(50), key = { "skip_${it.inventoryItemId}" }) { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "${row.catalogCode?.let { "[$it] " }.orEmpty()}${row.title}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "Skipped: ${row.skippedReason}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        IconButton(onClick = { onDeleteRule(rule.id) }) {
-                            Icon(Icons.Outlined.Delete, contentDescription = "Delete rule")
+                    }
+                    if (skipped.size > 50) {
+                        item(key = "skip_truncated") {
+                            Text(
+                                text = "… and ${skipped.size - 50} more skipped item(s) not shown.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 4.dp),
+                            )
                         }
                     }
                 }
             }
-
-            if (applicable.isNotEmpty() || skipped.isNotEmpty()) {
-                item {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    Text(
-                        text = "Pre-Flight Diff (${applicable.size} to update, ${skipped.size} protected/skipped)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                items(applicable.take(100), key = { "apply_${it.inventoryItemId}" }) { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "${row.catalogCode?.let { "[$it] " }.orEmpty()}${row.title} (${row.ruleName.orEmpty()})",
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = "${row.oldValue?.let { formatTwoDecimals(it) } ?: "—"} → ${row.currencyCode} ${formatTwoDecimals(
-                                row.newValue ?: 0.0,
-                            )}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-                items(skipped.take(50), key = { "skip_${it.inventoryItemId}" }) { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "${row.catalogCode?.let { "[$it] " }.orEmpty()}${row.title}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = "Skipped: ${row.skippedReason}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+            OmnixVerticalScrollbar(
+                listState = rulesListState,
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+            )
         }
     }
 
@@ -352,6 +396,8 @@ internal fun QuickPricingGridTab(
     fetchMatchCount: suspend (String) -> Long,
     onSaveBaseline: (referenceItemId: String, marketState: String, value: Double, currency: String, source: String) -> Unit,
     onSaveBaselinesBatch: (List<CatalogBaselineModel>) -> Unit,
+    onDeleteBaseline: (baselineId: String, referenceItemId: String) -> Unit,
+    onLoadImageBlob: suspend (String) -> ByteArray?,
     onOpenReferenceItem: (String) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -360,6 +406,7 @@ internal fun QuickPricingGridTab(
     var searchModeRawText by remember { mutableStateOf(false) }
     var showAdvancedSearch by remember { mutableStateOf(false) }
     var pendingTargetChange by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var countrySearch by remember { mutableStateOf("") }
 
     var showCategoryMenu by remember { mutableStateOf(false) }
     var showCountryMenu by remember { mutableStateOf(false) }
@@ -419,6 +466,18 @@ internal fun QuickPricingGridTab(
         remember(state.countries) {
             state.countries.sortedBy { it.name.lowercase() }
         }
+    val filteredCountries =
+        remember(sortedCountries, countrySearch) {
+            val q = countrySearch.trim()
+            if (q.isBlank()) {
+                sortedCountries
+            } else {
+                sortedCountries.filter {
+                    it.name.contains(q, ignoreCase = true) ||
+                        it.code?.contains(q, ignoreCase = true) == true
+                }
+            }
+        }
 
     val postFilter =
         remember(ownedOnly, missingBaselineOnly, targetState, catalogSource, sortBy) {
@@ -431,6 +490,17 @@ internal fun QuickPricingGridTab(
             )
         }
 
+    var displayLimit by remember(
+        searchQuery,
+        selectedCategoryId,
+        selectedCountryId,
+        ownedOnly,
+        missingBaselineOnly,
+        sortBy,
+    ) {
+        mutableStateOf(250)
+    }
+
     val allMatchingRefs =
         remember(state.quickPricingResults, postFilter, state.ownedReferenceItemIds, state.baselinesByRefId) {
             ValuationTriageEngine.filterQuickPricingItems(
@@ -440,7 +510,7 @@ internal fun QuickPricingGridTab(
                 baselinesByRefId = state.baselinesByRefId,
             )
         }
-    val displayedRefs = remember(allMatchingRefs) { allMatchingRefs.take(250) }
+    val displayedRefs = remember(allMatchingRefs, displayLimit) { allMatchingRefs.take(displayLimit) }
     val hasActiveFilters =
         searchQuery.isNotBlank() ||
             selectedCategoryId != null ||
@@ -568,38 +638,62 @@ internal fun QuickPricingGridTab(
                 }
                 OmnixDropdownMenu(
                     expanded = showCountryMenu,
-                    onDismissRequest = { showCountryMenu = false },
-                    modifier = Modifier.widthIn(min = 220.dp, max = 340.dp).heightIn(max = 360.dp),
+                    onDismissRequest = {
+                        showCountryMenu = false
+                        countrySearch = ""
+                    },
+                    modifier = Modifier.widthIn(min = 240.dp, max = 340.dp).heightIn(max = 380.dp),
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("All Countries") },
-                        contentPadding = menuItemPadding,
-                        leadingIcon =
-                            if (selectedCountryId == null) {
-                                { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            } else {
-                                null
-                            },
-                        onClick = {
-                            showCountryMenu = false
-                            onSearchChange(searchQuery, selectedCategoryId, null)
-                        },
+                    OutlinedTextField(
+                        value = countrySearch,
+                        onValueChange = { countrySearch = it },
+                        placeholder = { Text("Search countries...") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     )
-                    sortedCountries.forEach { country ->
+                    if (countrySearch.isBlank()) {
                         DropdownMenuItem(
-                            text = { Text(country.name) },
+                            text = { Text("All Countries") },
                             contentPadding = menuItemPadding,
                             leadingIcon =
-                                if (selectedCountryId == country.id) {
+                                if (selectedCountryId == null) {
                                     { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                 } else {
                                     null
                                 },
                             onClick = {
                                 showCountryMenu = false
-                                onSearchChange(searchQuery, selectedCategoryId, country.id)
+                                countrySearch = ""
+                                onSearchChange(searchQuery, selectedCategoryId, null)
                             },
                         )
+                    }
+                    if (filteredCountries.isEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text("No matching countries") },
+                            contentPadding = menuItemPadding,
+                            enabled = false,
+                            onClick = {},
+                        )
+                    } else {
+                        filteredCountries.forEach { country ->
+                            DropdownMenuItem(
+                                text = { Text(country.name) },
+                                contentPadding = menuItemPadding,
+                                leadingIcon =
+                                    if (selectedCountryId == country.id) {
+                                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else {
+                                        null
+                                    },
+                                onClick = {
+                                    showCountryMenu = false
+                                    countrySearch = ""
+                                    onSearchChange(searchQuery, selectedCategoryId, country.id)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -936,15 +1030,26 @@ internal fun QuickPricingGridTab(
                             onDispose { rowFocusRequesters.remove(ref.id) }
                         }
 
+                        val allItemBaselines = state.baselinesByRefId[ref.id].orEmpty()
                         val existing =
-                            state.baselinesByRefId[ref.id]
-                                ?.firstOrNull {
-                                    it.marketState.equals(targetState, ignoreCase = true) &&
-                                        it.catalogSource.equals(catalogSource, ignoreCase = true)
-                                }
+                            allItemBaselines.firstOrNull {
+                                it.marketState.equals(targetState, ignoreCase = true) &&
+                                    it.catalogSource.equals(catalogSource, ignoreCase = true)
+                            }
+                        val otherBaselines =
+                            remember(allItemBaselines, existing?.id, targetState) {
+                                allItemBaselines
+                                    .filter { it.id != existing?.id }
+                                    .sortedWith(
+                                        compareByDescending<CatalogBaselineModel> {
+                                            it.marketState.equals(targetState, ignoreCase = true)
+                                        }.thenByDescending { it.catalogSource },
+                                    )
+                            }
                         val savedFormatted = existing?.catalogValue?.let { formatTwoDecimals(it) }.orEmpty()
                         val valStr = draftValues[ref.id] ?: savedFormatted
                         val parsedVal = valStr.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
+                        val isInvalidInput = valStr.isNotBlank() && parsedVal == null
                         val isDirty =
                             parsedVal != null &&
                                 (
@@ -969,6 +1074,14 @@ internal fun QuickPricingGridTab(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            CatalogItemImage(
+                                item = ref,
+                                onLoadImageBlob = onLoadImageBlob,
+                                modifier = Modifier.size(40.dp),
+                                targetSize = 128,
+                                enableHoverZoom = false,
+                                enableLightbox = true,
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 val titleText = ref.displayTitle.ifBlank { "Untitled Item" }
                                 Text(
@@ -981,6 +1094,24 @@ internal fun QuickPricingGridTab(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                if (otherBaselines.isNotEmpty()) {
+                                    val summary =
+                                        otherBaselines.take(3).joinToString(" • ") { b ->
+                                            val statePrefix =
+                                                if (b.marketState.equals(targetState, ignoreCase = true)) {
+                                                    b.catalogSource
+                                                } else {
+                                                    "${MarketStates.displayName(b.marketState)} (${b.catalogSource})"
+                                                }
+                                            "$statePrefix ${b.currencyCode} ${formatTwoDecimals(b.catalogValue)}"
+                                        }
+                                    val moreSuffix = if (otherBaselines.size > 3) " +${otherBaselines.size - 3}" else ""
+                                    Text(
+                                        text = "Other: $summary$moreSuffix",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                             IconButton(onClick = { onOpenReferenceItem(ref.id) }) {
                                 Icon(
@@ -995,6 +1126,7 @@ internal fun QuickPricingGridTab(
                                     onUpdateGridState { it.copy(draftValues = it.draftValues + (ref.id to newVal)) }
                                 },
                                 label = { Text("Catalog ($activeCurrency)") },
+                                isError = isInvalidInput,
                                 singleLine = true,
                                 keyboardOptions =
                                     KeyboardOptions(
@@ -1032,6 +1164,30 @@ internal fun QuickPricingGridTab(
                                 onClick = { commitRow() },
                             ) {
                                 Icon(Icons.Outlined.Save, contentDescription = "Save baseline", modifier = Modifier.size(16.dp))
+                            }
+                            IconButton(
+                                enabled = existing != null,
+                                onClick = { existing?.let { onDeleteBaseline(it.id, ref.id) } },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = "Delete saved baseline",
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (allMatchingRefs.size > displayedRefs.size) {
+                        item(key = "load_more_quick_pricing") {
+                            val remaining = allMatchingRefs.size - displayedRefs.size
+                            val nextBatch = remaining.coerceAtMost(250)
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                OutlinedButton(onClick = { displayLimit += 250 }) {
+                                    Text("Load More (+$nextBatch of $remaining remaining)")
+                                }
                             }
                         }
                     }
@@ -1112,7 +1268,9 @@ private fun AddValuationRuleDialog(
     var floorStr by remember { mutableStateOf("0.05") }
     var thresholdStr by remember { mutableStateOf("1.00") }
     var marketState by remember { mutableStateOf("") }
+    var showStateMenu by remember { mutableStateOf(false) }
     var priorityStr by remember { mutableStateOf("10") }
+    val menuItemPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
 
     val canSave =
         name.isNotBlank() &&
@@ -1170,13 +1328,61 @@ private fun AddValuationRuleDialog(
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = marketState,
-                        onValueChange = { marketState = it.lowercase() },
-                        label = { Text("Market State (blank = all)") },
-                        modifier = Modifier.weight(1f),
-                    )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        val stateLabel =
+                            if (marketState.isBlank()) {
+                                "State: All States"
+                            } else {
+                                "State: ${MarketStates.displayName(marketState)}"
+                            }
+                        OutlinedButton(
+                            onClick = { showStateMenu = true },
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                        ) {
+                            Text(stateLabel)
+                            Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Select market state")
+                        }
+                        OmnixDropdownMenu(
+                            expanded = showStateMenu,
+                            onDismissRequest = { showStateMenu = false },
+                            modifier = Modifier.widthIn(min = 240.dp, max = 340.dp).heightIn(max = 360.dp),
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("All States") },
+                                contentPadding = menuItemPadding,
+                                leadingIcon =
+                                    if (marketState.isBlank()) {
+                                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else {
+                                        null
+                                    },
+                                onClick = {
+                                    marketState = ""
+                                    showStateMenu = false
+                                },
+                            )
+                            MarketStates.ALL_PRESETS.forEach { (code, label) ->
+                                DropdownMenuItem(
+                                    text = { Text("$label ($code)") },
+                                    contentPadding = menuItemPadding,
+                                    leadingIcon =
+                                        if (marketState.equals(code, ignoreCase = true)) {
+                                            { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                        } else {
+                                            null
+                                        },
+                                    onClick = {
+                                        marketState = code
+                                        showStateMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = priorityStr,
                         onValueChange = { priorityStr = it },

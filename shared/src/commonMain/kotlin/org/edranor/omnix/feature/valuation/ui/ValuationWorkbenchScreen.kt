@@ -145,6 +145,10 @@ fun ValuationWorkbenchScreen(
                             onSaveBaselinesBatch = { baselines ->
                                 viewModel.saveQuickBaselinesBatch(baselines)
                             },
+                            onDeleteBaseline = { baselineId, refId ->
+                                viewModel.deleteQuickBaseline(baselineId, refId)
+                            },
+                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onOpenReferenceItem = onOpenReferenceItem,
                         )
                 }
