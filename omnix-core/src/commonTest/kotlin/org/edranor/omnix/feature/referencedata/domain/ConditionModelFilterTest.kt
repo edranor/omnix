@@ -15,13 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.edranor.omnix.feature.catalog.ui
+package org.edranor.omnix.feature.referencedata.domain
 
-import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class CatalogPriceDialogFilterTest {
+class ConditionModelFilterTest {
     private val sampleConditions =
         listOf(
             ConditionModel(id = 1L, code = "UNC", description = "Uncirculated Note", categoryId = "cat_banknotes"),
@@ -34,24 +33,23 @@ class CatalogPriceDialogFilterTest {
 
     @Test
     fun `filters conditions to coins category and universal grades after switching from banknotes`() {
-        val banknoteGrades = filterConditionsForCategory(sampleConditions, categoryId = "cat_banknotes")
+        val banknoteGrades = sampleConditions.filterForCategory(categoryId = "cat_banknotes")
         assertEquals(listOf("UNC", "AU", "GEN"), banknoteGrades.map { it.code })
 
-        val coinGrades = filterConditionsForCategory(sampleConditions, categoryId = "cat_coins")
+        val coinGrades = sampleConditions.filterForCategory(categoryId = "cat_coins")
         assertEquals(listOf("MS-65", "XF-40", "GEN"), coinGrades.map { it.code })
     }
 
     @Test
     fun `returns all conditions when categoryId is null or blank`() {
-        assertEquals(sampleConditions, filterConditionsForCategory(sampleConditions, categoryId = null))
-        assertEquals(sampleConditions, filterConditionsForCategory(sampleConditions, categoryId = "   "))
+        assertEquals(sampleConditions, sampleConditions.filterForCategory(categoryId = null))
+        assertEquals(sampleConditions, sampleConditions.filterForCategory(categoryId = "   "))
     }
 
     @Test
     fun `preserves existing selectedConditionId even if it belongs to another category`() {
         val coinGrades =
-            filterConditionsForCategory(
-                conditions = sampleConditions,
+            sampleConditions.filterForCategory(
                 categoryId = "cat_coins",
                 selectedConditionId = 1L,
             )

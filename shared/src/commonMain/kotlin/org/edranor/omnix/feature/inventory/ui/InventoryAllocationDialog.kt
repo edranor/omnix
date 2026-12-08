@@ -82,6 +82,7 @@ import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationIntent
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.feature.referencedata.domain.filterForCategory
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.OmnixDialogSurface
@@ -112,11 +113,18 @@ fun InventoryAllocationDialog(
     valuationViewModel: org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel? = null,
 ) {
     val state = viewModel.state.collectAsState()
-    val conditions = state.value.conditions
     val locations = state.value.locations
 
     var selectedStatus by remember(initialStatus) { mutableStateOf(initialStatus) }
     var selectedConditionId by remember { mutableStateOf<Long?>(null) }
+    val itemCategoryId = state.value.categoryId ?: state.value.catalogItem?.categoryId?.value
+    val conditions =
+        remember(state.value.conditions, itemCategoryId, selectedConditionId) {
+            state.value.conditions.filterForCategory(
+                categoryId = itemCategoryId,
+                selectedConditionId = selectedConditionId,
+            )
+        }
     var currency by remember { mutableStateOf(state.value.baseCurrency) }
     var userModifiedCurrency by remember(inventoryItemId) { mutableStateOf(false) }
     var purchasePriceStr by remember { mutableStateOf("") }

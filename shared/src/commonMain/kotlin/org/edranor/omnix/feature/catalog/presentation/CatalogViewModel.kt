@@ -70,6 +70,7 @@ import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.feature.referencedata.domain.filterForCategory
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
@@ -180,11 +181,7 @@ class CatalogViewModel(
             .distinctUntilChanged()
             .flatMapLatest { catId ->
                 conditionsRepository?.getAllConditions(-1, 0)?.map { list ->
-                    if (catId != null) {
-                        list.filter { it.categoryId == null || it.categoryId == catId }
-                    } else {
-                        list
-                    }
+                    list.filterForCategory(catId)
                 } ?: flowOf(emptyList())
             }
 

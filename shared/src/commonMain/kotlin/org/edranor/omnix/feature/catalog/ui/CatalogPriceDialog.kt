@@ -60,6 +60,7 @@ import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
+import org.edranor.omnix.feature.referencedata.domain.filterForCategory
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 
@@ -128,8 +129,7 @@ fun CatalogPriceDialog(
     var conditionExpanded by remember { mutableStateOf(false) }
     val eligibleConditions =
         remember(conditions, categoryId, selectedConditionId) {
-            filterConditionsForCategory(
-                conditions = conditions,
+            conditions.filterForCategory(
                 categoryId = categoryId,
                 selectedConditionId = selectedConditionId,
             )
@@ -565,22 +565,5 @@ fun CatalogPriceDialog(
                 }
             }
         }
-    }
-}
-
-/**
- * Filters [conditions] to grades matching [categoryId] or universal (`categoryId == null`) grades,
- * always preserving [selectedConditionId] if set so existing records remain editable.
- */
-internal fun filterConditionsForCategory(
-    conditions: List<ConditionModel>,
-    categoryId: String?,
-    selectedConditionId: Long? = null,
-): List<ConditionModel> {
-    val normalizedCategoryId = categoryId?.trim()?.takeIf { it.isNotEmpty() } ?: return conditions
-    return conditions.filter { cond ->
-        cond.categoryId == null ||
-            cond.categoryId == normalizedCategoryId ||
-            (selectedConditionId != null && cond.id == selectedConditionId)
     }
 }

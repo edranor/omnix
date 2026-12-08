@@ -31,3 +31,19 @@ data class ConditionModel(
     val description: String?,
     val categoryId: String?,
 )
+
+/**
+ * Filters condition grades to those matching [categoryId] or universal (`categoryId == null`) grades,
+ * always retaining [selectedConditionId] when provided so existing records remain editable.
+ */
+fun List<ConditionModel>.filterForCategory(
+    categoryId: String?,
+    selectedConditionId: Long? = null,
+): List<ConditionModel> {
+    val normalizedCategoryId = categoryId?.trim()?.takeIf { it.isNotEmpty() } ?: return this
+    return filter { cond ->
+        cond.categoryId == null ||
+            cond.categoryId == normalizedCategoryId ||
+            (selectedConditionId != null && cond.id == selectedConditionId)
+    }
+}
