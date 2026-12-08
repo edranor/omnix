@@ -621,7 +621,7 @@ fun AppNavigationDrawer(
                                 selected = currentDestination is AppDestination.ValuationWorkbench,
                                 onClick = {
                                     closeDrawerAnd {
-                                        onNavigate(AppDestination.ValuationWorkbench())
+                                        onNavigate(AppDestination.ValuationWorkbench(returnDestination = currentDestination))
                                     }
                                 },
                                 shape = RoundedCornerShape(6.dp),

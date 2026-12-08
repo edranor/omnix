@@ -25,7 +25,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class ValuationBasis(val displayLabel: String) {
     MANUAL("Manual Appraisal"),
-    COMPS_MEDIAN("Logged Comps"),
+    COMPS_MEDIAN("Comparable Sales"),
     CATALOG_RULE("Catalog Rule"),
     MELT_FLOOR("Melt Floor"),
     FACE_VALUE("Face Value"),

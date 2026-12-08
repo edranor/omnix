@@ -493,7 +493,21 @@ fun App(
                                     onExportRequested = onExportRequested,
                                 )
                             }
-                            is AppDestination.ValuationWorkbench ->
+                            is AppDestination.ValuationWorkbench -> {
+                                val valuationCatalogViewModel =
+                                    org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
+                                val valuationInventoryViewModel =
+                                    org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel>()
+                                val valuationCatalogState by valuationCatalogViewModel.state.collectAsState()
+                                val valuationInventoryState by valuationInventoryViewModel.state.collectAsState()
+                                val preferInventory = dest.returnDestination is AppDestination.Inventory
+                                val activeCategoryId =
+                                    dest.initialCategoryId
+                                        ?: if (preferInventory) {
+                                            valuationInventoryState.activeCategoryId ?: valuationCatalogState.activeCategoryId
+                                        } else {
+                                            valuationCatalogState.activeCategoryId ?: valuationInventoryState.activeCategoryId
+                                        }
                                 org.edranor.omnix.feature.valuation.ui.ValuationWorkbenchScreen(
                                     onBack = {
                                         navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
@@ -506,7 +520,9 @@ fun App(
                                             ),
                                         )
                                     },
+                                    initialCategoryId = activeCategoryId,
                                 )
+                            }
                             is AppDestination.TransformationRules ->
                                 org.edranor.omnix.feature.catalog.ui.TransformationRulesScreen(onBack = {
                                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)

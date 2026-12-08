@@ -550,6 +550,7 @@ fun ReferenceItemDetailsScreen(
                                             aliases = aliases,
                                             imageBackground = layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
                                             priceHistory = state.priceHistory,
+                                            currencies = state.currencies,
                                         )
                                     }
                                     "Images" ->

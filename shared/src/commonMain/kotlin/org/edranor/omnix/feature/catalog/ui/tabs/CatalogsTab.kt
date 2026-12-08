@@ -288,6 +288,7 @@ fun CatalogsTab(
             conditions = conditions,
             currencies = currencies,
             itemCatalogs = item.allCatalogs,
+            categoryId = item.categoryId?.value,
             onDismissRequest = {
                 showDialog = false
                 priceToEdit = null

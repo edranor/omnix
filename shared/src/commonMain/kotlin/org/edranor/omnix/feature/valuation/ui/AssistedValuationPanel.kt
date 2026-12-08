@@ -23,12 +23,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
@@ -39,6 +42,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -100,6 +104,8 @@ fun AssistedValuationPanel(
     var activeBasis by remember(inventoryItemId, initialValuationBasis) {
         mutableStateOf(ValuationBasis.fromCode(initialValuationBasis))
     }
+    var showAddCompDialog by remember { mutableStateOf(false) }
+    var showAddBaselineDialog by remember { mutableStateOf(false) }
 
     val inferredState = remember(conditionCode) { ValuationWorkbenchEngine.inferMarketStateFromCondition(conditionCode) }
 
@@ -175,7 +181,7 @@ fun AssistedValuationPanel(
             ) {
                 Column {
                     Text(
-                        text = "Assisted Valuation",
+                        text = "Specimen Valuation",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
@@ -208,32 +214,40 @@ fun AssistedValuationPanel(
                 }
             }
 
-            // Smart Comps Quick Links
-            if (researchLinks.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    researchLinks.take(4).forEach { link ->
-                        AssistChip(
-                            onClick = { runCatching { uriHandler.openUri(link.url) } },
-                            label = { Text(link.name, style = MaterialTheme.typography.labelSmall) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            },
-                        )
-                    }
+            // Smart Comps Quick Links + Inline Market Data Logging
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                researchLinks.take(4).forEach { link ->
+                    AssistChip(
+                        onClick = { runCatching { uriHandler.openUri(link.url) } },
+                        label = { Text(link.name, style = MaterialTheme.typography.labelSmall) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        },
+                    )
+                }
+                OutlinedButton(onClick = { showAddCompDialog = true }) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Log Sale", style = MaterialTheme.typography.labelMedium)
+                }
+                OutlinedButton(onClick = { showAddBaselineDialog = true }) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add Baseline", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
             // Suggestions list
             if (suggestions.isEmpty()) {
                 Text(
-                    text = "No logged comps, state baselines, or melt floors yet. Log comps in the Catalogs tab to populate suggestions.",
+                    text = "No valuation signals yet. Research live sales above and click Log Sale or Add Baseline to populate suggestions.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -322,5 +336,31 @@ fun AssistedValuationPanel(
                 }
             }
         }
+    }
+
+    if (showAddCompDialog) {
+        AddMarketCompDialog(
+            referenceItemId = referenceItemId,
+            defaultCurrency = currency.ifBlank { state.baseCurrency },
+            initialMarketState = inferredState ?: "used",
+            onDismiss = { showAddCompDialog = false },
+            onSave = { comp ->
+                viewModel.saveComp(comp)
+                showAddCompDialog = false
+            },
+        )
+    }
+
+    if (showAddBaselineDialog) {
+        AddCatalogBaselineDialog(
+            referenceItemId = referenceItemId,
+            defaultCurrency = currency.ifBlank { state.baseCurrency },
+            initialMarketState = inferredState ?: "used",
+            onDismiss = { showAddBaselineDialog = false },
+            onSave = { baseline ->
+                viewModel.saveBaseline(baseline)
+                showAddBaselineDialog = false
+            },
+        )
     }
 }

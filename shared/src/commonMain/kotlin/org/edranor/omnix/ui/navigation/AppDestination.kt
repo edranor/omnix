@@ -261,9 +261,11 @@ sealed class AppDestination {
     /**
      * Destination for the Collector-Assisted Valuation Workbench (Triage, Rules & Batch Apply, Quick-Pricing Grid).
      *
+     * @property initialCategoryId Optional category ID to pre-select in Catalog Pricing.
      * @property returnDestination Optional destination to navigate back to upon closing the workbench.
      */
     data class ValuationWorkbench(
+        val initialCategoryId: String? = null,
         val returnDestination: AppDestination? = null,
     ) : AppDestination()
 

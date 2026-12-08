@@ -53,10 +53,13 @@ import org.edranor.omnix.feature.valuation.domain.MarketStates
 internal fun AddMarketCompDialog(
     referenceItemId: String,
     defaultCurrency: String,
+    initialMarketState: String = "used",
     onDismiss: () -> Unit,
     onSave: (MarketCompModel) -> Unit,
 ) {
-    var selectedState by remember { mutableStateOf("used") }
+    var selectedState by remember(initialMarketState) {
+        mutableStateOf(initialMarketState.trim().lowercase().ifBlank { "used" })
+    }
     var stateExpanded by remember { mutableStateOf(false) }
     var gradeLabel by remember { mutableStateOf("") }
     var priceStr by remember { mutableStateOf("") }
@@ -178,7 +181,7 @@ internal fun AddMarketCompDialog(
                     )
                 },
             ) {
-                Text("Save Comp")
+                Text("Save Sale")
             }
         },
         dismissButton = {
@@ -196,10 +199,13 @@ internal fun AddMarketCompDialog(
 internal fun AddCatalogBaselineDialog(
     referenceItemId: String,
     defaultCurrency: String,
+    initialMarketState: String = "used",
     onDismiss: () -> Unit,
     onSave: (CatalogBaselineModel) -> Unit,
 ) {
-    var selectedState by remember { mutableStateOf("used") }
+    var selectedState by remember(initialMarketState) {
+        mutableStateOf(initialMarketState.trim().lowercase().ifBlank { "used" })
+    }
     var stateExpanded by remember { mutableStateOf(false) }
     var valueStr by remember { mutableStateOf("") }
     var currencyStr by remember { mutableStateOf(defaultCurrency) }

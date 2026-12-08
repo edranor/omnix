@@ -71,12 +71,17 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ValuationWorkbenchScreen(
     onBack: () -> Unit,
     onOpenReferenceItem: (String) -> Unit,
+    initialCategoryId: String? = null,
     viewModel: ValuationToolsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Needs Attention", "Rules & Batch Apply", "Catalog Pricing", "Comps & Spot")
+    val tabs = listOf("Needs Attention", "Rules & Batch Apply", "Catalog Pricing", "Comparable Sales & Spot")
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(initialCategoryId) {
+        viewModel.applyInitialCategory(initialCategoryId)
+    }
 
     LaunchedEffect(state.statusMessage) {
         val msg = state.statusMessage ?: return@LaunchedEffect

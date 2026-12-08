@@ -133,6 +133,7 @@ class ValuationToolsViewModel(
     private var cachedProtectedIds: Set<String> = emptySet()
     private var cachedComps: List<MarketCompModel> = emptyList()
     private var quickPricingSearchJob: Job? = null
+    private var lastAppliedInitialCategoryId: String? = null
 
     init {
         refresh()
@@ -199,17 +200,24 @@ class ValuationToolsViewModel(
                     protectedStorefrontInventoryIds = protectedIds,
                 )
 
+            val refreshCategoryId = _state.value.quickPricingCategoryId
+            val refreshQuery = _state.value.quickPricingQuery
+            val refreshCountryId = _state.value.quickPricingCountryId
             val (qpResults, qpCount) =
                 loadQuickPricingResults(
-                    query = _state.value.quickPricingQuery,
-                    categoryId = _state.value.quickPricingCategoryId,
-                    countryId = _state.value.quickPricingCountryId,
+                    query = refreshQuery,
+                    categoryId = refreshCategoryId,
+                    countryId = refreshCountryId,
                     countries = countries,
                     fallbackAll = allRefs,
                 )
 
             val sortedPublishers = pricingPublishers.sortedBy { it.name.lowercase() }
             _state.update {
+                val filterUnchanged =
+                    it.quickPricingCategoryId == refreshCategoryId &&
+                        it.quickPricingQuery == refreshQuery &&
+                        it.quickPricingCountryId == refreshCountryId
                 it.copy(
                     isLoading = false,
                     categories = categories,
@@ -223,9 +231,9 @@ class ValuationToolsViewModel(
                     referenceItems = allRefs,
                     ownedReferenceItemIds = ownedRefIds,
                     baselinesByRefId = baselinesByRef,
-                    quickPricingResults = qpResults,
-                    quickPricingTotalCount = qpCount,
-                    isSearchingQuickPricing = false,
+                    quickPricingResults = if (filterUnchanged) qpResults else it.quickPricingResults,
+                    quickPricingTotalCount = if (filterUnchanged) qpCount else it.quickPricingTotalCount,
+                    isSearchingQuickPricing = if (filterUnchanged) false else it.isSearchingQuickPricing,
                     quickPricingGrid = resolveQuickPricingDefaults(it.quickPricingGrid, sortedPublishers, baseCurrency, resolvedYear),
                     triageItems = triage,
                     portfolioSummary = summary,
@@ -235,6 +243,19 @@ class ValuationToolsViewModel(
                 )
             }
         }
+    }
+
+    /** Syncs the Quick-Pricing Grid category filter when the host's active [categoryId] changes. */
+    fun applyInitialCategory(categoryId: String?) {
+        val cleanId = categoryId?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        if (lastAppliedInitialCategoryId == cleanId) return
+        lastAppliedInitialCategoryId = cleanId
+        if (_state.value.quickPricingCategoryId == cleanId) return
+        updateQuickPricingSearch(
+            query = _state.value.quickPricingQuery,
+            categoryId = cleanId,
+            countryId = _state.value.quickPricingCountryId,
+        )
     }
 
     /** Executes a Catalog-style dynamic search query for the Quick-Pricing Grid. */
@@ -540,10 +561,10 @@ class ValuationToolsViewModel(
                 basis = ValuationBasis.COMPS_MEDIAN,
                 reviewedAt = "",
                 locked = false,
-                notes = "Applied median of ${item.compCount} comp(s) (${item.marketState})",
+                notes = "Applied median of ${item.compCount} comparable sale(s) (${item.marketState})",
                 recordHistory = true,
             )
-            refreshInventoryMetricsInPlace("Applied comp median (${item.currencyCode} ${item.medianValue}) to ${item.title}.")
+            refreshInventoryMetricsInPlace("Applied comparable sales median (${item.currencyCode} ${item.medianValue}) to ${item.title}.")
         }
     }
 

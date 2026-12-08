@@ -405,7 +405,9 @@ private fun QuickPricingFilterStrip(
     val categoryOptions =
         remember(state.categories) {
             listOf(DropdownOption<String?>(null, "All Categories")) +
-                state.categories.map { DropdownOption<String?>(it.id, it.name) }
+                state.categories.map { cat ->
+                    DropdownOption<String?>(cat.id, cat.displayName?.takeIf { it.isNotBlank() } ?: cat.name)
+                }
         }
     val sortOptions =
         remember {
@@ -423,7 +425,8 @@ private fun QuickPricingFilterStrip(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        val catLabel = state.categories.firstOrNull { it.id == selectedCategoryId }?.name ?: "All Categories"
+        val activeCategory = state.categories.firstOrNull { it.id == selectedCategoryId }
+        val catLabel = activeCategory?.displayName?.takeIf { it.isNotBlank() } ?: activeCategory?.name ?: "All Categories"
         SelectableDropdownPill(
             buttonLabel = catLabel,
             contentDescription = "Filter by category",

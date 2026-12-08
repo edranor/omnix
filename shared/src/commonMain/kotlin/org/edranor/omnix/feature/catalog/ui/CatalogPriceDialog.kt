@@ -74,6 +74,7 @@ private val PRICE_TYPES = listOf("CATALOG", "AUCTION", "RETAIL", "ESTIMATE")
  * @param conditions Available condition grades for selection.
  * @param currencies Available currency rates for selection.
  * @param itemCatalogs Currently associated catalog references on the reference item.
+ * @param categoryId Optional category ID of the reference item used to filter applicable condition grades.
  * @param onDismissRequest Callback invoked to dismiss the dialog.
  * @param onSavePrice Callback delivering the created or updated [ReferenceItemPriceModel] and optional new catalog code.
  */
@@ -87,6 +88,7 @@ fun CatalogPriceDialog(
     conditions: List<ConditionModel>,
     currencies: List<CurrencyModel>,
     itemCatalogs: List<CatalogReference> = emptyList(),
+    categoryId: String? = null,
     onDismissRequest: () -> Unit,
     onSavePrice: (ReferenceItemPriceModel, String?) -> Unit,
 ) {
@@ -122,8 +124,16 @@ fun CatalogPriceDialog(
 
     var newCatalogNumber by remember(priceToEdit) { mutableStateOf("") }
 
-    var selectedConditionId by remember(priceToEdit) { mutableStateOf(priceToEdit?.conditionId) }
+    var selectedConditionId by remember(priceToEdit, referenceItemId, categoryId) { mutableStateOf(priceToEdit?.conditionId) }
     var conditionExpanded by remember { mutableStateOf(false) }
+    val eligibleConditions =
+        remember(conditions, categoryId, selectedConditionId) {
+            filterConditionsForCategory(
+                conditions = conditions,
+                categoryId = categoryId,
+                selectedConditionId = selectedConditionId,
+            )
+        }
 
     var priceText by remember(priceToEdit) {
         mutableStateOf(priceToEdit?.price?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "")
@@ -163,7 +173,7 @@ fun CatalogPriceDialog(
             modifier =
                 Modifier
                     .width(560.dp)
-                    .heightIn(max = 680.dp)
+                    .heightIn(max = 860.dp)
                     .padding(16.dp),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -307,9 +317,9 @@ fun CatalogPriceDialog(
                             isError = isRefBlank,
                             supportingText = {
                                 if (isRefBlank) {
-                                    Text("Required for catalogs not yet on this stamp", color = MaterialTheme.colorScheme.error)
+                                    Text("Required for catalogs not yet on this item", color = MaterialTheme.colorScheme.error)
                                 } else {
-                                    Text("This reference will be added to the stamp's catalogs.")
+                                    Text("This reference will be added to this item's catalogs.")
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -322,7 +332,7 @@ fun CatalogPriceDialog(
                         expanded = conditionExpanded,
                         onExpandedChange = { conditionExpanded = it },
                     ) {
-                        val selectedCond = conditions.find { it.id == selectedConditionId }
+                        val selectedCond = eligibleConditions.find { it.id == selectedConditionId }
                         val condLabel =
                             if (selectedCond != null) {
                                 if (selectedCond.description.isNullOrBlank()) {
@@ -355,7 +365,7 @@ fun CatalogPriceDialog(
                                     conditionExpanded = false
                                 },
                             )
-                            conditions.forEach { cond ->
+                            eligibleConditions.forEach { cond ->
                                 val desc = if (cond.description.isNullOrBlank()) cond.code else "${cond.code} - ${cond.description}"
                                 DropdownMenuItem(
                                     text = { Text(desc) },
@@ -504,7 +514,7 @@ fun CatalogPriceDialog(
                             onClick = {
                                 if (isFormValid && parsedPrice != null && parsedDateNum != null) {
                                     val selectedPub = publishers.find { it.id == selectedPublisherId }
-                                    val selectedCond = conditions.find { it.id == selectedConditionId }
+                                    val selectedCond = eligibleConditions.find { it.id == selectedConditionId }
                                     val publisherName =
                                         if (selectedPublisherId == null) {
                                             null
@@ -555,5 +565,22 @@ fun CatalogPriceDialog(
                 }
             }
         }
+    }
+}
+
+/**
+ * Filters [conditions] to grades matching [categoryId] or universal (`categoryId == null`) grades,
+ * always preserving [selectedConditionId] if set so existing records remain editable.
+ */
+internal fun filterConditionsForCategory(
+    conditions: List<ConditionModel>,
+    categoryId: String?,
+    selectedConditionId: Long? = null,
+): List<ConditionModel> {
+    val normalizedCategoryId = categoryId?.trim()?.takeIf { it.isNotEmpty() } ?: return conditions
+    return conditions.filter { cond ->
+        cond.categoryId == null ||
+            cond.categoryId == normalizedCategoryId ||
+            (selectedConditionId != null && cond.id == selectedConditionId)
     }
 }

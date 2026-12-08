@@ -12,6 +12,7 @@ package org.edranor.omnix.feature.catalog.ui.tabs
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +25,9 @@ import kotlinx.serialization.json.JsonObject
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.DetailFieldData
+import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
+import org.edranor.omnix.feature.valuation.ui.ValuationWorkbenchSection
+import org.edranor.omnix.feature.valuation.ui.resolveValuationViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.table.ColumnAlignment
 import org.edranor.omnix.ui.components.table.DetailLayoutSettings
@@ -47,6 +51,7 @@ fun DetailsTab(
     imageBackground: String = "white",
     columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     priceHistory: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel> = emptyList(),
+    currencies: List<CurrencyModel> = emptyList(),
 ) {
     Column(
         modifier =
@@ -183,6 +188,16 @@ fun DetailsTab(
                         },
                     columns = 3,
                     arrangeVertically = false,
+                )
+            }
+
+            val resolvedValuationViewModel = resolveValuationViewModel()
+            if (resolvedValuationViewModel != null) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                ValuationWorkbenchSection(
+                    item = item,
+                    currencies = currencies,
+                    viewModel = resolvedValuationViewModel,
                 )
             }
         }

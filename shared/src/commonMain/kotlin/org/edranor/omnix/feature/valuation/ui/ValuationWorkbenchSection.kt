@@ -161,17 +161,24 @@ fun ValuationWorkbenchSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
     ) {
-        Text(
-            text = "Valuation Assistant",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Market Data & Comparable Sales",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Shared reference baselines and comparable sales used to value physical copies in Inventory.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         // 1. One-Click Smart Comps Research Launcher
         if (researchLinks.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)) {
                 Text(
-                    text = "Research Live Comps",
+                    text = "Research Live Sales",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -311,14 +318,14 @@ fun ValuationWorkbenchSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Comparable Sales (Comps)",
+                text = "Comparable Sales",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             FilledTonalButton(onClick = { showAddCompDialog = true }) {
                 Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Log Comp")
+                Text("Log Sale")
             }
         }
 
@@ -346,7 +353,7 @@ fun ValuationWorkbenchSection(
 
         if (state.marketComps.isEmpty()) {
             Text(
-                text = "No comparable sales logged yet. Use Research Live Comps above and log realized prices you trust.",
+                text = "No comparable sales logged yet. Use Research Live Sales above and log realized prices you trust.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -405,7 +412,7 @@ fun ValuationWorkbenchSection(
                                     IconButton(onClick = { runCatching { uriHandler.openUri(url) } }) {
                                         Icon(
                                             Icons.AutoMirrored.Outlined.OpenInNew,
-                                            contentDescription = "Open comp URL",
+                                            contentDescription = "Open sale URL",
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
@@ -413,7 +420,7 @@ fun ValuationWorkbenchSection(
                                 IconButton(onClick = { viewModel.toggleCompPinned(comp.id, !comp.isPinned) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.PushPin,
-                                        contentDescription = if (comp.isPinned) "Unpin comp" else "Pin comp",
+                                        contentDescription = if (comp.isPinned) "Unpin sale" else "Pin sale",
                                         tint = if (comp.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp),
                                     )
@@ -421,12 +428,12 @@ fun ValuationWorkbenchSection(
                                 IconButton(onClick = { viewModel.toggleCompExcluded(comp.id, !comp.isExcluded) }) {
                                     Icon(
                                         imageVector = if (comp.isExcluded) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                        contentDescription = if (comp.isExcluded) "Include comp" else "Exclude comp",
+                                        contentDescription = if (comp.isExcluded) "Include sale" else "Exclude sale",
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
                                 IconButton(onClick = { viewModel.deleteComp(comp.id) }) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "Delete comp", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Delete, contentDescription = "Delete sale", modifier = Modifier.size(18.dp))
                                 }
                             }
                         }

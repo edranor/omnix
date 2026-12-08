@@ -209,10 +209,10 @@ object ValuationWorkbenchEngine {
             suggestions.add(
                 ValuationSuggestion(
                     basis = ValuationBasis.COMPS_MEDIAN,
-                    label = "Logged Comps ($stateLabel)",
+                    label = "Comparable Sales ($stateLabel)",
                     amount = stateSummary.median,
                     currencyCode = normalizedTarget,
-                    explanation = "Median of ${stateSummary.includedCount} comp(s) (${formatMoney(
+                    explanation = "Median of ${stateSummary.includedCount} sale(s) (${formatMoney(
                         stateSummary.low,
                         normalizedTarget,
                     )}–${formatMoney(stateSummary.high, normalizedTarget)}$dateHint)",
@@ -225,7 +225,7 @@ object ValuationWorkbenchEngine {
                     suggestions.add(
                         ValuationSuggestion(
                             basis = ValuationBasis.COMPS_MEDIAN,
-                            label = "Pinned Comp (${pinned.sourceName})",
+                            label = "Pinned Sale (${pinned.sourceName})",
                             amount = roundCents(pinnedTotal),
                             currencyCode = normalizedTarget,
                             explanation = "${pinned.saleDate} • ${pinned.gradeLabel ?: stateLabel}",

@@ -174,7 +174,7 @@ fun CategorySelectorChip(
                         fontWeight = if (isCategoryActive) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.widthIn(max = 200.dp),
                     )
                     Icon(
                         imageVector = Icons.Outlined.ArrowDropDown,

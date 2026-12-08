@@ -121,7 +121,7 @@ internal fun MarketCompsAndSpotTab(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Logged Market Comps (${filteredComps.size})",
+                text = "Logged Comparable Sales (${filteredComps.size})",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -133,7 +133,7 @@ internal fun MarketCompsAndSpotTab(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Filter comps...") },
+                placeholder = { Text("Filter comparable sales...") },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
                 modifier = Modifier.width(240.dp),
@@ -144,9 +144,9 @@ internal fun MarketCompsAndSpotTab(
             Text(
                 text =
                     if (state.compSummaries.isEmpty()) {
-                        "No comparable sales logged yet. Log comps from any item's Valuation Assistant section to track market medians here."
+                        "No comparable sales logged yet. Log sales from any item's Market Data & Comparable Sales section or Inventory Specimen Valuation panel."
                     } else {
-                        "No logged comps match your current filter."
+                        "No logged comparable sales match your current filter."
                     },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -281,7 +281,7 @@ private fun CompSummaryCard(
                 )
                 val medianText = "${item.currencyCode} ${formatTwoDecimals(item.medianValue)}"
                 Text(
-                    text = "$stateLabel • ${item.compCount} comp(s) • Median $medianText • Current: $currentText$dateSuffix",
+                    text = "$stateLabel • ${item.compCount} sale(s) • Median $medianText • Current: $currentText$dateSuffix",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
