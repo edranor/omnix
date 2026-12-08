@@ -141,7 +141,13 @@ internal fun QuickPricingGridTab(
     val targetState = grid.targetState.ifBlank { ValuationTriageEngine.DEFAULT_MARKET_STATE }
     val secondaryTargetState =
         grid.secondaryTargetState
-            .ifBlank { if (targetState.equals("used", ignoreCase = true)) "mint_unhinged" else "used" }
+            .ifBlank {
+                if (targetState.equals(ValuationTriageEngine.DEFAULT_MARKET_STATE, ignoreCase = true)) {
+                    "mint_unhinged"
+                } else {
+                    ValuationTriageEngine.DEFAULT_MARKET_STATE
+                }
+            }
     val activeStates =
         remember(grid.sideBySideMode, targetState, secondaryTargetState) {
             if (grid.sideBySideMode && !secondaryTargetState.equals(targetState, ignoreCase = true)) {
@@ -614,7 +620,11 @@ private fun QuickPricingTargetStrip(
                     val toggled = !sideBySideMode
                     val resolvedSecondary =
                         if (secondaryTargetState.equals(targetState, ignoreCase = true)) {
-                            if (targetState.equals("used", ignoreCase = true)) "mint_unhinged" else "used"
+                            if (targetState.equals(ValuationTriageEngine.DEFAULT_MARKET_STATE, ignoreCase = true)) {
+                                "mint_unhinged"
+                            } else {
+                                ValuationTriageEngine.DEFAULT_MARKET_STATE
+                            }
                         } else {
                             secondaryTargetState
                         }

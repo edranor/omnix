@@ -92,7 +92,7 @@ data class QuickPricingFilter(
     val yearTo: Int? = null,
     val ownedOnly: Boolean = false,
     val missingBaselineOnly: Boolean = false,
-    val targetMarketState: String = "used",
+    val targetMarketState: String = ValuationTriageEngine.DEFAULT_MARKET_STATE,
     val targetCatalogSource: String? = null,
     val sortBy: QuickPricingSort = QuickPricingSort.DEFAULT,
 )

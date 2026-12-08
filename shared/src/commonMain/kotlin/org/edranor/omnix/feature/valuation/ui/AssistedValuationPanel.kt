@@ -64,6 +64,7 @@ import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
 import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationSuggestion
+import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
 import org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel
 import org.edranor.omnix.theme.Dimens
@@ -342,7 +343,7 @@ fun AssistedValuationPanel(
         AddMarketCompDialog(
             referenceItemId = referenceItemId,
             defaultCurrency = currency.ifBlank { state.baseCurrency },
-            initialMarketState = inferredState ?: "used",
+            initialMarketState = inferredState ?: ValuationTriageEngine.DEFAULT_MARKET_STATE,
             onDismiss = { showAddCompDialog = false },
             onSave = { comp ->
                 viewModel.saveComp(comp)
@@ -355,7 +356,7 @@ fun AssistedValuationPanel(
         AddCatalogBaselineDialog(
             referenceItemId = referenceItemId,
             defaultCurrency = currency.ifBlank { state.baseCurrency },
-            initialMarketState = inferredState ?: "used",
+            initialMarketState = inferredState ?: ValuationTriageEngine.DEFAULT_MARKET_STATE,
             onDismiss = { showAddBaselineDialog = false },
             onSave = { baseline ->
                 viewModel.saveBaseline(baseline)

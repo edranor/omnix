@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MarketStates
+import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 
 /**
  * Dialog for logging a comparable market sale ("Comp") against a reference item.
@@ -53,12 +54,12 @@ import org.edranor.omnix.feature.valuation.domain.MarketStates
 internal fun AddMarketCompDialog(
     referenceItemId: String,
     defaultCurrency: String,
-    initialMarketState: String = "used",
+    initialMarketState: String = ValuationTriageEngine.DEFAULT_MARKET_STATE,
     onDismiss: () -> Unit,
     onSave: (MarketCompModel) -> Unit,
 ) {
     var selectedState by remember(initialMarketState) {
-        mutableStateOf(initialMarketState.trim().lowercase().ifBlank { "used" })
+        mutableStateOf(initialMarketState.trim().lowercase().ifBlank { ValuationTriageEngine.DEFAULT_MARKET_STATE })
     }
     var stateExpanded by remember { mutableStateOf(false) }
     var gradeLabel by remember { mutableStateOf("") }
@@ -199,12 +200,12 @@ internal fun AddMarketCompDialog(
 internal fun AddCatalogBaselineDialog(
     referenceItemId: String,
     defaultCurrency: String,
-    initialMarketState: String = "used",
+    initialMarketState: String = ValuationTriageEngine.DEFAULT_MARKET_STATE,
     onDismiss: () -> Unit,
     onSave: (CatalogBaselineModel) -> Unit,
 ) {
     var selectedState by remember(initialMarketState) {
-        mutableStateOf(initialMarketState.trim().lowercase().ifBlank { "used" })
+        mutableStateOf(initialMarketState.trim().lowercase().ifBlank { ValuationTriageEngine.DEFAULT_MARKET_STATE })
     }
     var stateExpanded by remember { mutableStateOf(false) }
     var valueStr by remember { mutableStateOf("") }
