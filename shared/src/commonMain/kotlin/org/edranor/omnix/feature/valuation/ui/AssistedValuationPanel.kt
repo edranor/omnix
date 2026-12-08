@@ -59,6 +59,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.valuation.domain.InventoryValuationHistoryModel
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
 import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
@@ -74,7 +75,7 @@ import org.edranor.omnix.theme.Dimens
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod", "LongParameterList")
+@Suppress("ktlint:standard:function-naming", "FunctionName")
 fun AssistedValuationPanel(
     referenceItem: ReferenceItemModel?,
     referenceItemId: String,
@@ -174,48 +175,18 @@ fun AssistedValuationPanel(
             modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
             verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
-            // Header: Basis + Lock Toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = "Specimen Valuation",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "Basis: ${activeBasis.displayLabel}${initialReviewedAt?.take(10)?.let { " • Reviewed $it" }.orEmpty()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (inventoryItemId != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (valuationLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = if (valuationLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text("Lock", style = MaterialTheme.typography.labelMedium)
-                        Switch(
-                            checked = valuationLocked,
-                            onCheckedChange = { locked ->
-                                valuationLocked = locked
-                                onLockChanged?.invoke(locked)
-                            },
-                        )
-                    }
-                }
-            }
+            AssistedValuationHeader(
+                activeBasis = activeBasis,
+                initialReviewedAt = initialReviewedAt,
+                showLockToggle = inventoryItemId != null,
+                valuationLocked = valuationLocked,
+                onLockChanged = { locked ->
+                    valuationLocked = locked
+                    onLockChanged?.invoke(locked)
+                },
+            )
 
-            // Smart Comps Quick Links + Inline Market Data Logging
+            // Research Quick Links + Inline Market Data Logging
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -245,96 +216,19 @@ fun AssistedValuationPanel(
                 }
             }
 
-            // Suggestions list
-            if (suggestions.isEmpty()) {
-                Text(
-                    text = "No valuation signals yet. Research live sales above and click Log Sale or Add Baseline to populate suggestions.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    suggestions.forEach { suggestion ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = suggestion.label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Text(
-                                        text = suggestion.explanation,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        text = "${suggestion.currencyCode} ${formatTwoDecimals(suggestion.amount)}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                    FilledTonalButton(
-                                        onClick = {
-                                            activeBasis = suggestion.basis
-                                            onApplySuggestion(suggestion)
-                                        },
-                                    ) {
-                                        Text("Apply")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            AssistedValuationSuggestionsList(
+                suggestions = suggestions,
+                onApplySuggestion = { suggestion ->
+                    activeBasis = suggestion.basis
+                    onApplySuggestion(suggestion)
+                },
+            )
 
-            // Valuation History (when editing an existing inventory item)
             if (state.valuationHistory.isNotEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = "Valuation History (${state.valuationHistory.size})",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    state.valuationHistory.take(5).forEach { entry ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "${entry.valuationDate} • ${entry.valuationBasis.displayLabel} • ${entry.currency} ${formatTwoDecimals(
-                                    entry.value,
-                                )}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(
-                                onClick = { viewModel.deleteHistoryEntry(entry.id) },
-                                modifier = Modifier.size(28.dp),
-                            ) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Delete history entry", modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                }
+                ValuationHistorySection(
+                    history = state.valuationHistory,
+                    onDeleteEntry = { viewModel.deleteHistoryEntry(it) },
+                )
             }
         }
     }
@@ -350,4 +244,148 @@ fun AssistedValuationPanel(
         onSaveComp = { viewModel.saveComp(it) },
         onSaveBaseline = { viewModel.saveBaseline(it) },
     )
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun AssistedValuationHeader(
+    activeBasis: ValuationBasis,
+    initialReviewedAt: String?,
+    showLockToggle: Boolean,
+    valuationLocked: Boolean,
+    onLockChanged: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column {
+            Text(
+                text = "Specimen Valuation",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Basis: ${activeBasis.displayLabel}${initialReviewedAt?.take(10)?.let { " • Reviewed $it" }.orEmpty()}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (showLockToggle) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = if (valuationLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = if (valuationLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text("Lock", style = MaterialTheme.typography.labelMedium)
+                Switch(
+                    checked = valuationLocked,
+                    onCheckedChange = onLockChanged,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun AssistedValuationSuggestionsList(
+    suggestions: List<ValuationSuggestion>,
+    onApplySuggestion: (ValuationSuggestion) -> Unit,
+) {
+    if (suggestions.isEmpty()) {
+        Text(
+            text = "No valuation signals yet. Research live sales above and click Log Sale or Add Baseline to populate suggestions.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        suggestions.forEach { suggestion ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = suggestion.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = suggestion.explanation,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "${suggestion.currencyCode} ${formatTwoDecimals(suggestion.amount)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        FilledTonalButton(onClick = { onApplySuggestion(suggestion) }) {
+                            Text("Apply")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun ValuationHistorySection(
+    history: List<InventoryValuationHistoryModel>,
+    onDeleteEntry: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = "Valuation History (${history.size})",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
+        history.take(5).forEach { entry ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${entry.valuationDate} • ${entry.valuationBasis.displayLabel} • ${entry.currency} ${formatTwoDecimals(
+                        entry.value,
+                    )}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = { onDeleteEntry(entry.id) },
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Icon(Icons.Outlined.Delete, contentDescription = "Delete history entry", modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
 }
