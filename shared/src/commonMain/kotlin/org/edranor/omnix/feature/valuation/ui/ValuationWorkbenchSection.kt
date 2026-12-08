@@ -443,29 +443,16 @@ fun ValuationWorkbenchSection(
         }
     }
 
-    if (showAddCompDialog) {
-        AddMarketCompDialog(
-            referenceItemId = item.id,
-            defaultCurrency = baseCurrency,
-            onDismiss = { showAddCompDialog = false },
-            onSave = { comp ->
-                viewModel.saveComp(comp)
-                showAddCompDialog = false
-            },
-        )
-    }
-
-    if (showAddBaselineDialog) {
-        AddCatalogBaselineDialog(
-            referenceItemId = item.id,
-            defaultCurrency = baseCurrency,
-            onDismiss = { showAddBaselineDialog = false },
-            onSave = { baseline ->
-                viewModel.saveBaseline(baseline)
-                showAddBaselineDialog = false
-            },
-        )
-    }
+    MarketDataEntryDialogs(
+        referenceItemId = item.id,
+        defaultCurrency = baseCurrency,
+        showAddCompDialog = showAddCompDialog,
+        showAddBaselineDialog = showAddBaselineDialog,
+        onDismissCompDialog = { showAddCompDialog = false },
+        onDismissBaselineDialog = { showAddBaselineDialog = false },
+        onSaveComp = { viewModel.saveComp(it) },
+        onSaveBaseline = { viewModel.saveBaseline(it) },
+    )
 }
 
 internal fun formatTwoDecimals(value: Double): String {

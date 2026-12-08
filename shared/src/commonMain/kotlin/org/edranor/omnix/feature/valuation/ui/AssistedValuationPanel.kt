@@ -339,29 +339,15 @@ fun AssistedValuationPanel(
         }
     }
 
-    if (showAddCompDialog) {
-        AddMarketCompDialog(
-            referenceItemId = referenceItemId,
-            defaultCurrency = currency.ifBlank { state.baseCurrency },
-            initialMarketState = inferredState ?: ValuationTriageEngine.DEFAULT_MARKET_STATE,
-            onDismiss = { showAddCompDialog = false },
-            onSave = { comp ->
-                viewModel.saveComp(comp)
-                showAddCompDialog = false
-            },
-        )
-    }
-
-    if (showAddBaselineDialog) {
-        AddCatalogBaselineDialog(
-            referenceItemId = referenceItemId,
-            defaultCurrency = currency.ifBlank { state.baseCurrency },
-            initialMarketState = inferredState ?: ValuationTriageEngine.DEFAULT_MARKET_STATE,
-            onDismiss = { showAddBaselineDialog = false },
-            onSave = { baseline ->
-                viewModel.saveBaseline(baseline)
-                showAddBaselineDialog = false
-            },
-        )
-    }
+    MarketDataEntryDialogs(
+        referenceItemId = referenceItemId,
+        defaultCurrency = currency.ifBlank { state.baseCurrency },
+        initialMarketState = inferredState ?: ValuationTriageEngine.DEFAULT_MARKET_STATE,
+        showAddCompDialog = showAddCompDialog,
+        showAddBaselineDialog = showAddBaselineDialog,
+        onDismissCompDialog = { showAddCompDialog = false },
+        onDismissBaselineDialog = { showAddBaselineDialog = false },
+        onSaveComp = { viewModel.saveComp(it) },
+        onSaveBaseline = { viewModel.saveBaseline(it) },
+    )
 }

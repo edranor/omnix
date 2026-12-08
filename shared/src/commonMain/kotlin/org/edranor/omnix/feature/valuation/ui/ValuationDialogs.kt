@@ -293,3 +293,46 @@ internal fun AddCatalogBaselineDialog(
         },
     )
 }
+
+/**
+ * Shared host for logging comparable sales and state catalog baselines against a reference item.
+ */
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
+internal fun MarketDataEntryDialogs(
+    referenceItemId: String,
+    defaultCurrency: String,
+    initialMarketState: String = ValuationTriageEngine.DEFAULT_MARKET_STATE,
+    showAddCompDialog: Boolean,
+    showAddBaselineDialog: Boolean,
+    onDismissCompDialog: () -> Unit,
+    onDismissBaselineDialog: () -> Unit,
+    onSaveComp: (MarketCompModel) -> Unit,
+    onSaveBaseline: (CatalogBaselineModel) -> Unit,
+) {
+    if (showAddCompDialog) {
+        AddMarketCompDialog(
+            referenceItemId = referenceItemId,
+            defaultCurrency = defaultCurrency,
+            initialMarketState = initialMarketState,
+            onDismiss = onDismissCompDialog,
+            onSave = { comp ->
+                onSaveComp(comp)
+                onDismissCompDialog()
+            },
+        )
+    }
+
+    if (showAddBaselineDialog) {
+        AddCatalogBaselineDialog(
+            referenceItemId = referenceItemId,
+            defaultCurrency = defaultCurrency,
+            initialMarketState = initialMarketState,
+            onDismiss = onDismissBaselineDialog,
+            onSave = { baseline ->
+                onSaveBaseline(baseline)
+                onDismissBaselineDialog()
+            },
+        )
+    }
+}
