@@ -277,13 +277,24 @@ internal fun CatalogPageScanStep(
                 },
                 label = { Text("Local Ollama") },
             )
-            OutlinedTextField(
-                value = scanForm.aiModel,
-                onValueChange = { value -> onUpdateScanForm { it.copy(aiModel = value) } },
-                label = { Text("Model") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
+            if (scanForm.aiProvider == BaselineExtractorRequest.PROVIDER_OLLAMA) {
+                OllamaModelDropdownField(
+                    value = scanForm.aiModel,
+                    onValueChange = { value -> onUpdateScanForm { it.copy(aiModel = value) } },
+                    ollamaUrl = scanForm.ollamaUrl,
+                    label = "Model",
+                    enabled = !scanForm.isExtracting,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                OutlinedTextField(
+                    value = scanForm.aiModel,
+                    onValueChange = { value -> onUpdateScanForm { it.copy(aiModel = value) } },
+                    label = { Text("Model") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
 
         Row(

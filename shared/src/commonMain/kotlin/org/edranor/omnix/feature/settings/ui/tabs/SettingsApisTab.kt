@@ -77,6 +77,7 @@ import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.feature.api.ApiServerStatus
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
+import org.edranor.omnix.feature.valuation.ui.OllamaModelDropdownField
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopFormField
 import org.edranor.omnix.ui.components.TooltipIconButton
@@ -454,12 +455,12 @@ private fun AiVisionModelsSettingsSection(
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedTextField(
+            OllamaModelDropdownField(
                 value = ollamaModelInput,
                 onValueChange = { ollamaModelInput = it },
-                label = { Text("Default Ollama Vision Model") },
-                placeholder = { Text("e.g. qwen2.5vl") },
-                singleLine = true,
+                ollamaUrl = ollamaUrlInput,
+                label = "Default Ollama Vision Model",
+                placeholder = "e.g. qwen3-vl:8b-instruct",
                 modifier = Modifier.weight(1f),
             )
         }
