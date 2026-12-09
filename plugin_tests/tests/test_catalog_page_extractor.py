@@ -266,6 +266,7 @@ class TestCatalogPageExtractor(unittest.TestCase):
     def test_stanley_gibbons_gbp_converts_bare_pence_integers_and_preserves_pounds(self):
         def fake_vision(_b64, _mime, prompt, _req):
             self.assertIn("Copy prices verbatim as strings", prompt)
+            self.assertIn("FIRST (leftmost, normal-weight) number is catalog_code", prompt)
             return json.dumps(
                 {
                     "baselines": [

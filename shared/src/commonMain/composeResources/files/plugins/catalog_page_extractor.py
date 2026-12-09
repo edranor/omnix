@@ -359,7 +359,8 @@ def build_extraction_prompt(
         "- Combine indented variety letters (a., b., Wi.) with the parent number above them (e.g. 468a, 468b). "
         "If a variety letter appears at the very top before any full number, output just the letter (e.g. \"b\").\n"
         f"{price_rule}"
-        "- Ignore dates (e.g. 29.12.47), face values (e.g. 1s., 3d.), bold design numbers (e.g. 129, 130), and 'Set of N' lines.\n"
+        "- When a row starts with two numbers (e.g. '479  134  ½d. green'), the FIRST (leftmost, normal-weight) number is catalog_code ('479'); IGNORE the second bold design-type number ('134').\n"
+        "- Ignore dates (e.g. 29.12.47), face values (e.g. 1s., 3d.), and 'Set of N' lines.\n"
         "Return ONLY valid JSON:\n"
         f"{example_json}"
     )

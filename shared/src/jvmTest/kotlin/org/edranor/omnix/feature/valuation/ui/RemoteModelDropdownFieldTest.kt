@@ -81,4 +81,51 @@ class RemoteModelDropdownFieldTest {
         composeTestRule.onNodeWithContentDescription("Select Ollama model").performClick()
         composeTestRule.onNodeWithText("Ollama unavailable (Connection refused)").assertIsDisplayed()
     }
+
+    @Test
+    fun showsCapabilityBadgesAndWarningForTextOnlyModel() {
+        var selected = "qwen2.5:32b"
+        composeTestRule.setContent {
+            MaterialTheme {
+                RemoteModelOptionsDropdownField(
+                    value = selected,
+                    onValueChange = { selected = it },
+                    label = "Model",
+                    copy =
+                        RemoteModelDropdownCopy(
+                            providerName = "Ollama",
+                            placeholder = "e.g. qwen2.5vl",
+                        ),
+                    reloadKey = "badge-key",
+                    fetchModelOptions = {
+                        Result.success(
+                            listOf(
+                                RemoteModelOption(id = "qwen2.5vl:32b", badge = "Vision", isWarning = false),
+                                RemoteModelOption(id = "qwen2.5:32b", badge = "Text-only", isWarning = true),
+                            ),
+                        )
+                    },
+                    warningMessage = { current, options ->
+                        if (options.firstOrNull { it.id == current }?.isWarning == true) {
+                            "Text-only model — image scanning requires a vision model."
+                        } else {
+                            null
+                        }
+                    },
+                )
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule
+            .onNodeWithText("Text-only model — image scanning requires a vision model.")
+            .assertIsDisplayed()
+
+        composeTestRule.onNodeWithContentDescription("Select Ollama model").performClick()
+        composeTestRule.onNodeWithText("Vision").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Text-only").assertIsDisplayed()
+        composeTestRule.onNodeWithText("qwen2.5vl:32b").assertIsDisplayed().performClick()
+
+        assertEquals("qwen2.5vl:32b", selected)
+    }
 }

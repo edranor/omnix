@@ -33,11 +33,52 @@ import kotlinx.serialization.json.contentOrNull
 import org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest
 
 /**
+ * Installed Ollama model metadata returned by `GET /api/tags`.
+ */
+data class OllamaModelInfo(
+    val name: String,
+    val supportsVision: Boolean,
+)
+
+/**
  * Lightweight client for querying locally installed Ollama models via `GET /api/tags`.
  */
 object OllamaModelsClient {
     private const val CONNECT_TIMEOUT_MS = 2_500L
     private const val REQUEST_TIMEOUT_MS = 5_000L
+
+    private val visionFamilyKeywords =
+        setOf(
+            "clip",
+            "mllama",
+            "llava",
+            "gemma3",
+            "gemma4",
+            "llama4",
+            "mistral3",
+            "pixtral",
+            "moondream",
+            "minicpm",
+            "internvl",
+            "bakllava",
+        )
+
+    private val visionNameTokens =
+        listOf(
+            "llava",
+            "gemma3",
+            "gemma4",
+            "llama4",
+            "pixtral",
+            "moondream",
+            "minicpm-v",
+            "bakllava",
+            "internvl",
+            "mistral-small3",
+            "vision",
+        )
+
+    private val visionVlRegex = Regex("""(?:^|[^a-z])vl(?:[^a-z]|$)|[0-9]vl(?:[^a-z]|$)""")
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -55,6 +96,13 @@ object OllamaModelsClient {
      * Fetches the sorted list of installed model names from `<ollamaUrl>/api/tags`.
      */
     suspend fun fetchInstalledModels(ollamaUrl: String = BaselineExtractorRequest.DEFAULT_OLLAMA_URL): Result<List<String>> =
+        fetchInstalledModelInfo(ollamaUrl).map { models -> models.map { it.name } }
+
+    /**
+     * Fetches installed Ollama models with heuristic vision-capability detection, sorted with
+     * vision-capable models first and then alphabetically.
+     */
+    suspend fun fetchInstalledModelInfo(ollamaUrl: String = BaselineExtractorRequest.DEFAULT_OLLAMA_URL): Result<List<OllamaModelInfo>> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val base = ollamaUrl.trim().ifEmpty { BaselineExtractorRequest.DEFAULT_OLLAMA_URL }.trimEnd('/')
@@ -62,15 +110,22 @@ object OllamaModelsClient {
                 check(response.status.isSuccess()) {
                     "Ollama returned HTTP ${response.status.value}"
                 }
-                parseTagsResponse(response.bodyAsText())
+                parseTagsWithCapabilities(response.bodyAsText())
             }
         }
 
     /**
      * Parses Ollama's `/api/tags` JSON payload (`{"models": [{"name": "..."}]}`) into a sorted,
-     * deduplicated list of model names.
+     * deduplicated list of model names (vision-capable models first).
      */
-    fun parseTagsResponse(rawJson: String): List<String> {
+    fun parseTagsResponse(rawJson: String): List<String> = parseTagsWithCapabilities(rawJson).map { it.name }
+
+    /**
+     * Parses Ollama's `/api/tags` JSON payload into [OllamaModelInfo] entries, detecting vision
+     * support from `details.family`, `details.families`, and the model name. Vision-capable
+     * models are sorted first, then alphabetically.
+     */
+    fun parseTagsWithCapabilities(rawJson: String): List<OllamaModelInfo> {
         val root = json.parseToJsonElement(rawJson) as? JsonObject ?: return emptyList()
         val models = root["models"] as? JsonArray ?: return emptyList()
         return models
@@ -78,8 +133,58 @@ object OllamaModelsClient {
                 val obj = elem as? JsonObject ?: return@mapNotNull null
                 val name = (obj["name"] as? JsonPrimitive)?.contentOrNull?.trim()
                 val model = (obj["model"] as? JsonPrimitive)?.contentOrNull?.trim()
-                (name?.takeIf { it.isNotEmpty() } ?: model?.takeIf { it.isNotEmpty() })
-            }.distinct()
-            .sortedBy { it.lowercase() }
+                val resolvedName = name?.takeIf { it.isNotEmpty() } ?: model?.takeIf { it.isNotEmpty() }
+                resolvedName?.let {
+                    val families = extractFamilies(obj["details"] as? JsonObject)
+                    OllamaModelInfo(
+                        name = it,
+                        supportsVision = isLikelyVisionModel(it, families),
+                    )
+                }
+            }.distinctBy { it.name }
+            .sortedWith(
+                compareByDescending<OllamaModelInfo> { it.supportsVision }
+                    .thenBy { it.name.lowercase() },
+            )
+    }
+
+    /**
+     * Returns true when an Ollama model name or its reported `details.families` indicates
+     * multimodal/vision support.
+     */
+    fun isLikelyVisionModel(
+        name: String,
+        families: List<String> = emptyList(),
+    ): Boolean {
+        val hasVisionFamily =
+            families.any { rawFamily ->
+                val family = rawFamily.trim().lowercase()
+                family.isNotEmpty() &&
+                    (
+                        family.contains("vl") ||
+                            family.contains("vision") ||
+                            visionFamilyKeywords.any { keyword -> family.contains(keyword) }
+                    )
+            }
+        if (hasVisionFamily) return true
+
+        val normalizedName = name.trim().lowercase()
+        if (normalizedName.isEmpty()) return false
+        return visionVlRegex.containsMatchIn(normalizedName) ||
+            visionNameTokens.any { token -> normalizedName.contains(token) }
+    }
+
+    private fun extractFamilies(details: JsonObject?): List<String> {
+        if (details == null) return emptyList()
+        val result = mutableListOf<String>()
+        (details["family"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            result.add(it)
+        }
+        (details["families"] as? JsonArray)?.forEach { elem ->
+            (elem as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                result.add(it)
+            }
+        }
+        return result
     }
 }

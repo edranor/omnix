@@ -17,10 +17,13 @@
 
 package org.edranor.omnix.feature.valuation.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Refresh
@@ -31,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +60,16 @@ internal data class RemoteModelDropdownCopy(
 )
 
 /**
+ * A single selectable model entry in [RemoteModelOptionsDropdownField], with an optional
+ * capability badge (e.g. "Vision" or "Text-only").
+ */
+internal data class RemoteModelOption(
+    val id: String,
+    val badge: String? = null,
+    val isWarning: Boolean = false,
+)
+
+/**
  * Shared editable AI model selector backed by live remote model discovery (used by both
  * Ollama `/api/tags` and OpenCode Go `/models`).
  */
@@ -71,17 +85,48 @@ internal fun RemoteModelDropdownField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    RemoteModelOptionsDropdownField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        copy = copy,
+        reloadKey = reloadKey,
+        fetchModelOptions = {
+            fetchModels().map { names -> names.map { RemoteModelOption(id = it) } }
+        },
+        modifier = modifier,
+        enabled = enabled,
+    )
+}
+
+/**
+ * Shared editable AI model selector supporting capability badges and an optional inline
+ * warning message below the field.
+ */
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList", "LongMethod")
+internal fun RemoteModelOptionsDropdownField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    copy: RemoteModelDropdownCopy,
+    reloadKey: Any?,
+    fetchModelOptions: suspend () -> Result<List<RemoteModelOption>>,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    warningMessage: (String, List<RemoteModelOption>) -> String? = { _, _ -> null },
+) {
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
-    var availableModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var availableModels by remember { mutableStateOf<List<RemoteModelOption>>(emptyList()) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
     fun reloadModels() {
         scope.launch {
             isLoading = true
             loadError = null
-            fetchModels()
+            fetchModelOptions()
                 .onSuccess { models ->
                     availableModels = models
                     if (models.isEmpty()) {
@@ -104,13 +149,25 @@ internal fun RemoteModelDropdownField(
         }
     }
 
+    val activeWarning = warningMessage(value, availableModels)
+
     Box(modifier = modifier) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             enabled = enabled,
+            isError = activeWarning != null,
             label = { Text(label) },
             placeholder = { Text(copy.placeholder) },
+            supportingText =
+                activeWarning?.let { message ->
+                    {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             trailingIcon = {
@@ -150,23 +207,51 @@ internal fun RemoteModelDropdownField(
             onDismissRequest = { expanded = false },
         ) {
             if (availableModels.isNotEmpty()) {
-                availableModels.forEach { modelName ->
-                    val isSelected = modelName.equals(value.trim(), ignoreCase = true)
+                availableModels.forEach { option ->
+                    val isSelected = option.id.equals(value.trim(), ignoreCase = true)
                     DropdownMenuItem(
                         text = {
-                            Text(
-                                text = modelName,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                color =
-                                    if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = option.id,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color =
+                                        if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                )
+                                option.badge?.let { badgeText ->
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color =
+                                            if (option.isWarning) {
+                                                MaterialTheme.colorScheme.errorContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            },
+                                    ) {
+                                        Text(
+                                            text = badgeText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color =
+                                                if (option.isWarning) {
+                                                    MaterialTheme.colorScheme.onErrorContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                },
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
                         },
                         onClick = {
-                            onValueChange(modelName)
+                            onValueChange(option.id)
                             expanded = false
                         },
                     )

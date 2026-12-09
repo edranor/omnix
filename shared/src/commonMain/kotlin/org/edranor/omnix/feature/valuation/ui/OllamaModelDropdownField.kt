@@ -35,7 +35,7 @@ internal fun OllamaModelDropdownField(
     placeholder: String = "e.g. qwen3-vl:8b-instruct",
     enabled: Boolean = true,
 ) {
-    RemoteModelDropdownField(
+    RemoteModelOptionsDropdownField(
         value = value,
         onValueChange = onValueChange,
         label = label,
@@ -46,8 +46,32 @@ internal fun OllamaModelDropdownField(
                 emptyMessage = "No models installed in Ollama",
             ),
         reloadKey = ollamaUrl,
-        fetchModels = { OllamaModelsClient.fetchInstalledModels(ollamaUrl) },
+        fetchModelOptions = {
+            OllamaModelsClient.fetchInstalledModelInfo(ollamaUrl).map { models ->
+                models.map { info ->
+                    RemoteModelOption(
+                        id = info.name,
+                        badge = if (info.supportsVision) "Vision" else "Text-only",
+                        isWarning = !info.supportsVision,
+                    )
+                }
+            }
+        },
         modifier = modifier,
         enabled = enabled,
+        warningMessage = { currentValue, options ->
+            val trimmed = currentValue.trim()
+            if (trimmed.isEmpty()) {
+                null
+            } else {
+                val matched = options.firstOrNull { it.id.equals(trimmed, ignoreCase = true) }
+                val isTextOnly = matched?.isWarning ?: !OllamaModelsClient.isLikelyVisionModel(trimmed)
+                if (isTextOnly) {
+                    "Text-only model — image scanning requires a vision model (e.g. qwen2.5vl, qwen3-vl, gemma3)."
+                } else {
+                    null
+                }
+            }
+        },
     )
 }

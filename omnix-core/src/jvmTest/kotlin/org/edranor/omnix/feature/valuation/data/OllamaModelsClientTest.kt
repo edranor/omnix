@@ -19,6 +19,8 @@ package org.edranor.omnix.feature.valuation.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class OllamaModelsClientTest {
     @Test
@@ -37,6 +39,49 @@ class OllamaModelsClientTest {
 
         val parsed = OllamaModelsClient.parseTagsResponse(sample)
         assertEquals(listOf("llava:latest", "qwen2.5vl:7b", "qwen3-vl:8b-instruct"), parsed)
+    }
+
+    @Test
+    fun testParseTagsWithCapabilitiesDetectsVisionAndSortsVisionFirst() {
+        val sample =
+            """
+            {
+              "models": [
+                {"name": "qwen2.5:32b", "details": {"family": "qwen2", "families": ["qwen2"]}},
+                {"name": "llama3.2:3b", "details": {"family": "llama", "families": ["llama"]}},
+                {"name": "qwen2.5vl:32b", "details": {"family": "qwen25vl", "families": ["qwen25vl"]}},
+                {"name": "gemma3:27b", "details": {"family": "gemma3", "families": ["gemma3"]}},
+                {"name": "custom-vision:latest", "details": {"family": "llama", "families": ["llama", "clip"]}}
+              ]
+            }
+            """.trimIndent()
+
+        val parsed = OllamaModelsClient.parseTagsWithCapabilities(sample)
+        assertEquals(
+            listOf(
+                OllamaModelInfo(name = "custom-vision:latest", supportsVision = true),
+                OllamaModelInfo(name = "gemma3:27b", supportsVision = true),
+                OllamaModelInfo(name = "qwen2.5vl:32b", supportsVision = true),
+                OllamaModelInfo(name = "llama3.2:3b", supportsVision = false),
+                OllamaModelInfo(name = "qwen2.5:32b", supportsVision = false),
+            ),
+            parsed,
+        )
+    }
+
+    @Test
+    fun testIsLikelyVisionModelDistinguishesVisionFromTextOnlyModels() {
+        assertTrue(OllamaModelsClient.isLikelyVisionModel("qwen2.5vl:32b"))
+        assertTrue(OllamaModelsClient.isLikelyVisionModel("qwen3-vl:8b-instruct"))
+        assertTrue(OllamaModelsClient.isLikelyVisionModel("llama3.2-vision:11b"))
+        assertTrue(OllamaModelsClient.isLikelyVisionModel("gemma3:12b"))
+        assertTrue(OllamaModelsClient.isLikelyVisionModel("llava:latest"))
+        assertTrue(OllamaModelsClient.isLikelyVisionModel("my-model:latest", listOf("mllama")))
+
+        assertFalse(OllamaModelsClient.isLikelyVisionModel("qwen2.5:32b", listOf("qwen2")))
+        assertFalse(OllamaModelsClient.isLikelyVisionModel("llama3.2:3b", listOf("llama")))
+        assertFalse(OllamaModelsClient.isLikelyVisionModel("deepseek-r1:14b", listOf("qwen2")))
+        assertFalse(OllamaModelsClient.isLikelyVisionModel("eval-model:latest"))
     }
 
     @Test
