@@ -80,8 +80,11 @@ import org.jetbrains.compose.resources.stringResource
  * @param editingCountry The country currently being edited, or null if not editing.
  * @param deletingCountry The country pending deletion confirmation, or null if not deleting.
  * @param isAdding Flag indicating if the user is in the process of adding a new country.
+ * @param isStorefrontEnabled Whether Storefront sales channel selection is enabled.
+ * @param availableChannels Available Storefront sales channels.
  * @param appError Error message to display, if any.
  * @param countryDefaultCatalogs Map of category IDs to default publisher IDs for the editing country.
+ * @param countryDefaultCatalogYears Map of category IDs to optional default edition years for the editing country.
  * @param onSetAdding Callback to toggle the adding state.
  * @param onSetEditing Callback to set or clear the country being edited.
  * @param onAttemptDelete Callback when deletion of a country is initiated.
@@ -103,6 +106,7 @@ fun CountryEditor(
     availableChannels: List<SalesChannelModel> = emptyList(),
     appError: String?,
     countryDefaultCatalogs: Map<String, String?>,
+    countryDefaultCatalogYears: Map<String, Int?> = emptyMap(),
     onSetAdding: (Boolean) -> Unit,
     onSetEditing: (CountryModel?) -> Unit,
     onAttemptDelete: (CountryModel) -> Unit,
@@ -114,6 +118,7 @@ fun CountryEditor(
         displayName: String,
         defaultCatalogs: Map<String, String?>,
         defaultChannel: String,
+        defaultCatalogYears: Map<String, Int?>,
     ) -> Unit,
     onClearError: () -> Unit,
 ) {
@@ -205,6 +210,7 @@ fun CountryEditor(
                         catalogs = catalogs,
                         categories = categories,
                         countryDefaultCatalogs = countryDefaultCatalogs,
+                        countryDefaultCatalogYears = countryDefaultCatalogYears,
                         isStorefrontEnabled = isStorefrontEnabled,
                         availableChannels = availableChannels,
                         onClose = {
@@ -259,10 +265,18 @@ private fun CountryInspectorPane(
     catalogs: List<PublisherModel>,
     categories: List<CategoryModel>,
     countryDefaultCatalogs: Map<String, String?>,
+    countryDefaultCatalogYears: Map<String, Int?>,
     isStorefrontEnabled: Boolean,
     availableChannels: List<SalesChannelModel>,
     onClose: () -> Unit,
-    onSave: (name: String, code: String, displayName: String, defaultCatalogs: Map<String, String?>, defaultChannel: String) -> Unit,
+    onSave: (
+        name: String,
+        code: String,
+        displayName: String,
+        defaultCatalogs: Map<String, String?>,
+        defaultChannel: String,
+        defaultCatalogYears: Map<String, Int?>,
+    ) -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
     var name by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.name ?: "") }
@@ -272,6 +286,9 @@ private fun CountryInspectorPane(
 
     var defaultCatalogs by remember(isAdding, editingCountry, countryDefaultCatalogs) {
         mutableStateOf(countryDefaultCatalogs)
+    }
+    var defaultCatalogYearTexts by remember(isAdding, editingCountry, countryDefaultCatalogYears) {
+        mutableStateOf(countryDefaultCatalogYears.mapValues { it.value?.toString().orEmpty() })
     }
 
     val focusRequester = remember { FocusRequester() }
@@ -390,43 +407,80 @@ private fun CountryInspectorPane(
                     val currentCatalogId = defaultCatalogs[category.id]
                     val selectedCatalog = catalogs.find { it.id == currentCatalogId }
                     val displayValue = if (selectedCatalog != null) "${selectedCatalog.code} - ${selectedCatalog.name}" else "None"
+                    val yearText = defaultCatalogYearTexts[category.id].orEmpty()
+                    val yearError =
+                        currentCatalogId != null &&
+                            yearText.isNotBlank() &&
+                            yearText.toIntOrNull()?.let { it in 1900..2100 } != true
 
-                    DesktopDropdownField(
-                        label = "${category.name} Default Catalog",
-                        value = displayValue,
-                        expanded = dropdownExpanded,
-                        onExpandedChange = { dropdownExpanded = it },
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top,
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.none)) },
-                            onClick = {
-                                val newMap = defaultCatalogs.toMutableMap()
-                                newMap.remove(category.id)
-                                defaultCatalogs = newMap
-                                dropdownExpanded = false
-                            },
-                        )
-                        catalogs.forEach { cat ->
+                        DesktopDropdownField(
+                            label = "${category.name} Default Catalog",
+                            value = displayValue,
+                            expanded = dropdownExpanded,
+                            onExpandedChange = { dropdownExpanded = it },
+                            modifier = Modifier.weight(1f),
+                        ) {
                             DropdownMenuItem(
-                                text = { Text("${cat.code} - ${cat.name}") },
+                                text = { Text(stringResource(Res.string.none)) },
                                 onClick = {
                                     val newMap = defaultCatalogs.toMutableMap()
-                                    newMap[category.id] = cat.id
+                                    newMap.remove(category.id)
                                     defaultCatalogs = newMap
+                                    defaultCatalogYearTexts = defaultCatalogYearTexts - category.id
                                     dropdownExpanded = false
                                 },
                             )
+                            catalogs.forEach { cat ->
+                                DropdownMenuItem(
+                                    text = { Text("${cat.code} - ${cat.name}") },
+                                    onClick = {
+                                        val newMap = defaultCatalogs.toMutableMap()
+                                        newMap[category.id] = cat.id
+                                        defaultCatalogs = newMap
+                                        dropdownExpanded = false
+                                    },
+                                )
+                            }
                         }
+                        DesktopFormField(
+                            label = "Year",
+                            value = yearText,
+                            onValueChange = { value ->
+                                defaultCatalogYearTexts =
+                                    defaultCatalogYearTexts + (category.id to value.filter(Char::isDigit).take(4))
+                            },
+                            placeholder = selectedCatalog?.defaultEditionYear?.toString() ?: "Inherit",
+                            enabled = currentCatalogId != null,
+                            isError = yearError,
+                            modifier = Modifier.width(104.dp),
+                        )
                     }
                 }
             }
         }
 
+        val hasInvalidYear =
+            categories.any { category ->
+                val catId = defaultCatalogs[category.id]
+                val raw = defaultCatalogYearTexts[category.id].orEmpty().trim()
+                catId != null && raw.isNotEmpty() && raw.toIntOrNull()?.let { it in 1900..2100 } != true
+            }
         DesktopInspectorFooter(
             onCancel = onClose,
-            onSave = { onSave(name, code, displayName, defaultCatalogs, defaultChannel) },
+            onSave = {
+                val parsedYears =
+                    defaultCatalogYearTexts.mapValues { (catId, raw) ->
+                        if (defaultCatalogs[catId] == null) null else raw.trim().toIntOrNull()?.takeIf { it in 1900..2100 }
+                    }
+                onSave(name, code, displayName, defaultCatalogs, defaultChannel, parsedYears)
+            },
             onDelete = onDelete,
-            saveEnabled = name.isNotBlank() && code.isNotBlank(),
+            saveEnabled = name.isNotBlank() && code.isNotBlank() && !hasInvalidYear,
             saveText = if (isAdding) "Create Country" else "Save Changes",
         )
     }

@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -65,6 +66,7 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest
 import org.edranor.omnix.feature.valuation.domain.BaselineExtractorResponse
 import org.edranor.omnix.feature.valuation.domain.BaselineImportOptions
+import org.edranor.omnix.feature.valuation.domain.BaselineImportPreferences
 import org.edranor.omnix.feature.valuation.domain.BaselineImportPreviewRow
 import org.edranor.omnix.feature.valuation.domain.BaselineImportRowStatus
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineImportPreview
@@ -84,6 +86,7 @@ internal data class BaselineImportDialogCallbacks(
     val onUnbindPhotoBridge: (() -> Unit)? = null,
     val onPreview: suspend (String, BaselineImportOptions) -> CatalogBaselineImportPreview,
     val onCommit: (List<BaselineImportPreviewRow>) -> Unit,
+    val onSavePreferences: ((BaselineImportPreferences) -> Unit)? = null,
     val onDismiss: () -> Unit,
 )
 
@@ -102,42 +105,83 @@ internal fun CatalogBaselineImportDialog(
     callbacks: BaselineImportDialogCallbacks,
 ) {
     val scope = rememberCoroutineScope()
-    var scanMode by remember { mutableStateOf(false) }
+    val savedPrefs = state.baselineImportPrefs
+    var scanMode by remember { mutableStateOf(savedPrefs.scanMode && callbacks.onExtractFromImage != null) }
     var rawText by remember { mutableStateOf("") }
     var loadedFileName by remember { mutableStateOf<String?>(null) }
     var fileLoadError by remember { mutableStateOf<String?>(null) }
     var savedArchivePath by remember { mutableStateOf<String?>(null) }
 
-    var categoryId by remember { mutableStateOf(state.quickPricingCategoryId) }
-    var countryId by remember { mutableStateOf(state.quickPricingCountryId) }
-    var publisherId by remember { mutableStateOf(state.quickPricingGrid.selectedPublisherId) }
-    var editionYearText by remember { mutableStateOf(initialEditionYear?.toString().orEmpty()) }
-    var currencyCode by remember { mutableStateOf(initialCurrency) }
-    var mintState by remember { mutableStateOf("mint_unhinged") }
+    val initialCategoryId =
+        savedPrefs.categoryId?.takeIf { id -> state.categories.any { it.id == id } }
+            ?: state.quickPricingCategoryId
+    val initialCountryId =
+        savedPrefs.countryId?.takeIf { id -> state.countries.any { it.id == id } }
+            ?: state.quickPricingCountryId
+    val initialPublisherId =
+        savedPrefs.publisherId?.takeIf { id -> state.publishers.any { it.id == id } }
+            ?: state.quickPricingGrid.selectedPublisherId
+    val initialCurrencyCode =
+        savedPrefs.currencyCode?.takeIf { code -> state.currencies.isEmpty() || state.currencies.any { it.code == code } }
+            ?: initialCurrency
+    var categoryId by remember { mutableStateOf(initialCategoryId) }
+    var countryId by remember { mutableStateOf(initialCountryId) }
+    var publisherId by remember { mutableStateOf(initialPublisherId) }
+    var editionYearText by remember { mutableStateOf(savedPrefs.editionYear ?: initialEditionYear?.toString().orEmpty()) }
+    var currencyCode by remember { mutableStateOf(initialCurrencyCode) }
+    var mintState by remember { mutableStateOf(savedPrefs.mintState ?: "mint_unhinged") }
 
     val defaultAiProvider =
-        if (state.hasGeminiApiKey) {
+        savedPrefs.aiProvider?.takeIf {
+            it == BaselineExtractorRequest.PROVIDER_GEMINI || it == BaselineExtractorRequest.PROVIDER_OLLAMA
+        } ?: if (state.hasGeminiApiKey) {
             BaselineExtractorRequest.PROVIDER_GEMINI
         } else {
             BaselineExtractorRequest.PROVIDER_OLLAMA
         }
     val defaultAiModel =
-        if (state.hasGeminiApiKey) {
-            BaselineExtractorRequest.DEFAULT_GEMINI_MODEL
+        if (defaultAiProvider == BaselineExtractorRequest.PROVIDER_GEMINI) {
+            state.defaultGeminiModel
         } else {
-            BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL
+            state.defaultOllamaModel
         }
     var scanForm by remember {
         mutableStateOf(
             CatalogPageScanFormState(
                 aiProvider = defaultAiProvider,
                 aiModel = defaultAiModel,
+                ollamaUrl = state.defaultOllamaUrl,
+                saveToFile = savedPrefs.saveToFile,
+                saveFormat = savedPrefs.saveFormat,
             ),
         )
     }
 
+    fun persistCurrentPreferences() {
+        callbacks.onSavePreferences?.invoke(
+            BaselineImportPreferences(
+                categoryId = categoryId,
+                countryId = countryId,
+                publisherId = publisherId,
+                editionYear = editionYearText.trim().ifEmpty { null },
+                currencyCode = currencyCode.trim().ifEmpty { null },
+                mintState = mintState,
+                scanMode = scanMode,
+                saveToFile = scanForm.saveToFile,
+                saveFormat = scanForm.saveFormat,
+                aiProvider = scanForm.aiProvider,
+            ),
+        )
+    }
+
+    val dismissWithSave = {
+        persistCurrentPreferences()
+        callbacks.onDismiss()
+    }
+
     var preview by remember { mutableStateOf<CatalogBaselineImportPreview?>(null) }
     var selectedRowKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showImagePreview by remember { mutableStateOf(false) }
 
     val selectedPublisher = state.publishers.firstOrNull { it.id == publisherId }
     val selectedCountry = state.countries.firstOrNull { it.id == countryId }
@@ -162,7 +206,7 @@ internal fun CatalogBaselineImportDialog(
         )
 
     Dialog(
-        onDismissRequest = callbacks.onDismiss,
+        onDismissRequest = dismissWithSave,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         OmnixDialogSurface(
@@ -183,17 +227,17 @@ internal fun CatalogBaselineImportDialog(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Import Catalog Baselines (CSV / JSON)",
+                            text = "Import Catalog Baselines (CSV / JSON / Image)",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = "Supports wide (catalog_code,mint,used) or long (catalog_code,market_state,catalog_value) formats.",
+                            text = "Import wide or long CSV/JSON files, or scan a catalog page image (phone camera, file, or clipboard).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = callbacks.onDismiss) {
+                    IconButton(onClick = dismissWithSave) {
                         Icon(Icons.Outlined.Close, contentDescription = "Close")
                     }
                 }
@@ -232,11 +276,29 @@ internal fun CatalogBaselineImportDialog(
                                 mintState = mintState,
                             ),
                         onFormChange = { updated ->
+                            val publisherChanged = updated.publisherId != publisherId
                             rawText = updated.rawText
                             categoryId = updated.categoryId
                             countryId = updated.countryId
                             publisherId = updated.publisherId
-                            editionYearText = updated.editionYearText
+                            editionYearText =
+                                if (publisherChanged) {
+                                    val resolved =
+                                        org.edranor.omnix.feature.valuation.presentation.ValuationPreferencesStore
+                                            .resolveDefaultEditionYear(
+                                                publisherId = updated.publisherId,
+                                                categoryId = updated.categoryId,
+                                                countryId = updated.countryId,
+                                                publishers = state.publishers,
+                                                categories = state.categories,
+                                                countryDefaultCatalogs = state.countryDefaultCatalogs,
+                                                settingsDefaultYear = null,
+                                                fallbackYear = updated.editionYearText.toIntOrNull() ?: state.currentYear,
+                                            )
+                                    resolved.toString()
+                                } else {
+                                    updated.editionYearText
+                                }
                             currencyCode = updated.currencyCode
                             mintState = updated.mintState
                         },
@@ -285,6 +347,7 @@ internal fun CatalogBaselineImportDialog(
                                         }
                                     }
                                 },
+                            onViewImage = { showImagePreview = true },
                         )
                     } else {
                         BaselineImportTextStep(
@@ -302,12 +365,13 @@ internal fun CatalogBaselineImportDialog(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(onClick = callbacks.onDismiss) { Text("Cancel") }
+                        TextButton(onClick = dismissWithSave) { Text("Cancel") }
                         Spacer(Modifier.width(8.dp))
                         if (scanMode && callbacks.onExtractFromImage != null) {
                             Button(
                                 enabled = scanForm.hasImage && !scanForm.isExtracting,
                                 onClick = {
+                                    persistCurrentPreferences()
                                     scope.launch {
                                         scanForm = scanForm.copy(isExtracting = true, errorMessage = null)
                                         val savePath =
@@ -336,6 +400,7 @@ internal fun CatalogBaselineImportDialog(
                                                 aiModel = scanForm.aiModel.trim().ifBlank { null },
                                                 ollamaUrl = scanForm.ollamaUrl,
                                                 saveOutputPath = savePath,
+                                                continuationParentCode = scanForm.lastParentCode,
                                             )
                                         val response = callbacks.onExtractFromImage.invoke(req)
                                         val extractedContent = response.content
@@ -352,7 +417,17 @@ internal fun CatalogBaselineImportDialog(
                                                     .filter { it.status != BaselineImportRowStatus.UNCHANGED }
                                                     .map { it.rowKey }
                                                     .toSet()
-                                            scanForm = scanForm.copy(isExtracting = false)
+                                            val lastExtractedBaseCode =
+                                                (computed.matchedRows.map { it.rawCatalogCode } + computed.unmatchedRows.map { it.rawCatalogCode })
+                                                    .asReversed()
+                                                    .firstNotNullOfOrNull { code ->
+                                                        Regex("^([^0-9]*\\d+)").find(code.trim())?.groupValues?.getOrNull(1)
+                                                    }
+                                            scanForm =
+                                                scanForm.copy(
+                                                    isExtracting = false,
+                                                    lastParentCode = lastExtractedBaseCode ?: scanForm.lastParentCode,
+                                                )
                                         } else {
                                             scanForm =
                                                 scanForm.copy(
@@ -375,6 +450,7 @@ internal fun CatalogBaselineImportDialog(
                             Button(
                                 enabled = rawText.isNotBlank(),
                                 onClick = {
+                                    persistCurrentPreferences()
                                     scope.launch {
                                         val computed = callbacks.onPreview(rawText, buildOptions())
                                         preview = computed
@@ -414,14 +490,24 @@ internal fun CatalogBaselineImportDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OutlinedButton(onClick = { preview = null }) {
-                            Text("Back to Input")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { preview = null }) {
+                                Text("Back to Input")
+                            }
+                            if (scanForm.hasImage) {
+                                OutlinedButton(onClick = { showImagePreview = true }) {
+                                    Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("View Image")
+                                }
+                            }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = callbacks.onDismiss) { Text("Cancel") }
+                            TextButton(onClick = dismissWithSave) { Text("Cancel") }
                             Button(
                                 enabled = rowsToCommit.isNotEmpty(),
                                 onClick = {
+                                    persistCurrentPreferences()
                                     callbacks.onCommit(rowsToCommit)
                                     callbacks.onDismiss()
                                 },
@@ -433,6 +519,13 @@ internal fun CatalogBaselineImportDialog(
                 }
             }
         }
+    }
+
+    if (showImagePreview && scanForm.hasImage) {
+        ScanImageLightbox(
+            scanForm = scanForm,
+            onDismiss = { showImagePreview = false },
+        )
     }
 }
 

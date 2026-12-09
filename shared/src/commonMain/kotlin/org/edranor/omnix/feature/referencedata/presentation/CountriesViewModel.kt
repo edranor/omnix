@@ -80,6 +80,7 @@ class CountriesViewModel(
             val displayName: String,
             val defaultCatalogs: Map<String, String?>,
             val defaultChannel: String = "DIRECT",
+            val defaultCatalogYears: Map<String, Int?> = emptyMap(),
         ) : Intent
     }
 
@@ -147,6 +148,7 @@ class CountriesViewModel(
                     intent.displayName,
                     intent.defaultCatalogs,
                     intent.defaultChannel,
+                    intent.defaultCatalogYears,
                 )
         }
     }
@@ -223,6 +225,11 @@ class CountriesViewModel(
         return repository.getCountryDefaultPublishers(countryId)
     }
 
+    /** Returns a map of category IDs to their optional default edition years for the specified country. */
+    fun getCountryDefaultPublisherYears(countryId: String): Map<String, Int?> {
+        return repository.getCountryDefaultPublisherYears(countryId)
+    }
+
     /**
      * Saves the current country being added or edited.
      *
@@ -231,6 +238,7 @@ class CountriesViewModel(
      * @param displayName The display name of the country.
      * @param defaultCatalogs A map assigning default catalog IDs to category IDs for this country.
      * @param defaultChannel The default sales channel for this country (defaults to `"DIRECT"`).
+     * @param defaultCatalogYears Optional per-category default edition years for this country's catalogs.
      */
     private fun saveCountry(
         name: String,
@@ -238,6 +246,7 @@ class CountriesViewModel(
         displayName: String,
         defaultCatalogs: Map<String, String?>,
         defaultChannel: String = "DIRECT",
+        defaultCatalogYears: Map<String, Int?> = emptyMap(),
     ) {
         viewModelScope.launch {
             try {
@@ -265,7 +274,12 @@ class CountriesViewModel(
 
                     if (countryId != null) {
                         defaultCatalogs.forEach { (categoryId, catalogId) ->
-                            repository.setCountryDefaultPublisher(countryId, categoryId, catalogId)
+                            repository.setCountryDefaultPublisher(
+                                countryId = countryId,
+                                categoryId = categoryId,
+                                catalogId = catalogId,
+                                defaultEditionYear = if (catalogId != null) defaultCatalogYears[categoryId] else null,
+                            )
                         }
                     }
                 }

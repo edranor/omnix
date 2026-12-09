@@ -45,6 +45,7 @@ class DatabaseMigrationManager {
         val database = OmnixDatabase(driver)
         applySchema(driver, database, OmnixDatabase.Schema)
         ensureValuationSchema(driver)
+        ensureCatalogEditionYearColumns(driver)
 
         ensureDefaultCountrySeeded(driver)
         ensureAutoUuidTriggersExist(driver)

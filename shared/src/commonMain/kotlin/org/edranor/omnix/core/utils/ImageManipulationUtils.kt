@@ -36,3 +36,8 @@ expect fun rotateImage90Clockwise(bytes: ByteArray): ByteArray?
  * Center-crops an encoded image to a 1:1 square using `min(width, height)` and returns re-encoded JPEG bytes.
  */
 expect fun cropImageCenterSquare(bytes: ByteArray): ByteArray?
+
+/**
+ * Reads raw bytes from a local filesystem image [path], or returns null if the file cannot be read.
+ */
+expect fun readLocalImageFileBytes(path: String): ByteArray?

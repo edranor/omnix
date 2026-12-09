@@ -64,15 +64,23 @@ internal fun ReplacementValuationDefaultsCard(
     var floorText by remember(valState.appDefaultReplacementFloor) {
         mutableStateOf(valState.appDefaultReplacementFloor.toString())
     }
+    var editionYearText by remember(valState.defaultCatalogEditionYear) {
+        mutableStateOf(valState.defaultCatalogEditionYear?.toString().orEmpty())
+    }
     val parsedMult = ReplacementValuationSettings.parseNonNegativeDouble(multiplierText)
     val parsedFloor = ReplacementValuationSettings.parseNonNegativeDouble(floorText)
-    val isValid = parsedMult != null && parsedFloor != null
+    val trimmedYear = editionYearText.trim()
+    val parsedYear = trimmedYear.toIntOrNull()?.takeIf { it in 1900..2100 }
+    val yearValid = trimmedYear.isEmpty() || parsedYear != null
+    val isValid = parsedMult != null && parsedFloor != null && yearValid
     val hasChanges =
         parsedMult != valState.appDefaultReplacementMultiplier ||
-            parsedFloor != valState.appDefaultReplacementFloor
+            parsedFloor != valState.appDefaultReplacementFloor ||
+            parsedYear != valState.defaultCatalogEditionYear
     val isCustomAppDefault =
         valState.appDefaultReplacementMultiplier != SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER ||
-            valState.appDefaultReplacementFloor != SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR
+            valState.appDefaultReplacementFloor != SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR ||
+            valState.defaultCatalogEditionYear != null
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -117,6 +125,16 @@ internal fun ReplacementValuationDefaultsCard(
                 )
             }
 
+            DesktopFormField(
+                label = "Default Catalog Edition Year (blank = current year)",
+                value = editionYearText,
+                onValueChange = { editionYearText = it.filter(Char::isDigit).take(4) },
+                placeholder = "e.g. 2026",
+                isError = !yearValid,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(0.5f),
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -132,8 +150,9 @@ internal fun ReplacementValuationDefaultsCard(
                 Button(
                     enabled = isValid && hasChanges,
                     onClick = {
-                        if (parsedMult != null && parsedFloor != null) {
+                        if (parsedMult != null && parsedFloor != null && yearValid) {
                             viewModel.updateAppDefaultReplacementValues(parsedMult, parsedFloor)
+                            viewModel.updateDefaultCatalogEditionYear(parsedYear)
                         }
                     },
                 ) {

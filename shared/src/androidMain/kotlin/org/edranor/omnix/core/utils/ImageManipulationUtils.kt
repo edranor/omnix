@@ -21,6 +21,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 actual val supportsClipboardImagePaste: Boolean = false
 
@@ -64,3 +65,7 @@ actual fun cropImageCenterSquare(bytes: ByteArray): ByteArray? {
         null
     }
 }
+
+/** Reads raw bytes from a local filesystem image [path], or returns null if the file cannot be read. */
+actual fun readLocalImageFileBytes(path: String): ByteArray? =
+    runCatching { File(path).takeIf { it.isFile && it.canRead() }?.readBytes() }.getOrNull()

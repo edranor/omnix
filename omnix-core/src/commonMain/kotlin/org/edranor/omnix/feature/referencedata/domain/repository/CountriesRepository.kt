@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.referencedata.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import org.edranor.omnix.feature.referencedata.domain.CountryDefaultCatalog
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.CountrySummaryModel
 import org.edranor.omnix.feature.referencedata.domain.DenominationImportRuleModel
@@ -136,16 +137,28 @@ interface CountriesRepository {
     fun getCountryDefaultPublishers(countryId: String): Map<String, String>
 
     /**
-     * Sets the default publisher catalog for a country and category.
+     * Retrieves mapping of category ID to optional default edition year for a country's default publishers.
+     */
+    fun getCountryDefaultPublisherYears(countryId: String): Map<String, Int?> = emptyMap()
+
+    /**
+     * Retrieves all per-country default publisher and edition year overrides across the database.
+     */
+    fun getAllCountryDefaultCatalogs(): List<CountryDefaultCatalog> = emptyList()
+
+    /**
+     * Sets the default publisher catalog (and optional edition year) for a country and category.
      *
      * @param countryId Country ID.
      * @param categoryId Category ID.
      * @param catalogId Catalog ID, or null to clear.
+     * @param defaultEditionYear Optional default catalog edition year override.
      */
     fun setCountryDefaultPublisher(
         countryId: String,
         categoryId: String,
         catalogId: String?,
+        defaultEditionYear: Int? = null,
     )
 
     /**

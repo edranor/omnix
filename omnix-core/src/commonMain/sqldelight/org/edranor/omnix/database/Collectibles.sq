@@ -29,6 +29,7 @@ CREATE TABLE category_schema (
     schema_definition TEXT DEFAULT '[]' CHECK (schema_definition IS NULL OR json_valid(schema_definition)),
     inventory_schema_definition TEXT DEFAULT '[]' CHECK (inventory_schema_definition IS NULL OR json_valid(inventory_schema_definition)),
     default_publisher_id TEXT REFERENCES publisher(id) ON DELETE SET NULL,
+    default_edition_year INTEGER,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -69,6 +70,7 @@ CREATE TABLE country_default_publisher (
     country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
     publisher_id TEXT NOT NULL REFERENCES publisher(id) ON DELETE CASCADE,
+    default_edition_year INTEGER,
     PRIMARY KEY (country_id, category_id)
 );
 
@@ -132,7 +134,8 @@ CREATE TABLE publisher (
     id TEXT PRIMARY KEY,
     code TEXT NOT NULL UNIQUE CHECK (length(trim(code)) > 0),
     name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
-    is_pricing_catalog INTEGER NOT NULL DEFAULT 1 CHECK (is_pricing_catalog IN (0, 1))
+    is_pricing_catalog INTEGER NOT NULL DEFAULT 1 CHECK (is_pricing_catalog IN (0, 1)),
+    default_edition_year INTEGER
 );
 
 CREATE TABLE reference_item_publisher_code (
@@ -662,6 +665,7 @@ SELECT
     cs.schema_definition,
     cs.inventory_schema_definition,
     cs.default_publisher_id,
+    cs.default_edition_year,
     cs.created_at,
     COUNT(DISTINCT ri.id) AS total_reference_items,
     COUNT(DISTINCT ii.id) AS total_inventory_items,
@@ -740,6 +744,7 @@ SELECT
     p.code,
     p.name,
     p.is_pricing_catalog,
+    p.default_edition_year,
     COUNT(DISTINCT ripc.reference_item_id) AS total_reference_items,
     COUNT(DISTINCT ii.id) AS total_inventory_items,
     COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN 1 ELSE 0 END), 0) AS owned_count,
@@ -1023,6 +1028,9 @@ UPDATE category_schema SET code = ?, name = ?, schema_definition = ?, inventory_
 updateCategoryWithDisplayName:
 UPDATE category_schema SET code = ?, name = ?, schema_definition = ?, inventory_schema_definition = ?, default_publisher_id = ?, display_name = ? WHERE id = ?;
 
+updateCategoryDefaultEditionYear:
+UPDATE category_schema SET default_edition_year = ? WHERE id = ?;
+
 deleteCategory:
 DELETE FROM category_schema WHERE id = ?;
 
@@ -1132,8 +1140,15 @@ insertCountryDefaultPublisher:
 INSERT OR REPLACE INTO country_default_publisher (country_id, category_id, publisher_id)
 VALUES (?, ?, ?);
 
+insertCountryDefaultPublisherWithYear:
+INSERT OR REPLACE INTO country_default_publisher (country_id, category_id, publisher_id, default_edition_year)
+VALUES (?, ?, ?, ?);
+
 getCountryDefaultPublishers:
 SELECT * FROM country_default_publisher WHERE country_id = ?;
+
+getAllCountryDefaultPublishers:
+SELECT * FROM country_default_publisher;
 
 deleteCountryDefaultPublisher:
 DELETE FROM country_default_publisher WHERE country_id = ? AND category_id = ?;
@@ -1382,6 +1397,9 @@ SELECT * FROM publisher WHERE is_pricing_catalog = 1 ORDER BY name ASC;
 
 updatePublisher:
 UPDATE publisher SET code = ?, name = ?, is_pricing_catalog = ? WHERE id = ?;
+
+updatePublisherDefaultEditionYear:
+UPDATE publisher SET default_edition_year = ? WHERE id = ?;
 
 
 deletePublisher:

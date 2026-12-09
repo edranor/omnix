@@ -31,6 +31,7 @@ import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
+import org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest
 
 /**
  * UI state holding configurable preferences, paths, font scaling, and data migration progress.
@@ -57,6 +58,9 @@ data class SettingsViewState(
     val showTagsAsTab: Boolean = true,
     val showCatalogsAsTab: Boolean = true,
     val geminiApiKey: String = "",
+    val geminiVisionModel: String = BaselineExtractorRequest.DEFAULT_GEMINI_MODEL,
+    val ollamaVisionModel: String = BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
+    val ollamaUrl: String = BaselineExtractorRequest.DEFAULT_OLLAMA_URL,
     val numistaApiKey: String = "",
     val apiServerEnabled: Boolean = true,
     val apiServerPort: Int = 8765,
@@ -182,6 +186,13 @@ class SettingsViewModel(
 
         /** Updates the Google Gemini AI API key. */
         data class UpdateGeminiApiKey(val key: String) : Intent
+
+        /** Updates the default AI vision models and Ollama server URL for catalog page extraction. */
+        data class UpdateAiVisionSettings(
+            val geminiModel: String,
+            val ollamaModel: String,
+            val ollamaUrl: String,
+        ) : Intent
 
         /** Updates the Numista REST API v3 key for live coin catalog lookup. */
         data class UpdateNumistaApiKey(val key: String) : Intent
@@ -413,7 +424,30 @@ class SettingsViewModel(
         }
         val initialGeminiKey = settingsRepository.getSetting("gemini_api_key")
         val initialNumistaKey = settingsRepository.getSetting("numista_api_key")
-        _state.update { it.copy(geminiApiKey = initialGeminiKey, numistaApiKey = initialNumistaKey) }
+        val initialGeminiModel =
+            settingsRepository
+                .getSetting(BaselineExtractorRequest.SETTING_GEMINI_VISION_MODEL, BaselineExtractorRequest.DEFAULT_GEMINI_MODEL)
+                .trim()
+                .ifEmpty { BaselineExtractorRequest.DEFAULT_GEMINI_MODEL }
+        val initialOllamaModel =
+            settingsRepository
+                .getSetting(BaselineExtractorRequest.SETTING_OLLAMA_VISION_MODEL, BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL)
+                .trim()
+                .ifEmpty { BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL }
+        val initialOllamaUrl =
+            settingsRepository
+                .getSetting(BaselineExtractorRequest.SETTING_OLLAMA_URL, BaselineExtractorRequest.DEFAULT_OLLAMA_URL)
+                .trim()
+                .ifEmpty { BaselineExtractorRequest.DEFAULT_OLLAMA_URL }
+        _state.update {
+            it.copy(
+                geminiApiKey = initialGeminiKey,
+                geminiVisionModel = initialGeminiModel,
+                ollamaVisionModel = initialOllamaModel,
+                ollamaUrl = initialOllamaUrl,
+                numistaApiKey = initialNumistaKey,
+            )
+        }
     }
 
     /**
@@ -495,6 +529,7 @@ class SettingsViewModel(
                 settingsRepository.upsertSetting("gemini_api_key", intent.key)
                 _state.update { it.copy(geminiApiKey = intent.key) }
             }
+            is Intent.UpdateAiVisionSettings -> updateAiVisionSettings(intent)
             is Intent.UpdateNumistaApiKey -> {
                 settingsRepository.upsertSetting("numista_api_key", intent.key)
                 _state.update { it.copy(numistaApiKey = intent.key) }
@@ -505,6 +540,22 @@ class SettingsViewModel(
             -> handleApiServerIntent(intent)
             is Intent.DismissMigrationCompleteDialog -> updateState(Action.SetShowMigrationCompleteDialog(false))
             is Intent.ReapplyFormattingRules -> reapplyFormattingRules()
+        }
+    }
+
+    private fun updateAiVisionSettings(intent: Intent.UpdateAiVisionSettings) {
+        val resolvedGemini = intent.geminiModel.trim().ifEmpty { BaselineExtractorRequest.DEFAULT_GEMINI_MODEL }
+        val resolvedOllama = intent.ollamaModel.trim().ifEmpty { BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL }
+        val resolvedOllamaUrl = intent.ollamaUrl.trim().ifEmpty { BaselineExtractorRequest.DEFAULT_OLLAMA_URL }
+        settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_GEMINI_VISION_MODEL, resolvedGemini)
+        settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_OLLAMA_VISION_MODEL, resolvedOllama)
+        settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_OLLAMA_URL, resolvedOllamaUrl)
+        _state.update {
+            it.copy(
+                geminiVisionModel = resolvedGemini,
+                ollamaVisionModel = resolvedOllama,
+                ollamaUrl = resolvedOllamaUrl,
+            )
         }
     }
 

@@ -37,6 +37,7 @@ import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 import org.edranor.omnix.feature.valuation.data.MetalSpotRateService
+import org.edranor.omnix.feature.valuation.domain.BaselineImportPreferences
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.InventoryValuationHistoryModel
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
@@ -67,6 +68,7 @@ data class ValuationWorkbenchUiState(
     val replacementValueFloor: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
     val appDefaultReplacementMultiplier: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
     val appDefaultReplacementFloor: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+    val defaultCatalogEditionYear: Int? = null,
     val hasDatabaseReplacementOverride: Boolean = false,
     val categoryReplacementOverrides: Map<String, ReplacementDefaults> = emptyMap(),
     val rawCategoryReplacementOverrides: Map<String, PartialReplacementOverrides> = emptyMap(),
@@ -136,6 +138,14 @@ class ValuationWorkbenchViewModel(
             }
         }
         if (settingsRepository != null) {
+            val savedEditionYear =
+                settingsRepository
+                    .getSetting(BaselineImportPreferences.KEY_DEFAULT_EDITION_YEAR)
+                    .trim()
+                    .toIntOrNull()
+            if (savedEditionYear != null) {
+                _state.update { it.copy(defaultCatalogEditionYear = savedEditionYear) }
+            }
             viewModelScope.launch {
                 settingsRepository.spotMetalRatesUrl.collect { url ->
                     _state.update { it.copy(spotMetalRatesUrl = url) }
@@ -368,15 +378,26 @@ class ValuationWorkbenchViewModel(
         }
     }
 
+    /** Updates the app-wide default catalog edition year (null = current calendar year). */
+    fun updateDefaultCatalogEditionYear(year: Int?) {
+        settingsRepository?.upsertSetting(
+            BaselineImportPreferences.KEY_DEFAULT_EDITION_YEAR,
+            year?.toString().orEmpty(),
+        )
+        _state.update { it.copy(defaultCatalogEditionYear = year) }
+    }
+
     /** Resets the app-wide fallback replacement/insurance defaults back to built-in constants. */
     fun resetAppDefaultReplacementValues() {
         settingsRepository?.resetReplacementValueDefaults()
+        settingsRepository?.upsertSetting(BaselineImportPreferences.KEY_DEFAULT_EDITION_YEAR, "")
         val builtInMult = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER
         val builtInFloor = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR
         _state.update { current ->
             current.copy(
                 appDefaultReplacementMultiplier = builtInMult,
                 appDefaultReplacementFloor = builtInFloor,
+                defaultCatalogEditionYear = null,
                 replacementValueMultiplier =
                     if (current.hasDatabaseReplacementOverride) current.replacementValueMultiplier else builtInMult,
                 replacementValueFloor =

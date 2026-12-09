@@ -49,6 +49,7 @@ fun Category_schema.toDomainModel(gradingDefaultsManager: CategoryGradingDefault
             inventory_schema_definition?.takeIf { it != "[]" }
                 ?: gradingDefaultsManager.getDefaultInventorySchemaJson(code),
         defaultCatalogId = default_publisher_id,
+        defaultEditionYear = default_edition_year?.toInt(),
     )
 }
 
@@ -68,6 +69,7 @@ fun Category_summary_view.toDomainModel(gradingDefaultsManager: CategoryGradingD
             inventory_schema_definition?.takeIf { it != "[]" }
                 ?: gradingDefaultsManager.getDefaultInventorySchemaJson(code),
         defaultCatalogId = default_publisher_id,
+        defaultEditionYear = default_edition_year?.toInt(),
         createdAt = created_at,
         totalReferenceItems = total_reference_items,
         totalInventoryItems = total_inventory_items,

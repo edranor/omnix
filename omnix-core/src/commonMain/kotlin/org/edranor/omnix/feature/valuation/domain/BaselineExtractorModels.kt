@@ -42,6 +42,7 @@ data class BaselineExtractorRequest(
     val ollamaUrl: String = DEFAULT_OLLAMA_URL,
     val geminiApiKey: String? = null,
     val saveOutputPath: String? = null,
+    val continuationParentCode: String? = null,
 ) {
     companion object {
         const val PROVIDER_OLLAMA = "ollama"
@@ -51,6 +52,9 @@ data class BaselineExtractorRequest(
         const val DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
         const val DEFAULT_OLLAMA_MODEL = "qwen2.5vl"
         const val DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+        const val SETTING_GEMINI_VISION_MODEL = "gemini_vision_model"
+        const val SETTING_OLLAMA_VISION_MODEL = "ollama_vision_model"
+        const val SETTING_OLLAMA_URL = "ollama_url"
     }
 }
 
@@ -69,4 +73,39 @@ data class BaselineExtractorResponse(
     val error: String? = null,
 ) {
     val isSuccess: Boolean get() = status.equals("success", ignoreCase = true) && !content.isNullOrBlank()
+}
+
+/**
+ * Remembered user selections for the Import Catalog Baselines / Scan Page Image dialog.
+ */
+data class BaselineImportPreferences(
+    val categoryId: String? = null,
+    val countryId: String? = null,
+    val publisherId: String? = null,
+    val editionYear: String? = null,
+    val currencyCode: String? = null,
+    val mintState: String? = null,
+    val scanMode: Boolean = false,
+    val saveToFile: Boolean = false,
+    val saveFormat: String = BaselineExtractorRequest.FORMAT_JSON,
+    val aiProvider: String? = null,
+) {
+    companion object {
+        const val KEY_CATEGORY_ID = "baseline_import_category_id"
+        const val KEY_COUNTRY_ID = "baseline_import_country_id"
+        const val KEY_PUBLISHER_ID = "baseline_import_publisher_id"
+        const val KEY_EDITION_YEAR = "baseline_import_edition_year"
+        const val KEY_CURRENCY = "baseline_import_currency"
+        const val KEY_MINT_STATE = "baseline_import_mint_state"
+        const val KEY_SCAN_MODE = "baseline_import_scan_mode"
+        const val KEY_SAVE_TO_FILE = "baseline_import_save_to_file"
+        const val KEY_SAVE_FORMAT = "baseline_import_save_format"
+        const val KEY_AI_PROVIDER = "baseline_import_ai_provider"
+        const val KEY_DEFAULT_EDITION_YEAR = "default_catalog_edition_year"
+        const val KEY_QP_PUBLISHER_ID = "quick_pricing_publisher_id"
+        const val KEY_QP_EDITION_YEAR = "quick_pricing_edition_year"
+        const val KEY_QP_MARKET_STATE = "quick_pricing_market_state"
+        const val KEY_QP_CURRENCY = "quick_pricing_currency"
+        const val EDITION_YEAR_NONE = "none"
+    }
 }

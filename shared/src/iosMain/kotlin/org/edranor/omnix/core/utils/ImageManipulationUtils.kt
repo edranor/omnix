@@ -23,6 +23,8 @@ import kotlinx.cinterop.usePinned
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Surface
+import platform.Foundation.NSData
+import platform.Foundation.dataWithContentsOfFile
 import platform.UIKit.UIImageJPEGRepresentation
 import platform.UIKit.UIPasteboard
 import platform.posix.memcpy
@@ -73,6 +75,23 @@ actual fun cropImageCenterSquare(bytes: ByteArray): ByteArray? {
         val surface = Surface.makeRasterN32Premul(size, size)
         surface.canvas.drawImage(src, xOffset, yOffset)
         surface.makeImageSnapshot().encodeToData(EncodedImageFormat.JPEG, 90)?.bytes
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/** Reads raw bytes from a local filesystem image [path], or returns null if the file cannot be read. */
+@OptIn(ExperimentalForeignApi::class)
+actual fun readLocalImageFileBytes(path: String): ByteArray? {
+    return try {
+        val nsData = NSData.dataWithContentsOfFile(path) ?: return null
+        val length = nsData.length.toInt()
+        if (length <= 0) return null
+        val result = ByteArray(length)
+        result.usePinned { pinned ->
+            memcpy(pinned.addressOf(0), nsData.bytes, nsData.length)
+        }
+        result
     } catch (_: Exception) {
         null
     }

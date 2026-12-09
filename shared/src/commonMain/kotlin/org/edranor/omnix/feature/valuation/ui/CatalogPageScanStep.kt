@@ -17,21 +17,32 @@
 
 package org.edranor.omnix.feature.valuation.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.RotateRight
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -42,17 +53,34 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.edranor.omnix.core.utils.QrCodeGenerator
+import org.edranor.omnix.core.utils.decodeImageBitmap
 import org.edranor.omnix.core.utils.readClipboardImageBytes
+import org.edranor.omnix.core.utils.readLocalImageFileBytes
+import org.edranor.omnix.core.utils.rotateImage90Clockwise
 import org.edranor.omnix.core.utils.supportsClipboardImagePaste
+import org.edranor.omnix.feature.catalog.ui.CatalogLightbox
+import org.edranor.omnix.feature.catalog.ui.GalleryLightboxItem
 import org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest
 import org.edranor.omnix.feature.valuation.presentation.ValuationToolsUiState
 import kotlin.io.encoding.Base64
@@ -72,6 +100,8 @@ internal data class CatalogPageScanFormState(
     val showQrCode: Boolean = true,
     val isExtracting: Boolean = false,
     val errorMessage: String? = null,
+    val apiReceivedCounter: Int = 0,
+    val lastParentCode: String? = null,
 ) {
     val hasImage: Boolean get() = !imageBase64.isNullOrBlank() || !imagePath.isNullOrBlank()
 }
@@ -91,7 +121,19 @@ internal fun CatalogPageScanStep(
     onBindPhotoBridge: (((bytes: ByteArray, filename: String) -> Unit) -> Unit)?,
     onUnbindPhotoBridge: (() -> Unit)?,
     onPickImageFile: (() -> Unit)?,
+    onViewImage: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+    var showApiReceivedFlash by remember { mutableStateOf(false) }
+
+    LaunchedEffect(scanForm.apiReceivedCounter) {
+        if (scanForm.apiReceivedCounter > 0) {
+            showApiReceivedFlash = true
+            delay(API_RECEIVED_FLASH_MILLIS)
+            showApiReceivedFlash = false
+        }
+    }
+
     DisposableEffect(onBindPhotoBridge, onUnbindPhotoBridge) {
         onBindPhotoBridge?.invoke { bytes, filename ->
             val mime = if (filename.endsWith(".png", ignoreCase = true)) "image/png" else "image/jpeg"
@@ -103,6 +145,7 @@ internal fun CatalogPageScanStep(
                     imageLabel = "Phone photo: $filename (${bytes.size / 1024} KB)",
                     mimeType = mime,
                     errorMessage = null,
+                    apiReceivedCounter = current.apiReceivedCounter + 1,
                 )
             }
         }
@@ -166,11 +209,35 @@ internal fun CatalogPageScanStep(
         }
 
         scanForm.imageLabel?.let { label ->
-            Text(
-                text = "Ready to extract: $label",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
+            SelectedScanImageCard(
+                scanForm = scanForm,
+                label = label,
+                showApiReceivedFlash = showApiReceivedFlash,
+                onViewImage = onViewImage,
+                onRotate90 = {
+                    scope.launch {
+                        val rotatedB64 =
+                            withContext(Dispatchers.IO) {
+                                val srcBytes =
+                                    scanForm.imageBase64
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?.let { runCatching { Base64.decode(it) }.getOrNull() }
+                                        ?: scanForm.imagePath?.let { readLocalImageFileBytes(it) }
+                                val rotated = srcBytes?.let { rotateImage90Clockwise(it) }
+                                rotated?.let { Base64.encode(it) }
+                            }
+                        if (rotatedB64 != null) {
+                            onUpdateScanForm { current ->
+                                current.copy(
+                                    imageBase64 = rotatedB64,
+                                    imagePath = null,
+                                    mimeType = "image/jpeg",
+                                    errorMessage = null,
+                                )
+                            }
+                        }
+                    }
+                },
             )
         }
 
@@ -190,7 +257,7 @@ internal fun CatalogPageScanStep(
                     onUpdateScanForm {
                         it.copy(
                             aiProvider = BaselineExtractorRequest.PROVIDER_GEMINI,
-                            aiModel = BaselineExtractorRequest.DEFAULT_GEMINI_MODEL,
+                            aiModel = state.defaultGeminiModel,
                             errorMessage = null,
                         )
                     }
@@ -203,7 +270,7 @@ internal fun CatalogPageScanStep(
                     onUpdateScanForm {
                         it.copy(
                             aiProvider = BaselineExtractorRequest.PROVIDER_OLLAMA,
-                            aiModel = BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
+                            aiModel = state.defaultOllamaModel,
                             errorMessage = null,
                         )
                     }
@@ -254,6 +321,178 @@ internal fun CatalogPageScanStep(
             )
         }
     }
+}
+
+/** Lightbox preview for the currently selected, pasted, or phone-captured catalog page image. */
+@OptIn(ExperimentalEncodingApi::class)
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun SelectedScanImageCard(
+    scanForm: CatalogPageScanFormState,
+    label: String,
+    showApiReceivedFlash: Boolean,
+    onViewImage: () -> Unit,
+    onRotate90: () -> Unit,
+) {
+    var thumbnail by remember { mutableStateOf<ImageBitmap?>(null) }
+    val thumbKey = scanForm.imageBase64?.hashCode() ?: scanForm.imagePath?.hashCode() ?: 0
+
+    LaunchedEffect(thumbKey) {
+        thumbnail =
+            withContext(Dispatchers.IO) {
+                val bytes =
+                    scanForm.imageBase64
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { runCatching { Base64.decode(it) }.getOrNull() }
+                        ?: scanForm.imagePath?.let { readLocalImageFileBytes(it) }
+                bytes?.let { decodeImageBitmap(it, targetSize = THUMBNAIL_DECODE_PX) }
+            }
+    }
+
+    val containerColor =
+        if (showApiReceivedFlash) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        }
+    val border =
+        if (showApiReceivedFlash) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        }
+
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+        border = border,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable(onClick = onViewImage),
+                contentAlignment = Alignment.Center,
+            ) {
+                val bmp = thumbnail
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = "Selected catalog page thumbnail",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        Icons.Outlined.Image,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                AnimatedVisibility(
+                    visible = showApiReceivedFlash,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "Photo received from phone!",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                Text(
+                    text = "Ready to extract: $label",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            OutlinedButton(
+                enabled = !scanForm.isExtracting,
+                onClick = onRotate90,
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.RotateRight, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Rotate 90°")
+            }
+            OutlinedButton(onClick = onViewImage) {
+                Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("View Image")
+            }
+        }
+    }
+}
+
+private const val API_RECEIVED_FLASH_MILLIS = 3_500L
+private const val THUMBNAIL_DECODE_PX = 240
+
+@OptIn(ExperimentalEncodingApi::class)
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+internal fun ScanImageLightbox(
+    scanForm: CatalogPageScanFormState,
+    onDismiss: () -> Unit,
+) {
+    val encoded = scanForm.imageBase64?.takeIf { it.isNotBlank() }
+    val localPath = scanForm.imagePath?.takeIf { it.isNotBlank() }
+    val cacheKey =
+        when {
+            encoded != null -> "b64-${encoded.hashCode()}"
+            localPath != null -> "file-${localPath.hashCode()}"
+            else -> return
+        }
+    val previewUri = "db://image/scan-preview-$cacheKey"
+    val item =
+        remember(previewUri, scanForm.imageLabel) {
+            GalleryLightboxItem(
+                imagePath = previewUri,
+                provenanceBadge = "Scanned Catalog Page",
+                caption = scanForm.imageLabel,
+            )
+        }
+    CatalogLightbox(
+        images = listOf(item),
+        initialImageIndex = 0,
+        onDismissRequest = onDismiss,
+        onLoadImageBlob = {
+            withContext(Dispatchers.IO) {
+                when {
+                    encoded != null -> runCatching { Base64.decode(encoded) }.getOrNull()
+                    localPath != null -> readLocalImageFileBytes(localPath)
+                    else -> null
+                }
+            }
+        },
+    )
 }
 
 @Composable

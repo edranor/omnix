@@ -99,14 +99,19 @@ class PublishersRepositoryImpl(
      * @param code The unique code for the catalog.
      * @param name The display name of the catalog.
      * @param isPricingCatalog Whether this publisher publishes pricing/valuation data.
+     * @param defaultEditionYear Optional default catalog edition year for this publisher.
      */
     override fun addPublisher(
         code: String,
         name: String,
         isPricingCatalog: Boolean,
+        defaultEditionYear: Int?,
     ) {
         val newId = "cat_${code.hashCode().toUInt()}"
         queries.insertPublisher(newId, code, name, if (isPricingCatalog) 1L else 0L)
+        if (defaultEditionYear != null) {
+            queries.updatePublisherDefaultEditionYear(defaultEditionYear.toLong(), newId)
+        }
     }
 
     /**
@@ -116,6 +121,7 @@ class PublishersRepositoryImpl(
      */
     override fun upsertPublisher(publisher: PublisherModel) {
         queries.upsertPublisher(publisher.id, publisher.code, publisher.name, if (publisher.isPricingCatalog) 1L else 0L)
+        queries.updatePublisherDefaultEditionYear(publisher.defaultEditionYear?.toLong(), publisher.id)
     }
 
     /**
@@ -125,14 +131,17 @@ class PublishersRepositoryImpl(
      * @param code The new code for the catalog.
      * @param name The new name for the catalog.
      * @param isPricingCatalog Whether this publisher publishes pricing/valuation data.
+     * @param defaultEditionYear Optional default catalog edition year for this publisher.
      */
     override fun updatePublisher(
         id: String,
         code: String,
         name: String,
         isPricingCatalog: Boolean,
+        defaultEditionYear: Int?,
     ) {
         queries.updatePublisher(code, name, if (isPricingCatalog) 1L else 0L, id)
+        queries.updatePublisherDefaultEditionYear(defaultEditionYear?.toLong(), id)
     }
 
     /**

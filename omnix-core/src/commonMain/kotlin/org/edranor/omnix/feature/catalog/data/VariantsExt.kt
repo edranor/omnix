@@ -8,5 +8,6 @@ fun org.edranor.omnix.database.Publisher.toDomainModel(): PublisherModel {
         code = code,
         name = name,
         isPricingCatalog = is_pricing_catalog == 1L,
+        defaultEditionYear = default_edition_year?.toInt(),
     )
 }

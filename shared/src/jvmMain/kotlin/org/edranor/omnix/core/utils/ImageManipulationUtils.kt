@@ -92,6 +92,10 @@ actual fun cropImageCenterSquare(bytes: ByteArray): ByteArray? {
     }
 }
 
+/** Reads raw bytes from a local filesystem image [path], or returns null if the file cannot be read. */
+actual fun readLocalImageFileBytes(path: String): ByteArray? =
+    runCatching { File(path).takeIf { it.isFile && it.canRead() }?.readBytes() }.getOrNull()
+
 private fun toBufferedRgb(img: Image): BufferedImage {
     if (img is BufferedImage && img.type == BufferedImage.TYPE_INT_RGB) return img
     val w = img.getWidth(null).coerceAtLeast(1)

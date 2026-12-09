@@ -235,18 +235,35 @@ class CountriesRepositoryImpl(
 
     override fun getCountryDefaultPublishers(countryId: String): Map<String, String> {
         return queries.getCountryDefaultPublishers(countryId).executeAsList()
-            .associate { (it.category_id ?: "") to (it.publisher_id ?: "") }
+            .associate { it.category_id to it.publisher_id }
+    }
+
+    override fun getCountryDefaultPublisherYears(countryId: String): Map<String, Int?> {
+        return queries.getCountryDefaultPublishers(countryId).executeAsList()
+            .associate { it.category_id to it.default_edition_year?.toInt() }
+    }
+
+    override fun getAllCountryDefaultCatalogs(): List<org.edranor.omnix.feature.referencedata.domain.CountryDefaultCatalog> {
+        return queries.getAllCountryDefaultPublishers().executeAsList().map {
+            org.edranor.omnix.feature.referencedata.domain.CountryDefaultCatalog(
+                countryId = it.country_id,
+                categoryId = it.category_id,
+                publisherId = it.publisher_id,
+                defaultEditionYear = it.default_edition_year?.toInt(),
+            )
+        }
     }
 
     override fun setCountryDefaultPublisher(
         countryId: String,
         categoryId: String,
         catalogId: String?,
+        defaultEditionYear: Int?,
     ) {
         if (catalogId == null) {
             queries.deleteCountryDefaultPublisher(countryId, categoryId)
         } else {
-            queries.insertCountryDefaultPublisher(countryId, categoryId, catalogId)
+            queries.insertCountryDefaultPublisherWithYear(countryId, categoryId, catalogId, defaultEditionYear?.toLong())
         }
     }
 

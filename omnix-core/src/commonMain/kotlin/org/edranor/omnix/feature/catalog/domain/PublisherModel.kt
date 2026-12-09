@@ -26,6 +26,7 @@ import kotlinx.serialization.Serializable
  * @property code The short code of the publisher.
  * @property name The full display name of the publisher.
  * @property isPricingCatalog Whether this publisher is a valuation / pricing catalog.
+ * @property defaultEditionYear Optional default catalog edition year for this publisher.
  */
 @Serializable
 data class PublisherModel(
@@ -33,6 +34,7 @@ data class PublisherModel(
     val code: String,
     val name: String,
     val isPricingCatalog: Boolean = true,
+    val defaultEditionYear: Int? = null,
 )
 
 /**
@@ -44,6 +46,7 @@ data class PublisherSummaryModel(
     val code: String,
     val name: String,
     val isPricingCatalog: Boolean = true,
+    val defaultEditionYear: Int? = null,
     val totalReferenceItems: Long,
     val totalInventoryItems: Long,
     val ownedCount: Long,

@@ -54,6 +54,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -93,6 +94,7 @@ fun SettingsApisTab(
     onUpdateGeminiApiKey: (String) -> Unit,
     modifier: Modifier = Modifier,
     onUpdateNumistaApiKey: (String) -> Unit = {},
+    onUpdateAiVisionSettings: (geminiModel: String, ollamaModel: String, ollamaUrl: String) -> Unit = { _, _, _ -> },
     externalToolsLauncher: ExternalToolsLauncher = remember { ExternalToolsLauncher() },
 ) {
     Column(
@@ -392,6 +394,93 @@ fun SettingsApisTab(
                     externalToolsLauncher = externalToolsLauncher,
                     keyPlaceholder = "Numista-Api-Key...",
                 )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                )
+
+                AiVisionModelsSettingsSection(
+                    geminiModel = state.geminiVisionModel,
+                    ollamaModel = state.ollamaVisionModel,
+                    ollamaUrl = state.ollamaUrl,
+                    onSave = onUpdateAiVisionSettings,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiVisionModelsSettingsSection(
+    geminiModel: String,
+    ollamaModel: String,
+    ollamaUrl: String,
+    onSave: (String, String, String) -> Unit,
+) {
+    var geminiInput by remember(geminiModel) { mutableStateOf(geminiModel) }
+    var ollamaModelInput by remember(ollamaModel) { mutableStateOf(ollamaModel) }
+    var ollamaUrlInput by remember(ollamaUrl) { mutableStateOf(ollamaUrl) }
+    val hasChanges =
+        geminiInput.trim() != geminiModel ||
+            ollamaModelInput.trim() != ollamaModel ||
+            ollamaUrlInput.trim() != ollamaUrl
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "AI Vision Model Defaults",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "Default models used by catalog page scanning and vision plugins (can still be overridden per scan).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedTextField(
+                value = geminiInput,
+                onValueChange = { geminiInput = it },
+                label = { Text("Default Gemini Model") },
+                placeholder = { Text("e.g. gemini-3-flash-preview") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = ollamaModelInput,
+                onValueChange = { ollamaModelInput = it },
+                label = { Text("Default Ollama Vision Model") },
+                placeholder = { Text("e.g. qwen2.5vl") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                value = ollamaUrlInput,
+                onValueChange = { ollamaUrlInput = it },
+                label = { Text("Local Ollama URL") },
+                placeholder = { Text("http://127.0.0.1:11434") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                enabled = hasChanges,
+                onClick = { onSave(geminiInput, ollamaModelInput, ollamaUrlInput) },
+            ) {
+                Text("Save Models")
             }
         }
     }

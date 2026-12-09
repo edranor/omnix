@@ -50,6 +50,7 @@ import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryDefaultCatalog
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
@@ -59,6 +60,7 @@ import org.edranor.omnix.feature.valuation.data.MetalSpotRateService
 import org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest
 import org.edranor.omnix.feature.valuation.domain.BaselineExtractorResponse
 import org.edranor.omnix.feature.valuation.domain.BaselineImportOptions
+import org.edranor.omnix.feature.valuation.domain.BaselineImportPreferences
 import org.edranor.omnix.feature.valuation.domain.BaselineImportPreviewRow
 import org.edranor.omnix.feature.valuation.domain.BatchRulePreviewItem
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineImportEngine
@@ -110,6 +112,7 @@ data class ValuationToolsUiState(
     val statusMessage: String? = null,
     val categories: List<CategoryModel> = emptyList(),
     val countries: List<CountryModel> = emptyList(),
+    val countryDefaultCatalogs: List<CountryDefaultCatalog> = emptyList(),
     val publishers: List<PublisherModel> = emptyList(),
     val currencies: List<CurrencyModel> = emptyList(),
     val baseCurrency: String = "USD",
@@ -134,8 +137,12 @@ data class ValuationToolsUiState(
     val canFetchSpotRatesOnline: Boolean = false,
     val protectedStorefrontCount: Int = 0,
     val hasGeminiApiKey: Boolean = false,
+    val defaultGeminiModel: String = BaselineExtractorRequest.DEFAULT_GEMINI_MODEL,
+    val defaultOllamaModel: String = BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
+    val defaultOllamaUrl: String = BaselineExtractorRequest.DEFAULT_OLLAMA_URL,
     val cameraBridgeUrl: String? = null,
     val defaultImportDir: String = "",
+    val baselineImportPrefs: BaselineImportPreferences = BaselineImportPreferences(),
     val replacementSettings: ResolvedReplacementSettings =
         ResolvedReplacementSettings(
             databaseDefault =
@@ -190,6 +197,56 @@ class ValuationToolsViewModel(
 
     private fun computeOwnedRefIds(inventory: List<InventoryItemModel>): Set<String> =
         inventory.asSequence().filter { it.status in OWNED_STATUSES }.mapNotNull { it.referenceItemId }.toSet()
+
+    private fun readSettingOrDefault(
+        key: String,
+        default: String,
+    ): String = settingsRepository?.getSetting(key, default)?.trim()?.ifEmpty { default } ?: default
+
+    private fun applyScannerSettings(state: ValuationToolsUiState): ValuationToolsUiState {
+        val countryDefaults = countriesRepository.getAllCountryDefaultCatalogs()
+        return state.copy(
+            countryDefaultCatalogs = countryDefaults,
+            hasGeminiApiKey = !settingsRepository?.getSetting("gemini_api_key").isNullOrBlank(),
+            defaultGeminiModel =
+                readSettingOrDefault(
+                    BaselineExtractorRequest.SETTING_GEMINI_VISION_MODEL,
+                    BaselineExtractorRequest.DEFAULT_GEMINI_MODEL,
+                ),
+            defaultOllamaModel =
+                readSettingOrDefault(
+                    BaselineExtractorRequest.SETTING_OLLAMA_VISION_MODEL,
+                    BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
+                ),
+            defaultOllamaUrl =
+                readSettingOrDefault(
+                    BaselineExtractorRequest.SETTING_OLLAMA_URL,
+                    BaselineExtractorRequest.DEFAULT_OLLAMA_URL,
+                ),
+            cameraBridgeUrl = resolveCameraBridgeUrl(),
+            defaultImportDir = settingsRepository?.defaultImportLocation?.value.orEmpty(),
+            baselineImportPrefs = ValuationPreferencesStore.loadBaselineImportPreferences(settingsRepository),
+            quickPricingGrid =
+                ValuationPreferencesStore.resolveQuickPricingDefaults(
+                    settingsRepository = settingsRepository,
+                    current = state.quickPricingGrid,
+                    categories = state.categories,
+                    activeCategoryId = state.quickPricingCategoryId,
+                    activeCountryId = state.quickPricingCountryId,
+                    publishers = state.publishers,
+                    countryDefaultCatalogs = countryDefaults,
+                    currencies = state.currencies,
+                    baseCurrency = state.baseCurrency,
+                    currentYear = state.currentYear,
+                ),
+        )
+    }
+
+    /** Persists the user's last-used Import Catalog Baselines / Scan Page Image selections. */
+    fun saveBaselineImportPreferences(prefs: BaselineImportPreferences) {
+        _state.update { it.copy(baselineImportPrefs = prefs) }
+        ValuationPreferencesStore.saveBaselineImportPreferences(settingsRepository, prefs)
+    }
 
     private suspend fun loadReplacementSettings(): ResolvedReplacementSettings =
         withContext(Dispatchers.IO) {
@@ -285,17 +342,13 @@ class ValuationToolsViewModel(
                     quickPricingResults = if (filterUnchanged) qpResults else it.quickPricingResults,
                     quickPricingTotalCount = if (filterUnchanged) qpCount else it.quickPricingTotalCount,
                     isSearchingQuickPricing = if (filterUnchanged) false else it.isSearchingQuickPricing,
-                    quickPricingGrid = resolveQuickPricingDefaults(it.quickPricingGrid, sortedPublishers, baseCurrency, resolvedYear),
                     triageItems = triage,
                     portfolioSummary = summary,
                     batchPreviewItems = preview,
                     compSummaries = compSummaries,
                     protectedStorefrontCount = protectedIds.size,
-                    hasGeminiApiKey = !settingsRepository?.getSetting("gemini_api_key").isNullOrBlank(),
-                    cameraBridgeUrl = resolveCameraBridgeUrl(),
-                    defaultImportDir = settingsRepository?.defaultImportLocation?.value.orEmpty(),
                     replacementSettings = replacementSettings,
-                )
+                ).let(::applyScannerSettings)
             }
         }
     }
@@ -904,21 +957,33 @@ class ValuationToolsViewModel(
 
     /** Updates persistent Quick-Pricing Grid selections or unsaved draft values. */
     fun updateQuickPricingGrid(transform: (QuickPricingGridState) -> QuickPricingGridState) {
-        _state.update { it.copy(quickPricingGrid = transform(it.quickPricingGrid)) }
+        val currentState = _state.value
+        val previous = currentState.quickPricingGrid
+        var updated = transform(previous)
+        if (updated.selectedPublisherId != previous.selectedPublisherId &&
+            updated.selectedEditionYear == previous.selectedEditionYear
+        ) {
+            val settingsDefaultYear =
+                settingsRepository
+                    ?.getSetting(BaselineImportPreferences.KEY_DEFAULT_EDITION_YEAR)
+                    ?.trim()
+                    ?.toIntOrNull()
+            val cascadeYear =
+                ValuationPreferencesStore.resolveDefaultEditionYear(
+                    publisherId = updated.selectedPublisherId,
+                    categoryId = currentState.quickPricingCategoryId,
+                    countryId = currentState.quickPricingCountryId,
+                    publishers = currentState.publishers,
+                    categories = currentState.categories,
+                    countryDefaultCatalogs = currentState.countryDefaultCatalogs,
+                    settingsDefaultYear = settingsDefaultYear,
+                    fallbackYear = currentState.currentYear,
+                )
+            updated = updated.copy(selectedEditionYear = cascadeYear, editionYearInitialized = true)
+        }
+        _state.update { it.copy(quickPricingGrid = updated) }
+        ValuationPreferencesStore.persistQuickPricingSelections(settingsRepository, previous, updated)
     }
-
-    private fun resolveQuickPricingDefaults(
-        current: QuickPricingGridState,
-        publishers: List<PublisherModel>,
-        baseCurrency: String,
-        currentYear: Int,
-    ): QuickPricingGridState =
-        current.copy(
-            selectedPublisherId = current.selectedPublisherId ?: publishers.firstOrNull()?.id,
-            selectedEditionYear = if (current.editionYearInitialized) current.selectedEditionYear else currentYear,
-            editionYearInitialized = true,
-            selectedCurrencyCode = current.selectedCurrencyCode ?: baseCurrency,
-        )
 
     /** Clears the transient status banner message. */
     fun clearStatusMessage() {

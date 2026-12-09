@@ -67,6 +67,7 @@ interface CategoriesRepository {
      * @param schemaDefinition Optional raw JSON schema definition.
      * @param defaultCatalogId Optional default catalog ID.
      * @param displayName Optional display name.
+     * @param defaultEditionYear Optional default edition year for the default catalog.
      */
     fun addCategory(
         code: String?,
@@ -74,6 +75,7 @@ interface CategoriesRepository {
         schemaDefinition: String? = null,
         defaultCatalogId: String? = null,
         displayName: String? = null,
+        defaultEditionYear: Int? = null,
     )
 
     /**
@@ -86,6 +88,7 @@ interface CategoriesRepository {
      * @param defaultCatalogId Updated default catalog ID.
      * @param inventorySchemaDefinition Updated raw JSON inventory schema.
      * @param displayName Updated display name.
+     * @param defaultEditionYear Optional default edition year for the default catalog.
      */
     fun updateCategory(
         id: String,
@@ -95,6 +98,7 @@ interface CategoriesRepository {
         defaultCatalogId: String?,
         inventorySchemaDefinition: String? = null,
         displayName: String? = null,
+        defaultEditionYear: Int? = null,
     )
 
     /**

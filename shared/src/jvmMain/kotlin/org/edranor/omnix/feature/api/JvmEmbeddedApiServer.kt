@@ -726,15 +726,18 @@ class JvmEmbeddedApiServer(
                 null
             }
 
-        val targetIsEzEntry =
-            request.targetItemId?.trim() == EZENTRY_SPECIMEN_TARGET_ID ||
+        val trimmedTargetId = request.targetItemId?.trim()
+        val isSpecialSpecimenTarget =
+            trimmedTargetId == EZENTRY_SPECIMEN_TARGET_ID || trimmedTargetId == CATALOG_PAGE_TARGET_ID
+        val targetIsSpecimenReceiver =
+            isSpecialSpecimenTarget ||
                 (
-                    request.targetItemId.isNullOrBlank() &&
+                    trimmedTargetId.isNullOrEmpty() &&
                         resolvedFromFilename == null &&
                         activeItemTracker.hasSpecimenPhotoReceiver()
                 )
 
-        if (targetIsEzEntry && tryHandleEzEntrySpecimenUpload(exchange, request, candidateFilename)) {
+        if (targetIsSpecimenReceiver && tryHandleSpecimenReceiverUpload(exchange, request, candidateFilename, isSpecialSpecimenTarget)) {
             return
         }
 
@@ -778,22 +781,39 @@ class JvmEmbeddedApiServer(
         sendJsonResponse(exchange, 200, json.encodeToString(ClipImageResponse.serializer(), response))
     }
 
-    private fun tryHandleEzEntrySpecimenUpload(
+    private fun tryHandleSpecimenReceiverUpload(
         exchange: HttpExchange,
         request: ClipImageRequest,
         candidateFilename: String?,
+        isSpecialTarget: Boolean,
     ): Boolean {
         val imageBytes = obtainValidClipImageBytes(exchange, request) ?: return true
-        val originalFilename = candidateFilename ?: "camera-specimen.jpg"
+        val trimmedTarget = request.targetItemId?.trim()
+        val isCatalogPage = trimmedTarget == CATALOG_PAGE_TARGET_ID
+        val originalFilename = candidateFilename ?: if (isCatalogPage) "catalog-page.jpg" else "camera-specimen.jpg"
         if (!activeItemTracker.deliverSpecimenPhoto(imageBytes, originalFilename)) {
+            if (isSpecialTarget) {
+                val resp =
+                    ClipImageResponse(
+                        success = false,
+                        error = "Omnix capture dialog is not open. Re-open it in Omnix and try again.",
+                    )
+                sendJsonResponse(exchange, 409, json.encodeToString(ClipImageResponse.serializer(), resp))
+                return true
+            }
             return false
         }
         val response =
             ClipImageResponse(
                 success = true,
-                itemId = EZENTRY_SPECIMEN_TARGET_ID,
-                itemTitle = "Omnix EZEntry Specimen",
-                message = "Photo delivered to Omnix EZEntry specimen buffer",
+                itemId = if (isCatalogPage) CATALOG_PAGE_TARGET_ID else EZENTRY_SPECIMEN_TARGET_ID,
+                itemTitle = if (isCatalogPage) "Catalog Page Scan" else "Omnix EZEntry Specimen",
+                message =
+                    if (isCatalogPage) {
+                        "Photo delivered to Omnix Catalog Page Scanner"
+                    } else {
+                        "Photo delivered to Omnix EZEntry specimen buffer"
+                    },
             )
         sendJsonResponse(exchange, 200, json.encodeToString(ClipImageResponse.serializer(), response))
         return true
@@ -1430,6 +1450,7 @@ class JvmEmbeddedApiServer(
 
     companion object {
         private const val EZENTRY_SPECIMEN_TARGET_ID = "__ezentry__"
+        private const val CATALOG_PAGE_TARGET_ID = "__catalog_page__"
         private val VIRTUAL_IFACE_PREFIXES =
             listOf("docker", "br-", "veth", "tailscale", "virbr", "vmnet", "vboxnet", "tun", "tap")
 

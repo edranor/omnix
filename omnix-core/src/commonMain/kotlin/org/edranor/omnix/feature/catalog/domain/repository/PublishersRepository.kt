@@ -57,11 +57,13 @@ interface PublishersRepository {
      * @param code Unique code for the publisher.
      * @param name Display name for the publisher.
      * @param isPricingCatalog Whether this publisher publishes pricing/valuation data.
+     * @param defaultEditionYear Optional default catalog edition year for this publisher.
      */
     fun addPublisher(
         code: String,
         name: String,
         isPricingCatalog: Boolean = true,
+        defaultEditionYear: Int? = null,
     )
 
     /**
@@ -78,12 +80,14 @@ interface PublishersRepository {
      * @param code The updated code.
      * @param name The updated name.
      * @param isPricingCatalog Whether this publisher publishes pricing/valuation data.
+     * @param defaultEditionYear Optional default catalog edition year for this publisher.
      */
     fun updatePublisher(
         id: String,
         code: String,
         name: String,
         isPricingCatalog: Boolean = true,
+        defaultEditionYear: Int? = null,
     )
 
     /**

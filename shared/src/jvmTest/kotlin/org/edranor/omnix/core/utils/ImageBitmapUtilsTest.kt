@@ -20,6 +20,7 @@ package org.edranor.omnix.core.utils
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,5 +88,23 @@ class ImageBitmapUtilsTest {
 
         val bitmap = decodeImageBitmap(corruptBytes, targetSize = 100)
         assertNull(bitmap)
+    }
+
+    @Test
+    fun testReadLocalImageFileBytesLoadsAndDecodesImage() {
+        val originalBytes = createTestImageBytes(64, 48)
+        val tempFile = File.createTempFile("omnix-scan-preview-", ".png")
+        try {
+            tempFile.writeBytes(originalBytes)
+            val loaded = readLocalImageFileBytes(tempFile.absolutePath)
+            assertNotNull(loaded)
+            val bitmap = decodeImageBitmap(loaded, targetSize = null)
+            assertNotNull(bitmap)
+            assertEquals(64, bitmap.width)
+            assertEquals(48, bitmap.height)
+        } finally {
+            tempFile.delete()
+        }
+        assertNull(readLocalImageFileBytes(tempFile.absolutePath))
     }
 }

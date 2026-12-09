@@ -261,6 +261,7 @@ fun CategoryEditor(
         inventorySchemaDefinition: String?,
         displayName: String?,
         closeOnSave: Boolean,
+        defaultEditionYear: Int?,
     ) -> Unit,
     onInferSchema: suspend (categoryId: String, currentSchema: String) -> String,
     onClearError: () -> Unit,
@@ -319,6 +320,7 @@ fun CategoryEditor(
                     newInventorySchema,
                     cat.displayName,
                     false,
+                    cat.defaultEditionYear,
                 )
                 directSchemaEditCategory = null
             },
@@ -617,8 +619,9 @@ private fun CategoryListView(
                             )
 
                             val catalog = catalogs.find { it.id == cat.defaultCatalogId }
+                            val yearSuffix = cat.defaultEditionYear?.let { " · $it" } ?: ""
                             Text(
-                                text = catalog?.let { "${it.name} (${it.code})" } ?: "—",
+                                text = catalog?.let { "${it.name} (${it.code})$yearSuffix" } ?: "—",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color =
                                     if (catalog == null) {
@@ -708,6 +711,7 @@ private fun CategoryDetailView(
         inventorySchemaDefinition: String?,
         displayName: String?,
         closeOnSave: Boolean,
+        defaultEditionYear: Int?,
     ) -> Unit,
     onAttemptDelete: (CategoryModel) -> Unit,
     onOpenSchema: (CategoryModel) -> Unit,
@@ -717,6 +721,9 @@ private fun CategoryDetailView(
     var name by remember(category?.id, isAdding) { mutableStateOf(category?.name ?: "") }
     var displayName by remember(category?.id, isAdding) { mutableStateOf(category?.displayName ?: "") }
     var defaultCatalogId by remember(category?.id, isAdding) { mutableStateOf(category?.defaultCatalogId) }
+    var defaultEditionYearText by remember(category?.id, isAdding) {
+        mutableStateOf(category?.defaultEditionYear?.toString().orEmpty())
+    }
     var dropdownExpanded by remember { mutableStateOf(false) }
 
     val focusRequester = remember { FocusRequester() }
@@ -755,7 +762,12 @@ private fun CategoryDetailView(
     val isReplacementMultError = replacementMultText.isNotBlank() && parsedReplacementMult == null
     val isReplacementFloorError = replacementFloorText.isNotBlank() && parsedReplacementFloor == null
 
-    val isSaveEnabled = code.isNotBlank() && name.isNotBlank() && !isReplacementMultError && !isReplacementFloorError
+    val trimmedCatYear = defaultEditionYearText.trim()
+    val parsedCatYear = trimmedCatYear.toIntOrNull()?.takeIf { it in 1900..2100 }
+    val isCatYearError = defaultCatalogId != null && trimmedCatYear.isNotEmpty() && parsedCatYear == null
+
+    val isSaveEnabled =
+        code.isNotBlank() && name.isNotBlank() && !isReplacementMultError && !isReplacementFloorError && !isCatYearError
 
     val saveAction = {
         if (!isAdding && category != null && valuationViewModel != null) {
@@ -780,6 +792,7 @@ private fun CategoryDetailView(
             category?.inventorySchemaDefinition,
             displayName.trim().takeIf { it.isNotBlank() },
             true,
+            if (defaultCatalogId != null) parsedCatYear else null,
         )
     }
 
@@ -865,6 +878,7 @@ private fun CategoryDetailView(
                             text = { Text(stringResource(Res.string.none)) },
                             onClick = {
                                 defaultCatalogId = null
+                                defaultEditionYearText = ""
                                 dropdownExpanded = false
                             },
                         )
@@ -878,6 +892,17 @@ private fun CategoryDetailView(
                             )
                         }
                     }
+                    DesktopFormField(
+                        label = "Edition Year (optional)",
+                        value = defaultEditionYearText,
+                        onValueChange = { defaultEditionYearText = it.filter(Char::isDigit).take(4) },
+                        placeholder =
+                            selectedCatalog?.defaultEditionYear?.let { "Inherit ($it)" }
+                                ?: "e.g. 2026",
+                        enabled = defaultCatalogId != null,
+                        isError = isCatYearError,
+                        modifier = Modifier.width(160.dp),
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(28.dp))

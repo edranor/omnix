@@ -174,6 +174,8 @@ class CategoriesRepositoryImpl(
             finalCatalogId,
             finalDisplayName,
         )
+        val finalEditionYear = category.defaultEditionYear ?: existing?.defaultEditionYear
+        queries.updateCategoryDefaultEditionYear(finalEditionYear?.toLong(), finalId)
         if (existing == null) {
             insertDefaultConditions(finalId, finalCode)
         }
@@ -195,6 +197,7 @@ class CategoriesRepositoryImpl(
         schemaDefinition: String?,
         defaultCatalogId: String?,
         displayName: String?,
+        defaultEditionYear: Int?,
     ) {
         val finalCode = if (code.isNullOrBlank()) name.lowercase().replace(Regex("[^a-z0-9]"), "_") else code
         val existing = getCategoryByCodeOrName(finalCode) ?: getCategoryByCodeOrName(name)
@@ -224,6 +227,9 @@ class CategoriesRepositoryImpl(
             finalCatalogId,
             displayName?.takeIf { it.isNotBlank() },
         )
+        if (finalCatalogId != null && defaultEditionYear != null) {
+            queries.updateCategoryDefaultEditionYear(defaultEditionYear.toLong(), newId)
+        }
         insertDefaultConditions(newId, finalCode)
         queries.normalizeLocationCategoryId(newId, finalCode, name)
     }
@@ -236,6 +242,7 @@ class CategoriesRepositoryImpl(
         defaultCatalogId: String?,
         inventorySchemaDefinition: String?,
         displayName: String?,
+        defaultEditionYear: Int?,
     ) {
         val finalCatalogId = resolvePublisherId(defaultCatalogId)
         val existing = getCategoryById(id)
@@ -250,6 +257,10 @@ class CategoriesRepositoryImpl(
             invSchema,
             finalCatalogId,
             finalDisplayName?.takeIf { it.isNotBlank() },
+            id,
+        )
+        queries.updateCategoryDefaultEditionYear(
+            if (finalCatalogId != null) defaultEditionYear?.toLong() else null,
             id,
         )
         appEventBus.notifyCategoryUpdated(id)
@@ -267,7 +278,15 @@ class CategoriesRepositoryImpl(
                 kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
                 schema,
             )
-        updateCategory(id, code, name, schemaStr, defaultCatalogId)
+        val existing = getCategoryById(id)
+        updateCategory(
+            id = id,
+            code = code,
+            name = name,
+            schemaDefinition = schemaStr,
+            defaultCatalogId = defaultCatalogId,
+            defaultEditionYear = existing?.defaultEditionYear,
+        )
     }
 
     override fun updateCategoryInventorySchema(
@@ -290,6 +309,7 @@ class CategoriesRepositoryImpl(
             schemaDefinition = existing?.schemaDefinition,
             defaultCatalogId = defaultCatalogId,
             inventorySchemaDefinition = schemaStr,
+            defaultEditionYear = existing?.defaultEditionYear,
         )
     }
 

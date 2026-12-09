@@ -26,6 +26,7 @@ import kotlinx.serialization.Serializable
  * @property name The name of the category.
  * @property schemaDefinition The JSON schema definition for the category's fields.
  * @property defaultCatalogId The ID of the default catalog for this category, if any.
+ * @property defaultEditionYear Optional default edition year for the category's default catalog.
  */
 @Serializable
 data class CategoryModel(
@@ -36,6 +37,7 @@ data class CategoryModel(
     val schemaDefinition: String = "[]",
     val inventorySchemaDefinition: String = "[]",
     val defaultCatalogId: String? = null,
+    val defaultEditionYear: Int? = null,
 )
 
 /**
@@ -52,6 +54,7 @@ data class CategorySummaryModel(
     val schemaDefinition: String = "[]",
     val inventorySchemaDefinition: String = "[]",
     val defaultCatalogId: String? = null,
+    val defaultEditionYear: Int? = null,
     val createdAt: String? = null,
     val totalReferenceItems: Long = 0,
     val totalInventoryItems: Long = 0,
@@ -69,6 +72,7 @@ data class CategorySummaryModel(
             schemaDefinition = schemaDefinition,
             inventorySchemaDefinition = inventorySchemaDefinition,
             defaultCatalogId = defaultCatalogId,
+            defaultEditionYear = defaultEditionYear,
         )
 }
 
@@ -89,6 +93,7 @@ fun CategoryModel.toSummaryModel(
         schemaDefinition = schemaDefinition,
         inventorySchemaDefinition = inventorySchemaDefinition,
         defaultCatalogId = defaultCatalogId,
+        defaultEditionYear = defaultEditionYear,
         totalReferenceItems = totalReferenceItems,
         totalInventoryItems = totalInventoryItems,
         ownedCount = ownedCount,

@@ -148,6 +148,115 @@ class TestCatalogPageExtractor(unittest.TestCase):
         self.assertEqual(Path(base_path).read_text(encoding="utf-8"), "existing page 1")
         self.assertTrue(os.path.isfile(expected_second))
 
+    def test_build_ssl_context_loads_verified_ca_bundle(self):
+        ctx = extractor.build_ssl_context()
+        self.assertTrue(ctx.check_hostname)
+        self.assertGreater(ctx.cert_store_stats()["x509_ca"], 0)
+
+    def test_extract_http_error_message_unwraps_gemini_and_ollama_json(self):
+        gemini_503 = json.dumps(
+            {
+                "error": {
+                    "code": 503,
+                    "message": "This model is currently experiencing high demand. Please try again later.",
+                    "status": "UNAVAILABLE",
+                }
+            }
+        )
+        self.assertEqual(
+            extractor.extract_http_error_message(gemini_503),
+            "This model is currently experiencing high demand. Please try again later.",
+        )
+
+        ollama_404 = json.dumps({"error": "model 'qwen3-vl:30b' not found"})
+        self.assertEqual(
+            extractor.extract_http_error_message(ollama_404),
+            "model 'qwen3-vl:30b' not found",
+        )
+
+        self.assertEqual(
+            extractor.extract_http_error_message("  Gateway   Timeout  "),
+            "Gateway Timeout",
+        )
+        self.assertEqual(
+            extractor.extract_http_error_message("", fallback="Service Unavailable"),
+            "Service Unavailable",
+        )
+
+    def test_parse_ai_baselines_json_accepts_alternate_wrapper_and_code_keys(self):
+        raw = json.dumps(
+            {
+                "stamps": [
+                    {"catalog_number": "465", "mint": 0.40, "used": 0.20},
+                    {"number": "465a", "mint": 1.50, "used": None},
+                ]
+            }
+        )
+        rows = extractor.parse_ai_baselines_json(raw)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["catalog_code"], "465")
+        self.assertEqual(rows[1]["catalog_code"], "465a")
+
+    def test_parse_ai_baselines_json_normalizes_middle_dot_decimals(self):
+        raw = json.dumps({"baselines": [{"catalog_code": "486a", "mint": "5·00", "used": "4·50"}]})
+        rows = extractor.parse_ai_baselines_json(raw)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["mint"], "5.00")
+        self.assertEqual(rows[0]["used"], "4.50")
+
+    def test_morphology_detects_sideways_text_lines_and_keeps_upright_unchanged(self):
+        from PIL import Image, ImageDraw
+
+        # Upright image with horizontal text-like dark bars
+        upright = Image.new("RGB", (300, 300), color=(255, 255, 255))
+        draw = ImageDraw.Draw(upright)
+        for y in range(40, 260, 24):
+            draw.rectangle([30, y, 270, y + 8], fill=(20, 20, 20))
+        self.assertFalse(extractor._is_sideways_text_image(upright))
+
+        # Rotated 90° clockwise (vertical bars) should be detected as sideways
+        sideways = upright.rotate(-90, expand=True)
+        self.assertTrue(extractor._is_sideways_text_image(sideways))
+
+    def test_resolve_leading_orphan_varieties_uses_explicit_parent_or_infers_n_minus_1(self):
+        rows = [
+            {"catalog_code": "b.", "mint": 22000},
+            {"catalog_code": "467", "mint": 5.00, "used": 1.00},
+        ]
+        # 1. Infer from following sequential item (467 -> 466)
+        inferred, warns = extractor.resolve_leading_orphan_varieties(rows)
+        self.assertEqual(inferred[0]["catalog_code"], "466b")
+        self.assertEqual(inferred[1]["catalog_code"], "467")
+        self.assertEqual(len(warns), 1)
+        self.assertIn("466b", warns[0])
+
+        # 2. Explicit continuationParentCode overrides N-1 inference
+        explicit, exp_warns = extractor.resolve_leading_orphan_varieties(rows, continuation_parent_code="465a")
+        self.assertEqual(explicit[0]["catalog_code"], "465ab")
+        self.assertEqual(len(exp_warns), 1)
+        self.assertIn("465a", exp_warns[0])
+
+        # 3. Normal rows without leading orphan variety are unchanged
+        normal = [{"catalog_code": "467", "mint": 5.00}]
+        same, no_warns = extractor.resolve_leading_orphan_varieties(normal)
+        self.assertEqual(same[0]["catalog_code"], "467")
+        self.assertEqual(no_warns, [])
+
+        # 4. Mid-list indented variety suffixes inherit the preceding parent number
+        mid_list = [
+            {"catalog_code": "491", "mint": 0.20, "used": 0.20},
+            {"catalog_code": "a.", "mint": 95.00},
+            {"catalog_code": "b", "mint": 120},
+            {"catalog_code": "492", "mint": 0.20, "used": 0.50},
+            {"catalog_code": "a.", "mint": 50.00},
+        ]
+        resolved_mid, mid_warns = extractor.resolve_leading_orphan_varieties(mid_list)
+        self.assertEqual(
+            [r["catalog_code"] for r in resolved_mid],
+            ["491", "491a", "491b", "492", "492a"],
+        )
+        self.assertEqual(mid_warns, [])
+
 
 if __name__ == "__main__":
     unittest.main()

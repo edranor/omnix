@@ -61,11 +61,12 @@ class PublishersViewModel(
         /** Cancels the pending publisher deletion. */
         data object CancelDeletePublisher : Intent
 
-        /** Saves a new or updated publisher with the specified code, name, and pricing catalog flag. */
+        /** Saves a new or updated publisher with the specified code, name, pricing flag, and optional edition year. */
         data class SavePublisher(
             val code: String,
             val name: String,
             val isPricingCatalog: Boolean = true,
+            val defaultEditionYear: Int? = null,
         ) : Intent
     }
 
@@ -114,7 +115,8 @@ class PublishersViewModel(
             is Intent.AttemptDeletePublisher -> attemptDeletePublisher(intent.catalog)
             is Intent.ConfirmDeletePublisher -> confirmDeletePublisher()
             is Intent.CancelDeletePublisher -> cancelDeletePublisher()
-            is Intent.SavePublisher -> savePublisher(intent.code, intent.name, intent.isPricingCatalog)
+            is Intent.SavePublisher ->
+                savePublisher(intent.code, intent.name, intent.isPricingCatalog, intent.defaultEditionYear)
         }
     }
 
@@ -177,15 +179,16 @@ class PublishersViewModel(
         code: String,
         name: String,
         isPricingCatalog: Boolean,
+        defaultEditionYear: Int?,
     ) {
         viewModelScope.launch {
             try {
                 withContext(defaultDispatcher) {
                     if (_state.value.isAddingCatalog) {
-                        repository.addPublisher(code, name, isPricingCatalog)
+                        repository.addPublisher(code, name, isPricingCatalog, defaultEditionYear)
                     } else {
                         _state.value.editingCatalog?.let { cat ->
-                            repository.updatePublisher(cat.id, code, name, isPricingCatalog)
+                            repository.updatePublisher(cat.id, code, name, isPricingCatalog, defaultEditionYear)
                         }
                     }
                 }

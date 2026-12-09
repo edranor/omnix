@@ -127,6 +127,7 @@ internal data class QuickPricingGridCallbacks(
         org.edranor.omnix.feature.valuation.domain.CatalogBaselineImportPreview
     )? = null,
     val onCommitBaselineImport: ((List<org.edranor.omnix.feature.valuation.domain.BaselineImportPreviewRow>) -> Unit)? = null,
+    val onSaveBaselineImportPrefs: ((org.edranor.omnix.feature.valuation.domain.BaselineImportPreferences) -> Unit)? = null,
 )
 
 /** Option entry rendered inside [SelectableDropdownPill]. */
@@ -358,6 +359,7 @@ internal fun QuickPricingGridTab(
                     onUnbindPhotoBridge = callbacks.onUnbindCatalogPagePhotoBridge,
                     onPreview = callbacks.onPreviewBaselineImport,
                     onCommit = callbacks.onCommitBaselineImport,
+                    onSavePreferences = callbacks.onSaveBaselineImportPrefs,
                     onDismiss = { showImportBaselinesDialog = false },
                 ),
         )
@@ -723,7 +725,7 @@ private fun QuickPricingTargetStrip(
             }
             if (onOpenImportDialog != null) {
                 OutlinedButton(onClick = onOpenImportDialog) {
-                    Text("Import CSV / JSON")
+                    Text("Import / Scan Page")
                 }
             }
         }

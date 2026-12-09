@@ -161,12 +161,14 @@ class VariantsExtTest {
                 code = "SG",
                 name = "Stanley Gibbons",
                 is_pricing_catalog = 1L,
+                default_edition_year = 2026L,
             )
         val domain = publisherEntity.toDomainModel()
         assertEquals("pub_1", domain.id)
         assertEquals("SG", domain.code)
         assertEquals("Stanley Gibbons", domain.name)
         assertTrue(domain.isPricingCatalog)
+        assertEquals(2026, domain.defaultEditionYear)
 
         val nonPricingEntity =
             org.edranor.omnix.database.Publisher(
@@ -174,6 +176,7 @@ class VariantsExtTest {
                 code = "Col",
                 name = "Colnect",
                 is_pricing_catalog = 0L,
+                default_edition_year = null,
             )
         assertFalse(nonPricingEntity.toDomainModel().isPricingCatalog)
     }

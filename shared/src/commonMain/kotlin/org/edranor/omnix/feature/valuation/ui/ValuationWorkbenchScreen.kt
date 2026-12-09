@@ -186,6 +186,7 @@ fun ValuationWorkbenchScreen(
                                     onUnbindCatalogPagePhotoBridge = { viewModel.unbindCatalogPagePhotoBridge() },
                                     onPreviewBaselineImport = { raw, opts -> viewModel.previewBaselineImport(raw, opts) },
                                     onCommitBaselineImport = { rows -> viewModel.commitBaselineImport(rows) },
+                                    onSaveBaselineImportPrefs = { prefs -> viewModel.saveBaselineImportPreferences(prefs) },
                                 ),
                         )
                     else ->

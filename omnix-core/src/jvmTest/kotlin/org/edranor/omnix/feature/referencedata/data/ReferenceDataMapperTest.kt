@@ -54,6 +54,7 @@ class ReferenceDataMapperTest {
                 schema_definition = "[{\"id\":\"f1\"}]",
                 inventory_schema_definition = "[{\"id\":\"inv1\"}]",
                 default_publisher_id = "pub_1",
+                default_edition_year = 2026L,
                 created_at = "2026-01-01",
             )
         val model = schema.toDomainModel(gradingDefaultsManager)
@@ -64,6 +65,7 @@ class ReferenceDataMapperTest {
         assertEquals("[{\"id\":\"f1\"}]", model.schemaDefinition)
         assertEquals("[{\"id\":\"inv1\"}]", model.inventorySchemaDefinition)
         assertEquals("pub_1", model.defaultCatalogId)
+        assertEquals(2026, model.defaultEditionYear)
     }
 
     @Test
@@ -79,6 +81,7 @@ class ReferenceDataMapperTest {
                 schema_definition = "[]",
                 inventory_schema_definition = "[]",
                 default_publisher_id = "pub_1",
+                default_edition_year = 2025L,
                 created_at = "2026-01-01",
                 total_reference_items = 10L,
                 total_inventory_items = 5L,
@@ -217,6 +220,7 @@ class ReferenceDataMapperTest {
                 code = "SG",
                 name = "Stanley Gibbons",
                 is_pricing_catalog = 1L,
+                default_edition_year = 2026L,
                 total_reference_items = 50L,
                 total_inventory_items = 12L,
                 owned_count = 10L,

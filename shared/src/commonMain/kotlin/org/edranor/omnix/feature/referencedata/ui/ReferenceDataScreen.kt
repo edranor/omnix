@@ -298,8 +298,10 @@ fun ReferenceDataScreen(
                             onAttemptDelete = { vm.processIntent(PublishersViewModel.Intent.AttemptDeletePublisher(it)) },
                             onConfirmDelete = { vm.processIntent(PublishersViewModel.Intent.ConfirmDeletePublisher) },
                             onCancelDelete = { vm.processIntent(PublishersViewModel.Intent.CancelDeletePublisher) },
-                            onSave = { code, name, isPricing ->
-                                vm.processIntent(PublishersViewModel.Intent.SavePublisher(code, name, isPricing))
+                            onSave = { code, name, isPricing, defaultEditionYear ->
+                                vm.processIntent(
+                                    PublishersViewModel.Intent.SavePublisher(code, name, isPricing, defaultEditionYear),
+                                )
                             },
                             onClearError = { vm.processIntent(PublishersViewModel.Intent.ClearError) },
                         )
@@ -333,6 +335,8 @@ fun ReferenceDataScreen(
                         val isStorefrontEnabled by vm.isStorefrontEnabled.collectAsState()
                         val availableChannels by vm.availableChannels.collectAsState()
                         val countryDefaultCatalogs = state.editingCountry?.let { vm.getCountryDefaultPublishers(it.id) } ?: emptyMap()
+                        val countryDefaultCatalogYears =
+                            state.editingCountry?.let { vm.getCountryDefaultPublisherYears(it.id) } ?: emptyMap()
 
                         CountryEditor(
                             countries = countries,
@@ -345,6 +349,7 @@ fun ReferenceDataScreen(
                             availableChannels = availableChannels,
                             appError = state.appError,
                             countryDefaultCatalogs = countryDefaultCatalogs,
+                            countryDefaultCatalogYears = countryDefaultCatalogYears,
                             onSetAdding = { vm.processIntent(CountriesViewModel.Intent.SetAddingCountry(it)) },
                             onSetEditing = { vm.processIntent(CountriesViewModel.Intent.SetEditingCountry(it)) },
                             onAttemptDelete = { vm.processIntent(CountriesViewModel.Intent.AttemptDeleteCountry(it)) },
@@ -356,8 +361,18 @@ fun ReferenceDataScreen(
                                     displayName,
                                     catalogs,
                                     defaultChannel,
+                                    defaultCatalogYears,
                                 ->
-                                vm.processIntent(CountriesViewModel.Intent.SaveCountry(name, code, displayName, catalogs, defaultChannel))
+                                vm.processIntent(
+                                    CountriesViewModel.Intent.SaveCountry(
+                                        name = name,
+                                        code = code,
+                                        displayName = displayName,
+                                        defaultCatalogs = catalogs,
+                                        defaultChannel = defaultChannel,
+                                        defaultCatalogYears = defaultCatalogYears,
+                                    ),
+                                )
                             },
                             onClearError = { vm.processIntent(CountriesViewModel.Intent.ClearError) },
                         )
@@ -399,6 +414,7 @@ fun ReferenceDataScreen(
                                     inventorySchemaDefinition,
                                     displayName,
                                     closeOnSave,
+                                    defaultEditionYear,
                                 ->
                                 vm.processIntent(
                                     CategoriesViewModel.Intent.SaveCategory(
@@ -410,6 +426,7 @@ fun ReferenceDataScreen(
                                         inventorySchemaDefinition = inventorySchemaDefinition,
                                         displayName = displayName,
                                         closeOnSave = closeOnSave,
+                                        defaultEditionYear = defaultEditionYear,
                                     ),
                                 )
                             },

@@ -1171,6 +1171,41 @@ class JvmEmbeddedApiServerTest {
     }
 
     @Test
+    fun testClipImageToCatalogPageTargetDeliversToSpecimenReceiver() {
+        var deliveredBytes: ByteArray? = null
+        var deliveredFilename: String? = null
+        activeItemTracker.setSpecimenPhotoReceiver { bytes, filename ->
+            deliveredBytes = bytes
+            deliveredFilename = filename
+        }
+
+        // Minimal 1x1 PNG encoded as base64
+        val pngBase64 =
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        val payload =
+            """{"targetItemId":"__catalog_page__","imageBase64":"$pngBase64","filename":"sg-page-12.png"}"""
+
+        val req =
+            HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(payload))
+                .build()
+
+        val resp = client.send(req, HttpResponse.BodyHandlers.ofString())
+        assertEquals(200, resp.statusCode())
+        assertTrue(resp.body().contains("__catalog_page__"))
+        assertTrue(resp.body().contains("Catalog Page Scan"))
+        assertEquals("sg-page-12.png", deliveredFilename)
+        assertTrue((deliveredBytes?.size ?: 0) > 0)
+
+        // When no receiver is bound, special target returns 409 instead of saving to a bogus itemId
+        activeItemTracker.setSpecimenPhotoReceiver(null)
+        val respUnbound = client.send(req, HttpResponse.BodyHandlers.ofString())
+        assertEquals(409, respUnbound.statusCode())
+    }
+
+    @Test
     fun testOpenItemByInventoryIdAndSkuEmitsEventAndFocusesWindow() =
         runBlocking {
             val inventoryRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database)

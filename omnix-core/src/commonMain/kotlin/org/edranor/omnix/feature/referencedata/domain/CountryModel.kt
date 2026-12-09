@@ -62,3 +62,14 @@ data class CountrySummaryModel(
     val effectiveDisplayName: String
         get() = displayName?.takeIf { it.isNotBlank() } ?: name
 }
+
+/**
+ * Per-country default catalog assignment for a category, with an optional edition year override.
+ */
+@Serializable
+data class CountryDefaultCatalog(
+    val countryId: String,
+    val categoryId: String,
+    val publisherId: String,
+    val defaultEditionYear: Int? = null,
+)

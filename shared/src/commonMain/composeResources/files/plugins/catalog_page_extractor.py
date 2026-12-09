@@ -16,7 +16,11 @@ import io
 import json
 import os
 import re
+import shutil
+import ssl
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -25,6 +29,177 @@ DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 DEFAULT_OLLAMA_MODEL = "qwen2.5vl"
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 MAX_IMAGE_EDGE = 2048
+
+SYSTEM_CA_BUNDLES = (
+    "/etc/ssl/ca-bundle.pem",
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+    "/etc/ssl/cert.pem",
+)
+
+
+def build_ssl_context() -> ssl.SSLContext:
+    """Builds a verified SSLContext, falling back to certifi or system CA bundles when Python's default is missing."""
+    defaults = ssl.get_default_verify_paths()
+    if defaults.cafile and os.path.isfile(defaults.cafile):
+        return ssl.create_default_context()
+    try:
+        import certifi  # type: ignore
+
+        ca_file = certifi.where()
+        if ca_file and os.path.isfile(ca_file):
+            return ssl.create_default_context(cafile=ca_file)
+    except ImportError:
+        pass
+    for candidate in SYSTEM_CA_BUNDLES:
+        if os.path.isfile(candidate):
+            return ssl.create_default_context(cafile=candidate)
+    return ssl.create_default_context()
+
+
+def detect_text_orientation_degrees(img: Any) -> int:
+    """
+    Detects clockwise rotation degrees (0, 90, 180, 270) needed to make catalog text upright.
+
+    1. Tries Tesseract OSD (`--psm 0`) when available and `osd.traineddata` is installed.
+    2. Falls back to morphological text-line elongation (OpenCV) to detect sideways text lines,
+       using Tesseract `eng` (if installed) to distinguish 90° CW vs 270° CW (90° CCW).
+    """
+    osd_rot = _detect_orientation_via_tesseract_osd(img)
+    if osd_rot is not None:
+        return osd_rot
+    if _is_sideways_text_image(img):
+        return _choose_upright_quarter_turn(img)
+    return 0
+
+
+def _detect_orientation_via_tesseract_osd(img: Any) -> Optional[int]:
+    """Returns clockwise rotation (0/90/180/270) from Tesseract OSD, or None if unavailable."""
+    tesseract_bin = shutil.which("tesseract")
+    if not tesseract_bin:
+        return None
+    tmp_path: Optional[str] = None
+    try:
+        sample = img.convert("L")
+        longest = max(sample.size)
+        if longest > 1200:
+            scale = 1200.0 / float(longest)
+            sample = sample.resize((max(1, int(sample.width * scale)), max(1, int(sample.height * scale))))
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
+            tmp_path = tf.name
+        sample.save(tmp_path, format="PNG")
+        proc = subprocess.run(
+            [tesseract_bin, tmp_path, "stdout", "--psm", "0"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if proc.returncode != 0:
+            return None
+        rot_match = re.search(r"Rotate:\s*(\d+)", proc.stdout)
+        conf_match = re.search(r"Orientation confidence:\s*([0-9.]+)", proc.stdout)
+        if not rot_match:
+            return None
+        rot = int(rot_match.group(1)) % 360
+        conf = float(conf_match.group(1)) if conf_match else 0.0
+        if rot in (0, 90, 180, 270) and (rot == 0 or conf >= 1.5):
+            return rot
+        return None
+    except Exception:
+        return None
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+
+def _is_sideways_text_image(img: Any) -> bool:
+    """
+    Uses morphological dilation (OpenCV) to compare total horizontal vs vertical text-line
+    elongation, filtering out large stamp/coin illustrations. Returns True when text runs vertically.
+    """
+    try:
+        import cv2  # type: ignore
+        import numpy as np  # type: ignore
+    except ImportError:
+        return False
+
+    try:
+        gray = np.array(img.convert("L"))
+        longest = max(gray.shape)
+        if longest < 64:
+            return False
+        scale = min(1.0, 800.0 / float(longest))
+        if scale < 1.0:
+            gray = cv2.resize(gray, (max(1, int(gray.shape[1] * scale)), max(1, int(gray.shape[0] * scale))))
+        bw = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 21, 12)
+        kh = cv2.getStructuringElement(cv2.MORPH_RECT, (15, 2))
+        kv = cv2.getStructuringElement(cv2.MORPH_RECT, (2, 15))
+        dh = cv2.dilate(bw, kh)
+        dv = cv2.dilate(bw, kv)
+        nh, _, sh, _ = cv2.connectedComponentsWithStats(dh)
+        nv, _, sv, _ = cv2.connectedComponentsWithStats(dv)
+        horiz_score = sum(
+            int(sh[i, cv2.CC_STAT_WIDTH])
+            for i in range(1, nh)
+            if sh[i, cv2.CC_STAT_HEIGHT] < 45 and sh[i, cv2.CC_STAT_WIDTH] > 3 * sh[i, cv2.CC_STAT_HEIGHT]
+        )
+        vert_score = sum(
+            int(sv[i, cv2.CC_STAT_HEIGHT])
+            for i in range(1, nv)
+            if sv[i, cv2.CC_STAT_WIDTH] < 45 and sv[i, cv2.CC_STAT_HEIGHT] > 3 * sv[i, cv2.CC_STAT_WIDTH]
+        )
+        return vert_score > horiz_score * 1.25 and vert_score > 200
+    except Exception:
+        return False
+
+
+def _choose_upright_quarter_turn(img: Any) -> int:
+    """
+    When an image is detected as sideways, compares OCR readability at 270° CW (90° CCW) vs
+    90° CW using Tesseract if available; defaults to 270° CW (standard landscape phone photo).
+    """
+    tesseract_bin = shutil.which("tesseract")
+    if not tesseract_bin:
+        return 270
+
+    def ocr_word_score(rot_cw: int) -> int:
+        tmp_path: Optional[str] = None
+        try:
+            rotated = img.convert("L").rotate(-rot_cw, expand=True)
+            longest = max(rotated.size)
+            if longest > 1000:
+                scale = 1000.0 / float(longest)
+                rotated = rotated.resize((max(1, int(rotated.width * scale)), max(1, int(rotated.height * scale))))
+            with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
+                tmp_path = tf.name
+            rotated.save(tmp_path, format="PNG")
+            proc = subprocess.run(
+                [tesseract_bin, tmp_path, "stdout", "--psm", "6"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if proc.returncode != 0:
+                return 0
+            # Count readable alphanumeric tokens of length >= 2
+            return sum(len(tok) for tok in re.findall(r"[A-Za-z0-9]{2,}", proc.stdout))
+        except Exception:
+            return 0
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+
+    score_270 = ocr_word_score(270)
+    score_90 = ocr_word_score(90)
+    return 90 if score_90 > score_270 else 270
 
 
 def clean_image_bytes(
@@ -45,6 +220,10 @@ def clean_image_bytes(
             img = ImageOps.exif_transpose(img)
             if img.mode != "RGB":
                 img = img.convert("RGB")
+            auto_rot = detect_text_orientation_degrees(img)
+            if auto_rot in (90, 180, 270):
+                # PIL rotate() is counter-clockwise, so negate clockwise degrees
+                img = img.rotate(-auto_rot, expand=True)
             w, h = img.size
             longest = max(w, h)
             if longest > max_edge and longest > 0:
@@ -79,12 +258,18 @@ def build_extraction_prompt(
         f"Currency is {currency_code}. The left/mint price column represents {mint_hint} and the right column represents Used "
         f"(or extract any explicit grade columns shown).\n"
         "Rules:\n"
-        "1. Extract ONLY individual catalog items with a catalog number and at least one numeric price.\n"
-        "2. Preserve letter suffixes on catalog numbers (e.g. '465a', '465w'). Ignore narrative text, 'Set of N' lines, and footnotes.\n"
-        "3. Convert pence like '10p' to decimal '0.10' and strip currency symbols/commas (e.g. '£1,200' -> 1200).\n"
-        "4. Use null for unpriced/dashed ('—', '-') columns.\n"
+        "1. Scan the ENTIRE image from top to bottom. A page often contains MULTIPLE separate issue blocks separated by stamp/coin illustrations and headings — extract EVERY priced catalog item in ALL blocks, do NOT stop after the first block. "
+        "The leftmost column is the catalog number (e.g. '479', '493'); IGNORE any bold design/illustration type number in the second column (e.g. '134', '137', '138').\n"
+        "2. Combine indented variety prefixes (e.g. 'a.', 'b.', 'cw.', 'Wi.') with their parent catalog number (e.g. under 485 -> '485a', '485cw', '485Wi'). "
+        "If variety lines appear at the VERY TOP of a column BEFORE the first full catalog number (e.g. 'b.' above '467'), NEVER attach them to the following number; output just the raw suffix (e.g. 'b'). "
+        "Ignore narrative text, 'Set of N' lines, First Day Covers, and footnotes.\n"
+        "3. Normalize prices to decimal numbers in the catalog currency:\n"
+        "   - Treat raised/middle dots as decimal points (e.g. '4·50' -> 4.50, '15·00' -> 15.00).\n"
+        "   - In Stanley Gibbons catalogs, bare 1-2 digit integers without a £ sign or decimal point (e.g. '30', '50', '80') are pence (0.30, 0.50, 0.80), while '£8500' or '£18000' are whole pounds (8500, 18000).\n"
+        "   - Convert '10p' to 0.10 and strip currency symbols/commas.\n"
+        "4. Use null for unpriced/dashed ('—', '-') or blank columns.\n"
         "5. Return ONLY valid JSON matching this schema:\n"
-        '{"baselines": [{"catalog_code": "465", "mint": 0.40, "used": 0.20}]}\n'
+        '{"baselines": [{"catalog_code": "485", "mint": 0.30, "used": 0.30}, {"catalog_code": "485a", "mint": 18000, "used": null}]}\n'
     )
 
 
@@ -97,6 +282,23 @@ def strip_json_fences(raw_text: str) -> str:
     return text
 
 
+CATALOG_CODE_KEYS = (
+    "catalog_code",
+    "catalog_number",
+    "cat_no",
+    "code",
+    "number",
+    "no",
+    "sg",
+    "sg_number",
+    "km",
+    "pick",
+    "scott",
+    "michel",
+    "id",
+)
+
+
 def parse_ai_baselines_json(raw_text: str) -> List[Dict[str, Any]]:
     """Parses the AI vision model's JSON response into a list of baseline row dicts."""
     cleaned = strip_json_fences(raw_text)
@@ -104,7 +306,19 @@ def parse_ai_baselines_json(raw_text: str) -> List[Dict[str, Any]]:
     if isinstance(data, list):
         items = data
     elif isinstance(data, dict):
-        items = data.get("baselines") or data.get("items") or data.get("rows") or []
+        items = None
+        for wrapper_key in ("baselines", "items", "rows", "entries", "prices", "stamps", "coins", "banknotes", "data"):
+            candidate = data.get(wrapper_key)
+            if isinstance(candidate, list):
+                items = candidate
+                break
+        if items is None:
+            for val in data.values():
+                if isinstance(val, list) and (not val or isinstance(val[0], dict)):
+                    items = val
+                    break
+        if items is None:
+            items = []
     else:
         raise ValueError("AI response root must be a JSON object or array.")
 
@@ -115,19 +329,126 @@ def parse_ai_baselines_json(raw_text: str) -> List[Dict[str, Any]]:
     for entry in items:
         if not isinstance(entry, dict):
             continue
-        code = str(entry.get("catalog_code") or entry.get("code") or entry.get("sg") or "").strip()
+        matched_code_key: Optional[str] = None
+        code = ""
+        lower_map = {str(k).strip().lower(): k for k in entry.keys()}
+        for candidate_key in CATALOG_CODE_KEYS:
+            orig_key = lower_map.get(candidate_key)
+            if orig_key is not None and entry.get(orig_key) is not None:
+                val_str = str(entry.get(orig_key)).strip()
+                if val_str:
+                    matched_code_key = orig_key
+                    code = val_str
+                    break
         if not code:
             continue
         normalized: Dict[str, Any] = {"catalog_code": code}
         for key, val in entry.items():
-            if key in ("catalog_code", "code", "sg") or val is None:
+            if key == matched_code_key or val is None:
                 continue
-            if isinstance(val, str) and val.strip() in ("", "-", "—", "–", "null", "N/A"):
-                continue
+            if isinstance(val, str):
+                cleaned_val = val.strip()
+                if cleaned_val in ("", "-", "—", "–", "null", "N/A"):
+                    continue
+                val = cleaned_val.replace("·", ".").replace("∙", ".")
             normalized[key] = val
         if len(normalized) > 1:
             result.append(normalized)
     return result
+
+
+def resolve_leading_orphan_varieties(
+    baselines: List[Dict[str, Any]],
+    continuation_parent_code: Optional[str] = None,
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """
+    Resolves leading top-of-column variety suffixes (e.g. 'b', 'Wi') that appear before the first
+    full numbered catalog entry, using either [continuation_parent_code] from the previous column
+    or inferring `(first_number - 1)` from the following sequential entry.
+    """
+    if not baselines:
+        return baselines, []
+
+    orphan_indices: List[int] = []
+    first_full_code: Optional[str] = None
+    for idx, row in enumerate(baselines):
+        code = str(row.get("catalog_code") or "").strip()
+        if re.fullmatch(r"[A-Za-z]{1,4}\.?", code):
+            orphan_indices.append(idx)
+        else:
+            first_full_code = code
+            break
+
+    if not orphan_indices and not any(
+        re.fullmatch(r"[A-Za-z]{1,4}\.?", str(row.get("catalog_code") or "").strip()) for row in baselines
+    ):
+        return baselines, []
+
+    updated = [dict(row) for row in baselines]
+    warnings: List[str] = []
+
+    if orphan_indices:
+        explicit_parent = (continuation_parent_code or "").strip()
+        inferred_parent: Optional[str] = None
+        source_desc = ""
+        if explicit_parent:
+            inferred_parent = explicit_parent
+            source_desc = f"previous column parent '{explicit_parent}'"
+        elif first_full_code:
+            match = re.match(r"^([^0-9]*)(\d+)", first_full_code)
+            if match:
+                prefix, num_str = match.group(1), match.group(2)
+                num_val = int(num_str)
+                if num_val > 1:
+                    inferred_parent = f"{prefix}{num_val - 1}"
+                    source_desc = f"following item '{first_full_code}'"
+
+        if inferred_parent:
+            mappings: List[str] = []
+            for idx in orphan_indices:
+                raw_suffix = str(updated[idx]["catalog_code"]).strip().rstrip(".")
+                resolved_code = f"{inferred_parent}{raw_suffix}"
+                updated[idx]["catalog_code"] = resolved_code
+                mappings.append(f"'{raw_suffix}' -> '{resolved_code}'")
+            warnings.append(
+                f"Resolved leading continuation variet{'y' if len(mappings) == 1 else 'ies'} "
+                f"({', '.join(mappings)}) from {source_desc} — verify before importing."
+            )
+
+    # Also resolve any mid-list indented variety suffixes (e.g. 'a.', 'b.' after '491')
+    current_parent_base: Optional[str] = None
+    for row in updated:
+        code = str(row.get("catalog_code") or "").strip()
+        if re.fullmatch(r"[A-Za-z]{1,4}\.?", code):
+            if current_parent_base:
+                row["catalog_code"] = f"{current_parent_base}{code.rstrip('.')}"
+        else:
+            base_match = re.match(r"^([^0-9]*\d+)", code)
+            if base_match:
+                current_parent_base = base_match.group(1)
+
+    return updated, warnings
+
+
+def extract_http_error_message(err_body: str, fallback: str = "") -> str:
+    """Extracts a human-readable error message from a JSON (Gemini/Ollama) or plain-text HTTP error body."""
+    raw = (err_body or "").strip()
+    if raw:
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                err_field = parsed.get("error")
+                if isinstance(err_field, dict) and err_field.get("message"):
+                    return str(err_field["message"]).strip()
+                if isinstance(err_field, str) and err_field.strip():
+                    return err_field.strip()
+                if isinstance(parsed.get("message"), str) and parsed["message"].strip():
+                    return parsed["message"].strip()
+        except Exception:
+            pass
+        compact = " ".join(raw.split())
+        return compact[:300]
+    return fallback
 
 
 def call_ollama_vision(
@@ -142,6 +463,7 @@ def call_ollama_vision(
         "model": model,
         "stream": False,
         "format": "json",
+        "options": {"temperature": 0.0},
         "messages": [
             {
                 "role": "user",
@@ -157,8 +479,12 @@ def call_ollama_vision(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=180) as resp:
+        with urllib.request.urlopen(req, timeout=180, context=build_ssl_context()) as resp:
             body = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="replace")
+        msg = extract_http_error_message(err_body, fallback=str(exc.reason))
+        raise RuntimeError(f"Ollama (HTTP {exc.code}): {msg}") from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(f"Could not reach Ollama at {endpoint}: {exc}") from exc
 
@@ -204,11 +530,12 @@ def call_gemini_vision(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with urllib.request.urlopen(req, timeout=120, context=build_ssl_context()) as resp:
             body = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Gemini API HTTP {exc.code}: {err_body[:300]}") from exc
+        msg = extract_http_error_message(err_body, fallback=str(exc.reason))
+        raise RuntimeError(f"Gemini API (HTTP {exc.code}): {msg}") from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(f"Could not reach Gemini API: {exc}") from exc
 
@@ -337,8 +664,16 @@ def process_request(
             raw_ai_text = call_ollama_vision(cleaned_b64, prompt, ollama_url, model)
 
         baselines = parse_ai_baselines_json(raw_ai_text)
+        baselines, continuation_warnings = resolve_leading_orphan_varieties(
+            baselines=baselines,
+            continuation_parent_code=request.get("continuationParentCode"),
+        )
+        warnings.extend(continuation_warnings)
         if not baselines:
-            warnings.append("AI model returned 0 catalog price rows from this image.")
+            snippet = " ".join((raw_ai_text or "").split())[:220]
+            warnings.append(
+                f"AI model returned 0 catalog price rows from this image. Raw response: {snippet or '(empty)'}"
+            )
 
         fmt, formatted_content = format_baselines_output(
             baselines=baselines,

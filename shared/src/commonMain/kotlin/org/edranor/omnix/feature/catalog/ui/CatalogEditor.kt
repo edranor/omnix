@@ -83,7 +83,7 @@ fun CatalogEditor(
     onAttemptDelete: (PublisherModel) -> Unit,
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
-    onSave: (code: String, name: String, isPricingCatalog: Boolean) -> Unit,
+    onSave: (code: String, name: String, isPricingCatalog: Boolean, defaultEditionYear: Int?) -> Unit,
     onClearError: () -> Unit,
 ) {
     val columns =
@@ -104,8 +104,20 @@ fun CatalogEditor(
             CrudColumn<PublisherModel>("Name", 2f) {
                 Text(it.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
-            CrudColumn<PublisherModel>("Pricing", 1f) {
+            CrudColumn<PublisherModel>("Pricing", 0.8f) {
                 Text(if (it.isPricingCatalog) "Yes" else "No", maxLines = 1)
+            },
+            CrudColumn<PublisherModel>("Edition", 0.8f) {
+                Text(
+                    text = it.defaultEditionYear?.toString() ?: "—",
+                    color =
+                        if (it.defaultEditionYear != null) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        },
+                    maxLines = 1,
+                )
             },
         )
 
@@ -174,7 +186,7 @@ private fun CatalogInspectorPane(
     isAdding: Boolean,
     editingCatalog: PublisherModel?,
     onClose: () -> Unit,
-    onSave: (code: String, name: String, isPricingCatalog: Boolean) -> Unit,
+    onSave: (code: String, name: String, isPricingCatalog: Boolean, defaultEditionYear: Int?) -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
     var code by remember(isAdding, editingCatalog) { mutableStateOf(editingCatalog?.code ?: "") }
@@ -182,6 +194,12 @@ private fun CatalogInspectorPane(
     var isPricingCatalog by remember(isAdding, editingCatalog) {
         mutableStateOf(editingCatalog?.isPricingCatalog ?: true)
     }
+    var editionYearText by remember(isAdding, editingCatalog) {
+        mutableStateOf(editingCatalog?.defaultEditionYear?.toString().orEmpty())
+    }
+    val trimmedYear = editionYearText.trim()
+    val parsedYear = trimmedYear.toIntOrNull()?.takeIf { it in 1900..2100 }
+    val yearValid = trimmedYear.isEmpty() || parsedYear != null
 
     Column(modifier = Modifier.fillMaxSize()) {
         DesktopInspectorHeader(
@@ -213,6 +231,14 @@ private fun CatalogInspectorPane(
                 placeholder = "e.g. Stanley Gibbons",
             )
 
+            DesktopFormField(
+                label = "Default Edition Year (optional)",
+                value = editionYearText,
+                onValueChange = { editionYearText = it.filter(Char::isDigit).take(4) },
+                placeholder = "e.g. 2026 (blank = Settings default)",
+                isError = !yearValid,
+            )
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier =
@@ -241,9 +267,9 @@ private fun CatalogInspectorPane(
 
         DesktopInspectorFooter(
             onCancel = onClose,
-            onSave = { onSave(code, name, isPricingCatalog) },
+            onSave = { onSave(code, name, isPricingCatalog, parsedYear) },
             onDelete = onDelete,
-            saveEnabled = code.isNotBlank() && name.isNotBlank(),
+            saveEnabled = code.isNotBlank() && name.isNotBlank() && yearValid,
             saveText = if (isAdding) "Create Publisher" else "Save Changes",
         )
     }

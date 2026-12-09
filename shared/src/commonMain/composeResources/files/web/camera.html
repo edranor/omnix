@@ -343,6 +343,8 @@
     const btnUpload = document.getElementById('btnUpload');
     const metaFields = document.getElementById('metaFields');
 
+    const isCatalogPageMode = targetItemId === '__catalog_page__';
+
     if (isIdentifyMode) {
       if (metaFields) metaFields.style.display = 'none';
       const badge = document.querySelector('.target-badge');
@@ -357,6 +359,13 @@
       itemTitleEl.textContent = 'Visual Similarity Search';
       itemMetaEl.textContent = 'Photograph stamp to match against Omnix catalog images offline';
       btnUpload.innerHTML = '🔍 Search Omnix Catalog';
+    } else if (isCatalogPageMode) {
+      if (metaFields) metaFields.style.display = 'none';
+      const badge = document.querySelector('.target-badge');
+      if (badge) badge.textContent = 'Catalog Page Scanner';
+      itemTitleEl.textContent = 'Catalog Page Scan';
+      itemMetaEl.textContent = 'Photograph catalog price table to extract baselines';
+      btnUpload.innerHTML = '📤 Send Page to Omnix';
     }
 
     function showBanner(type, message) {
@@ -370,7 +379,7 @@
     }
 
     async function loadItemStatus() {
-      if (isIdentifyMode || isVisualSearchMode) return;
+      if (isIdentifyMode || isVisualSearchMode || isCatalogPageMode) return;
       try {
         const res = await fetch('/api/status');
         if (!res.ok) return;
@@ -757,7 +766,18 @@
           captureSection.style.display = 'none';
           previewBox.style.display = 'flex';
 
-          setTimeout(() => autoDetectStampCrop(false), 80);
+          if (isCatalogPageMode) {
+            setTimeout(() => {
+              const dw = cropCanvas.clientWidth;
+              const dh = cropCanvas.clientHeight;
+              if (dw && dh) {
+                cropBox = { x: 0, y: 0, w: dw, h: dh };
+                updateCropOverlayStyle();
+              }
+            }, 80);
+          } else {
+            setTimeout(() => autoDetectStampCrop(false), 80);
+          }
 
           cameraInput.value = '';
           galleryInput.value = '';
