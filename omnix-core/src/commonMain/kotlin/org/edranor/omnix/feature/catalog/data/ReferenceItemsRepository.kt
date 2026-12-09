@@ -232,7 +232,7 @@ class ReferenceItemsRepositoryImpl(
             .asFlow()
             .mapToList(dispatcher)
             .map { list ->
-                list.filter { it.section_id != null }.associate { it.section_id!! to it.item_count }
+                list.associate { it.section_id to it.item_count }
             }
     }
 
@@ -241,8 +241,7 @@ class ReferenceItemsRepositoryImpl(
             .asFlow()
             .mapToList(dispatcher)
             .map { list ->
-                list.filter { it.section_id != null }
-                    .associate { (it.country_id to it.section_id!!) to it.item_count }
+                list.associate { (it.country_id to it.section_id) to it.item_count }
             }
     }
 

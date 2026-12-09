@@ -29,12 +29,10 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.domain.tools.BundledPluginsManager
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
-import org.edranor.omnix.core.utils.supportsLocalPlugins
 import org.edranor.omnix.core.utils.tokenizeCommandLine
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
@@ -140,6 +138,10 @@ data class ValuationToolsUiState(
     val defaultGeminiModel: String = BaselineExtractorRequest.DEFAULT_GEMINI_MODEL,
     val defaultOllamaModel: String = BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
     val defaultOllamaUrl: String = BaselineExtractorRequest.DEFAULT_OLLAMA_URL,
+    val hasOpenCodeApiKey: Boolean = false,
+    val opencodeApiKey: String = "",
+    val defaultOpenCodeModel: String = BaselineExtractorRequest.DEFAULT_OPENCODE_MODEL,
+    val defaultOpenCodeUrl: String = BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
     val cameraBridgeUrl: String? = null,
     val defaultImportDir: String = "",
     val baselineImportPrefs: BaselineImportPreferences = BaselineImportPreferences(),
@@ -181,7 +183,6 @@ class ValuationToolsViewModel(
     private val activeItemTracker: ActiveItemTracker? = null,
     private val apiServer: ApiServer? = null,
 ) : ViewModel() {
-    private val extractorJson = Json { ignoreUnknownKeys = true }
     private val _state = MutableStateFlow(ValuationToolsUiState(canFetchSpotRatesOnline = metalSpotRateService != null))
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
 
@@ -207,7 +208,7 @@ class ValuationToolsViewModel(
         val countryDefaults = countriesRepository.getAllCountryDefaultCatalogs()
         return state.copy(
             countryDefaultCatalogs = countryDefaults,
-            hasGeminiApiKey = !settingsRepository?.getSetting("gemini_api_key").isNullOrBlank(),
+            hasGeminiApiKey = !settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_GEMINI_API_KEY).isNullOrBlank(),
             defaultGeminiModel =
                 readSettingOrDefault(
                     BaselineExtractorRequest.SETTING_GEMINI_VISION_MODEL,
@@ -222,6 +223,20 @@ class ValuationToolsViewModel(
                 readSettingOrDefault(
                     BaselineExtractorRequest.SETTING_OLLAMA_URL,
                     BaselineExtractorRequest.DEFAULT_OLLAMA_URL,
+                ),
+            hasOpenCodeApiKey =
+                !settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_OPENCODE_API_KEY).isNullOrBlank(),
+            opencodeApiKey =
+                settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_OPENCODE_API_KEY).orEmpty(),
+            defaultOpenCodeModel =
+                readSettingOrDefault(
+                    BaselineExtractorRequest.SETTING_OPENCODE_VISION_MODEL,
+                    BaselineExtractorRequest.DEFAULT_OPENCODE_MODEL,
+                ),
+            defaultOpenCodeUrl =
+                readSettingOrDefault(
+                    BaselineExtractorRequest.SETTING_OPENCODE_URL,
+                    BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
                 ),
             cameraBridgeUrl = resolveCameraBridgeUrl(),
             defaultImportDir = settingsRepository?.defaultImportLocation?.value.orEmpty(),
@@ -769,63 +784,14 @@ class ValuationToolsViewModel(
      * structured JSON/CSV catalog baselines.
      */
     suspend fun extractBaselinesFromImage(request: BaselineExtractorRequest): BaselineExtractorResponse =
-        withContext(Dispatchers.IO) {
-            val launcher =
-                externalToolsLauncher
-                    ?: return@withContext BaselineExtractorResponse(
-                        status = "error",
-                        error = "Local plugin execution is not available on this platform.",
-                    )
-            if (!supportsLocalPlugins) {
-                return@withContext BaselineExtractorResponse(
-                    status = "error",
-                    error = "Local Python plugins are only supported on desktop platforms.",
-                )
-            }
-
-            bundledPluginsManager?.extractPlugins(overwrite = false)
-            val customTool =
-                customToolsManager?.tools?.value?.firstOrNull { it.hook == ToolHook.BASELINE_EXTRACTOR }
-            val executable = customTool?.path?.ifBlank { null } ?: "python3"
-            val args =
-                customTool?.arguments?.ifBlank { null }?.let(::tokenizeCommandLine)
-                    ?: listOf("catalog_page_extractor.py")
-            val workingDir =
-                settingsRepository?.pluginsLocation?.value?.ifBlank { null }
-                    ?: launcher.getDefaultPluginsDir()
-
-            val effectiveKey =
-                request.geminiApiKey?.takeIf { it.isNotBlank() }
-                    ?: if (request.aiProvider.equals(BaselineExtractorRequest.PROVIDER_GEMINI, ignoreCase = true)) {
-                        settingsRepository?.getSetting("gemini_api_key")?.trim()?.ifBlank { null }
-                    } else {
-                        null
-                    }
-            val effectiveRequest = request.copy(geminiApiKey = effectiveKey)
-            val stdinJson = extractorJson.encodeToString(BaselineExtractorRequest.serializer(), effectiveRequest)
-
-            val stdout =
-                launcher.executePlugin(
-                    executable = executable,
-                    args = args,
-                    stdin = stdinJson,
-                    workingDir = workingDir,
-                )
-            if (stdout.isNullOrBlank()) {
-                return@withContext BaselineExtractorResponse(
-                    status = "error",
-                    error = "Catalog page extractor plugin returned no output. Check that python3 is installed.",
-                )
-            }
-            runCatching {
-                extractorJson.decodeFromString(BaselineExtractorResponse.serializer(), stdout.trim())
-            }.getOrElse { err ->
-                BaselineExtractorResponse(
-                    status = "error",
-                    error = "Invalid plugin response: ${err.message ?: stdout.take(200)}",
-                )
-            }
-        }
+        executeBaselineExtractorPlugin(
+            request = request,
+            externalToolsLauncher = externalToolsLauncher,
+            bundledPluginsManager = bundledPluginsManager,
+            customToolsManager = customToolsManager,
+            settingsRepository = settingsRepository,
+            tokenizeCommandLine = ::tokenizeCommandLine,
+        )
 
     /** Reads a UTF-8 text file from disk on [Dispatchers.IO] for CSV/JSON catalog baseline imports. */
     suspend fun readImportTextFile(fullPath: String): String? =

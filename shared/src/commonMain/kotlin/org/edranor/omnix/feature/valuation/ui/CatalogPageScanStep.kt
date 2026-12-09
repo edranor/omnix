@@ -95,6 +95,7 @@ internal data class CatalogPageScanFormState(
     val aiProvider: String = BaselineExtractorRequest.PROVIDER_OLLAMA,
     val aiModel: String = BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
     val ollamaUrl: String = BaselineExtractorRequest.DEFAULT_OLLAMA_URL,
+    val opencodeUrl: String = BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
     val saveToFile: Boolean = false,
     val saveFormat: String = BaselineExtractorRequest.FORMAT_JSON,
     val showQrCode: Boolean = true,
@@ -241,59 +242,89 @@ internal fun CatalogPageScanStep(
             )
         }
 
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = "AI Backend:",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FilterChip(
-                selected = scanForm.aiProvider == BaselineExtractorRequest.PROVIDER_GEMINI,
-                onClick = {
-                    onUpdateScanForm {
-                        it.copy(
-                            aiProvider = BaselineExtractorRequest.PROVIDER_GEMINI,
-                            aiModel = state.defaultGeminiModel,
-                            errorMessage = null,
-                        )
-                    }
-                },
-                label = { Text("Google Gemini") },
-            )
-            FilterChip(
-                selected = scanForm.aiProvider == BaselineExtractorRequest.PROVIDER_OLLAMA,
-                onClick = {
-                    onUpdateScanForm {
-                        it.copy(
-                            aiProvider = BaselineExtractorRequest.PROVIDER_OLLAMA,
-                            aiModel = state.defaultOllamaModel,
-                            errorMessage = null,
-                        )
-                    }
-                },
-                label = { Text("Local Ollama") },
-            )
-            if (scanForm.aiProvider == BaselineExtractorRequest.PROVIDER_OLLAMA) {
-                OllamaModelDropdownField(
-                    value = scanForm.aiModel,
-                    onValueChange = { value -> onUpdateScanForm { it.copy(aiModel = value) } },
-                    ollamaUrl = scanForm.ollamaUrl,
-                    label = "Model",
-                    enabled = !scanForm.isExtracting,
-                    modifier = Modifier.weight(1f),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "AI Backend:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else {
-                OutlinedTextField(
-                    value = scanForm.aiModel,
-                    onValueChange = { value -> onUpdateScanForm { it.copy(aiModel = value) } },
-                    label = { Text("Model") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
+                FilterChip(
+                    selected = scanForm.aiProvider == BaselineExtractorRequest.PROVIDER_GEMINI,
+                    onClick = {
+                        onUpdateScanForm {
+                            it.copy(
+                                aiProvider = BaselineExtractorRequest.PROVIDER_GEMINI,
+                                aiModel = state.defaultGeminiModel,
+                                errorMessage = null,
+                            )
+                        }
+                    },
+                    label = { Text("Google Gemini") },
                 )
+                FilterChip(
+                    selected = scanForm.aiProvider == BaselineExtractorRequest.PROVIDER_OLLAMA,
+                    onClick = {
+                        onUpdateScanForm {
+                            it.copy(
+                                aiProvider = BaselineExtractorRequest.PROVIDER_OLLAMA,
+                                aiModel = state.defaultOllamaModel,
+                                errorMessage = null,
+                            )
+                        }
+                    },
+                    label = { Text("Local Ollama") },
+                )
+                FilterChip(
+                    selected = scanForm.aiProvider == BaselineExtractorRequest.PROVIDER_OPENCODE,
+                    onClick = {
+                        onUpdateScanForm {
+                            it.copy(
+                                aiProvider = BaselineExtractorRequest.PROVIDER_OPENCODE,
+                                aiModel = state.defaultOpenCodeModel,
+                                opencodeUrl = state.defaultOpenCodeUrl,
+                                errorMessage = null,
+                            )
+                        }
+                    },
+                    label = { Text("OpenCode Go") },
+                )
+            }
+            when (scanForm.aiProvider) {
+                BaselineExtractorRequest.PROVIDER_OLLAMA ->
+                    OllamaModelDropdownField(
+                        value = scanForm.aiModel,
+                        onValueChange = { value -> onUpdateScanForm { it.copy(aiModel = value) } },
+                        ollamaUrl = scanForm.ollamaUrl,
+                        label = "Model",
+                        enabled = !scanForm.isExtracting,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                BaselineExtractorRequest.PROVIDER_OPENCODE ->
+                    OpenCodeModelDropdownField(
+                        value = scanForm.aiModel,
+                        onValueChange = { value -> onUpdateScanForm { it.copy(aiModel = value) } },
+                        opencodeUrl = scanForm.opencodeUrl,
+                        apiKey = state.opencodeApiKey,
+                        label = "Model",
+                        enabled = !scanForm.isExtracting,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                else ->
+                    OutlinedTextField(
+                        value = scanForm.aiModel,
+                        onValueChange = { value -> onUpdateScanForm { it.copy(aiModel = value) } },
+                        label = { Text("Model") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
             }
         }
 

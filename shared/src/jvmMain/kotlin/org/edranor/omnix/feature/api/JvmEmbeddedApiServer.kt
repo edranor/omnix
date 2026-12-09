@@ -581,7 +581,9 @@ class JvmEmbeddedApiServer(
         val apiKey =
             passedApiKey?.trim()?.takeIf { it.isNotEmpty() }
                 ?: queryApiKey
-                ?: settingsRepository?.getSetting("gemini_api_key")?.trim()
+                ?: settingsRepository?.getSetting(
+                    org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest.SETTING_GEMINI_API_KEY,
+                )?.trim()
 
         if (apiKey.isNullOrEmpty()) {
             val resp =

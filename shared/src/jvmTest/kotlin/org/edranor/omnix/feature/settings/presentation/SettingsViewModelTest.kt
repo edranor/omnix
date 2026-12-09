@@ -375,6 +375,36 @@ class SettingsViewModelTest {
             kotlin.test.assertEquals("New Acquisitions", settingsRepository.defaultAcquisitionLocation.value)
         }
 
+    @org.junit.Test
+    fun testAiVisionAndOpenCodeSettingsPersistence() =
+        kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateGeminiApiKey("gem-123"))
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateOpenCodeApiKey("oc-456"))
+            viewModel.processIntent(
+                SettingsViewModel.Intent.UpdateAiVisionSettings(
+                    geminiModel = "gemini-2.5-pro",
+                    ollamaModel = "qwen3-vl:8b",
+                    ollamaUrl = "http://127.0.0.1:11434",
+                    opencodeModel = "kimi-k2.5",
+                    opencodeUrl = "https://opencode.ai/zen/go/v1",
+                ),
+            )
+            advanceUntilIdle()
+
+            kotlin.test.assertEquals("gem-123", viewModel.state.value.geminiApiKey)
+            kotlin.test.assertEquals("oc-456", viewModel.state.value.opencodeApiKey)
+            kotlin.test.assertEquals("gemini-2.5-pro", viewModel.state.value.geminiVisionModel)
+            kotlin.test.assertEquals("qwen3-vl:8b", viewModel.state.value.ollamaVisionModel)
+            kotlin.test.assertEquals("kimi-k2.5", viewModel.state.value.opencodeVisionModel)
+            kotlin.test.assertEquals("https://opencode.ai/zen/go/v1", viewModel.state.value.opencodeUrl)
+            kotlin.test.assertEquals(
+                "oc-456",
+                settingsRepository.getSetting(
+                    org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest.SETTING_OPENCODE_API_KEY,
+                ),
+            )
+        }
+
     private class FakeApiServer : org.edranor.omnix.feature.api.ApiServer {
         private val _status =
             kotlinx.coroutines.flow.MutableStateFlow(org.edranor.omnix.feature.api.ApiServerStatus.STOPPED)

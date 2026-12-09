@@ -106,7 +106,7 @@
   {
     "id": "builtin_catalog_page_extractor",
     "name": "Catalog Page Image Extractor",
-    "description": "Cleans photographed catalog pages and extracts state catalog baselines as JSON or CSV using Local Ollama or Google Gemini Vision.",
+    "description": "Cleans photographed catalog pages and extracts state catalog baselines as JSON or CSV using Local Ollama, Google Gemini, or OpenCode Go / Zen Vision.",
     "executable": "python3",
     "arguments": "catalog_page_extractor.py",
     "hook": "BASELINE_EXTRACTOR",

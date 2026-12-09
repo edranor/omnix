@@ -201,8 +201,7 @@ class CategoriesViewModel(
     /** Sets the category that is currently being edited. */
     private fun setEditingCategory(category: CategoryModel?) {
         if (category != null && coreSchemaManager != null) {
-            val schemaStr = category.schemaDefinition ?: "[]"
-            val schemaFields = coreSchemaManager.parseSchema(schemaStr)
+            val schemaFields = coreSchemaManager.parseSchema(category.schemaDefinition)
             val normalized = coreSchemaManager.normalizeCategorySchema(schemaFields)
             val normalizedStr = coreSchemaManager.encodeSchema(normalized)
             updateState(Action.SetEditingCategory(category.copy(schemaDefinition = normalizedStr)))

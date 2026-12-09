@@ -1324,7 +1324,11 @@ class CatalogViewModel(
                 _uiEvents.emit("Gemini AI Service is not available.")
                 return@launch
             }
-            val apiKey = settingsRepository.getSetting("gemini_api_key")?.trim().orEmpty()
+            val apiKey =
+                settingsRepository
+                    .getSetting(org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest.SETTING_GEMINI_API_KEY)
+                    ?.trim()
+                    .orEmpty()
             if (apiKey.isEmpty()) {
                 _uiEvents.emit("Gemini API key is not configured. Please enter your API key in Settings > APIs.")
                 return@launch

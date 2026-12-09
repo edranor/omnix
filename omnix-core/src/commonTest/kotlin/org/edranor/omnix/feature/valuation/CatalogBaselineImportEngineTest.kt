@@ -268,4 +268,12 @@ class CatalogBaselineImportEngineTest {
         assertEquals(0.40, parsed.rows[0].catalogValue, 0.0001)
         assertEquals(0.20, parsed.rows[1].catalogValue, 0.0001)
     }
+
+    @Test
+    fun normalizeCatalogCode_stripsTrailingAndVarietySuffixDotsWhilePreservingNumericDecimals() {
+        assertEquals("462wi", CatalogBaselineImportEngine.normalizeCatalogCode("462Wi."))
+        assertEquals("462wi", CatalogBaselineImportEngine.normalizeCatalogCode("462.Wi"))
+        assertEquals("gb462wi", CatalogBaselineImportEngine.normalizeCatalogCode("GB 462 wi."))
+        assertEquals("123.1", CatalogBaselineImportEngine.normalizeCatalogCode("123.1"))
+    }
 }

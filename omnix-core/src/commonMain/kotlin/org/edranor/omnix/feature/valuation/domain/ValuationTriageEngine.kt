@@ -320,14 +320,14 @@ object ValuationTriageEngine {
         highValueThreshold: Double,
     ): TriageItem? {
         if (item.currentValue != null) return null
-        val isCertified = item.certification != null
+        val cert = item.certification
         val cost = item.purchasePrice
         val isHighCost = cost != null && cost >= highValueThreshold
-        if (!isCertified && !isHighCost) return null
+        if (cert == null && !isHighCost) return null
 
         val reason =
-            if (isCertified) {
-                "Certified (${item.certification?.service}) with no valuation"
+            if (cert != null) {
+                "Certified (${cert.service}) with no valuation"
             } else {
                 "Purchase cost $itemCurrency ${cost ?: 0.0} with no valuation"
             }

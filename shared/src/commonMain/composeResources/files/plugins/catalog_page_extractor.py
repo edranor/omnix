@@ -23,11 +23,14 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 DEFAULT_OLLAMA_MODEL = "qwen2.5vl"
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_OPENCODE_URL = "https://opencode.ai/zen/go/v1"
+DEFAULT_OPENCODE_MODEL = "kimi-k2.5"
 MAX_IMAGE_EDGE = 2048
 
 SYSTEM_CA_BUNDLES = (
@@ -251,6 +254,7 @@ def is_stanley_gibbons_gbp(
     pub = str(publisher_name or "").strip().lower()
     return (
         "gibbons" in pub
+        or "concise" in pub
         or pub in ("sg", "s.g.", "s.g")
         or pub.startswith("sg ")
         or pub.startswith("sg-")
@@ -270,7 +274,7 @@ def normalize_stanley_gibbons_price(val: Any) -> Any:
     if val is None or isinstance(val, bool):
         return val
     if isinstance(val, int):
-        if 1 <= val <= 99:
+        if 10 <= val <= 99:
             return round(val / 100.0, 2)
         return val
     if isinstance(val, float):
@@ -285,11 +289,12 @@ def normalize_stanley_gibbons_price(val: Any) -> Any:
                 return float(num)
             except ValueError:
                 return val
-        if s.lower().endswith("p") and s[:-1].strip().isdigit():
-            return round(int(s[:-1].strip()) / 100.0, 2)
+        pence_candidate = s.rstrip(".")
+        if pence_candidate.lower().endswith("p") and pence_candidate[:-1].strip().isdigit():
+            return round(int(pence_candidate[:-1].strip()) / 100.0, 2)
         if re.fullmatch(r"\d{1,2}", s):
             n = int(s)
-            return round(n / 100.0, 2) if 1 <= n <= 99 else 0.0
+            return round(n / 100.0, 2) if 10 <= n <= 99 else float(n)
         if re.fullmatch(r"\d+(?:\.\d+)?", s):
             return float(s)
     return val
@@ -321,47 +326,41 @@ def build_extraction_prompt(
     currency_code: str,
     default_mint_state: str,
 ) -> str:
-    """Builds a strict structured-output prompt for extracting catalog price tables."""
+    """Builds a concise structured-output prompt for extracting catalog price tables."""
     pub = publisher_name or "collectibles catalog"
     country = country_name or "the shown country"
-    year_str = f" ({edition_year} edition)" if edition_year else ""
+    year_str = f" ({edition_year})" if edition_year else ""
     mint_hint = "Unmounted Mint (MNH)" if default_mint_state == "mint_unhinged" else "Mounted Mint (MH)"
     if is_stanley_gibbons_gbp(publisher_name, currency_code):
-        price_rules = (
-            "3. Stanley Gibbons GBP pricing rules (CRITICAL — NEVER drop '.00' from pound prices):\n"
-            "   - Bare 1-2 digit integers WITHOUT a £ sign or decimal/middle dot (e.g. '20', '30', '75') mean PENCE (0.20, 0.30, 0.75 GBP), NOT pounds.\n"
-            "   - Prices WITH a vertically centered decimal dot (e.g. '1·00', '5·00', '30·00', '70·00') are POUNDS: output with decimals as a string (e.g. \"30.00\", \"5.00\", \"70.00\") — NEVER output bare integer 30 for £30.00.\n"
-            "   - Prices WITH a £ prefix (e.g. '£120', '£8500', '£22000') are whole POUNDS (output \"£120\" or 120, 8500, 22000).\n"
-            "   - Convert '10p' to 0.10 and strip commas.\n"
+        price_rule = (
+            "- Copy prices verbatim as strings: \"30\" or \"75\" (no dot = pence), "
+            "\"5.00\" or \"75.00\" (with centered dot = pounds, keep .00), \"£110\" (whole pounds). "
+            "Use null for blank, —, or † (still include the row if the other column has a price).\n"
         )
         example_json = (
-            '{"baselines": [{"catalog_code": "461", "mint": 0.30, "used": 0.30}, '
-            '{"catalog_code": "461a", "mint": "70.00", "used": null}, '
-            '{"catalog_code": "491b", "mint": "£120", "used": null}]}\n'
+            '{"baselines": [{"catalog_code": "467", "mint": "5.00", "used": "1.00"}, '
+            '{"catalog_code": "468", "mint": "60", "used": "75"}, '
+            '{"catalog_code": "468a", "mint": "£9000", "used": null}]}\n'
         )
     else:
-        price_rules = (
-            "3. Normalize prices to decimal numbers in the catalog currency:\n"
-            "   - Treat raised/middle dots as decimal points (e.g. '4·50' -> 4.50, '15·00' -> 15.00).\n"
-            "   - Strip currency symbols and commas.\n"
+        price_rule = (
+            "- Normalize prices to numbers in the catalog currency (treat middle dots like 4·50 as 4.50). "
+            "Use null for blank, —, or †.\n"
         )
         example_json = (
             '{"baselines": [{"catalog_code": "485", "mint": 0.30, "used": 0.30}, '
             '{"catalog_code": "485a", "mint": 18000, "used": null}]}\n'
         )
     return (
-        f"You are extracting catalog price tables from a photograph of a {pub}{year_str} page for {country}.\n"
-        f"Currency is {currency_code}. The left/mint price column represents {mint_hint} and the right column represents Used "
-        f"(or extract any explicit grade columns shown).\n"
+        f"Extract the catalog price table from this {pub}{year_str} ({currency_code}) page for {country}.\n"
+        f"Each row has: catalog number on the left, description in the middle, and TWO price columns on the far right (left = {mint_hint}, right = Used).\n"
         "Rules:\n"
-        "1. Scan the ENTIRE image from top to bottom. A page often contains MULTIPLE separate issue blocks separated by stamp/coin illustrations and headings — extract EVERY priced catalog item in ALL blocks, do NOT stop after the first block. "
-        "The leftmost column is the catalog number (e.g. '479', '493'); IGNORE any bold design/illustration type number in the second column (e.g. '134', '137', '138').\n"
-        "2. Combine indented variety prefixes (e.g. 'a.', 'b.', 'cw.', 'Wi.') with their parent catalog number (e.g. under 485 -> '485a', '485cw', '485Wi'). "
-        "If variety lines appear at the VERY TOP of a column BEFORE the first full catalog number (e.g. 'b.' above '467'), NEVER attach them to the following number; output just the raw suffix (e.g. 'b'). "
-        "Ignore narrative text, 'Set of N' lines, First Day Covers, and footnotes.\n"
-        f"{price_rules}"
-        "4. Use null for unpriced/dashed ('—', '-') or blank columns.\n"
-        "5. Return ONLY valid JSON matching this schema:\n"
+        "- Extract EVERY priced row from top to bottom across all blocks.\n"
+        "- Combine indented variety letters (a., b., Wi.) with the parent number above them (e.g. 468a, 468b). "
+        "If a variety letter appears at the very top before any full number, output just the letter (e.g. \"b\").\n"
+        f"{price_rule}"
+        "- Ignore dates (e.g. 29.12.47), face values (e.g. 1s., 3d.), bold design numbers (e.g. 129, 130), and 'Set of N' lines.\n"
+        "Return ONLY valid JSON:\n"
         f"{example_json}"
     )
 
@@ -428,7 +427,7 @@ def parse_ai_baselines_json(raw_text: str) -> List[Dict[str, Any]]:
         for candidate_key in CATALOG_CODE_KEYS:
             orig_key = lower_map.get(candidate_key)
             if orig_key is not None and entry.get(orig_key) is not None:
-                val_str = str(entry.get(orig_key)).strip()
+                val_str = str(entry.get(orig_key)).strip().rstrip(".")
                 if val_str:
                     matched_code_key = orig_key
                     code = val_str
@@ -441,7 +440,7 @@ def parse_ai_baselines_json(raw_text: str) -> List[Dict[str, Any]]:
                 continue
             if isinstance(val, str):
                 cleaned_val = val.strip()
-                if cleaned_val in ("", "-", "—", "–", "null", "N/A"):
+                if cleaned_val in ("", "-", "—", "–", "†", "‡", "null", "N/A"):
                     continue
                 val = cleaned_val.replace("·", ".").replace("∙", ".")
             normalized[key] = val
@@ -642,6 +641,71 @@ def call_gemini_vision(
     return "\n".join(texts)
 
 
+def call_opencode_vision(
+    image_b64: str,
+    mime_type: str,
+    prompt: str,
+    api_key: str,
+    opencode_url: str = DEFAULT_OPENCODE_URL,
+    model: str = DEFAULT_OPENCODE_MODEL,
+) -> str:
+    """Calls OpenCode Go / Zen (OpenAI-compatible /chat/completions) with a base64 image."""
+    if not api_key:
+        raise ValueError("OpenCode API key is required. Configure it in Omnix Settings -> APIs.")
+    base = (opencode_url or DEFAULT_OPENCODE_URL).strip().rstrip("/")
+    endpoint = base if base.endswith("/chat/completions") else f"{base}/chat/completions"
+    payload = {
+        "model": model,
+        "temperature": 0.0,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:{mime_type};base64,{image_b64}"},
+                    },
+                ],
+            }
+        ],
+    }
+    session_id = f"omnix-{uuid.uuid4()}"
+    req = urllib.request.Request(
+        endpoint,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+            "x-opencode-session": session_id,
+            "x-opencode-request": str(uuid.uuid4()),
+            "User-Agent": "Omnix/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120, context=build_ssl_context()) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="replace")
+        msg = extract_http_error_message(err_body, fallback=str(exc.reason))
+        raise RuntimeError(f"OpenCode API (HTTP {exc.code}): {msg}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Could not reach OpenCode API at {endpoint}: {exc}") from exc
+
+    choices = body.get("choices") or []
+    if not choices:
+        raise RuntimeError("OpenCode returned no choices.")
+    message = choices[0].get("message") or {}
+    content = message.get("content")
+    if isinstance(content, list):
+        texts = [str(p.get("text", "")) for p in content if isinstance(p, dict) and p.get("text")]
+        content = "\n".join(texts)
+    if not content:
+        raise RuntimeError("OpenCode returned an empty response.")
+    return str(content)
+
+
 def format_baselines_output(
     baselines: List[Dict[str, Any]],
     output_format: str,
@@ -751,6 +815,11 @@ def process_request(
             model = str(request.get("aiModel") or DEFAULT_GEMINI_MODEL).strip()
             api_key = str(request.get("geminiApiKey") or os.environ.get("GEMINI_API_KEY") or "").strip()
             raw_ai_text = call_gemini_vision(cleaned_b64, cleaned_mime, prompt, api_key, model)
+        elif provider == "opencode":
+            model = str(request.get("aiModel") or DEFAULT_OPENCODE_MODEL).strip()
+            api_key = str(request.get("opencodeApiKey") or os.environ.get("OPENCODE_API_KEY") or "").strip()
+            opencode_url = str(request.get("opencodeUrl") or DEFAULT_OPENCODE_URL).strip()
+            raw_ai_text = call_opencode_vision(cleaned_b64, cleaned_mime, prompt, api_key, opencode_url, model)
         else:
             model = str(request.get("aiModel") or DEFAULT_OLLAMA_MODEL).strip()
             ollama_url = str(request.get("ollamaUrl") or DEFAULT_OLLAMA_URL).strip()
@@ -817,9 +886,10 @@ def process_request(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Omnix Catalog Page Baseline Extractor")
     parser.add_argument("--image", help="Path to a catalog page image (standalone CLI mode)")
-    parser.add_argument("--provider", default="ollama", choices=["ollama", "gemini"])
+    parser.add_argument("--provider", default="ollama", choices=["ollama", "gemini", "opencode"])
     parser.add_argument("--model", default=None)
     parser.add_argument("--ollama-url", default=DEFAULT_OLLAMA_URL)
+    parser.add_argument("--opencode-url", default=DEFAULT_OPENCODE_URL)
     parser.add_argument("--format", default="json", choices=["json", "csv"])
     parser.add_argument("--currency", default="GBP")
     parser.add_argument("--publisher", default="Catalog")
@@ -835,6 +905,7 @@ def main() -> int:
             "aiProvider": args.provider,
             "aiModel": args.model,
             "ollamaUrl": args.ollama_url,
+            "opencodeUrl": args.opencode_url,
             "outputFormat": args.format,
             "currencyCode": args.currency,
             "publisherName": args.publisher,

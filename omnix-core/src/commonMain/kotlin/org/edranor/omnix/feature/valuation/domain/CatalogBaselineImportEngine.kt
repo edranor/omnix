@@ -127,6 +127,7 @@ object CatalogBaselineImportEngine {
             isLenient = true
         }
     private val CODE_STRIP_REGEX = Regex("[\\s\\-#]+")
+    private val SUFFIX_DOT_REGEX = Regex("(?<=\\d)\\.(?=[a-z])")
     private val HEADER_SEP_REGEX = Regex("[\\s\\-]+")
 
     private val CODE_KEYS = setOf("catalog_code", "catalogcode", "code", "sg", "sg_number", "number", "cat_no", "catno")
@@ -558,8 +559,14 @@ object CatalogBaselineImportEngine {
         return value to inferredCurrency
     }
 
-    /** Normalizes a catalog code for tolerant matching (lowercase, stripped spaces/hyphens/#). */
-    internal fun normalizeCatalogCode(code: String): String = code.trim().lowercase().replace(CODE_STRIP_REGEX, "")
+    /** Normalizes a catalog code for tolerant matching (lowercase, stripped spaces/hyphens/#/variety dots). */
+    internal fun normalizeCatalogCode(code: String): String =
+        code
+            .trim()
+            .lowercase()
+            .replace(CODE_STRIP_REGEX, "")
+            .replace(SUFFIX_DOT_REGEX, "")
+            .trimEnd('.')
 
     /** Extracts the trailing numeric+suffix core from a prefixed code (e.g. `"SG 465a"` -> `"465a"`). */
     internal fun extractNumericCore(normalizedCode: String): String? {

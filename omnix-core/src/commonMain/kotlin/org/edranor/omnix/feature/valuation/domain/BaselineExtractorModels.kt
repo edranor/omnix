@@ -41,20 +41,29 @@ data class BaselineExtractorRequest(
     val aiModel: String? = null,
     val ollamaUrl: String = DEFAULT_OLLAMA_URL,
     val geminiApiKey: String? = null,
+    val opencodeUrl: String = DEFAULT_OPENCODE_URL,
+    val opencodeApiKey: String? = null,
     val saveOutputPath: String? = null,
     val continuationParentCode: String? = null,
 ) {
     companion object {
         const val PROVIDER_OLLAMA = "ollama"
         const val PROVIDER_GEMINI = "gemini"
+        const val PROVIDER_OPENCODE = "opencode"
         const val FORMAT_JSON = "json"
         const val FORMAT_CSV = "csv"
         const val DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
         const val DEFAULT_OLLAMA_MODEL = "qwen2.5vl"
         const val DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+        const val DEFAULT_OPENCODE_URL = "https://opencode.ai/zen/go/v1"
+        const val DEFAULT_OPENCODE_MODEL = "kimi-k2.5"
+        const val SETTING_GEMINI_API_KEY = "gemini_api_key"
         const val SETTING_GEMINI_VISION_MODEL = "gemini_vision_model"
         const val SETTING_OLLAMA_VISION_MODEL = "ollama_vision_model"
         const val SETTING_OLLAMA_URL = "ollama_url"
+        const val SETTING_OPENCODE_API_KEY = "opencode_api_key"
+        const val SETTING_OPENCODE_URL = "opencode_url"
+        const val SETTING_OPENCODE_VISION_MODEL = "opencode_vision_model"
     }
 }
 

@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.UploadFile
@@ -133,17 +135,19 @@ internal fun CatalogBaselineImportDialog(
 
     val defaultAiProvider =
         savedPrefs.aiProvider?.takeIf {
-            it == BaselineExtractorRequest.PROVIDER_GEMINI || it == BaselineExtractorRequest.PROVIDER_OLLAMA
-        } ?: if (state.hasGeminiApiKey) {
-            BaselineExtractorRequest.PROVIDER_GEMINI
-        } else {
-            BaselineExtractorRequest.PROVIDER_OLLAMA
+            it == BaselineExtractorRequest.PROVIDER_GEMINI ||
+                it == BaselineExtractorRequest.PROVIDER_OLLAMA ||
+                it == BaselineExtractorRequest.PROVIDER_OPENCODE
+        } ?: when {
+            state.hasOpenCodeApiKey -> BaselineExtractorRequest.PROVIDER_OPENCODE
+            state.hasGeminiApiKey -> BaselineExtractorRequest.PROVIDER_GEMINI
+            else -> BaselineExtractorRequest.PROVIDER_OLLAMA
         }
     val defaultAiModel =
-        if (defaultAiProvider == BaselineExtractorRequest.PROVIDER_GEMINI) {
-            state.defaultGeminiModel
-        } else {
-            state.defaultOllamaModel
+        when (defaultAiProvider) {
+            BaselineExtractorRequest.PROVIDER_OPENCODE -> state.defaultOpenCodeModel
+            BaselineExtractorRequest.PROVIDER_GEMINI -> state.defaultGeminiModel
+            else -> state.defaultOllamaModel
         }
     var scanForm by remember {
         mutableStateOf(
@@ -151,6 +155,7 @@ internal fun CatalogBaselineImportDialog(
                 aiProvider = defaultAiProvider,
                 aiModel = defaultAiModel,
                 ollamaUrl = state.defaultOllamaUrl,
+                opencodeUrl = state.defaultOpenCodeUrl,
                 saveToFile = savedPrefs.saveToFile,
                 saveFormat = savedPrefs.saveFormat,
             ),
@@ -212,8 +217,9 @@ internal fun CatalogBaselineImportDialog(
         OmnixDialogSurface(
             modifier =
                 Modifier
-                    .widthIn(min = 620.dp, max = 820.dp)
-                    .fillMaxWidth(0.72f)
+                    .widthIn(min = 660.dp, max = 880.dp)
+                    .heightIn(max = 900.dp)
+                    .fillMaxWidth(0.76f)
                     .padding(16.dp),
         ) {
             Column(
@@ -246,116 +252,125 @@ internal fun CatalogBaselineImportDialog(
 
                 val activePreview = preview
                 if (activePreview == null) {
-                    if (callbacks.onExtractFromImage != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = !scanMode,
-                                onClick = { scanMode = false },
-                                label = { Text("CSV / JSON File") },
-                            )
-                            FilterChip(
-                                selected = scanMode,
-                                onClick = { scanMode = true },
-                                label = { Text("Scan Page Image") },
-                            )
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (callbacks.onExtractFromImage != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = !scanMode,
+                                    onClick = { scanMode = false },
+                                    label = { Text("CSV / JSON File") },
+                                )
+                                FilterChip(
+                                    selected = scanMode,
+                                    onClick = { scanMode = true },
+                                    label = { Text("Scan Page Image") },
+                                )
+                            }
                         }
-                    }
 
-                    BaselineImportScopeSelectors(
-                        state = state,
-                        form =
-                            BaselineImportFormState(
-                                rawText = rawText,
-                                loadedFileName = loadedFileName,
-                                fileLoadError = fileLoadError,
-                                categoryId = categoryId,
-                                countryId = countryId,
-                                publisherId = publisherId,
-                                editionYearText = editionYearText,
-                                currencyCode = currencyCode,
-                                mintState = mintState,
-                            ),
-                        onFormChange = { updated ->
-                            val publisherChanged = updated.publisherId != publisherId
-                            rawText = updated.rawText
-                            categoryId = updated.categoryId
-                            countryId = updated.countryId
-                            publisherId = updated.publisherId
-                            editionYearText =
-                                if (publisherChanged) {
-                                    val resolved =
-                                        org.edranor.omnix.feature.valuation.presentation.ValuationPreferencesStore
-                                            .resolveDefaultEditionYear(
-                                                publisherId = updated.publisherId,
-                                                categoryId = updated.categoryId,
-                                                countryId = updated.countryId,
-                                                publishers = state.publishers,
-                                                categories = state.categories,
-                                                countryDefaultCatalogs = state.countryDefaultCatalogs,
-                                                settingsDefaultYear = null,
-                                                fallbackYear = updated.editionYearText.toIntOrNull() ?: state.currentYear,
-                                            )
-                                    resolved.toString()
-                                } else {
-                                    updated.editionYearText
-                                }
-                            currencyCode = updated.currencyCode
-                            mintState = updated.mintState
-                        },
-                        onPickFile =
-                            if (!scanMode) {
-                                callbacks.onSelectFile?.let { selectFile ->
-                                    {
-                                        selectFile("Select Catalog Baselines CSV or JSON", "") { path ->
-                                            scope.launch {
-                                                val content = callbacks.onReadFile(path)
-                                                if (content != null) {
-                                                    rawText = content
-                                                    loadedFileName = path.substringAfterLast('/').substringAfterLast('\\')
-                                                    fileLoadError = null
-                                                } else {
-                                                    fileLoadError = "Could not read file: $path"
+                        BaselineImportScopeSelectors(
+                            state = state,
+                            form =
+                                BaselineImportFormState(
+                                    rawText = rawText,
+                                    loadedFileName = loadedFileName,
+                                    fileLoadError = fileLoadError,
+                                    categoryId = categoryId,
+                                    countryId = countryId,
+                                    publisherId = publisherId,
+                                    editionYearText = editionYearText,
+                                    currencyCode = currencyCode,
+                                    mintState = mintState,
+                                ),
+                            onFormChange = { updated ->
+                                val publisherChanged = updated.publisherId != publisherId
+                                rawText = updated.rawText
+                                categoryId = updated.categoryId
+                                countryId = updated.countryId
+                                publisherId = updated.publisherId
+                                editionYearText =
+                                    if (publisherChanged) {
+                                        val resolved =
+                                            org.edranor.omnix.feature.valuation.presentation.ValuationPreferencesStore
+                                                .resolveDefaultEditionYear(
+                                                    publisherId = updated.publisherId,
+                                                    categoryId = updated.categoryId,
+                                                    countryId = updated.countryId,
+                                                    publishers = state.publishers,
+                                                    categories = state.categories,
+                                                    countryDefaultCatalogs = state.countryDefaultCatalogs,
+                                                    settingsDefaultYear = null,
+                                                    fallbackYear = updated.editionYearText.toIntOrNull() ?: state.currentYear,
+                                                )
+                                        resolved.toString()
+                                    } else {
+                                        updated.editionYearText
+                                    }
+                                currencyCode = updated.currencyCode
+                                mintState = updated.mintState
+                            },
+                            onPickFile =
+                                if (!scanMode) {
+                                    callbacks.onSelectFile?.let { selectFile ->
+                                        {
+                                            selectFile("Select Catalog Baselines CSV or JSON", "") { path ->
+                                                scope.launch {
+                                                    val content = callbacks.onReadFile(path)
+                                                    if (content != null) {
+                                                        rawText = content
+                                                        loadedFileName = path.substringAfterLast('/').substringAfterLast('\\')
+                                                        fileLoadError = null
+                                                    } else {
+                                                        fileLoadError = "Could not read file: $path"
+                                                    }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                            } else {
-                                null
-                            },
-                    )
-
-                    if (scanMode && callbacks.onExtractFromImage != null) {
-                        CatalogPageScanStep(
-                            state = state,
-                            scanForm = scanForm,
-                            onUpdateScanForm = { transform -> scanForm = transform(scanForm) },
-                            onBindPhotoBridge = callbacks.onBindPhotoBridge,
-                            onUnbindPhotoBridge = callbacks.onUnbindPhotoBridge,
-                            onPickImageFile =
-                                callbacks.onSelectFile?.let { selectFile ->
-                                    {
-                                        selectFile("Select Catalog Page Image", "") { path ->
-                                            val name = path.substringAfterLast('/').substringAfterLast('\\')
-                                            scanForm =
-                                                scanForm.copy(
-                                                    imageBase64 = null,
-                                                    imagePath = path,
-                                                    imageLabel = "File: $name",
-                                                    errorMessage = null,
-                                                )
-                                        }
-                                    }
+                                } else {
+                                    null
                                 },
-                            onViewImage = { showImagePreview = true },
                         )
-                    } else {
-                        BaselineImportTextStep(
-                            loadedFileName = loadedFileName,
-                            fileLoadError = fileLoadError,
-                            rawText = rawText,
-                            onRawTextChange = { rawText = it },
-                        )
+
+                        if (scanMode && callbacks.onExtractFromImage != null) {
+                            CatalogPageScanStep(
+                                state = state,
+                                scanForm = scanForm,
+                                onUpdateScanForm = { transform -> scanForm = transform(scanForm) },
+                                onBindPhotoBridge = callbacks.onBindPhotoBridge,
+                                onUnbindPhotoBridge = callbacks.onUnbindPhotoBridge,
+                                onPickImageFile =
+                                    callbacks.onSelectFile?.let { selectFile ->
+                                        {
+                                            selectFile("Select Catalog Page Image", "") { path ->
+                                                val name = path.substringAfterLast('/').substringAfterLast('\\')
+                                                scanForm =
+                                                    scanForm.copy(
+                                                        imageBase64 = null,
+                                                        imagePath = path,
+                                                        imageLabel = "File: $name",
+                                                        errorMessage = null,
+                                                    )
+                                            }
+                                        }
+                                    },
+                                onViewImage = { showImagePreview = true },
+                            )
+                        } else {
+                            BaselineImportTextStep(
+                                loadedFileName = loadedFileName,
+                                fileLoadError = fileLoadError,
+                                rawText = rawText,
+                                onRawTextChange = { rawText = it },
+                            )
+                        }
                     }
 
                     HorizontalDivider()
@@ -399,6 +414,7 @@ internal fun CatalogBaselineImportDialog(
                                                 aiProvider = scanForm.aiProvider,
                                                 aiModel = scanForm.aiModel.trim().ifBlank { null },
                                                 ollamaUrl = scanForm.ollamaUrl,
+                                                opencodeUrl = scanForm.opencodeUrl,
                                                 saveOutputPath = savePath,
                                                 continuationParentCode = scanForm.lastParentCode,
                                             )

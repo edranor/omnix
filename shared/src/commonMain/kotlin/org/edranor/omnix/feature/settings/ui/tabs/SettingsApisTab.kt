@@ -78,6 +78,7 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.feature.api.ApiServerStatus
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
 import org.edranor.omnix.feature.valuation.ui.OllamaModelDropdownField
+import org.edranor.omnix.feature.valuation.ui.OpenCodeModelDropdownField
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopFormField
 import org.edranor.omnix.ui.components.TooltipIconButton
@@ -94,8 +95,15 @@ fun SettingsApisTab(
     onRestartApiServer: () -> Unit,
     onUpdateGeminiApiKey: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onUpdateOpenCodeApiKey: (String) -> Unit = {},
     onUpdateNumistaApiKey: (String) -> Unit = {},
-    onUpdateAiVisionSettings: (geminiModel: String, ollamaModel: String, ollamaUrl: String) -> Unit = { _, _, _ -> },
+    onUpdateAiVisionSettings: (
+        geminiModel: String,
+        ollamaModel: String,
+        ollamaUrl: String,
+        opencodeModel: String,
+        opencodeUrl: String,
+    ) -> Unit = { _, _, _, _, _ -> },
     externalToolsLauncher: ExternalToolsLauncher = remember { ExternalToolsLauncher() },
 ) {
     Column(
@@ -383,6 +391,24 @@ fun SettingsApisTab(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                 )
 
+                // OpenCode Go / Zen Credential Row
+                ApiKeyCredentialRow(
+                    title = "OpenCode Go / Zen API",
+                    description = "Catalog page scanning via your OpenCode Go subscription (Kimi, GLM, Qwen vision models)",
+                    key = state.opencodeApiKey,
+                    icon = Icons.Default.AutoAwesome,
+                    portalUrl = "https://opencode.ai/console",
+                    portalTooltip = "Open OpenCode Console",
+                    onUpdateKey = onUpdateOpenCodeApiKey,
+                    externalToolsLauncher = externalToolsLauncher,
+                    keyPlaceholder = "sk-...",
+                )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                )
+
                 // Numista REST API v3 Credential Row
                 ApiKeyCredentialRow(
                     title = "Numista Catalog API",
@@ -405,6 +431,9 @@ fun SettingsApisTab(
                     geminiModel = state.geminiVisionModel,
                     ollamaModel = state.ollamaVisionModel,
                     ollamaUrl = state.ollamaUrl,
+                    opencodeModel = state.opencodeVisionModel,
+                    opencodeUrl = state.opencodeUrl,
+                    opencodeApiKey = state.opencodeApiKey,
                     onSave = onUpdateAiVisionSettings,
                 )
             }
@@ -417,15 +446,22 @@ private fun AiVisionModelsSettingsSection(
     geminiModel: String,
     ollamaModel: String,
     ollamaUrl: String,
-    onSave: (String, String, String) -> Unit,
+    opencodeModel: String,
+    opencodeUrl: String,
+    opencodeApiKey: String,
+    onSave: (String, String, String, String, String) -> Unit,
 ) {
     var geminiInput by remember(geminiModel) { mutableStateOf(geminiModel) }
     var ollamaModelInput by remember(ollamaModel) { mutableStateOf(ollamaModel) }
     var ollamaUrlInput by remember(ollamaUrl) { mutableStateOf(ollamaUrl) }
+    var opencodeModelInput by remember(opencodeModel) { mutableStateOf(opencodeModel) }
+    var opencodeUrlInput by remember(opencodeUrl) { mutableStateOf(opencodeUrl) }
     val hasChanges =
         geminiInput.trim() != geminiModel ||
             ollamaModelInput.trim() != ollamaModel ||
-            ollamaUrlInput.trim() != ollamaUrl
+            ollamaUrlInput.trim() != ollamaUrl ||
+            opencodeModelInput.trim() != opencodeModel ||
+            opencodeUrlInput.trim() != opencodeUrl
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -451,7 +487,7 @@ private fun AiVisionModelsSettingsSection(
                 value = geminiInput,
                 onValueChange = { geminiInput = it },
                 label = { Text("Default Gemini Model") },
-                placeholder = { Text("e.g. gemini-3-flash-preview") },
+                placeholder = { Text("e.g. gemini-2.5-flash") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -460,7 +496,29 @@ private fun AiVisionModelsSettingsSection(
                 onValueChange = { ollamaModelInput = it },
                 ollamaUrl = ollamaUrlInput,
                 label = "Default Ollama Vision Model",
-                placeholder = "e.g. qwen3-vl:8b-instruct",
+                placeholder = "e.g. qwen2.5vl",
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OpenCodeModelDropdownField(
+                value = opencodeModelInput,
+                onValueChange = { opencodeModelInput = it },
+                opencodeUrl = opencodeUrlInput,
+                apiKey = opencodeApiKey,
+                label = "Default OpenCode Model",
+                placeholder = "e.g. kimi-k2.5",
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = opencodeUrlInput,
+                onValueChange = { opencodeUrlInput = it },
+                label = { Text("OpenCode Base URL") },
+                placeholder = { Text("https://opencode.ai/zen/go/v1") },
+                singleLine = true,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -479,7 +537,15 @@ private fun AiVisionModelsSettingsSection(
             )
             Button(
                 enabled = hasChanges,
-                onClick = { onSave(geminiInput, ollamaModelInput, ollamaUrlInput) },
+                onClick = {
+                    onSave(
+                        geminiInput,
+                        ollamaModelInput,
+                        ollamaUrlInput,
+                        opencodeModelInput,
+                        opencodeUrlInput,
+                    )
+                },
             ) {
                 Text("Save Models")
             }
@@ -501,7 +567,7 @@ private fun ApiKeyCredentialRow(
     keyPlaceholder: String = "AIzaSy...",
 ) {
     var isEditingKey by remember { mutableStateOf(false) }
-    var keyInput by remember { mutableStateOf(key) }
+    var keyInput by remember(key) { mutableStateOf(key) }
     var isKeyVisible by remember { mutableStateOf(false) }
     val isConfigured = key.isNotBlank()
 

@@ -563,15 +563,20 @@ fun SettingsScreen(
                                 onUpdateGeminiApiKey = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateGeminiApiKey(it))
                                 },
+                                onUpdateOpenCodeApiKey = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateOpenCodeApiKey(it))
+                                },
                                 onUpdateNumistaApiKey = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateNumistaApiKey(it))
                                 },
-                                onUpdateAiVisionSettings = { geminiModel, ollamaModel, ollamaUrl ->
+                                onUpdateAiVisionSettings = { geminiModel, ollamaModel, ollamaUrl, opencodeModel, opencodeUrl ->
                                     viewModel.processIntent(
                                         SettingsViewModel.Intent.UpdateAiVisionSettings(
                                             geminiModel = geminiModel,
                                             ollamaModel = ollamaModel,
                                             ollamaUrl = ollamaUrl,
+                                            opencodeModel = opencodeModel,
+                                            opencodeUrl = opencodeUrl,
                                         ),
                                     )
                                 },

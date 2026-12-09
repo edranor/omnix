@@ -197,6 +197,12 @@ class TestCatalogPageExtractor(unittest.TestCase):
         self.assertEqual(rows[0]["catalog_code"], "465")
         self.assertEqual(rows[1]["catalog_code"], "465a")
 
+    def test_parse_ai_baselines_json_strips_trailing_variety_dots(self):
+        raw = json.dumps({"baselines": [{"catalog_code": "462Wi.", "mint": "75", "used": "60"}]})
+        rows = extractor.parse_ai_baselines_json(raw)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["catalog_code"], "462Wi")
+
     def test_parse_ai_baselines_json_normalizes_middle_dot_decimals(self):
         raw = json.dumps({"baselines": [{"catalog_code": "486a", "mint": "5·00", "used": "4·50"}]})
         rows = extractor.parse_ai_baselines_json(raw)
@@ -259,16 +265,17 @@ class TestCatalogPageExtractor(unittest.TestCase):
 
     def test_stanley_gibbons_gbp_converts_bare_pence_integers_and_preserves_pounds(self):
         def fake_vision(_b64, _mime, prompt, _req):
-            self.assertIn("NEVER drop '.00'", prompt)
+            self.assertIn("Copy prices verbatim as strings", prompt)
             return json.dumps(
                 {
                     "baselines": [
-                        {"catalog_code": "461", "mint": 30, "used": "30"},
-                        {"catalog_code": "461a", "mint": "70·00", "used": None},
-                        {"catalog_code": "468", "mint": 60, "used": 75},
-                        {"catalog_code": "469", "mint": 3.50, "used": "85p"},
-                        {"catalog_code": "491b", "mint": "£120", "used": None},
-                        {"catalog_code": "494", "mint": 40.00, "used": "40.00"},
+                        {"catalog_code": "462", "mint": "30", "used": "25"},
+                        {"catalog_code": "462a", "mint": "75", "used": "60"},
+                        {"catalog_code": "462ab", "mint": "£110", "used": None},
+                        {"catalog_code": "465", "mint": "1·20", "used": 50},
+                        {"catalog_code": "465a", "mint": "75·00", "used": "40·00"},
+                        {"catalog_code": "465b", "mint": "†", "used": "50·00"},
+                        {"catalog_code": "467", "mint": 5, "used": 1},
                         {"catalog_code": "466b", "mint": 22000, "used": None},
                     ]
                 }
@@ -290,19 +297,23 @@ class TestCatalogPageExtractor(unittest.TestCase):
         payload = json.loads(resp["content"])
         by_code = {row["catalog_code"]: row for row in payload["baselines"]}
 
-        # Bare 1-2 digit integers (int or string) and 'p' suffix -> pence (decimal pounds)
-        self.assertEqual(by_code["461"]["mint"], 0.30)
-        self.assertEqual(by_code["461"]["used"], 0.30)
-        self.assertEqual(by_code["468"]["mint"], 0.60)
-        self.assertEqual(by_code["468"]["used"], 0.75)
-        self.assertEqual(by_code["469"]["used"], 0.85)
+        # Bare 1-2 digit integers (int or string) -> pence (decimal pounds)
+        self.assertEqual(by_code["462"]["mint"], 0.30)
+        self.assertEqual(by_code["462"]["used"], 0.25)
+        self.assertEqual(by_code["462a"]["mint"], 0.75)
+        self.assertEqual(by_code["462a"]["used"], 0.60)
+        self.assertEqual(by_code["465"]["used"], 0.50)
 
         # Decimal / centered-dot, £-prefixed, and >= 100 values -> pounds
-        self.assertEqual(by_code["461a"]["mint"], 70.0)
-        self.assertEqual(by_code["469"]["mint"], 3.5)
-        self.assertEqual(by_code["491b"]["mint"], 120.0)
-        self.assertEqual(by_code["494"]["mint"], 40.0)
-        self.assertEqual(by_code["494"]["used"], 40.0)
+        self.assertEqual(by_code["462ab"]["mint"], 110.0)
+        self.assertEqual(by_code["465"]["mint"], 1.20)
+        self.assertEqual(by_code["465a"]["mint"], 75.0)
+        self.assertEqual(by_code["465a"]["used"], 40.0)
+        self.assertNotIn("mint", by_code["465b"])
+        self.assertEqual(by_code["465b"]["used"], 50.0)
+        # Single-digit bare integers (1-9) are pounds where a model dropped '.00', never 1p-9p
+        self.assertEqual(by_code["467"]["mint"], 5)
+        self.assertEqual(by_code["467"]["used"], 1)
         self.assertEqual(by_code["466b"]["mint"], 22000)
 
         # Non-SG catalog (e.g. Scott USD) must NOT divide integer 30 by 100
@@ -313,6 +324,71 @@ class TestCatalogPageExtractor(unittest.TestCase):
         )
         self.assertEqual(scott_rows[0]["mint"], 30)
         self.assertEqual(scott_rows[0]["used"], 15)
+
+        # Spaced £ prefix, comma thousands, and 'p.' suffix edge cases
+        self.assertEqual(extractor.normalize_stanley_gibbons_price("£ 120"), 120.0)
+        self.assertEqual(extractor.normalize_stanley_gibbons_price("£1,200"), 1200.0)
+        self.assertEqual(extractor.normalize_stanley_gibbons_price("1,200·00"), 1200.0)
+        self.assertEqual(extractor.normalize_stanley_gibbons_price("75p."), 0.75)
+
+    def test_opencode_vision_requires_api_key_and_parses_openai_response(self):
+        with self.assertRaises(ValueError):
+            extractor.call_opencode_vision(TINY_PNG_B64, "image/png", "prompt", api_key="")
+
+        captured = {}
+
+        class FakeResp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(
+                    {
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": '{"baselines": [{"catalog_code": "479", "mint": "30", "used": "75"}]}'
+                                }
+                            }
+                        ]
+                    }
+                ).encode("utf-8")
+
+        def fake_urlopen(req, timeout=None, context=None):
+            captured["url"] = req.full_url
+            captured["auth"] = req.get_header("Authorization")
+            captured["session"] = req.get_header("X-opencode-session")
+            captured["body"] = json.loads(req.data.decode("utf-8"))
+            return FakeResp()
+
+        orig_urlopen = extractor.urllib.request.urlopen
+        try:
+            extractor.urllib.request.urlopen = fake_urlopen
+            resp = extractor.process_request(
+                {
+                    "imageBase64": TINY_PNG_B64,
+                    "mimeType": "image/png",
+                    "publisherName": "Stanley Gibbons",
+                    "currencyCode": "GBP",
+                    "aiProvider": "opencode",
+                    "aiModel": "kimi-k2.5",
+                    "opencodeApiKey": "oc-test-key",
+                    "opencodeUrl": "https://opencode.ai/zen/go/v1",
+                }
+            )
+        finally:
+            extractor.urllib.request.urlopen = orig_urlopen
+
+        self.assertEqual(resp["status"], "success")
+        self.assertEqual(captured["url"], "https://opencode.ai/zen/go/v1/chat/completions")
+        self.assertEqual(captured["auth"], "Bearer oc-test-key")
+        self.assertTrue((captured["session"] or "").startswith("omnix-"))
+        self.assertEqual(captured["body"]["model"], "kimi-k2.5")
+        parsed = json.loads(resp["content"])
+        self.assertEqual(parsed["baselines"][0], {"catalog_code": "479", "mint": 0.30, "used": 0.75})
 
 
 if __name__ == "__main__":

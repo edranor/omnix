@@ -61,6 +61,9 @@ data class SettingsViewState(
     val geminiVisionModel: String = BaselineExtractorRequest.DEFAULT_GEMINI_MODEL,
     val ollamaVisionModel: String = BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
     val ollamaUrl: String = BaselineExtractorRequest.DEFAULT_OLLAMA_URL,
+    val opencodeApiKey: String = "",
+    val opencodeVisionModel: String = BaselineExtractorRequest.DEFAULT_OPENCODE_MODEL,
+    val opencodeUrl: String = BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
     val numistaApiKey: String = "",
     val apiServerEnabled: Boolean = true,
     val apiServerPort: Int = 8765,
@@ -187,11 +190,16 @@ class SettingsViewModel(
         /** Updates the Google Gemini AI API key. */
         data class UpdateGeminiApiKey(val key: String) : Intent
 
-        /** Updates the default AI vision models and Ollama server URL for catalog page extraction. */
+        /** Updates the OpenCode Go / Zen API key. */
+        data class UpdateOpenCodeApiKey(val key: String) : Intent
+
+        /** Updates the default AI vision models and server URLs for catalog page extraction. */
         data class UpdateAiVisionSettings(
             val geminiModel: String,
             val ollamaModel: String,
             val ollamaUrl: String,
+            val opencodeModel: String = BaselineExtractorRequest.DEFAULT_OPENCODE_MODEL,
+            val opencodeUrl: String = BaselineExtractorRequest.DEFAULT_OPENCODE_URL,
         ) : Intent
 
         /** Updates the Numista REST API v3 key for live coin catalog lookup. */
@@ -422,7 +430,8 @@ class SettingsViewModel(
             val dirPath = reportPresentationManager.getThemesDirectoryPath()
             _state.update { it.copy(availableReportThemes = themes, themesDirectoryPath = dirPath) }
         }
-        val initialGeminiKey = settingsRepository.getSetting("gemini_api_key")
+        val initialGeminiKey = settingsRepository.getSetting(BaselineExtractorRequest.SETTING_GEMINI_API_KEY)
+        val initialOpenCodeKey = settingsRepository.getSetting(BaselineExtractorRequest.SETTING_OPENCODE_API_KEY)
         val initialNumistaKey = settingsRepository.getSetting("numista_api_key")
         val initialGeminiModel =
             settingsRepository
@@ -439,12 +448,25 @@ class SettingsViewModel(
                 .getSetting(BaselineExtractorRequest.SETTING_OLLAMA_URL, BaselineExtractorRequest.DEFAULT_OLLAMA_URL)
                 .trim()
                 .ifEmpty { BaselineExtractorRequest.DEFAULT_OLLAMA_URL }
+        val initialOpenCodeModel =
+            settingsRepository
+                .getSetting(BaselineExtractorRequest.SETTING_OPENCODE_VISION_MODEL, BaselineExtractorRequest.DEFAULT_OPENCODE_MODEL)
+                .trim()
+                .ifEmpty { BaselineExtractorRequest.DEFAULT_OPENCODE_MODEL }
+        val initialOpenCodeUrl =
+            settingsRepository
+                .getSetting(BaselineExtractorRequest.SETTING_OPENCODE_URL, BaselineExtractorRequest.DEFAULT_OPENCODE_URL)
+                .trim()
+                .ifEmpty { BaselineExtractorRequest.DEFAULT_OPENCODE_URL }
         _state.update {
             it.copy(
                 geminiApiKey = initialGeminiKey,
                 geminiVisionModel = initialGeminiModel,
                 ollamaVisionModel = initialOllamaModel,
                 ollamaUrl = initialOllamaUrl,
+                opencodeApiKey = initialOpenCodeKey,
+                opencodeVisionModel = initialOpenCodeModel,
+                opencodeUrl = initialOpenCodeUrl,
                 numistaApiKey = initialNumistaKey,
             )
         }
@@ -526,8 +548,12 @@ class SettingsViewModel(
                 settingsRepository.updateSyncMobileKey(randomKey)
             }
             is Intent.UpdateGeminiApiKey -> {
-                settingsRepository.upsertSetting("gemini_api_key", intent.key)
+                settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_GEMINI_API_KEY, intent.key)
                 _state.update { it.copy(geminiApiKey = intent.key) }
+            }
+            is Intent.UpdateOpenCodeApiKey -> {
+                settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_OPENCODE_API_KEY, intent.key)
+                _state.update { it.copy(opencodeApiKey = intent.key) }
             }
             is Intent.UpdateAiVisionSettings -> updateAiVisionSettings(intent)
             is Intent.UpdateNumistaApiKey -> {
@@ -547,14 +573,20 @@ class SettingsViewModel(
         val resolvedGemini = intent.geminiModel.trim().ifEmpty { BaselineExtractorRequest.DEFAULT_GEMINI_MODEL }
         val resolvedOllama = intent.ollamaModel.trim().ifEmpty { BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL }
         val resolvedOllamaUrl = intent.ollamaUrl.trim().ifEmpty { BaselineExtractorRequest.DEFAULT_OLLAMA_URL }
+        val resolvedOpenCode = intent.opencodeModel.trim().ifEmpty { BaselineExtractorRequest.DEFAULT_OPENCODE_MODEL }
+        val resolvedOpenCodeUrl = intent.opencodeUrl.trim().ifEmpty { BaselineExtractorRequest.DEFAULT_OPENCODE_URL }
         settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_GEMINI_VISION_MODEL, resolvedGemini)
         settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_OLLAMA_VISION_MODEL, resolvedOllama)
         settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_OLLAMA_URL, resolvedOllamaUrl)
+        settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_OPENCODE_VISION_MODEL, resolvedOpenCode)
+        settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_OPENCODE_URL, resolvedOpenCodeUrl)
         _state.update {
             it.copy(
                 geminiVisionModel = resolvedGemini,
                 ollamaVisionModel = resolvedOllama,
                 ollamaUrl = resolvedOllamaUrl,
+                opencodeVisionModel = resolvedOpenCode,
+                opencodeUrl = resolvedOpenCodeUrl,
             )
         }
     }

@@ -277,7 +277,7 @@ Run this comprehensive audit prior to tagging releases (`v1.0.0`) or publishing 
   - Open **Settings > Tools > Install Built-in Plugin**; verify available plugins list, badges ("Installed"), and install a plugin with 1 click.
   - Click **Restore Plugin Files**; verify confirmation banner and factory restore behavior.
 - [ ] **Embedded API Server & Mobile Camera Bridge**:
-  - In **Settings > APIs**, verify **Enable Local API Server** toggle, port setting (default `8765`), and active status display alongside Google Gemini and Numista API keys.
+  - In **Settings > APIs**, verify **Enable Local API Server** toggle, port setting (default `8765`), and active status display alongside Google Gemini, OpenCode Go / Zen, Local Ollama model defaults, and Numista API keys.
   - In Catalog toolbar, EZEntry dialog, or Item Details header, click the Camera icon; verify **Mobile Camera Dialog** renders a valid pairing QR code.
   - Navigate to `http://127.0.0.1:8765/camera` in a web browser; confirm responsive camera capture page loads cleanly.
 - [ ] **Item Details Sets Tab**:
