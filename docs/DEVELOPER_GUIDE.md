@@ -246,7 +246,7 @@ The database is strictly divided into logical domains:
 * **Shared Media Storage:** The `images` table (`hash TEXT PRIMARY KEY`, `image_data BLOB`, `created_at`) provides SHA-256 content-addressable binary storage shared by both `reference_item_image` and `inventory_item_image`, preventing duplicate binary image bloat across catalog and inventory entries.
 * **Presentation:** `page_set`, `printable_page`, `page_element`. The visual layout templates used for PDF generation.
 * **Reporting & SSG Publishing:** `report_definition` (`id`, `title`, `description`, `category_id`, `template_content`, `query_criteria`, `output_format`, `execution_mode`, `is_system`, `created_at`, `updated_at`). Stores reporting definitions and SSG export templates.
-* **Market Valuation & Currencies:** `currency_rate` (currency codes, names, symbols, base currency flags, exchange rates) and `item_price_history` (historical pricing milestones, market trend tracking).
+* **Market Valuation & Currencies:** `currency_rate` (currency codes, names, symbols, base currency flags, exchange rates), `reference_catalog_baseline` (single source of truth for state-based published catalog prices and set-allocated shares), `reference_market_comp` (logged comparable sales), `valuation_rule`, `metal_spot_rate`, and `inventory_item_valuation_history` (per-specimen appraisal audit trail).
 * **Sets & Series Valuation:** `collectible_set`, `collectible_set_item`, `collectible_set_valuation`, `collectible_set_view`. Curates definitive sets, commemorative omnibus series, completeness tracking, and set-level valuations.
 
 ### Handling Dynamic Attributes

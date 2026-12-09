@@ -47,10 +47,8 @@ import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel
 import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
-import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemPriceRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
@@ -71,6 +69,8 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepos
 import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
+import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
+import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
 
 /**
  * ViewModel managing the reference item details, image galleries, variants,
@@ -95,7 +95,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepo
  * @param tagRepository Segregated repository for tag operations.
  * @param variantsRepository Segregated repository for variant operations.
  * @param setRepository Segregated repository for collectible set operations.
- * @param priceRepository Repository for reference item catalog valuation prices.
+ * @param valuationRepository Repository for catalog guide baselines and valuations.
  * @param conditionsRepository Repository for condition grades.
  * @param currenciesRepository Repository for currency exchange rates.
  * @param itemNotesRepository Segregated repository for item note operations.
@@ -126,7 +126,7 @@ class ItemDetailsViewModel(
     tagRepository: TagRepository? = null,
     variantsRepository: VariantsRepository? = null,
     setRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository? = null,
-    priceRepository: ReferenceItemPriceRepository? = null,
+    valuationRepository: ValuationRepository? = null,
     conditionsRepository: ConditionsRepository? = null,
     currenciesRepository: CurrenciesRepository? = null,
     itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = null,
@@ -139,7 +139,7 @@ class ItemDetailsViewModel(
     private val setRepository = setRepository
     private val imageRepository: ImageRepository? = imageRepository
     private val tagRepository: TagRepository? = tagRepository
-    private val priceRepository: ReferenceItemPriceRepository? = priceRepository
+    private val valuationRepository: ValuationRepository? = valuationRepository
     private val conditionsRepository: ConditionsRepository? = conditionsRepository
     private val currenciesRepository: CurrenciesRepository? = currenciesRepository
     private val itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = itemNotesRepository
@@ -214,15 +214,6 @@ class ItemDetailsViewModel(
 
         data class UpdateCategorySchema(val newSchema: List<FieldDefinition>) : Intent
 
-        /** Saves or updates a catalog valuation or price record for this item. */
-        data class SaveCatalogPrice(
-            val price: ReferenceItemPriceModel,
-            val newCatalogNumber: String? = null,
-        ) : Intent
-
-        /** Deletes a catalog valuation or price record by ID. */
-        data class DeleteCatalogPrice(val priceId: String) : Intent
-
         /** Dismisses the AI identification dialog. */
         data object DismissAiIdentificationDialog : Intent
 
@@ -275,8 +266,8 @@ class ItemDetailsViewModel(
 
         data class InventorySummaryLoaded(val summary: List<InventorySummaryModel>) : Action
 
-        /** Dispatched when catalog price history entries are loaded. */
-        data class PriceHistoryLoaded(val priceHistory: List<ReferenceItemPriceModel>) : Action
+        /** Dispatched when catalog guide baselines are loaded. */
+        data class CatalogBaselinesLoaded(val baselines: List<CatalogBaselineModel>) : Action
 
         /** Dispatched when condition grades are loaded. */
         data class ConditionsLoaded(val conditions: List<ConditionModel>) : Action
@@ -348,8 +339,6 @@ class ItemDetailsViewModel(
             is Intent.UpdateImageCaption -> updateImageCaption(intent.imageId, intent.caption)
             is Intent.ReorderImages -> reorderImages(intent.imageIds)
             is Intent.UpdateCategorySchema -> updateCategorySchema(intent.newSchema)
-            is Intent.SaveCatalogPrice -> saveCatalogPrice(intent.price, intent.newCatalogNumber)
-            is Intent.DeleteCatalogPrice -> deleteCatalogPrice(intent.priceId)
             is Intent.DismissAiIdentificationDialog -> dispatch(Action.SetAiIdentification(null, null))
             is Intent.SetAiIdentification -> dispatch(Action.SetAiIdentification(intent.data, intent.queryImageBase64))
             is Intent.SaveNote -> saveNote(intent.note)
@@ -411,7 +400,7 @@ class ItemDetailsViewModel(
             is Action.ItemImagesLoaded -> state.copy(itemImages = action.images)
             is Action.OwnedCopyImagesLoaded -> state.copy(ownedCopyImages = action.images)
             is Action.InventorySummaryLoaded -> state.copy(inventorySummary = action.summary)
-            is Action.PriceHistoryLoaded -> state.copy(priceHistory = action.priceHistory)
+            is Action.CatalogBaselinesLoaded -> state.copy(catalogBaselines = action.baselines)
             is Action.ConditionsLoaded -> state.copy(conditions = action.conditions)
             is Action.CurrenciesLoaded -> state.copy(currencies = action.currencies)
             is Action.NotesLoaded -> state.copy(notes = action.notes)
@@ -555,7 +544,7 @@ class ItemDetailsViewModel(
                     minorVariants = emptyList(),
                     overprintVariants = emptyList(),
                     inventorySummary = emptyList(),
-                    priceHistory = emptyList(),
+                    catalogBaselines = emptyList(),
                     notes = emptyList(),
                 )
             } else {
@@ -635,11 +624,11 @@ class ItemDetailsViewModel(
                         }
                     }
                 }
-                if (priceRepository != null) {
+                if (valuationRepository != null) {
                     launch {
-                        priceRepository.getPriceHistoryForReferenceItem(id).collect { prices ->
+                        valuationRepository.getCatalogBaselines(id).collect { baselines ->
                             if (activeItemId == id) {
-                                dispatch(Action.PriceHistoryLoaded(prices))
+                                dispatch(Action.CatalogBaselinesLoaded(baselines))
                             }
                         }
                     }
@@ -948,47 +937,6 @@ class ItemDetailsViewModel(
         _state.value.inventorySchema.ifEmpty {
             categorySchemaUseCases.getInventorySchema(_state.value.item?.categoryId?.value)
         }
-
-    private fun saveCatalogPrice(
-        price: ReferenceItemPriceModel,
-        newCatalogNumber: String? = null,
-    ) {
-        viewModelScope.launch {
-            try {
-                priceRepository?.saveReferenceItemPrice(price)
-                val publisherId = price.publisherId
-                if (!newCatalogNumber.isNullOrBlank() && publisherId != null) {
-                    referenceItemsRepository.insertPublisherCode(
-                        itemId = price.referenceItemId,
-                        catalogId = publisherId,
-                        code = newCatalogNumber.trim(),
-                    )
-                    loadItem(price.referenceItemId)
-                }
-                appEventBus.notifyReferenceItemUpdated(price.referenceItemId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiEvents.emit("Failed to save catalog price: ${e.message}")
-            }
-        }
-    }
-
-    private fun deleteCatalogPrice(priceId: String) {
-        viewModelScope.launch {
-            try {
-                priceRepository?.deleteReferenceItemPrice(priceId)
-                val itemId = _state.value.item?.id
-                if (itemId != null) {
-                    appEventBus.notifyReferenceItemUpdated(itemId)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiEvents.emit("Failed to delete catalog price: ${e.message}")
-            }
-        }
-    }
 
     private fun saveNote(note: org.edranor.omnix.feature.notes.domain.ItemNoteModel) {
         viewModelScope.launch {

@@ -89,26 +89,40 @@ class ReportingAndPriceHistorySchemaTest {
             details = "{}",
         )
 
-        // Inserting price history with non-existent currency should fail FK constraint
+        queries.insertInventoryItem(
+            id = "inv_fk_test",
+            reference_item_id = "ref_fk_test",
+            condition_id = null,
+            status = "OWNED",
+            custom_attributes = "{}",
+            acquisition_date = null,
+            acquisition_date_num = null,
+            acquired_from = null,
+            sold_date = null,
+            sold_date_num = null,
+            sold_to = null,
+            disposition_notes = null,
+        )
+
+        // Inserting financial record with non-existent currency should fail FK constraint
         assertFails {
-            queries.insertReferenceItemPrice(
-                id = "ph_invalid_curr",
-                reference_item_id = "ref_fk_test",
-                publisher_id = null,
-                condition_id = null,
-                price_date = "2024-01-01",
-                price_date_num = 20240101L,
-                price = 100.0,
+            queries.insertInventoryItemFinancial(
+                inventory_item_id = "inv_fk_test",
                 // Invalid currency code
                 currency = "XYZ",
-                price_type = "CATALOG",
-                source_notes = null,
+                purchase_price = 100.0,
+                original_purchase_price = null,
+                original_currency = null,
+                cost_additional = null,
+                current_value = null,
+                replacement_value = null,
+                sold_price = null,
             )
         }
     }
 
     @Test
-    fun testReferenceItemPriceHistoryAndLatestPriceView() {
+    fun testReferenceCatalogBaselinesCrud() {
         queries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
         queries.insertReferenceItem(
             id = "ref_price_test",
@@ -126,61 +140,28 @@ class ReportingAndPriceHistorySchemaTest {
             details = "{}",
         )
 
-        // Insert historical prices across different dates
-        queries.insertReferenceItemPrice(
-            id = "ph_2022",
-            reference_item_id = "ref_price_test",
-            publisher_id = null,
-            condition_id = null,
-            price_date = "2022-01-15",
-            price_date_num = 20220115L,
-            price = 50.0,
-            currency = "USD",
-            price_type = "CATALOG",
-            source_notes = "2022 Scott Catalog",
+        val vq = database.valuationQueries
+        vq.upsertCatalogBaseline(
+            id = "cb_mnh",
+            referenceItemId = "ref_price_test",
+            marketState = "MINT_NH",
+            catalogValue = 120.0,
+            currencyCode = "USD",
+            catalogSource = "Scott 2024",
         )
-        queries.insertReferenceItemPrice(
-            id = "ph_2024",
-            reference_item_id = "ref_price_test",
-            publisher_id = null,
-            condition_id = null,
-            price_date = "2024-06-01",
-            price_date_num = 20240601L,
-            price = 120.0,
-            currency = "USD",
-            price_type = "CATALOG",
-            source_notes = "2024 Scott Catalog",
-        )
-        queries.insertReferenceItemPrice(
-            id = "ph_2023",
-            reference_item_id = "ref_price_test",
-            publisher_id = null,
-            condition_id = null,
-            price_date = "2023-01-15",
-            price_date_num = 20230115L,
-            price = 80.0,
-            currency = "USD",
-            price_type = "CATALOG",
-            source_notes = "2023 Scott Catalog",
+        vq.upsertCatalogBaseline(
+            id = "cb_used",
+            referenceItemId = "ref_price_test",
+            marketState = "USED",
+            catalogValue = 50.0,
+            currencyCode = "USD",
+            catalogSource = "Scott 2024",
         )
 
-        // Query price history: ordered by date descending
-        val history = queries.getPriceHistoryForReferenceItem("ref_price_test").executeAsList()
-        assertEquals(3, history.size)
-        assertEquals(20240601L, history[0].price_date_num)
-        assertEquals(120.0, history[0].price)
-        assertEquals(20230115L, history[1].price_date_num)
-        assertEquals(80.0, history[1].price)
-        assertEquals(20220115L, history[2].price_date_num)
-        assertEquals(50.0, history[2].price)
-
-        // Query latest price view: picks the 2024 price
-        val latest = queries.getLatestPriceForReferenceItem("ref_price_test").executeAsOne()
-        assertEquals("ref_price_test", latest.reference_item_id)
-        assertEquals(120.0, latest.price)
-        assertEquals("USD", latest.currency)
-        assertEquals("2024-06-01", latest.price_date)
-        assertEquals(20240601L, latest.price_date_num)
+        val baselines = vq.getCatalogBaselinesForReferenceItem("ref_price_test").executeAsList()
+        assertEquals(2, baselines.size)
+        assertTrue(baselines.any { it.market_state == "MINT_NH" && it.catalog_value == 120.0 })
+        assertTrue(baselines.any { it.market_state == "USED" && it.catalog_value == 50.0 })
     }
 
     @Test

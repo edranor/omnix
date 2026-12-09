@@ -27,7 +27,6 @@ import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
-import org.edranor.omnix.feature.catalog.data.ReferenceItemPriceRepositoryImpl
 import org.edranor.omnix.feature.catalog.data.ThemeRepositoryImpl
 import org.edranor.omnix.feature.catalog.domain.ImageSimilaritySearchEngine
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
@@ -37,7 +36,6 @@ import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionReposit
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
-import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemPriceRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
@@ -177,10 +175,6 @@ class LocalWarehouseEngine(
         ThemeRepositoryImpl(database)
     }
 
-    private val pricesRepo: ReferenceItemPriceRepository by lazy {
-        ReferenceItemPriceRepositoryImpl(database)
-    }
-
     private val imagesRepo: ImageRepository by lazy {
         ImageRepositoryFactory(
             database = database,
@@ -273,7 +267,6 @@ class LocalWarehouseEngine(
             override val tags: TagRepository get() = tagsRepo
             override val themes: ThemeRepository get() = themesRepo
             override val transformationRules: TransformationRulesRepository get() = transformationRulesRepo
-            override val prices: ReferenceItemPriceRepository get() = pricesRepo
             override val valuation: ValuationRepository get() = valuationRepo
             override val images: ImageRepository get() = imagesRepo
         }

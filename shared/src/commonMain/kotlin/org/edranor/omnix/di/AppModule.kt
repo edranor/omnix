@@ -283,7 +283,7 @@ val appModule =
                 imageRepository = get(),
                 tagRepository = get(),
                 setRepository = getOrNull(),
-                priceRepository = getOrNull(),
+                valuationRepository = getOrNull(),
                 conditionsRepository = getOrNull(),
                 currenciesRepository = getOrNull(),
                 itemNotesRepository = getOrNull(),
@@ -645,9 +645,6 @@ val repositoryModule =
 
         single<org.edranor.omnix.importer.CustomScriptRepository> {
             get<org.edranor.omnix.core.warehouse.WarehouseEngine>().settings.customScripts
-        }
-        single<org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemPriceRepository> {
-            get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.prices
         }
         single<org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository> {
             get<org.edranor.omnix.core.warehouse.WarehouseEngine>().catalog.valuation

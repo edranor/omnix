@@ -146,6 +146,16 @@ deleteCatalogBaseline:
 DELETE FROM reference_catalog_baseline
 WHERE id = :id;
 
+deleteCatalogBaselinesByItemAndSource:
+DELETE FROM reference_catalog_baseline
+WHERE reference_item_id = :referenceItemId
+  AND catalog_source = :catalogSource;
+
+updateCatalogBaselineCurrency:
+UPDATE reference_catalog_baseline
+SET currency_code = :newCurrency
+WHERE currency_code = :oldCurrency;
+
 -- ==============================================================================
 -- Valuation Rules Queries
 -- ==============================================================================

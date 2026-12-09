@@ -792,28 +792,6 @@ CREATE TABLE currency_rate (
 -- 5. PRICE HISTORY & VALUATION LAYER
 -- ==============================================================================
 
-CREATE TABLE reference_item_price_history (
-    id TEXT PRIMARY KEY,
-    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
-    publisher_id TEXT REFERENCES publisher(id) ON DELETE SET NULL,
-    condition_id INTEGER REFERENCES condition_grade(id) ON DELETE SET NULL,
-    price_date TEXT NOT NULL CHECK (length(trim(price_date)) > 0),
-    price_date_num INTEGER CHECK (price_date_num IS NULL OR (price_date_num >= 10000101 AND price_date_num <= 99991231)),
-    price REAL NOT NULL CHECK (price >= 0),
-    currency TEXT NOT NULL DEFAULT 'USD' REFERENCES currency_rate(code) ON DELETE RESTRICT,
-    price_type TEXT NOT NULL DEFAULT 'CATALOG' CHECK (price_type IN ('CATALOG', 'AUCTION', 'RETAIL', 'ESTIMATE')),
-    source_notes TEXT,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (reference_item_id, publisher_id, condition_id, price_date_num)
-);
-
-CREATE INDEX idx_ref_price_hist_item_date ON reference_item_price_history(reference_item_id, price_date_num DESC);
-CREATE INDEX idx_ref_price_hist_pub ON reference_item_price_history(publisher_id);
-CREATE UNIQUE INDEX idx_ref_price_hist_allocated_set ON reference_item_price_history(
-    reference_item_id,
-    source_notes
-) WHERE price_type = 'ESTIMATE' AND source_notes IS NOT NULL;
-
 CREATE TABLE inventory_item_valuation_history (
     id TEXT PRIMARY KEY,
     inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
@@ -968,25 +946,6 @@ LEFT JOIN category_schema cs ON rd.category_id = cs.id
 LEFT JOIN saved_filter sf ON rd.filter_id = sf.id
 LEFT JOIN collectible_set cset ON rd.target_set_id = cset.id
 LEFT JOIN page_set ps ON rd.target_page_set_id = ps.id;
-
-CREATE VIEW reference_item_latest_price_view AS
-SELECT 
-    ph.reference_item_id,
-    ph.publisher_id,
-    pub.name AS publisher_name,
-    ph.condition_id,
-    cg.code AS condition_code,
-    ph.price,
-    ph.currency,
-    ph.price_date,
-    ph.price_date_num
-FROM (
-    SELECT reference_item_id, publisher_id, condition_id, price, currency, price_date, MAX(price_date_num) AS price_date_num
-    FROM reference_item_price_history
-    GROUP BY reference_item_id, publisher_id, condition_id
-) ph
-LEFT JOIN publisher pub ON ph.publisher_id = pub.id
-LEFT JOIN condition_grade cg ON ph.condition_id = cg.id;
 
 
 -- ==============================================================================
@@ -1780,9 +1739,6 @@ UPDATE inventory_item_financial SET currency = ? WHERE currency = ?;
 updateInventoryFinancialOriginalCurrency:
 UPDATE inventory_item_financial SET original_currency = ? WHERE original_currency = ?;
 
-updateReferenceItemPriceHistoryCurrency:
-UPDATE reference_item_price_history SET currency = ? WHERE currency = ?;
-
 updateInventoryItemValuationHistoryCurrency:
 UPDATE inventory_item_valuation_history SET currency = ? WHERE currency = ?;
 
@@ -1794,51 +1750,6 @@ UPDATE collectible_set_valuation SET currency = ? WHERE currency = ?;
 
 countInventoryItemsUsingCurrency:
 SELECT COUNT(*) FROM inventory_item_financial WHERE currency = ? OR original_currency = ?;
-
-deleteReferenceItemPriceById:
-DELETE FROM reference_item_price_history WHERE id = ?;
-
-getPriceHistoryWithDetailsForReferenceItem:
-SELECT 
-    ph.id,
-    ph.reference_item_id,
-    ph.publisher_id,
-    pub.name AS publisher_name,
-    ph.condition_id,
-    cg.code AS condition_code,
-    cg.description AS condition_description,
-    ph.price_date,
-    ph.price_date_num,
-    ph.price,
-    ph.currency,
-    ph.price_type,
-    ph.source_notes,
-    ph.created_at
-FROM reference_item_price_history ph
-LEFT JOIN publisher pub ON ph.publisher_id = pub.id
-LEFT JOIN condition_grade cg ON ph.condition_id = cg.id
-WHERE ph.reference_item_id = ?
-ORDER BY ph.price_date_num DESC, ph.created_at DESC;
-
-insertReferenceItemPrice:
-INSERT OR REPLACE INTO reference_item_price_history (
-    id, reference_item_id, publisher_id, condition_id, price_date, price_date_num, price, currency, price_type, source_notes
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-
-deleteAllocatedSetPrices:
-DELETE FROM reference_item_price_history
-WHERE reference_item_id = :referenceItemId
-  AND price_type = 'ESTIMATE'
-  AND source_notes = :sourceNotes;
-
-getPriceHistoryForReferenceItem:
-SELECT * FROM reference_item_price_history
-WHERE reference_item_id = ?
-ORDER BY price_date_num DESC;
-
-getLatestPriceForReferenceItem:
-SELECT * FROM reference_item_latest_price_view
-WHERE reference_item_id = ?;
 
 insertInventoryItemValuation:
 INSERT OR REPLACE INTO inventory_item_valuation_history (
@@ -2958,8 +2869,8 @@ SELECT
 FROM collectible_set_item csi
 JOIN reference_item_view ri ON csi.reference_item_id = ri.id
 LEFT JOIN (
-    SELECT reference_item_id, price, currency, MAX(price_date_num) AS max_date
-    FROM reference_item_price_history
+    SELECT reference_item_id, catalog_value AS price, currency_code AS currency, MAX(updated_at) AS max_date
+    FROM reference_catalog_baseline
     GROUP BY reference_item_id
 ) latest_price ON ri.id = latest_price.reference_item_id
 WHERE csi.set_id = ?

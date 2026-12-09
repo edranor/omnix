@@ -549,7 +549,7 @@ fun ReferenceItemDetailsScreen(
                                             tagsFieldName = tagsFieldName,
                                             aliases = aliases,
                                             imageBackground = layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
-                                            priceHistory = state.priceHistory,
+                                            catalogBaselines = state.catalogBaselines,
                                             currencies = state.currencies,
                                         )
                                     }
@@ -565,16 +565,8 @@ fun ReferenceItemDetailsScreen(
                                     "Catalogs" ->
                                         CatalogsTab(
                                             item = currentItem,
-                                            priceHistory = state.priceHistory,
-                                            publishers = state.publishers,
-                                            conditions = state.conditions,
+                                            catalogBaselines = state.catalogBaselines,
                                             currencies = state.currencies,
-                                            onSavePrice = { price, newRef ->
-                                                onIntent(ItemDetailsViewModel.Intent.SaveCatalogPrice(price, newRef))
-                                            },
-                                            onDeletePrice = { priceId ->
-                                                onIntent(ItemDetailsViewModel.Intent.DeleteCatalogPrice(priceId))
-                                            },
                                         )
                                     "Tags" -> {
                                         val validationRulesMap = state.validationRules.associateBy { it.name }

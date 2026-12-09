@@ -143,8 +143,8 @@ class AppModuleTest {
         val reportsRepo = koin.get<org.edranor.omnix.feature.reports.data.ReportsRepository>()
         assertNotNull(reportsRepo)
 
-        val priceRepo = koin.get<org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemPriceRepository>()
-        assertNotNull(priceRepo)
+        val valuationRepo = koin.get<org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository>()
+        assertNotNull(valuationRepo)
 
         val generateReportUseCase = koin.get<org.edranor.omnix.feature.reports.domain.GenerateReportUseCase>()
         assertNotNull(generateReportUseCase)

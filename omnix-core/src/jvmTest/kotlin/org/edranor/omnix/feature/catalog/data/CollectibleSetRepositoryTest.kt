@@ -399,19 +399,17 @@ class CollectibleSetRepositoryTest {
                 )
             assertEquals(2, count)
 
-            val pricesItem1 = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_1").executeAsList()
-            assertEquals(1, pricesItem1.size)
-            assertEquals(25.0, pricesItem1[0].price)
-            assertEquals("USD", pricesItem1[0].currency)
-            assertEquals("ESTIMATE", pricesItem1[0].price_type)
-            assertEquals("Allocated from set: Wilding Definitives", pricesItem1[0].source_notes)
+            val baselinesItem1 = database.valuationQueries.getCatalogBaselinesForReferenceItem("item_1").executeAsList()
+            assertEquals(1, baselinesItem1.size)
+            assertEquals(25.0, baselinesItem1[0].catalog_value)
+            assertEquals("USD", baselinesItem1[0].currency_code)
+            assertEquals("Allocated from set: Wilding Definitives", baselinesItem1[0].catalog_source)
 
-            val pricesItem2 = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_2").executeAsList()
-            assertEquals(1, pricesItem2.size)
-            assertEquals(50.0, pricesItem2[0].price)
-            assertEquals("USD", pricesItem2[0].currency)
-            assertEquals("ESTIMATE", pricesItem2[0].price_type)
-            assertEquals("Allocated from set: Wilding Definitives", pricesItem2[0].source_notes)
+            val baselinesItem2 = database.valuationQueries.getCatalogBaselinesForReferenceItem("item_2").executeAsList()
+            assertEquals(1, baselinesItem2.size)
+            assertEquals(50.0, baselinesItem2[0].catalog_value)
+            assertEquals("USD", baselinesItem2[0].currency_code)
+            assertEquals("Allocated from set: Wilding Definitives", baselinesItem2[0].catalog_source)
 
             // Re-apply (e.g. user clicks "Publish Allocated Values" multiple times or with updated valuation)
             val updatedValuation = valuation.copy(price = 90.0)
@@ -423,13 +421,20 @@ class CollectibleSetRepositoryTest {
                 setName = "Wilding Definitives",
             )
 
-            val pricesItem1After = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_1").executeAsList()
-            assertEquals(1, pricesItem1After.size, "Should not duplicate price history on multiple publish clicks")
-            assertEquals(30.0, pricesItem1After[0].price)
+            val baselinesItem1After = database.valuationQueries.getCatalogBaselinesForReferenceItem("item_1").executeAsList()
+            assertEquals(1, baselinesItem1After.size, "Should not duplicate catalog baselines on multiple publish clicks")
+            assertEquals(30.0, baselinesItem1After[0].catalog_value)
 
-            val pricesItem2After = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_2").executeAsList()
-            assertEquals(1, pricesItem2After.size, "Should not duplicate price history on multiple publish clicks")
-            assertEquals(60.0, pricesItem2After[0].price)
+            val baselinesItem2After = database.valuationQueries.getCatalogBaselinesForReferenceItem("item_2").executeAsList()
+            assertEquals(1, baselinesItem2After.size, "Should not duplicate catalog baselines on multiple publish clicks")
+            assertEquals(60.0, baselinesItem2After[0].catalog_value)
+
+            // Verify getSetItems joins catalogPrice from reference_catalog_baseline
+            repository.saveSet(CollectibleSetModel(id = "set_alloc", categoryId = "cat1", name = "Wilding Definitives"))
+            repository.setItems("set_alloc", listOf("item_1", "item_2"))
+            val setItems = repository.getSetItems("set_alloc").first()
+            assertEquals(30.0, setItems.find { it.referenceItemId == "item_1" }?.catalogPrice)
+            assertEquals(60.0, setItems.find { it.referenceItemId == "item_2" }?.catalogPrice)
         }
 
     @Test

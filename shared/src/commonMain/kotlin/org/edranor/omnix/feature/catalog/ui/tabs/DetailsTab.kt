@@ -26,6 +26,8 @@ import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.DetailFieldData
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
+import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
+import org.edranor.omnix.feature.valuation.domain.MarketStates
 import org.edranor.omnix.feature.valuation.ui.ValuationWorkbenchSection
 import org.edranor.omnix.feature.valuation.ui.resolveValuationViewModel
 import org.edranor.omnix.theme.Dimens
@@ -50,7 +52,7 @@ fun DetailsTab(
     aliases: List<String> = emptyList(),
     imageBackground: String = "white",
     columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
-    priceHistory: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel> = emptyList(),
+    catalogBaselines: List<CatalogBaselineModel> = emptyList(),
     currencies: List<CurrencyModel> = emptyList(),
 ) {
     Column(
@@ -171,26 +173,6 @@ fun DetailsTab(
                 Text("No catalog references available", style = MaterialTheme.typography.bodyLarge)
             }
 
-            if (priceHistory.isNotEmpty()) {
-                Spacer(Modifier.height(Dimens.paddingSmall))
-                DetailSection(
-                    title = "Catalog Values",
-                    items =
-                        priceHistory.map { price ->
-                            val label =
-                                buildString {
-                                    append(price.publisherName ?: "Catalog")
-                                    if (!price.conditionCode.isNullOrBlank()) append(" (${price.conditionCode})")
-                                }
-                            val formattedPrice = formatCatalogPrice(price.price, price.currency)
-                            val value = "$formattedPrice (${price.priceDate})"
-                            DetailFieldData(label, value, "small", alignment = "left")
-                        },
-                    columns = 3,
-                    arrangeVertically = false,
-                )
-            }
-
             val resolvedValuationViewModel = resolveValuationViewModel()
             if (resolvedValuationViewModel != null) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
@@ -198,6 +180,20 @@ fun DetailsTab(
                     item = item,
                     currencies = currencies,
                     viewModel = resolvedValuationViewModel,
+                )
+            } else if (catalogBaselines.isNotEmpty()) {
+                Spacer(Modifier.height(Dimens.paddingSmall))
+                DetailSection(
+                    title = "Catalog Baselines",
+                    items =
+                        catalogBaselines.map { baseline ->
+                            val stateLabel = MarketStates.displayName(baseline.marketState)
+                            val label = "${baseline.catalogSource.ifBlank { "Catalog" }} ($stateLabel)"
+                            val formattedPrice = formatCatalogPrice(baseline.catalogValue, baseline.currencyCode)
+                            DetailFieldData(label, formattedPrice, "small", alignment = "left")
+                        },
+                    columns = 3,
+                    arrangeVertically = false,
                 )
             }
         }

@@ -660,9 +660,9 @@ fun CompanionItemDetailScreen(
 
                             val valuation =
                                 primary?.currentValue
-                                    ?: state.priceHistory.firstOrNull()?.price
+                                    ?: state.catalogBaselines.firstOrNull()?.catalogValue
                             valuation?.let {
-                                val curr = state.priceHistory.firstOrNull()?.currency?.ifBlank { null } ?: effectiveCurrency
+                                val curr = state.catalogBaselines.firstOrNull()?.currencyCode?.ifBlank { null } ?: effectiveCurrency
                                 AttributeRow(label = "Catalog Valuation", value = formatPrice(it, curr))
                             }
 
@@ -695,9 +695,9 @@ fun CompanionItemDetailScreen(
 
                             val valuation =
                                 primary?.currentValue
-                                    ?: state.priceHistory.firstOrNull()?.price
+                                    ?: state.catalogBaselines.firstOrNull()?.catalogValue
                             valuation?.let {
-                                val curr = state.priceHistory.firstOrNull()?.currency?.ifBlank { null } ?: effectiveCurrency
+                                val curr = state.catalogBaselines.firstOrNull()?.currencyCode?.ifBlank { null } ?: effectiveCurrency
                                 AttributeRow(label = "Catalog Valuation", value = formatPrice(it, curr))
                             }
 
@@ -717,8 +717,8 @@ fun CompanionItemDetailScreen(
                             wantedSummary?.conditionName?.let {
                                 AttributeRow(label = "Desired Condition", value = it)
                             }
-                            state.priceHistory.firstOrNull()?.let { est ->
-                                AttributeRow(label = "Est. Catalog Value", value = formatPrice(est.price, est.currency))
+                            state.catalogBaselines.firstOrNull()?.let { est ->
+                                AttributeRow(label = "Est. Catalog Value", value = formatPrice(est.catalogValue, est.currencyCode))
                             }
                         }
                         CompanionOwnershipStatus.SOLD -> {
@@ -752,8 +752,8 @@ fun CompanionItemDetailScreen(
                         }
                         CompanionOwnershipStatus.NOT_OWNED -> {
                             AttributeRow(label = "Status", value = "Not in Collection")
-                            state.priceHistory.firstOrNull()?.let { est ->
-                                AttributeRow(label = "Est. Catalog Value", value = formatPrice(est.price, est.currency))
+                            state.catalogBaselines.firstOrNull()?.let { est ->
+                                AttributeRow(label = "Est. Catalog Value", value = formatPrice(est.catalogValue, est.currencyCode))
                             }
                         }
                     }

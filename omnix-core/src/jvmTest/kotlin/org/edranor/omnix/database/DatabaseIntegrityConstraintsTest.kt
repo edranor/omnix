@@ -300,17 +300,21 @@ class DatabaseIntegrityConstraintsTest {
         val q = database.collectiblesQueries
         q.insertCurrencyRate("GBP", "British Pound", "£", 1.25, 0L)
         driver.execute(null, "INSERT INTO reference_item (id, title) VALUES ('ref_gbp', 'Test Stamp');", 0)
-        q.insertReferenceItemPrice(
-            id = "price_1",
-            reference_item_id = "ref_gbp",
-            publisher_id = null,
-            condition_id = null,
-            price_date = "2024-01-01",
-            price_date_num = 20240101L,
-            price = 50.0,
+        driver.execute(
+            null,
+            "INSERT INTO inventory_item (id, reference_item_id, status) VALUES ('inv_gbp', 'ref_gbp', 'OWNED');",
+            0,
+        )
+        q.insertInventoryItemFinancial(
+            inventory_item_id = "inv_gbp",
             currency = "GBP",
-            price_type = "CATALOG",
-            source_notes = null,
+            purchase_price = 50.0,
+            original_purchase_price = null,
+            original_currency = null,
+            cost_additional = null,
+            current_value = 50.0,
+            replacement_value = null,
+            sold_price = null,
         )
 
         // Attempting to delete currency rate currently in use must fail with foreign key violation (RESTRICT)
@@ -321,13 +325,14 @@ class DatabaseIntegrityConstraintsTest {
 
     @Test
     fun testCheckConstraintsRejectInvalidDomainValues() {
-        // 1. Negative prices
+        // 1. Negative catalog baseline value
+        driver.execute(null, "INSERT INTO reference_item (id, title) VALUES ('ref_neg_cb', 'Neg Baseline');", 0)
         assertFailsWith<SQLException> {
             driver.execute(
                 null,
                 """
-                INSERT INTO reference_item_price_history (id, reference_item_id, price_date, price, currency)
-                VALUES ('p_bad', 'ref_dummy', '2024-01-01', -10.0, 'USD');
+                INSERT INTO reference_catalog_baseline (id, reference_item_id, market_state, catalog_value, currency_code, catalog_source, updated_at)
+                VALUES ('cb_bad', 'ref_neg_cb', 'MINT_NH', -10.0, 'USD', 'Scott 2024', '2024-01-01');
                 """.trimIndent(),
                 0,
             )

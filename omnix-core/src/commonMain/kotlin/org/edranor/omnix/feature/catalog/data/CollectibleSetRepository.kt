@@ -456,27 +456,30 @@ class CollectibleSetRepositoryImpl(
     ): Int =
         withContext(dispatcher) {
             var count = 0
-            val dateNum =
-                valuation.valuationDateNum
-                    ?: valuation.valuationDate.replace("-", "").toLongOrNull()
-            val sourceNotes = "Allocated from set: $setName"
+            val catalogSource = "Allocated from set: $setName"
+            val conditionCode =
+                valuation.conditionCode?.takeIf { it.isNotBlank() }
+                    ?: valuation.conditionId?.let { cid ->
+                        queries.getAllConditions(1000L, 0L).executeAsList().firstOrNull { it.id == cid }?.code
+                    }
+            val marketState =
+                org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
+                    .inferMarketStateFromCondition(conditionCode)
+                    ?: conditionCode?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+                    ?: org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine.DEFAULT_MARKET_STATE
             database.transaction {
                 allocatedValues.forEach { (refItemId, price) ->
-                    queries.deleteAllocatedSetPrices(
+                    database.valuationQueries.deleteCatalogBaselinesByItemAndSource(
                         referenceItemId = refItemId,
-                        sourceNotes = sourceNotes,
+                        catalogSource = catalogSource,
                     )
-                    queries.insertReferenceItemPrice(
+                    database.valuationQueries.upsertCatalogBaseline(
                         id = generateUuidString(),
-                        reference_item_id = refItemId,
-                        publisher_id = valuation.publisherId,
-                        condition_id = valuation.conditionId,
-                        price_date = valuation.valuationDate,
-                        price_date_num = dateNum,
-                        price = price,
-                        currency = valuation.currency,
-                        price_type = "ESTIMATE",
-                        source_notes = sourceNotes,
+                        referenceItemId = refItemId,
+                        marketState = marketState,
+                        catalogValue = price,
+                        currencyCode = valuation.currency,
+                        catalogSource = catalogSource,
                     )
                     count++
                 }

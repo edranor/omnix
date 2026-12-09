@@ -24,7 +24,6 @@ import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionReposit
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
-import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemPriceRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
@@ -104,7 +103,6 @@ interface CatalogPort {
     val tags: TagRepository
     val themes: ThemeRepository
     val transformationRules: TransformationRulesRepository
-    val prices: ReferenceItemPriceRepository
     val valuation: ValuationRepository
     val images: ImageRepository
 }

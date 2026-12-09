@@ -16,7 +16,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ImageRepository
-import org.edranor.omnix.feature.catalog.data.ReferenceItemPriceRepositoryImpl
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepositoryImpl
 import org.edranor.omnix.feature.catalog.data.TagRepository
@@ -1314,14 +1313,13 @@ class ItemDetailsViewModelTest {
         }
 
     @Test
-    fun testSaveAndDeleteCatalogPriceIntents() =
+    fun testLoadItemLoadsCatalogBaselinesFromValuationRepository() =
         runTest {
-            val priceRepo = org.edranor.omnix.feature.catalog.data.ReferenceItemPriceRepository(database, testDispatcher)
+            val valuationRepo = org.edranor.omnix.feature.valuation.data.ValuationRepositoryImpl(database, testDispatcher)
             val condRepo = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database, testDispatcher)
             val currRepo = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database, testDispatcher)
 
             database.collectiblesQueries.insertCategory("cat_price", "stamps", "Stamps", "[]", "[]", null)
-            database.collectiblesQueries.insertPublisher("pub_sc", "SC", "Scott", 1L)
             database.collectiblesQueries.insertCondition("MNH", "Mint Never Hinged", "cat_price")
             database.collectiblesQueries.insertCurrencyRate("USD", "US Dollar", "$", 1.0, 1L)
 
@@ -1351,7 +1349,7 @@ class ItemDetailsViewModelTest {
                             org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher),
                             org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings()),
                         ),
-                    priceRepository = priceRepo,
+                    valuationRepository = valuationRepo,
                     conditionsRepository = condRepo,
                     currenciesRepository = currRepo,
                 )
@@ -1365,156 +1363,35 @@ class ItemDetailsViewModelTest {
             // Load item
             vm.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_price_test"))
             advanceUntilIdle()
-            assertEquals(0, vm.state.value.priceHistory.size)
+            assertEquals(0, vm.state.value.catalogBaselines.size)
 
-            // Save price intent
-            val priceModel =
-                org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel(
-                    id = "price_penny_red",
+            // Save baseline via ValuationRepository and verify ViewModel observes it reactively
+            valuationRepo.saveCatalogBaseline(
+                org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel(
+                    id = "cb_penny_red",
                     referenceItemId = "item_price_test",
-                    publisherId = "pub_sc",
-                    conditionId = 1L,
-                    priceDate = "2024",
-                    price = 85.0,
-                    currency = "USD",
-                    priceType = "CATALOG",
-                    sourceNotes = "Scott 2024",
-                )
-            vm.processIntent(ItemDetailsViewModel.Intent.SaveCatalogPrice(priceModel))
-            advanceUntilIdle()
-
-            assertEquals(1, vm.state.value.priceHistory.size)
-            val saved = vm.state.value.priceHistory[0]
-            assertEquals("price_penny_red", saved.id)
-            assertEquals("Scott", saved.publisherName)
-            assertEquals(85.0, saved.price)
-            assertEquals("2024", saved.priceDate)
-            assertEquals("CATALOG", saved.priceType)
-
-            // Delete price intent
-            vm.processIntent(ItemDetailsViewModel.Intent.DeleteCatalogPrice("price_penny_red"))
-            advanceUntilIdle()
-
-            assertEquals(0, vm.state.value.priceHistory.size)
-
-            vm.viewModelScope.cancel()
-        }
-
-    @Test
-    fun testSaveCatalogPrice_withNewCatalogNumber_insertsPublisherCodeAndReloadsItem() =
-        runTest {
-            database.collectiblesQueries.insertCategory("cat_price_2", "code_p2", "Category Price 2", "[]", "[]", null)
-            database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons", 1L)
-
-            val item =
-                ReferenceItemModel(
-                    id = "item_ref_add_test",
-                    categoryId = CategoryId("cat_price_2"),
-                    title = "Test Penny",
-                    allCatalogs = emptyList(),
-                )
-            referenceItemsRepository.insertReferenceItem(item)
-
-            val priceRepo = ReferenceItemPriceRepositoryImpl(database, testDispatcher)
-            val vm =
-                ItemDetailsViewModel(
-                    referenceItemsRepository = referenceItemsRepository,
-                    categoriesRepository = categoriesRepository,
-                    dataSourcesRepository = dataSourcesRepository,
-                    coreSchemaManager =
-                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
-                            org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher),
-                            org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings()),
-                        ),
-                    priceRepository = priceRepo,
-                )
-
-            vm.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_ref_add_test"))
-            advanceUntilIdle()
-            assertEquals(0, vm.state.value.item?.allCatalogs?.size ?: 0)
-
-            val priceModel =
-                org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel(
-                    id = "price_sg_1",
-                    referenceItemId = "item_ref_add_test",
-                    publisherId = "pub_sg",
-                    priceDate = "2024",
-                    price = 150.0,
-                    currency = "GBP",
-                )
-
-            vm.processIntent(
-                ItemDetailsViewModel.Intent.SaveCatalogPrice(
-                    price = priceModel,
-                    newCatalogNumber = "SG 123",
+                    marketState = "mint_unhinged",
+                    catalogValue = 85.0,
+                    currencyCode = "USD",
+                    catalogSource = "Scott 2024",
+                    updatedAt = "2024-06-01",
                 ),
             )
             advanceUntilIdle()
 
-            // Verify price was saved
-            assertEquals(1, vm.state.value.priceHistory.size)
-            assertEquals(150.0, vm.state.value.priceHistory[0].price)
+            assertEquals(1, vm.state.value.catalogBaselines.size)
+            val saved = vm.state.value.catalogBaselines[0]
+            assertEquals("cb_penny_red", saved.id)
+            assertEquals("Scott 2024", saved.catalogSource)
+            assertEquals(85.0, saved.catalogValue)
+            assertEquals("mint_unhinged", saved.marketState)
 
-            // Verify catalog reference was inserted and item was reloaded
-            val updatedCatalogs = vm.state.value.item?.allCatalogs ?: emptyList()
-            assertEquals(1, updatedCatalogs.size)
-            assertEquals("Stanley Gibbons", updatedCatalogs[0].name)
-            assertEquals("SG 123", updatedCatalogs[0].value)
-
-            vm.viewModelScope.cancel()
-        }
-
-    @Test
-    fun testCatalogPriceErrorHandlingEmitsUiEvent() =
-        runTest {
-            val failingRepo =
-                object : org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemPriceRepository {
-                    override fun getPriceHistoryForReferenceItem(referenceItemId: String) =
-                        kotlinx.coroutines.flow.flowOf(emptyList<org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel>())
-
-                    override suspend fun saveReferenceItemPrice(price: org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel) {
-                        error("Database locked")
-                    }
-
-                    override suspend fun deleteReferenceItemPrice(id: String) {
-                        error("Foreign key violation")
-                    }
-                }
-
-            val vm =
-                ItemDetailsViewModel(
-                    referenceItemsRepository = referenceItemsRepository,
-                    categoriesRepository = categoriesRepository,
-                    dataSourcesRepository = dataSourcesRepository,
-                    coreSchemaManager =
-                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
-                            org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher),
-                            org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings()),
-                        ),
-                    priceRepository = failingRepo,
-                )
-
-            val emittedEvents = mutableListOf<String>()
-            val job = launch(testDispatcher) { vm.uiEvents.collect { emittedEvents.add(it) } }
-
-            val dummyPrice =
-                org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel(
-                    id = "fail_1",
-                    referenceItemId = "item_1",
-                    priceDate = "2024",
-                    price = 10.0,
-                )
-            vm.processIntent(ItemDetailsViewModel.Intent.SaveCatalogPrice(dummyPrice))
+            // Delete baseline and verify ViewModel updates
+            valuationRepo.deleteCatalogBaseline("cb_penny_red")
             advanceUntilIdle()
 
-            assertTrue(emittedEvents.any { it.contains("Failed to save catalog price: Database locked") })
+            assertEquals(0, vm.state.value.catalogBaselines.size)
 
-            vm.processIntent(ItemDetailsViewModel.Intent.DeleteCatalogPrice("fail_1"))
-            advanceUntilIdle()
-
-            assertTrue(emittedEvents.any { it.contains("Failed to delete catalog price: Foreign key violation") })
-
-            job.cancel()
             vm.viewModelScope.cancel()
         }
 

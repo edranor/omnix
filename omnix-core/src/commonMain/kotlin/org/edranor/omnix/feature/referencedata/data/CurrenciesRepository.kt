@@ -87,7 +87,7 @@ class CurrenciesRepositoryImpl(
 
                     queries.updateInventoryFinancialCurrency(currency = upperNewCode, currency_ = upperOldCode)
                     queries.updateInventoryFinancialOriginalCurrency(original_currency = upperNewCode, original_currency_ = upperOldCode)
-                    queries.updateReferenceItemPriceHistoryCurrency(currency = upperNewCode, currency_ = upperOldCode)
+                    database.valuationQueries.updateCatalogBaselineCurrency(newCurrency = upperNewCode, oldCurrency = upperOldCode)
                     queries.updateInventoryItemValuationHistoryCurrency(currency = upperNewCode, currency_ = upperOldCode)
                     queries.updatePortfolioSnapshotCurrency(currency = upperNewCode, currency_ = upperOldCode)
                     queries.updateCollectibleSetValuationCurrency(currency = upperNewCode, currency_ = upperOldCode)

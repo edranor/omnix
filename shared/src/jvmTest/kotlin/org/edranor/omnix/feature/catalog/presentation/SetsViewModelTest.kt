@@ -320,10 +320,10 @@ class SetsViewModelTest {
             assertNotNull(message)
             assertTrue(message.contains("Published 2 allocated valuation(s)"))
 
-            val pricesItem1 = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_1").executeAsList()
-            assertEquals(1, pricesItem1.size)
-            assertEquals("ESTIMATE", pricesItem1[0].price_type)
-            assertEquals("USD", pricesItem1[0].currency)
+            val baselinesItem1 = database.valuationQueries.getCatalogBaselinesForReferenceItem("item_1").executeAsList()
+            assertEquals(1, baselinesItem1.size)
+            assertTrue(baselinesItem1[0].catalog_source.startsWith("Allocated from set:"))
+            assertEquals("USD", baselinesItem1[0].currency_code)
         }
 
     @Test
@@ -483,17 +483,17 @@ class SetsViewModelTest {
             // Save with publishToPriceHistory = true (as from the dialog checkbox)
             viewModel.onIntent(SetsViewModel.Intent.SaveValuation(valuation, publishToPriceHistory = true))
 
-            val pricesItem1 = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_1").executeAsList()
-            assertEquals(1, pricesItem1.size)
-            assertEquals(50.0, pricesItem1[0].price)
-            assertEquals("ESTIMATE", pricesItem1[0].price_type)
-            assertEquals("GBP", pricesItem1[0].currency)
+            val baselinesItem1 = database.valuationQueries.getCatalogBaselinesForReferenceItem("item_1").executeAsList()
+            assertEquals(1, baselinesItem1.size)
+            assertEquals(50.0, baselinesItem1[0].catalog_value)
+            assertTrue(baselinesItem1[0].catalog_source.startsWith("Allocated from set:"))
+            assertEquals("GBP", baselinesItem1[0].currency_code)
 
-            val pricesItem2 = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_2").executeAsList()
-            assertEquals(1, pricesItem2.size)
-            assertEquals(50.0, pricesItem2[0].price)
-            assertEquals("ESTIMATE", pricesItem2[0].price_type)
-            assertEquals("GBP", pricesItem2[0].currency)
+            val baselinesItem2 = database.valuationQueries.getCatalogBaselinesForReferenceItem("item_2").executeAsList()
+            assertEquals(1, baselinesItem2.size)
+            assertEquals(50.0, baselinesItem2[0].catalog_value)
+            assertTrue(baselinesItem2[0].catalog_source.startsWith("Allocated from set:"))
+            assertEquals("GBP", baselinesItem2[0].currency_code)
 
             val statusMsg = viewModel.state.value.statusMessage
             assertNotNull(statusMsg)
