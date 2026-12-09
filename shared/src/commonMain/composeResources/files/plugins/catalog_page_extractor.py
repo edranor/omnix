@@ -378,6 +378,9 @@ def strip_json_fences(raw_text: str) -> str:
 CATALOG_CODE_KEYS = (
     "catalog_code",
     "catalog_number",
+    "catalogue_code",
+    "catalogue_number",
+    "catalog_ref",
     "cat_no",
     "code",
     "number",
@@ -390,6 +393,55 @@ CATALOG_CODE_KEYS = (
     "michel",
     "id",
 )
+
+NON_CODE_KEYS = frozenset(
+    {
+        "mint",
+        "used",
+        "mnh",
+        "mh",
+        "price",
+        "value",
+        "currency",
+        "currency_code",
+        "description",
+        "notes",
+        "note",
+        "grade",
+        "condition",
+        "state",
+    }
+)
+
+
+def _find_catalog_code_entry(entry: Dict[str, Any]) -> Tuple[Optional[str], str]:
+    """Finds the catalog code key and cleaned value in a parsed AI baseline row dict."""
+    lower_map = {str(k).strip().lower(): k for k in entry.keys()}
+    for candidate_key in CATALOG_CODE_KEYS:
+        orig_key = lower_map.get(candidate_key)
+        if orig_key is not None and entry.get(orig_key) is not None:
+            val_str = str(entry.get(orig_key)).strip().rstrip(".")
+            if val_str:
+                return orig_key, val_str
+
+    # Fallback for model-invented code keys like "catalog_stamp_code", "stamp_code", "sg_code"
+    for lower_key, orig_key in lower_map.items():
+        if lower_key in NON_CODE_KEYS:
+            continue
+        if (
+            "catalog" in lower_key
+            or lower_key.startswith("cat_")
+            or lower_key.endswith("_code")
+            or lower_key.endswith("_number")
+            or lower_key.endswith("_no")
+            or lower_key.endswith("_ref")
+        ):
+            if entry.get(orig_key) is not None:
+                val_str = str(entry.get(orig_key)).strip().rstrip(".")
+                if val_str:
+                    return orig_key, val_str
+
+    return None, ""
 
 
 def parse_ai_baselines_json(raw_text: str) -> List[Dict[str, Any]]:
@@ -422,17 +474,7 @@ def parse_ai_baselines_json(raw_text: str) -> List[Dict[str, Any]]:
     for entry in items:
         if not isinstance(entry, dict):
             continue
-        matched_code_key: Optional[str] = None
-        code = ""
-        lower_map = {str(k).strip().lower(): k for k in entry.keys()}
-        for candidate_key in CATALOG_CODE_KEYS:
-            orig_key = lower_map.get(candidate_key)
-            if orig_key is not None and entry.get(orig_key) is not None:
-                val_str = str(entry.get(orig_key)).strip().rstrip(".")
-                if val_str:
-                    matched_code_key = orig_key
-                    code = val_str
-                    break
+        matched_code_key, code = _find_catalog_code_entry(entry)
         if not code:
             continue
         normalized: Dict[str, Any] = {"catalog_code": code}

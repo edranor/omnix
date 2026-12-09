@@ -189,13 +189,17 @@ class TestCatalogPageExtractor(unittest.TestCase):
                 "stamps": [
                     {"catalog_number": "465", "mint": 0.40, "used": 0.20},
                     {"number": "465a", "mint": 1.50, "used": None},
+                    {"catalog_stamp_code": "479", "mint": "30", "used": "75"},
+                    {"stamp_ref": "480", "mint": "40", "used": "20"},
                 ]
             }
         )
         rows = extractor.parse_ai_baselines_json(raw)
-        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(rows), 4)
         self.assertEqual(rows[0]["catalog_code"], "465")
         self.assertEqual(rows[1]["catalog_code"], "465a")
+        self.assertEqual(rows[2], {"catalog_code": "479", "mint": "30", "used": "75"})
+        self.assertEqual(rows[3], {"catalog_code": "480", "mint": "40", "used": "20"})
 
     def test_parse_ai_baselines_json_strips_trailing_variety_dots(self):
         raw = json.dumps({"baselines": [{"catalog_code": "462Wi.", "mint": "75", "used": "60"}]})
