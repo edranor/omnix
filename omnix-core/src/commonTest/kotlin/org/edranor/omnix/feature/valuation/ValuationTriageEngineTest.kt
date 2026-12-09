@@ -618,5 +618,57 @@ class ValuationTriageEngineTest {
         assertEquals(120.01, summary.totalEstimatedValue, 0.001)
         // Replacement: 180 (override) + 65 (catalog baseline) + 0.10 (derived floor) = 245.10
         assertEquals(245.10, summary.totalReplacementValue, 0.001)
+
+        // Custom multiplier & floor from Settings should be respected
+        val customSummary =
+            ValuationTriageEngine.computePortfolioSummary(
+                inventoryItems = listOf(invCommon),
+                triageItems = emptyList(),
+                ratesToBase = rates,
+                baseCurrency = "GBP",
+                replacementMultiplier = 2.0,
+                replacementFloor = 0.05,
+            )
+        assertEquals(0.05, customSummary.totalReplacementValue, 0.001)
+
+        // Per-category overrides apply independently within the same multi-category database
+        val invNote =
+            InventoryItemModel(
+                id = "i4",
+                referenceItemId = "r4",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "GBP", currentValue = 0.01),
+            )
+        val multiCategorySummary =
+            ValuationTriageEngine.computePortfolioSummary(
+                inventoryItems = listOf(invCommon, invNote),
+                triageItems = emptyList(),
+                ratesToBase = rates,
+                baseCurrency = "GBP",
+                replacementMultiplier = 1.5,
+                replacementFloor = 0.10,
+                referenceItemsById =
+                    mapOf(
+                        "r3" to ReferenceItemModel(id = "r3", title = "Common Stamp", categoryId = CategoryId("cat_stamps")),
+                        "r4" to ReferenceItemModel(id = "r4", title = "Common Note", categoryId = CategoryId("cat_notes")),
+                    ),
+                categoryReplacementOverrides =
+                    mapOf(
+                        "cat_stamps" to
+                            org.edranor.omnix.feature.valuation.domain.ReplacementDefaults(
+                                multiplier = 2.0,
+                                floor = 0.05,
+                            ),
+                        "cat_notes" to
+                            org.edranor.omnix.feature.valuation.domain.ReplacementDefaults(
+                                multiplier = 1.4,
+                                floor = 0.50,
+                            ),
+                    ),
+            )
+        // 0.05 (stamp floor) + 0.50 (banknote floor) = 0.55
+        assertEquals(0.55, multiCategorySummary.totalReplacementValue, 0.001)
     }
 }

@@ -238,6 +238,10 @@ fun SettingsFinancialTab(
                 defaultCurrency = state.defaultCurrency,
                 viewModel = resolvedValuationViewModel,
             )
+            ReplacementValuationDefaultsCard(
+                defaultCurrency = state.defaultCurrency,
+                viewModel = resolvedValuationViewModel,
+            )
         }
 
         // Multi-Currency & Valuation Context Card

@@ -660,6 +660,8 @@ fun InventoryAllocationDialog(
                                                         conditions.firstOrNull { it.id == selectedConditionId }?.code
                                                             ?: state.value.editingItem?.conditionCode,
                                                     )
+                                            val replacementDefaults =
+                                                valState?.effectiveReplacementDefaults(itemCategoryId)
                                             val derivedReplacement =
                                                 org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
                                                     .resolveReplacementValue(
@@ -670,6 +672,12 @@ fun InventoryAllocationDialog(
                                                         currentValue = currentValueStr.toDoubleOrNull(),
                                                         marketState = inferredMarketState,
                                                         baselines = valState?.catalogBaselines.orEmpty(),
+                                                        replacementMultiplier =
+                                                            replacementDefaults?.multiplier
+                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
+                                                        replacementFloor =
+                                                            replacementDefaults?.floor
+                                                                ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
                                                     )
                                             val derivedHint =
                                                 derivedReplacement?.let {

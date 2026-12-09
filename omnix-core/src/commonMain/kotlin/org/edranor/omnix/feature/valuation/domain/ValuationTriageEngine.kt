@@ -217,12 +217,17 @@ object ValuationTriageEngine {
      * Computes collection-wide valuation coverage, total value, cost basis, and alert counts
      * across active owned inventory items, normalized into [baseCurrency].
      */
+    @Suppress("LongParameterList")
     fun computePortfolioSummary(
         inventoryItems: List<InventoryItemModel>,
         triageItems: List<TriageItem>,
         ratesToBase: Map<String, Double>,
         baseCurrency: String,
         baselinesByRefId: Map<String, List<CatalogBaselineModel>> = emptyMap(),
+        replacementMultiplier: Double = ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_MULTIPLIER,
+        replacementFloor: Double = ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR,
+        referenceItemsById: Map<String, ReferenceItemModel> = emptyMap(),
+        categoryReplacementOverrides: Map<String, ReplacementDefaults> = emptyMap(),
     ): ValuationPortfolioSummary {
         val owned = inventoryItems.filter { it.status in ACTIVE_OWNED_STATUSES }
         var valuedCount = 0
@@ -242,6 +247,8 @@ object ValuationTriageEngine {
                 totalCost += ValuationWorkbenchEngine.convertCurrency(cost, itemCurrency, baseCurrency, ratesToBase) ?: cost
             }
             val inferredState = ValuationWorkbenchEngine.inferMarketStateFromCondition(item.conditionCode)
+            val categoryId = item.referenceItemId?.let { referenceItemsById[it]?.categoryId?.value }
+            val catDefaults = categoryId?.let { categoryReplacementOverrides[it] }
             val resolvedReplacement =
                 ValuationWorkbenchEngine.resolveReplacementValue(
                     targetCurrency = baseCurrency,
@@ -251,6 +258,8 @@ object ValuationTriageEngine {
                     currentValue = item.currentValue,
                     marketState = inferredState,
                     baselines = item.referenceItemId?.let { baselinesByRefId[it] }.orEmpty(),
+                    replacementMultiplier = catDefaults?.multiplier ?: replacementMultiplier,
+                    replacementFloor = catDefaults?.floor ?: replacementFloor,
                 )
             if (resolvedReplacement != null) {
                 totalReplacement += resolvedReplacement.amount

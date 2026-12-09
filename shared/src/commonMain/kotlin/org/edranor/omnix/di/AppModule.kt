@@ -221,6 +221,8 @@ val appModule =
                 currenciesRepository = getOrNull(),
                 metalSpotRateService = getOrNull(),
                 settingsRepository = getOrNull(),
+                databaseSettingsRepository = getOrNull(),
+                categoriesRepository = getOrNull(),
             )
         }
         factory {
@@ -234,6 +236,8 @@ val appModule =
                 publishersRepository = getOrNull(),
                 imageRepository = getOrNull(),
                 metalSpotRateService = getOrNull(),
+                settingsRepository = getOrNull(),
+                databaseSettingsRepository = getOrNull(),
             )
         }
         factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull(), exchangeRateService = getOrNull()) }
@@ -505,6 +509,7 @@ val appModule =
                 bundledPluginsManager = getOrNull(),
                 eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
                 settingsRepository = getOrNull(),
+                databaseSettingsRepository = getOrNull(),
             )
         }
         factory {

@@ -19,20 +19,30 @@ package org.edranor.omnix.feature.valuation.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 import org.edranor.omnix.feature.valuation.data.MetalSpotRateService
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.InventoryValuationHistoryModel
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
+import org.edranor.omnix.feature.valuation.domain.ReplacementDefaults
+import org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
@@ -48,26 +58,48 @@ data class ValuationWorkbenchUiState(
     val valuationRules: List<ValuationRuleModel> = emptyList(),
     val metalSpotRates: List<MetalSpotRateModel> = emptyList(),
     val valuationHistory: List<InventoryValuationHistoryModel> = emptyList(),
+    val categories: List<CategoryModel> = emptyList(),
     val currencies: List<CurrencyModel> = emptyList(),
     val baseCurrency: String = "USD",
     val spotMetalRatesUrl: String = SettingsRepository.DEFAULT_SPOT_METAL_RATES_URL,
+    val replacementValueMultiplier: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
+    val replacementValueFloor: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+    val appDefaultReplacementMultiplier: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
+    val appDefaultReplacementFloor: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+    val hasDatabaseReplacementOverride: Boolean = false,
+    val categoryReplacementOverrides: Map<String, ReplacementDefaults> = emptyMap(),
     val isFetchingSpotRates: Boolean = false,
     val spotRateFetchMessage: String? = null,
     val spotRateFetchIsError: Boolean = false,
 ) {
     val ratesToBase: Map<String, Double>
         get() = currencies.associate { it.code.uppercase() to it.rateToBase }
+
+    /** Resolves effective replacement defaults for [categoryId], falling back to the DB/app default. */
+    fun effectiveReplacementDefaults(categoryId: String? = null): ReplacementDefaults {
+        val cleanId = categoryId?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleanId != null) {
+            categoryReplacementOverrides[cleanId]?.let { return it }
+        }
+        return ReplacementDefaults(
+            multiplier = replacementValueMultiplier,
+            floor = replacementValueFloor,
+        )
+    }
 }
 
 /**
  * ViewModel backing the Collector-Assisted Valuation Workbench UI (both Reference Inspector
  * and Inventory Financial Editor Assisted Value Picker).
  */
+@Suppress("LongParameterList")
 class ValuationWorkbenchViewModel(
     private val valuationRepository: ValuationRepository,
     private val currenciesRepository: CurrenciesRepository? = null,
     private val metalSpotRateService: MetalSpotRateService? = null,
     private val settingsRepository: SettingsRepository? = null,
+    private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
+    private val categoriesRepository: CategoriesRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ValuationWorkbenchUiState())
     val state: StateFlow<ValuationWorkbenchUiState> = _state.asStateFlow()
@@ -94,10 +126,48 @@ class ValuationWorkbenchViewModel(
                 }
             }
         }
+        if (categoriesRepository != null) {
+            viewModelScope.launch {
+                categoriesRepository.getAllCategories().collect { categories ->
+                    _state.update { it.copy(categories = categories) }
+                }
+            }
+        }
         if (settingsRepository != null) {
             viewModelScope.launch {
                 settingsRepository.spotMetalRatesUrl.collect { url ->
                     _state.update { it.copy(spotMetalRatesUrl = url) }
+                }
+            }
+        }
+        observeReplacementDefaults()
+    }
+
+    private fun observeReplacementDefaults() {
+        val dbSettingsFlow = databaseSettingsRepository?.getAllSettingsFlow() ?: flowOf(emptyMap())
+        val appMultFlow =
+            settingsRepository?.replacementValueMultiplier
+                ?: flowOf(SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER)
+        val appFloorFlow =
+            settingsRepository?.replacementValueFloor
+                ?: flowOf(SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR)
+        viewModelScope.launch {
+            combine(dbSettingsFlow, appMultFlow, appFloorFlow) { dbSettings, appMult, appFloor ->
+                ReplacementValuationSettings.resolveAll(
+                    allDatabaseSettings = dbSettings,
+                    appDefaultMultiplier = appMult,
+                    appDefaultFloor = appFloor,
+                )
+            }.collect { snap ->
+                _state.update {
+                    it.copy(
+                        replacementValueMultiplier = snap.databaseDefault.multiplier,
+                        replacementValueFloor = snap.databaseDefault.floor,
+                        appDefaultReplacementMultiplier = snap.appDefault.multiplier,
+                        appDefaultReplacementFloor = snap.appDefault.floor,
+                        hasDatabaseReplacementOverride = snap.hasDatabaseOverride,
+                        categoryReplacementOverrides = snap.categoryOverrides,
+                    )
                 }
             }
         }
@@ -245,6 +315,125 @@ class ValuationWorkbenchViewModel(
     fun updateSpotMetalRatesUrl(url: String) {
         settingsRepository?.updateSpotMetalRatesUrl(url)
         _state.update { it.copy(spotMetalRatesUrl = url.trim()) }
+    }
+
+    /** Saves per-database replacement/insurance defaults inside the active SQLite database. */
+    fun updateReplacementValueDefaults(
+        multiplier: Double,
+        floor: Double,
+    ) {
+        val safeMult = multiplier.coerceAtLeast(0.0)
+        val safeFloor = floor.coerceAtLeast(0.0)
+        val dbRepo = databaseSettingsRepository
+        if (dbRepo != null) {
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) {
+                    ReplacementValuationSettings.saveDatabaseOverrides(dbRepo, safeMult, safeFloor)
+                }
+            }
+        } else {
+            settingsRepository?.updateReplacementValueMultiplier(safeMult)
+            settingsRepository?.updateReplacementValueFloor(safeFloor)
+        }
+        _state.update {
+            it.copy(
+                replacementValueMultiplier = safeMult,
+                replacementValueFloor = safeFloor,
+                hasDatabaseReplacementOverride = dbRepo != null,
+            )
+        }
+    }
+
+    /** Saves the app-wide fallback replacement/insurance defaults used by databases without an override. */
+    fun updateAppDefaultReplacementValues(
+        multiplier: Double,
+        floor: Double,
+    ) {
+        val safeMult = multiplier.coerceAtLeast(0.0)
+        val safeFloor = floor.coerceAtLeast(0.0)
+        settingsRepository?.updateReplacementValueMultiplier(safeMult)
+        settingsRepository?.updateReplacementValueFloor(safeFloor)
+        _state.update { current ->
+            current.copy(
+                appDefaultReplacementMultiplier = safeMult,
+                appDefaultReplacementFloor = safeFloor,
+                replacementValueMultiplier =
+                    if (current.hasDatabaseReplacementOverride) current.replacementValueMultiplier else safeMult,
+                replacementValueFloor =
+                    if (current.hasDatabaseReplacementOverride) current.replacementValueFloor else safeFloor,
+            )
+        }
+    }
+
+    /** Removes per-database replacement overrides so the current database inherits the app-wide defaults. */
+    fun resetReplacementValueDefaults() {
+        val dbRepo = databaseSettingsRepository
+        if (dbRepo != null) {
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) {
+                    ReplacementValuationSettings.clearDatabaseOverrides(dbRepo)
+                }
+            }
+            _state.update { current ->
+                current.copy(
+                    replacementValueMultiplier = current.appDefaultReplacementMultiplier,
+                    replacementValueFloor = current.appDefaultReplacementFloor,
+                    hasDatabaseReplacementOverride = false,
+                )
+            }
+        } else {
+            settingsRepository?.resetReplacementValueDefaults()
+            _state.update {
+                it.copy(
+                    replacementValueMultiplier = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
+                    replacementValueFloor = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+                    appDefaultReplacementMultiplier = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
+                    appDefaultReplacementFloor = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+                    hasDatabaseReplacementOverride = false,
+                )
+            }
+        }
+    }
+
+    /** Saves category-specific replacement/insurance overrides inside the active SQLite database. */
+    fun updateCategoryReplacementDefaults(
+        categoryId: String,
+        multiplier: Double,
+        floor: Double,
+    ) {
+        val cleanId = categoryId.trim()
+        val dbRepo = databaseSettingsRepository ?: return
+        if (cleanId.isEmpty()) return
+        val safeMult = multiplier.coerceAtLeast(0.0)
+        val safeFloor = floor.coerceAtLeast(0.0)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                ReplacementValuationSettings.saveCategoryOverrides(dbRepo, cleanId, safeMult, safeFloor)
+            }
+        }
+        _state.update { current ->
+            current.copy(
+                categoryReplacementOverrides =
+                    current.categoryReplacementOverrides + (cleanId to ReplacementDefaults(safeMult, safeFloor)),
+            )
+        }
+    }
+
+    /** Removes category-specific replacement overrides so [categoryId] inherits the DB/app defaults. */
+    fun resetCategoryReplacementDefaults(categoryId: String) {
+        val cleanId = categoryId.trim()
+        val dbRepo = databaseSettingsRepository ?: return
+        if (cleanId.isEmpty()) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                ReplacementValuationSettings.clearCategoryOverrides(dbRepo, cleanId)
+            }
+        }
+        _state.update { current ->
+            current.copy(
+                categoryReplacementOverrides = current.categoryReplacementOverrides - cleanId,
+            )
+        }
     }
 
     /** Resets the precious-metal spot rates API URL template to its default value. */

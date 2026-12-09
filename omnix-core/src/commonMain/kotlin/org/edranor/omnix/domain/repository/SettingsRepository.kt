@@ -63,11 +63,30 @@ interface SettingsRepository {
     /** Resets the precious-metal spot rates API URL template to default. */
     fun resetSpotMetalRatesUrl()
 
+    /** Observable multiplier applied to resale value when deriving replacement/insurance value. */
+    val replacementValueMultiplier: StateFlow<Double>
+
+    /** Updates the multiplier applied to resale value when deriving replacement/insurance value. */
+    fun updateReplacementValueMultiplier(multiplier: Double)
+
+    /** Observable minimum retail floor used when deriving replacement/insurance value from resale. */
+    val replacementValueFloor: StateFlow<Double>
+
+    /** Updates the minimum retail floor used when deriving replacement/insurance value from resale. */
+    fun updateReplacementValueFloor(floor: Double)
+
+    /** Resets replacement/insurance valuation defaults (multiplier and floor) to built-in values. */
+    fun resetReplacementValueDefaults()
+
     companion object {
         const val DEFAULT_EXCHANGE_RATES_PRIMARY_URL = "https://open.er-api.com/v6/latest/{base}"
         const val DEFAULT_EXCHANGE_RATES_SECONDARY_URL = "https://api.frankfurter.dev/v1/latest?base={base}"
         const val DEFAULT_SPOT_METAL_RATES_URL = "https://api.gold-api.com/price/{metal}"
         const val DEFAULT_ACQUISITION_LOCATION = "New Acquisitions"
+        const val DEFAULT_REPLACEMENT_VALUE_MULTIPLIER =
+            org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_MULTIPLIER
+        const val DEFAULT_REPLACEMENT_VALUE_FLOOR =
+            org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR
     }
 
     /** Observable state of the default storage location name for newly acquired items (e.g. "New Acquisitions"). */

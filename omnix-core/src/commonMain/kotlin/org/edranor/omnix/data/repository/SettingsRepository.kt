@@ -103,6 +103,49 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
 
     private fun getDbKey(suffix: String): String = "${_activeDatabaseName.value}.$suffix"
 
+    private val _replacementValueMultiplier =
+        MutableStateFlow(
+            getSetting(
+                org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_MULTIPLIER,
+                SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER.toString(),
+            ).toDoubleOrNull()?.takeIf { it >= 0.0 }
+                ?: SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
+        )
+    override val replacementValueMultiplier: StateFlow<Double> = _replacementValueMultiplier.asStateFlow()
+
+    override fun updateReplacementValueMultiplier(multiplier: Double) {
+        val safe = multiplier.coerceAtLeast(0.0)
+        upsertSetting(
+            org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_MULTIPLIER,
+            safe.toString(),
+        )
+        _replacementValueMultiplier.value = safe
+    }
+
+    private val _replacementValueFloor =
+        MutableStateFlow(
+            getSetting(
+                org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_FLOOR,
+                SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR.toString(),
+            ).toDoubleOrNull()?.takeIf { it >= 0.0 }
+                ?: SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+        )
+    override val replacementValueFloor: StateFlow<Double> = _replacementValueFloor.asStateFlow()
+
+    override fun updateReplacementValueFloor(floor: Double) {
+        val safe = floor.coerceAtLeast(0.0)
+        upsertSetting(
+            org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_FLOOR,
+            safe.toString(),
+        )
+        _replacementValueFloor.value = safe
+    }
+
+    override fun resetReplacementValueDefaults() {
+        updateReplacementValueMultiplier(SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER)
+        updateReplacementValueFloor(SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR)
+    }
+
     override fun updateActiveDatabaseName(name: String) {
         upsertSetting("active_database_name", name)
         _activeDatabaseName.value = name

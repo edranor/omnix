@@ -19,6 +19,8 @@ package org.edranor.omnix.feature.valuation.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +28,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
@@ -47,6 +52,8 @@ import org.edranor.omnix.feature.valuation.domain.CompValuationDriftItem
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
 import org.edranor.omnix.feature.valuation.domain.QuickPricingSort
+import org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings
+import org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings
 import org.edranor.omnix.feature.valuation.domain.TriageCategory
 import org.edranor.omnix.feature.valuation.domain.TriageItem
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
@@ -125,6 +132,8 @@ class ValuationToolsViewModel(
     private val publishersRepository: PublishersRepository? = null,
     private val imageRepository: ImageRepository? = null,
     private val metalSpotRateService: MetalSpotRateService? = null,
+    private val settingsRepository: SettingsRepository? = null,
+    private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ValuationToolsUiState(canFetchSpotRatesOnline = metalSpotRateService != null))
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
@@ -138,6 +147,11 @@ class ValuationToolsViewModel(
     init {
         refresh()
     }
+
+    private suspend fun loadReplacementSettings(): ResolvedReplacementSettings =
+        withContext(Dispatchers.IO) {
+            ReplacementValuationSettings.load(databaseSettingsRepository, settingsRepository)
+        }
 
     /** Reloads inventory, reference items, baselines, rules, spot rates, and Storefront protections. */
     fun refresh() {
@@ -182,6 +196,7 @@ class ValuationToolsViewModel(
                     baseCurrency = baseCurrency,
                     todayIso = todayIso,
                 )
+            val replacementSettings = loadReplacementSettings()
             val summary =
                 ValuationTriageEngine.computePortfolioSummary(
                     inventoryItems = inventory,
@@ -189,6 +204,10 @@ class ValuationToolsViewModel(
                     ratesToBase = ratesToBase,
                     baseCurrency = baseCurrency,
                     baselinesByRefId = baselinesByRef,
+                    replacementMultiplier = replacementSettings.databaseDefault.multiplier,
+                    replacementFloor = replacementSettings.databaseDefault.floor,
+                    referenceItemsById = refMap,
+                    categoryReplacementOverrides = replacementSettings.categoryOverrides,
                 )
             val preview = computeBatchPreview(refMap, baselinesByRef, rules, currencies, baseCurrency)
             val compSummaries =
@@ -515,6 +534,12 @@ class ValuationToolsViewModel(
                 ratesToBase = ratesToBase,
                 baseCurrency = currentState.baseCurrency,
                 baselinesByRefId = currentState.baselinesByRefId,
+                replacementMultiplier =
+                    settingsRepository?.replacementValueMultiplier?.value
+                        ?: SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
+                replacementFloor =
+                    settingsRepository?.replacementValueFloor?.value
+                        ?: SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
             )
         val preview =
             computeBatchPreview(
