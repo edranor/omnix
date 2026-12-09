@@ -743,8 +743,11 @@ class AppOrchestrator(
             single<() -> String?>(org.koin.core.qualifier.named("activeDatabasePathProvider")) {
                 { getActiveDatabasePath() }
             }
+            single<org.edranor.omnix.feature.ai.domain.VisionAiService> {
+                org.edranor.omnix.feature.ai.data.JvmVisionAiService()
+            }
             single<org.edranor.omnix.feature.ai.domain.GeminiAiService> {
-                org.edranor.omnix.feature.ai.data.JvmGeminiAiService()
+                get<org.edranor.omnix.feature.ai.domain.VisionAiService>()
             }
             single<org.edranor.omnix.feature.catalog.domain.PerceptualHashCalculator> {
                 val fileSystemManager: org.edranor.omnix.core.utils.FileSystemManager = get()

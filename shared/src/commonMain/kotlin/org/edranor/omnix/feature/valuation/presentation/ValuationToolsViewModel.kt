@@ -134,6 +134,7 @@ data class ValuationToolsUiState(
     val isFetchingSpotRates: Boolean = false,
     val canFetchSpotRatesOnline: Boolean = false,
     val protectedStorefrontCount: Int = 0,
+    val defaultVisionProvider: String = "",
     val hasGeminiApiKey: Boolean = false,
     val defaultGeminiModel: String = BaselineExtractorRequest.DEFAULT_GEMINI_MODEL,
     val defaultOllamaModel: String = BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
@@ -208,6 +209,8 @@ class ValuationToolsViewModel(
         val countryDefaults = countriesRepository.getAllCountryDefaultCatalogs()
         return state.copy(
             countryDefaultCatalogs = countryDefaults,
+            defaultVisionProvider =
+                settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_DEFAULT_VISION_PROVIDER)?.trim().orEmpty(),
             hasGeminiApiKey = !settingsRepository?.getSetting(BaselineExtractorRequest.SETTING_GEMINI_API_KEY).isNullOrBlank(),
             defaultGeminiModel =
                 readSettingOrDefault(

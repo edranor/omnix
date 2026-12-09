@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.feature.ai.domain.VisionAiProvider
 import org.edranor.omnix.feature.api.ApiServerStatus
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
 import org.edranor.omnix.feature.valuation.ui.OllamaModelDropdownField
@@ -96,6 +98,7 @@ fun SettingsApisTab(
     onUpdateGeminiApiKey: (String) -> Unit,
     modifier: Modifier = Modifier,
     onUpdateOpenCodeApiKey: (String) -> Unit = {},
+    onUpdateDefaultVisionProvider: (String) -> Unit = {},
     onUpdateNumistaApiKey: (String) -> Unit = {},
     onUpdateAiVisionSettings: (
         geminiModel: String,
@@ -428,12 +431,14 @@ fun SettingsApisTab(
                 )
 
                 AiVisionModelsSettingsSection(
+                    defaultVisionProvider = state.defaultVisionProvider,
                     geminiModel = state.geminiVisionModel,
                     ollamaModel = state.ollamaVisionModel,
                     ollamaUrl = state.ollamaUrl,
                     opencodeModel = state.opencodeVisionModel,
                     opencodeUrl = state.opencodeUrl,
                     opencodeApiKey = state.opencodeApiKey,
+                    onUpdateDefaultVisionProvider = onUpdateDefaultVisionProvider,
                     onSave = onUpdateAiVisionSettings,
                 )
             }
@@ -442,13 +447,16 @@ fun SettingsApisTab(
 }
 
 @Composable
+@Suppress("LongParameterList")
 private fun AiVisionModelsSettingsSection(
+    defaultVisionProvider: String,
     geminiModel: String,
     ollamaModel: String,
     ollamaUrl: String,
     opencodeModel: String,
     opencodeUrl: String,
     opencodeApiKey: String,
+    onUpdateDefaultVisionProvider: (String) -> Unit,
     onSave: (String, String, String, String, String) -> Unit,
 ) {
     var geminiInput by remember(geminiModel) { mutableStateOf(geminiModel) }
@@ -469,15 +477,38 @@ private fun AiVisionModelsSettingsSection(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "AI Vision Model Defaults",
+                text = "AI Vision Provider & Model Defaults",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "Default models used by catalog page scanning and vision plugins (can still be overridden per scan).",
+                text = "Active provider for Item Image Search and default models for catalog page scanning.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Active Provider:",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilterChip(
+                selected = defaultVisionProvider.isBlank(),
+                onClick = { onUpdateDefaultVisionProvider("") },
+                label = { Text("Auto") },
+            )
+            VisionAiProvider.entries.forEach { provider ->
+                FilterChip(
+                    selected = defaultVisionProvider.equals(provider.id, ignoreCase = true),
+                    onClick = { onUpdateDefaultVisionProvider(provider.id) },
+                    label = { Text(provider.displayName) },
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),

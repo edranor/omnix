@@ -1078,7 +1078,7 @@ flowchart TD
     ApiServer --> ActiveItemTracker["ActiveItemTracker (Active Item & EZEntry Receiver)"]
     ApiServer --> ImageRepo["ImageRepository (Save Image BLOB)"]
     ApiServer --> VisualSearch["NativeVisualSearchUseCase"]
-    ApiServer --> Gemini["GeminiAiService (JvmGeminiAiService)"]
+    ApiServer --> Vision["VisionAiService (JvmVisionAiService: Gemini / Ollama / OpenCode)"]
     VisualSearch --> AppEventBus["AppEventBus (Broadcast Results)"]
     AppEventBus --> CatalogUI["CatalogScreen / ItemDetailsScreen / EZEntry"]
 ```
@@ -1086,13 +1086,13 @@ flowchart TD
 1. **`JvmEmbeddedApiServer` (`feature/api/JvmEmbeddedApiServer.kt`)**: Built on `com.sun.net.httpserver.HttpServer`. Runs on an independent daemon thread pool (`Executors.newFixedThreadPool(4)`), enabling concurrent range downloads and image uploads without blocking UI rendering.
 2. **Mobile Camera Web App (`CameraWebPage.kt`)**: Dynamically serves a responsive HTML5 mobile camera interface when users scan a desktop QR code (`MobileCameraDialog.kt` or EZEntry `CameraBridgeQrOverlay`, supporting `?itemId=__ezentry__&mode=clip`). Uses HTML5 `<input type="file" accept="image/*" capture="environment">` over local HTTP without requiring HTTPS certificates or companion app installs.
 3. **`ActiveItemTracker` (`feature/api/ActiveItemTracker.kt`)**: Thread-safe tracker maintaining the currently selected item (`activeItem`) as well as EZEntry specimen photo capture receivers (`hasSpecimenPhotoReceiver()`).
-4. **Cloud AI Identification (`GeminiAiService` / `JvmGeminiAiService.kt`)**: Integration with Google Gemini AI (`gemini-2.5-flash` configured in **Settings > APIs**) providing automated item classification, issue year estimation, face value reading, and catalog number extraction.
+4. **Multi-Provider Vision AI Identification (`VisionAiService` / `JvmVisionAiService.kt`)**: Unified protocol-based vision layer supporting **Google Gemini** (`generateContent`), **Local Ollama** (`/api/chat`), and **OpenCode Go / OpenAI-Compatible** (`/chat/completions` with `x-opencode-session`). Configured in **Settings > APIs** via the **Active Provider** selector (`Auto`, `Google Gemini`, `Local Ollama`, or `OpenCode Go`) and used by both desktop/mobile Item Image Search and `POST /api/identify-stamp`.
 5. **REST API Endpoints**:
    - `GET /api/status`: Returns server health, app version, LAN IP, active port, and current active / EZEntry target item metadata.
    - `GET /camera`: Serves the responsive mobile camera web interface.
    - `POST /api/clip-image` / `POST /api/upload-photo`: Ingests image data (URL, base64, or multipart), stores it via `ImageRepository` or routes to EZEntry clipboard, and fires refresh events.
    - `POST /api/visual-search`: Submits an image for native perceptual visual matching against the database.
-   - `POST /api/identify-stamp`: Calls Gemini AI vision models to identify the collectible.
+   - `POST /api/identify-stamp`: Calls the active `VisionAiService` provider (Google Gemini, Local Ollama, or OpenCode Go) to identify the collectible.
    - `GET /api/sync/info`: Returns active database size, file name, SHA-256 snapshot hash, and item counts (authenticated by ephemeral QR token or persistent `syncMobileKey`).
    - `GET /api/sync/download`: Streams an atomic `VACUUM INTO` database snapshot via HTTP `Range` (`206 Partial Content`, `Accept-Ranges`, `X-Omnix-Database-Hash`).
    - `POST /api/sync/merge-deltas`: Applies batched JSON delta logs uploaded by a mobile client inside an atomic database transaction.

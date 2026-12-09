@@ -378,6 +378,7 @@ class SettingsViewModelTest {
     @org.junit.Test
     fun testAiVisionAndOpenCodeSettingsPersistence() =
         kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultVisionProvider("opencode"))
             viewModel.processIntent(SettingsViewModel.Intent.UpdateGeminiApiKey("gem-123"))
             viewModel.processIntent(SettingsViewModel.Intent.UpdateOpenCodeApiKey("oc-456"))
             viewModel.processIntent(
@@ -391,6 +392,7 @@ class SettingsViewModelTest {
             )
             advanceUntilIdle()
 
+            kotlin.test.assertEquals("opencode", viewModel.state.value.defaultVisionProvider)
             kotlin.test.assertEquals("gem-123", viewModel.state.value.geminiApiKey)
             kotlin.test.assertEquals("oc-456", viewModel.state.value.opencodeApiKey)
             kotlin.test.assertEquals("gemini-2.5-pro", viewModel.state.value.geminiVisionModel)

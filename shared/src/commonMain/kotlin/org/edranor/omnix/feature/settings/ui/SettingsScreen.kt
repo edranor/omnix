@@ -566,6 +566,9 @@ fun SettingsScreen(
                                 onUpdateOpenCodeApiKey = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateOpenCodeApiKey(it))
                                 },
+                                onUpdateDefaultVisionProvider = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultVisionProvider(it))
+                                },
                                 onUpdateNumistaApiKey = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateNumistaApiKey(it))
                                 },

@@ -138,6 +138,10 @@ internal fun CatalogBaselineImportDialog(
             it == BaselineExtractorRequest.PROVIDER_GEMINI ||
                 it == BaselineExtractorRequest.PROVIDER_OLLAMA ||
                 it == BaselineExtractorRequest.PROVIDER_OPENCODE
+        } ?: state.defaultVisionProvider.takeIf {
+            it == BaselineExtractorRequest.PROVIDER_GEMINI ||
+                it == BaselineExtractorRequest.PROVIDER_OLLAMA ||
+                it == BaselineExtractorRequest.PROVIDER_OPENCODE
         } ?: when {
             state.hasOpenCodeApiKey -> BaselineExtractorRequest.PROVIDER_OPENCODE
             state.hasGeminiApiKey -> BaselineExtractorRequest.PROVIDER_GEMINI

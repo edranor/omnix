@@ -57,6 +57,7 @@ data class SettingsViewState(
     val albumEasyCustomFonts: List<AlbumEasyCustomFont> = emptyList(),
     val showTagsAsTab: Boolean = true,
     val showCatalogsAsTab: Boolean = true,
+    val defaultVisionProvider: String = "",
     val geminiApiKey: String = "",
     val geminiVisionModel: String = BaselineExtractorRequest.DEFAULT_GEMINI_MODEL,
     val ollamaVisionModel: String = BaselineExtractorRequest.DEFAULT_OLLAMA_MODEL,
@@ -186,6 +187,9 @@ class SettingsViewModel(
 
         /** Generates and persists a new random persistent security key. */
         data object GenerateSyncMobileKey : Intent
+
+        /** Updates the active default AI vision provider used by Item Image Search and Catalog Page Scanning. */
+        data class UpdateDefaultVisionProvider(val providerId: String) : Intent
 
         /** Updates the Google Gemini AI API key. */
         data class UpdateGeminiApiKey(val key: String) : Intent
@@ -430,6 +434,8 @@ class SettingsViewModel(
             val dirPath = reportPresentationManager.getThemesDirectoryPath()
             _state.update { it.copy(availableReportThemes = themes, themesDirectoryPath = dirPath) }
         }
+        val initialDefaultVisionProvider =
+            settingsRepository.getSetting(BaselineExtractorRequest.SETTING_DEFAULT_VISION_PROVIDER).trim()
         val initialGeminiKey = settingsRepository.getSetting(BaselineExtractorRequest.SETTING_GEMINI_API_KEY)
         val initialOpenCodeKey = settingsRepository.getSetting(BaselineExtractorRequest.SETTING_OPENCODE_API_KEY)
         val initialNumistaKey = settingsRepository.getSetting("numista_api_key")
@@ -460,6 +466,7 @@ class SettingsViewModel(
                 .ifEmpty { BaselineExtractorRequest.DEFAULT_OPENCODE_URL }
         _state.update {
             it.copy(
+                defaultVisionProvider = initialDefaultVisionProvider,
                 geminiApiKey = initialGeminiKey,
                 geminiVisionModel = initialGeminiModel,
                 ollamaVisionModel = initialOllamaModel,
@@ -546,6 +553,11 @@ class SettingsViewModel(
                 val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
                 val randomKey = (1..8).map { chars.random() }.joinToString("")
                 settingsRepository.updateSyncMobileKey(randomKey)
+            }
+            is Intent.UpdateDefaultVisionProvider -> {
+                val normalized = intent.providerId.trim().lowercase()
+                settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_DEFAULT_VISION_PROVIDER, normalized)
+                _state.update { it.copy(defaultVisionProvider = normalized) }
             }
             is Intent.UpdateGeminiApiKey -> {
                 settingsRepository.upsertSetting(BaselineExtractorRequest.SETTING_GEMINI_API_KEY, intent.key)

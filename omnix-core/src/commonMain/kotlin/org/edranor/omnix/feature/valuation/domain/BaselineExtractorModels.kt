@@ -57,6 +57,7 @@ data class BaselineExtractorRequest(
         const val DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
         const val DEFAULT_OPENCODE_URL = "https://opencode.ai/zen/go/v1"
         const val DEFAULT_OPENCODE_MODEL = "kimi-k2.5"
+        const val SETTING_DEFAULT_VISION_PROVIDER = "default_vision_provider"
         const val SETTING_GEMINI_API_KEY = "gemini_api_key"
         const val SETTING_GEMINI_VISION_MODEL = "gemini_vision_model"
         const val SETTING_OLLAMA_VISION_MODEL = "ollama_vision_model"

@@ -577,34 +577,43 @@ class JvmEmbeddedApiServer(
                     }
                 }.toMap()
         val queryApiKey = queryParams["apiKey"]?.takeIf { it.isNotBlank() }
+        val explicitKeyOverride = passedApiKey?.trim()?.takeIf { it.isNotEmpty() } ?: queryApiKey
+        val service = geminiAiService
+        if (service == null) {
+            val resp = IdentifyStampResponse(success = false, error = "Vision AI service is not initialized.")
+            sendJsonResponse(exchange, 503, json.encodeToString(IdentifyStampResponse.serializer(), resp))
+            return
+        }
 
-        val apiKey =
-            passedApiKey?.trim()?.takeIf { it.isNotEmpty() }
-                ?: queryApiKey
-                ?: settingsRepository?.getSetting(
-                    org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest.SETTING_GEMINI_API_KEY,
-                )?.trim()
+        val visionConfig =
+            org.edranor.omnix.feature.ai.domain.VisionAiConfig.resolveFromSettings(
+                settingsRepository = settingsRepository,
+                providerOverride =
+                    if (service !is org.edranor.omnix.feature.ai.domain.VisionAiService) {
+                        org.edranor.omnix.feature.ai.domain.VisionAiProvider.GEMINI
+                    } else {
+                        null
+                    },
+                explicitApiKeyOverride = explicitKeyOverride,
+            )
 
-        if (apiKey.isNullOrEmpty()) {
+        if (visionConfig.provider.requiresApiKey && visionConfig.apiKey.isNullOrBlank()) {
             val resp =
                 IdentifyStampResponse(
                     success = false,
-                    error = "Google Gemini API key is missing. Please configure it in Omnix Settings -> APIs.",
+                    error = "${visionConfig.provider.displayName} API key is missing. Please configure it in Omnix Settings -> APIs.",
                 )
             sendJsonResponse(exchange, 400, json.encodeToString(IdentifyStampResponse.serializer(), resp))
             return
         }
 
-        val service = geminiAiService
-        if (service == null) {
-            val resp = IdentifyStampResponse(success = false, error = "Gemini AI service is not initialized.")
-            sendJsonResponse(exchange, 503, json.encodeToString(IdentifyStampResponse.serializer(), resp))
-            return
-        }
-
         val result =
             kotlinx.coroutines.runBlocking {
-                service.identifyStamp(imageBytes, apiKey)
+                if (service is org.edranor.omnix.feature.ai.domain.VisionAiService) {
+                    service.identifyItem(imageBytes, visionConfig)
+                } else {
+                    service.identifyStamp(imageBytes, visionConfig.apiKey.orEmpty())
+                }
             }
 
         result.onSuccess { data ->

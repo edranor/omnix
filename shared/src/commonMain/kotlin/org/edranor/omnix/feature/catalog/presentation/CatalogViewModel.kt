@@ -1321,27 +1321,31 @@ class CatalogViewModel(
         viewModelScope.launch {
             val service = geminiAiService
             if (service == null) {
-                _uiEvents.emit("Gemini AI Service is not available.")
+                _uiEvents.emit("Vision AI Service is not available.")
                 return@launch
             }
-            val apiKey =
-                settingsRepository
-                    .getSetting(org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest.SETTING_GEMINI_API_KEY)
-                    ?.trim()
-                    .orEmpty()
-            if (apiKey.isEmpty()) {
-                _uiEvents.emit("Gemini API key is not configured. Please enter your API key in Settings > APIs.")
+            val visionConfig =
+                org.edranor.omnix.feature.ai.domain.VisionAiConfig.resolveFromSettings(settingsRepository)
+            if (visionConfig.provider.requiresApiKey && visionConfig.apiKey.isNullOrBlank()) {
+                _uiEvents.emit(
+                    "${visionConfig.provider.displayName} API key is not configured. Please enter your API key in Settings > APIs.",
+                )
                 return@launch
             }
-            _state.update { it.copy(runningToolName = "Identifying Stamp with Gemini AI...") }
+            _state.update { it.copy(runningToolName = "Identifying Item with ${visionConfig.provider.displayName}...") }
             try {
-                val result = service.identifyStampFromBase64(imageBase64, apiKey)
+                val result =
+                    if (service is org.edranor.omnix.feature.ai.domain.VisionAiService) {
+                        service.identifyItemFromBase64(imageBase64, visionConfig)
+                    } else {
+                        service.identifyStampFromBase64(imageBase64, visionConfig.apiKey.orEmpty())
+                    }
                 result.fold(
                     onSuccess = { data ->
                         processIntent(CatalogIntent.SetAiIdentification(data, imageBase64))
                     },
                     onFailure = { error ->
-                        _uiEvents.emit("Gemini AI Identification failed: ${error.message ?: "Unknown error"}")
+                        _uiEvents.emit("${visionConfig.provider.displayName} Identification failed: ${error.message ?: "Unknown error"}")
                     },
                 )
             } finally {

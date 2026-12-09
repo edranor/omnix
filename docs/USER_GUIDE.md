@@ -614,7 +614,7 @@ In the **Precious Metal Spot Rates (per Troy Oz)** card, you can manage spot pri
 - Fetched quotes are automatically converted into your default/base currency using your configured exchange rates, and you can manually edit, save, or clear any metal rate at any time.
 
 ### Embedded Local API Server & AI Keys
-Under **Settings > APIs**, configure Omnix's embedded HTTP server (for smartphone `/camera` photo capture, visual search, and Wi-Fi Mobile Sync, default port `8765`), **Google Gemini AI** and **OpenCode Go / Zen** API keys (with default vision models, live model dropdowns for Ollama and OpenCode, and configurable base URLs), and **Numista API** credentials for EZEntry lookups.
+Under **Settings > APIs**, configure Omnix's embedded HTTP server (for smartphone `/camera` photo capture, visual search, and Wi-Fi Mobile Sync, default port `8765`), select your **Active Vision Provider** (`Auto`, **Google Gemini**, **Local Ollama**, or **OpenCode Go**) for both **Item Image Search** and **Catalog Page Scanning**, enter API keys and default vision models (with live model dropdowns for Ollama and OpenCode), and manage **Numista API** credentials for EZEntry lookups.
 
 ### Custom Fonts
 Under **Settings > Reports**, the **AlbumEasy / Page Typography & Custom Fonts** controls let you register TrueType (`.ttf`) or OpenType (`.otf`) fonts with two-letter aliases (`MY`, `G1`, etc.) for use across digital album pages, alongside report themes and confirmations.

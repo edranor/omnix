@@ -1243,14 +1243,14 @@ You can configure tools via **Settings > Tools**:
 
 Omnix embeds a zero-dependency local HTTP server (`JvmEmbeddedApiServer`) built on Java's `HttpServer`, binding wildcard `0.0.0.0` (default port `8765`, configurable under **Settings > APIs**) so loopback desktop helpers and local-Wi-Fi phones/tablets can connect reliably:
 
-- **API Server & Service Credentials (`Settings > APIs`):** Toggle **Enable Local API Server**, customize TCP port, view bound LAN IP/URL, configure **Google Gemini AI**, **OpenCode Go / Zen** (API key, Base URL defaulting to `https://opencode.ai/zen/go/v1`, live `/models` dropdown), **Local Ollama** (URL + live `/api/tags` dropdown), and **Numista API** keys.
+- **API Server & Service Credentials (`Settings > APIs`):** Toggle **Enable Local API Server**, customize TCP port, view bound LAN IP/URL, select the **Active Vision Provider** (`Auto`, **Google Gemini**, **Local Ollama**, or **OpenCode Go**), configure **Google Gemini AI**, **OpenCode Go / Zen** (API key, Base URL defaulting to `https://opencode.ai/zen/go/v1`, live `/models` dropdown), **Local Ollama** (URL + live `/api/tags` dropdown), and **Numista API** keys.
 - **QR Code Mobile Camera Bridge (`/camera`):** Clicking the Camera icon in the Catalog toolbar, Item Details header, or EZEntry opens a pairing QR code (`/camera` or `/camera?mode=clip&itemId=__ezentry__` with selectable LAN IP). Smartphones capture high-resolution photos over local HTTP without HTTPS certificates or companion installs.
 - **Local REST Endpoints:**
   - `GET /api/status`: Server health, app version, LAN IP, active port, and currently active/EZEntry target item metadata.
   - `GET /camera`: Serves the HTML5 mobile camera interface (supports `?itemId=` and EZEntry clipboard mode).
   - `POST /api/clip-image` / `POST /api/upload-photo`: Ingests image data (URL, base64, or multipart binary) into the active item, target `itemId`, or EZEntry specimen clipboard.
   - `POST /api/visual-search`: Executes native visual similarity search against the active database and broadcasts ranked matches to the desktop UI.
-  - `POST /api/identify-stamp`: Submits image data to Google Gemini AI for denomination, country, and year identification.
+  - `POST /api/identify-stamp`: Submits image data to the active `VisionAiService` provider (Google Gemini, Local Ollama, or OpenCode Go) for denomination, country, year, and catalog number identification.
   - `GET /api/sync/info`, `GET /api/sync/download`, `POST /api/sync/merge-deltas`: Peer-to-peer collection sync endpoints (see below).
 
 ### Peer-to-Peer Mobile Sync & Companion Mode
