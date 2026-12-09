@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.valuation.domain.PartialReplacementOverrides
 import org.edranor.omnix.feature.valuation.domain.ReplacementDefaults
 import org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings
 import kotlin.test.Test
@@ -205,5 +206,31 @@ class SettingsReplacementDefaultsTest {
         assertEquals(ReplacementDefaults(1.4, 0.50), snapshot.effectiveFor("cat_notes"))
         assertEquals(ReplacementDefaults(1.6, 0.15), snapshot.effectiveFor("cat_other"))
         assertEquals(ReplacementDefaults(1.6, 0.15), snapshot.effectiveFor(null))
+    }
+
+    @Test
+    fun partialCategoryOverrideInheritsUnsetFieldDynamicallyFromDbDefault() {
+        val appSettings = SettingsRepository(MapSettings())
+        val db = InMemoryDatabaseSettingsRepository()
+
+        ReplacementValuationSettings.saveDatabaseOverrides(db, multiplier = 1.5, floor = 0.25)
+        // Override ONLY the floor for stamps; leave multiplier null (inheriting)
+        ReplacementValuationSettings.saveCategoryOverrides(db, categoryId = "cat_stamps", multiplier = null, floor = 0.05)
+
+        val snap1 = ReplacementValuationSettings.load(db, appSettings)
+        assertEquals(PartialReplacementOverrides(multiplier = null, floor = 0.05), snap1.rawCategoryOverrides["cat_stamps"])
+        assertEquals(ReplacementDefaults(1.5, 0.05), snap1.effectiveFor("cat_stamps"))
+
+        // Updating DB default multiplier to 1.9 dynamically updates stamps' effective multiplier while keeping its 0.05 floor
+        ReplacementValuationSettings.saveDatabaseOverrides(db, multiplier = 1.9, floor = 0.25)
+        val snap2 = ReplacementValuationSettings.load(db, appSettings)
+        assertEquals(PartialReplacementOverrides(multiplier = null, floor = 0.05), snap2.rawCategoryOverrides["cat_stamps"])
+        assertEquals(ReplacementDefaults(1.9, 0.05), snap2.effectiveFor("cat_stamps"))
+
+        // Clearing both fields deletes the category override completely
+        ReplacementValuationSettings.saveCategoryOverrides(db, categoryId = "cat_stamps", multiplier = null, floor = null)
+        val snap3 = ReplacementValuationSettings.load(db, appSettings)
+        assertFalse("cat_stamps" in snap3.rawCategoryOverrides)
+        assertEquals(ReplacementDefaults(1.9, 0.25), snap3.effectiveFor("cat_stamps"))
     }
 }

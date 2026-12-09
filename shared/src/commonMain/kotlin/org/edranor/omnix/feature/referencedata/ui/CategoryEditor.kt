@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -59,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +71,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.Json
@@ -233,6 +236,7 @@ fun SchemaEditorWrapper(
  * @param onClearError Callback to dismiss the error dialog.
  * @param onFetchOrphanKeys Callback to fetch orphan/suggested keys for the category.
  * @param onValidateSchema Callback to validate a schema JSON string.
+ * @param valuationViewModel Optional [org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel] for per-category replacement valuation overrides.
  */
 @androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
@@ -262,6 +266,7 @@ fun CategoryEditor(
     onClearError: () -> Unit,
     onFetchOrphanKeys: (suspend (String) -> List<String>)? = null,
     onValidateSchema: (String) -> Boolean,
+    valuationViewModel: org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel? = null,
 ) {
     var directSchemaEditCategory by remember { mutableStateOf<CategoryModel?>(null) }
     var filterText by remember { mutableStateOf("") }
@@ -273,6 +278,7 @@ fun CategoryEditor(
             category = editingCategory,
             isAdding = isAdding,
             catalogs = catalogs,
+            valuationViewModel = valuationViewModel,
             onBack = {
                 onSetAdding(false)
                 onSetEditing(null)
@@ -691,6 +697,7 @@ private fun CategoryDetailView(
     category: CategoryModel?,
     isAdding: Boolean,
     catalogs: List<PublisherModel>,
+    valuationViewModel: org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel?,
     onBack: () -> Unit,
     onSave: (
         code: String,
@@ -729,9 +736,41 @@ private fun CategoryDetailView(
             parseSchemaFieldCount(category?.inventorySchemaDefinition)
         }
 
-    val isSaveEnabled = code.isNotBlank() && name.isNotBlank()
+    val valState = valuationViewModel?.state?.collectAsState()?.value
+    val existingCatOverride = category?.id?.let { valState?.rawCategoryReplacementOverrides?.get(it) }
+    var replacementMultText by remember(category?.id, isAdding, existingCatOverride?.multiplier) {
+        mutableStateOf(existingCatOverride?.multiplier?.toString().orEmpty())
+    }
+    var replacementFloorText by remember(category?.id, isAdding, existingCatOverride?.floor) {
+        mutableStateOf(existingCatOverride?.floor?.toString().orEmpty())
+    }
+    val parsedReplacementMult =
+        org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseNonNegativeDouble(
+            replacementMultText,
+        )
+    val parsedReplacementFloor =
+        org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseNonNegativeDouble(
+            replacementFloorText,
+        )
+    val isReplacementMultError = replacementMultText.isNotBlank() && parsedReplacementMult == null
+    val isReplacementFloorError = replacementFloorText.isNotBlank() && parsedReplacementFloor == null
+
+    val isSaveEnabled = code.isNotBlank() && name.isNotBlank() && !isReplacementMultError && !isReplacementFloorError
 
     val saveAction = {
+        if (!isAdding && category != null && valuationViewModel != null) {
+            if (parsedReplacementMult == null && parsedReplacementFloor == null) {
+                if (existingCatOverride != null) {
+                    valuationViewModel.resetCategoryReplacementDefaults(category.id)
+                }
+            } else {
+                valuationViewModel.updateCategoryReplacementDefaults(
+                    categoryId = category.id,
+                    multiplier = parsedReplacementMult,
+                    floor = parsedReplacementFloor,
+                )
+            }
+        }
         onSave(
             code.trim(),
             name.trim(),
@@ -924,6 +963,30 @@ private fun CategoryDetailView(
                     }
                 }
 
+                if (!isAdding && category != null && valState != null) {
+                    Spacer(modifier = Modifier.height(28.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    CategoryReplacementOverrideSection(
+                        valState = valState,
+                        state =
+                            CategoryReplacementOverrideUiState(
+                                hasOverride = existingCatOverride != null,
+                                multiplierText = replacementMultText,
+                                isMultiplierError = isReplacementMultError,
+                                floorText = replacementFloorText,
+                                isFloorError = isReplacementFloorError,
+                            ),
+                        onMultiplierChange = { replacementMultText = it },
+                        onFloorChange = { replacementFloorText = it },
+                        onClearToInherit = {
+                            replacementMultText = ""
+                            replacementFloorText = ""
+                        },
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
@@ -939,6 +1002,84 @@ private fun CategoryDetailView(
                 },
             saveEnabled = isSaveEnabled,
             saveText = if (isAdding) "Create Category" else "Save Changes",
+        )
+    }
+}
+
+private data class CategoryReplacementOverrideUiState(
+    val hasOverride: Boolean,
+    val multiplierText: String,
+    val isMultiplierError: Boolean,
+    val floorText: String,
+    val isFloorError: Boolean,
+)
+
+@Composable
+private fun CategoryReplacementOverrideSection(
+    valState: org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchUiState,
+    state: CategoryReplacementOverrideUiState,
+    onMultiplierChange: (String) -> Unit,
+    onFloorChange: (String) -> Unit,
+    onClearToInherit: () -> Unit,
+) {
+    val currency = valState.baseCurrency.ifBlank { "USD" }
+    val dbMult = valState.replacementValueMultiplier
+    val dbFloor = valState.replacementValueFloor
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Replacement / Insurance Valuation Override",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text =
+                    if (state.hasOverride) {
+                        "Custom override active for this category. Leave both fields blank to inherit DB default ($dbMult× / $dbFloor $currency)."
+                    } else {
+                        "Inheriting database default ($dbMult× / $dbFloor $currency). Enter values below to override for this category only."
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (state.multiplierText.isNotBlank() || state.floorText.isNotBlank()) {
+            TextButton(onClick = onClearToInherit) {
+                Text("Inherit DB Default")
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        DesktopFormField(
+            label = "Resale Multiplier (optional)",
+            value = state.multiplierText,
+            onValueChange = onMultiplierChange,
+            placeholder = "Inherit ($dbMult)",
+            isError = state.isMultiplierError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(1f),
+        )
+        DesktopFormField(
+            label = "Minimum Retail Floor ($currency, optional)",
+            value = state.floorText,
+            onValueChange = onFloorChange,
+            placeholder = "Inherit ($dbFloor)",
+            isError = state.isFloorError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(1f),
         )
     }
 }

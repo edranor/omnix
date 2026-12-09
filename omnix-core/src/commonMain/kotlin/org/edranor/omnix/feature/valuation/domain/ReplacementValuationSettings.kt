@@ -30,6 +30,17 @@ data class ReplacementDefaults(
 )
 
 /**
+ * Raw per-category override values stored in `system_settings`. Either field may be `null` to
+ * inherit that component from the database/app default while overriding only the other.
+ */
+data class PartialReplacementOverrides(
+    val multiplier: Double? = null,
+    val floor: Double? = null,
+) {
+    val isEmpty: Boolean get() = multiplier == null && floor == null
+}
+
+/**
  * Preloaded snapshot of replacement/insurance valuation defaults for a database, avoiding repeated
  * per-item SQLite queries during portfolio summaries and report generation.
  */
@@ -38,6 +49,7 @@ data class ResolvedReplacementSettings(
     val appDefault: ReplacementDefaults,
     val hasDatabaseOverride: Boolean,
     val categoryOverrides: Map<String, ReplacementDefaults> = emptyMap(),
+    val rawCategoryOverrides: Map<String, PartialReplacementOverrides> = emptyMap(),
 ) {
     /** Resolves effective defaults for [categoryId], falling back to [databaseDefault]. */
     fun effectiveFor(categoryId: String? = null): ReplacementDefaults {
@@ -92,12 +104,20 @@ object ReplacementValuationSettings {
                 multiplier = dbMult ?: appDefaultMultiplier,
                 floor = dbFloor ?: appDefaultFloor,
             )
-        val categoryOverrides = extractCategoryOverrides(allDatabaseSettings, dbDefault)
+        val rawCategoryOverrides = extractRawCategoryOverrides(allDatabaseSettings)
+        val categoryOverrides =
+            rawCategoryOverrides.mapValues { (_, raw) ->
+                ReplacementDefaults(
+                    multiplier = raw.multiplier ?: dbDefault.multiplier,
+                    floor = raw.floor ?: dbDefault.floor,
+                )
+            }
         return ResolvedReplacementSettings(
             databaseDefault = dbDefault,
             appDefault = appDefault,
             hasDatabaseOverride = dbMult != null || dbFloor != null,
             categoryOverrides = categoryOverrides,
+            rawCategoryOverrides = rawCategoryOverrides,
         )
     }
 
@@ -159,13 +179,10 @@ object ReplacementValuationSettings {
     }
 
     /**
-     * Extracts all valid per-category overrides from a full `system_settings` key-value map,
-     * filling any missing half of a pair with [fallbackDefaults].
+     * Extracts raw per-category overrides from a full `system_settings` key-value map, preserving
+     * `null` for any half that is unset so callers know which fields inherit from the DB default.
      */
-    fun extractCategoryOverrides(
-        allDatabaseSettings: Map<String, String>,
-        fallbackDefaults: ReplacementDefaults,
-    ): Map<String, ReplacementDefaults> {
+    fun extractRawCategoryOverrides(allDatabaseSettings: Map<String, String>): Map<String, PartialReplacementOverrides> {
         val multByCat = mutableMapOf<String, Double>()
         val floorByCat = mutableMapOf<String, Double>()
         for ((key, rawValue) in allDatabaseSettings) {
@@ -184,12 +201,27 @@ object ReplacementValuationSettings {
         }
         val allCatIds = multByCat.keys + floorByCat.keys
         return allCatIds.associateWith { catId ->
-            ReplacementDefaults(
-                multiplier = multByCat[catId] ?: fallbackDefaults.multiplier,
-                floor = floorByCat[catId] ?: fallbackDefaults.floor,
+            PartialReplacementOverrides(
+                multiplier = multByCat[catId],
+                floor = floorByCat[catId],
             )
         }
     }
+
+    /**
+     * Extracts all valid per-category overrides from a full `system_settings` key-value map,
+     * filling any missing half of a pair with [fallbackDefaults].
+     */
+    fun extractCategoryOverrides(
+        allDatabaseSettings: Map<String, String>,
+        fallbackDefaults: ReplacementDefaults,
+    ): Map<String, ReplacementDefaults> =
+        extractRawCategoryOverrides(allDatabaseSettings).mapValues { (_, raw) ->
+            ReplacementDefaults(
+                multiplier = raw.multiplier ?: fallbackDefaults.multiplier,
+                floor = raw.floor ?: fallbackDefaults.floor,
+            )
+        }
 
     /** Saves database-wide replacement defaults directly inside the active SQLite database. */
     fun saveDatabaseOverrides(
@@ -207,17 +239,28 @@ object ReplacementValuationSettings {
         databaseSettingsRepository.deleteSetting(KEY_FLOOR)
     }
 
-    /** Saves category-specific replacement overrides inside the active SQLite database. */
+    /**
+     * Saves category-specific replacement overrides inside the active SQLite database. Passing
+     * `null` for either [multiplier] or [floor] deletes that key so it inherits the DB/app default.
+     */
     fun saveCategoryOverrides(
         databaseSettingsRepository: DatabaseSettingsRepository,
         categoryId: String,
-        multiplier: Double,
-        floor: Double,
+        multiplier: Double?,
+        floor: Double?,
     ) {
         val cleanId = categoryId.trim()
         if (cleanId.isEmpty()) return
-        databaseSettingsRepository.upsertSetting(categoryMultiplierKey(cleanId), multiplier.coerceAtLeast(0.0).toString())
-        databaseSettingsRepository.upsertSetting(categoryFloorKey(cleanId), floor.coerceAtLeast(0.0).toString())
+        if (multiplier != null) {
+            databaseSettingsRepository.upsertSetting(categoryMultiplierKey(cleanId), multiplier.coerceAtLeast(0.0).toString())
+        } else {
+            databaseSettingsRepository.deleteSetting(categoryMultiplierKey(cleanId))
+        }
+        if (floor != null) {
+            databaseSettingsRepository.upsertSetting(categoryFloorKey(cleanId), floor.coerceAtLeast(0.0).toString())
+        } else {
+            databaseSettingsRepository.deleteSetting(categoryFloorKey(cleanId))
+        }
     }
 
     /** Removes category-specific replacement overrides so [categoryId] inherits the database/app defaults. */

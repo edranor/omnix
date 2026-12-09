@@ -41,6 +41,7 @@ import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.InventoryValuationHistoryModel
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
+import org.edranor.omnix.feature.valuation.domain.PartialReplacementOverrides
 import org.edranor.omnix.feature.valuation.domain.ReplacementDefaults
 import org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
@@ -68,6 +69,7 @@ data class ValuationWorkbenchUiState(
     val appDefaultReplacementFloor: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
     val hasDatabaseReplacementOverride: Boolean = false,
     val categoryReplacementOverrides: Map<String, ReplacementDefaults> = emptyMap(),
+    val rawCategoryReplacementOverrides: Map<String, PartialReplacementOverrides> = emptyMap(),
     val isFetchingSpotRates: Boolean = false,
     val spotRateFetchMessage: String? = null,
     val spotRateFetchIsError: Boolean = false,
@@ -167,6 +169,7 @@ class ValuationWorkbenchViewModel(
                         appDefaultReplacementFloor = snap.appDefault.floor,
                         hasDatabaseReplacementOverride = snap.hasDatabaseOverride,
                         categoryReplacementOverrides = snap.categoryOverrides,
+                        rawCategoryReplacementOverrides = snap.rawCategoryOverrides,
                     )
                 }
             }
@@ -365,6 +368,23 @@ class ValuationWorkbenchViewModel(
         }
     }
 
+    /** Resets the app-wide fallback replacement/insurance defaults back to built-in constants. */
+    fun resetAppDefaultReplacementValues() {
+        settingsRepository?.resetReplacementValueDefaults()
+        val builtInMult = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER
+        val builtInFloor = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR
+        _state.update { current ->
+            current.copy(
+                appDefaultReplacementMultiplier = builtInMult,
+                appDefaultReplacementFloor = builtInFloor,
+                replacementValueMultiplier =
+                    if (current.hasDatabaseReplacementOverride) current.replacementValueMultiplier else builtInMult,
+                replacementValueFloor =
+                    if (current.hasDatabaseReplacementOverride) current.replacementValueFloor else builtInFloor,
+            )
+        }
+    }
+
     /** Removes per-database replacement overrides so the current database inherits the app-wide defaults. */
     fun resetReplacementValueDefaults() {
         val dbRepo = databaseSettingsRepository
@@ -395,45 +415,50 @@ class ValuationWorkbenchViewModel(
         }
     }
 
-    /** Saves category-specific replacement/insurance overrides inside the active SQLite database. */
+    /**
+     * Saves category-specific replacement/insurance overrides inside the active SQLite database.
+     * Passing `null` for either field clears that key so it inherits the database/app default.
+     */
     fun updateCategoryReplacementDefaults(
         categoryId: String,
-        multiplier: Double,
-        floor: Double,
+        multiplier: Double?,
+        floor: Double?,
     ) {
         val cleanId = categoryId.trim()
         val dbRepo = databaseSettingsRepository ?: return
         if (cleanId.isEmpty()) return
-        val safeMult = multiplier.coerceAtLeast(0.0)
-        val safeFloor = floor.coerceAtLeast(0.0)
+        val safeMult = multiplier?.coerceAtLeast(0.0)
+        val safeFloor = floor?.coerceAtLeast(0.0)
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 ReplacementValuationSettings.saveCategoryOverrides(dbRepo, cleanId, safeMult, safeFloor)
             }
         }
         _state.update { current ->
-            current.copy(
-                categoryReplacementOverrides =
-                    current.categoryReplacementOverrides + (cleanId to ReplacementDefaults(safeMult, safeFloor)),
-            )
+            if (safeMult == null && safeFloor == null) {
+                current.copy(
+                    categoryReplacementOverrides = current.categoryReplacementOverrides - cleanId,
+                    rawCategoryReplacementOverrides = current.rawCategoryReplacementOverrides - cleanId,
+                )
+            } else {
+                val resolved =
+                    ReplacementDefaults(
+                        multiplier = safeMult ?: current.replacementValueMultiplier,
+                        floor = safeFloor ?: current.replacementValueFloor,
+                    )
+                current.copy(
+                    categoryReplacementOverrides = current.categoryReplacementOverrides + (cleanId to resolved),
+                    rawCategoryReplacementOverrides =
+                        current.rawCategoryReplacementOverrides +
+                            (cleanId to PartialReplacementOverrides(safeMult, safeFloor)),
+                )
+            }
         }
     }
 
     /** Removes category-specific replacement overrides so [categoryId] inherits the DB/app defaults. */
     fun resetCategoryReplacementDefaults(categoryId: String) {
-        val cleanId = categoryId.trim()
-        val dbRepo = databaseSettingsRepository ?: return
-        if (cleanId.isEmpty()) return
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                ReplacementValuationSettings.clearCategoryOverrides(dbRepo, cleanId)
-            }
-        }
-        _state.update { current ->
-            current.copy(
-                categoryReplacementOverrides = current.categoryReplacementOverrides - cleanId,
-            )
-        }
+        updateCategoryReplacementDefaults(categoryId, multiplier = null, floor = null)
     }
 
     /** Resets the precious-metal spot rates API URL template to its default value. */

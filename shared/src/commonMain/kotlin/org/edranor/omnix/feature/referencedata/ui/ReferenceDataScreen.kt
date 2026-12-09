@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -59,6 +60,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,6 +109,7 @@ enum class ReferenceDataTable(val title: String, val icon: ImageVector) {
     PUBLISHERS("Publishers", Icons.Outlined.AutoStories),
     SECTIONS("Sections", Icons.Outlined.CollectionsBookmark),
     THEMES("Themes", Icons.AutoMirrored.Outlined.Label),
+    VALUATION_DEFAULTS("Valuation Defaults", Icons.Outlined.Tune),
     ;
 
     companion object {
@@ -133,6 +136,9 @@ fun ReferenceDataScreen(
 ) {
     val tables = ReferenceDataTable.sortedTables
     var selectedTable by remember { mutableStateOf(tables.first()) }
+    var pendingEditCategory by remember {
+        mutableStateOf<org.edranor.omnix.feature.referencedata.domain.CategoryModel?>(null)
+    }
 
     val colorScheme = MaterialTheme.colorScheme
     val gradientColors =
@@ -358,9 +364,19 @@ fun ReferenceDataScreen(
                     }
                     ReferenceDataTable.CATEGORIES -> {
                         val vm: CategoriesViewModel = koinViewModel()
+                        val valuationVm: org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel =
+                            koinViewModel()
                         val state by vm.state.collectAsState()
                         val categories by vm.categories.collectAsState(initial = emptyList())
                         val catalogs by vm.catalogs.collectAsState(initial = emptyList())
+
+                        LaunchedEffect(pendingEditCategory) {
+                            val target = pendingEditCategory
+                            if (target != null) {
+                                vm.processIntent(CategoriesViewModel.Intent.SetEditingCategory(target))
+                                pendingEditCategory = null
+                            }
+                        }
 
                         CategoryEditor(
                             categories = categories,
@@ -401,6 +417,7 @@ fun ReferenceDataScreen(
                             onClearError = { vm.processIntent(CategoriesViewModel.Intent.ClearError) },
                             onFetchOrphanKeys = vm::getOrphanKeys,
                             onValidateSchema = vm::validateSchema,
+                            valuationViewModel = valuationVm,
                         )
                     }
                     ReferenceDataTable.DENOMINATIONS -> {
@@ -661,6 +678,16 @@ fun ReferenceDataScreen(
                             onCancelDelete = { vm.processIntent(ThemesViewModel.Intent.CancelDeleteTheme) },
                             onSave = { vm.processIntent(ThemesViewModel.Intent.SaveTheme(it)) },
                             onClearError = { vm.processIntent(ThemesViewModel.Intent.ClearError) },
+                        )
+                    }
+                    ReferenceDataTable.VALUATION_DEFAULTS -> {
+                        val vm: org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel = koinViewModel()
+                        ValuationDefaultsEditor(
+                            viewModel = vm,
+                            onEditCategory = { cat ->
+                                pendingEditCategory = cat
+                                selectedTable = ReferenceDataTable.CATEGORIES
+                            },
                         )
                     }
                 }
