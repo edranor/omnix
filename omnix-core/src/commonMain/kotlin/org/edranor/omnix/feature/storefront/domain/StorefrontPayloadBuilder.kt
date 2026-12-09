@@ -169,7 +169,7 @@ object StorefrontPayloadBuilder {
                 section = sectionName,
                 set = setName,
                 theme = themeName,
-                issueYear = referenceItem.issueYear?.toLong(),
+                issueYear = referenceItem.issueYear,
                 faceValue = referenceItem.faceValue,
                 faceValueInscription = referenceItem.faceValueInscription,
                 additionalText = referenceItem.additionalText,

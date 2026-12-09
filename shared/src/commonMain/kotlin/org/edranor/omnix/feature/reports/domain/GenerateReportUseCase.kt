@@ -758,7 +758,7 @@ open class GenerateReportUseCase(
                 val targetPluginId =
                     pluginIdOverride ?: run {
                         val keys = extractSupportedFormatKeys(report.parametersSchema)
-                        keys?.firstOrNull { it.startsWith(ReportFormatDescriptor.PLUGIN_PREFIX) }
+                        keys.firstOrNull { it.startsWith(ReportFormatDescriptor.PLUGIN_PREFIX) }
                             ?.removePrefix(ReportFormatDescriptor.PLUGIN_PREFIX)
                     }
                 resolvePluginTool(targetPluginId)
@@ -889,8 +889,8 @@ open class GenerateReportUseCase(
             }
         }
         if (bundled != null) {
-            bundledPluginsManager?.extractPlugins(overwrite = false)
-            return bundledPluginsManager?.createCustomTool(bundled)
+            bundledPluginsManager.extractPlugins(overwrite = false)
+            return bundledPluginsManager.createCustomTool(bundled)
         }
         return null
     }

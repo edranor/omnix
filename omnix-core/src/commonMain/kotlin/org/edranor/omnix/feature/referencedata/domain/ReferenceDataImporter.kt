@@ -162,7 +162,7 @@ class ReferenceDataImporter(
         overrides.denominations.forEach { denom ->
             val country = countriesRepository?.getCountryByName(denom.countryName)
             if (country != null) {
-                countriesRepository?.getOrCreateDenomination(
+                countriesRepository.getOrCreateDenomination(
                     country.id,
                     denom.names.firstOrNull() ?: denom.countryName,
                     denom.symbol,

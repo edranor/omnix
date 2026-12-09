@@ -235,6 +235,29 @@ object ReportHtmlFormatter {
         val frontmatterLines = mutableListOf<String>()
         var lineIdx = 0
 
+        fun flushPendingTableHeader(useAlignments: Boolean) {
+            val headers = pendingHeaderCells ?: return
+            sb.append("<div class=\"table-container\"><table>\n<thead><tr>\n")
+            headers.forEachIndexed { idx, cell ->
+                if (useAlignments) {
+                    val align = tableAlignments.getOrNull(idx) ?: "left"
+                    sb.append("  <th style=\"text-align: $align;\">").append(renderInlineMarkdown(cell)).append("</th>\n")
+                } else {
+                    sb.append("  <th>").append(renderInlineMarkdown(cell)).append("</th>\n")
+                }
+            }
+            sb.append("</tr></thead><tbody>\n")
+            pendingHeaderCells = null
+        }
+
+        fun closeOpenTable() {
+            if (!inTable) return
+            flushPendingTableHeader(useAlignments = false)
+            sb.append("</tbody></table></div>\n")
+            inTable = false
+            tableAlignments = emptyList()
+        }
+
         while (lineIdx < lines.size) {
             val rawLine = lines[lineIdx]
             val line = rawLine.trimEnd()
@@ -282,17 +305,7 @@ object ReportHtmlFormatter {
                         inList = false
                     }
                     if (inTable) {
-                        if (pendingHeaderCells != null) {
-                            sb.append("<div class=\"table-container\"><table>\n<thead><tr>\n")
-                            for (c in pendingHeaderCells!!) {
-                                sb.append("  <th>").append(renderInlineMarkdown(c)).append("</th>\n")
-                            }
-                            sb.append("</tr></thead><tbody>\n")
-                            pendingHeaderCells = null
-                        }
-                        sb.append("</tbody></table></div>\n")
-                        inTable = false
-                        tableAlignments = emptyList()
+                        closeOpenTable()
                     }
                     sb.append("<pre><code>")
                     inCodeBlock = true
@@ -338,16 +351,7 @@ object ReportHtmlFormatter {
                     tableAlignments = emptyList()
                     pendingHeaderCells = cells
                 } else {
-                    if (pendingHeaderCells != null) {
-                        sb.append("<div class=\"table-container\"><table>\n")
-                        sb.append("<thead><tr>\n")
-                        for ((idx, c) in pendingHeaderCells!!.withIndex()) {
-                            val align = tableAlignments.getOrNull(idx) ?: "left"
-                            sb.append("  <th style=\"text-align: $align;\">").append(renderInlineMarkdown(c)).append("</th>\n")
-                        }
-                        sb.append("</tr></thead><tbody>\n")
-                        pendingHeaderCells = null
-                    }
+                    flushPendingTableHeader(useAlignments = true)
                     sb.append("<tr>\n")
                     for ((idx, c) in cells.withIndex()) {
                         val align = tableAlignments.getOrNull(idx) ?: "left"
@@ -358,17 +362,7 @@ object ReportHtmlFormatter {
                 lineIdx++
                 continue
             } else if (inTable) {
-                if (pendingHeaderCells != null) {
-                    sb.append("<div class=\"table-container\"><table>\n<thead><tr>\n")
-                    for (c in pendingHeaderCells!!) {
-                        sb.append("  <th>").append(renderInlineMarkdown(c)).append("</th>\n")
-                    }
-                    sb.append("</tr></thead><tbody>\n")
-                    pendingHeaderCells = null
-                }
-                sb.append("</tbody></table></div>\n")
-                inTable = false
-                tableAlignments = emptyList()
+                closeOpenTable()
             }
 
             // Check list items
@@ -425,16 +419,7 @@ object ReportHtmlFormatter {
 
         if (inCodeBlock) sb.append("</code></pre>\n")
         if (inList) sb.append("</ul>\n")
-        if (inTable) {
-            if (pendingHeaderCells != null) {
-                sb.append("<div class=\"table-container\"><table>\n<thead><tr>\n")
-                for (c in pendingHeaderCells!!) {
-                    sb.append("  <th>").append(renderInlineMarkdown(c)).append("</th>\n")
-                }
-                sb.append("</tr></thead><tbody>\n")
-            }
-            sb.append("</tbody></table></div>\n")
-        }
+        closeOpenTable()
 
         return wrapInHtml(title ?: "Markdown Report", sb.toString())
     }

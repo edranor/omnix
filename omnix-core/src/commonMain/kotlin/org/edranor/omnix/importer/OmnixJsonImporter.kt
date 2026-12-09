@@ -288,7 +288,7 @@ class OmnixJsonImporter(
                         exportItem.country.id,
                     )
                 countryIdMap[resolvedId] = resolvedId
-                exportItem.country.id?.let { countryIdMap[it] = resolvedId }
+                countryIdMap[exportItem.country.id] = resolvedId
                 countryIdMap[key] = resolvedId
                 countryMetaMap[resolvedId] = Pair(exportItem.country.name, exportItem.country.code)
             } else if (!exportItem.item.countryName.isNullOrBlank()) {

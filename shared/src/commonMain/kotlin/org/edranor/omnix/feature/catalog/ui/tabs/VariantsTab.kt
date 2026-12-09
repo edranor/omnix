@@ -277,7 +277,7 @@ fun VariantRow(
     val isInteractive = !isCurrentItem && onSelectVariant != null
 
     Surface(
-        onClick = { if (isInteractive) onSelectVariant?.invoke(variant.id) },
+        onClick = { if (isInteractive) onSelectVariant.invoke(variant.id) },
         enabled = isInteractive,
         shape = RoundedCornerShape(8.dp),
         color =

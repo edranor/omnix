@@ -94,7 +94,7 @@ class InventoryLayoutViewModel(
             state = _state,
             settingsManager = settingsManager,
             getActiveCategoryId = { activeCategoryId.value },
-            getActiveCategoryCode = { activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code } },
+            getActiveCategoryCode = { activeCategoryId.value?.let { categoriesRepository.getCategoryById(it)?.code } },
             listTableScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_TABLE,
             listCardScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_CARD,
             listGalleryScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_GALLERY,

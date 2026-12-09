@@ -125,4 +125,25 @@ class ReportHtmlFormatterTest {
         assertTrue(html.contains("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt; &amp; more"))
         assertTrue(html.contains("<pre><code>"))
     }
+
+    @Test
+    fun `closes header-only markdown tables cleanly before code fences and at EOF`() {
+        val md =
+            """
+            | Col A | Col B |
+            ```
+            code line
+            ```
+            | Tail 1 | Tail 2 |
+            """.trimIndent()
+
+        val html = ReportHtmlFormatter.formatMarkdownToHtml(md, "Edge Tables")
+
+        assertTrue(html.contains("<th>Col A</th>"))
+        assertTrue(html.contains("<th>Col B</th>"))
+        assertTrue(html.contains("<pre><code>code line\n</code></pre>"))
+        assertTrue(html.contains("<th>Tail 1</th>"))
+        assertTrue(html.contains("<th>Tail 2</th>"))
+        assertTrue(html.contains("</tbody></table></div>"))
+    }
 }

@@ -152,7 +152,7 @@ data class DslFontValue(
                                 normalizedFamily = trimmed
                             }
                         }
-                        when (normalizedFamily?.lowercase()) {
+                        when (normalizedFamily.lowercase()) {
                             "helvetica" -> normalizedFamily = "Helvetica"
                             "times", "times new roman" -> normalizedFamily = "Times"
                             "courier", "courier new" -> normalizedFamily = "Courier"
