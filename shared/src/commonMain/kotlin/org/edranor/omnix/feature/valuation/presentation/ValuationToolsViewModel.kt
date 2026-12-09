@@ -29,9 +29,18 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.domain.tools.BundledPluginsManager
+import org.edranor.omnix.core.domain.tools.CustomToolsManager
+import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.utils.supportsLocalPlugins
+import org.edranor.omnix.core.utils.tokenizeCommandLine
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.api.ActiveItemTracker
+import org.edranor.omnix.feature.api.ApiServer
+import org.edranor.omnix.feature.api.ApiServerStatus
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
@@ -47,6 +56,8 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepos
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 import org.edranor.omnix.feature.valuation.data.MetalSpotRateService
+import org.edranor.omnix.feature.valuation.domain.BaselineExtractorRequest
+import org.edranor.omnix.feature.valuation.domain.BaselineExtractorResponse
 import org.edranor.omnix.feature.valuation.domain.BaselineImportOptions
 import org.edranor.omnix.feature.valuation.domain.BaselineImportPreviewRow
 import org.edranor.omnix.feature.valuation.domain.BatchRulePreviewItem
@@ -122,6 +133,9 @@ data class ValuationToolsUiState(
     val isFetchingSpotRates: Boolean = false,
     val canFetchSpotRatesOnline: Boolean = false,
     val protectedStorefrontCount: Int = 0,
+    val hasGeminiApiKey: Boolean = false,
+    val cameraBridgeUrl: String? = null,
+    val defaultImportDir: String = "",
     val replacementSettings: ResolvedReplacementSettings =
         ResolvedReplacementSettings(
             databaseDefault =
@@ -155,7 +169,12 @@ class ValuationToolsViewModel(
     private val settingsRepository: SettingsRepository? = null,
     private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
     private val externalToolsLauncher: ExternalToolsLauncher? = null,
+    private val customToolsManager: CustomToolsManager? = null,
+    private val bundledPluginsManager: BundledPluginsManager? = null,
+    private val activeItemTracker: ActiveItemTracker? = null,
+    private val apiServer: ApiServer? = null,
 ) : ViewModel() {
+    private val extractorJson = Json { ignoreUnknownKeys = true }
     private val _state = MutableStateFlow(ValuationToolsUiState(canFetchSpotRatesOnline = metalSpotRateService != null))
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
 
@@ -168,6 +187,9 @@ class ValuationToolsViewModel(
     init {
         refresh()
     }
+
+    private fun computeOwnedRefIds(inventory: List<InventoryItemModel>): Set<String> =
+        inventory.asSequence().filter { it.status in OWNED_STATUSES }.mapNotNull { it.referenceItemId }.toSet()
 
     private suspend fun loadReplacementSettings(): ResolvedReplacementSettings =
         withContext(Dispatchers.IO) {
@@ -199,12 +221,7 @@ class ValuationToolsViewModel(
             cachedInventory = inventory
             cachedProtectedIds = protectedIds
             cachedComps = allComps
-            val ownedRefIds =
-                inventory
-                    .asSequence()
-                    .filter { it.status in OWNED_STATUSES }
-                    .mapNotNull { it.referenceItemId }
-                    .toSet()
+            val ownedRefIds = computeOwnedRefIds(inventory)
 
             val todayIso = valuationRepository.getCurrentUtcDate()
             val resolvedYear = todayIso.take(4).toIntOrNull() ?: DEFAULT_FALLBACK_YEAR
@@ -274,6 +291,9 @@ class ValuationToolsViewModel(
                     batchPreviewItems = preview,
                     compSummaries = compSummaries,
                     protectedStorefrontCount = protectedIds.size,
+                    hasGeminiApiKey = !settingsRepository?.getSetting("gemini_api_key").isNullOrBlank(),
+                    cameraBridgeUrl = resolveCameraBridgeUrl(),
+                    defaultImportDir = settingsRepository?.defaultImportLocation?.value.orEmpty(),
                     replacementSettings = replacementSettings,
                 )
             }
@@ -664,6 +684,95 @@ class ValuationToolsViewModel(
             ),
         )
     }
+
+    /** Binds the transient mobile `/camera` receiver so phone photos route to the baseline import dialog. */
+    fun bindCatalogPagePhotoBridge(onPhotoReceived: (bytes: ByteArray, filename: String) -> Unit) {
+        activeItemTracker?.setSpecimenPhotoReceiver { bytes, filename ->
+            viewModelScope.launch(Dispatchers.Main) {
+                onPhotoReceived(bytes, filename)
+            }
+        }
+        _state.update { it.copy(cameraBridgeUrl = resolveCameraBridgeUrl()) }
+    }
+
+    /** Releases the transient mobile `/camera` receiver when the baseline import dialog closes. */
+    fun unbindCatalogPagePhotoBridge() {
+        activeItemTracker?.setSpecimenPhotoReceiver(null)
+    }
+
+    private fun resolveCameraBridgeUrl(): String? {
+        val srv = apiServer ?: return null
+        if (srv.status.value != ApiServerStatus.RUNNING) return null
+        val ip =
+            srv.availableLanIpAddresses.firstOrNull()
+                ?: srv.localIpAddress?.takeIf { it.isNotBlank() }
+                ?: "127.0.0.1"
+        return "http://$ip:${srv.boundPort.value}/camera?mode=clip&itemId=__catalog_page__"
+    }
+
+    /**
+     * Executes the active [ToolHook.BASELINE_EXTRACTOR] plugin (defaulting to the bundled
+     * `catalog_page_extractor.py`) on [Dispatchers.IO] to clean a catalog page photo and extract
+     * structured JSON/CSV catalog baselines.
+     */
+    suspend fun extractBaselinesFromImage(request: BaselineExtractorRequest): BaselineExtractorResponse =
+        withContext(Dispatchers.IO) {
+            val launcher =
+                externalToolsLauncher
+                    ?: return@withContext BaselineExtractorResponse(
+                        status = "error",
+                        error = "Local plugin execution is not available on this platform.",
+                    )
+            if (!supportsLocalPlugins) {
+                return@withContext BaselineExtractorResponse(
+                    status = "error",
+                    error = "Local Python plugins are only supported on desktop platforms.",
+                )
+            }
+
+            bundledPluginsManager?.extractPlugins(overwrite = false)
+            val customTool =
+                customToolsManager?.tools?.value?.firstOrNull { it.hook == ToolHook.BASELINE_EXTRACTOR }
+            val executable = customTool?.path?.ifBlank { null } ?: "python3"
+            val args =
+                customTool?.arguments?.ifBlank { null }?.let(::tokenizeCommandLine)
+                    ?: listOf("catalog_page_extractor.py")
+            val workingDir =
+                settingsRepository?.pluginsLocation?.value?.ifBlank { null }
+                    ?: launcher.getDefaultPluginsDir()
+
+            val effectiveKey =
+                request.geminiApiKey?.takeIf { it.isNotBlank() }
+                    ?: if (request.aiProvider.equals(BaselineExtractorRequest.PROVIDER_GEMINI, ignoreCase = true)) {
+                        settingsRepository?.getSetting("gemini_api_key")?.trim()?.ifBlank { null }
+                    } else {
+                        null
+                    }
+            val effectiveRequest = request.copy(geminiApiKey = effectiveKey)
+            val stdinJson = extractorJson.encodeToString(BaselineExtractorRequest.serializer(), effectiveRequest)
+
+            val stdout =
+                launcher.executePlugin(
+                    executable = executable,
+                    args = args,
+                    stdin = stdinJson,
+                    workingDir = workingDir,
+                )
+            if (stdout.isNullOrBlank()) {
+                return@withContext BaselineExtractorResponse(
+                    status = "error",
+                    error = "Catalog page extractor plugin returned no output. Check that python3 is installed.",
+                )
+            }
+            runCatching {
+                extractorJson.decodeFromString(BaselineExtractorResponse.serializer(), stdout.trim())
+            }.getOrElse { err ->
+                BaselineExtractorResponse(
+                    status = "error",
+                    error = "Invalid plugin response: ${err.message ?: stdout.take(200)}",
+                )
+            }
+        }
 
     /** Reads a UTF-8 text file from disk on [Dispatchers.IO] for CSV/JSON catalog baseline imports. */
     suspend fun readImportTextFile(fullPath: String): String? =

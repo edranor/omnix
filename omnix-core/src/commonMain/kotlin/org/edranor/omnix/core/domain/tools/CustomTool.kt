@@ -47,6 +47,9 @@ enum class ToolHook {
 
     /** Invoked as an external report output format exporter plugin. */
     REPORT_EXPORTER,
+
+    /** Invoked to extract catalog valuation baselines from a catalog page image via CLI IPC. */
+    BASELINE_EXTRACTOR,
 }
 
 /**
@@ -85,6 +88,9 @@ data class CustomTool(
 
     /** True if this tool serves as a report format exporter plugin. */
     val isReportExporter: Boolean get() = hook == ToolHook.REPORT_EXPORTER || !outputExtension.isNullOrBlank()
+
+    /** True if this tool serves as a catalog page baseline extractor plugin. */
+    val isBaselineExtractor: Boolean get() = hook == ToolHook.BASELINE_EXTRACTOR
 
     companion object {
         /**

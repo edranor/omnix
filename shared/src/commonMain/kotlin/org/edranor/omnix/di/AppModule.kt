@@ -239,6 +239,10 @@ val appModule =
                 settingsRepository = getOrNull(),
                 databaseSettingsRepository = getOrNull(),
                 externalToolsLauncher = getOrNull(),
+                customToolsManager = getOrNull(),
+                bundledPluginsManager = getOrNull(),
+                activeItemTracker = getOrNull(),
+                apiServer = getOrNull(),
             )
         }
         factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull(), exchangeRateService = getOrNull()) }

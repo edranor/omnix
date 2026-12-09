@@ -102,5 +102,19 @@
     "files": [
       "sync_listing_valuations.py"
     ]
+  },
+  {
+    "id": "builtin_catalog_page_extractor",
+    "name": "Catalog Page Image Extractor",
+    "description": "Cleans photographed catalog pages and extracts state catalog baselines as JSON or CSV using Local Ollama or Google Gemini Vision.",
+    "executable": "python3",
+    "arguments": "catalog_page_extractor.py",
+    "hook": "BASELINE_EXTRACTOR",
+    "showInRowMenu": false,
+    "showInTableContext": false,
+    "showInDetailContext": false,
+    "files": [
+      "catalog_page_extractor.py"
+    ]
   }
 ]

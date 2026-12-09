@@ -240,4 +240,32 @@ class CatalogBaselineImportEngineTest {
         assertEquals("ref_sg", preview.matchedRows.first().referenceItemId)
         assertTrue(preview.unmatchedRows.isEmpty())
     }
+
+    @Test
+    fun baselineExtractorResponseFeedsDirectlyIntoImportEngine() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val rawStdout =
+            """
+            {
+              "status": "success",
+              "format": "json",
+              "content": "{\"catalog_source\":\"SG 2026\",\"currency\":\"GBP\",\"baselines\":[{\"catalog_code\":\"465\",\"mint\":0.40,\"used\":0.20}]}",
+              "savedPath": "/tmp/sg_2026_baselines.json",
+              "warnings": []
+            }
+            """.trimIndent()
+        val response =
+            json.decodeFromString(
+                org.edranor.omnix.feature.valuation.domain.BaselineExtractorResponse.serializer(),
+                rawStdout,
+            )
+        assertTrue(response.isSuccess)
+        assertEquals("/tmp/sg_2026_baselines.json", response.savedPath)
+
+        val parsed = CatalogBaselineImportEngine.parseAuto(response.content!!)
+        assertEquals(2, parsed.rows.size)
+        assertEquals("SG 2026", parsed.rows[0].catalogSource)
+        assertEquals(0.40, parsed.rows[0].catalogValue, 0.0001)
+        assertEquals(0.20, parsed.rows[1].catalogValue, 0.0001)
+    }
 }

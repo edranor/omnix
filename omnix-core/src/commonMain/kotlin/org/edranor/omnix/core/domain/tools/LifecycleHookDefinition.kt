@@ -128,5 +128,10 @@ object LifecycleHookRegistry {
                 "Report Exporter Plugin",
                 "Exports report AST and items into a specialized output format via CLI IPC.",
             ),
+            LifecycleHookDefinition(
+                "BASELINE_EXTRACTOR",
+                "Catalog Baseline Extractor Plugin",
+                "Cleans catalog page images and extracts state catalog baselines as CSV or JSON via CLI IPC.",
+            ),
         )
 }
