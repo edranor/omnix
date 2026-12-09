@@ -585,6 +585,7 @@ class JvmEmbeddedApiServer(
             return
         }
 
+        val queryCategory = queryParams["category"]?.takeIf { it.isNotBlank() }
         val visionConfig =
             org.edranor.omnix.feature.ai.domain.VisionAiConfig.resolveFromSettings(
                 settingsRepository = settingsRepository,
@@ -595,7 +596,7 @@ class JvmEmbeddedApiServer(
                         null
                     },
                 explicitApiKeyOverride = explicitKeyOverride,
-            )
+            ).copy(categoryName = queryCategory)
 
         if (visionConfig.provider.requiresApiKey && visionConfig.apiKey.isNullOrBlank()) {
             val resp =

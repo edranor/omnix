@@ -1324,8 +1324,14 @@ class CatalogViewModel(
                 _uiEvents.emit("Vision AI Service is not available.")
                 return@launch
             }
+            val activeCategoryName =
+                _state.value.activeCategoryId?.let { activeId ->
+                    _state.value.categories.firstOrNull { it.id == activeId }?.name
+                }
             val visionConfig =
-                org.edranor.omnix.feature.ai.domain.VisionAiConfig.resolveFromSettings(settingsRepository)
+                org.edranor.omnix.feature.ai.domain.VisionAiConfig
+                    .resolveFromSettings(settingsRepository)
+                    .copy(categoryName = activeCategoryName)
             if (visionConfig.provider.requiresApiKey && visionConfig.apiKey.isNullOrBlank()) {
                 _uiEvents.emit(
                     "${visionConfig.provider.displayName} API key is not configured. Please enter your API key in Settings > APIs.",

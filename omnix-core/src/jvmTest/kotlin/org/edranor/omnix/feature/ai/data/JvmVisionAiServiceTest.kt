@@ -167,4 +167,28 @@ class JvmVisionAiServiceTest {
             assertTrue(result.isFailure)
             assertTrue(result.exceptionOrNull()?.message?.contains("OpenCode API key") == true)
         }
+
+    @Test
+    fun buildIdentificationPrompt_adaptsToCollectibleCategory() {
+        val stampPrompt = service.buildIdentificationPrompt(categoryName = "Stamps")
+        assertTrue(stampPrompt.contains("philatelist"))
+        assertTrue(stampPrompt.contains("SG 484"))
+
+        val coinPrompt = service.buildIdentificationPrompt(categoryName = "Coins")
+        assertTrue(coinPrompt.contains("numismatist"))
+        assertTrue(coinPrompt.contains("KM 911"))
+        assertTrue(coinPrompt.contains("mint mark"))
+
+        val banknotePrompt = service.buildIdentificationPrompt(categoryName = "Banknotes")
+        assertTrue(banknotePrompt.contains("notaphilist"))
+        assertTrue(banknotePrompt.contains("Pick P-374"))
+
+        val customPrompt = service.buildIdentificationPrompt(categoryName = "Diecast Cars")
+        assertTrue(customPrompt.contains("Diecast Cars"))
+        assertTrue(!customPrompt.contains("philatelist"))
+
+        val genericPrompt = service.buildIdentificationPrompt(categoryName = null)
+        assertTrue(genericPrompt.contains("collectibles identification specialist"))
+        assertTrue(!genericPrompt.contains("philatelist"))
+    }
 }

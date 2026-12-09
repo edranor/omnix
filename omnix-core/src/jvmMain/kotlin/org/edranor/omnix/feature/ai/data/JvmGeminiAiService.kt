@@ -59,6 +59,16 @@ class JvmGeminiAiService(
         imageBytes: ByteArray,
         apiKey: String,
         itemContext: ReferenceItemModel?,
+    ): Result<AiIdentificationData> = identifyWithPrompt(imageBytes, apiKey, itemContext, promptOverride = null)
+
+    /**
+     * Identifies a collectible using Gemini Vision with an optional pre-built category-aware [promptOverride].
+     */
+    internal suspend fun identifyWithPrompt(
+        imageBytes: ByteArray,
+        apiKey: String,
+        itemContext: ReferenceItemModel? = null,
+        promptOverride: String? = null,
     ): Result<AiIdentificationData> =
         withContext(dispatcher) {
             val key = apiKey.trim()
@@ -76,7 +86,7 @@ class JvmGeminiAiService(
             try {
                 val normalizedBytes = preScaleImageIfLarge(imageBytes)
                 val base64Data = Base64.getEncoder().encodeToString(normalizedBytes)
-                executeGeminiRequest(base64Data, key, itemContext)
+                executeGeminiRequest(base64Data, key, itemContext, promptOverride)
             } catch (e: Exception) {
                 OmnixLogger.e("JvmGeminiAiService", "Stamp identification failed: ${e.message}", e)
                 Result.failure(e)
@@ -110,8 +120,9 @@ class JvmGeminiAiService(
         base64Jpeg: String,
         apiKey: String,
         itemContext: ReferenceItemModel?,
+        promptOverride: String? = null,
     ): Result<AiIdentificationData> {
-        val promptText = buildPromptText(itemContext)
+        val promptText = promptOverride?.takeIf { it.isNotBlank() } ?: buildPromptText(itemContext)
         val payload =
             GeminiRequestPayload(
                 contents =

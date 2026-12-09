@@ -52,6 +52,7 @@ data class VisionAiConfig(
     val model: String,
     val apiKey: String? = null,
     val baseUrl: String? = null,
+    val categoryName: String? = null,
 ) {
     companion object {
         /**

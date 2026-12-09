@@ -82,17 +82,28 @@ class JvmVisionAiService(
             if (imageBytes.isEmpty()) {
                 return@withContext Result.failure(IllegalArgumentException("Empty image provided."))
             }
+            val promptText = buildIdentificationPrompt(itemContext, config.categoryName)
             if (config.provider == VisionAiProvider.GEMINI) {
-                return@withContext geminiDelegate.identifyStamp(imageBytes, config.apiKey.orEmpty(), itemContext)
+                return@withContext geminiDelegate.identifyWithPrompt(
+                    imageBytes = imageBytes,
+                    apiKey = config.apiKey.orEmpty(),
+                    itemContext = itemContext,
+                    promptOverride = promptText,
+                )
             }
             try {
                 val normalizedBytes = geminiDelegate.preScaleImage(imageBytes)
                 val base64Jpeg = Base64.getEncoder().encodeToString(normalizedBytes)
-                val promptText = buildIdentificationPrompt(itemContext)
                 when (config.provider) {
                     VisionAiProvider.OLLAMA -> executeOllamaRequest(base64Jpeg, promptText, config)
                     VisionAiProvider.OPENCODE -> executeOpenCodeRequest(base64Jpeg, promptText, config)
-                    VisionAiProvider.GEMINI -> geminiDelegate.identifyStamp(imageBytes, config.apiKey.orEmpty(), itemContext)
+                    VisionAiProvider.GEMINI ->
+                        geminiDelegate.identifyWithPrompt(
+                            imageBytes = imageBytes,
+                            apiKey = config.apiKey.orEmpty(),
+                            itemContext = itemContext,
+                            promptOverride = promptText,
+                        )
                 }
             } catch (e: Exception) {
                 OmnixLogger.e("JvmVisionAiService", "Vision identification failed (${config.provider.id}): ${e.message}", e)
@@ -291,24 +302,76 @@ class JvmVisionAiService(
         )
     }
 
-    private fun buildIdentificationPrompt(itemContext: ReferenceItemModel?): String =
-        buildString {
-            append("You are an expert philatelist and collectibles identification specialist. ")
-            append("Analyze this collectible image thoroughly. ")
+    internal fun buildIdentificationPrompt(
+        itemContext: ReferenceItemModel? = null,
+        categoryName: String? = null,
+    ): String {
+        val effectiveCategory =
+            categoryName?.trim()?.ifEmpty { null }
+                ?: itemContext?.categoryName?.trim()?.ifEmpty { null }
+        val lower = effectiveCategory?.lowercase().orEmpty()
+        val profile =
+            when {
+                lower.contains("stamp") || lower.contains("cover") || lower.contains("philatel") ->
+                    PromptProfile(
+                        specialist = "expert philatelist and postage stamp identification specialist",
+                        subject = "postage stamp or postal cover image",
+                        denomExample = "3d, 1/2d, 5c, 1s",
+                        catalogExample = "SG 484, Scott 257, Michel 224",
+                        notesHint = "watermark, perforation, gum, overprint, designer/engraver, or varieties",
+                    )
+                lower.contains("coin") || lower.contains("medal") || lower.contains("token") ->
+                    PromptProfile(
+                        specialist = "expert numismatist and coin/medal identification specialist",
+                        subject = "coin, medal, or token image",
+                        denomExample = "1 Penny, 50 Cents, 1 Crown, 5 Francs",
+                        catalogExample = "KM 911, Spink S.4100, Y 45",
+                        notesHint = "mint mark, metal/composition, edge lettering, obverse/reverse legends, or die varieties",
+                    )
+                lower.contains("banknote") || lower.contains("paper money") || lower.contains("currency") ->
+                    PromptProfile(
+                        specialist = "expert notaphilist and banknote identification specialist",
+                        subject = "banknote or paper currency image",
+                        denomExample = "£5, $10, 50 Euro",
+                        catalogExample = "Pick P-374, B201",
+                        notesHint = "prefix/serial number, watermark, signatures, security thread, or printing date",
+                    )
+                !effectiveCategory.isNullOrBlank() ->
+                    PromptProfile(
+                        specialist = "expert collectibles identification specialist for $effectiveCategory",
+                        subject = "$effectiveCategory collectible image",
+                        denomExample = "face value, scale, edition number, or card number if applicable",
+                        catalogExample = "standard catalog or manufacturer reference code if known",
+                        notesHint = "edition, maker/publisher, markings, materials, or notable varieties",
+                    )
+                else ->
+                    PromptProfile(
+                        specialist = "expert collectibles identification specialist",
+                        subject = "collectible item image (e.g. stamp, coin, banknote, card, or model)",
+                        denomExample = "face value, denomination, or edition number if applicable",
+                        catalogExample = "SG 484, KM 911, Pick P-374, or manufacturer reference if known",
+                        notesHint = "identifying marks, mint mark, watermark, perforation, maker, or varieties",
+                    )
+            }
+
+        return buildString {
+            append("You are an ${profile.specialist}. ")
+            append("Analyze this ${profile.subject} thoroughly. ")
             append("Return ONLY a valid, raw JSON object (no markdown, no backticks) with these fields:\n")
             append("{\n")
-            append("  \"country\": \"Country or territory of issue (e.g. Great Britain, France)\",\n")
-            append("  \"year\": \"Year of issue (e.g. 1940, 1840)\",\n")
-            append("  \"denomination\": \"Face value and unit (e.g. 3d, 1/2d, 5c, 1s)\",\n")
-            append("  \"series\": \"Name of the issue or series\",\n")
-            append("  \"catalog_number\": \"Standard catalog designation(s) if known (e.g. SG 484, Scott 257, KM 911)\",\n")
-            append("  \"color\": \"Color description\",\n")
-            append("  \"description\": \"Concise visual description of artwork, portraits, and inscriptions\",\n")
-            append("  \"notes\": \"Key notes such as watermark, perforation, mint mark, or varieties\",\n")
+            append("  \"country\": \"Country, territory, or origin of issue (e.g. Great Britain, France, USA)\",\n")
+            append("  \"year\": \"Year of issue or release (e.g. 1940, 1971)\",\n")
+            append("  \"denomination\": \"Denomination or value (${profile.denomExample})\",\n")
+            append("  \"series\": \"Name of the issue, series, or set\",\n")
+            append("  \"catalog_number\": \"Standard catalog designation(s) if known (${profile.catalogExample})\",\n")
+            append("  \"color\": \"Primary color or finish description\",\n")
+            append("  \"description\": \"Concise visual description of artwork, portraits, legends, and inscriptions\",\n")
+            append("  \"notes\": \"Key specialist notes such as ${profile.notesHint}\",\n")
             append("  \"confidence\": \"HIGH, MEDIUM, or LOW\"\n")
             append("}")
             if (itemContext != null) {
                 append("\n\nCatalog context:\n")
+                effectiveCategory?.let { append("Category: $it\n") }
                 itemContext.displayTitle.takeIf { it.isNotBlank() }?.let { append("Title: $it\n") }
                 itemContext.countryName?.takeIf { it.isNotBlank() }?.let { append("Country: $it\n") }
                 itemContext.catalogCode?.takeIf { it.isNotBlank() }?.let { append("Catalog Code: $it\n") }
@@ -316,6 +379,15 @@ class JvmVisionAiService(
                 itemContext.faceValue?.takeIf { it.isNotBlank() }?.let { append("Face Value: $it\n") }
             }
         }
+    }
+
+    private data class PromptProfile(
+        val specialist: String,
+        val subject: String,
+        val denomExample: String,
+        val catalogExample: String,
+        val notesHint: String,
+    )
 
     companion object {
         private val HTTP_OK_RANGE = 200..299
