@@ -241,6 +241,79 @@ def clean_image_bytes(
         return raw_bytes, mime_type, warnings
 
 
+def is_stanley_gibbons_gbp(
+    publisher_name: Optional[str],
+    currency_code: str,
+) -> bool:
+    """Returns True when extracting a Stanley Gibbons catalog priced in GBP."""
+    if str(currency_code or "").strip().upper() != "GBP":
+        return False
+    pub = str(publisher_name or "").strip().lower()
+    return (
+        "gibbons" in pub
+        or pub in ("sg", "s.g.", "s.g")
+        or pub.startswith("sg ")
+        or pub.startswith("sg-")
+    )
+
+
+def normalize_stanley_gibbons_price(val: Any) -> Any:
+    """
+    Converts a single extracted Stanley Gibbons GBP price into decimal pounds.
+
+    In Stanley Gibbons catalogs:
+    - Bare 1-2 digit integers without a £ sign or decimal/middle dot (e.g. 30, '30', '30p')
+      are pence -> 0.30 GBP.
+    - Prices with a decimal/middle dot (e.g. '30·00', '30.00', 30.0) are pounds -> 30.0 GBP.
+    - Prices with a £ prefix (e.g. '£30', '£120', '£22000') or >= 100 are whole pounds.
+    """
+    if val is None or isinstance(val, bool):
+        return val
+    if isinstance(val, int):
+        if 1 <= val <= 99:
+            return round(val / 100.0, 2)
+        return val
+    if isinstance(val, float):
+        return val
+    if isinstance(val, str):
+        s = val.strip().replace("·", ".").replace("∙", ".").replace(",", "")
+        if not s:
+            return val
+        if s.startswith("£"):
+            num = s[1:].strip()
+            try:
+                return float(num)
+            except ValueError:
+                return val
+        if s.lower().endswith("p") and s[:-1].strip().isdigit():
+            return round(int(s[:-1].strip()) / 100.0, 2)
+        if re.fullmatch(r"\d{1,2}", s):
+            n = int(s)
+            return round(n / 100.0, 2) if 1 <= n <= 99 else 0.0
+        if re.fullmatch(r"\d+(?:\.\d+)?", s):
+            return float(s)
+    return val
+
+
+def normalize_stanley_gibbons_gbp_prices(
+    baselines: List[Dict[str, Any]],
+    publisher_name: Optional[str],
+    currency_code: str,
+) -> List[Dict[str, Any]]:
+    """Normalizes bare 1-2 digit pence integers to decimal pounds for Stanley Gibbons GBP scans."""
+    if not is_stanley_gibbons_gbp(publisher_name, currency_code):
+        return baselines
+    normalized_rows: List[Dict[str, Any]] = []
+    for row in baselines:
+        updated = dict(row)
+        for key, val in row.items():
+            if key == "catalog_code":
+                continue
+            updated[key] = normalize_stanley_gibbons_price(val)
+        normalized_rows.append(updated)
+    return normalized_rows
+
+
 def build_extraction_prompt(
     publisher_name: Optional[str],
     country_name: Optional[str],
@@ -253,6 +326,29 @@ def build_extraction_prompt(
     country = country_name or "the shown country"
     year_str = f" ({edition_year} edition)" if edition_year else ""
     mint_hint = "Unmounted Mint (MNH)" if default_mint_state == "mint_unhinged" else "Mounted Mint (MH)"
+    if is_stanley_gibbons_gbp(publisher_name, currency_code):
+        price_rules = (
+            "3. Stanley Gibbons GBP pricing rules (CRITICAL — NEVER drop '.00' from pound prices):\n"
+            "   - Bare 1-2 digit integers WITHOUT a £ sign or decimal/middle dot (e.g. '20', '30', '75') mean PENCE (0.20, 0.30, 0.75 GBP), NOT pounds.\n"
+            "   - Prices WITH a vertically centered decimal dot (e.g. '1·00', '5·00', '30·00', '70·00') are POUNDS: output with decimals as a string (e.g. \"30.00\", \"5.00\", \"70.00\") — NEVER output bare integer 30 for £30.00.\n"
+            "   - Prices WITH a £ prefix (e.g. '£120', '£8500', '£22000') are whole POUNDS (output \"£120\" or 120, 8500, 22000).\n"
+            "   - Convert '10p' to 0.10 and strip commas.\n"
+        )
+        example_json = (
+            '{"baselines": [{"catalog_code": "461", "mint": 0.30, "used": 0.30}, '
+            '{"catalog_code": "461a", "mint": "70.00", "used": null}, '
+            '{"catalog_code": "491b", "mint": "£120", "used": null}]}\n'
+        )
+    else:
+        price_rules = (
+            "3. Normalize prices to decimal numbers in the catalog currency:\n"
+            "   - Treat raised/middle dots as decimal points (e.g. '4·50' -> 4.50, '15·00' -> 15.00).\n"
+            "   - Strip currency symbols and commas.\n"
+        )
+        example_json = (
+            '{"baselines": [{"catalog_code": "485", "mint": 0.30, "used": 0.30}, '
+            '{"catalog_code": "485a", "mint": 18000, "used": null}]}\n'
+        )
     return (
         f"You are extracting catalog price tables from a photograph of a {pub}{year_str} page for {country}.\n"
         f"Currency is {currency_code}. The left/mint price column represents {mint_hint} and the right column represents Used "
@@ -263,13 +359,10 @@ def build_extraction_prompt(
         "2. Combine indented variety prefixes (e.g. 'a.', 'b.', 'cw.', 'Wi.') with their parent catalog number (e.g. under 485 -> '485a', '485cw', '485Wi'). "
         "If variety lines appear at the VERY TOP of a column BEFORE the first full catalog number (e.g. 'b.' above '467'), NEVER attach them to the following number; output just the raw suffix (e.g. 'b'). "
         "Ignore narrative text, 'Set of N' lines, First Day Covers, and footnotes.\n"
-        "3. Normalize prices to decimal numbers in the catalog currency:\n"
-        "   - Treat raised/middle dots as decimal points (e.g. '4·50' -> 4.50, '15·00' -> 15.00).\n"
-        "   - In Stanley Gibbons catalogs, bare 1-2 digit integers without a £ sign or decimal point (e.g. '30', '50', '80') are pence (0.30, 0.50, 0.80), while '£8500' or '£18000' are whole pounds (8500, 18000).\n"
-        "   - Convert '10p' to 0.10 and strip currency symbols/commas.\n"
+        f"{price_rules}"
         "4. Use null for unpriced/dashed ('—', '-') or blank columns.\n"
         "5. Return ONLY valid JSON matching this schema:\n"
-        '{"baselines": [{"catalog_code": "485", "mint": 0.30, "used": 0.30}, {"catalog_code": "485a", "mint": 18000, "used": null}]}\n'
+        f"{example_json}"
     )
 
 
@@ -664,6 +757,11 @@ def process_request(
             raw_ai_text = call_ollama_vision(cleaned_b64, prompt, ollama_url, model)
 
         baselines = parse_ai_baselines_json(raw_ai_text)
+        baselines = normalize_stanley_gibbons_gbp_prices(
+            baselines=baselines,
+            publisher_name=publisher_name,
+            currency_code=currency_code,
+        )
         baselines, continuation_warnings = resolve_leading_orphan_varieties(
             baselines=baselines,
             continuation_parent_code=request.get("continuationParentCode"),

@@ -257,6 +257,63 @@ class TestCatalogPageExtractor(unittest.TestCase):
         )
         self.assertEqual(mid_warns, [])
 
+    def test_stanley_gibbons_gbp_converts_bare_pence_integers_and_preserves_pounds(self):
+        def fake_vision(_b64, _mime, prompt, _req):
+            self.assertIn("NEVER drop '.00'", prompt)
+            return json.dumps(
+                {
+                    "baselines": [
+                        {"catalog_code": "461", "mint": 30, "used": "30"},
+                        {"catalog_code": "461a", "mint": "70·00", "used": None},
+                        {"catalog_code": "468", "mint": 60, "used": 75},
+                        {"catalog_code": "469", "mint": 3.50, "used": "85p"},
+                        {"catalog_code": "491b", "mint": "£120", "used": None},
+                        {"catalog_code": "494", "mint": 40.00, "used": "40.00"},
+                        {"catalog_code": "466b", "mint": 22000, "used": None},
+                    ]
+                }
+            )
+
+        resp = extractor.process_request(
+            {
+                "imageBase64": TINY_PNG_B64,
+                "mimeType": "image/png",
+                "publisherName": "Stanley Gibbons",
+                "countryName": "Great Britain",
+                "editionYear": 2026,
+                "currencyCode": "GBP",
+                "outputFormat": "json",
+            },
+            vision_caller=fake_vision,
+        )
+        self.assertEqual(resp["status"], "success")
+        payload = json.loads(resp["content"])
+        by_code = {row["catalog_code"]: row for row in payload["baselines"]}
+
+        # Bare 1-2 digit integers (int or string) and 'p' suffix -> pence (decimal pounds)
+        self.assertEqual(by_code["461"]["mint"], 0.30)
+        self.assertEqual(by_code["461"]["used"], 0.30)
+        self.assertEqual(by_code["468"]["mint"], 0.60)
+        self.assertEqual(by_code["468"]["used"], 0.75)
+        self.assertEqual(by_code["469"]["used"], 0.85)
+
+        # Decimal / centered-dot, £-prefixed, and >= 100 values -> pounds
+        self.assertEqual(by_code["461a"]["mint"], 70.0)
+        self.assertEqual(by_code["469"]["mint"], 3.5)
+        self.assertEqual(by_code["491b"]["mint"], 120.0)
+        self.assertEqual(by_code["494"]["mint"], 40.0)
+        self.assertEqual(by_code["494"]["used"], 40.0)
+        self.assertEqual(by_code["466b"]["mint"], 22000)
+
+        # Non-SG catalog (e.g. Scott USD) must NOT divide integer 30 by 100
+        scott_rows = extractor.normalize_stanley_gibbons_gbp_prices(
+            [{"catalog_code": "100", "mint": 30, "used": 15}],
+            publisher_name="Scott",
+            currency_code="USD",
+        )
+        self.assertEqual(scott_rows[0]["mint"], 30)
+        self.assertEqual(scott_rows[0]["used"], 15)
+
 
 if __name__ == "__main__":
     unittest.main()
