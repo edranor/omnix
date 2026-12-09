@@ -27,7 +27,10 @@ import org.edranor.omnix.domain.repository.SettingsRepository
 data class ReplacementDefaults(
     val multiplier: Double,
     val floor: Double,
-)
+) {
+    /** Derives replacement/insurance value from [resaleValue]: `max(resaleValue * multiplier, floor)`. */
+    fun deriveFromResale(resaleValue: Double): Double = maxOf(resaleValue * multiplier, floor)
+}
 
 /**
  * Raw per-category override values stored in `system_settings`. Either field may be `null` to

@@ -238,6 +238,7 @@ val appModule =
                 metalSpotRateService = getOrNull(),
                 settingsRepository = getOrNull(),
                 databaseSettingsRepository = getOrNull(),
+                externalToolsLauncher = getOrNull(),
             )
         }
         factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull(), exchangeRateService = getOrNull()) }

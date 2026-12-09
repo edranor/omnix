@@ -671,4 +671,70 @@ class ValuationTriageEngineTest {
         // 0.05 (stamp floor) + 0.50 (banknote floor) = 0.55
         assertEquals(0.55, multiCategorySummary.totalReplacementValue, 0.001)
     }
+
+    @Test
+    fun previewBatchRulesComputesProjectedReplacementUsingCategoryOverridesAndItemOverrides() {
+        val stampRef = ReferenceItemModel(id = "r_stp", title = "Common Stamp", categoryId = CategoryId("cat_stamps"))
+        val noteRef = ReferenceItemModel(id = "r_note", title = "Common Note", categoryId = CategoryId("cat_notes"))
+        val invStamp =
+            InventoryItemModel(
+                id = "i_stp",
+                referenceItemId = "r_stp",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "GBP", currentValue = null),
+            )
+        val invNoteWithOverride =
+            InventoryItemModel(
+                id = "i_note",
+                referenceItemId = "r_note",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "GBP", currentValue = null, replacementValue = 2.00),
+            )
+        val bulkRule =
+            ValuationRuleModel(
+                id = "bulk_1",
+                name = "Bulk 1p",
+                ruleType = ValuationRuleType.BULK_FLOOR,
+                fixedFloorValue = 0.01,
+                currencyCode = "GBP",
+                priority = 10,
+            )
+        val settings =
+            org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings(
+                databaseDefault =
+                    org.edranor.omnix.feature.valuation.domain.ReplacementDefaults(multiplier = 1.5, floor = 0.10),
+                appDefault =
+                    org.edranor.omnix.feature.valuation.domain.ReplacementDefaults(multiplier = 1.5, floor = 0.10),
+                hasDatabaseOverride = false,
+                categoryOverrides =
+                    mapOf(
+                        "cat_stamps" to
+                            org.edranor.omnix.feature.valuation.domain.ReplacementDefaults(multiplier = 2.0, floor = 0.05),
+                    ),
+            )
+
+        val preview =
+            ValuationTriageEngine.previewBatchRules(
+                inventoryItems = listOf(invStamp, invNoteWithOverride),
+                referenceItemsById = mapOf("r_stp" to stampRef, "r_note" to noteRef),
+                baselinesByRefId = emptyMap(),
+                rules = listOf(bulkRule),
+                ratesToBase = rates,
+                baseCurrency = "GBP",
+                replacementSettings = settings,
+            )
+
+        val stampRow = preview.first { it.inventoryItemId == "i_stp" }
+        assertEquals(0.01, stampRow.newValue!!, 0.001)
+        assertEquals(0.05, stampRow.projectedReplacementValue!!, 0.001)
+
+        val noteRow = preview.first { it.inventoryItemId == "i_note" }
+        assertEquals(0.01, noteRow.newValue!!, 0.001)
+        // Manual replacement override (2.00) is preserved
+        assertEquals(2.00, noteRow.projectedReplacementValue!!, 0.001)
+    }
 }

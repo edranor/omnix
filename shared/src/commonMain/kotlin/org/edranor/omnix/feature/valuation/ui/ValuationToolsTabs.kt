@@ -297,6 +297,18 @@ internal fun ValuationRulesBatchTab(
             }
         }
 
+        val dbDef = state.replacementSettings.databaseDefault
+        val overrideCount = state.replacementSettings.categoryOverrides.size
+        val overrideNote =
+            if (overrideCount > 0) " • $overrideCount category override${if (overrideCount == 1) "" else "s"}" else ""
+        Text(
+            text =
+                "Replacement fallback: ${dbDef.multiplier}× / ${formatTwoDecimals(dbDef.floor)} ${state.baseCurrency}$overrideNote " +
+                    "(Reference Data → Valuation Defaults). Batch rules update Resale values and keep manual Replacement overrides intact.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
         if (state.protectedStorefrontCount > 0) {
             Text(
                 text = "Safeguard active: ${state.protectedStorefrontCount} item(s) with ACTIVE/RESERVED/QUEUED Storefront listings and all locked items are automatically skipped.",
@@ -317,6 +329,7 @@ internal fun ValuationRulesBatchTab(
                         rule = rule,
                         categoryName = rule.categoryId?.let { categoryNames[it] },
                         countryName = rule.countryId?.let { countryNames[it] },
+                        replacementSettings = state.replacementSettings,
                         onEdit = {
                             editingRule = rule
                             showRuleDialog = true
@@ -407,6 +420,7 @@ internal fun ValuationRulesBatchTab(
             defaultCurrency = state.baseCurrency,
             categories = state.categories,
             countries = state.countries,
+            replacementSettings = state.replacementSettings,
             onDismiss = {
                 showRuleDialog = false
                 editingRule = null
@@ -426,6 +440,7 @@ private fun ValuationRuleCard(
     rule: ValuationRuleModel,
     categoryName: String?,
     countryName: String?,
+    replacementSettings: org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -435,6 +450,16 @@ private fun ValuationRuleCard(
                 "${((rule.multiplier ?: 0.0) * 100).toInt()}% of Catalog"
             ValuationRuleType.BULK_FLOOR ->
                 "Bulk Floor: ${rule.currencyCode} ${formatTwoDecimals(rule.fixedFloorValue ?: 0.0)}"
+        }
+    val replacementDetail =
+        when (rule.ruleType) {
+            ValuationRuleType.CATALOG_PERCENTAGE -> "Repl: 100% of Catalog"
+            ValuationRuleType.BULK_FLOOR -> {
+                val bulkFloor = rule.fixedFloorValue ?: 0.0
+                val eff = replacementSettings.effectiveFor(rule.categoryId)
+                val derivedRepl = eff.deriveFromResale(bulkFloor)
+                "Est. Repl: ${rule.currencyCode} ${formatTwoDecimals(derivedRepl)}"
+            }
         }
     val yearRangeLabel =
         when {
@@ -446,6 +471,7 @@ private fun ValuationRuleCard(
     val scopeParts =
         listOfNotNull(
             detail,
+            replacementDetail,
             "Priority ${rule.priority}",
             categoryName,
             countryName,
@@ -500,8 +526,11 @@ private fun ApplicablePreviewRow(
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.weight(1f),
         )
+        val oldStr = row.oldValue?.let { formatTwoDecimals(it) } ?: "—"
+        val newStr = formatTwoDecimals(row.newValue ?: 0.0)
+        val replHint = row.projectedReplacementValue?.let { " (Repl: ${formatTwoDecimals(it)})" }.orEmpty()
         Text(
-            text = "${row.oldValue?.let { formatTwoDecimals(it) } ?: "—"} → ${row.currencyCode} ${formatTwoDecimals(row.newValue ?: 0.0)}",
+            text = "$oldStr → ${row.currencyCode} $newStr$replHint",
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
@@ -531,12 +560,13 @@ private fun SkippedPreviewRow(row: BatchRulePreviewItem) {
 }
 
 @Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName")
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
 private fun AddEditValuationRuleDialog(
     existingRule: ValuationRuleModel?,
     defaultCurrency: String,
     categories: List<CategoryModel>,
     countries: List<CountryModel>,
+    replacementSettings: org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings,
     onDismiss: () -> Unit,
     onSave: (ValuationRuleModel) -> Unit,
 ) {
@@ -629,6 +659,27 @@ private fun AddEditValuationRuleDialog(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
+                        )
+                    }
+                    val parsedBulkFloor =
+                        org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseNonNegativeDouble(
+                            floorStr,
+                        )
+                    if (parsedBulkFloor != null) {
+                        val eff = replacementSettings.effectiveFor(categoryId)
+                        val derivedRepl = eff.deriveFromResale(parsedBulkFloor)
+                        val catName = categoryId?.let { id -> categories.firstOrNull { it.id == id }?.name }
+                        val sourceLabel =
+                            if (categoryId != null && categoryId in replacementSettings.categoryOverrides && catName != null) {
+                                "$catName override: ${eff.multiplier}× / ${formatTwoDecimals(eff.floor)} floor"
+                            } else {
+                                "DB default: ${eff.multiplier}× / ${formatTwoDecimals(eff.floor)} floor"
+                            }
+                        val derivedStr = formatTwoDecimals(derivedRepl)
+                        Text(
+                            text = "Derived replacement (without baseline/override): $defaultCurrency $derivedStr ($sourceLabel)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }

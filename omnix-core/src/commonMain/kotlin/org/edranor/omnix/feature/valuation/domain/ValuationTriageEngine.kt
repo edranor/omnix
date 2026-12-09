@@ -64,6 +64,7 @@ data class BatchRulePreviewItem(
     val basis: ValuationBasis?,
     val ruleName: String?,
     val skippedReason: String? = null,
+    val projectedReplacementValue: Double? = null,
 ) {
     /** True when this item is eligible to be updated by a batch rule application. */
     val isApplicable: Boolean
@@ -439,6 +440,7 @@ object ValuationTriageEngine {
         ratesToBase: Map<String, Double>,
         baseCurrency: String,
         protectedStorefrontInventoryIds: Set<String> = emptySet(),
+        replacementSettings: ResolvedReplacementSettings? = null,
     ): List<BatchRulePreviewItem> {
         if (rules.isEmpty()) return emptyList()
 
@@ -514,6 +516,22 @@ object ValuationTriageEngine {
                     ratesToBase = ratesToBase,
                 ) ?: return@mapNotNull null
 
+            val effectiveDefaults = replacementSettings?.effectiveFor(ref.categoryId?.value)
+            val projectedReplacement =
+                ValuationWorkbenchEngine.resolveReplacementValue(
+                    targetCurrency = itemCurrency,
+                    ratesToBase = ratesToBase,
+                    itemCurrency = itemCurrency,
+                    replacementValueOverride = item.replacementValue,
+                    currentValue = suggestion.amount,
+                    marketState = inferredState,
+                    baselines = baselines,
+                    replacementMultiplier =
+                        effectiveDefaults?.multiplier ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_MULTIPLIER,
+                    replacementFloor =
+                        effectiveDefaults?.floor ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR,
+                )?.amount
+
             BatchRulePreviewItem(
                 inventoryItemId = item.id,
                 referenceItemId = refId,
@@ -526,6 +544,7 @@ object ValuationTriageEngine {
                 basis = suggestion.basis,
                 ruleName = matchedRule.name,
                 skippedReason = null,
+                projectedReplacementValue = projectedReplacement,
             )
         }
     }

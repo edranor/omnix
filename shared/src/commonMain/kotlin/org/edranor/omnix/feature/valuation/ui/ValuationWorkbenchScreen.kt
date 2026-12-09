@@ -72,6 +72,7 @@ fun ValuationWorkbenchScreen(
     onBack: () -> Unit,
     onOpenReferenceItem: (String) -> Unit,
     initialCategoryId: String? = null,
+    onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     viewModel: ValuationToolsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -178,6 +179,10 @@ fun ValuationWorkbenchScreen(
                                     },
                                     onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                                     onOpenReferenceItem = onOpenReferenceItem,
+                                    onSelectImportFile = onSelectFile,
+                                    onReadImportFile = { path -> viewModel.readImportTextFile(path) },
+                                    onPreviewBaselineImport = { raw, opts -> viewModel.previewBaselineImport(raw, opts) },
+                                    onCommitBaselineImport = { rows -> viewModel.commitBaselineImport(rows) },
                                 ),
                         )
                     else ->

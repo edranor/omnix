@@ -114,6 +114,13 @@ internal data class QuickPricingGridCallbacks(
     val onDeleteBaseline: (baselineId: String, referenceItemId: String, marketState: String) -> Unit,
     val onLoadImageBlob: suspend (String) -> ByteArray?,
     val onOpenReferenceItem: (String) -> Unit,
+    val onSelectImportFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    val onReadImportFile: (suspend (String) -> String?)? = null,
+    val onPreviewBaselineImport: (
+        suspend (String, org.edranor.omnix.feature.valuation.domain.BaselineImportOptions) ->
+        org.edranor.omnix.feature.valuation.domain.CatalogBaselineImportPreview
+    )? = null,
+    val onCommitBaselineImport: ((List<org.edranor.omnix.feature.valuation.domain.BaselineImportPreviewRow>) -> Unit)? = null,
 )
 
 /** Option entry rendered inside [SelectableDropdownPill]. */
@@ -135,6 +142,7 @@ internal fun QuickPricingGridTab(
     val rowFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var searchModeRawText by remember { mutableStateOf(false) }
     var showAdvancedSearch by remember { mutableStateOf(false) }
+    var showImportBaselinesDialog by remember { mutableStateOf(false) }
     var pendingTargetChange by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val grid = state.quickPricingGrid
@@ -265,6 +273,12 @@ internal fun QuickPricingGridTab(
             onRequestTargetChange = ::requestTargetChange,
             onUpdateGridState = callbacks.onUpdateGridState,
             onSaveBaselinesBatch = callbacks.onSaveBaselinesBatch,
+            onOpenImportDialog =
+                if (callbacks.onPreviewBaselineImport != null && callbacks.onCommitBaselineImport != null) {
+                    { showImportBaselinesDialog = true }
+                } else {
+                    null
+                },
         )
 
         QuickPricingColumnHeader(
@@ -321,6 +335,23 @@ internal fun QuickPricingGridTab(
                 )
             }
         }
+    }
+
+    if (showImportBaselinesDialog && callbacks.onPreviewBaselineImport != null && callbacks.onCommitBaselineImport != null) {
+        CatalogBaselineImportDialog(
+            state = state,
+            initialCatalogSource = catalogSource,
+            initialEditionYear = selectedEditionYear,
+            initialCurrency = activeCurrency,
+            callbacks =
+                BaselineImportDialogCallbacks(
+                    onSelectFile = callbacks.onSelectImportFile,
+                    onReadFile = { path -> callbacks.onReadImportFile?.invoke(path) },
+                    onPreview = callbacks.onPreviewBaselineImport,
+                    onCommit = callbacks.onCommitBaselineImport,
+                    onDismiss = { showImportBaselinesDialog = false },
+                ),
+        )
     }
 
     if (showAdvancedSearch) {
@@ -510,6 +541,7 @@ private fun QuickPricingTargetStrip(
     onRequestTargetChange: (() -> Unit) -> Unit,
     onUpdateGridState: ((QuickPricingGridState) -> QuickPricingGridState) -> Unit,
     onSaveBaselinesBatch: (List<CatalogBaselineModel>) -> Unit,
+    onOpenImportDialog: (() -> Unit)? = null,
 ) {
     val publisherOptions =
         remember(state.publishers) {
@@ -678,6 +710,11 @@ private fun QuickPricingTargetStrip(
                     Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Save All Modified (${pendingBatchBaselines.size})")
+                }
+            }
+            if (onOpenImportDialog != null) {
+                OutlinedButton(onClick = onOpenImportDialog) {
+                    Text("Import CSV / JSON")
                 }
             }
         }

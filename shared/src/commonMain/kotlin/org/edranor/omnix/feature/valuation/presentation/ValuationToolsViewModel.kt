@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
@@ -46,12 +47,17 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepos
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 import org.edranor.omnix.feature.valuation.data.MetalSpotRateService
+import org.edranor.omnix.feature.valuation.domain.BaselineImportOptions
+import org.edranor.omnix.feature.valuation.domain.BaselineImportPreviewRow
 import org.edranor.omnix.feature.valuation.domain.BatchRulePreviewItem
+import org.edranor.omnix.feature.valuation.domain.CatalogBaselineImportEngine
+import org.edranor.omnix.feature.valuation.domain.CatalogBaselineImportPreview
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.CompValuationDriftItem
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
 import org.edranor.omnix.feature.valuation.domain.QuickPricingSort
+import org.edranor.omnix.feature.valuation.domain.ReplacementDefaults
 import org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings
 import org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings
 import org.edranor.omnix.feature.valuation.domain.TriageCategory
@@ -116,6 +122,20 @@ data class ValuationToolsUiState(
     val isFetchingSpotRates: Boolean = false,
     val canFetchSpotRatesOnline: Boolean = false,
     val protectedStorefrontCount: Int = 0,
+    val replacementSettings: ResolvedReplacementSettings =
+        ResolvedReplacementSettings(
+            databaseDefault =
+                ReplacementDefaults(
+                    SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
+                    SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+                ),
+            appDefault =
+                ReplacementDefaults(
+                    SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
+                    SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
+                ),
+            hasDatabaseOverride = false,
+        ),
 )
 
 /**
@@ -134,6 +154,7 @@ class ValuationToolsViewModel(
     private val metalSpotRateService: MetalSpotRateService? = null,
     private val settingsRepository: SettingsRepository? = null,
     private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
+    private val externalToolsLauncher: ExternalToolsLauncher? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ValuationToolsUiState(canFetchSpotRatesOnline = metalSpotRateService != null))
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
@@ -209,7 +230,7 @@ class ValuationToolsViewModel(
                     referenceItemsById = refMap,
                     categoryReplacementOverrides = replacementSettings.categoryOverrides,
                 )
-            val preview = computeBatchPreview(refMap, baselinesByRef, rules, currencies, baseCurrency)
+            val preview = computeBatchPreview(refMap, baselinesByRef, rules, currencies, baseCurrency, replacementSettings)
             val compSummaries =
                 ValuationTriageEngine.summarizeMarketComps(
                     marketComps = allComps,
@@ -253,6 +274,7 @@ class ValuationToolsViewModel(
                     batchPreviewItems = preview,
                     compSummaries = compSummaries,
                     protectedStorefrontCount = protectedIds.size,
+                    replacementSettings = replacementSettings,
                 )
             }
         }
@@ -643,6 +665,57 @@ class ValuationToolsViewModel(
         )
     }
 
+    /** Reads a UTF-8 text file from disk on [Dispatchers.IO] for CSV/JSON catalog baseline imports. */
+    suspend fun readImportTextFile(fullPath: String): String? =
+        withContext(Dispatchers.IO) {
+            val normalized = fullPath.trim()
+            if (normalized.isEmpty()) return@withContext null
+            val sepIdx = maxOf(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'))
+            val dir = if (sepIdx > 0) normalized.substring(0, sepIdx) else "."
+            val fileName = if (sepIdx >= 0) normalized.substring(sepIdx + 1) else normalized
+            externalToolsLauncher?.readTextFile(dir, fileName)
+        }
+
+    /** Parses CSV or JSON baseline content and matches rows off the main thread. */
+    suspend fun previewBaselineImport(
+        rawContent: String,
+        options: BaselineImportOptions,
+    ): CatalogBaselineImportPreview =
+        withContext(Dispatchers.Default) {
+            val currentState = _state.value
+            val allRefs = (currentState.referenceItems + currentState.quickPricingResults).distinctBy { it.id }
+            val parsed = CatalogBaselineImportEngine.parseAuto(rawContent, options)
+            CatalogBaselineImportEngine.buildPreview(
+                parseResult = parsed,
+                referenceItems = allRefs,
+                baselinesByRefId = currentState.baselinesByRefId,
+                options = options,
+            )
+        }
+
+    /** Commits approved [rows] from a CSV/JSON baseline import preview and refreshes in place. */
+    fun commitBaselineImport(rows: List<BaselineImportPreviewRow>) {
+        if (rows.isEmpty()) return
+        val existingByRef = _state.value.baselinesByRefId
+        val baselines =
+            rows.map { row ->
+                val existing =
+                    existingByRef[row.referenceItemId].orEmpty().firstOrNull { b ->
+                        b.marketState.equals(row.marketState, ignoreCase = true) &&
+                            b.catalogSource.equals(row.catalogSource, ignoreCase = true)
+                    }
+                CatalogBaselineModel(
+                    id = existing?.id ?: "",
+                    referenceItemId = row.referenceItemId,
+                    marketState = row.marketState,
+                    catalogValue = row.newValue,
+                    currencyCode = row.currencyCode,
+                    catalogSource = row.catalogSource,
+                )
+            }
+        saveQuickBaselinesBatch(baselines)
+    }
+
     /** Loads an image blob from local/database storage for reference item thumbnails. */
     suspend fun loadImageBlob(id: String): ByteArray? = imageRepository?.getImageBlob(id)
 
@@ -696,10 +769,24 @@ class ValuationToolsViewModel(
                 currencies = currentState.currencies,
                 baseCurrency = currentState.baseCurrency,
             )
+        val ratesToBase = currentState.currencies.associate { it.code.uppercase() to it.rateToBase }
+        val updatedSummary =
+            ValuationTriageEngine.computePortfolioSummary(
+                inventoryItems = cachedInventory,
+                triageItems = currentState.triageItems,
+                ratesToBase = ratesToBase,
+                baseCurrency = currentState.baseCurrency,
+                baselinesByRefId = updatedByRef,
+                replacementMultiplier = currentState.replacementSettings.databaseDefault.multiplier,
+                replacementFloor = currentState.replacementSettings.databaseDefault.floor,
+                referenceItemsById = refMap,
+                categoryReplacementOverrides = currentState.replacementSettings.categoryOverrides,
+            )
         _state.update {
             it.copy(
                 baselinesByRefId = updatedByRef,
                 batchPreviewItems = updatedPreview,
+                portfolioSummary = updatedSummary,
                 quickPricingGrid = it.quickPricingGrid.copy(draftValues = it.quickPricingGrid.draftValues - clearedDraftKeys),
                 statusMessage = message,
             )
@@ -735,6 +822,7 @@ class ValuationToolsViewModel(
         rules: List<ValuationRuleModel>,
         currencies: List<CurrencyModel>,
         baseCurrency: String,
+        replacementSettings: ResolvedReplacementSettings = _state.value.replacementSettings,
     ): List<BatchRulePreviewItem> =
         ValuationTriageEngine.previewBatchRules(
             inventoryItems = cachedInventory,
@@ -744,6 +832,7 @@ class ValuationToolsViewModel(
             ratesToBase = currencies.associate { it.code.uppercase() to it.rateToBase },
             baseCurrency = baseCurrency,
             protectedStorefrontInventoryIds = cachedProtectedIds,
+            replacementSettings = replacementSettings,
         )
 
     companion object {

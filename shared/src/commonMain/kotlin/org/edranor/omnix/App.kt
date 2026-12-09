@@ -521,6 +521,7 @@ fun App(
                                         )
                                     },
                                     initialCategoryId = activeCategoryId,
+                                    onSelectFile = onSelectFile,
                                 )
                             }
                             is AppDestination.TransformationRules ->

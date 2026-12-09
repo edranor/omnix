@@ -232,5 +232,10 @@ class SettingsReplacementDefaultsTest {
         val snap3 = ReplacementValuationSettings.load(db, appSettings)
         assertFalse("cat_stamps" in snap3.rawCategoryOverrides)
         assertEquals(ReplacementDefaults(1.9, 0.25), snap3.effectiveFor("cat_stamps"))
+
+        // deriveFromResale respects both multiplier and floor
+        val stampDefaults = ReplacementDefaults(multiplier = 2.0, floor = 0.05)
+        assertEquals(0.05, stampDefaults.deriveFromResale(0.01), 0.0001)
+        assertEquals(1.00, stampDefaults.deriveFromResale(0.50), 0.0001)
     }
 }
