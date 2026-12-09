@@ -96,6 +96,7 @@ sealed interface InventoryAllocationIntent {
         val customAttributesMap: Map<String, String>,
         val locationQuantities: List<InventoryItemLocationQuantityModel>,
         val currentValue: Double? = null,
+        val replacementValue: Double? = null,
         val acquiredFrom: String? = null,
         val soldPrice: Double? = null,
         val soldDate: String? = null,
@@ -127,6 +128,7 @@ sealed interface InventoryAllocationIntent {
         val customAttributesMap: Map<String, String>,
         val locationQuantities: List<InventoryItemLocationQuantityModel>,
         val currentValue: Double? = null,
+        val replacementValue: Double? = null,
         val acquiredFrom: String? = null,
         val soldPrice: Double? = null,
         val soldDate: String? = null,
@@ -508,6 +510,7 @@ class InventoryAllocationViewModel(
             costAdditional = intent.costAdditional,
             originalPurchasePrice = intent.originalPurchasePrice,
             currentValue = intent.currentValue,
+            replacementValue = intent.replacementValue,
             soldPrice = intent.soldPrice,
             certService = intent.certService,
             certNumber = intent.certNumber,
@@ -525,6 +528,7 @@ class InventoryAllocationViewModel(
                 originalPurchasePrice = intent.originalPurchasePrice,
                 originalCurrency = intent.originalCurrency,
                 currentValue = intent.currentValue,
+                replacementValue = intent.replacementValue,
                 soldPrice = intent.soldPrice,
             )
         val certification =
@@ -638,6 +642,7 @@ class InventoryAllocationViewModel(
             costAdditional = intent.costAdditional,
             originalPurchasePrice = intent.originalPurchasePrice,
             currentValue = intent.currentValue,
+            replacementValue = intent.replacementValue,
             soldPrice = intent.soldPrice,
             certService = intent.certService,
             certNumber = intent.certNumber,
@@ -655,6 +660,7 @@ class InventoryAllocationViewModel(
                 originalPurchasePrice = intent.originalPurchasePrice,
                 originalCurrency = intent.originalCurrency,
                 currentValue = intent.currentValue,
+                replacementValue = intent.replacementValue,
                 soldPrice = intent.soldPrice,
             )
         val certification =
@@ -734,6 +740,7 @@ class InventoryAllocationViewModel(
         costAdditional: Double?,
         originalPurchasePrice: Double?,
         currentValue: Double?,
+        replacementValue: Double?,
         soldPrice: Double?,
         certService: String?,
         certNumber: String?,
@@ -753,6 +760,7 @@ class InventoryAllocationViewModel(
         require(costAdditional == null || costAdditional >= 0.0) { "Additional costs cannot be negative" }
         require(originalPurchasePrice == null || originalPurchasePrice >= 0.0) { "Original purchase price cannot be negative" }
         require(currentValue == null || currentValue >= 0.0) { "Current value cannot be negative" }
+        require(replacementValue == null || replacementValue >= 0.0) { "Replacement value cannot be negative" }
         require(soldPrice == null || soldPrice >= 0.0) { "Sold price cannot be negative" }
 
         val hasAnyCert = listOf(certService, certNumber, certGrade, certUrl).any { !it.isNullOrBlank() }
@@ -772,6 +780,7 @@ class InventoryAllocationViewModel(
         originalPurchasePrice: Double?,
         originalCurrency: String?,
         currentValue: Double?,
+        replacementValue: Double?,
         soldPrice: Double?,
     ): FinancialDetails? {
         if (explicitFinancialDetails != null) return explicitFinancialDetails
@@ -779,6 +788,7 @@ class InventoryAllocationViewModel(
             listOf(
                 purchasePrice,
                 currentValue,
+                replacementValue,
                 soldPrice,
                 originalPurchasePrice,
                 originalCurrency,
@@ -797,6 +807,7 @@ class InventoryAllocationViewModel(
             originalCurrency = originalCurrency,
             costAdditional = costAdditional ?: 0.0,
             currentValue = currentValue,
+            replacementValue = replacementValue,
             soldPrice = soldPrice,
             realizedGainLoss = soldPrice?.let { it - totalCost },
             unrealizedGainLoss = currentValue?.let { it - totalCost },

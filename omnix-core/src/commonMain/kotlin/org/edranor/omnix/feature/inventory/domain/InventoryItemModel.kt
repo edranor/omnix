@@ -39,6 +39,7 @@ data class FinancialDetails(
     val originalCurrency: String? = null,
     val costAdditional: Double? = 0.0,
     val currentValue: Double? = null,
+    val replacementValue: Double? = null,
     val soldPrice: Double? = null,
     val realizedGainLoss: Double? = null,
     val unrealizedGainLoss: Double? = null,
@@ -86,6 +87,7 @@ data class InventoryItemModel(
 ) {
     val purchasePrice: Double? get() = financialDetails?.purchasePrice
     val currentValue: Double? get() = financialDetails?.currentValue
+    val replacementValue: Double? get() = financialDetails?.replacementValue
     val soldPrice: Double? get() = financialDetails?.soldPrice
     val realizedGainLoss: Double? get() = financialDetails?.realizedGainLoss
     val unrealizedGainLoss: Double? get() = financialDetails?.unrealizedGainLoss

@@ -29,6 +29,78 @@ import kotlin.math.round
  * - Side-by-side auditable [ValuationSuggestion] assembly for the Assisted Value Picker
  */
 object ValuationWorkbenchEngine {
+    const val DEFAULT_REPLACEMENT_MULTIPLIER: Double = 1.5
+    const val DEFAULT_REPLACEMENT_FLOOR: Double = 0.10
+
+    /**
+     * Resolves a specimen's replacement / insurance value in [targetCurrency] using the hybrid hierarchy:
+     * 1. Explicit per-item [replacementValueOverride] (if set)
+     * 2. 100% of matching state catalog baseline (if logged)
+     * 3. Derived from [currentValue]: `max(currentValue * replacementMultiplier, replacementFloor)`
+     */
+    @Suppress("LongParameterList")
+    fun resolveReplacementValue(
+        targetCurrency: String,
+        ratesToBase: Map<String, Double>,
+        itemCurrency: String = targetCurrency,
+        replacementValueOverride: Double? = null,
+        currentValue: Double? = null,
+        marketState: String? = null,
+        baselines: List<CatalogBaselineModel> = emptyList(),
+        replacementMultiplier: Double = DEFAULT_REPLACEMENT_MULTIPLIER,
+        replacementFloor: Double = DEFAULT_REPLACEMENT_FLOOR,
+    ): ResolvedReplacementValue? {
+        val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
+        val normalizedItemCurrency = itemCurrency.trim().uppercase().ifBlank { normalizedTarget }
+        val normalizedState = marketState?.trim()?.lowercase()
+
+        if (replacementValueOverride != null && replacementValueOverride >= 0.0) {
+            val converted =
+                convertCurrency(replacementValueOverride, normalizedItemCurrency, normalizedTarget, ratesToBase)
+                    ?: replacementValueOverride
+            return ResolvedReplacementValue(
+                amount = roundCents(converted),
+                currencyCode = normalizedTarget,
+                source = ReplacementValueSource.OVERRIDE,
+                explanation = "Manual replacement override",
+            )
+        }
+
+        val matchingBaseline =
+            if (!normalizedState.isNullOrBlank()) {
+                baselines.firstOrNull { it.marketState.equals(normalizedState, ignoreCase = true) }
+            } else {
+                baselines.firstOrNull()
+            }
+        if (matchingBaseline != null) {
+            val baselineConverted =
+                convertCurrency(matchingBaseline.catalogValue, matchingBaseline.currencyCode, normalizedTarget, ratesToBase)
+            if (baselineConverted != null && baselineConverted >= 0.0) {
+                return ResolvedReplacementValue(
+                    amount = roundCents(baselineConverted),
+                    currencyCode = normalizedTarget,
+                    source = ReplacementValueSource.CATALOG_BASELINE,
+                    explanation = "100% of ${matchingBaseline.catalogSource} (${MarketStates.displayName(matchingBaseline.marketState)})",
+                )
+            }
+        }
+
+        if (currentValue != null && currentValue >= 0.0) {
+            val resaleInTarget =
+                convertCurrency(currentValue, normalizedItemCurrency, normalizedTarget, ratesToBase)
+                    ?: currentValue
+            val derived = maxOf(resaleInTarget * replacementMultiplier, replacementFloor)
+            return ResolvedReplacementValue(
+                amount = roundCents(derived),
+                currencyCode = normalizedTarget,
+                source = ReplacementValueSource.DERIVED_FROM_RESALE,
+                explanation = "Derived (${replacementMultiplier}x resale, min ${formatMoney(replacementFloor, normalizedTarget)})",
+            )
+        }
+
+        return null
+    }
+
     /**
      * Converts [amount] from [fromCurrency] to [toCurrency] using a map of `currencyCode -> rateToBase`
      * (where `rateToBase` is the value of 1 unit of that currency in the workspace base currency).

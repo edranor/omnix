@@ -223,8 +223,12 @@ private fun ValuationSummaryStrip(summary: ValuationPortfolioSummary) {
                 value = "${summary.valuedCount}/${summary.ownedCount} (${summary.coveragePercent}%)",
             )
             SummaryMetricChip(
-                label = "Estimated Value",
+                label = "Est. Resale",
                 value = "$currency ${formatTwoDecimals(summary.totalEstimatedValue)}",
+            )
+            SummaryMetricChip(
+                label = "Est. Replacement",
+                value = "$currency ${formatTwoDecimals(summary.totalReplacementValue)}",
             )
             SummaryMetricChip(
                 label = "Cost Basis",

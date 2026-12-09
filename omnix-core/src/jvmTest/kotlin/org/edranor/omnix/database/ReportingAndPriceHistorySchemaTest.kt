@@ -313,6 +313,7 @@ class ReportingAndPriceHistorySchemaTest {
             original_currency = null,
             cost_additional = null,
             current_value = 80.0,
+            replacement_value = null,
             sold_price = null,
         )
         queries.insertInventoryItemCertification(
@@ -372,6 +373,7 @@ class ReportingAndPriceHistorySchemaTest {
             original_currency = null,
             cost_additional = 15.0,
             current_value = 180.0,
+            replacement_value = null,
             sold_price = null,
         )
 
@@ -385,6 +387,7 @@ class ReportingAndPriceHistorySchemaTest {
             original_currency = null,
             cost_additional = null,
             current_value = 70.0,
+            replacement_value = null,
             sold_price = null,
         )
 
@@ -398,6 +401,7 @@ class ReportingAndPriceHistorySchemaTest {
             original_currency = null,
             cost_additional = null,
             current_value = 250.0,
+            replacement_value = null,
             sold_price = null,
         )
 

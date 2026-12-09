@@ -42,6 +42,7 @@ fun GetInventorySummaryForReferenceItem.toDomainModel(): InventorySummaryModel {
             currency,
             purchase_price,
             current_value,
+            replacement_value,
             sold_price,
             cost_additional,
             original_purchase_price,
@@ -57,6 +58,7 @@ fun GetInventorySummaryForReferenceItem.toDomainModel(): InventorySummaryModel {
                 originalCurrency = original_currency,
                 costAdditional = cost_additional,
                 currentValue = current_value,
+                replacementValue = replacement_value,
                 soldPrice = sold_price,
                 realizedGainLoss = realized_gain_loss,
                 unrealizedGainLoss = unrealized_gain_loss,
@@ -134,6 +136,7 @@ fun Inventory_item_view.toDomainModel(): InventoryItemModel {
             original_currency,
             cost_additional,
             current_value,
+            replacement_value,
             sold_price,
         ).any { it != null }
     val financials =
@@ -145,6 +148,7 @@ fun Inventory_item_view.toDomainModel(): InventoryItemModel {
                 originalCurrency = original_currency,
                 costAdditional = cost_additional,
                 currentValue = current_value,
+                replacementValue = replacement_value,
                 soldPrice = sold_price,
                 realizedGainLoss = realized_gain_loss,
                 unrealizedGainLoss = unrealized_gain_loss,

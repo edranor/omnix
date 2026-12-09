@@ -1595,6 +1595,7 @@ open class GenerateReportUseCase(
                         "year", "issue_year", "issueyear" -> "issueYear"
                         "face_value", "facevalue", "face_value_num" -> "faceValue"
                         "current_value", "currentvalue", "value" -> "currentValue"
+                        "replacement_value", "replacementvalue" -> "replacementValue"
                         "purchase_price", "purchaseprice", "price", "cost" -> "purchasePrice"
                         "sold_date", "solddate", "i.sold_date" -> "soldDate"
                         "sold_price", "soldprice", "i.sold_price" -> "soldPrice"
@@ -1781,6 +1782,7 @@ open class GenerateReportUseCase(
             mapOf(
                 "purchasePrice" to null,
                 "currentValue" to null,
+                "replacementValue" to null,
                 "costAdditional" to null,
                 "unrealizedGainLoss" to null,
                 "soldPrice" to null,
@@ -1789,9 +1791,19 @@ open class GenerateReportUseCase(
             )
         } else {
             val inv = details.inventoryItem
+            val resolvedReplacement =
+                org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
+                    .resolveReplacementValue(
+                        targetCurrency = inv.currency ?: "USD",
+                        ratesToBase = emptyMap(),
+                        itemCurrency = inv.currency ?: "USD",
+                        replacementValueOverride = inv.replacementValue,
+                        currentValue = details.currentValue,
+                    )?.amount
             mapOf(
                 "purchasePrice" to details.purchasePrice,
                 "currentValue" to details.currentValue,
+                "replacementValue" to resolvedReplacement,
                 "costAdditional" to inv.financialDetails?.costAdditional,
                 "unrealizedGainLoss" to details.unrealizedGainLoss,
                 "soldPrice" to details.soldPrice,
@@ -1837,6 +1849,7 @@ open class GenerateReportUseCase(
         val totalQuantity = items.sumOf { (it["quantity"] as? Number)?.toInt() ?: 1 }
         val totalPurchaseCost = if (redactFinancials) 0.0 else items.sumOf { (it["purchasePrice"] as? Number)?.toDouble() ?: 0.0 }
         val totalCurrentValue = if (redactFinancials) 0.0 else items.sumOf { (it["currentValue"] as? Number)?.toDouble() ?: 0.0 }
+        val totalReplacementValue = if (redactFinancials) 0.0 else items.sumOf { (it["replacementValue"] as? Number)?.toDouble() ?: 0.0 }
         val totalUnrealizedGain = if (redactFinancials) 0.0 else (totalCurrentValue - totalPurchaseCost)
         val totalSoldPrice = if (redactFinancials) 0.0 else items.sumOf { (it["soldPrice"] as? Number)?.toDouble() ?: 0.0 }
         val totalRealizedGain = if (redactFinancials) 0.0 else items.sumOf { (it["realizedGainLoss"] as? Number)?.toDouble() ?: 0.0 }
@@ -1898,6 +1911,7 @@ open class GenerateReportUseCase(
             "totalQuantity" to totalQuantity,
             "totalPurchaseCost" to totalPurchaseCost,
             "totalCurrentValue" to totalCurrentValue,
+            "totalReplacementValue" to totalReplacementValue,
             "totalUnrealizedGain" to totalUnrealizedGain,
             "totalSoldPrice" to totalSoldPrice,
             "totalRealizedGain" to totalRealizedGain,

@@ -343,6 +343,7 @@ class ValuationRepositoryImpl(
                         original_currency = null,
                         cost_additional = 0.0,
                         current_value = safeValue,
+                        replacement_value = null,
                         sold_price = null,
                     )
                 }
@@ -400,6 +401,7 @@ class ValuationRepositoryImpl(
                         original_currency = null,
                         cost_additional = 0.0,
                         current_value = null,
+                        replacement_value = null,
                         sold_price = null,
                     )
                 }

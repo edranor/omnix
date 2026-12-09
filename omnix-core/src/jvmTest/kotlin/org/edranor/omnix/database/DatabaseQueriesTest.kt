@@ -441,6 +441,7 @@ class DatabaseQueriesTest {
             original_currency = null,
             cost_additional = null,
             current_value = null,
+            replacement_value = null,
             sold_price = null,
         )
         queries.insertOrUpdateLocationQuantity("inv_full", "loc_box_1", 4)
@@ -612,6 +613,7 @@ class DatabaseQueriesTest {
             original_currency = null,
             cost_additional = null,
             current_value = null,
+            replacement_value = null,
             sold_price = null,
         )
         queries.insertOrUpdateLocationQuantity("inv_sum_1", "loc_storage", 5)
@@ -676,6 +678,7 @@ class DatabaseQueriesTest {
             original_currency = null,
             cost_additional = null,
             current_value = 250.0,
+            replacement_value = null,
             sold_price = null,
         )
         queries.insertOrUpdateLocationQuantity("inv_sum_enh_1", "loc_enh_vault", 1)
@@ -743,6 +746,7 @@ class DatabaseQueriesTest {
             original_currency = null,
             cost_additional = null,
             current_value = null,
+            replacement_value = null,
             sold_price = null,
         )
         queries.insertOrUpdateLocationQuantity("inv_img_item", "loc_box_img", 1)
@@ -1632,6 +1636,7 @@ class DatabaseQueriesTest {
                 original_currency = null,
                 cost_additional = 0.0,
                 current_value = 150.0,
+                replacement_value = null,
                 sold_price = if (status == "SOLD" || status == "TRADED") 180.0 else null,
             )
         }

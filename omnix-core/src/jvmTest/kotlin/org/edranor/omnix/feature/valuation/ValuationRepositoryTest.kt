@@ -155,6 +155,7 @@ class ValuationRepositoryTest {
                 original_currency = "GBP",
                 cost_additional = 2.0,
                 current_value = 145.0,
+                replacement_value = null,
                 sold_price = null,
             )
 

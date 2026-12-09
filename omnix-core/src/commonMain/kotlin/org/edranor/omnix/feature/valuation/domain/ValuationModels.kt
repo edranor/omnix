@@ -230,3 +230,23 @@ data class ValuationSuggestion(
     val currencyCode: String,
     val explanation: String,
 )
+
+/**
+ * Source explaining how a specimen's replacement / insurance value was resolved.
+ */
+@Serializable
+enum class ReplacementValueSource(val displayLabel: String) {
+    OVERRIDE("Manual Override"),
+    CATALOG_BASELINE("Catalog Baseline"),
+    DERIVED_FROM_RESALE("Derived from Resale"),
+}
+
+/**
+ * Resolved replacement / insurance value for a physical inventory specimen.
+ */
+data class ResolvedReplacementValue(
+    val amount: Double,
+    val currencyCode: String,
+    val source: ReplacementValueSource,
+    val explanation: String,
+)

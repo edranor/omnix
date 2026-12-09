@@ -202,6 +202,7 @@ class ThemeRepositoryImplTest {
                 original_currency = "USD",
                 cost_additional = 0.0,
                 current_value = 25.0,
+                replacement_value = null,
                 sold_price = null,
             )
 
@@ -282,6 +283,7 @@ class ThemeRepositoryImplTest {
                 original_currency = "USD",
                 cost_additional = 0.0,
                 current_value = 40.0,
+                replacement_value = null,
                 sold_price = null,
             )
             database.collectiblesQueries.insertInventoryItem(

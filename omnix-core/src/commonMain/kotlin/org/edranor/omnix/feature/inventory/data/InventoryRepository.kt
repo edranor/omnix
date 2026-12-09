@@ -148,6 +148,7 @@ class InventoryRepositoryImpl(
                                 original_currency = fin.originalCurrency,
                                 cost_additional = fin.costAdditional ?: 0.0,
                                 current_value = fin.currentValue,
+                                replacement_value = fin.replacementValue,
                                 sold_price = fin.soldPrice,
                             )
                         } else {
@@ -241,6 +242,7 @@ class InventoryRepositoryImpl(
                                 original_currency = fin.originalCurrency,
                                 cost_additional = fin.costAdditional ?: 0.0,
                                 current_value = fin.currentValue,
+                                replacement_value = fin.replacementValue,
                                 sold_price = fin.soldPrice,
                             )
                         } else {
@@ -316,6 +318,7 @@ class InventoryRepositoryImpl(
                         original_currency = fin.originalCurrency,
                         cost_additional = fin.costAdditional ?: 0.0,
                         current_value = fin.currentValue,
+                        replacement_value = fin.replacementValue,
                         sold_price = fin.soldPrice,
                     )
                 } else {

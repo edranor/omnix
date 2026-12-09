@@ -133,6 +133,7 @@ fun InventoryAllocationDialog(
     var originalCurrencyStr by remember { mutableStateOf("") }
     var acquisitionDateStr by remember { mutableStateOf("") }
     var currentValueStr by remember { mutableStateOf("") }
+    var replacementValueStr by remember { mutableStateOf("") }
     var acquiredFromStr by remember { mutableStateOf("") }
     var soldPriceStr by remember { mutableStateOf("") }
     var soldDateStr by remember { mutableStateOf("") }
@@ -217,6 +218,7 @@ fun InventoryAllocationDialog(
             originalCurrencyStr = item.financialDetails?.originalCurrency ?: ""
             acquisitionDateStr = item.acquisitionDate ?: ""
             currentValueStr = item.financialDetails?.currentValue?.toString() ?: ""
+            replacementValueStr = item.financialDetails?.replacementValue?.toString() ?: ""
             acquiredFromStr = item.acquiredFrom ?: ""
             soldPriceStr = item.financialDetails?.soldPrice?.toString() ?: ""
             soldDateStr = item.soldDate ?: ""
@@ -651,6 +653,28 @@ fun InventoryAllocationDialog(
                                             }
                                         }
                                         1 -> {
+                                            val valState = resolvedValuationViewModel?.state?.collectAsState()?.value
+                                            val inferredMarketState =
+                                                org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
+                                                    .inferMarketStateFromCondition(
+                                                        conditions.firstOrNull { it.id == selectedConditionId }?.code
+                                                            ?: state.value.editingItem?.conditionCode,
+                                                    )
+                                            val derivedReplacement =
+                                                org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
+                                                    .resolveReplacementValue(
+                                                        targetCurrency = currency,
+                                                        ratesToBase = valState?.ratesToBase ?: emptyMap(),
+                                                        itemCurrency = currency,
+                                                        replacementValueOverride = null,
+                                                        currentValue = currentValueStr.toDoubleOrNull(),
+                                                        marketState = inferredMarketState,
+                                                        baselines = valState?.catalogBaselines.orEmpty(),
+                                                    )
+                                            val derivedHint =
+                                                derivedReplacement?.let {
+                                                    "Auto: ${it.currencyCode} ${org.edranor.omnix.feature.valuation.ui.formatTwoDecimals(it.amount)} (${it.source.displayLabel})"
+                                                } ?: "Auto from catalog or resale"
                                             InventoryFinancialsSection(
                                                 selectedStatus = selectedStatus,
                                                 purchasePriceStr = purchasePriceStr,
@@ -668,6 +692,9 @@ fun InventoryAllocationDialog(
                                                         pendingValuationNotes = null
                                                     }
                                                 },
+                                                replacementValueStr = replacementValueStr,
+                                                onReplacementValueChange = { replacementValueStr = it },
+                                                derivedReplacementHint = derivedHint,
                                                 acquiredFromStr = acquiredFromStr,
                                                 onAcquiredFromChange = { acquiredFromStr = it },
                                                 isDisposed = isDisposed,
@@ -857,6 +884,7 @@ fun InventoryAllocationDialog(
                                     val origCurr = originalCurrencyStr.takeIf { it.isNotBlank() }
                                     val acqDate = acquisitionDateStr.takeIf { it.isNotBlank() }
                                     val currVal = currentValueStr.toDoubleOrNull()
+                                    val replVal = replacementValueStr.toDoubleOrNull()
                                     val acqFrom = acquiredFromStr.takeIf { it.isNotBlank() }
                                     val soldVal = soldPriceStr.toDoubleOrNull()
                                     val sDate = soldDateStr.takeIf { it.isNotBlank() }
@@ -890,6 +918,7 @@ fun InventoryAllocationDialog(
                                                     customAttributesMap = dynamicValues.toMap(),
                                                     locationQuantities = locationQuantities,
                                                     currentValue = currVal,
+                                                    replacementValue = replVal,
                                                     acquiredFrom = acqFrom,
                                                     soldPrice = soldVal,
                                                     soldDate = sDate,
@@ -919,6 +948,7 @@ fun InventoryAllocationDialog(
                                                     customAttributesMap = dynamicValues.toMap(),
                                                     locationQuantities = locationQuantities,
                                                     currentValue = currVal,
+                                                    replacementValue = replVal,
                                                     acquiredFrom = acqFrom,
                                                     soldPrice = soldVal,
                                                     soldDate = sDate,

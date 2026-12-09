@@ -188,6 +188,7 @@ class ValuationToolsViewModel(
                     triageItems = triage,
                     ratesToBase = ratesToBase,
                     baseCurrency = baseCurrency,
+                    baselinesByRefId = baselinesByRef,
                 )
             val preview = computeBatchPreview(refMap, baselinesByRef, rules, currencies, baseCurrency)
             val compSummaries =
@@ -200,17 +201,10 @@ class ValuationToolsViewModel(
                     protectedStorefrontInventoryIds = protectedIds,
                 )
 
-            val refreshCategoryId = _state.value.quickPricingCategoryId
-            val refreshQuery = _state.value.quickPricingQuery
-            val refreshCountryId = _state.value.quickPricingCountryId
+            val (refreshQuery, refreshCategoryId, refreshCountryId) =
+                Triple(_state.value.quickPricingQuery, _state.value.quickPricingCategoryId, _state.value.quickPricingCountryId)
             val (qpResults, qpCount) =
-                loadQuickPricingResults(
-                    query = refreshQuery,
-                    categoryId = refreshCategoryId,
-                    countryId = refreshCountryId,
-                    countries = countries,
-                    fallbackAll = allRefs,
-                )
+                loadQuickPricingResults(refreshQuery, refreshCategoryId, refreshCountryId, countries, allRefs)
 
             val sortedPublishers = pricingPublishers.sortedBy { it.name.lowercase() }
             _state.update {
@@ -520,6 +514,7 @@ class ValuationToolsViewModel(
                 triageItems = triage,
                 ratesToBase = ratesToBase,
                 baseCurrency = currentState.baseCurrency,
+                baselinesByRefId = currentState.baselinesByRefId,
             )
         val preview =
             computeBatchPreview(

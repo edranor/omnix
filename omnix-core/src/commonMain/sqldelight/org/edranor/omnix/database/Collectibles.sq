@@ -537,6 +537,7 @@ SELECT
     iif.original_currency,
     iif.cost_additional,
     iif.current_value,
+    iif.replacement_value,
     iif.sold_price,
     COALESCE(iif.valuation_basis, 'MANUAL') AS valuation_basis,
     iif.valuation_reviewed_at,
@@ -851,6 +852,7 @@ CREATE TABLE inventory_item_financial (
     original_currency TEXT REFERENCES currency_rate(code) ON DELETE RESTRICT,
     cost_additional REAL DEFAULT 0.0 CHECK (cost_additional IS NULL OR cost_additional >= 0),
     current_value REAL CHECK (current_value IS NULL OR current_value >= 0),
+    replacement_value REAL CHECK (replacement_value IS NULL OR replacement_value >= 0),
     sold_price REAL CHECK (sold_price IS NULL OR sold_price >= 0),
     valuation_basis TEXT NOT NULL DEFAULT 'MANUAL',
     valuation_reviewed_at TEXT,
@@ -1675,8 +1677,8 @@ WHERE lot_id = :lotId;
 insertInventoryItemFinancial:
 INSERT INTO inventory_item_financial (
     inventory_item_id, currency, purchase_price, original_purchase_price, original_currency,
-    cost_additional, current_value, sold_price
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    cost_additional, current_value, replacement_value, sold_price
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(inventory_item_id) DO UPDATE SET
     currency = excluded.currency,
     purchase_price = excluded.purchase_price,
@@ -1684,6 +1686,7 @@ ON CONFLICT(inventory_item_id) DO UPDATE SET
     original_currency = excluded.original_currency,
     cost_additional = excluded.cost_additional,
     current_value = excluded.current_value,
+    replacement_value = excluded.replacement_value,
     sold_price = excluded.sold_price;
 
 deleteInventoryItemFinancial:
@@ -2360,6 +2363,7 @@ SELECT i.id,
        (SELECT COUNT(*) FROM inventory_item_image img WHERE img.inventory_item_id = i.id) AS image_count,
        i.custom_attributes,
        iif.current_value,
+       iif.replacement_value,
        i.acquired_from,
        iif.sold_price,
        i.sold_date,

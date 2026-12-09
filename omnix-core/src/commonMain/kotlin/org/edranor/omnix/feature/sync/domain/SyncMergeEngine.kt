@@ -164,6 +164,7 @@ class SyncMergeEngine(
                 original_currency = fin.originalCurrency,
                 cost_additional = fin.costAdditional ?: 0.0,
                 current_value = fin.currentValue,
+                replacement_value = null,
                 sold_price = fin.soldPrice,
             )
             count++

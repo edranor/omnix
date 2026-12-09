@@ -131,6 +131,7 @@ data class ValuationPortfolioSummary(
     val belowMeltCount: Int = 0,
     val staleCount: Int = 0,
     val totalEstimatedValue: Double = 0.0,
+    val totalReplacementValue: Double = 0.0,
     val totalCostBasis: Double = 0.0,
     val baseCurrency: String = "USD",
 ) {
@@ -221,11 +222,13 @@ object ValuationTriageEngine {
         triageItems: List<TriageItem>,
         ratesToBase: Map<String, Double>,
         baseCurrency: String,
+        baselinesByRefId: Map<String, List<CatalogBaselineModel>> = emptyMap(),
     ): ValuationPortfolioSummary {
         val owned = inventoryItems.filter { it.status in ACTIVE_OWNED_STATUSES }
         var valuedCount = 0
         var lockedCount = 0
         var totalEstimated = 0.0
+        var totalReplacement = 0.0
         var totalCost = 0.0
 
         for (item in owned) {
@@ -238,6 +241,20 @@ object ValuationTriageEngine {
             item.purchasePrice?.let { cost ->
                 totalCost += ValuationWorkbenchEngine.convertCurrency(cost, itemCurrency, baseCurrency, ratesToBase) ?: cost
             }
+            val inferredState = ValuationWorkbenchEngine.inferMarketStateFromCondition(item.conditionCode)
+            val resolvedReplacement =
+                ValuationWorkbenchEngine.resolveReplacementValue(
+                    targetCurrency = baseCurrency,
+                    ratesToBase = ratesToBase,
+                    itemCurrency = itemCurrency,
+                    replacementValueOverride = item.replacementValue,
+                    currentValue = item.currentValue,
+                    marketState = inferredState,
+                    baselines = item.referenceItemId?.let { baselinesByRefId[it] }.orEmpty(),
+                )
+            if (resolvedReplacement != null) {
+                totalReplacement += resolvedReplacement.amount
+            }
         }
 
         return ValuationPortfolioSummary(
@@ -248,6 +265,7 @@ object ValuationTriageEngine {
             belowMeltCount = triageItems.count { it.category == TriageCategory.BELOW_MELT },
             staleCount = triageItems.count { it.category == TriageCategory.STALE_REVIEW },
             totalEstimatedValue = totalEstimated,
+            totalReplacementValue = totalReplacement,
             totalCostBasis = totalCost,
             baseCurrency = baseCurrency,
         )

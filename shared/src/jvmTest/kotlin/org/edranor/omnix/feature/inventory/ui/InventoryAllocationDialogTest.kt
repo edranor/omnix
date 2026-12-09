@@ -446,9 +446,10 @@ class InventoryAllocationDialogTest {
             // Switch to Financials tab
             composeTestRule.onNodeWithText("Financials").performClick()
 
-            // Enter purchase price and current value
+            // Enter purchase price and resale / market value
             composeTestRule.onNodeWithText("Purchase Price").performTextInput("100")
-            composeTestRule.onNodeWithText("Current Value").performTextInput("150")
+            composeTestRule.onNodeWithText("Resale / Market Value").performTextInput("150")
+            composeTestRule.onAllNodesWithText("Replacement / Insurance Override").assertCountEquals(1)
 
             // Unrealized gain badge should appear (+50.0)
             composeTestRule.onAllNodesWithText("Unrealized Gain / Loss:").assertCountEquals(1)
@@ -580,6 +581,7 @@ class InventoryAllocationDialogTest {
                 original_currency = "GBP",
                 cost_additional = 12.5,
                 current_value = 120.0,
+                replacement_value = null,
                 sold_price = null,
             )
             database.collectiblesQueries.insertInventoryItemCertification(

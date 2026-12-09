@@ -21,7 +21,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +56,9 @@ fun InventoryFinancialsSection(
     onPurchasePriceChange: (String) -> Unit,
     currentValueStr: String,
     onCurrentValueChange: (String) -> Unit,
+    replacementValueStr: String = "",
+    onReplacementValueChange: (String) -> Unit = {},
+    derivedReplacementHint: String? = null,
     acquiredFromStr: String,
     onAcquiredFromChange: (String) -> Unit,
     isDisposed: Boolean,
@@ -209,45 +211,52 @@ fun InventoryFinancialsSection(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
             DesktopFormField(
-                label = "Current Value",
+                label = "Resale / Market Value",
                 value = currentValueStr,
                 onValueChange = onCurrentValueChange,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f),
             )
 
-            if (showUnrealized) {
-                val totalCost = (purchaseVal ?: 0.0) + costAddVal
-                val unrealized = currentVal - totalCost
-                val isGain = unrealized >= 0
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                    modifier = Modifier.weight(1f),
+            DesktopFormField(
+                label = "Replacement / Insurance Override",
+                value = replacementValueStr,
+                onValueChange = onReplacementValueChange,
+                placeholder = derivedReplacementHint,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        if (showUnrealized) {
+            val totalCost = (purchaseVal ?: 0.0) + costAddVal
+            val unrealized = currentVal - totalCost
+            val isGain = unrealized >= 0
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "Unrealized Gain / Loss:",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Text(
-                            "${if (isGain) "+" else ""}${((unrealized * 100).roundToInt() / 100.0)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                        )
-                    }
+                    Text(
+                        "Unrealized Gain / Loss:",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        "${if (isGain) "+" else ""}${((unrealized * 100).roundToInt() / 100.0)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
                 }
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
             }
         }
     }

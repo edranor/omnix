@@ -665,6 +665,7 @@ class DatabaseMigrationManager {
                         iif.original_currency,
                         iif.cost_additional,
                         iif.current_value,
+                        iif.replacement_value,
                         iif.sold_price,
                         COALESCE(iif.valuation_basis, 'MANUAL') AS valuation_basis,
                         iif.valuation_reviewed_at,

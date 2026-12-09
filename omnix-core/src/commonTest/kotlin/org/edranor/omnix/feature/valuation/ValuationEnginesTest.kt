@@ -22,6 +22,7 @@ import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
 import org.edranor.omnix.feature.valuation.domain.PreciousMetalSpec
+import org.edranor.omnix.feature.valuation.domain.ReplacementValueSource
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
 import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
@@ -295,5 +296,80 @@ class ValuationEnginesTest {
         assertTrue(coinLinks.any { it.templateId == "coinarchives" })
         assertTrue(coinLinks.any { it.templateId == "numista" })
         assertTrue(coinLinks.none { it.templateId == "hipstamp" })
+    }
+
+    @Test
+    fun resolveReplacementValuePrioritizesOverrideThenCatalogBaselineThenDerivedResale() {
+        val baselines =
+            listOf(
+                CatalogBaselineModel(
+                    id = "b1",
+                    referenceItemId = "r1",
+                    marketState = "used",
+                    catalogValue = 40.0,
+                    currencyCode = "USD",
+                    catalogSource = "SG 2026",
+                ),
+            )
+
+        // 1. Explicit per-item override wins over catalog baseline and resale
+        val override =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "USD",
+                ratesToBase = ratesToBase,
+                itemCurrency = "GBP",
+                replacementValueOverride = 50.0,
+                currentValue = 20.0,
+                marketState = "used",
+                baselines = baselines,
+            )
+        assertNotNull(override)
+        assertEquals(ReplacementValueSource.OVERRIDE, override.source)
+        assertEquals(62.50, override.amount, 0.01)
+
+        // 2. State catalog baseline wins when no override is set
+        val fromCatalog =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "USD",
+                ratesToBase = ratesToBase,
+                currentValue = 10.0,
+                marketState = "used",
+                baselines = baselines,
+            )
+        assertNotNull(fromCatalog)
+        assertEquals(ReplacementValueSource.CATALOG_BASELINE, fromCatalog.source)
+        assertEquals(40.0, fromCatalog.amount, 0.01)
+
+        // 3. Derived from resale applies multiplier (10.0 * 1.5 = 15.0)
+        val derivedScaled =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "USD",
+                ratesToBase = ratesToBase,
+                currentValue = 10.0,
+                marketState = "mint_unhinged",
+                baselines = baselines,
+            )
+        assertNotNull(derivedScaled)
+        assertEquals(ReplacementValueSource.DERIVED_FROM_RESALE, derivedScaled.source)
+        assertEquals(15.0, derivedScaled.amount, 0.01)
+
+        // 4. Derived from penny resale clamps to retail replacement floor (0.01 * 1.5 -> 0.10)
+        val derivedFloor =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "USD",
+                ratesToBase = ratesToBase,
+                currentValue = 0.01,
+            )
+        assertNotNull(derivedFloor)
+        assertEquals(ReplacementValueSource.DERIVED_FROM_RESALE, derivedFloor.source)
+        assertEquals(ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR, derivedFloor.amount, 0.001)
+
+        // 5. Returns null when no override, baseline, or resale exists
+        val empty =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "USD",
+                ratesToBase = ratesToBase,
+            )
+        assertEquals(null, empty)
     }
 }

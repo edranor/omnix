@@ -331,26 +331,42 @@ Keep track of where your collectibles live:
 ### Financial Tracking: Cost, Value & Sales
 Omnix helps you monitor your collection’s financial health:
 - **Purchase Tracking**: Record the purchase price, purchase date, and vendor/auction house.
-- **Current Valuation**: Update current market values to track appreciation over time.
+- **Resale & Replacement Valuation**: Track both realistic **Resale / Market Value** (`current_value`) for portfolio gain/loss and **Replacement / Insurance Value** (via an optional per-item override or automatic derivation) for insurance schedules.
 - **Sales & Dispositions**: When you sell, trade, or gift an item, mark its status as **Disposed / Sold**, enter the sale price and date, and Omnix will automatically compute your realized capital gain or loss.
 
 ### Valuation Assistant
-Omnix includes an offline-first **Valuation Assistant** that helps you research, calculate, and maintain realistic market values across stamps, coins, banknotes, and other collectibles:
+Omnix includes an offline-first **Valuation Assistant** that helps you research, calculate, and maintain realistic values across stamps, coins, banknotes, and other collectibles without needing to key in catalog prices for every item.
 
-1. **Reference Item Research (`Catalogs` tab → Valuation Assistant section):**
-   - **Research Live Comps:** 1-click links launch pre-filled searches for the selected item across relevant marketplaces (**eBay Sold**, **Delcampe**, plus **HipStamp** for stamps/covers, **CoinArchives** / **Numista** for coins/banknotes, and **Heritage Auctions**).
+#### How Valuation Works: Catalog Data vs. Physical Specimens
+- **Catalog (Reference) Items** hold **shared market evidence** grouped by condition/market state (e.g., `Used`, `MH`, `MNH`, `UNC`): published **State Catalog Baselines**, logged **Comparable Sales**, and precious-metal specs. If you own multiple copies of the same issue, you only record market data once.
+- **Inventory Items (Your Physical Copies)** hold your **actual appraisals**:
+  - **Resale / Market Value** (`current_value`): What you could realistically sell the copy for—used for portfolio totals and unrealized gain/loss.
+  - **Replacement / Insurance Override** (`replacement_value`, optional): An exact insured/retail figure for key pieces. When left blank, Omnix derives replacement value automatically using:
+    1. **100% of the matching State Catalog Baseline** (if logged), otherwise
+    2. **`max(1.5 × Resale Value, 0.10 retail floor)`**.
+
+#### The Three Valuation Surfaces
+1. **Reference Item Market Research (`Catalogs` tab — or inline in `Details` — → Market Data & Comparable Sales):**
+   - **Research Live Sales:** 1-click links launch pre-filled searches for the selected item across relevant marketplaces (**eBay Sold**, **Delcampe**, plus **HipStamp** for stamps/covers, **CoinArchives** / **Numista** for coins/banknotes, and **Heritage Auctions**).
    - **Precious Metal Melt Floor:** Automatically shown for coins and medals with weight and fineness specs when spot rates are set in **Settings > Financial**.
    - **State Catalog Baselines:** Log published catalog values separated by market state (e.g., `Used`, `CTO`, `Mint Hinged (MH)`, `Mint Never Hinged (MNH)`, `On Cover`, `UNC`, or any custom state).
-   - **Comparable Sales (Comps) Notebook:** Record realized sale prices (with shipping, date, state/grade, source, and optional URL). Omnix groups comps by market state and computes medians automatically; you can **Pin** key references or **Exclude** outliers without deleting them.
-2. **Assisted Valuation on Owned Copies (Inventory Financial Editor):**
-   - Infers your copy's market state from its condition and suggests values from logged comps medians, catalog baselines/rules, and melt floors.
-   - Click **Apply** to update the value and stamp its valuation basis and review date, toggle **Lock** to protect hand-priced items from batch updates, and audit past changes in **Valuation History**.
+   - **Comparable Sales Notebook:** Record actual realized sale prices (with shipping, date, state/grade, source, and optional URL). Omnix groups sales by market state and computes medians automatically; you can **Pin** key references or **Exclude** outliers without deleting them.
+2. **Specimen Valuation on Owned Copies (Inventory Financial Editor → Specimen Valuation):**
+   - Infers your copy's market state from its condition and displays side-by-side suggestions from **Comparable Sales** medians, **Catalog Rules / Baselines**, **Melt Value Floor**, **Face Value**, and **Cost Basis**.
+   - Click **Log Sale** or **Add Baseline** right inside the panel to record new market evidence without leaving the editor—suggestions update immediately.
+   - Click **Apply** to set the **Resale / Market Value** and stamp its valuation basis and review date, optionally enter a **Replacement / Insurance Override** (the placeholder previews the auto-derived figure), toggle **Lock** to protect hand-priced items from batch updates, and audit past changes in **Valuation History**.
 3. **Collection-Wide Tools (Navigation Drawer → Valuation Assistant):**
-   - **Portfolio Summary Strip:** Displays collection-wide valuation coverage, total estimated value vs. cost basis, unrealized gain/loss, locked count, and melt/stale alert counts in your base currency.
-   - **Needs Attention:** Surfaces the highest-impact items needing review with inline resolution — *High-Value Unvalued* (inline value entry), *Below Melt Floor* (1-click **Apply Melt** and **Apply All Melt Floors**), *Stale Review* (1-click **Still Valid**), and *Bulk Floor Candidates* (shortcut to **Rules & Batch Apply**).
-   - **Rules & Batch Apply:** Create and edit **% of Catalog** realization rules and **Bulk Floor** rules scoped by Category, Country, Year Range, and Market State; inspect and selectively check/uncheck items in the **Pre-Flight Diff**; and apply safely — locked items and items with active/reserved/queued Storefront listings are automatically skipped.
-   - **Catalog Pricing:** Rapidly enter state catalog baselines inline (single-state or **Side-by-Side** dual-state mode such as *Used* + *MNH*) with Publisher, Edition, Currency, thumbnails, prior-edition hints, and batch saving.
-   - **Comps & Spot:** View and fetch live precious-metal spot rates online alongside a collection-wide overview of logged market comps, highlighting items whose comps disagree with their current valuation with 1-click **Apply Median**.
+   - **Portfolio Summary Strip:** Displays valuation coverage, **Est. Resale**, **Est. Replacement**, **Cost Basis**, **Unrealized** gain/loss, locked count, and melt/stale alert counts in your base currency.
+   - **Needs Attention:** Surfaces the highest-impact items needing review with inline actions — *High-Value Unvalued* (inline value entry), *Below Melt Floor* (1-click **Apply Melt** and **Apply All Melt Floors**), *Stale Review* (1-click **Still Valid**), and *Bulk Floor Candidates* (shortcut to **Rules & Batch Apply**).
+   - **Rules & Batch Apply:** Create priority-ordered **% of Catalog** realization rules and **Bulk Floor** rules scoped by Category, Country, Year Range, and Market State. Every rule change updates a live **Pre-Flight Diff** where you can check/uncheck individual items before clicking **Apply**. Locked items and items with `ACTIVE`, `RESERVED`, or `QUEUED` Storefront listings are always skipped automatically.
+   - **Catalog Pricing:** Rapidly enter state catalog baselines inline (single-state or **Side-by-Side** dual-state mode such as *Used* + *MNH*) with Publisher, Edition, Currency, thumbnails, prior-edition hints, Enter-key row navigation, and batch saving. Defaults to your active category.
+   - **Comparable Sales & Spot:** View and fetch live precious-metal spot rates online alongside a collection-wide overview of logged comparable sales, highlighting items whose logged sales disagree with their current valuation with 1-click **Apply Median**.
+
+#### Recommended 80/20 Workflow (Minimal Effort)
+1. **Fetch Metal Spot Rates** (for coins/bullion): Open **Comparable Sales & Spot** → **Fetch Online**, then use **Needs Attention → Apply All Melt Floors**.
+2. **Appraise & Lock Your Key Items**: Focus on the top 10–20% of items (certified pieces or high-cost purchases under **Needs Attention → High-Value Unvalued**). Log 1–3 realized sales, apply the median, optionally set a **Replacement / Insurance Override**, and toggle **Lock** on.
+3. **Cover Common Items with Bulk Floor Rules**: In **Rules & Batch Apply**, create `BULK_FLOOR` rules (for example, `£0.01` for common *Used* stamps and `£0.05` for common *MNH* stamps), review the **Pre-Flight Diff**, and apply in one click—no catalog lookup required.
+4. **Maintain Periodically**: Check **Needs Attention** for stale reviews or items that fell below melt value, and use **Portfolio Valuation & Insurance** reports (which expose both `currentValue` and `replacementValue` / `totalReplacementValue`).
 
 ---
 

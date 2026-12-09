@@ -170,6 +170,7 @@ class CurrenciesRepositoryTest {
                 original_currency = null,
                 cost_additional = 0.0,
                 current_value = 1500.0,
+                replacement_value = null,
                 sold_price = null,
             )
 

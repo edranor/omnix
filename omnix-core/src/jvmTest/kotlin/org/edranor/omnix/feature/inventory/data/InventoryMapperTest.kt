@@ -55,6 +55,7 @@ class InventoryMapperTest {
                 cert_grade = "10",
                 cert_url = "https://psa.com/cert/12345",
                 sku = "COIN-10101",
+                replacement_value = null,
             )
 
         val model = entity.toDomainModel()
@@ -104,6 +105,7 @@ class InventoryMapperTest {
                 image_count = 0L,
                 custom_attributes = null,
                 current_value = null,
+                replacement_value = null,
                 acquired_from = null,
                 sold_price = null,
                 sold_date = null,
@@ -150,6 +152,7 @@ class InventoryMapperTest {
                 image_count = 0L,
                 custom_attributes = null,
                 current_value = null,
+                replacement_value = null,
                 acquired_from = null,
                 sold_price = null,
                 sold_date = null,
@@ -192,6 +195,7 @@ class InventoryMapperTest {
                 original_currency = null,
                 cost_additional = 15.0,
                 current_value = null,
+                replacement_value = null,
                 sold_price = null,
                 acquisition_date = null,
                 acquisition_date_num = null,
@@ -260,6 +264,7 @@ class InventoryMapperTest {
                 image_count = 0L,
                 custom_attributes = null,
                 current_value = null,
+                replacement_value = null,
                 acquired_from = "Gift from Uncle",
                 sold_price = null,
                 sold_date = null,

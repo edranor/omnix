@@ -557,4 +557,66 @@ class ValuationTriageEngineTest {
         assertTrue(row.disagreesWithValuation)
         assertFalse(row.isLockedOrProtected)
     }
+
+    @Test
+    fun computePortfolioSummaryAggregatesHybridReplacementValues() {
+        val invOverride =
+            InventoryItemModel(
+                id = "i1",
+                referenceItemId = "r1",
+                conditionId = 1L,
+                conditionCode = "MNH",
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "GBP", currentValue = 100.0, replacementValue = 180.0),
+            )
+        val invCatalog =
+            InventoryItemModel(
+                id = "i2",
+                referenceItemId = "r2",
+                conditionId = 2L,
+                conditionCode = "Used",
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "GBP", currentValue = 20.0),
+            )
+        val invCommon =
+            InventoryItemModel(
+                id = "i3",
+                referenceItemId = "r3",
+                conditionId = 2L,
+                conditionCode = "Used",
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                financialDetails = FinancialDetails(currency = "GBP", currentValue = 0.01),
+            )
+        val baselinesByRef =
+            mapOf(
+                "r2" to
+                    listOf(
+                        CatalogBaselineModel(
+                            id = "b1",
+                            referenceItemId = "r2",
+                            marketState = "used",
+                            catalogValue = 65.0,
+                            currencyCode = "GBP",
+                            catalogSource = "SG 2026",
+                        ),
+                    ),
+            )
+
+        val summary =
+            ValuationTriageEngine.computePortfolioSummary(
+                inventoryItems = listOf(invOverride, invCatalog, invCommon),
+                triageItems = emptyList(),
+                ratesToBase = rates,
+                baseCurrency = "GBP",
+                baselinesByRefId = baselinesByRef,
+            )
+
+        // Resale: 100 + 20 + 0.01 = 120.01
+        assertEquals(120.01, summary.totalEstimatedValue, 0.001)
+        // Replacement: 180 (override) + 65 (catalog baseline) + 0.10 (derived floor) = 245.10
+        assertEquals(245.10, summary.totalReplacementValue, 0.001)
+    }
 }

@@ -268,6 +268,7 @@ class InventoryItemModelTest {
                 valuation_basis = "MANUAL",
                 valuation_reviewed_at = null,
                 valuation_locked = 0L,
+                replacement_value = null,
             )
 
         val domain = itemView.toDomainModel()
