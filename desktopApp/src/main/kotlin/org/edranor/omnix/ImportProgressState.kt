@@ -34,4 +34,29 @@ data class ImportProgressState(
     val itemsProcessed: Int = 0,
     val itemsTotal: Int = 0,
     val stageDescription: String? = null,
-)
+) {
+    /**
+     * Computes a smooth, determinate overall progress fraction in `[0f, 1f]`, or `null` when
+     * importing a single file whose total item count is not yet known.
+     *
+     * For multi-file batches (`totalFiles > 1`), always returns a monotonic determinate fraction
+     * combining completed files and the active file's item fraction so the progress bar never
+     * flickers between determinate and indeterminate across file boundaries.
+     */
+    fun overallProgressFraction(): Float? {
+        val currentFileFraction =
+            if (itemsTotal > 0) {
+                (itemsProcessed.toFloat() / itemsTotal.toFloat()).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+        return when {
+            totalFiles > 1 -> {
+                val completedFiles = (currentFileIndex - 1).coerceIn(0, totalFiles)
+                ((completedFiles + currentFileFraction) / totalFiles.toFloat()).coerceIn(0f, 1f)
+            }
+            itemsTotal > 0 -> currentFileFraction
+            else -> null
+        }
+    }
+}

@@ -3,6 +3,7 @@ package org.edranor.omnix.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -148,7 +149,8 @@ fun FrameWindowScope.DesktopApp(
         var importedCount by remember { mutableStateOf<Int?>(null) }
         var settingsToImport by remember { mutableStateOf<Map<String, String>?>(null) }
         var pendingRestart by remember { mutableStateOf(false) }
-        var importProgress by remember { mutableStateOf<org.edranor.omnix.ImportProgressState?>(null) }
+        val importProgressFlow = remember { kotlinx.coroutines.flow.MutableStateFlow<org.edranor.omnix.ImportProgressState?>(null) }
+        val importProgress by importProgressFlow.collectAsState()
         val databaseSettingsRepo =
             remember(databaseRestartTrigger) { org.edranor.omnix.data.repository.DatabaseSettingsRepository(database) }
         val customScriptRepo =
@@ -381,7 +383,7 @@ fun FrameWindowScope.DesktopApp(
                         onDismiss = { showImportDialog = false },
                         onFileSelected = { selectedFiles, selectedScriptId, includeSoldInventory ->
                             showImportDialog = false
-                            importProgress =
+                            importProgressFlow.value =
                                 org.edranor.omnix.ImportProgressState(
                                     currentFileIndex = 1,
                                     totalFiles = selectedFiles.size,
@@ -395,13 +397,11 @@ fun FrameWindowScope.DesktopApp(
                                     includeSoldInventory = includeSoldInventory,
                                     directory = activeImportLocation,
                                     onProgress = { progressState ->
-                                        javax.swing.SwingUtilities.invokeLater {
-                                            importProgress = progressState
-                                        }
+                                        importProgressFlow.value = progressState
                                     },
                                     onComplete = { totalImported, combinedSettings ->
+                                        importProgressFlow.value = null
                                         javax.swing.SwingUtilities.invokeLater {
-                                            importProgress = null
                                             importedCount = totalImported
                                             if (combinedSettings.isNotEmpty()) settingsToImport = combinedSettings
                                             pendingRestart = true

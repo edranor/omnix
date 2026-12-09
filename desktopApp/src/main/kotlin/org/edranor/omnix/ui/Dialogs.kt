@@ -524,16 +524,10 @@ fun ImportProgressDialog(progress: ImportProgressState) {
                 Spacer(modifier = Modifier.height(12.dp))
 
                 val hasItemProgress = progress.itemsTotal > 0
-                val progressFraction =
-                    if (hasItemProgress) {
-                        (progress.itemsProcessed.toFloat() / progress.itemsTotal.toFloat()).coerceIn(0f, 1f)
-                    } else if (progress.totalFiles > 1 && progress.currentFileIndex > 0) {
-                        (progress.currentFileIndex.toFloat() / progress.totalFiles.toFloat()).coerceIn(0f, 1f)
-                    } else {
-                        null
-                    }
+                val progressFraction = progress.overallProgressFraction()
+                val numFormat = remember { java.text.NumberFormat.getIntegerInstance() }
 
-                if (progressFraction != null && hasItemProgress) {
+                if (progressFraction != null) {
                     LinearProgressIndicator(
                         progress = { progressFraction },
                         modifier = Modifier.fillMaxWidth().height(8.dp),
@@ -552,38 +546,46 @@ fun ImportProgressDialog(progress: ImportProgressState) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (hasItemProgress) {
-                        val numFormat = java.text.NumberFormat.getIntegerInstance()
                         Text(
                             text = "${numFormat.format(progress.itemsProcessed)} of ${numFormat.format(progress.itemsTotal)} items",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        val percent = ((progress.itemsProcessed.toDouble() / progress.itemsTotal.toDouble()) * 100).toInt()
-                        Text(
-                            text = "$percent%",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
                     } else {
                         Text(
-                            text = progress.stageDescription ?: "Processing...",
+                            text = progress.stageDescription?.takeIf { it.isNotBlank() } ?: "Processing...",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
                     }
-                }
-
-                if (hasItemProgress && !progress.stageDescription.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    val displayPercent = progressFraction?.let { (it * 100f).toInt().coerceIn(0, 100) }
                     Text(
-                        text = progress.stageDescription,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = displayPercent?.let { "$it%" } ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
+
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text =
+                        if (hasItemProgress && !progress.stageDescription.isNullOrBlank()) {
+                            progress.stageDescription
+                        } else {
+                            " "
+                        },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
