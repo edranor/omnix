@@ -83,6 +83,8 @@ fun AssistedValuationPanel(
     conditionCode: String?,
     conditionDescription: String? = null,
     explicitMarketState: String? = null,
+    certService: String? = null,
+    certGrade: String? = null,
     conditionMultiplier: Double = ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER,
     unitsPerSpecimen: Int = 1,
     formatMultiplier: Double = 1.0,
@@ -115,16 +117,18 @@ fun AssistedValuationPanel(
     var showAddBaselineDialog by remember { mutableStateOf(false) }
 
     val inferredState =
-        remember(explicitMarketState, conditionCode, conditionDescription) {
+        remember(explicitMarketState, conditionCode, conditionDescription, certService, certGrade) {
             ValuationWorkbenchEngine.resolveMarketState(
                 explicitMarketState = explicitMarketState,
                 conditionCode = conditionCode,
                 conditionDescription = conditionDescription,
+                certService = certService,
+                certGrade = certGrade,
             )
         }
 
     val researchLinks =
-        remember(referenceItem, inferredState, state.researchLinkTemplates) {
+        remember(referenceItem, inferredState, certService, certGrade, state.researchLinkTemplates) {
             if (referenceItem == null) {
                 emptyList()
             } else {
@@ -137,6 +141,8 @@ fun AssistedValuationPanel(
                         catalogCode = referenceItem.catalogCode,
                         faceValue = referenceItem.faceValue,
                         marketState = inferredState,
+                        certService = certService,
+                        certGrade = certGrade,
                     ),
                     templates = state.researchLinkTemplates,
                 )
@@ -178,6 +184,8 @@ fun AssistedValuationPanel(
             state.todayIso,
             unitsPerSpecimen,
             formatMultiplier,
+            certService,
+            certGrade,
         ) {
             ValuationWorkbenchEngine.buildSuggestions(
                 targetCurrency = currency,
@@ -198,6 +206,8 @@ fun AssistedValuationPanel(
                 todayIso = state.todayIso,
                 unitsPerSpecimen = unitsPerSpecimen,
                 formatMultiplier = formatMultiplier,
+                certService = certService,
+                certGrade = certGrade,
             )
         }
 

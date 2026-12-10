@@ -32,6 +32,8 @@ data class ResearchQueryContext(
     val catalogCode: String? = null,
     val faceValue: String? = null,
     val marketState: String? = null,
+    val certService: String? = null,
+    val certGrade: String? = null,
 )
 
 /**
@@ -194,6 +196,10 @@ object ResearchLinkBuilder {
             }
         }
 
+        val hasCert = !context.certService.isNullOrBlank() || !context.certGrade.isNullOrBlank()
+        addPart(context.certService)
+        addPart(context.certGrade)
+
         context.marketState?.let { state ->
             val stateHint =
                 when (state.trim().lowercase()) {
@@ -202,7 +208,7 @@ object ResearchLinkBuilder {
                     "used" -> "Used"
                     "on_cover" -> "Cover"
                     "unc_raw" -> "UNC"
-                    "graded_ms_pf" -> "PCGS"
+                    "graded_ms_pf" -> if (hasCert) null else "PCGS"
                     else -> null
                 }
             addPart(stateHint)

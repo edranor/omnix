@@ -1469,4 +1469,123 @@ class ValuationEnginesTest {
         assertEquals(24.00, bonus.totalBonusValue, 0.001)
         assertEquals(listOf("set_high", "set_overlap"), bonus.qualifyingSets.map { it.setId })
     }
+
+    @Test
+    fun certificationGradingResolvesMarketStateSurfacesGradeMatchedCompsAndEnrichesResearchLinks() {
+        // PCGS / NGC slabbed coin upgrades raw UNC condition to graded_ms_pf, while explicit condition override wins
+        assertEquals(
+            "graded_ms_pf",
+            ValuationWorkbenchEngine.resolveMarketState(
+                conditionCode = "UNC",
+                certService = "PCGS",
+                certGrade = "MS-65",
+            ),
+        )
+        assertEquals(
+            "unc_raw",
+            ValuationWorkbenchEngine.resolveMarketState(
+                explicitMarketState = "unc_raw",
+                conditionCode = "UNC",
+                certService = "PCGS",
+                certGrade = "MS-65",
+            ),
+        )
+        // Philatelic authenticity certificate (BPA / RPS) preserves stamp state (mint_unhinged)
+        assertEquals(
+            "mint_unhinged",
+            ValuationWorkbenchEngine.resolveMarketState(
+                conditionCode = "MNH",
+                certService = "BPA",
+                certGrade = "XF-90",
+            ),
+        )
+
+        // Grade matching handles formatting variations and avoids cross-service / partial-digit false matches
+        assertTrue(ValuationWorkbenchEngine.matchesCertifiedGrade("PCGS MS 65", "MS-65", "PCGS"))
+        assertTrue(ValuationWorkbenchEngine.matchesCertifiedGrade("MS65", "PCGS MS-65", "PCGS"))
+        assertFalse(ValuationWorkbenchEngine.matchesCertifiedGrade("NGC MS-65", "MS-65", "PCGS"))
+        assertFalse(ValuationWorkbenchEngine.matchesCertifiedGrade("MS-65", "MS-6", "PCGS"))
+        assertFalse(ValuationWorkbenchEngine.matchesCertifiedGrade("MS-165", "65", "PCGS"))
+
+        // Grade-matched comps surface first with exact MS-65 median, separate from broader MS-63 comps
+        val comps =
+            listOf(
+                MarketCompModel(
+                    id = "c_63",
+                    referenceItemId = "coin_1",
+                    marketState = "graded_ms_pf",
+                    gradeLabel = "PCGS MS-63",
+                    salePrice = 100.0,
+                    currencyCode = "USD",
+                    saleDate = "2026-06-01",
+                    sourceName = "Heritage",
+                ),
+                MarketCompModel(
+                    id = "c_65_a",
+                    referenceItemId = "coin_1",
+                    marketState = "graded_ms_pf",
+                    gradeLabel = "PCGS MS65",
+                    salePrice = 500.0,
+                    currencyCode = "USD",
+                    saleDate = "2026-08-01",
+                    sourceName = "Heritage",
+                ),
+                MarketCompModel(
+                    id = "c_65_b",
+                    referenceItemId = "coin_1",
+                    marketState = "graded_ms_pf",
+                    gradeLabel = "MS-65",
+                    salePrice = 540.0,
+                    currencyCode = "USD",
+                    saleDate = "2026-09-01",
+                    sourceName = "eBay",
+                ),
+                MarketCompModel(
+                    id = "c_65_ngc",
+                    referenceItemId = "coin_1",
+                    marketState = "graded_ms_pf",
+                    gradeLabel = "NGC MS-65",
+                    salePrice = 300.0,
+                    currencyCode = "USD",
+                    saleDate = "2026-09-10",
+                    sourceName = "eBay",
+                ),
+            )
+
+        val suggestions =
+            ValuationWorkbenchEngine.buildSuggestions(
+                targetCurrency = "USD",
+                ratesToBase = ratesToBase,
+                marketState = "graded_ms_pf",
+                categoryId = "coins",
+                countryId = "us",
+                issueYear = 1921,
+                comps = comps,
+                todayIso = "2026-12-10",
+                certService = "PCGS",
+                certGrade = "MS-65",
+            )
+        assertTrue(suggestions.isNotEmpty())
+        val first = suggestions.first()
+        assertTrue(first.label.contains("Certified Comps (PCGS MS-65)"))
+        // Median of 500 & 540 (excluding MS-63 and NGC MS-65) = 520.00
+        assertEquals(520.0, first.amount, 0.01)
+
+        // Research links include actual certService + certGrade without duplicating hardcoded PCGS
+        val query =
+            ResearchLinkBuilder.buildQueryText(
+                ResearchQueryContext(
+                    categoryCode = "coins",
+                    countryName = "United States",
+                    issueYear = 1921,
+                    title = "Morgan Dollar",
+                    marketState = "graded_ms_pf",
+                    certService = "NGC",
+                    certGrade = "MS-65",
+                ),
+            )
+        assertTrue(query.contains("NGC"))
+        assertTrue(query.contains("MS-65"))
+        assertFalse(query.contains("PCGS"))
+    }
 }

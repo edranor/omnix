@@ -738,6 +738,8 @@ fun InventoryAllocationDialog(
                                                 val selectedConditionMultiplier =
                                                     selectedCondition?.valueMultiplier
                                                         ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
+                                                val activeCertService = certServiceStr.trim().takeIf { it.isNotEmpty() }
+                                                val activeCertGrade = certGradeStr.trim().takeIf { it.isNotEmpty() }
                                                 val inferredMarketState =
                                                     org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
                                                         .resolveMarketState(
@@ -746,6 +748,8 @@ fun InventoryAllocationDialog(
                                                                 selectedCondition?.code
                                                                     ?: state.value.editingItem?.conditionCode,
                                                             conditionDescription = selectedCondition?.description,
+                                                            certService = activeCertService,
+                                                            certGrade = activeCertGrade,
                                                         )
                                                 val replacementDefaults =
                                                     valState?.effectiveReplacementDefaults(itemCategoryId)
@@ -834,6 +838,8 @@ fun InventoryAllocationDialog(
                                                         conditionCode = selectedCondition?.code ?: editingItem?.conditionCode,
                                                         conditionDescription = selectedCondition?.description,
                                                         explicitMarketState = selectedCondition?.marketState,
+                                                        certService = activeCertService,
+                                                        certGrade = activeCertGrade,
                                                         conditionMultiplier = selectedConditionMultiplier,
                                                         unitsPerSpecimen = parsedUnitsPerSpecimen,
                                                         formatMultiplier = parsedFormatMult,

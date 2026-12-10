@@ -981,6 +981,8 @@ class ValuationToolsViewModel(
             explicitMarketState = cond?.marketState,
             conditionCode = cond?.code ?: item.conditionCode,
             conditionDescription = cond?.description,
+            certService = item.certification?.service,
+            certGrade = item.certification?.grade,
         )
     }
 

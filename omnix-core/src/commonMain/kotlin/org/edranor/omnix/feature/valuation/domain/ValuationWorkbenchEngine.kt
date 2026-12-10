@@ -39,7 +39,6 @@ object ValuationWorkbenchEngine {
     const val DEFAULT_COMP_RECENCY_DAYS: Int = ValuationTriageEngine.DEFAULT_COMP_RECENCY_DAYS
     val ALLOWED_ROUNDING_STEPS: List<Double> = listOf(0.01, 0.05, 0.10, 0.25, 0.50, 1.00)
     private val EDITION_YEAR_REGEX = Regex("\\b(19|20)\\d{2}\\b")
-    private val CONDITION_TOKEN_SPLIT_REGEX = Regex("[\\s\\-_,/()]+")
 
     /**
      * Extracts the last 4-digit catalog edition year (`1900..2100`) from [catalogSource], or `null` if undated.
@@ -473,6 +472,8 @@ object ValuationWorkbenchEngine {
         recencyDaysThreshold: Int = DEFAULT_COMP_RECENCY_DAYS,
         unitsPerSpecimen: Int = 1,
         formatMultiplier: Double = 1.0,
+        certService: String? = null,
+        certGrade: String? = null,
     ): List<ValuationSuggestion> {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedState = marketState?.trim()?.lowercase()
@@ -481,6 +482,21 @@ object ValuationWorkbenchEngine {
         val formatFactor = safeUnits * safeFormatMult
         val formatNote = formatMultipleNote(safeUnits, safeFormatMult)
         val suggestions = mutableListOf<ValuationSuggestion>()
+
+        // 0. Certified / Slabbed Grade-Matched Comps (highest specificity when certGrade is set)
+        buildCertifiedGradeCompSuggestion(
+            comps = comps,
+            normalizedState = normalizedState,
+            certService = certService,
+            certGrade = certGrade,
+            normalizedTarget = normalizedTarget,
+            ratesToBase = ratesToBase,
+            roundingStep = roundingStep,
+            todayIso = todayIso,
+            recencyDaysThreshold = recencyDaysThreshold,
+            formatFactor = formatFactor,
+            formatNote = formatNote,
+        )?.let(suggestions::add)
 
         // 1. Logged Comps (matching state first, otherwise all available states)
         val summaries =
@@ -500,17 +516,6 @@ object ValuationWorkbenchEngine {
             }
         if (stateSummary != null) {
             val stateLabel = MarketStates.displayName(stateSummary.marketState)
-            val dateHint = stateSummary.latestSaleDate?.let { ", latest $it" }.orEmpty()
-            val rangeStr = "${formatMoney(stateSummary.low, normalizedTarget)}–${formatMoney(stateSummary.high, normalizedTarget)}"
-            val countDesc =
-                when {
-                    stateSummary.isStale ->
-                        "Stale (>24m) • Median of ${stateSummary.includedCount} older sale(s)"
-                    stateSummary.recentCount < stateSummary.includedCount ->
-                        "Median of ${stateSummary.recentCount} recent sale(s) (${stateSummary.includedCount} total)"
-                    else ->
-                        "Median of ${stateSummary.includedCount} sale(s)"
-                }
             val compAmount =
                 if (formatFactor == 1.0) stateSummary.median else roundToStep(stateSummary.median * formatFactor, roundingStep)
             suggestions.add(
@@ -519,7 +524,7 @@ object ValuationWorkbenchEngine {
                     label = "Comparable Sales ($stateLabel$formatNote)",
                     amount = compAmount,
                     currencyCode = normalizedTarget,
-                    explanation = "$countDesc ($rangeStr$dateHint)$formatNote",
+                    explanation = "${formatCompSummaryExplanation(stateSummary, normalizedTarget)}$formatNote",
                     isStale = stateSummary.isStale,
                 ),
             )
@@ -634,88 +639,37 @@ object ValuationWorkbenchEngine {
         return suggestions
     }
 
-    /**
-     * Resolves a specimen's canonical discrete market state:
-     * 1. Uses [explicitMarketState] when configured on the condition grade.
-     * 2. Falls back to [inferMarketStateFromCondition] using [conditionCode] and optional [conditionDescription].
-     */
+    /** Resolves a specimen's canonical discrete market state (delegates to [MarketStateResolver]). */
     fun resolveMarketState(
         explicitMarketState: String? = null,
         conditionCode: String? = null,
         conditionDescription: String? = null,
-    ): String? {
-        val explicit = explicitMarketState?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-        if (explicit != null) return explicit
-        return inferMarketStateFromCondition(conditionCode, conditionDescription)
-    }
+        certService: String? = null,
+        certGrade: String? = null,
+    ): String? =
+        MarketStateResolver.resolveMarketState(
+            explicitMarketState = explicitMarketState,
+            conditionCode = conditionCode,
+            conditionDescription = conditionDescription,
+            certService = certService,
+            certGrade = certGrade,
+        )
 
-    /**
-     * Maps a specimen's condition code/description to a canonical discrete market state when possible.
-     * Checks exact matches first, then token/phrase matches on [conditionCode] and [conditionDescription].
-     */
+    /** Returns `true` when [certService] matches a recognized third-party slab grading service. */
+    fun isSlabGradingService(certService: String?): Boolean = MarketStateResolver.isSlabGradingService(certService)
+
+    /** Returns `true` when a logged comp's [compGradeLabel] matches a specimen's [certGrade]. */
+    fun matchesCertifiedGrade(
+        compGradeLabel: String?,
+        certGrade: String,
+        certService: String? = null,
+    ): Boolean = MarketStateResolver.matchesCertifiedGrade(compGradeLabel, certGrade, certService)
+
+    /** Maps a specimen's condition code/description to a canonical discrete market state when possible. */
     fun inferMarketStateFromCondition(
         conditionCode: String?,
         conditionDescription: String? = null,
-    ): String? {
-        if (!conditionCode.isNullOrBlank()) {
-            val lower = conditionCode.trim().lowercase()
-            matchExactConditionCode(lower)?.let { return it }
-            matchConditionTokensOrPhrases(lower)?.let { return it }
-        }
-        if (!conditionDescription.isNullOrBlank()) {
-            matchConditionTokensOrPhrases(conditionDescription.trim().lowercase())?.let { return it }
-        }
-        return null
-    }
-
-    private fun matchExactConditionCode(lower: String): String? =
-        when {
-            lower in setOf("mnh", "um", "u/m", "mint never hinged", "mint unhinged", "n.h.", "postfrisch", "**") -> "mint_unhinged"
-            lower in setOf("mh", "mlh", "vlh", "mint hinged", "mint lightly hinged", "mint", "*") -> "mint_hinged"
-            lower in setOf("mng", "mint no gum", "ng") -> "mint_no_gum"
-            lower == "cto" -> "cto"
-            lower == "fdc" -> "on_cover"
-            lower in setOf("u", "fu", "vfu", "gu", "used") -> "used"
-            lower in setOf("unc", "bu", "ms", "pf", "proof") -> "unc_raw"
-            lower in setOf("xf", "ef", "au") -> "xf_au"
-            lower in setOf("f", "vf", "fine", "very fine") -> "f_vf"
-            lower in setOf("p", "g", "vg", "poor", "good", "very good") -> "g_vg"
-            else -> null
-        }
-
-    @Suppress("CyclomaticComplexMethod")
-    private fun matchConditionTokensOrPhrases(lower: String): String? {
-        val tokens = lower.split(CONDITION_TOKEN_SPLIT_REGEX).filter { it.isNotEmpty() }.toSet()
-        return when {
-            "mnh" in tokens ||
-                "um" in tokens ||
-                "u/m" in lower ||
-                "n.h." in lower ||
-                "never hinged" in lower ||
-                "unhinged" in lower ||
-                "postfrisch" in tokens ||
-                "**" in lower -> "mint_unhinged"
-            "mng" in tokens || "no gum" in lower || "without gum" in lower || "ng" in tokens -> "mint_no_gum"
-            "mh" in tokens || "mlh" in tokens || "vlh" in tokens || "hinged" in lower -> "mint_hinged"
-            "cto" in tokens -> "cto"
-            "cover" in lower || "fdc" in tokens -> "on_cover"
-            "used" in tokens || "fu" in tokens || "vfu" in tokens || "gu" in tokens || "cancelled" in tokens || "canceled" in tokens -> "used"
-            "pcgs" in tokens || "ngc" in tokens || "pmg" in tokens || "anacs" in tokens || "icg" in tokens -> "graded_ms_pf"
-            "unc" in tokens ||
-                "uncirculated" in tokens ||
-                "bu" in tokens ||
-                "proof" in tokens ||
-                "pf" in tokens ||
-                "ms" in tokens ||
-                tokens.any { it.startsWith("ms") && it.drop(2).toIntOrNull() != null } ||
-                tokens.any { (it.startsWith("pf") || it.startsWith("pr")) && it.drop(2).toIntOrNull() != null } -> "unc_raw"
-            "xf" in tokens || "ef" in tokens || "au" in tokens || "extremely fine" in lower || "about uncirculated" in lower -> "xf_au"
-            "vf" in tokens || "very fine" in lower || "fine" in tokens -> "f_vf"
-            "vg" in tokens || "very good" in lower || "good" in tokens || "poor" in tokens -> "g_vg"
-            "mint" in tokens -> "mint_hinged"
-            else -> null
-        }
-    }
+    ): String? = MarketStateResolver.inferMarketStateFromCondition(conditionCode, conditionDescription)
 
     private fun matchesScope(
         rule: ValuationRuleModel,
@@ -782,6 +736,69 @@ object ValuationWorkbenchEngine {
                 ""
             }
         return "$unitsPart$multPart"
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildCertifiedGradeCompSuggestion(
+        comps: List<MarketCompModel>,
+        normalizedState: String?,
+        certService: String?,
+        certGrade: String?,
+        normalizedTarget: String,
+        ratesToBase: Map<String, Double>,
+        roundingStep: Double,
+        todayIso: String?,
+        recencyDaysThreshold: Int,
+        formatFactor: Double,
+        formatNote: String,
+    ): ValuationSuggestion? {
+        val cleanGrade = certGrade?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val matchedComps =
+            comps.filter { comp ->
+                !comp.isExcluded &&
+                    (normalizedState.isNullOrBlank() || comp.marketState.equals(normalizedState, ignoreCase = true)) &&
+                    matchesCertifiedGrade(comp.gradeLabel, cleanGrade, certService)
+            }
+        if (matchedComps.isEmpty()) return null
+
+        val summary =
+            summarizeCompsByState(
+                comps = matchedComps,
+                targetCurrency = normalizedTarget,
+                ratesToBase = ratesToBase,
+                roundingStep = roundingStep,
+                todayIso = todayIso,
+                recencyDaysThreshold = recencyDaysThreshold,
+            ).firstOrNull() ?: return null
+
+        val certDisplay = listOfNotNull(certService?.trim()?.takeIf { it.isNotEmpty() }, cleanGrade).joinToString(" ")
+        val amount = if (formatFactor == 1.0) summary.median else roundToStep(summary.median * formatFactor, roundingStep)
+        return ValuationSuggestion(
+            basis = ValuationBasis.COMPS_MEDIAN,
+            label = "Certified Comps ($certDisplay$formatNote)",
+            amount = amount,
+            currencyCode = normalizedTarget,
+            explanation = "${formatCompSummaryExplanation(summary, normalizedTarget, qualifier = certDisplay)}$formatNote",
+            isStale = summary.isStale,
+        )
+    }
+
+    private fun formatCompSummaryExplanation(
+        summary: StateCompSummary,
+        normalizedTarget: String,
+        qualifier: String = "",
+    ): String {
+        val qualPrefix = if (qualifier.isNotBlank()) "$qualifier " else ""
+        val dateHint = summary.latestSaleDate?.let { ", latest $it" }.orEmpty()
+        val rangeStr = "${formatMoney(summary.low, normalizedTarget)}–${formatMoney(summary.high, normalizedTarget)}"
+        val countDesc =
+            when {
+                summary.isStale -> "Stale (>24m) • Median of ${summary.includedCount} older ${qualPrefix}sale(s)"
+                summary.recentCount < summary.includedCount ->
+                    "Median of ${summary.recentCount} recent ${qualPrefix}sale(s) (${summary.includedCount} total)"
+                else -> "Median of ${summary.includedCount} ${qualPrefix}sale(s)"
+            }
+        return "$countDesc ($rangeStr$dateHint)"
     }
 
     @Suppress("LongParameterList")

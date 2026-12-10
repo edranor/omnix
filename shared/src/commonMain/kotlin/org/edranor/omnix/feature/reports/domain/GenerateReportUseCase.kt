@@ -1882,6 +1882,8 @@ open class GenerateReportUseCase(
                         explicitMarketState = condModel?.marketState,
                         conditionCode = details.conditionCode ?: inv.conditionCode ?: condModel?.code,
                         conditionDescription = condModel?.description,
+                        certService = inv.certification?.service,
+                        certGrade = inv.certification?.grade,
                     )
             val baselines = inv.referenceItemId?.let { valuationContext?.baselinesByRefId?.get(it) }.orEmpty()
             val preferredCatalogNames =
