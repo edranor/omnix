@@ -900,13 +900,15 @@ object ValuationWorkbenchEngine {
 
     private fun roundCents(value: Double): Double = round(value * 100.0) / 100.0
 
-    private fun formatMoney(
+    internal fun formatMoney(
         value: Double,
         currency: String,
     ): String {
         val cents = round(value * 100.0).toLong()
-        val whole = cents / 100
-        val frac = kotlin.math.abs(cents % 100).toString().padStart(2, '0')
-        return "$currency $whole.$frac"
+        val sign = if (cents < 0L) "-" else ""
+        val absCents = kotlin.math.abs(cents)
+        val whole = absCents / 100
+        val frac = (absCents % 100).toString().padStart(2, '0')
+        return "$sign$currency $whole.$frac"
     }
 }

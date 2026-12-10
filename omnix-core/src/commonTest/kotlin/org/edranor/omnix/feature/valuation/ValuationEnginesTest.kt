@@ -2144,4 +2144,12 @@ class ValuationEnginesTest {
         assertNotNull(faceSuggestion)
         assertEquals(1.00, faceSuggestion.amount, 0.001)
     }
+
+    @Test
+    fun formatMoneyPreservesNegativeSignForSubUnitAmounts() {
+        assertEquals("-GBP 0.50", ValuationWorkbenchEngine.formatMoney(-0.50, "GBP"))
+        assertEquals("-USD 1.25", ValuationWorkbenchEngine.formatMoney(-1.25, "USD"))
+        assertEquals("GBP 0.00", ValuationWorkbenchEngine.formatMoney(-0.001, "GBP"))
+        assertEquals("GBP 12.05", ValuationWorkbenchEngine.formatMoney(12.05, "GBP"))
+    }
 }
