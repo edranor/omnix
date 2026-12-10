@@ -94,7 +94,7 @@ class InventoryTabTest {
         composeTestRule.onNodeWithText("Status: OWNED").assertIsDisplayed()
         composeTestRule.onNodeWithText("Condition: VF").assertIsDisplayed()
         composeTestRule.onNodeWithText("Location: Binder A (Qty: 2.0)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Purchase Price: 25.0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Purchase Price: 25.00").assertIsDisplayed()
         composeTestRule.onNodeWithText("Acquired: 2024-05-10").assertIsDisplayed()
 
         composeTestRule.onNodeWithText("Add to Collection").assertIsDisplayed()
@@ -298,13 +298,13 @@ class InventoryTabTest {
         }
 
         composeTestRule.onNodeWithText("Status: SOLD").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Purchase Price: 50.0").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Current Value: 120.0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Purchase Price: 50.00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Current Value: 120.00").assertIsDisplayed()
         composeTestRule.onNodeWithText("Source: Dealer Bob").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Sold Price: 110.0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sold Price: 110.00").assertIsDisplayed()
         composeTestRule.onNodeWithText("Sold Date: 2024-04-15").assertIsDisplayed()
         composeTestRule.onNodeWithText("Disposition: Sold to Alice").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Realized Gain/Loss: +60.0 (+120.0%)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Realized Gain/Loss: +60.00 (+120.0%)").assertIsDisplayed()
     }
 
     @Test
@@ -508,9 +508,9 @@ class InventoryTabTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Unrealized Gain/Loss: +50.0 (+50.0%)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Realized Gain/Loss: -50.0 (-25.0%)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Unrealized Gain/Loss: +80.0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Unrealized Gain/Loss: +50.00 (+50.0%)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Realized Gain/Loss: -50.00 (-25.0%)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Unrealized Gain/Loss: +80.00").assertIsDisplayed()
     }
 
     @Test
@@ -632,7 +632,7 @@ class InventoryTabTest {
 
         val conditionPos = composeTestRule.onNodeWithText("Condition: VF").getBoundsInRoot()
         val locationPos = composeTestRule.onNodeWithText("Location: Box 1 (Qty: 1)").getBoundsInRoot()
-        val purchasePricePos = composeTestRule.onNodeWithText("Purchase Price: 10.0").getBoundsInRoot()
+        val purchasePricePos = composeTestRule.onNodeWithText("Purchase Price: 10.00").getBoundsInRoot()
 
         // In column-first flow:
         // Column 0 has Condition (top) and Location (bottom)
