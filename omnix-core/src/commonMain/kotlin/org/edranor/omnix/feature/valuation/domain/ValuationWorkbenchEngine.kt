@@ -290,13 +290,8 @@ object ValuationWorkbenchEngine {
             if (convertibleAll.isEmpty()) return@mapNotNull null
 
             val convertibleRecent =
-                if (todayDays != null) {
-                    convertibleAll.filter { (comp, _) ->
-                        val saleDays = comp.saleDate.take(10).let { ValuationTriageEngine.parseIsoDateToEpochDays(it) }
-                        saleDays == null || (todayDays - saleDays) <= recencyDaysThreshold
-                    }
-                } else {
-                    convertibleAll
+                convertibleAll.filter { (comp, _) ->
+                    ValuationTriageEngine.isWithinRecencyWindow(comp.saleDate, todayDays, recencyDaysThreshold)
                 }
             val isStale = todayDays != null && convertibleRecent.isEmpty()
             val statsPool = convertibleRecent.ifEmpty { convertibleAll }

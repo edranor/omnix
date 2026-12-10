@@ -195,13 +195,8 @@ object ValuationTriageEngine {
             val (refId, stateCode) = key
             val ref = referenceItemsById[refId]
             val recentComps =
-                if (todayDays != null) {
-                    comps.filter { comp ->
-                        val saleDays = comp.saleDate.take(10).let { parseIsoDateToEpochDays(it) }
-                        saleDays == null || (todayDays - saleDays) <= recencyDaysThreshold
-                    }
-                } else {
-                    comps
+                comps.filter { comp ->
+                    isWithinRecencyWindow(comp.saleDate, todayDays, recencyDaysThreshold)
                 }
             val isStaleComps = todayDays != null && recentComps.isEmpty()
             val compsForMedian = recentComps.ifEmpty { comps }
@@ -211,13 +206,7 @@ object ValuationTriageEngine {
                         ValuationWorkbenchEngine.convertCurrency(it.totalPrice, it.currencyCode, baseCurrency, ratesToBase)
                             ?: it.totalPrice
                     }.sorted()
-            val mid = convertedPrices.size / 2
-            val median =
-                if (convertedPrices.size % 2 == 1) {
-                    convertedPrices[mid]
-                } else {
-                    (convertedPrices[mid - 1] + convertedPrices[mid]) / 2.0
-                }
+            val median = ValuationWorkbenchEngine.computeMedian(convertedPrices)
             val ownedCandidates = ownedByRef[refId].orEmpty()
             val matchedInv =
                 ownedCandidates.firstOrNull {
@@ -797,6 +786,28 @@ object ValuationTriageEngine {
     const val BASELINE_VALUE_EPSILON: Double = 0.005
     const val DEFAULT_COMP_RECENCY_DAYS: Int = 730
     const val DEFAULT_KEY_ITEM_THRESHOLD: Double = 5.0
+    private const val APPROX_DAYS_PER_MONTH: Int = 30
+
+    /**
+     * Returns `true` when [isoDate] falls within [recencyDays] of [todayDays] (or when either date is missing/unparseable).
+     */
+    internal fun isWithinRecencyWindow(
+        isoDate: String?,
+        todayDays: Int?,
+        recencyDays: Int = DEFAULT_COMP_RECENCY_DAYS,
+    ): Boolean {
+        if (todayDays == null) return true
+        val dateDays = isoDate?.take(10)?.let { parseIsoDateToEpochDays(it) }
+        return dateDays == null || (todayDays - dateDays) <= recencyDays
+    }
+
+    /** Formats a recency window length in days as a concise label (e.g., `"24m"`, `"6m"`, `"45d"`). */
+    internal fun formatRecencyWindowLabel(recencyDays: Int): String =
+        when {
+            recencyDays == DEFAULT_COMP_RECENCY_DAYS -> "24m"
+            recencyDays > 0 && recencyDays % APPROX_DAYS_PER_MONTH == 0 -> "${recencyDays / APPROX_DAYS_PER_MONTH}m"
+            else -> "${recencyDays}d"
+        }
 
     /** Formats a structured catalog source label from an optional publisher name and edition year. */
     fun formatCatalogSource(

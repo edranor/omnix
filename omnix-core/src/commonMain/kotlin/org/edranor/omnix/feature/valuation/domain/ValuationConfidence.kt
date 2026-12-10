@@ -111,14 +111,14 @@ object ValuationConfidenceEvaluator {
         }
         val recentCount =
             matching.count { comp ->
-                val saleDays = comp.saleDate.take(10).let { ValuationTriageEngine.parseIsoDateToEpochDays(it) }
-                saleDays == null || (todayDays - saleDays) <= recencyDays
+                ValuationTriageEngine.isWithinRecencyWindow(comp.saleDate, todayDays, recencyDays)
             }
         return if (recentCount > 0) {
             val plural = if (recentCount == 1) "" else "s"
             ValuationConfidenceAssessment(ValuationConfidence.HIGH, "$recentCount recent comparable sale$plural")
         } else {
-            ValuationConfidenceAssessment(ValuationConfidence.LOW, "Comparable sales stale (>24m)")
+            val windowLabel = ValuationTriageEngine.formatRecencyWindowLabel(recencyDays)
+            ValuationConfidenceAssessment(ValuationConfidence.LOW, "Comparable sales stale (>$windowLabel)")
         }
     }
 
@@ -137,7 +137,8 @@ object ValuationConfidenceEvaluator {
         return if (reviewedDays != null && (todayDays - reviewedDays) <= recencyDays) {
             ValuationConfidenceAssessment(ValuationConfidence.HIGH, "Manual appraisal reviewed recently")
         } else {
-            ValuationConfidenceAssessment(ValuationConfidence.MEDIUM, "Manual appraisal (reviewed >24m ago)")
+            val windowLabel = ValuationTriageEngine.formatRecencyWindowLabel(recencyDays)
+            ValuationConfidenceAssessment(ValuationConfidence.MEDIUM, "Manual appraisal (reviewed >$windowLabel ago)")
         }
     }
 

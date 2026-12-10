@@ -2152,4 +2152,33 @@ class ValuationEnginesTest {
         assertEquals("GBP 0.00", ValuationWorkbenchEngine.formatMoney(-0.001, "GBP"))
         assertEquals("GBP 12.05", ValuationWorkbenchEngine.formatMoney(12.05, "GBP"))
     }
+
+    @Test
+    fun recencyWindowHelpersFormatCustomWindowsAndReflectInConfidenceReasons() {
+        assertEquals("24m", ValuationTriageEngine.formatRecencyWindowLabel(730))
+        assertEquals("6m", ValuationTriageEngine.formatRecencyWindowLabel(180))
+        assertEquals("45d", ValuationTriageEngine.formatRecencyWindowLabel(45))
+
+        val olderComp =
+            MarketCompModel(
+                id = "c_old",
+                referenceItemId = "r1",
+                marketState = "mint_unhinged",
+                salePrice = 50.0,
+                currencyCode = "GBP",
+                saleDate = "2026-01-01",
+                sourceName = "eBay",
+            )
+        val assessment =
+            ValuationConfidenceEvaluator.evaluate(
+                currentValue = 50.0,
+                basis = ValuationBasis.COMPS_MEDIAN,
+                marketState = "mint_unhinged",
+                comps = listOf(olderComp),
+                todayIso = "2026-12-10",
+                recencyDays = 180,
+            )
+        assertEquals(ValuationConfidence.LOW, assessment.level)
+        assertTrue(assessment.reason.contains(">6m"))
+    }
 }
