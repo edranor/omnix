@@ -130,6 +130,7 @@ fun ValuationWorkbenchSection(
             item.catalogCode,
             item.title,
             item.faceValue,
+            state.researchLinkTemplates,
         ) {
             ResearchLinkBuilder.buildLinks(
                 ResearchQueryContext(
@@ -140,6 +141,7 @@ fun ValuationWorkbenchSection(
                     catalogCode = item.catalogCode,
                     faceValue = item.faceValue,
                 ),
+                templates = state.researchLinkTemplates,
             )
         }
 

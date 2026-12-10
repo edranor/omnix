@@ -17,6 +17,10 @@
 
 package org.edranor.omnix.feature.valuation.domain
 
+import kotlinx.serialization.builtins.ListSerializer
+import org.edranor.omnix.core.serialization.AppJson
+import org.edranor.omnix.domain.repository.SettingsRepository
+
 /**
  * Structured query context extracted from a Reference or Inventory item for the Smart Comps Launcher.
  */
@@ -35,6 +39,8 @@ data class ResearchQueryContext(
  * without scraping or external API dependencies.
  */
 object ResearchLinkBuilder {
+    const val KEY_RESEARCH_LINK_TEMPLATES = "valuation_research_link_templates"
+
     val DEFAULT_TEMPLATES: List<ResearchLinkTemplate> =
         listOf(
             ResearchLinkTemplate(
@@ -80,6 +86,36 @@ object ResearchLinkBuilder {
             ),
         )
 
+    /** Encodes [templates] as JSON for persistence in app settings. */
+    fun encodeTemplates(templates: List<ResearchLinkTemplate>): String =
+        AppJson.encodeToString(ListSerializer(ResearchLinkTemplate.serializer()), templates)
+
+    /** Decodes persisted templates JSON, falling back to [DEFAULT_TEMPLATES] when blank or invalid. */
+    fun decodeTemplatesOrDefault(raw: String?): List<ResearchLinkTemplate> {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return DEFAULT_TEMPLATES
+        return runCatching {
+            AppJson.decodeFromString(ListSerializer(ResearchLinkTemplate.serializer()), trimmed)
+        }.getOrNull()?.takeIf { it.isNotEmpty() } ?: DEFAULT_TEMPLATES
+    }
+
+    /** Loads the configured research link templates from [settingsRepository], falling back to [DEFAULT_TEMPLATES]. */
+    fun loadTemplates(settingsRepository: SettingsRepository?): List<ResearchLinkTemplate> =
+        decodeTemplatesOrDefault(settingsRepository?.getSetting(KEY_RESEARCH_LINK_TEMPLATES))
+
+    /** Persists custom [templates] in [settingsRepository]. */
+    fun saveTemplates(
+        settingsRepository: SettingsRepository?,
+        templates: List<ResearchLinkTemplate>,
+    ) {
+        settingsRepository?.upsertSetting(KEY_RESEARCH_LINK_TEMPLATES, encodeTemplates(templates))
+    }
+
+    /** Clears custom templates in [settingsRepository] so [DEFAULT_TEMPLATES] are restored. */
+    fun resetTemplates(settingsRepository: SettingsRepository?) {
+        settingsRepository?.upsertSetting(KEY_RESEARCH_LINK_TEMPLATES, "")
+    }
+
     /**
      * Builds resolved research links applicable to [context], ordered by template list.
      */
@@ -97,12 +133,15 @@ object ResearchLinkBuilder {
             }
         val matchingTemplates =
             templates.filter { tpl ->
-                tpl.categories.isEmpty() ||
-                    normalizedCategory.isNullOrBlank() ||
-                    tpl.categories.any { cat ->
-                        val c = cat.lowercase()
-                        normalizedCategory == c || normalizedCategory.contains(c)
-                    }
+                tpl.enabled &&
+                    (
+                        tpl.categories.isEmpty() ||
+                            normalizedCategory.isNullOrBlank() ||
+                            tpl.categories.any { cat ->
+                                val c = cat.lowercase()
+                                normalizedCategory == c || normalizedCategory.contains(c)
+                            }
+                    )
             }
 
         return matchingTemplates.mapNotNull { tpl ->

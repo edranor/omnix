@@ -24,6 +24,7 @@ import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
 import org.edranor.omnix.feature.valuation.domain.PreciousMetalSpec
 import org.edranor.omnix.feature.valuation.domain.ReplacementValueSource
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
+import org.edranor.omnix.feature.valuation.domain.ResearchLinkTemplate
 import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
@@ -947,5 +948,51 @@ class ValuationEnginesTest {
         val scottRuleSuggestion = scottOnlySuggestions.first { it.basis == ValuationBasis.CATALOG_RULE }
         assertEquals(10.00, scottRuleSuggestion.amount, 0.001)
         assertTrue(scottRuleSuggestion.label.contains("Scott 2025"))
+    }
+
+    @Test
+    fun researchLinkTemplatesRespectEnabledFlagAndPersistRoundTrip() {
+        val customTemplates =
+            listOf(
+                ResearchLinkTemplate(
+                    id = "ebay_uk",
+                    name = "eBay UK Sold",
+                    urlTemplate = "https://www.ebay.co.uk/sch/i.html?_nkw={query}&LH_Sold=1&LH_Complete=1",
+                    categories = emptyList(),
+                    negativeKeywords = listOf("reprint"),
+                    enabled = true,
+                ),
+                ResearchLinkTemplate(
+                    id = "hipstamp",
+                    name = "HipStamp",
+                    urlTemplate = "https://www.hipstamp.com/search?keywords={query}",
+                    categories = listOf("stamps"),
+                    enabled = false,
+                ),
+            )
+
+        val encoded = ResearchLinkBuilder.encodeTemplates(customTemplates)
+        val decoded = ResearchLinkBuilder.decodeTemplatesOrDefault(encoded)
+        assertEquals(customTemplates, decoded)
+
+        // Blank or malformed JSON falls back safely to DEFAULT_TEMPLATES
+        assertEquals(ResearchLinkBuilder.DEFAULT_TEMPLATES, ResearchLinkBuilder.decodeTemplatesOrDefault(""))
+        assertEquals(ResearchLinkBuilder.DEFAULT_TEMPLATES, ResearchLinkBuilder.decodeTemplatesOrDefault("{bad json"))
+
+        // Disabled templates are omitted from built links
+        val links =
+            ResearchLinkBuilder.buildLinks(
+                context =
+                    ResearchQueryContext(
+                        categoryCode = "stamps",
+                        countryName = "Great Britain",
+                        issueYear = 1937,
+                        catalogCode = "SG 461",
+                    ),
+                templates = decoded,
+            )
+        assertEquals(1, links.size)
+        assertEquals("ebay_uk", links.first().templateId)
+        assertTrue(links.first().url.startsWith("https://www.ebay.co.uk/"))
     }
 }

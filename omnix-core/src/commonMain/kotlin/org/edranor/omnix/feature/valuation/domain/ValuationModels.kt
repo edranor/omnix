@@ -190,6 +190,7 @@ data class ResearchLinkTemplate(
     val urlTemplate: String,
     val categories: List<String> = emptyList(),
     val negativeKeywords: List<String> = DEFAULT_NEGATIVE_KEYWORDS,
+    val enabled: Boolean = true,
 ) {
     companion object {
         val DEFAULT_NEGATIVE_KEYWORDS =

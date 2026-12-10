@@ -49,6 +49,8 @@ import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
 import org.edranor.omnix.feature.valuation.domain.PartialReplacementOverrides
 import org.edranor.omnix.feature.valuation.domain.ReplacementDefaults
 import org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings
+import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
+import org.edranor.omnix.feature.valuation.domain.ResearchLinkTemplate
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository
@@ -84,6 +86,7 @@ data class ValuationWorkbenchUiState(
     val appDefaultReplacementApplyFloorToCatalog: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
     val appDefaultValuationRoundingStep: Double = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
     val defaultCatalogEditionYear: Int? = null,
+    val researchLinkTemplates: List<ResearchLinkTemplate> = ResearchLinkBuilder.DEFAULT_TEMPLATES,
     val hasDatabaseReplacementOverride: Boolean = false,
     val categoryReplacementOverrides: Map<String, ReplacementDefaults> = emptyMap(),
     val rawCategoryReplacementOverrides: Map<String, PartialReplacementOverrides> = emptyMap(),
@@ -206,6 +209,8 @@ class ValuationWorkbenchViewModel(
             if (savedEditionYear != null) {
                 _state.update { it.copy(defaultCatalogEditionYear = savedEditionYear) }
             }
+            val savedTemplates = ResearchLinkBuilder.loadTemplates(settingsRepository)
+            _state.update { it.copy(researchLinkTemplates = savedTemplates) }
             viewModelScope.launch {
                 settingsRepository.spotMetalRatesUrl.collect { url ->
                     _state.update { it.copy(spotMetalRatesUrl = url) }
@@ -535,6 +540,18 @@ class ValuationWorkbenchViewModel(
             year?.toString().orEmpty(),
         )
         _state.update { it.copy(defaultCatalogEditionYear = year) }
+    }
+
+    /** Saves custom marketplace research link templates used by the Smart Comps Launcher. */
+    fun updateResearchLinkTemplates(templates: List<ResearchLinkTemplate>) {
+        ResearchLinkBuilder.saveTemplates(settingsRepository, templates)
+        _state.update { it.copy(researchLinkTemplates = templates) }
+    }
+
+    /** Resets marketplace research link templates back to built-in defaults. */
+    fun resetResearchLinkTemplates() {
+        ResearchLinkBuilder.resetTemplates(settingsRepository)
+        _state.update { it.copy(researchLinkTemplates = ResearchLinkBuilder.DEFAULT_TEMPLATES) }
     }
 
     /** Resets the app-wide fallback replacement/insurance defaults back to built-in constants. */

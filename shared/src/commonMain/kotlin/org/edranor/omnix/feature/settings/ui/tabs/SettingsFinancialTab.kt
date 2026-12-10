@@ -242,6 +242,9 @@ fun SettingsFinancialTab(
                 defaultCurrency = state.defaultCurrency,
                 viewModel = resolvedValuationViewModel,
             )
+            ResearchLinkTemplatesCard(
+                viewModel = resolvedValuationViewModel,
+            )
         }
 
         // Multi-Currency & Valuation Context Card

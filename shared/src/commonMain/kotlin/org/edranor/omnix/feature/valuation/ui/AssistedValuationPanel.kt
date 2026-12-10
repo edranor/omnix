@@ -113,7 +113,7 @@ fun AssistedValuationPanel(
     val inferredState = remember(conditionCode) { ValuationWorkbenchEngine.inferMarketStateFromCondition(conditionCode) }
 
     val researchLinks =
-        remember(referenceItem, inferredState) {
+        remember(referenceItem, inferredState, state.researchLinkTemplates) {
             if (referenceItem == null) {
                 emptyList()
             } else {
@@ -127,6 +127,7 @@ fun AssistedValuationPanel(
                         faceValue = referenceItem.faceValue,
                         marketState = inferredState,
                     ),
+                    templates = state.researchLinkTemplates,
                 )
             }
         }
