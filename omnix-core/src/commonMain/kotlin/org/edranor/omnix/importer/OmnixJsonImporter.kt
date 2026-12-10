@@ -1213,28 +1213,16 @@ class OmnixJsonImporter(
         val valRepo = valuationRepository
         if (valRepo != null) {
             exportData.metalSpotRates?.forEach { rate ->
-                runCatching { valRepo.saveMetalSpotRate(rate) }
-                    .onFailure { e ->
-                        OmnixLogger.w("OmnixJsonImporter", "Failed to import metal spot rate '${rate.metalCode}': ${e.message}")
-                    }
+                runValuationImportStep("metal spot rate '${rate.metalCode}'") { valRepo.saveMetalSpotRate(rate) }
             }
             exportData.valuationRules?.forEach { rule ->
-                runCatching { valRepo.saveValuationRule(rule) }
-                    .onFailure { e ->
-                        OmnixLogger.w("OmnixJsonImporter", "Failed to import valuation rule '${rule.name}': ${e.message}")
-                    }
+                runValuationImportStep("valuation rule '${rule.name}'") { valRepo.saveValuationRule(rule) }
             }
             exportData.catalogBaselines?.forEach { baseline ->
-                runCatching { valRepo.saveCatalogBaseline(baseline) }
-                    .onFailure { e ->
-                        OmnixLogger.w("OmnixJsonImporter", "Failed to import catalog baseline '${baseline.id}': ${e.message}")
-                    }
+                runValuationImportStep("catalog baseline '${baseline.id}'") { valRepo.saveCatalogBaseline(baseline) }
             }
             exportData.marketComps?.forEach { comp ->
-                runCatching { valRepo.saveMarketComp(comp) }
-                    .onFailure { e ->
-                        OmnixLogger.w("OmnixJsonImporter", "Failed to import market comp '${comp.id}': ${e.message}")
-                    }
+                runValuationImportStep("market comp '${comp.id}'") { valRepo.saveMarketComp(comp) }
             }
         }
 
@@ -1370,6 +1358,19 @@ class OmnixJsonImporter(
             current = current.cause
         }
         return false
+    }
+
+    private suspend inline fun runValuationImportStep(
+        label: String,
+        block: suspend () -> Unit,
+    ) {
+        try {
+            block()
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            OmnixLogger.w("OmnixJsonImporter", "Failed to import $label: ${e.message}")
+        }
     }
 
     private fun resolvePublisherDisplayName(code: String): Pair<String, String> =
