@@ -86,12 +86,53 @@ open class GenerateReportUseCase(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
     private val databaseSettingsRepository: org.edranor.omnix.domain.repository.DatabaseSettingsRepository? = null,
+    private val valuationRepository: org.edranor.omnix.feature.valuation.domain.repository.ValuationRepository? = null,
+    private val publishersRepository: org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository? = null,
+    private val categoriesRepository: org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository? = null,
+    private val countriesRepository: org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository? = null,
 ) {
+    internal data class ReportValuationContext(
+        val replacementSettings: org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings,
+        val baselinesByRefId: Map<String, List<org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel>> = emptyMap(),
+        val ratesToBase: Map<String, Double> = emptyMap(),
+        val publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel> = emptyList(),
+        val categories: List<org.edranor.omnix.feature.referencedata.domain.CategoryModel> = emptyList(),
+        val countryDefaultCatalogs: List<org.edranor.omnix.feature.referencedata.domain.CountryDefaultCatalog> = emptyList(),
+    )
+
     private fun loadReplacementSettings(): org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings =
         org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.load(
             databaseSettingsRepository,
             settingsRepository,
         )
+
+    private suspend fun loadReportValuationContext(): ReportValuationContext {
+        val replacementSettings = loadReplacementSettings()
+        val baselinesByRefId =
+            valuationRepository
+                ?.getAllCatalogBaselines()
+                ?.firstOrNull()
+                .orEmpty()
+                .groupBy { it.referenceItemId }
+        val ratesToBase =
+            currenciesRepository
+                ?.getAllCurrencies()
+                ?.firstOrNull()
+                .orEmpty()
+                .associate { it.code.uppercase() to it.rateToBase }
+        val allPublishers = publishersRepository?.getAllPublishers()?.firstOrNull().orEmpty()
+        val pricingPublishers = allPublishers.filter { it.isPricingCatalog }.ifEmpty { allPublishers }
+        val categories = categoriesRepository?.getAllCategories()?.firstOrNull().orEmpty()
+        val countryDefaults = countriesRepository?.getAllCountryDefaultCatalogs().orEmpty()
+        return ReportValuationContext(
+            replacementSettings = replacementSettings,
+            baselinesByRefId = baselinesByRefId,
+            ratesToBase = ratesToBase,
+            publishers = pricingPublishers,
+            categories = categories,
+            countryDefaultCatalogs = countryDefaults,
+        )
+    }
 
     companion object {
         const val GLOBAL_LARGE_THRESHOLD = 100
@@ -485,7 +526,7 @@ open class GenerateReportUseCase(
             )
 
         if (rawInventoryItems.isNotEmpty()) {
-            val replacementSettings = loadReplacementSettings()
+            val valuationContext = loadReportValuationContext()
             val mapped =
                 rawInventoryItems.map { details ->
                     mapInventoryItemToContext(
@@ -495,7 +536,7 @@ open class GenerateReportUseCase(
                         redactLocations = redactLocations,
                         redactCertNumbers = redactCertNumbers,
                         redactPrivateNotes = redactPrivateNotes,
-                        replacementSettings = replacementSettings,
+                        valuationContext = valuationContext,
                     )
                 }
             return if (!sortQuery.isNullOrBlank()) {
@@ -554,7 +595,7 @@ open class GenerateReportUseCase(
                 sortQuery = null,
             )
 
-        val replacementSettings = loadReplacementSettings()
+        val valuationContext = loadReportValuationContext()
 
         if (refItems.isEmpty()) {
             val mapped =
@@ -566,7 +607,7 @@ open class GenerateReportUseCase(
                         redactLocations = redactLocations,
                         redactCertNumbers = redactCertNumbers,
                         redactPrivateNotes = redactPrivateNotes,
-                        replacementSettings = replacementSettings,
+                        valuationContext = valuationContext,
                     )
                 }
             return if (!sortQuery.isNullOrBlank()) {
@@ -610,7 +651,7 @@ open class GenerateReportUseCase(
                         redactLocations = redactLocations,
                         redactCertNumbers = redactCertNumbers,
                         redactPrivateNotes = redactPrivateNotes,
-                        replacementSettings = replacementSettings,
+                        valuationContext = valuationContext,
                     )
                 if (owned != null) {
                     itemCtx["status"] = "OWNED"
@@ -630,7 +671,7 @@ open class GenerateReportUseCase(
                         redactLocations = redactLocations,
                         redactCertNumbers = redactCertNumbers,
                         redactPrivateNotes = redactPrivateNotes,
-                        replacementSettings = replacementSettings,
+                        valuationContext = valuationContext,
                     ),
                 )
             }
@@ -1451,7 +1492,7 @@ open class GenerateReportUseCase(
             rawInventoryItems.filter { !it.inventoryItem.referenceItemId.isNullOrBlank() }
                 .groupBy { it.inventoryItem.referenceItemId!! }
 
-        val replacementSettings = loadReplacementSettings()
+        val valuationContext = loadReportValuationContext()
 
         val mappedItems = mutableListOf<MutableMap<String, Any?>>()
         for (setItem in setItems) {
@@ -1477,7 +1518,7 @@ open class GenerateReportUseCase(
                             redactLocations = redactLocations,
                             redactCertNumbers = redactCertNumbers,
                             redactPrivateNotes = redactPrivateNotes,
-                            replacementSettings = replacementSettings,
+                            valuationContext = valuationContext,
                         )
                     if (owned != null) {
                         ctx["status"] = "OWNED"
@@ -1718,6 +1759,7 @@ open class GenerateReportUseCase(
         redactCertNumbers: Boolean,
         redactPrivateNotes: Boolean,
         replacementSettings: org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings? = null,
+        valuationContext: ReportValuationContext? = null,
     ): MutableMap<String, Any?> {
         val inv = details.inventoryItem
         val ref = details.referenceItem
@@ -1754,7 +1796,9 @@ open class GenerateReportUseCase(
                 details = details,
                 redactFinancials = redactFinancials,
                 categoryId = ref?.categoryId?.value,
-                replacementSettings = replacementSettings,
+                countryId = ref?.countryId?.value,
+                replacementSettings = valuationContext?.replacementSettings ?: replacementSettings,
+                valuationContext = valuationContext,
             ),
         )
         result.putAll(extractCertificationDetails(inv, redactCertNumbers))
@@ -1800,11 +1844,14 @@ open class GenerateReportUseCase(
         )
     }
 
+    @Suppress("LongParameterList")
     private fun extractFinancialDetails(
         details: InventoryItemDetailsModel,
         redactFinancials: Boolean,
         categoryId: String? = null,
+        countryId: String? = null,
         replacementSettings: org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings? = null,
+        valuationContext: ReportValuationContext? = null,
     ): Map<String, Any?> =
         if (redactFinancials) {
             mapOf(
@@ -1820,20 +1867,40 @@ open class GenerateReportUseCase(
         } else {
             val inv = details.inventoryItem
             val effectiveDefaults = (replacementSettings ?: loadReplacementSettings()).effectiveFor(categoryId)
+            val inferredMarketState =
+                org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
+                    .inferMarketStateFromCondition(details.conditionCode ?: inv.conditionCode)
+            val baselines = inv.referenceItemId?.let { valuationContext?.baselinesByRefId?.get(it) }.orEmpty()
+            val preferredCatalogNames =
+                if (valuationContext != null) {
+                    org.edranor.omnix.feature.valuation.presentation.ValuationPreferencesStore
+                        .resolvePreferredCatalogNames(
+                            categoryId = categoryId,
+                            countryId = countryId,
+                            publishers = valuationContext.publishers,
+                            categories = valuationContext.categories,
+                            countryDefaultCatalogs = valuationContext.countryDefaultCatalogs,
+                        )
+                } else {
+                    emptyList()
+                }
             val resolvedReplacement =
                 org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
                     .resolveReplacementValue(
                         targetCurrency = inv.currency ?: "USD",
-                        ratesToBase = emptyMap(),
+                        ratesToBase = valuationContext?.ratesToBase.orEmpty(),
                         itemCurrency = inv.currency ?: "USD",
                         replacementValueOverride = inv.replacementValue,
                         currentValue = details.currentValue,
+                        marketState = inferredMarketState,
+                        baselines = baselines,
                         replacementMultiplier = effectiveDefaults.multiplier,
                         replacementFloor = effectiveDefaults.floor,
                         useCatalogBaseline = effectiveDefaults.useCatalogBaseline,
                         catalogReplacementPercent = effectiveDefaults.catalogPercent,
                         applyFloorToCatalogBaseline = effectiveDefaults.applyFloorToCatalogBaseline,
                         roundingStep = effectiveDefaults.roundingStep,
+                        preferredCatalogNames = preferredCatalogNames,
                     )?.amount
             mapOf(
                 "purchasePrice" to details.purchasePrice,

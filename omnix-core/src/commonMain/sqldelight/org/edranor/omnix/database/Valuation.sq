@@ -129,7 +129,7 @@ ORDER BY market_state ASC, catalog_source ASC;
 getAllCatalogBaselines:
 SELECT *
 FROM reference_catalog_baseline
-ORDER BY reference_item_id ASC, market_state ASC;
+ORDER BY reference_item_id ASC, market_state ASC, catalog_source ASC;
 
 upsertCatalogBaseline:
 INSERT INTO reference_catalog_baseline (

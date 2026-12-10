@@ -2382,4 +2382,123 @@ class GenerateReportUseCaseTest {
             assertTrue(res3.renderedContent.contains("--accent-color: #8b0000"))
             res3.generatedFilePath?.let { File(it).delete() }
         }
+
+    @Test
+    fun mapInventoryItemToContextDerivesReplacementFromPreferredCatalogBaselineAndResale() {
+        val ref =
+            org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                id = "ref_gb461",
+                title = "King George VI",
+                categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat_stamps"),
+                countryId = org.edranor.omnix.feature.catalog.domain.CountryId("country_gb"),
+            )
+        val inv =
+            InventoryItemModel(
+                id = "inv_gb461",
+                referenceItemId = "ref_gb461",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                customAttributes = "{}",
+                conditionCode = "Used",
+                financialDetails =
+                    org.edranor.omnix.feature.inventory.domain.FinancialDetails(
+                        currentValue = 5.0,
+                        currency = "GBP",
+                    ),
+            )
+        val details =
+            org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel(
+                inventoryItem = inv,
+                referenceItem = ref,
+            )
+        val valuationContext =
+            GenerateReportUseCase.ReportValuationContext(
+                replacementSettings =
+                    org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings(
+                        databaseDefault =
+                            org.edranor.omnix.feature.valuation.domain.ReplacementDefaults(
+                                multiplier = 1.5,
+                                floor = 0.10,
+                                useCatalogBaseline = true,
+                                catalogPercent = 30.0,
+                            ),
+                        appDefault =
+                            org.edranor.omnix.feature.valuation.domain.ReplacementDefaults(
+                                multiplier = 1.5,
+                                floor = 0.10,
+                            ),
+                        hasDatabaseOverride = true,
+                    ),
+                baselinesByRefId =
+                    mapOf(
+                        "ref_gb461" to
+                            listOf(
+                                org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel(
+                                    id = "b_afa",
+                                    referenceItemId = "ref_gb461",
+                                    marketState = "used",
+                                    catalogValue = 40.0,
+                                    currencyCode = "GBP",
+                                    catalogSource = "AFA 2026",
+                                ),
+                                org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel(
+                                    id = "b_sg15",
+                                    referenceItemId = "ref_gb461",
+                                    marketState = "used",
+                                    catalogValue = 60.0,
+                                    currencyCode = "GBP",
+                                    catalogSource = "Stanley Gibbons 2015",
+                                ),
+                                org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel(
+                                    id = "b_sg16",
+                                    referenceItemId = "ref_gb461",
+                                    marketState = "used",
+                                    catalogValue = 70.0,
+                                    currencyCode = "GBP",
+                                    catalogSource = "Stanley Gibbons 2016",
+                                ),
+                            ),
+                    ),
+                ratesToBase = mapOf("GBP" to 1.0),
+                publishers =
+                    listOf(
+                        org.edranor.omnix.feature.catalog.domain.PublisherModel(
+                            id = "pub_sg",
+                            name = "Stanley Gibbons",
+                            code = "SG",
+                            isPricingCatalog = true,
+                        ),
+                    ),
+                categories =
+                    listOf(
+                        org.edranor.omnix.feature.referencedata.domain.CategoryModel(
+                            id = "cat_stamps",
+                            code = "ST",
+                            name = "Stamps",
+                        ),
+                    ),
+                countryDefaultCatalogs =
+                    listOf(
+                        org.edranor.omnix.feature.referencedata.domain.CountryDefaultCatalog(
+                            countryId = "country_gb",
+                            categoryId = "cat_stamps",
+                            publisherId = "pub_sg",
+                        ),
+                    ),
+            )
+
+        val mapped =
+            useCase.mapInventoryItemToContext(
+                details = details,
+                defaultCategoryName = "Stamps",
+                redactFinancials = false,
+                redactLocations = false,
+                redactCertNumbers = false,
+                redactPrivateNotes = false,
+                valuationContext = valuationContext,
+            )
+
+        // 30% of Stanley Gibbons 2016 (£70.00) = £21.00 beats 1.5x resale (£5.00 * 1.5 = £7.50)
+        assertEquals(21.0, mapped["replacementValue"] as Double, 0.01)
+    }
 }

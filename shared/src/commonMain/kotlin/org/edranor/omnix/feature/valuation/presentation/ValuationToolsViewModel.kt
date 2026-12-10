@@ -310,23 +310,21 @@ class ValuationToolsViewModel(
                     todayIso = todayIso,
                 )
             val replacementSettings = loadReplacementSettings()
+            val preferredCatalogResolver =
+                preferredCatalogResolver(pricingPublishers, categories, _state.value.countryDefaultCatalogs)
             val summary =
-                ValuationTriageEngine.computePortfolioSummary(
-                    inventoryItems = inventory,
-                    triageItems = triage,
-                    ratesToBase = ratesToBase,
-                    baseCurrency = baseCurrency,
-                    baselinesByRefId = baselinesByRef,
-                    replacementMultiplier = replacementSettings.databaseDefault.multiplier,
-                    replacementFloor = replacementSettings.databaseDefault.floor,
-                    replacementUseCatalogBaseline = replacementSettings.databaseDefault.useCatalogBaseline,
-                    replacementCatalogPercent = replacementSettings.databaseDefault.catalogPercent,
-                    replacementApplyFloorToCatalogBaseline = replacementSettings.databaseDefault.applyFloorToCatalogBaseline,
-                    valuationRoundingStep = replacementSettings.databaseDefault.roundingStep,
-                    referenceItemsById = refMap,
-                    categoryReplacementOverrides = replacementSettings.categoryOverrides,
+                computeSummary(
+                    inventory,
+                    triage,
+                    ratesToBase,
+                    baseCurrency,
+                    baselinesByRef,
+                    refMap,
+                    replacementSettings,
+                    preferredCatalogResolver,
                 )
-            val preview = computeBatchPreview(refMap, baselinesByRef, rules, currencies, baseCurrency, replacementSettings)
+            val preview =
+                computeBatchPreview(refMap, baselinesByRef, rules, currencies, baseCurrency, replacementSettings, preferredCatalogResolver)
             val compSummaries =
                 ValuationTriageEngine.summarizeMarketComps(
                     marketComps = allComps,
@@ -646,20 +644,15 @@ class ValuationToolsViewModel(
                 todayIso = todayIso,
             )
         val summary =
-            ValuationTriageEngine.computePortfolioSummary(
-                inventoryItems = inventory,
-                triageItems = triage,
+            computeSummary(
+                inventory = inventory,
+                triage = triage,
                 ratesToBase = ratesToBase,
                 baseCurrency = currentState.baseCurrency,
-                baselinesByRefId = currentState.baselinesByRefId,
-                replacementMultiplier = currentState.replacementSettings.databaseDefault.multiplier,
-                replacementFloor = currentState.replacementSettings.databaseDefault.floor,
-                replacementUseCatalogBaseline = currentState.replacementSettings.databaseDefault.useCatalogBaseline,
-                replacementCatalogPercent = currentState.replacementSettings.databaseDefault.catalogPercent,
-                replacementApplyFloorToCatalogBaseline = currentState.replacementSettings.databaseDefault.applyFloorToCatalogBaseline,
-                valuationRoundingStep = currentState.replacementSettings.databaseDefault.roundingStep,
-                referenceItemsById = refMap,
-                categoryReplacementOverrides = currentState.replacementSettings.categoryOverrides,
+                baselinesByRef = currentState.baselinesByRefId,
+                refMap = refMap,
+                replacementSettings = currentState.replacementSettings,
+                preferredCatalogResolver = preferredCatalogResolver(),
             )
         val preview =
             computeBatchPreview(
@@ -910,20 +903,15 @@ class ValuationToolsViewModel(
             )
         val ratesToBase = currentState.currencies.associate { it.code.uppercase() to it.rateToBase }
         val updatedSummary =
-            ValuationTriageEngine.computePortfolioSummary(
-                inventoryItems = cachedInventory,
-                triageItems = currentState.triageItems,
+            computeSummary(
+                inventory = cachedInventory,
+                triage = currentState.triageItems,
                 ratesToBase = ratesToBase,
                 baseCurrency = currentState.baseCurrency,
-                baselinesByRefId = updatedByRef,
-                replacementMultiplier = currentState.replacementSettings.databaseDefault.multiplier,
-                replacementFloor = currentState.replacementSettings.databaseDefault.floor,
-                replacementUseCatalogBaseline = currentState.replacementSettings.databaseDefault.useCatalogBaseline,
-                replacementCatalogPercent = currentState.replacementSettings.databaseDefault.catalogPercent,
-                replacementApplyFloorToCatalogBaseline = currentState.replacementSettings.databaseDefault.applyFloorToCatalogBaseline,
-                valuationRoundingStep = currentState.replacementSettings.databaseDefault.roundingStep,
-                referenceItemsById = refMap,
-                categoryReplacementOverrides = currentState.replacementSettings.categoryOverrides,
+                baselinesByRef = updatedByRef,
+                refMap = refMap,
+                replacementSettings = currentState.replacementSettings,
+                preferredCatalogResolver = preferredCatalogResolver(),
             )
         _state.update {
             it.copy(
@@ -971,6 +959,50 @@ class ValuationToolsViewModel(
         _state.update { it.copy(statusMessage = null) }
     }
 
+    @Suppress("LongParameterList")
+    private fun computeSummary(
+        inventory: List<InventoryItemModel>,
+        triage: List<TriageItem>,
+        ratesToBase: Map<String, Double>,
+        baseCurrency: String,
+        baselinesByRef: Map<String, List<CatalogBaselineModel>>,
+        refMap: Map<String, ReferenceItemModel>,
+        replacementSettings: ResolvedReplacementSettings,
+        preferredCatalogResolver: (ReferenceItemModel) -> List<String>,
+    ): ValuationPortfolioSummary =
+        ValuationTriageEngine.computePortfolioSummary(
+            inventoryItems = inventory,
+            triageItems = triage,
+            ratesToBase = ratesToBase,
+            baseCurrency = baseCurrency,
+            baselinesByRefId = baselinesByRef,
+            replacementMultiplier = replacementSettings.databaseDefault.multiplier,
+            replacementFloor = replacementSettings.databaseDefault.floor,
+            replacementUseCatalogBaseline = replacementSettings.databaseDefault.useCatalogBaseline,
+            replacementCatalogPercent = replacementSettings.databaseDefault.catalogPercent,
+            replacementApplyFloorToCatalogBaseline = replacementSettings.databaseDefault.applyFloorToCatalogBaseline,
+            valuationRoundingStep = replacementSettings.databaseDefault.roundingStep,
+            referenceItemsById = refMap,
+            categoryReplacementOverrides = replacementSettings.categoryOverrides,
+            preferredCatalogNamesForRef = preferredCatalogResolver,
+        )
+
+    private fun preferredCatalogResolver(
+        publishers: List<PublisherModel> = _state.value.publishers,
+        categories: List<CategoryModel> = _state.value.categories,
+        countryDefaultCatalogs: List<CountryDefaultCatalog> = _state.value.countryDefaultCatalogs,
+    ): (ReferenceItemModel) -> List<String> =
+        { ref ->
+            ValuationPreferencesStore.resolvePreferredCatalogNames(
+                categoryId = ref.categoryId?.value,
+                countryId = ref.countryId?.value,
+                publishers = publishers,
+                categories = categories,
+                countryDefaultCatalogs = countryDefaultCatalogs,
+            )
+        }
+
+    @Suppress("LongParameterList")
     private fun computeBatchPreview(
         referenceItemsById: Map<String, ReferenceItemModel>,
         baselinesByRefId: Map<String, List<CatalogBaselineModel>>,
@@ -978,6 +1010,7 @@ class ValuationToolsViewModel(
         currencies: List<CurrencyModel>,
         baseCurrency: String,
         replacementSettings: ResolvedReplacementSettings = _state.value.replacementSettings,
+        preferredCatalogNamesForRef: (ReferenceItemModel) -> List<String> = preferredCatalogResolver(),
     ): List<BatchRulePreviewItem> =
         ValuationTriageEngine.previewBatchRules(
             inventoryItems = cachedInventory,
@@ -988,6 +1021,7 @@ class ValuationToolsViewModel(
             baseCurrency = baseCurrency,
             protectedStorefrontInventoryIds = cachedProtectedIds,
             replacementSettings = replacementSettings,
+            preferredCatalogNamesForRef = preferredCatalogNamesForRef,
         )
 
     companion object {

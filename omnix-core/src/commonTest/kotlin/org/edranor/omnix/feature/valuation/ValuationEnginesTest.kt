@@ -660,4 +660,87 @@ class ValuationEnginesTest {
         assertNotNull(bulkResult)
         assertEquals(0.02, bulkResult.amount, 0.0001)
     }
+
+    @Test
+    fun selectPreferredBaselineRanksDefaultPublisherFirstThenHighestEditionYear() {
+        val baselines =
+            listOf(
+                CatalogBaselineModel(
+                    id = "b_afa",
+                    referenceItemId = "gb461",
+                    marketState = "used",
+                    catalogValue = 50.0,
+                    currencyCode = "GBP",
+                    catalogSource = "AFA 2026",
+                ),
+                CatalogBaselineModel(
+                    id = "b_sg15",
+                    referenceItemId = "gb461",
+                    marketState = "used",
+                    catalogValue = 60.0,
+                    currencyCode = "GBP",
+                    catalogSource = "Stanley Gibbons 2015",
+                ),
+                CatalogBaselineModel(
+                    id = "b_sg16",
+                    referenceItemId = "gb461",
+                    marketState = "used",
+                    catalogValue = 70.0,
+                    currencyCode = "GBP",
+                    catalogSource = "Stanley Gibbons 2016",
+                ),
+                CatalogBaselineModel(
+                    id = "b_sg_undated",
+                    referenceItemId = "gb461",
+                    marketState = "used",
+                    catalogValue = 55.0,
+                    currencyCode = "GBP",
+                    catalogSource = "Stanley Gibbons",
+                ),
+            )
+
+        // 1. With preferred publisher Stanley Gibbons / SG, picks Stanley Gibbons 2016 (not AFA 2026, not SG 2015)
+        val preferredSg =
+            ValuationWorkbenchEngine.selectPreferredBaseline(
+                baselines = baselines,
+                marketState = "used",
+                preferredCatalogNames = listOf("Stanley Gibbons", "SG"),
+            )
+        assertEquals("b_sg16", preferredSg?.id)
+
+        // 2. Without a preferred publisher, picks highest edition year (AFA 2026) instead of alphabetical first
+        val noPreference =
+            ValuationWorkbenchEngine.selectPreferredBaseline(
+                baselines = baselines.reversed(),
+                marketState = "used",
+                preferredCatalogNames = emptyList(),
+            )
+        assertEquals("b_afa", noPreference?.id)
+
+        // 3. When preferred publisher has no baseline, falls back to highest edition year of available catalogs
+        val preferredScott =
+            ValuationWorkbenchEngine.selectPreferredBaseline(
+                baselines = baselines,
+                marketState = "used",
+                preferredCatalogNames = listOf("Scott"),
+            )
+        assertEquals("b_afa", preferredScott?.id)
+
+        // 4. resolveReplacementValue uses the preferred baseline (30% of SG 2016 £70.00 = £21.00)
+        val replacement =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                currentValue = 5.0,
+                marketState = "used",
+                baselines = baselines,
+                useCatalogBaseline = true,
+                catalogReplacementPercent = 30.0,
+                preferredCatalogNames = listOf("Stanley Gibbons", "SG"),
+            )
+        assertNotNull(replacement)
+        assertEquals(ReplacementValueSource.CATALOG_BASELINE, replacement.source)
+        assertEquals(21.0, replacement.amount, 0.01)
+        assertTrue(replacement.explanation.contains("Stanley Gibbons 2016"))
+    }
 }

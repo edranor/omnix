@@ -36,6 +36,67 @@ object ValuationWorkbenchEngine {
     const val DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG: Boolean = true
     const val DEFAULT_VALUATION_ROUNDING_STEP: Double = 0.05
     val ALLOWED_ROUNDING_STEPS: List<Double> = listOf(0.01, 0.05, 0.10, 0.25, 0.50, 1.00)
+    private val EDITION_YEAR_REGEX = Regex("\\b(19|20)\\d{2}\\b")
+
+    /**
+     * Extracts the last 4-digit catalog edition year (`1900..2100`) from [catalogSource], or `null` if undated.
+     */
+    fun parseCatalogEditionYear(catalogSource: String): Int? =
+        EDITION_YEAR_REGEX
+            .findAll(catalogSource)
+            .mapNotNull { it.value.toIntOrNull()?.takeIf { year -> year in 1900..2100 } }
+            .lastOrNull()
+
+    /**
+     * Deterministically selects the best [CatalogBaselineModel] from [baselines] for [marketState]:
+     * 1. Filters to [marketState] (case-insensitive) when non-blank.
+     * 2. Prefers baselines matching any name/code in [preferredCatalogNames] (e.g. country/category default catalog).
+     * 3. Within the same publisher tier, prefers the highest edition year (`2026` > `2016` > undated).
+     * 4. Tie-breaks by most recent `updatedAt` (descending), then `catalogSource` (ascending).
+     */
+    fun selectPreferredBaseline(
+        baselines: List<CatalogBaselineModel>,
+        marketState: String? = null,
+        preferredCatalogNames: List<String> = emptyList(),
+    ): CatalogBaselineModel? {
+        val normalizedState = marketState?.trim()?.lowercase()
+        val candidates =
+            if (!normalizedState.isNullOrBlank()) {
+                baselines.filter { it.marketState.equals(normalizedState, ignoreCase = true) }
+            } else {
+                baselines
+            }
+        if (candidates.isEmpty()) return null
+        val normalizedPreferred =
+            preferredCatalogNames
+                .map { it.trim().lowercase() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+        return candidates.minWith(
+            compareBy<CatalogBaselineModel> { baseline ->
+                if (normalizedPreferred.isEmpty() || matchesPreferredCatalog(baseline.catalogSource, normalizedPreferred)) {
+                    0
+                } else {
+                    1
+                }
+            }.thenByDescending { parseCatalogEditionYear(it.catalogSource) ?: -1 }
+                .thenByDescending { it.updatedAt.orEmpty() }
+                .thenBy { it.catalogSource.lowercase() },
+        )
+    }
+
+    private fun matchesPreferredCatalog(
+        catalogSource: String,
+        normalizedPreferred: List<String>,
+    ): Boolean {
+        val source = catalogSource.trim().lowercase()
+        return normalizedPreferred.any { pref ->
+            source == pref ||
+                source.startsWith("$pref ") ||
+                source.startsWith("$pref-") ||
+                source.startsWith("$pref/")
+        }
+    }
 
     /**
      * Rounds [value] to the nearest multiple of [step] (e.g. `0.05`), snapping to 2 decimal places
@@ -74,6 +135,7 @@ object ValuationWorkbenchEngine {
         catalogReplacementPercent: Double = DEFAULT_REPLACEMENT_CATALOG_PERCENT,
         applyFloorToCatalogBaseline: Boolean = DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
         roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
+        preferredCatalogNames: List<String> = emptyList(),
     ): ResolvedReplacementValue? {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedItemCurrency = itemCurrency.trim().uppercase().ifBlank { normalizedTarget }
@@ -93,11 +155,10 @@ object ValuationWorkbenchEngine {
 
         val safeFloor = roundCents(replacementFloor.coerceAtLeast(0.0))
         val matchingBaseline =
-            when {
-                !useCatalogBaseline -> null
-                !normalizedState.isNullOrBlank() ->
-                    baselines.firstOrNull { it.marketState.equals(normalizedState, ignoreCase = true) }
-                else -> baselines.firstOrNull()
+            if (useCatalogBaseline) {
+                selectPreferredBaseline(baselines, normalizedState, preferredCatalogNames)
+            } else {
+                null
             }
         val baselineConverted =
             matchingBaseline?.let {
@@ -312,6 +373,7 @@ object ValuationWorkbenchEngine {
         baselines: List<CatalogBaselineModel> = emptyList(),
         rules: List<ValuationRuleModel> = emptyList(),
         roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
+        preferredCatalogNames: List<String> = emptyList(),
     ): List<ValuationSuggestion> {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedState = marketState?.trim()?.lowercase()
@@ -358,12 +420,7 @@ object ValuationWorkbenchEngine {
         }
 
         // 2. State-Based Catalog Baseline + Realization / Bulk-Floor Rule
-        val matchingBaseline =
-            if (!normalizedState.isNullOrBlank()) {
-                baselines.firstOrNull { it.marketState.equals(normalizedState, ignoreCase = true) }
-            } else {
-                baselines.firstOrNull()
-            }
+        val matchingBaseline = selectPreferredBaseline(baselines, normalizedState, preferredCatalogNames)
         val baselineInTarget =
             matchingBaseline?.let {
                 convertCurrency(it.catalogValue, it.currencyCode, normalizedTarget, ratesToBase)

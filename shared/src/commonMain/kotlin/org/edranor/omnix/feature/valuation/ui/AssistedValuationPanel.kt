@@ -137,6 +137,16 @@ fun AssistedValuationPanel(
         }
 
     val effectiveDefaults = state.effectiveReplacementDefaults(referenceItem?.categoryId?.value)
+    val preferredCatalogNames =
+        remember(
+            referenceItem?.categoryId?.value,
+            referenceItem?.countryId?.value,
+            state.publishers,
+            state.categories,
+            state.countryDefaultCatalogs,
+        ) {
+            state.preferredCatalogNames(referenceItem?.categoryId?.value, referenceItem?.countryId?.value)
+        }
     val suggestions =
         remember(
             currency,
@@ -150,6 +160,7 @@ fun AssistedValuationPanel(
             state.catalogBaselines,
             state.valuationRules,
             effectiveDefaults.roundingStep,
+            preferredCatalogNames,
         ) {
             ValuationWorkbenchEngine.buildSuggestions(
                 targetCurrency = currency,
@@ -165,6 +176,7 @@ fun AssistedValuationPanel(
                 baselines = state.catalogBaselines,
                 rules = state.valuationRules,
                 roundingStep = effectiveDefaults.roundingStep,
+                preferredCatalogNames = preferredCatalogNames,
             )
         }
 

@@ -517,6 +517,10 @@ val appModule =
                 eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
                 settingsRepository = getOrNull(),
                 databaseSettingsRepository = getOrNull(),
+                valuationRepository = getOrNull(),
+                publishersRepository = getOrNull(),
+                categoriesRepository = getOrNull(),
+                countriesRepository = getOrNull(),
             )
         }
         factory {

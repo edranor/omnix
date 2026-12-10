@@ -127,6 +127,43 @@ internal object ValuationPreferencesStore {
     }
 
     /**
+     * Resolves preferred catalog publisher names/codes (e.g. `["Stanley Gibbons", "SG"]`) for an item
+     * from explicit Country+Category or Category default catalog mappings. Returns an empty list when
+     * no default catalog is configured so baseline selection ranks purely by edition year.
+     */
+    fun resolvePreferredCatalogNames(
+        categoryId: String?,
+        countryId: String?,
+        publishers: List<PublisherModel>,
+        categories: List<CategoryModel>,
+        countryDefaultCatalogs: List<CountryDefaultCatalog>,
+    ): List<String> {
+        val publisherById = publishers.associateBy { it.id }
+        val countryDefaultId =
+            if (countryId != null && categoryId != null) {
+                countryDefaultCatalogs
+                    .firstOrNull { it.countryId == countryId && it.categoryId == categoryId }
+                    ?.publisherId
+            } else {
+                null
+            }
+        val categoryDefaultId =
+            if (categoryId != null) {
+                categories.firstOrNull { it.id == categoryId }?.defaultCatalogId
+            } else {
+                null
+            }
+        val preferredPublisher =
+            countryDefaultId?.let { publisherById[it] }
+                ?: categoryDefaultId?.let { publisherById[it] }
+                ?: return emptyList()
+        return listOfNotNull(
+            preferredPublisher.name.trim().takeIf { it.isNotEmpty() },
+            preferredPublisher.code.trim().takeIf { it.isNotEmpty() },
+        ).distinct()
+    }
+
+    /**
      * Resolves the effective default catalog edition year down the 5-level cascade:
      * 1. Country + Category override (`country_default_publisher.default_edition_year`)
      * 2. Category default (`category_schema.default_edition_year`, when matching [publisherId])

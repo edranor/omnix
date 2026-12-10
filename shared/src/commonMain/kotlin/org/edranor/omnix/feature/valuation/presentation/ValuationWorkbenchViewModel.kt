@@ -109,6 +109,19 @@ data class ValuationWorkbenchUiState(
             roundingStep = valuationRoundingStep,
         )
     }
+
+    /** Resolves preferred catalog names/codes for a reference item from Country+Category or Category defaults. */
+    fun preferredCatalogNames(
+        categoryId: String?,
+        countryId: String?,
+    ): List<String> =
+        ValuationPreferencesStore.resolvePreferredCatalogNames(
+            categoryId = categoryId,
+            countryId = countryId,
+            publishers = publishers,
+            categories = categories,
+            countryDefaultCatalogs = countryDefaultCatalogs,
+        )
 }
 
 /**

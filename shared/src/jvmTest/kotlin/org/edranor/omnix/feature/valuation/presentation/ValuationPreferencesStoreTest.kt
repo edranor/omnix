@@ -269,4 +269,63 @@ class ValuationPreferencesStoreTest {
             ),
         )
     }
+
+    @Test
+    fun resolvePreferredCatalogNamesUsesCountryThenCategoryWithoutArbitraryFallback() {
+        val publishers =
+            listOf(
+                PublisherModel(id = "pub_afa", name = "AFA", code = "AFA", isPricingCatalog = true),
+                PublisherModel(id = "pub_sg", name = "Stanley Gibbons", code = "SG", isPricingCatalog = true),
+                PublisherModel(id = "pub_sc", name = "Scott", code = "SC", isPricingCatalog = true),
+            )
+        val categories =
+            listOf(
+                CategoryModel(id = "cat_stamps", code = "ST", name = "Stamps", defaultCatalogId = "pub_sc"),
+                CategoryModel(id = "cat_postcards", code = "PC", name = "Postcards", defaultCatalogId = null),
+            )
+        val countryDefaults =
+            listOf(
+                CountryDefaultCatalog(
+                    countryId = "country_gb",
+                    categoryId = "cat_stamps",
+                    publisherId = "pub_sg",
+                ),
+            )
+
+        // 1. Country+Category override wins (Stanley Gibbons + SG)
+        assertEquals(
+            listOf("Stanley Gibbons", "SG"),
+            ValuationPreferencesStore.resolvePreferredCatalogNames(
+                categoryId = "cat_stamps",
+                countryId = "country_gb",
+                publishers = publishers,
+                categories = categories,
+                countryDefaultCatalogs = countryDefaults,
+            ),
+        )
+
+        // 2. Category default used when no Country override exists
+        assertEquals(
+            listOf("Scott", "SC"),
+            ValuationPreferencesStore.resolvePreferredCatalogNames(
+                categoryId = "cat_stamps",
+                countryId = "country_us",
+                publishers = publishers,
+                categories = categories,
+                countryDefaultCatalogs = countryDefaults,
+            ),
+        )
+
+        // 3. Returns empty list when neither default is set (no arbitrary fallback to AFA)
+        assertEquals(
+            emptyList(),
+            ValuationPreferencesStore.resolvePreferredCatalogNames(
+                categoryId = "cat_postcards",
+                countryId = "country_us",
+                publishers = publishers,
+                categories = categories,
+                countryDefaultCatalogs = countryDefaults,
+            ),
+        )
+    }
 }

@@ -705,6 +705,11 @@ fun InventoryAllocationDialog(
                                                         roundingStep =
                                                             replacementDefaults?.roundingStep
                                                                 ?: org.edranor.omnix.domain.repository.SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
+                                                        preferredCatalogNames =
+                                                            valState?.preferredCatalogNames(
+                                                                itemCategoryId,
+                                                                state.value.catalogItem?.countryId?.value,
+                                                            ).orEmpty(),
                                                     )
                                             val derivedHint =
                                                 derivedReplacement?.let {

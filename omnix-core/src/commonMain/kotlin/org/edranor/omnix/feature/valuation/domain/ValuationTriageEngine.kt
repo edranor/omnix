@@ -234,6 +234,7 @@ object ValuationTriageEngine {
         valuationRoundingStep: Double = ValuationWorkbenchEngine.DEFAULT_VALUATION_ROUNDING_STEP,
         referenceItemsById: Map<String, ReferenceItemModel> = emptyMap(),
         categoryReplacementOverrides: Map<String, ReplacementDefaults> = emptyMap(),
+        preferredCatalogNamesForRef: (ReferenceItemModel) -> List<String> = { emptyList() },
     ): ValuationPortfolioSummary {
         val owned = inventoryItems.filter { it.status in ACTIVE_OWNED_STATUSES }
         var valuedCount = 0
@@ -253,7 +254,8 @@ object ValuationTriageEngine {
                 totalCost += ValuationWorkbenchEngine.convertCurrency(cost, itemCurrency, baseCurrency, ratesToBase) ?: cost
             }
             val inferredState = ValuationWorkbenchEngine.inferMarketStateFromCondition(item.conditionCode)
-            val categoryId = item.referenceItemId?.let { referenceItemsById[it]?.categoryId?.value }
+            val ref = item.referenceItemId?.let { referenceItemsById[it] }
+            val categoryId = ref?.categoryId?.value
             val catDefaults = categoryId?.let { categoryReplacementOverrides[it] }
             val resolvedReplacement =
                 ValuationWorkbenchEngine.resolveReplacementValue(
@@ -271,6 +273,7 @@ object ValuationTriageEngine {
                     applyFloorToCatalogBaseline =
                         catDefaults?.applyFloorToCatalogBaseline ?: replacementApplyFloorToCatalogBaseline,
                     roundingStep = catDefaults?.roundingStep ?: valuationRoundingStep,
+                    preferredCatalogNames = ref?.let(preferredCatalogNamesForRef).orEmpty(),
                 )
             if (resolvedReplacement != null) {
                 totalReplacement += resolvedReplacement.amount
@@ -451,6 +454,7 @@ object ValuationTriageEngine {
         baseCurrency: String,
         protectedStorefrontInventoryIds: Set<String> = emptySet(),
         replacementSettings: ResolvedReplacementSettings? = null,
+        preferredCatalogNamesForRef: (ReferenceItemModel) -> List<String> = { emptyList() },
     ): List<BatchRulePreviewItem> {
         if (rules.isEmpty()) return emptyList()
 
@@ -471,12 +475,13 @@ object ValuationTriageEngine {
 
             val inferredState = ValuationWorkbenchEngine.inferMarketStateFromCondition(item.conditionCode)
             val baselines = baselinesByRefId[refId].orEmpty()
+            val preferredCatalogNames = preferredCatalogNamesForRef(ref)
             val matchingBaseline =
-                if (!inferredState.isNullOrBlank()) {
-                    baselines.firstOrNull { it.marketState.equals(inferredState, ignoreCase = true) }
-                } else {
-                    baselines.firstOrNull()
-                }
+                ValuationWorkbenchEngine.selectPreferredBaseline(
+                    baselines = baselines,
+                    marketState = inferredState,
+                    preferredCatalogNames = preferredCatalogNames,
+                )
             val baselineInTarget =
                 matchingBaseline?.let {
                     ValuationWorkbenchEngine.convertCurrency(it.catalogValue, it.currencyCode, itemCurrency, ratesToBase)
@@ -523,6 +528,7 @@ object ValuationTriageEngine {
                         effectiveDefaults?.applyFloorToCatalogBaseline
                             ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
                     roundingStep = effectiveRoundingStep,
+                    preferredCatalogNames = preferredCatalogNames,
                 )?.amount
 
             BatchRulePreviewItem(
