@@ -192,9 +192,10 @@ fun CustomScriptsSettingsPanel(
         }
     }
 
-    if (isEditing && editingScript != null) {
+    val currentEditingScript = editingScript
+    if (isEditing && currentEditingScript != null) {
         CustomScriptEditorDialog(
-            script = editingScript!!,
+            script = currentEditingScript,
             onDismiss = { isEditing = false },
             onSave = { updatedScript ->
                 if (updatedScript.id == 0L) {

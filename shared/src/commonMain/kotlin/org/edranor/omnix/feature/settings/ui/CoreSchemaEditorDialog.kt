@@ -440,14 +440,14 @@ fun CoreSchemaEditorDialog(
                     }
 
                     // Error Message (if any)
-                    if (errorMessage != null) {
+                    errorMessage?.let { currentError ->
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = MaterialTheme.colorScheme.errorContainer,
                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                         ) {
                             Text(
-                                text = errorMessage!!,
+                                text = currentError,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,

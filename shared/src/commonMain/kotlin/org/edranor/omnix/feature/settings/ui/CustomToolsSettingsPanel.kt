@@ -206,9 +206,10 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
         }
     }
 
-    if (isEditing && editingTool != null) {
+    val currentEditingTool = editingTool
+    if (isEditing && currentEditingTool != null) {
         CustomToolEditorDialog(
-            tool = editingTool!!,
+            tool = currentEditingTool,
             onDismiss = { isEditing = false },
             onSave = { updatedTool ->
                 val exists = tools.any { it.id == updatedTool.id }
