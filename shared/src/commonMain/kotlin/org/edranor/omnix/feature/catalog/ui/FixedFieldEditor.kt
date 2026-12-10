@@ -408,7 +408,7 @@ private fun DenominationFieldEditor(
 
         if (isListField) {
             DesktopDropdownField(
-                label = rule?.label ?: "Denomination",
+                label = rule.label ?: "Denomination",
                 value = state.denominationText ?: "",
                 expanded = expanded,
                 onExpandedChange = { expanded = it },
@@ -575,7 +575,7 @@ private fun CountryFieldEditor(
 
         if (isListField) {
             DesktopDropdownField(
-                label = rule?.label ?: "Country",
+                label = rule.label ?: "Country",
                 value = state.displayCountry,
                 expanded = expanded,
                 onExpandedChange = { expanded = it },

@@ -277,7 +277,7 @@ fun SchemaEditorView(
 
                 HorizontalDivider()
 
-                TabRow(
+                PrimaryTabRow(
                     selectedTabIndex = activeTab.ordinal,
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.primary,
