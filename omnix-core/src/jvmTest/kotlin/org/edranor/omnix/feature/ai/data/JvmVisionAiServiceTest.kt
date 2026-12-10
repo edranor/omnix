@@ -105,7 +105,7 @@ class JvmVisionAiServiceTest {
                 assertEquals("/zen/go/v1/chat/completions", receivedPath)
                 assertEquals("Bearer oc-secret", receivedAuth)
                 assertNotNull(receivedSession)
-                assertTrue(receivedSession!!.startsWith("omnix-"))
+                assertTrue(receivedSession.startsWith("omnix-"))
                 assertEquals("Great Britain", data.country)
                 assertEquals("1940", data.year)
                 assertEquals("SG 479", data.catalogNumber)

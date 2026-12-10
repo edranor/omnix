@@ -201,12 +201,12 @@ class ValuationTriageEngineTest {
         val lockedRow = preview.first { it.inventoryItemId == "inv_locked" }
         assertFalse(lockedRow.isApplicable)
         assertNotNull(lockedRow.skippedReason)
-        assertTrue(lockedRow.skippedReason!!.contains("Locked"))
+        assertTrue(lockedRow.skippedReason.contains("Locked"))
 
         val listedRow = preview.first { it.inventoryItemId == "inv_listed" }
         assertFalse(listedRow.isApplicable)
         assertNotNull(listedRow.skippedReason)
-        assertTrue(listedRow.skippedReason!!.contains("Storefront"))
+        assertTrue(listedRow.skippedReason.contains("Storefront"))
     }
 
     @Test
