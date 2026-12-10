@@ -36,7 +36,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -66,9 +65,7 @@ import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MarketStates
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
 import org.edranor.omnix.feature.valuation.domain.PreciousMetalSpec
-import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
 import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
-import org.edranor.omnix.feature.valuation.domain.ResolvedResearchLink
 import org.edranor.omnix.feature.valuation.domain.StateCompSummary
 import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
 import org.edranor.omnix.feature.valuation.presentation.ValuationWorkbenchViewModel
@@ -118,30 +115,23 @@ fun ValuationWorkbenchSection(
 
     var showAddCompDialog by remember { mutableStateOf(false) }
     var showAddBaselineDialog by remember { mutableStateOf(false) }
+    var lastResearchSource by remember(item.id) { mutableStateOf("eBay Sold") }
 
-    val researchLinks =
+    val preferredCatalogNames =
         remember(
-            item.id,
-            item.categoryId,
-            item.categoryCode,
-            item.categoryName,
-            item.countryName,
-            item.issueYear,
-            item.catalogCode,
-            item.title,
-            item.faceValue,
-            state.researchLinkTemplates,
+            item.categoryId?.value,
+            item.countryId?.value,
+            state.publishers,
+            state.categories,
+            state.countryDefaultCatalogs,
         ) {
-            ResearchLinkBuilder.buildLinks(
-                ResearchQueryContext(
-                    categoryCode = item.categoryName ?: item.categoryCode ?: item.categoryId?.value,
-                    countryName = item.countryName,
-                    issueYear = item.issueYear?.toInt(),
-                    title = item.title,
-                    catalogCode = item.catalogCode,
-                    faceValue = item.faceValue,
-                ),
-                templates = state.researchLinkTemplates,
+            state.preferredCatalogNames(item.categoryId?.value, item.countryId?.value)
+        }
+    val researchQueryContext =
+        remember(item, preferredCatalogNames) {
+            ResearchQueryContext.fromReferenceItem(
+                item = item,
+                preferredCatalogNames = preferredCatalogNames,
             )
         }
 
@@ -182,10 +172,20 @@ fun ValuationWorkbenchSection(
             )
         }
 
-        if (researchLinks.isNotEmpty()) {
-            ResearchLinksSection(
-                researchLinks = researchLinks,
-                onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)) {
+            Text(
+                text = "Research Live Sales",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ResearchQueryLauncher(
+                queryContext = researchQueryContext,
+                templates = state.researchLinkTemplates,
+                baseCurrency = baseCurrency,
+                onOpenLink = { link ->
+                    lastResearchSource = link.name
+                    runCatching { uriHandler.openUri(link.url) }
+                },
             )
         }
 
@@ -219,6 +219,8 @@ fun ValuationWorkbenchSection(
     MarketDataEntryDialogs(
         referenceItemId = item.id,
         defaultCurrency = baseCurrency,
+        initialSaleDate = state.todayIso.orEmpty(),
+        initialSourceName = lastResearchSource,
         catalogDefaults =
             BaselineCatalogDefaultsContext(
                 publishers = state.publishers,
@@ -236,40 +238,6 @@ fun ValuationWorkbenchSection(
         onSaveComp = { viewModel.saveComp(it) },
         onSaveBaseline = { viewModel.saveBaseline(it) },
     )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName")
-private fun ResearchLinksSection(
-    researchLinks: List<ResolvedResearchLink>,
-    onOpenUrl: (String) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)) {
-        Text(
-            text = "Research Live Sales",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-            verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-        ) {
-            researchLinks.forEach { link ->
-                AssistChip(
-                    onClick = { onOpenUrl(link.url) },
-                    label = { Text(link.name) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    },
-                )
-            }
-        }
-    }
 }
 
 @Composable

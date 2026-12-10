@@ -30,12 +30,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -46,6 +48,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,11 +62,13 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.valuation.domain.CrossStateReplacementResolver
 import org.edranor.omnix.feature.valuation.domain.FaceValueResolver
 import org.edranor.omnix.feature.valuation.domain.InventoryValuationHistoryModel
+import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MarketStateResolver
+import org.edranor.omnix.feature.valuation.domain.MarketStates
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
-import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
 import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationConfidence
@@ -121,6 +126,9 @@ fun AssistedValuationPanel(
     }
     var showAddCompDialog by remember { mutableStateOf(false) }
     var showAddBaselineDialog by remember { mutableStateOf(false) }
+    var showQuickLogPrices by remember(referenceItemId, inventoryItemId) { mutableStateOf(false) }
+    var lastResearchSource by remember(referenceItemId, inventoryItemId) { mutableStateOf("eBay Sold") }
+    var researchExpandedOverride by remember(referenceItemId, inventoryItemId) { mutableStateOf<Boolean?>(null) }
 
     val inferredState =
         remember(explicitMarketState, conditionCode, conditionDescription, certService, certGrade) {
@@ -132,28 +140,9 @@ fun AssistedValuationPanel(
                 certGrade = certGrade,
             )
         }
-
-    val researchLinks =
-        remember(referenceItem, inferredState, certService, certGrade, state.researchLinkTemplates) {
-            if (referenceItem == null) {
-                emptyList()
-            } else {
-                ResearchLinkBuilder.buildLinks(
-                    ResearchQueryContext(
-                        categoryCode = referenceItem.categoryName ?: referenceItem.categoryCode ?: referenceItem.categoryId?.value,
-                        countryName = referenceItem.countryName,
-                        issueYear = referenceItem.issueYear?.toInt(),
-                        title = referenceItem.title,
-                        catalogCode = referenceItem.catalogCode,
-                        faceValue = referenceItem.faceValue,
-                        marketState = inferredState,
-                        certService = certService,
-                        certGrade = certGrade,
-                    ),
-                    templates = state.researchLinkTemplates,
-                )
-            }
-        }
+    val effectiveMarketState = inferredState ?: ValuationTriageEngine.DEFAULT_MARKET_STATE
+    val effectiveCurrency = currency.ifBlank { state.baseCurrency }
+    val initialGradeLabel = MarketStateResolver.formatCertifiedGradeLabel(certService, certGrade).orEmpty()
 
     val metalSpec =
         remember(referenceItem?.details) {
@@ -175,6 +164,18 @@ fun AssistedValuationPanel(
             state.countryDefaultCatalogs,
         ) {
             state.preferredCatalogNames(referenceItem?.categoryId?.value, referenceItem?.countryId?.value)
+        }
+    val researchQueryContext =
+        remember(referenceItem, inferredState, certService, certGrade, preferredCatalogNames) {
+            referenceItem?.let { item ->
+                ResearchQueryContext.fromReferenceItem(
+                    item = item,
+                    marketState = inferredState,
+                    certService = certService,
+                    certGrade = certGrade,
+                    preferredCatalogNames = preferredCatalogNames,
+                )
+            }
         }
     val suggestions =
         remember(
@@ -244,7 +245,7 @@ fun AssistedValuationPanel(
         ) {
             val crossStateBaseline =
                 if (activeBasis == ValuationBasis.CATALOG_RULE) {
-                    org.edranor.omnix.feature.valuation.domain.CrossStateReplacementResolver
+                    CrossStateReplacementResolver
                         .resolveFallbackIfNeeded(
                             useCatalogBaseline = true,
                             rules = state.valuationRules,
@@ -274,6 +275,12 @@ fun AssistedValuationPanel(
             )
         }
 
+    val defaultResearchExpanded =
+        suggestions.isEmpty() ||
+            confidence.level == ValuationConfidence.LOW ||
+            confidence.level == ValuationConfidence.UNVALUED
+    val researchExpanded = researchExpandedOverride ?: defaultResearchExpanded
+
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(10.dp),
@@ -296,23 +303,22 @@ fun AssistedValuationPanel(
                 },
             )
 
-            // Research Quick Links + Inline Market Data Logging
+            AssistedValuationSuggestionsList(
+                suggestions = suggestions,
+                onApplySuggestion = { suggestion ->
+                    activeBasis = suggestion.basis
+                    onApplySuggestion(suggestion)
+                },
+            )
+
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                researchLinks.take(4).forEach { link ->
-                    AssistChip(
-                        onClick = { runCatching { uriHandler.openUri(link.url) } },
-                        label = { Text(link.name, style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        },
-                    )
+                OutlinedButton(onClick = { showQuickLogPrices = !showQuickLogPrices }) {
+                    Icon(Icons.Outlined.Bolt, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Quick Prices", style = MaterialTheme.typography.labelMedium)
                 }
                 OutlinedButton(onClick = { showAddCompDialog = true }) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -324,15 +330,67 @@ fun AssistedValuationPanel(
                     Spacer(Modifier.width(4.dp))
                     Text("Add Baseline", style = MaterialTheme.typography.labelMedium)
                 }
+                if (researchQueryContext != null) {
+                    TextButton(onClick = { researchExpandedOverride = !researchExpanded }) {
+                        Icon(
+                            imageVector = Icons.Outlined.TravelExplore,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Research Live Sales", style = MaterialTheme.typography.labelMedium)
+                        Icon(
+                            imageVector =
+                                if (researchExpanded) {
+                                    Icons.Outlined.ExpandLess
+                                } else {
+                                    Icons.Outlined.ExpandMore
+                                },
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
 
-            AssistedValuationSuggestionsList(
-                suggestions = suggestions,
-                onApplySuggestion = { suggestion ->
-                    activeBasis = suggestion.basis
-                    onApplySuggestion(suggestion)
-                },
-            )
+            if (showQuickLogPrices) {
+                QuickLogPricesBar(
+                    currency = effectiveCurrency,
+                    sourceName = lastResearchSource,
+                    marketStateLabel = MarketStates.displayName(effectiveMarketState),
+                    onSourceNameChanged = { lastResearchSource = it },
+                    onLogPrices = { prices, source ->
+                        val saleDate = state.todayIso ?: "${state.currentYear}-01-01"
+                        prices.forEach { price ->
+                            viewModel.saveComp(
+                                MarketCompModel(
+                                    referenceItemId = referenceItemId,
+                                    marketState = effectiveMarketState,
+                                    gradeLabel = initialGradeLabel.ifBlank { null },
+                                    salePrice = price,
+                                    currencyCode = effectiveCurrency,
+                                    saleDate = saleDate,
+                                    sourceName = source,
+                                ),
+                            )
+                        }
+                        showQuickLogPrices = false
+                    },
+                    onClose = { showQuickLogPrices = false },
+                )
+            }
+
+            if (researchQueryContext != null && researchExpanded) {
+                ResearchQueryLauncher(
+                    queryContext = researchQueryContext,
+                    templates = state.researchLinkTemplates,
+                    baseCurrency = effectiveCurrency,
+                    onOpenLink = { link ->
+                        lastResearchSource = link.name
+                        runCatching { uriHandler.openUri(link.url) }
+                    },
+                )
+            }
 
             if (state.valuationHistory.isNotEmpty()) {
                 ValuationHistorySection(
@@ -345,9 +403,11 @@ fun AssistedValuationPanel(
 
     MarketDataEntryDialogs(
         referenceItemId = referenceItemId,
-        defaultCurrency = currency.ifBlank { state.baseCurrency },
-        initialMarketState = inferredState ?: ValuationTriageEngine.DEFAULT_MARKET_STATE,
-        initialGradeLabel = MarketStateResolver.formatCertifiedGradeLabel(certService, certGrade).orEmpty(),
+        defaultCurrency = effectiveCurrency,
+        initialMarketState = effectiveMarketState,
+        initialGradeLabel = initialGradeLabel,
+        initialSaleDate = state.todayIso.orEmpty(),
+        initialSourceName = lastResearchSource,
         catalogDefaults =
             BaselineCatalogDefaultsContext(
                 publishers = state.publishers,
@@ -455,7 +515,7 @@ private fun AssistedValuationSuggestionsList(
 ) {
     if (suggestions.isEmpty()) {
         Text(
-            text = "No valuation signals yet. Research live sales above and click Log Sale or Add Baseline to populate suggestions.",
+            text = "No valuation signals yet. Use Quick Prices, Log Sale, Add Baseline, or Research Live Sales below to populate suggestions.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

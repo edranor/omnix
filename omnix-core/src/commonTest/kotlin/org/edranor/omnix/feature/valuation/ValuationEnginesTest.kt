@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.valuation
 
+import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CountryId
@@ -38,12 +39,14 @@ import org.edranor.omnix.feature.valuation.domain.PortfolioSnapshotAnalytics
 import org.edranor.omnix.feature.valuation.domain.PortfolioSnapshotTrigger
 import org.edranor.omnix.feature.valuation.domain.PortfolioValuationSnapshotModel
 import org.edranor.omnix.feature.valuation.domain.PreciousMetalSpec
+import org.edranor.omnix.feature.valuation.domain.QuickCompPriceParser
 import org.edranor.omnix.feature.valuation.domain.ReplacementDefaults
 import org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings
 import org.edranor.omnix.feature.valuation.domain.ReplacementValueSource
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkTemplate
 import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
+import org.edranor.omnix.feature.valuation.domain.ResearchQueryMode
 import org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings
 import org.edranor.omnix.feature.valuation.domain.SnapshotTimeRange
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
@@ -2408,5 +2411,107 @@ class ValuationEnginesTest {
                 denominationSymbol = "£",
             )
         assertNull(FaceValueResolver.resolve(egyptPound))
+    }
+
+    @Test
+    fun researchQueryBuilderProducesConcisePublisherQueriesAndRegionalEbayUrls() {
+        val gb462 =
+            ReferenceItemModel(
+                id = "gb462",
+                categoryCode = "stamps",
+                countryName = "United Kingdom of Great Britain & Northern Ireland",
+                countryCode = "GB",
+                issueYear = 1937L,
+                title = "King George VI - ½d",
+                faceValue = "½d",
+                catalogCode = "GB 462",
+                allCatalogs =
+                    listOf(
+                        CatalogReference(code = "Mi", name = "Michel", value = "GB 202"),
+                        CatalogReference(code = "Sg", name = "Stanley Gibbons", value = "GB 462"),
+                    ),
+            )
+
+        val ctx =
+            ResearchQueryContext.fromReferenceItem(
+                item = gb462,
+                marketState = "used",
+                preferredCatalogNames = listOf("Stanley Gibbons", "SG"),
+            )
+        assertEquals("SG 462", ctx.preferredCatalogCode)
+        assertEquals(ResearchQueryMode.CATALOG_REF, ResearchLinkBuilder.defaultModeFor(ctx))
+
+        // Catalog # mode produces a crisp, high-hit query without verbose country or duplicate face value
+        val catalogQuery = ResearchLinkBuilder.buildQueryText(ctx, mode = ResearchQueryMode.CATALOG_REF)
+        assertEquals("Great Britain SG 462 Used", catalogQuery)
+
+        // Title & Year mode avoids duplicating ½d already in title and strips separator punctuation
+        val titleQuery = ResearchLinkBuilder.buildQueryText(ctx, mode = ResearchQueryMode.TITLE_YEAR)
+        assertEquals("Great Britain 1937 King George VI ½d Used", titleQuery)
+
+        // Regional eBay defaults adapt default ebay.com URL for GBP/AUD/CAD without touching custom URLs
+        val gbpLinks =
+            ResearchLinkBuilder.buildLinksForQuery(
+                queryText = "Great Britain SG 462 green",
+                categoryCode = "stamps",
+                baseCurrency = "GBP",
+            )
+        val ebayUk = gbpLinks.first { it.templateId == "ebay_sold" }
+        assertTrue(ebayUk.url.startsWith("https://www.ebay.co.uk/sch/i.html"))
+        assertTrue(ebayUk.queryText.contains("Great Britain SG 462 green"))
+        assertTrue(ebayUk.queryText.contains("-lot"))
+
+        val hipstamp = gbpLinks.first { it.templateId == "hipstamp" }
+        assertEquals("Great Britain SG 462 green", hipstamp.queryText)
+
+        val audLinks = ResearchLinkBuilder.buildLinksForQuery("Australia SG 1", "stamps", baseCurrency = "AUD")
+        assertTrue(audLinks.first { it.templateId == "ebay_sold" }.url.startsWith("https://www.ebay.com.au/sch/i.html"))
+
+        val cadLinks = ResearchLinkBuilder.buildLinksForQuery("Canada Scott 1", "stamps", baseCurrency = "CAD")
+        assertTrue(cadLinks.first { it.templateId == "ebay_sold" }.url.startsWith("https://www.ebay.ca/sch/i.html"))
+
+        // Custom eBay template URL is preserved verbatim even when baseCurrency is GBP
+        val customEbayDe =
+            listOf(
+                ResearchLinkTemplate(
+                    id = "ebay_sold",
+                    name = "eBay DE Sold",
+                    urlTemplate = "https://www.ebay.de/sch/i.html?_nkw={query}&LH_Sold=1",
+                ),
+            )
+        val deLinks = ResearchLinkBuilder.buildLinksForQuery("Germany Michel 1", "stamps", customEbayDe, baseCurrency = "GBP")
+        assertTrue(deLinks.first().url.startsWith("https://www.ebay.de/sch/i.html"))
+
+        // Items without a catalog code automatically fall back to Title & Year mode
+        val noCodeCtx =
+            ResearchQueryContext(
+                categoryCode = "coins",
+                countryName = "United States of America",
+                issueYear = 1921,
+                title = "Morgan Dollar",
+                marketState = "unc_raw",
+            )
+        assertEquals(ResearchQueryMode.TITLE_YEAR, ResearchLinkBuilder.defaultModeFor(noCodeCtx))
+        assertEquals(
+            "United States 1921 Morgan Dollar UNC",
+            ResearchLinkBuilder.buildQueryText(noCodeCtx, mode = ResearchQueryMode.CATALOG_REF),
+        )
+    }
+
+    @Test
+    fun quickCompPriceParserExtractsPositivePricesAcrossDelimitersAndCurrencyPrefixes() {
+        assertEquals(
+            listOf(12.50, 14.0, 11.25),
+            QuickCompPriceParser.parsePrices("£12.50, 14, £11.25"),
+        )
+        assertEquals(
+            listOf(5.0, 7.5, 9.25),
+            QuickCompPriceParser.parsePrices("GBP 5.00; $7.50\n€9.25"),
+        )
+        assertEquals(
+            listOf(3.50),
+            QuickCompPriceParser.parsePrices("0, -5, invalid, 3.50"),
+        )
+        assertTrue(QuickCompPriceParser.parsePrices("   ").isEmpty())
     }
 }

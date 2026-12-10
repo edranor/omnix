@@ -85,6 +85,8 @@ internal fun AddMarketCompDialog(
     defaultCurrency: String,
     initialMarketState: String = ValuationTriageEngine.DEFAULT_MARKET_STATE,
     initialGradeLabel: String = "",
+    initialSaleDate: String = "",
+    initialSourceName: String = "eBay Sold",
     onDismiss: () -> Unit,
     onSave: (MarketCompModel) -> Unit,
 ) {
@@ -97,8 +99,10 @@ internal fun AddMarketCompDialog(
     var shippingStr by remember { mutableStateOf("0.00") }
     var currencyStr by remember { mutableStateOf(defaultCurrency) }
     val currencySymbol = getCurrencySymbol(currencyStr.ifBlank { defaultCurrency })
-    var dateStr by remember { mutableStateOf("") }
-    var sourceName by remember { mutableStateOf("eBay Sold") }
+    var dateStr by remember(initialSaleDate) { mutableStateOf(initialSaleDate) }
+    var sourceName by remember(initialSourceName) {
+        mutableStateOf(initialSourceName.trim().ifBlank { "eBay Sold" })
+    }
     var sourceUrl by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
 
@@ -455,6 +459,8 @@ internal fun MarketDataEntryDialogs(
     defaultCurrency: String,
     initialMarketState: String = ValuationTriageEngine.DEFAULT_MARKET_STATE,
     initialGradeLabel: String = "",
+    initialSaleDate: String = "",
+    initialSourceName: String = "eBay Sold",
     catalogDefaults: BaselineCatalogDefaultsContext = BaselineCatalogDefaultsContext(),
     showAddCompDialog: Boolean,
     showAddBaselineDialog: Boolean,
@@ -469,6 +475,8 @@ internal fun MarketDataEntryDialogs(
             defaultCurrency = defaultCurrency,
             initialMarketState = initialMarketState,
             initialGradeLabel = initialGradeLabel,
+            initialSaleDate = initialSaleDate,
+            initialSourceName = initialSourceName,
             onDismiss = onDismissCompDialog,
             onSave = { comp ->
                 onSaveComp(comp)
