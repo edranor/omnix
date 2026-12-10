@@ -12,6 +12,8 @@ package org.edranor.omnix.feature.catalog.ui.layout
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.outlined.FormatAlignRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -140,7 +142,7 @@ fun FieldNodeConfigPanel(
                     modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
-                        Icons.Outlined.FormatAlignLeft,
+                        Icons.AutoMirrored.Outlined.FormatAlignLeft,
                         contentDescription = "Left",
                         tint =
                             if (node.alignment == "left") {
@@ -176,7 +178,7 @@ fun FieldNodeConfigPanel(
                     modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
-                        Icons.Outlined.FormatAlignRight,
+                        Icons.AutoMirrored.Outlined.FormatAlignRight,
                         contentDescription = "Right",
                         tint =
                             if (node.alignment == "right") {
