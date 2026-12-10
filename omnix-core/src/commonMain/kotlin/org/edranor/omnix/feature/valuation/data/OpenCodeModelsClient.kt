@@ -77,7 +77,7 @@ object OpenCodeModelsClient {
         apiKey: String? = null,
     ): Result<List<String>> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 val endpoint = resolveModelsEndpoint(opencodeUrl)
                 val response =
                     client.get(endpoint) {
@@ -89,7 +89,11 @@ object OpenCodeModelsClient {
                 check(response.status.isSuccess()) {
                     "OpenCode returned HTTP ${response.status.value}"
                 }
-                parseModelsResponse(response.bodyAsText())
+                Result.success(parseModelsResponse(response.bodyAsText()))
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Result.failure(e)
             }
         }
 

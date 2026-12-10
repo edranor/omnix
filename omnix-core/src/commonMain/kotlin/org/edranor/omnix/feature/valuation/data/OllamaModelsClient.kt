@@ -104,13 +104,17 @@ object OllamaModelsClient {
      */
     suspend fun fetchInstalledModelInfo(ollamaUrl: String = BaselineExtractorRequest.DEFAULT_OLLAMA_URL): Result<List<OllamaModelInfo>> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 val base = ollamaUrl.trim().ifEmpty { BaselineExtractorRequest.DEFAULT_OLLAMA_URL }.trimEnd('/')
                 val response = client.get("$base/api/tags")
                 check(response.status.isSuccess()) {
                     "Ollama returned HTTP ${response.status.value}"
                 }
-                parseTagsWithCapabilities(response.bodyAsText())
+                Result.success(parseTagsWithCapabilities(response.bodyAsText()))
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Result.failure(e)
             }
         }
 

@@ -89,4 +89,19 @@ class OllamaModelsClientTest {
         assertEquals(emptyList(), OllamaModelsClient.parseTagsResponse("""{"models":[]}"""))
         assertEquals(emptyList(), OllamaModelsClient.parseTagsResponse("""{}"""))
     }
+
+    @Test
+    fun testFetchInstalledModelInfoRethrowsCancellationException() =
+        kotlinx.coroutines.runBlocking {
+            val cancelledJob = kotlinx.coroutines.Job().apply { cancel() }
+            var caughtCancellation = false
+            try {
+                kotlinx.coroutines.withContext(cancelledJob) {
+                    OllamaModelsClient.fetchInstalledModelInfo("http://127.0.0.1:1")
+                }
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                caughtCancellation = true
+            }
+            assertTrue(caughtCancellation, "CancellationException should propagate instead of returning Result.failure")
+        }
 }
