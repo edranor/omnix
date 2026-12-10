@@ -721,15 +721,11 @@ object ValuationWorkbenchEngine {
         }
     }
 
+    internal fun formatTrimmedNumber(value: Double): String = if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+
     internal fun formatConditionMultiplierNote(conditionMultiplier: Double): String {
         if (kotlin.math.abs(conditionMultiplier - DEFAULT_CONDITION_MULTIPLIER) < 0.0001) return ""
-        val formatted =
-            if (conditionMultiplier % 1.0 == 0.0) {
-                conditionMultiplier.toLong().toString()
-            } else {
-                conditionMultiplier.toString()
-            }
-        return " × ${formatted}x condition"
+        return " × ${formatTrimmedNumber(conditionMultiplier)}x condition"
     }
 
     internal fun formatMultipleNote(
@@ -739,9 +735,7 @@ object ValuationWorkbenchEngine {
         val unitsPart = if (unitsPerSpecimen > 1) " × $unitsPerSpecimen units" else ""
         val multPart =
             if (kotlin.math.abs(formatMultiplier - 1.0) >= 0.0001) {
-                val formatted =
-                    if (formatMultiplier % 1.0 == 0.0) formatMultiplier.toLong().toString() else formatMultiplier.toString()
-                " × ${formatted}x format"
+                " × ${formatTrimmedNumber(formatMultiplier)}x format"
             } else {
                 ""
             }

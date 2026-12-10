@@ -2315,4 +2315,12 @@ class ValuationEnginesTest {
         assertNotNull(fromDefaults)
         assertEquals(21.00, fromDefaults.amount, 0.001)
     }
+
+    @Test
+    fun formatTrimmedNumberStripsTrailingPointZeroWithoutAlteringFractions() {
+        assertEquals("20", ValuationWorkbenchEngine.formatTrimmedNumber(20.0))
+        assertEquals("1.25", ValuationWorkbenchEngine.formatTrimmedNumber(1.25))
+        assertEquals("0", ValuationWorkbenchEngine.formatTrimmedNumber(0.0))
+        assertEquals("0.7", ValuationWorkbenchEngine.formatTrimmedNumber(0.7))
+    }
 }

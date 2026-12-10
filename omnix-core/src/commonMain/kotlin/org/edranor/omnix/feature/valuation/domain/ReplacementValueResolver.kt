@@ -138,7 +138,7 @@ object ReplacementValueResolver {
         val floorApplied = defaults.applyFloorToCatalogBaseline && safeFloor > scaled
         val effective = if (floorApplied) safeFloor else scaled
         val roundedPct = round(effectivePercent * 10.0) / 10.0
-        val pctLabel = if (roundedPct % 1.0 == 0.0) "${roundedPct.toLong()}%" else "$roundedPct%"
+        val pctLabel = "${ValuationWorkbenchEngine.formatTrimmedNumber(roundedPct)}%"
         val condNote = ValuationWorkbenchEngine.formatConditionMultiplierNote(conditionMultiplier)
         val formatNote = ValuationWorkbenchEngine.formatMultipleNote(unitsPerSpecimen, formatMultiplier)
         val floorNote = if (floorApplied) ", min ${ValuationWorkbenchEngine.formatMoney(safeFloor, normalizedTarget)}" else ""
