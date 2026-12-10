@@ -114,13 +114,49 @@ object ValuationWorkbenchEngine {
     }
 
     /**
-     * Resolves a specimen's replacement / insurance value in [targetCurrency] using the hybrid hierarchy:
+     * Resolves a specimen's replacement / insurance value in [targetCurrency] using the hybrid hierarchy
+     * configured by [defaults]:
      * 1. Explicit per-item [replacementValueOverride] (if set — exact, not step-rounded)
      * 2. Otherwise, the maximum of:
-     *    - [catalogReplacementPercent]% of matching state catalog baseline (when [useCatalogBaseline] is `true`
-     *      and a baseline exists), rounded to [roundingStep] and clamped to [replacementFloor] when
-     *      [applyFloorToCatalogBaseline] is `true`
-     *    - Derived from [currentValue]: `max(roundToStep(currentValue * replacementMultiplier, roundingStep), replacementFloor)`
+     *    - `defaults.catalogPercent`% of matching state catalog baseline (when `defaults.useCatalogBaseline` is `true`
+     *      and a baseline exists), rounded to `defaults.roundingStep` and clamped to `defaults.floor` when
+     *      `defaults.applyFloorToCatalogBaseline` is `true`
+     *    - Derived from [currentValue]: `max(roundToStep(currentValue * defaults.multiplier, defaults.roundingStep), defaults.floor)`
+     */
+    @Suppress("LongParameterList")
+    fun resolveReplacementValue(
+        targetCurrency: String,
+        ratesToBase: Map<String, Double>,
+        defaults: ReplacementDefaults,
+        itemCurrency: String = targetCurrency,
+        replacementValueOverride: Double? = null,
+        currentValue: Double? = null,
+        marketState: String? = null,
+        baselines: List<CatalogBaselineModel> = emptyList(),
+        preferredCatalogNames: List<String> = emptyList(),
+        conditionMultiplier: Double = DEFAULT_CONDITION_MULTIPLIER,
+        unitsPerSpecimen: Int = 1,
+        formatMultiplier: Double = 1.0,
+        crossStateFallback: CrossStateBaselineFallback? = null,
+    ): ResolvedReplacementValue? =
+        ReplacementValueResolver.resolve(
+            targetCurrency = targetCurrency,
+            ratesToBase = ratesToBase,
+            defaults = defaults,
+            itemCurrency = itemCurrency,
+            replacementValueOverride = replacementValueOverride,
+            currentValue = currentValue,
+            marketState = marketState,
+            baselines = baselines,
+            preferredCatalogNames = preferredCatalogNames,
+            conditionMultiplier = conditionMultiplier,
+            unitsPerSpecimen = unitsPerSpecimen,
+            formatMultiplier = formatMultiplier,
+            crossStateFallback = crossStateFallback,
+        )
+
+    /**
+     * Resolves a specimen's replacement / insurance value in [targetCurrency] using explicit scalar defaults.
      */
     @Suppress("LongParameterList")
     fun resolveReplacementValue(
@@ -142,99 +178,30 @@ object ValuationWorkbenchEngine {
         unitsPerSpecimen: Int = 1,
         formatMultiplier: Double = 1.0,
         crossStateFallback: CrossStateBaselineFallback? = null,
-    ): ResolvedReplacementValue? {
-        val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
-        val normalizedItemCurrency = itemCurrency.trim().uppercase().ifBlank { normalizedTarget }
-        val normalizedState = marketState?.trim()?.lowercase()
-
-        if (replacementValueOverride != null && replacementValueOverride >= 0.0) {
-            val converted =
-                convertCurrency(replacementValueOverride, normalizedItemCurrency, normalizedTarget, ratesToBase)
-                    ?: replacementValueOverride
-            return ResolvedReplacementValue(
-                amount = roundCents(converted),
-                currencyCode = normalizedTarget,
-                source = ReplacementValueSource.OVERRIDE,
-                explanation = "Manual replacement override",
-            )
-        }
-
-        val safeFloor = roundCents(replacementFloor.coerceAtLeast(0.0))
-        val safeConditionMult = conditionMultiplier.coerceAtLeast(0.0)
-        val safeUnits = unitsPerSpecimen.coerceAtLeast(1)
-        val safeFormatMult = formatMultiplier.coerceAtLeast(0.0)
-        val formatFactor = safeUnits * safeFormatMult
-        val directBaseline =
-            if (useCatalogBaseline) {
-                selectPreferredBaseline(baselines, normalizedState, preferredCatalogNames)
-            } else {
-                null
-            }
-        val usedCrossStateFallback = directBaseline == null && useCatalogBaseline && crossStateFallback != null
-        val matchingBaseline = directBaseline ?: if (useCatalogBaseline) crossStateFallback?.baseline else null
-        val crossStateScale =
-            if (usedCrossStateFallback) {
-                crossStateFallback.scaleFactor.coerceAtLeast(0.0)
-            } else {
-                1.0
-            }
-        val baselineConverted =
-            matchingBaseline?.let {
-                convertCurrency(it.catalogValue, it.currencyCode, normalizedTarget, ratesToBase)
-            }
-        val catalogCandidate =
-            if (matchingBaseline != null && baselineConverted != null && baselineConverted >= 0.0) {
-                val safePercent = catalogReplacementPercent.coerceAtLeast(0.0)
-                val effectivePercent = safePercent * crossStateScale
-                val scaled =
-                    roundToStep(
-                        baselineConverted * (effectivePercent / 100.0) * safeConditionMult * formatFactor,
-                        roundingStep,
-                    )
-                val floorApplied = applyFloorToCatalogBaseline && safeFloor > scaled
-                val effective = if (floorApplied) safeFloor else scaled
-                val roundedPct = round(effectivePercent * 10.0) / 10.0
-                val pctLabel =
-                    if (roundedPct % 1.0 == 0.0) "${roundedPct.toLong()}%" else "$roundedPct%"
-                val condNote = formatConditionMultiplierNote(safeConditionMult)
-                val formatNote = formatMultipleNote(safeUnits, safeFormatMult)
-                val floorNote = if (floorApplied) ", min ${formatMoney(safeFloor, normalizedTarget)}" else ""
-                val stateLabel = MarketStates.displayName(matchingBaseline.marketState)
-                val stateQualifier = if (usedCrossStateFallback) "$stateLabel fallback" else stateLabel
-                ResolvedReplacementValue(
-                    amount = effective,
-                    currencyCode = normalizedTarget,
-                    source = ReplacementValueSource.CATALOG_BASELINE,
-                    explanation = "$pctLabel of ${matchingBaseline.catalogSource}$condNote$formatNote ($stateQualifier$floorNote)",
-                )
-            } else {
-                null
-            }
-
-        val resaleCandidate =
-            if (currentValue != null && currentValue >= 0.0) {
-                val resaleInTarget =
-                    convertCurrency(currentValue, normalizedItemCurrency, normalizedTarget, ratesToBase)
-                        ?: currentValue
-                val scaled = roundToStep(resaleInTarget * replacementMultiplier, roundingStep)
-                val derived = maxOf(scaled, safeFloor)
-                ResolvedReplacementValue(
-                    amount = derived,
-                    currencyCode = normalizedTarget,
-                    source = ReplacementValueSource.DERIVED_FROM_RESALE,
-                    explanation = "Derived (${replacementMultiplier}x resale, min ${formatMoney(safeFloor, normalizedTarget)})",
-                )
-            } else {
-                null
-            }
-
-        return when {
-            catalogCandidate != null && resaleCandidate != null ->
-                if (resaleCandidate.amount > catalogCandidate.amount) resaleCandidate else catalogCandidate
-            catalogCandidate != null -> catalogCandidate
-            else -> resaleCandidate
-        }
-    }
+    ): ResolvedReplacementValue? =
+        ReplacementValueResolver.resolve(
+            targetCurrency = targetCurrency,
+            ratesToBase = ratesToBase,
+            defaults =
+                ReplacementDefaults(
+                    multiplier = replacementMultiplier,
+                    floor = replacementFloor,
+                    useCatalogBaseline = useCatalogBaseline,
+                    catalogPercent = catalogReplacementPercent,
+                    applyFloorToCatalogBaseline = applyFloorToCatalogBaseline,
+                    roundingStep = roundingStep,
+                ),
+            itemCurrency = itemCurrency,
+            replacementValueOverride = replacementValueOverride,
+            currentValue = currentValue,
+            marketState = marketState,
+            baselines = baselines,
+            preferredCatalogNames = preferredCatalogNames,
+            conditionMultiplier = conditionMultiplier,
+            unitsPerSpecimen = unitsPerSpecimen,
+            formatMultiplier = formatMultiplier,
+            crossStateFallback = crossStateFallback,
+        )
 
     /**
      * Converts [amount] from [fromCurrency] to [toCurrency] using a map of `currencyCode -> rateToBase`
@@ -754,7 +721,7 @@ object ValuationWorkbenchEngine {
         }
     }
 
-    private fun formatConditionMultiplierNote(conditionMultiplier: Double): String {
+    internal fun formatConditionMultiplierNote(conditionMultiplier: Double): String {
         if (kotlin.math.abs(conditionMultiplier - DEFAULT_CONDITION_MULTIPLIER) < 0.0001) return ""
         val formatted =
             if (conditionMultiplier % 1.0 == 0.0) {
@@ -765,7 +732,7 @@ object ValuationWorkbenchEngine {
         return " × ${formatted}x condition"
     }
 
-    private fun formatMultipleNote(
+    internal fun formatMultipleNote(
         unitsPerSpecimen: Int,
         formatMultiplier: Double,
     ): String {
@@ -893,7 +860,7 @@ object ValuationWorkbenchEngine {
         )
     }
 
-    private fun roundCents(value: Double): Double = round(value * 100.0) / 100.0
+    internal fun roundCents(value: Double): Double = round(value * 100.0) / 100.0
 
     internal fun formatMoney(
         value: Double,

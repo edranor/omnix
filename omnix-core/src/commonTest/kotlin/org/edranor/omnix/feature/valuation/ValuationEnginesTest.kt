@@ -2265,4 +2265,54 @@ class ValuationEnginesTest {
         assertEquals(0, summary.mediumConfidenceCount)
         assertEquals(1, summary.lowConfidenceCount)
     }
+
+    @Test
+    fun resolveReplacementValueDefaultsOverloadMatchesScalarOverload() {
+        val baseline =
+            CatalogBaselineModel(
+                id = "b1",
+                referenceItemId = "gb461",
+                catalogSource = "Stanley Gibbons 2016",
+                marketState = "mint_unhinged",
+                catalogValue = 70.0,
+                currencyCode = "GBP",
+            )
+        val defaults =
+            ReplacementDefaults(
+                multiplier = 1.5,
+                floor = 0.25,
+                useCatalogBaseline = true,
+                catalogPercent = 30.0,
+                applyFloorToCatalogBaseline = true,
+                roundingStep = 0.05,
+            )
+        val fromDefaults =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                defaults = defaults,
+                itemCurrency = "GBP",
+                currentValue = 10.0,
+                marketState = "mint_unhinged",
+                baselines = listOf(baseline),
+            )
+        val fromScalars =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                itemCurrency = "GBP",
+                currentValue = 10.0,
+                marketState = "mint_unhinged",
+                baselines = listOf(baseline),
+                replacementMultiplier = defaults.multiplier,
+                replacementFloor = defaults.floor,
+                useCatalogBaseline = defaults.useCatalogBaseline,
+                catalogReplacementPercent = defaults.catalogPercent,
+                applyFloorToCatalogBaseline = defaults.applyFloorToCatalogBaseline,
+                roundingStep = defaults.roundingStep,
+            )
+        assertEquals(fromScalars, fromDefaults)
+        assertNotNull(fromDefaults)
+        assertEquals(21.00, fromDefaults.amount, 0.001)
+    }
 }

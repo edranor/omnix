@@ -31,6 +31,20 @@ data class CrossStateBaselineFallback(
 )
 
 /**
+ * Item scope and currency context shared across cross-state rule matching calls.
+ */
+private data class CrossStateRuleContext(
+    val rules: List<ValuationRuleModel>,
+    val baselines: List<CatalogBaselineModel>,
+    val categoryId: String?,
+    val countryId: String?,
+    val issueYear: Int?,
+    val targetCurrency: String,
+    val ratesToBase: Map<String, Double>,
+    val preferredCatalogNames: List<String>,
+)
+
+/**
  * Resolves cross-state catalog baseline fallbacks for auto-replacement valuation using the user's
  * configured [ValuationRuleModel] cross-state mappings (`sourceBaselineState`).
  */
@@ -125,11 +139,8 @@ object CrossStateReplacementResolver {
                 ?: return null
         if (sourceState == normalizedState) return null
 
-        val scaleFactor =
-            resolveProportionalStateScale(
-                matchedRule = matchedRule,
-                sourceState = sourceState,
-                fallbackBaseline = fallbackBaseline,
+        val ctx =
+            CrossStateRuleContext(
                 rules = rules,
                 baselines = baselines,
                 categoryId = categoryId,
@@ -139,6 +150,7 @@ object CrossStateReplacementResolver {
                 ratesToBase = ratesToBase,
                 preferredCatalogNames = preferredCatalogNames,
             )
+        val scaleFactor = resolveProportionalStateScale(matchedRule, sourceState, fallbackBaseline, ctx)
 
         return CrossStateBaselineFallback(
             baseline = fallbackBaseline,
@@ -146,24 +158,16 @@ object CrossStateReplacementResolver {
         )
     }
 
-    @Suppress("LongParameterList")
     private fun resolveProportionalStateScale(
         matchedRule: ValuationRuleModel,
         sourceState: String,
         fallbackBaseline: CatalogBaselineModel,
-        rules: List<ValuationRuleModel>,
-        baselines: List<CatalogBaselineModel>,
-        categoryId: String?,
-        countryId: String?,
-        issueYear: Int?,
-        targetCurrency: String,
-        ratesToBase: Map<String, Double>,
-        preferredCatalogNames: List<String>,
+        ctx: CrossStateRuleContext,
     ): Double {
         if (matchedRule.ruleType != ValuationRuleType.CATALOG_PERCENTAGE) return 1.0
         val itemMultiplier = matchedRule.multiplier?.takeIf { it > 0.0 } ?: return 1.0
         val directSourceRules =
-            rules.filter { rule ->
+            ctx.rules.filter { rule ->
                 rule.sourceBaselineState.isNullOrBlank() ||
                     rule.sourceBaselineState.equals(sourceState, ignoreCase = true)
             }
@@ -171,21 +175,21 @@ object CrossStateReplacementResolver {
             ValuationWorkbenchEngine.convertCurrency(
                 fallbackBaseline.catalogValue,
                 fallbackBaseline.currencyCode,
-                targetCurrency,
-                ratesToBase,
+                ctx.targetCurrency,
+                ctx.ratesToBase,
             )
         val sourceRule =
             ValuationWorkbenchEngine.findMatchingRule(
                 rules = directSourceRules,
-                categoryId = categoryId,
-                countryId = countryId,
-                issueYear = issueYear,
+                categoryId = ctx.categoryId,
+                countryId = ctx.countryId,
+                issueYear = ctx.issueYear,
                 marketState = sourceState,
                 catalogValueInTarget = baselineInTarget,
-                targetCurrency = targetCurrency,
-                ratesToBase = ratesToBase,
-                baselines = baselines,
-                preferredCatalogNames = preferredCatalogNames,
+                targetCurrency = ctx.targetCurrency,
+                ratesToBase = ctx.ratesToBase,
+                baselines = ctx.baselines,
+                preferredCatalogNames = ctx.preferredCatalogNames,
             )
         val sourceMultiplier =
             sourceRule

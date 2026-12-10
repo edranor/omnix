@@ -1990,17 +1990,12 @@ open class GenerateReportUseCase(
             .resolveReplacementValue(
                 targetCurrency = itemCurrency,
                 ratesToBase = valuationContext?.ratesToBase.orEmpty(),
+                defaults = effectiveDefaults,
                 itemCurrency = itemCurrency,
                 replacementValueOverride = inv.replacementValue,
                 currentValue = details.currentValue,
                 marketState = inferredMarketState,
                 baselines = baselines,
-                replacementMultiplier = effectiveDefaults.multiplier,
-                replacementFloor = effectiveDefaults.floor,
-                useCatalogBaseline = effectiveDefaults.useCatalogBaseline,
-                catalogReplacementPercent = effectiveDefaults.catalogPercent,
-                applyFloorToCatalogBaseline = effectiveDefaults.applyFloorToCatalogBaseline,
-                roundingStep = effectiveDefaults.roundingStep,
                 preferredCatalogNames = preferredCatalogNames,
                 conditionMultiplier =
                     inv.conditionId?.let { valuationContext?.conditionMultipliersById?.get(it) }
