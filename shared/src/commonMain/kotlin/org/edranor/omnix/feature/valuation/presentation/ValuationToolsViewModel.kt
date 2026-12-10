@@ -252,19 +252,12 @@ class ValuationToolsViewModel(
     private suspend fun computeRefreshBundle(loaded: RefreshLoadedInputs): RefreshStateBundle {
         val refMap = loaded.allRefs.associateBy { it.id }
         val baselinesByRef = loaded.baselines.groupBy { it.referenceItemId }
+        val compsByRef = loaded.allComps.groupBy { it.referenceItemId }
         val ratesToBase = loaded.currencies.associate { it.code.uppercase() to it.rateToBase }
-        val triage =
-            ValuationTriageEngine.evaluateTriage(
-                loaded.inventory,
-                refMap,
-                loaded.spotRates,
-                ratesToBase,
-                loaded.baseCurrency,
-                loaded.todayIso,
-            )
         val replacementSettings = loadReplacementSettings()
         val prefResolver =
             preferredCatalogResolver(loaded.pricingPublishers, loaded.categories, _state.value.countryDefaultCatalogs)
+        val triage = triageForLoaded(loaded, refMap, baselinesByRef, compsByRef, ratesToBase, prefResolver, ::resolveMarketStateForItem)
         val summary =
             computeSummary(
                 loaded.inventory,
@@ -276,7 +269,7 @@ class ValuationToolsViewModel(
                 replacementSettings,
                 prefResolver,
                 rules = loaded.rules,
-                compsByRef = loaded.allComps.groupBy { it.referenceItemId },
+                compsByRef = compsByRef,
                 todayIso = loaded.todayIso,
             )
         val preview =
@@ -587,8 +580,9 @@ class ValuationToolsViewModel(
         val refMap = (s.referenceItems + s.quickPricingResults).associateBy { it.id }
         val ratesToBase = s.currencies.associate { it.code.uppercase() to it.rateToBase }
         val todayIso = valuationRepository.getCurrentUtcDate()
-        val triage = ValuationTriageEngine.evaluateTriage(inventory, refMap, s.spotRates, ratesToBase, s.baseCurrency, todayIso)
         val prefResolver = preferredCatalogResolver()
+        val compsByRef = cachedComps.groupBy { it.referenceItemId }
+        val triage = triageForState(s, inventory, refMap, compsByRef, ratesToBase, todayIso, prefResolver, ::resolveMarketStateForItem)
         val summary =
             computeSummary(
                 inventory = inventory,
@@ -600,6 +594,7 @@ class ValuationToolsViewModel(
                 replacementSettings = s.replacementSettings,
                 preferredCatalogResolver = prefResolver,
                 rules = s.rules,
+                compsByRef = compsByRef,
                 todayIso = todayIso,
             )
         val preview = computeBatchPreview(refMap, s.baselinesByRefId, s.rules, s.currencies, s.baseCurrency)
@@ -1124,6 +1119,55 @@ private fun applyRefreshBundle(
         replacementSettings = b.replacementSettings,
     )
 }
+
+@Suppress("LongParameterList")
+private fun triageForLoaded(
+    loaded: RefreshLoadedInputs,
+    refMap: Map<String, ReferenceItemModel>,
+    baselinesByRef: Map<String, List<CatalogBaselineModel>>,
+    compsByRef: Map<String, List<MarketCompModel>>,
+    ratesToBase: Map<String, Double>,
+    prefResolver: (ReferenceItemModel) -> List<String>,
+    marketStateForItem: (InventoryItemModel) -> String?,
+): List<TriageItem> =
+    ValuationTriageEngine.evaluateTriage(
+        inventoryItems = loaded.inventory,
+        referenceItemsById = refMap,
+        spotRates = loaded.spotRates,
+        ratesToBase = ratesToBase,
+        baseCurrency = loaded.baseCurrency,
+        todayIso = loaded.todayIso,
+        baselinesByRefId = baselinesByRef,
+        compsByRefId = compsByRef,
+        rules = loaded.rules,
+        preferredCatalogNamesForRef = prefResolver,
+        marketStateForItem = marketStateForItem,
+    )
+
+@Suppress("LongParameterList")
+private fun triageForState(
+    state: ValuationToolsUiState,
+    inventory: List<InventoryItemModel>,
+    refMap: Map<String, ReferenceItemModel>,
+    compsByRef: Map<String, List<MarketCompModel>>,
+    ratesToBase: Map<String, Double>,
+    todayIso: String,
+    prefResolver: (ReferenceItemModel) -> List<String>,
+    marketStateForItem: (InventoryItemModel) -> String?,
+): List<TriageItem> =
+    ValuationTriageEngine.evaluateTriage(
+        inventoryItems = inventory,
+        referenceItemsById = refMap,
+        spotRates = state.spotRates,
+        ratesToBase = ratesToBase,
+        baseCurrency = state.baseCurrency,
+        todayIso = todayIso,
+        baselinesByRefId = state.baselinesByRefId,
+        compsByRefId = compsByRef,
+        rules = state.rules,
+        preferredCatalogNamesForRef = prefResolver,
+        marketStateForItem = marketStateForItem,
+    )
 
 @Suppress("LongParameterList")
 private suspend fun captureManualSnapshotForState(

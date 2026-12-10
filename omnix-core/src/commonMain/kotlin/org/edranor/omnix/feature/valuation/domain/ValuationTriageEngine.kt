@@ -28,6 +28,7 @@ import kotlin.math.abs
 enum class TriageCategory(val displayLabel: String) {
     HIGH_VALUE_UNVALUED("High-Value Unvalued"),
     BELOW_MELT("Below Melt Floor"),
+    LOW_CONFIDENCE("Low Confidence"),
     STALE_REVIEW("Stale Review"),
     BULK_CANDIDATE("Bulk Floor Candidates"),
 }
@@ -434,6 +435,14 @@ object ValuationTriageEngine {
         todayIso: String,
         highValueThreshold: Double = 25.0,
         staleDaysThreshold: Int = 365,
+        baselinesByRefId: Map<String, List<CatalogBaselineModel>> = emptyMap(),
+        compsByRefId: Map<String, List<MarketCompModel>> = emptyMap(),
+        rules: List<ValuationRuleModel> = emptyList(),
+        preferredCatalogNamesForRef: (ReferenceItemModel) -> List<String> = { emptyList() },
+        marketStateForItem: (InventoryItemModel) -> String? = {
+            ValuationWorkbenchEngine.inferMarketStateFromCondition(it.conditionCode)
+        },
+        lowConfidenceValueThreshold: Double = DEFAULT_KEY_ITEM_THRESHOLD,
     ): List<TriageItem> {
         val results = mutableListOf<TriageItem>()
         val todayDays = parseIsoDateToEpochDays(todayIso)
@@ -446,6 +455,20 @@ object ValuationTriageEngine {
 
             evaluateHighValueUnvalued(item, ref, itemCurrency, highValueThreshold)?.let { results.add(it) }
             evaluateBelowMelt(item, ref, itemCurrency, spotRates, ratesToBase)?.let { results.add(it) }
+            evaluateLowConfidence(
+                item = item,
+                ref = ref,
+                itemCurrency = itemCurrency,
+                baseCurrency = baseCurrency,
+                ratesToBase = ratesToBase,
+                todayIso = todayIso,
+                baselines = baselinesByRefId[refId].orEmpty(),
+                comps = compsByRefId[refId].orEmpty(),
+                rules = rules,
+                preferredCatalogNames = preferredCatalogNamesForRef(ref),
+                inferredState = marketStateForItem(item),
+                lowConfidenceValueThreshold = lowConfidenceValueThreshold,
+            )?.let { results.add(it) }
             evaluateStaleReview(item, ref, itemCurrency, todayDays, staleDaysThreshold)?.let { results.add(it) }
             evaluateBulkCandidate(item, ref, itemCurrency, highValueThreshold)?.let { results.add(it) }
         }
@@ -538,6 +561,70 @@ object ValuationTriageEngine {
             itemCurrency = itemCurrency,
             suggestedFloorValue = null,
             reason = "Unvalued common item eligible for bulk floor",
+        )
+    }
+
+    @Suppress("LongParameterList")
+    private fun evaluateLowConfidence(
+        item: InventoryItemModel,
+        ref: ReferenceItemModel,
+        itemCurrency: String,
+        baseCurrency: String,
+        ratesToBase: Map<String, Double>,
+        todayIso: String,
+        baselines: List<CatalogBaselineModel>,
+        comps: List<MarketCompModel>,
+        rules: List<ValuationRuleModel>,
+        preferredCatalogNames: List<String>,
+        inferredState: String?,
+        lowConfidenceValueThreshold: Double,
+    ): TriageItem? {
+        val currentVal = item.currentValue ?: return null
+        if (item.valuationLocked) return null
+        val convertedVal = ValuationWorkbenchEngine.convertCurrency(currentVal, itemCurrency, baseCurrency, ratesToBase) ?: currentVal
+        if (convertedVal < lowConfidenceValueThreshold && item.certification == null) return null
+
+        val basis = ValuationBasis.fromCode(item.valuationBasis)
+        val crossStateBaseline =
+            if (basis == ValuationBasis.CATALOG_RULE) {
+                CrossStateReplacementResolver.resolveFallbackIfNeeded(
+                    useCatalogBaseline = true,
+                    rules = rules,
+                    baselines = baselines,
+                    categoryId = ref.categoryId?.value,
+                    countryId = ref.countryId?.value,
+                    issueYear = ref.issueYear?.toInt(),
+                    marketState = inferredState,
+                    targetCurrency = baseCurrency,
+                    ratesToBase = ratesToBase,
+                    preferredCatalogNames = preferredCatalogNames,
+                )?.baseline
+            } else {
+                null
+            }
+        val assessment =
+            ValuationConfidenceEvaluator.evaluate(
+                currentValue = currentVal,
+                basis = basis,
+                valuationLocked = false,
+                valuationReviewedAt = item.valuationReviewedAt,
+                marketState = inferredState,
+                comps = comps,
+                baselines = baselines,
+                preferredCatalogNames = preferredCatalogNames,
+                todayIso = todayIso,
+                fallbackBaseline = crossStateBaseline,
+            )
+        if (assessment.level != ValuationConfidence.LOW) return null
+
+        val formattedValue = ValuationWorkbenchEngine.formatMoney(currentVal, itemCurrency)
+        return buildTriageItem(
+            category = TriageCategory.LOW_CONFIDENCE,
+            item = item,
+            ref = ref,
+            itemCurrency = itemCurrency,
+            suggestedFloorValue = null,
+            reason = "$formattedValue • ${assessment.reason}",
         )
     }
 

@@ -170,7 +170,9 @@ private fun TriageItemCard(
     callbacks: TriageCallbacks,
 ) {
     var inlineValueStr by remember(item.inventoryItemId, item.category) {
-        mutableStateOf(item.purchasePrice?.let { formatTwoDecimals(it) }.orEmpty())
+        val seed =
+            if (item.category == TriageCategory.LOW_CONFIDENCE) item.currentValue else item.purchasePrice
+        mutableStateOf(seed?.let { formatTwoDecimals(it) }.orEmpty())
     }
     val parsedInline = inlineValueStr.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
 
@@ -196,7 +198,9 @@ private fun TriageItemCard(
                 )
             }
             when (item.category) {
-                TriageCategory.HIGH_VALUE_UNVALUED -> {
+                TriageCategory.HIGH_VALUE_UNVALUED,
+                TriageCategory.LOW_CONFIDENCE,
+                -> {
                     OutlinedTextField(
                         value = inlineValueStr,
                         onValueChange = { inlineValueStr = it },

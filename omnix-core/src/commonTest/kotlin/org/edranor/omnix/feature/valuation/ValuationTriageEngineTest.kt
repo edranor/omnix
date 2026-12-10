@@ -839,4 +839,161 @@ class ValuationTriageEngineTest {
         assertEquals(0.60, summary.bulkEstimatedValue, 0.001)
         assertEquals(55.60, summary.totalEstimatedValue, 0.001)
     }
+
+    @Test
+    fun evaluateTriageSurfacesLowConfidenceKeyAndCertifiedItemsWithoutSpammingBulkItems() {
+        val refOldCat = ReferenceItemModel(id = "r_old_cat", title = "GB 461", issueYear = 1937L)
+        val refStaleComp = ReferenceItemModel(id = "r_stale_comp", title = "Morgan Dollar", issueYear = 1921L)
+        val refBulk = ReferenceItemModel(id = "r_bulk", title = "Common 1p", issueYear = 1990L)
+        val refCertLow = ReferenceItemModel(id = "r_cert", title = "Slabbed Cent", issueYear = 1909L)
+
+        val oldMnhBaseline =
+            CatalogBaselineModel(
+                id = "b_old",
+                referenceItemId = "r_old_cat",
+                catalogSource = "Stanley Gibbons 2015",
+                marketState = "mint_unhinged",
+                catalogValue = 70.0,
+                currencyCode = "GBP",
+            )
+        val freshUsedBaseline =
+            CatalogBaselineModel(
+                id = "b_fresh_used",
+                referenceItemId = "r_old_cat",
+                catalogSource = "Stanley Gibbons 2026",
+                marketState = "used",
+                catalogValue = 2.0,
+                currencyCode = "GBP",
+            )
+        val mhCrossRule =
+            ValuationRuleModel(
+                id = "r_mh",
+                name = "MH from MNH",
+                priority = 10,
+                marketState = "mint_hinged",
+                sourceBaselineState = "mint_unhinged",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.10,
+            )
+        val staleComp =
+            MarketCompModel(
+                id = "c_stale",
+                referenceItemId = "r_stale_comp",
+                marketState = "unc_raw",
+                salePrice = 45.0,
+                currencyCode = "GBP",
+                saleDate = "2022-01-10",
+                sourceName = "eBay",
+            )
+
+        val items =
+            listOf(
+                // Unlocked key MH item using 2015 cross-state MNH baseline (£7.00 >= £5.00) -> FLAGGED
+                InventoryItemModel(
+                    id = "inv_old_cat",
+                    referenceItemId = "r_old_cat",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    conditionCode = "MH",
+                    customAttributes = "{}",
+                    financialDetails =
+                        FinancialDetails(
+                            currency = "GBP",
+                            currentValue = 7.0,
+                            valuationBasis = ValuationBasis.CATALOG_RULE.name,
+                            valuationReviewedAt = "2026-10-01",
+                        ),
+                ),
+                // Unlocked key item relying on stale comps (£45.00) -> FLAGGED
+                InventoryItemModel(
+                    id = "inv_stale_comp",
+                    referenceItemId = "r_stale_comp",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    conditionCode = "UNC",
+                    customAttributes = "{}",
+                    financialDetails =
+                        FinancialDetails(
+                            currency = "GBP",
+                            currentValue = 45.0,
+                            valuationBasis = ValuationBasis.COMPS_MEDIAN.name,
+                            valuationReviewedAt = "2026-10-01",
+                        ),
+                ),
+                // Locked item relying on old catalog -> NOT flagged (locked is HIGH confidence)
+                InventoryItemModel(
+                    id = "inv_locked",
+                    referenceItemId = "r_old_cat",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    conditionCode = "MNH",
+                    customAttributes = "{}",
+                    financialDetails =
+                        FinancialDetails(
+                            currency = "GBP",
+                            currentValue = 17.50,
+                            valuationBasis = ValuationBasis.CATALOG_RULE.name,
+                            valuationLocked = true,
+                            valuationReviewedAt = "2026-10-01",
+                        ),
+                ),
+                // Common uncertified £0.10 bulk-floor item -> NOT spammed into Low Confidence triage
+                InventoryItemModel(
+                    id = "inv_bulk",
+                    referenceItemId = "r_bulk",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    conditionCode = "Used",
+                    customAttributes = "{}",
+                    financialDetails =
+                        FinancialDetails(
+                            currency = "GBP",
+                            currentValue = 0.10,
+                            valuationBasis = ValuationBasis.BULK_FLOOR.name,
+                            valuationReviewedAt = "2026-10-01",
+                        ),
+                ),
+                // Certified item sitting on a bulk floor even below £5.00 -> FLAGGED
+                InventoryItemModel(
+                    id = "inv_cert_bulk",
+                    referenceItemId = "r_cert",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    conditionCode = "UNC",
+                    customAttributes = "{}",
+                    certification = CertificationDetails(service = "PCGS", certNumber = "123456", grade = "MS-64"),
+                    financialDetails =
+                        FinancialDetails(
+                            currency = "GBP",
+                            currentValue = 2.0,
+                            valuationBasis = ValuationBasis.BULK_FLOOR.name,
+                            valuationReviewedAt = "2026-10-01",
+                        ),
+                ),
+            )
+
+        val triage =
+            ValuationTriageEngine.evaluateTriage(
+                inventoryItems = items,
+                referenceItemsById =
+                    mapOf(
+                        refOldCat.id to refOldCat,
+                        refStaleComp.id to refStaleComp,
+                        refBulk.id to refBulk,
+                        refCertLow.id to refCertLow,
+                    ),
+                spotRates = emptyList(),
+                ratesToBase = rates,
+                baseCurrency = "GBP",
+                todayIso = "2026-12-10",
+                baselinesByRefId = mapOf("r_old_cat" to listOf(oldMnhBaseline, freshUsedBaseline)),
+                compsByRefId = mapOf("r_stale_comp" to listOf(staleComp)),
+                rules = listOf(mhCrossRule),
+            )
+
+        val lowConfidence = triage.filter { it.category == TriageCategory.LOW_CONFIDENCE }
+        assertEquals(setOf("inv_old_cat", "inv_stale_comp", "inv_cert_bulk"), lowConfidence.map { it.inventoryItemId }.toSet())
+        assertTrue(lowConfidence.first { it.inventoryItemId == "inv_old_cat" }.reason.contains("2015"))
+        assertTrue(lowConfidence.first { it.inventoryItemId == "inv_stale_comp" }.reason.contains("stale"))
+    }
 }
