@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.core.serialization
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 
 /**
@@ -37,6 +38,7 @@ val AppJson: Json =
  * Pretty-printed variant of [AppJson] for user-facing file exports, schema definitions,
  * and human-readable debugging payloads.
  */
+@OptIn(ExperimentalSerializationApi::class)
 val AppPrettyJson: Json =
     Json(AppJson) {
         prettyPrint = true

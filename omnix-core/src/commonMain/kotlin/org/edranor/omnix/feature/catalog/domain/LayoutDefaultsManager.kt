@@ -1,5 +1,6 @@
 package org.edranor.omnix.feature.catalog.domain
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -22,6 +23,7 @@ data class CategoryLayouts(
  *    to merging those missing pieces from `SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS`.
  * 4. If no external file exists, it falls back entirely to the compiled `SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS`.
  */
+@OptIn(ExperimentalSerializationApi::class)
 class LayoutDefaultsManager {
     private val jsonParser = Json { ignoreUnknownKeys = true }
     private val launcher = ExternalToolsLauncher()

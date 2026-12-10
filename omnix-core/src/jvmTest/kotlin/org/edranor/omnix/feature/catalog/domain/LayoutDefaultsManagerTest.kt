@@ -1,5 +1,6 @@
 package org.edranor.omnix.feature.catalog.domain
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import java.io.File
 import kotlin.test.AfterTest
@@ -10,6 +11,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalSerializationApi::class)
 class LayoutDefaultsManagerTest {
     private lateinit var tempDir: File
     private lateinit var manager: LayoutDefaultsManager

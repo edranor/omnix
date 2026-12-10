@@ -29,6 +29,7 @@ enum class LayoutScope {
  * @property template List of configured layout fields.
  * @property properties Additional layout metadata properties.
  */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 data class LayoutBlueprint(
     val categoryId: String? = null,

@@ -1,5 +1,6 @@
 package org.edranor.omnix.feature.catalog.domain
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -7,6 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalSerializationApi::class)
 class BlueprintParserTest {
     private val json = Json { ignoreUnknownKeys = true }
 
