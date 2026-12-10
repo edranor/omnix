@@ -113,6 +113,8 @@ data class CompValuationDriftItem(
     val ownedInventoryItemId: String?,
     val currentValuation: Double?,
     val isLockedOrProtected: Boolean,
+    val recentCompCount: Int = compCount,
+    val isStaleComps: Boolean = false,
 ) {
     /** True when an owned specimen exists and its valuation differs meaningfully from [medianValue]. */
     val disagreesWithValuation: Boolean
@@ -135,6 +137,11 @@ data class ValuationPortfolioSummary(
     val totalReplacementValue: Double = 0.0,
     val totalCostBasis: Double = 0.0,
     val baseCurrency: String = "USD",
+    val keyItemThreshold: Double = ValuationTriageEngine.DEFAULT_KEY_ITEM_THRESHOLD,
+    val keyItemCount: Int = 0,
+    val keyEstimatedValue: Double = 0.0,
+    val bulkItemCount: Int = 0,
+    val bulkEstimatedValue: Double = 0.0,
 ) {
     /** Whole-number percentage of owned items that have a current valuation. */
     val coveragePercent: Int
@@ -164,18 +171,32 @@ object ValuationTriageEngine {
         baseCurrency: String,
         protectedStorefrontInventoryIds: Set<String> = emptySet(),
         roundingStep: Double = ValuationWorkbenchEngine.DEFAULT_VALUATION_ROUNDING_STEP,
+        todayIso: String? = null,
+        recencyDaysThreshold: Int = DEFAULT_COMP_RECENCY_DAYS,
     ): List<CompValuationDriftItem> {
         val activeComps = marketComps.filter { !it.isExcluded }
         if (activeComps.isEmpty()) return emptyList()
 
+        val todayDays = todayIso?.take(10)?.let { parseIsoDateToEpochDays(it) }
         val ownedByRef = inventoryItems.filter { it.status in ACTIVE_OWNED_STATUSES }.groupBy { it.referenceItemId }
         val grouped = activeComps.groupBy { it.referenceItemId to it.marketState.trim().lowercase().ifBlank { DEFAULT_MARKET_STATE } }
 
         return grouped.map { (key, comps) ->
             val (refId, stateCode) = key
             val ref = referenceItemsById[refId]
+            val recentComps =
+                if (todayDays != null) {
+                    comps.filter { comp ->
+                        val saleDays = comp.saleDate.take(10).let { parseIsoDateToEpochDays(it) }
+                        saleDays == null || (todayDays - saleDays) <= recencyDaysThreshold
+                    }
+                } else {
+                    comps
+                }
+            val isStaleComps = todayDays != null && recentComps.isEmpty()
+            val compsForMedian = recentComps.ifEmpty { comps }
             val convertedPrices =
-                comps
+                compsForMedian
                     .map {
                         ValuationWorkbenchEngine.convertCurrency(it.totalPrice, it.currencyCode, baseCurrency, ratesToBase)
                             ?: it.totalPrice
@@ -211,6 +232,8 @@ object ValuationTriageEngine {
                 ownedInventoryItemId = matchedInv?.id,
                 currentValuation = currentValInBase,
                 isLockedOrProtected = lockedOrProtected,
+                recentCompCount = recentComps.size,
+                isStaleComps = isStaleComps,
             )
         }.sortedWith(compareByDescending<CompValuationDriftItem> { it.latestSaleDate.orEmpty() }.thenBy { it.title.lowercase() })
     }
@@ -238,6 +261,7 @@ object ValuationTriageEngine {
         conditionMultiplierForItem: (InventoryItemModel) -> Double = {
             ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
         },
+        keyItemThreshold: Double = DEFAULT_KEY_ITEM_THRESHOLD,
     ): ValuationPortfolioSummary {
         val owned = inventoryItems.filter { it.status in ACTIVE_OWNED_STATUSES }
         var valuedCount = 0
@@ -245,13 +269,25 @@ object ValuationTriageEngine {
         var totalEstimated = 0.0
         var totalReplacement = 0.0
         var totalCost = 0.0
+        var keyItemCount = 0
+        var keyEstimatedValue = 0.0
+        var bulkItemCount = 0
+        var bulkEstimatedValue = 0.0
 
         for (item in owned) {
             val itemCurrency = item.currency?.takeIf { it.isNotBlank() } ?: baseCurrency
             if (item.valuationLocked) lockedCount++
             item.currentValue?.let { v ->
+                val converted = ValuationWorkbenchEngine.convertCurrency(v, itemCurrency, baseCurrency, ratesToBase) ?: v
                 valuedCount++
-                totalEstimated += ValuationWorkbenchEngine.convertCurrency(v, itemCurrency, baseCurrency, ratesToBase) ?: v
+                totalEstimated += converted
+                if (converted >= keyItemThreshold) {
+                    keyItemCount++
+                    keyEstimatedValue += converted
+                } else {
+                    bulkItemCount++
+                    bulkEstimatedValue += converted
+                }
             }
             item.purchasePrice?.let { cost ->
                 totalCost += ValuationWorkbenchEngine.convertCurrency(cost, itemCurrency, baseCurrency, ratesToBase) ?: cost
@@ -295,6 +331,11 @@ object ValuationTriageEngine {
             totalReplacementValue = totalReplacement,
             totalCostBasis = totalCost,
             baseCurrency = baseCurrency,
+            keyItemThreshold = keyItemThreshold,
+            keyItemCount = keyItemCount,
+            keyEstimatedValue = keyEstimatedValue,
+            bulkItemCount = bulkItemCount,
+            bulkEstimatedValue = bulkEstimatedValue,
         )
     }
 
@@ -592,6 +633,8 @@ object ValuationTriageEngine {
 
     const val DEFAULT_MARKET_STATE: String = "used"
     const val BASELINE_VALUE_EPSILON: Double = 0.005
+    const val DEFAULT_COMP_RECENCY_DAYS: Int = 730
+    const val DEFAULT_KEY_ITEM_THRESHOLD: Double = 5.0
 
     /** Formats a structured catalog source label from an optional publisher name and edition year. */
     fun formatCatalogSource(

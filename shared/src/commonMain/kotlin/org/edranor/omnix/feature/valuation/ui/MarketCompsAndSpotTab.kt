@@ -86,19 +86,22 @@ internal fun MarketCompsAndSpotTab(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var driftOnly by remember { mutableStateOf(false) }
+    var staleOnly by remember { mutableStateOf(false) }
 
     val driftCount = remember(state.compSummaries) { state.compSummaries.count { it.disagreesWithValuation } }
+    val staleCount = remember(state.compSummaries) { state.compSummaries.count { it.isStaleComps } }
     val filteredComps =
-        remember(state.compSummaries, searchQuery, driftOnly) {
+        remember(state.compSummaries, searchQuery, driftOnly, staleOnly) {
             val q = searchQuery.trim()
             state.compSummaries.filter { row ->
                 val matchesDrift = !driftOnly || row.disagreesWithValuation
+                val matchesStale = !staleOnly || row.isStaleComps
                 val matchesQuery =
                     q.isBlank() ||
                         row.title.contains(q, ignoreCase = true) ||
                         row.catalogCode?.contains(q, ignoreCase = true) == true ||
                         MarketStates.displayName(row.marketState).contains(q, ignoreCase = true)
-                matchesDrift && matchesQuery
+                matchesDrift && matchesStale && matchesQuery
             }
         }
 
@@ -129,6 +132,11 @@ internal fun MarketCompsAndSpotTab(
                 selected = driftOnly,
                 onClick = { driftOnly = !driftOnly },
                 label = { Text("Disagrees with Valuation ($driftCount)") },
+            )
+            FilterChip(
+                selected = staleOnly,
+                onClick = { staleOnly = !staleOnly },
+                label = { Text("Stale (>24m) ($staleCount)") },
             )
             OutlinedTextField(
                 value = searchQuery,
@@ -263,6 +271,13 @@ private fun CompSummaryCard(
         item.currentValuation?.let { "${item.currencyCode} ${formatTwoDecimals(it)}" }
             ?: if (item.ownedInventoryItemId != null) "Unvalued" else "Not owned"
     val dateSuffix = item.latestSaleDate?.let { " • Latest $it" }.orEmpty()
+    val staleSuffix = if (item.isStaleComps) " • Stale (>24m)" else ""
+    val salesLabel =
+        if (!item.isStaleComps && item.recentCompCount < item.compCount) {
+            "${item.recentCompCount} recent / ${item.compCount} total sale(s)"
+        } else {
+            "${item.compCount} sale(s)"
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -281,9 +296,9 @@ private fun CompSummaryCard(
                 )
                 val medianText = "${item.currencyCode} ${formatTwoDecimals(item.medianValue)}"
                 Text(
-                    text = "$stateLabel • ${item.compCount} sale(s) • Median $medianText • Current: $currentText$dateSuffix",
+                    text = "$stateLabel • $salesLabel • Median $medianText • Current: $currentText$dateSuffix$staleSuffix",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (item.isStaleComps) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (item.disagreesWithValuation && !item.isLockedOrProtected) {

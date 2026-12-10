@@ -737,4 +737,106 @@ class ValuationTriageEngineTest {
         // Manual replacement override (2.00) is preserved
         assertEquals(2.00, noteRow.projectedReplacementValue!!, 0.001)
     }
+
+    @Test
+    fun summarizeMarketCompsPrioritizesRecentSalesAndFlagsStaleGroups() {
+        val refRecent = ReferenceItemModel(id = "r_recent", title = "Penny Black", catalogCode = "SG 1")
+        val refStale = ReferenceItemModel(id = "r_stale", title = "Old Comp Only", catalogCode = "SG 2")
+        val comps =
+            listOf(
+                // Old 2021 comp (outside 24-month window from 2026-12-10)
+                MarketCompModel(
+                    id = "c_old",
+                    referenceItemId = "r_recent",
+                    marketState = "used",
+                    salePrice = 50.0,
+                    currencyCode = "GBP",
+                    saleDate = "2021-05-01",
+                    sourceName = "eBay Sold",
+                ),
+                // Recent 2026 comp (inside 24-month window)
+                MarketCompModel(
+                    id = "c_new",
+                    referenceItemId = "r_recent",
+                    marketState = "used",
+                    salePrice = 120.0,
+                    currencyCode = "GBP",
+                    saleDate = "2026-06-15",
+                    sourceName = "eBay Sold",
+                ),
+                // Stale-only item (all comps older than 24 months)
+                MarketCompModel(
+                    id = "c_stale_only",
+                    referenceItemId = "r_stale",
+                    marketState = "used",
+                    salePrice = 30.0,
+                    currencyCode = "GBP",
+                    saleDate = "2022-01-10",
+                    sourceName = "Delcampe",
+                ),
+            )
+
+        val summaries =
+            ValuationTriageEngine.summarizeMarketComps(
+                marketComps = comps,
+                inventoryItems = emptyList(),
+                referenceItemsById = mapOf("r_recent" to refRecent, "r_stale" to refStale),
+                ratesToBase = rates,
+                baseCurrency = "GBP",
+                todayIso = "2026-12-10",
+            )
+
+        val recentRow = summaries.first { it.referenceItemId == "r_recent" }
+        assertEquals(2, recentRow.compCount)
+        assertEquals(1, recentRow.recentCompCount)
+        assertFalse(recentRow.isStaleComps)
+        // Median uses recent comp only (120.0), not average with 2021 comp (85.0)
+        assertEquals(120.0, recentRow.medianValue, 0.01)
+
+        val staleRow = summaries.first { it.referenceItemId == "r_stale" }
+        assertEquals(1, staleRow.compCount)
+        assertEquals(0, staleRow.recentCompCount)
+        assertTrue(staleRow.isStaleComps)
+        assertEquals(30.0, staleRow.medianValue, 0.01)
+    }
+
+    @Test
+    fun computePortfolioSummaryBreaksDownKeyVersusBulkItems() {
+        fun ownedItem(
+            id: String,
+            refId: String,
+            currentValue: Double?,
+        ) = InventoryItemModel(
+            id = id,
+            referenceItemId = refId,
+            conditionId = null,
+            status = InventoryStatus.OWNED,
+            customAttributes = "{}",
+            financialDetails = FinancialDetails(currency = "GBP", currentValue = currentValue),
+        )
+
+        val items =
+            listOf(
+                ownedItem(id = "i1", refId = "r1", currentValue = 50.0),
+                ownedItem(id = "i2", refId = "r2", currentValue = 5.0),
+                ownedItem(id = "i3", refId = "r3", currentValue = 0.10),
+                ownedItem(id = "i4", refId = "r4", currentValue = 0.50),
+                ownedItem(id = "i5", refId = "r5", currentValue = null),
+            )
+
+        val summary =
+            ValuationTriageEngine.computePortfolioSummary(
+                inventoryItems = items,
+                triageItems = emptyList(),
+                ratesToBase = rates,
+                baseCurrency = "GBP",
+                keyItemThreshold = 5.0,
+            )
+
+        assertEquals(2, summary.keyItemCount)
+        assertEquals(55.0, summary.keyEstimatedValue, 0.001)
+        assertEquals(2, summary.bulkItemCount)
+        assertEquals(0.60, summary.bulkEstimatedValue, 0.001)
+        assertEquals(55.60, summary.totalEstimatedValue, 0.001)
+    }
 }

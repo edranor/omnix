@@ -338,6 +338,7 @@ class ValuationToolsViewModel(
                     baseCurrency = baseCurrency,
                     protectedStorefrontInventoryIds = protectedIds,
                     roundingStep = replacementSettings.databaseDefault.roundingStep,
+                    todayIso = todayIso,
                 )
 
             val (refreshQuery, refreshCategoryId, refreshCountryId) =
@@ -675,6 +676,7 @@ class ValuationToolsViewModel(
                 baseCurrency = currentState.baseCurrency,
                 protectedStorefrontInventoryIds = cachedProtectedIds,
                 roundingStep = currentState.replacementSettings.databaseDefault.roundingStep,
+                todayIso = todayIso,
             )
         _state.update {
             it.copy(

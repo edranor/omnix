@@ -235,6 +235,17 @@ private fun ValuationSummaryStrip(summary: ValuationPortfolioSummary) {
                 label = "Est. Resale",
                 value = "$currency ${formatTwoDecimals(summary.totalEstimatedValue)}",
             )
+            if (summary.valuedCount > 0) {
+                val thresholdLabel = formatTwoDecimals(summary.keyItemThreshold)
+                SummaryMetricChip(
+                    label = "Key (≥$thresholdLabel)",
+                    value = "${summary.keyItemCount} • $currency ${formatTwoDecimals(summary.keyEstimatedValue)}",
+                )
+                SummaryMetricChip(
+                    label = "Bulk (<$thresholdLabel)",
+                    value = "${summary.bulkItemCount} • $currency ${formatTwoDecimals(summary.bulkEstimatedValue)}",
+                )
+            }
             SummaryMetricChip(
                 label = "Est. Replacement",
                 value = "$currency ${formatTwoDecimals(summary.totalReplacementValue)}",
