@@ -59,6 +59,7 @@ object ValuationConfidenceEvaluator {
         todayIso: String? = null,
         recencyDays: Int = DEFAULT_RECENCY_DAYS,
         catalogFreshYears: Int = DEFAULT_CATALOG_FRESH_YEARS,
+        fallbackBaseline: CatalogBaselineModel? = null,
     ): ValuationConfidenceAssessment {
         if (currentValue == null) {
             return ValuationConfidenceAssessment(ValuationConfidence.UNVALUED, "No valuation recorded")
@@ -75,7 +76,14 @@ object ValuationConfidenceEvaluator {
             ValuationBasis.MANUAL ->
                 evaluateManualConfidence(valuationReviewedAt, todayDays, recencyDays)
             ValuationBasis.CATALOG_RULE ->
-                evaluateCatalogRuleConfidence(baselines, marketState, preferredCatalogNames, todayIso, catalogFreshYears)
+                evaluateCatalogRuleConfidence(
+                    baselines = baselines,
+                    marketState = marketState,
+                    preferredCatalogNames = preferredCatalogNames,
+                    todayIso = todayIso,
+                    catalogFreshYears = catalogFreshYears,
+                    fallbackBaseline = fallbackBaseline,
+                )
             ValuationBasis.PURCHASE_PRICE ->
                 ValuationConfidenceAssessment(ValuationConfidence.MEDIUM, "Acquisition cost basis")
             ValuationBasis.SET_PRORATA ->
@@ -142,15 +150,18 @@ object ValuationConfidenceEvaluator {
         }
     }
 
+    @Suppress("LongParameterList")
     private fun evaluateCatalogRuleConfidence(
         baselines: List<CatalogBaselineModel>,
         marketState: String?,
         preferredCatalogNames: List<String>,
         todayIso: String?,
         catalogFreshYears: Int,
+        fallbackBaseline: CatalogBaselineModel? = null,
     ): ValuationConfidenceAssessment {
         val matchedBaseline =
             ValuationWorkbenchEngine.selectPreferredBaseline(baselines, marketState, preferredCatalogNames)
+                ?: fallbackBaseline
                 ?: ValuationWorkbenchEngine.selectPreferredBaseline(baselines, null, preferredCatalogNames)
                 ?: return ValuationConfidenceAssessment(ValuationConfidence.MEDIUM, "Catalog rule")
         val editionYear = ValuationWorkbenchEngine.parseCatalogEditionYear(matchedBaseline.catalogSource)

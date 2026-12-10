@@ -86,6 +86,45 @@ object CrossStateReplacementResolver {
                 preferredCatalogNames = preferredCatalogNames,
             ) ?: return null
 
+        return resolveFallbackForMatchedRule(
+            matchedRule = matchedRule,
+            fallbackBaseline = fallbackBaseline,
+            rules = rules,
+            baselines = baselines,
+            categoryId = categoryId,
+            countryId = countryId,
+            issueYear = issueYear,
+            marketState = normalizedState,
+            targetCurrency = targetCurrency,
+            ratesToBase = ratesToBase,
+            preferredCatalogNames = preferredCatalogNames,
+        )
+    }
+
+    /**
+     * Builds a [CrossStateBaselineFallback] directly from an already-resolved [matchedRule] and
+     * [fallbackBaseline], avoiding redundant rule matching when the caller already evaluated rules.
+     */
+    @Suppress("LongParameterList")
+    fun resolveFallbackForMatchedRule(
+        matchedRule: ValuationRuleModel,
+        fallbackBaseline: CatalogBaselineModel,
+        rules: List<ValuationRuleModel>,
+        baselines: List<CatalogBaselineModel>,
+        categoryId: String?,
+        countryId: String?,
+        issueYear: Int?,
+        marketState: String?,
+        targetCurrency: String,
+        ratesToBase: Map<String, Double>,
+        preferredCatalogNames: List<String> = emptyList(),
+    ): CrossStateBaselineFallback? {
+        val normalizedState = marketState?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        val sourceState =
+            matchedRule.sourceBaselineState?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+                ?: return null
+        if (sourceState == normalizedState) return null
+
         val scaleFactor =
             resolveProportionalStateScale(
                 matchedRule = matchedRule,

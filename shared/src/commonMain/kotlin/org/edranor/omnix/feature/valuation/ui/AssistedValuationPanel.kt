@@ -227,9 +227,31 @@ fun AssistedValuationPanel(
             inferredState,
             state.marketComps,
             state.catalogBaselines,
+            state.valuationRules,
+            state.ratesToBase,
             preferredCatalogNames,
             state.todayIso,
+            currency,
+            referenceItem,
         ) {
+            val crossStateBaseline =
+                if (activeBasis == ValuationBasis.CATALOG_RULE) {
+                    org.edranor.omnix.feature.valuation.domain.CrossStateReplacementResolver
+                        .resolveFallbackIfNeeded(
+                            useCatalogBaseline = true,
+                            rules = state.valuationRules,
+                            baselines = state.catalogBaselines,
+                            categoryId = referenceItem?.categoryId?.value,
+                            countryId = referenceItem?.countryId?.value,
+                            issueYear = referenceItem?.issueYear?.toInt(),
+                            marketState = inferredState,
+                            targetCurrency = currency,
+                            ratesToBase = state.ratesToBase,
+                            preferredCatalogNames = preferredCatalogNames,
+                        )?.baseline
+                } else {
+                    null
+                }
             ValuationConfidenceEvaluator.evaluate(
                 currentValue = currentValue,
                 basis = activeBasis,
@@ -240,6 +262,7 @@ fun AssistedValuationPanel(
                 baselines = state.catalogBaselines,
                 preferredCatalogNames = preferredCatalogNames,
                 todayIso = state.todayIso,
+                fallbackBaseline = crossStateBaseline,
             )
         }
 

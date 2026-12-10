@@ -352,6 +352,23 @@ object ValuationTriageEngine {
             val inferredState = marketStateForItem(item)
             val itemBaselines = item.referenceItemId?.let { baselinesByRefId[it] }.orEmpty()
             val itemPreferredCatalogs = ref?.let(preferredCatalogNamesForRef).orEmpty()
+            val useCatalog = catDefaults?.useCatalogBaseline ?: replacementUseCatalogBaseline
+            val needsFallback =
+                (useCatalog && item.replacementValue == null) ||
+                    ValuationBasis.fromCode(item.valuationBasis) == ValuationBasis.CATALOG_RULE
+            val crossStateFallback =
+                CrossStateReplacementResolver.resolveFallbackIfNeeded(
+                    useCatalogBaseline = needsFallback,
+                    rules = rules,
+                    baselines = itemBaselines,
+                    categoryId = ref?.categoryId?.value,
+                    countryId = ref?.countryId?.value,
+                    issueYear = ref?.issueYear?.toInt(),
+                    marketState = inferredState,
+                    targetCurrency = baseCurrency,
+                    ratesToBase = ratesToBase,
+                    preferredCatalogNames = itemPreferredCatalogs,
+                )
 
             if (item.valuationLocked) acc.lockedCount++
             item.currentValue?.let { v ->
@@ -367,6 +384,7 @@ object ValuationTriageEngine {
                         baselines = itemBaselines,
                         preferredCatalogNames = itemPreferredCatalogs,
                         todayIso = todayIso,
+                        fallbackBaseline = crossStateFallback?.baseline,
                     ).level
                 acc.recordEstimatedValue(converted, itemBulkPct, confidence)
             }
@@ -375,23 +393,22 @@ object ValuationTriageEngine {
             }
             resolveItemReplacement(
                 item = item,
-                ref = ref,
                 targetCurrency = baseCurrency,
                 itemCurrency = itemCurrency,
                 currentValue = item.currentValue,
                 inferredState = inferredState,
                 baselines = itemBaselines,
-                rules = rules,
                 ratesToBase = ratesToBase,
                 replacementMultiplier = catDefaults?.multiplier ?: replacementMultiplier,
                 replacementFloor = catDefaults?.floor ?: replacementFloor,
-                useCatalogBaseline = catDefaults?.useCatalogBaseline ?: replacementUseCatalogBaseline,
+                useCatalogBaseline = useCatalog,
                 catalogReplacementPercent = catDefaults?.catalogPercent ?: replacementCatalogPercent,
                 applyFloorToCatalogBaseline =
                     catDefaults?.applyFloorToCatalogBaseline ?: replacementApplyFloorToCatalogBaseline,
                 roundingStep = catDefaults?.roundingStep ?: valuationRoundingStep,
                 preferredCatalogNames = itemPreferredCatalogs,
                 conditionMultiplier = conditionMultiplierForItem(item),
+                crossStateFallback = crossStateFallback,
             )?.let { acc.totalReplacement += it.amount }
         }
 
@@ -641,6 +658,9 @@ object ValuationTriageEngine {
                     itemCurrency = itemCurrency,
                     suggestedAmount = suggestion.amount,
                     inferredState = inferredState,
+                    directBaseline = matchingBaseline,
+                    matchedRule = matchedRule,
+                    ruleBaseline = ruleBaseline,
                     baselines = baselines,
                     rules = rules,
                     ratesToBase = ratesToBase,
@@ -674,6 +694,9 @@ object ValuationTriageEngine {
         itemCurrency: String,
         suggestedAmount: Double,
         inferredState: String?,
+        directBaseline: CatalogBaselineModel?,
+        matchedRule: ValuationRuleModel,
+        ruleBaseline: CatalogBaselineModel?,
         baselines: List<CatalogBaselineModel>,
         rules: List<ValuationRuleModel>,
         ratesToBase: Map<String, Double>,
@@ -681,20 +704,38 @@ object ValuationTriageEngine {
         effectiveRoundingStep: Double,
         preferredCatalogNames: List<String>,
         conditionMultiplier: Double,
-    ): Double? =
-        resolveItemReplacement(
+    ): Double? {
+        val useCatalog = effectiveDefaults?.useCatalogBaseline ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE
+        val needsCrossStateFallback = useCatalog && item.replacementValue == null && directBaseline == null
+        val crossStateFallback =
+            if (needsCrossStateFallback && ruleBaseline != null) {
+                CrossStateReplacementResolver.resolveFallbackForMatchedRule(
+                    matchedRule = matchedRule,
+                    fallbackBaseline = ruleBaseline,
+                    rules = rules,
+                    baselines = baselines,
+                    categoryId = ref.categoryId?.value,
+                    countryId = ref.countryId?.value,
+                    issueYear = ref.issueYear?.toInt(),
+                    marketState = inferredState,
+                    targetCurrency = itemCurrency,
+                    ratesToBase = ratesToBase,
+                    preferredCatalogNames = preferredCatalogNames,
+                )
+            } else {
+                null
+            }
+        return resolveItemReplacement(
             item = item,
-            ref = ref,
             targetCurrency = itemCurrency,
             itemCurrency = itemCurrency,
             currentValue = suggestedAmount,
             inferredState = inferredState,
             baselines = baselines,
-            rules = rules,
             ratesToBase = ratesToBase,
             replacementMultiplier = effectiveDefaults?.multiplier ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_MULTIPLIER,
             replacementFloor = effectiveDefaults?.floor ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR,
-            useCatalogBaseline = effectiveDefaults?.useCatalogBaseline ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+            useCatalogBaseline = useCatalog,
             catalogReplacementPercent = effectiveDefaults?.catalogPercent ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
             applyFloorToCatalogBaseline =
                 effectiveDefaults?.applyFloorToCatalogBaseline
@@ -702,18 +743,18 @@ object ValuationTriageEngine {
             roundingStep = effectiveRoundingStep,
             preferredCatalogNames = preferredCatalogNames,
             conditionMultiplier = conditionMultiplier,
+            crossStateFallback = crossStateFallback,
         )?.amount
+    }
 
     @Suppress("LongParameterList")
     private fun resolveItemReplacement(
         item: InventoryItemModel,
-        ref: ReferenceItemModel?,
         targetCurrency: String,
         itemCurrency: String,
         currentValue: Double?,
         inferredState: String?,
         baselines: List<CatalogBaselineModel>,
-        rules: List<ValuationRuleModel>,
         ratesToBase: Map<String, Double>,
         replacementMultiplier: Double,
         replacementFloor: Double,
@@ -723,21 +764,9 @@ object ValuationTriageEngine {
         roundingStep: Double,
         preferredCatalogNames: List<String>,
         conditionMultiplier: Double,
-    ): ResolvedReplacementValue? {
-        val crossStateFallback =
-            CrossStateReplacementResolver.resolveFallbackIfNeeded(
-                useCatalogBaseline = useCatalogBaseline && item.replacementValue == null,
-                rules = rules,
-                baselines = baselines,
-                categoryId = ref?.categoryId?.value,
-                countryId = ref?.countryId?.value,
-                issueYear = ref?.issueYear?.toInt(),
-                marketState = inferredState,
-                targetCurrency = targetCurrency,
-                ratesToBase = ratesToBase,
-                preferredCatalogNames = preferredCatalogNames,
-            )
-        return ValuationWorkbenchEngine.resolveReplacementValue(
+        crossStateFallback: CrossStateBaselineFallback?,
+    ): ResolvedReplacementValue? =
+        ValuationWorkbenchEngine.resolveReplacementValue(
             targetCurrency = targetCurrency,
             ratesToBase = ratesToBase,
             itemCurrency = itemCurrency,
@@ -757,7 +786,6 @@ object ValuationTriageEngine {
             formatMultiplier = item.formatMultiplier,
             crossStateFallback = crossStateFallback,
         )
-    }
 
     @Suppress("LongParameterList")
     private fun skippedPreviewItem(

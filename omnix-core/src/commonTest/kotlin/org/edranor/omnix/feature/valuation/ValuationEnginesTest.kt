@@ -2181,4 +2181,88 @@ class ValuationEnginesTest {
         assertEquals(ValuationConfidence.LOW, assessment.level)
         assertTrue(assessment.reason.contains(">6m"))
     }
+
+    @Test
+    fun catalogRuleConfidenceUsesCrossStateFallbackBaselineInsteadOfUnrelatedStateBaseline() {
+        val oldMnhBaseline =
+            CatalogBaselineModel(
+                id = "b_mnh_2015",
+                referenceItemId = "gb461",
+                catalogSource = "Stanley Gibbons 2015",
+                marketState = "mint_unhinged",
+                catalogValue = 70.0,
+                currencyCode = "GBP",
+            )
+        val freshUsedBaseline =
+            CatalogBaselineModel(
+                id = "b_used_2026",
+                referenceItemId = "gb461",
+                catalogSource = "Stanley Gibbons 2026",
+                marketState = "used",
+                catalogValue = 5.0,
+                currencyCode = "GBP",
+            )
+        val mhCrossRule =
+            ValuationRuleModel(
+                id = "r_mh",
+                name = "MH from MNH",
+                priority = 10,
+                categoryId = "stamps",
+                marketState = "mint_hinged",
+                sourceBaselineState = "mint_unhinged",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.10,
+            )
+
+        // Direct check: MH specimen backed by 2015 MNH cross-state baseline is LOW even when a 2026 Used baseline exists
+        val assessment =
+            ValuationConfidenceEvaluator.evaluate(
+                currentValue = 7.0,
+                basis = ValuationBasis.CATALOG_RULE,
+                marketState = "mint_hinged",
+                baselines = listOf(oldMnhBaseline, freshUsedBaseline),
+                todayIso = "2026-12-10",
+                fallbackBaseline = oldMnhBaseline,
+            )
+        assertEquals(ValuationConfidence.LOW, assessment.level)
+        assertTrue(assessment.reason.contains("2015"))
+
+        // End-to-end portfolio summary resolves the cross-state baseline once and classifies the MH item as LOW confidence
+        val ref =
+            ReferenceItemModel(
+                id = "gb461",
+                categoryId = CategoryId("stamps"),
+                countryId = CountryId("gb"),
+                issueYear = 1937L,
+                title = "King George VI",
+            )
+        val mhItem =
+            InventoryItemModel(
+                id = "inv_mh",
+                referenceItemId = "gb461",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                conditionCode = "MH",
+                customAttributes = "{}",
+                financialDetails =
+                    FinancialDetails(
+                        currency = "GBP",
+                        currentValue = 7.0,
+                        valuationBasis = ValuationBasis.CATALOG_RULE.name,
+                    ),
+            )
+        val summary =
+            ValuationTriageEngine.computePortfolioSummary(
+                inventoryItems = listOf(mhItem),
+                triageItems = emptyList(),
+                ratesToBase = ratesToBase,
+                baseCurrency = "GBP",
+                baselinesByRefId = mapOf("gb461" to listOf(oldMnhBaseline, freshUsedBaseline)),
+                referenceItemsById = mapOf("gb461" to ref),
+                rules = listOf(mhCrossRule),
+                todayIso = "2026-12-10",
+            )
+        assertEquals(0, summary.mediumConfidenceCount)
+        assertEquals(1, summary.lowConfidenceCount)
+    }
 }
