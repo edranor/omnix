@@ -2096,6 +2096,16 @@ class ValuationEnginesTest {
                 itemDetails = mapOf("legal_tender" to "true"),
             ).isValid,
         )
+        // Shared catalog valid_postage=true must NOT allow face value floor on a Used / CTO / On Cover specimen
+        assertFalse(
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = "GBP",
+                faceValueText = "£1.00",
+                issueYear = 2024,
+                marketState = "used",
+                itemDetails = mapOf("valid_postage" to "true"),
+            ).isValid,
+        )
 
         // 6. End-to-end buildSuggestions suppresses Face Value Floor on pre-decimal 1937 UK stamp, keeps it on 2024 MNH stamp
         val preDecimalSuggestions =

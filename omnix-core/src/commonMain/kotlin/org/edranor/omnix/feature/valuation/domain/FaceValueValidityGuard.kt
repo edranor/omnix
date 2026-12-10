@@ -96,12 +96,12 @@ object FaceValueValidityGuard {
         marketState: String? = null,
         itemDetails: Map<String, String> = emptyMap(),
     ): FaceValueValidityResult {
-        checkExplicitOverrides(itemDetails)?.let { return it }
-
         val normalizedState = marketState?.trim()?.lowercase()
         if (normalizedState in CANCELLED_POSTAGE_STATES) {
             return FaceValueValidityResult(false, "Cancelled or used postage cannot be redeemed at face value")
         }
+
+        checkExplicitOverrides(itemDetails)?.let { return it }
 
         val normalizedCurrency =
             faceValueCurrency?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
