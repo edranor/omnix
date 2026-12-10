@@ -1540,22 +1540,10 @@ internal fun formatPrice(
     val resolvedCurrency = currency.trim().ifEmpty { getDefaultSystemCurrency() }
     val cleanCurrency = resolvedCurrency.uppercase()
     val sym =
-        when (cleanCurrency) {
-            "GBP" -> "£"
-            "USD" -> "$"
-            "EUR" -> "€"
-            "CAD" -> "$"
-            "AUD" -> "$"
-            "JPY" -> "¥"
-            "CHF" -> "Fr"
-            "NZD" -> "$"
-            "ZAR" -> "R"
-            "$" -> "$"
-            "£" -> "£"
-            "€" -> "€"
-            "¥" -> "¥"
-            else -> ""
-        }
+        org.edranor.omnix.core.utils
+            .getCurrencySymbol(cleanCurrency)
+            .takeIf { cleanCurrency.isNotEmpty() && it != cleanCurrency }
+            .orEmpty()
     return when {
         cleanCurrency in listOf("$", "£", "€", "¥") -> "$sign$cleanCurrency$whole.$centsStr"
         cleanCurrency.isBlank() -> "$sign$whole.$centsStr"

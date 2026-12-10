@@ -59,4 +59,12 @@ class FormatPriceTest {
         assertEquals("USD $-10.00", formatPrice(-10.0, "USD"))
         assertEquals("-$10.00", formatPrice(-10.0, "$"))
     }
+
+    @Test
+    fun formatsCatalogPricesViaSharedCurrencySymbol() {
+        assertEquals("£0.10", org.edranor.omnix.feature.catalog.ui.tabs.formatCatalogPrice(0.1, "GBP"))
+        assertEquals("$12.50", org.edranor.omnix.feature.catalog.ui.tabs.formatCatalogPrice(12.5, "USD"))
+        assertEquals("€15.75", org.edranor.omnix.feature.catalog.ui.tabs.formatCatalogPrice(15.75, "EUR"))
+        assertEquals("SEK 20.00", org.edranor.omnix.feature.catalog.ui.tabs.formatCatalogPrice(20.0, "SEK"))
+    }
 }

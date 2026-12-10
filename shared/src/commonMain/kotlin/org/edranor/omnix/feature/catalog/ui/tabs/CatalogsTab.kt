@@ -200,18 +200,11 @@ fun formatCatalogPrice(
     val cents = absTotalCents % 100
     val centsStr = if (cents < 10) "0$cents" else "$cents"
     val sign = if (isNeg) "-" else ""
+    val cleanCurrency = currency.trim().uppercase()
     val sym =
-        when (currency.trim().uppercase()) {
-            "GBP" -> "£"
-            "USD" -> "$"
-            "EUR" -> "€"
-            "CAD" -> "$"
-            "AUD" -> "$"
-            "JPY" -> "¥"
-            "CHF" -> "Fr"
-            "NZD" -> "$"
-            "ZAR" -> "R"
-            else -> ""
-        }
+        org.edranor.omnix.core.utils
+            .getCurrencySymbol(cleanCurrency)
+            .takeIf { cleanCurrency.isNotEmpty() && it != cleanCurrency }
+            .orEmpty()
     return if (sym.isNotEmpty()) "$sym$sign$whole.$centsStr" else "$currency $sign$whole.$centsStr"
 }
