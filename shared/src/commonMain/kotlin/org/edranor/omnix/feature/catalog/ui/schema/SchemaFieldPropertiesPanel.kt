@@ -139,7 +139,7 @@ fun SchemaFieldPropertiesPanel(
             }
             Spacer(modifier = Modifier.weight(1f))
             TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
                 tooltip = { PlainTooltip { Text("Delete from Schema") } },
                 state = rememberTooltipState(),
             ) {
