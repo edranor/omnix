@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.reports.domain
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher
@@ -96,6 +97,8 @@ class GeneratePagePdfUseCase(
             } else {
                 renderPdfInternal(pageSetData, page, resolvedElems, templateContent, tempDir, baseFileName)
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             GeneratePdfResult(false, "Error generating page PDF: ${e.message ?: "Unknown error"}")
         }

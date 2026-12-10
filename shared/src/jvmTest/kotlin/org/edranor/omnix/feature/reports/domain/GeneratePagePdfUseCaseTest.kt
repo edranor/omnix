@@ -347,6 +347,36 @@ class GeneratePagePdfUseCaseTest {
 
             tempDir.deleteRecursively()
         }
+
+    @Test
+    fun testGeneratePagePdf_rethrowsCancellationException() =
+        runTest(testDispatcher) {
+            val pageSet =
+                PageSetModel(
+                    id = "album_cancel",
+                    name = "Cancel Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                )
+            val cancelledJob = kotlinx.coroutines.Job().apply { cancel() }
+            var caughtCancellation = false
+            try {
+                kotlinx.coroutines.withContext(cancelledJob) {
+                    useCase.generatePagePdf(pageSet, "any_page_id")
+                }
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                caughtCancellation = true
+            }
+            assertTrue(caughtCancellation, "CancellationException should propagate instead of being swallowed")
+        }
 }
 
 private class FakeProcessLauncher : PlatformProcessLauncher {
