@@ -42,9 +42,15 @@ data class ValuationConfidenceAssessment(
 object ValuationConfidenceEvaluator {
     const val DEFAULT_RECENCY_DAYS: Int = ValuationTriageEngine.DEFAULT_COMP_RECENCY_DAYS
     const val DEFAULT_CATALOG_FRESH_YEARS: Int = 5
+    const val DEFAULT_LOW_VALUE_THRESHOLD: Double = ValuationTriageEngine.DEFAULT_KEY_ITEM_THRESHOLD
 
     /**
      * Evaluates the evidence quality of a specimen's valuation.
+     *
+     * Uncertified items whose value in base currency is below [lowValueThreshold] are treated as
+     * common/bulk-tier items: [ValuationBasis.BULK_FLOOR] and older catalog rules resolve to
+     * [ValuationConfidence.MEDIUM] rather than flagging false-alarm [ValuationConfidence.LOW] warnings.
+     * Set [lowValueThreshold] to `0.0` to disable low-value leniency.
      */
     @Suppress("LongParameterList")
     fun evaluate(
@@ -60,6 +66,9 @@ object ValuationConfidenceEvaluator {
         recencyDays: Int = DEFAULT_RECENCY_DAYS,
         catalogFreshYears: Int = DEFAULT_CATALOG_FRESH_YEARS,
         fallbackBaseline: CatalogBaselineModel? = null,
+        isCertified: Boolean = false,
+        lowValueThreshold: Double = DEFAULT_LOW_VALUE_THRESHOLD,
+        currentValueInBase: Double? = currentValue,
     ): ValuationConfidenceAssessment {
         if (currentValue == null) {
             return ValuationConfidenceAssessment(ValuationConfidence.UNVALUED, "No valuation recorded")
@@ -67,6 +76,11 @@ object ValuationConfidenceEvaluator {
         if (valuationLocked) {
             return ValuationConfidenceAssessment(ValuationConfidence.HIGH, "Valuation locked")
         }
+        val isLowValueUncertified =
+            !isCertified &&
+                lowValueThreshold > 0.0 &&
+                currentValueInBase != null &&
+                currentValueInBase < lowValueThreshold
         val todayDays = todayIso?.take(10)?.let { ValuationTriageEngine.parseIsoDateToEpochDays(it) }
         return when (basis) {
             ValuationBasis.MELT_FLOOR ->
@@ -83,6 +97,7 @@ object ValuationConfidenceEvaluator {
                     todayIso = todayIso,
                     catalogFreshYears = catalogFreshYears,
                     fallbackBaseline = fallbackBaseline,
+                    isLowValueUncertified = isLowValueUncertified,
                 )
             ValuationBasis.PURCHASE_PRICE ->
                 ValuationConfidenceAssessment(ValuationConfidence.MEDIUM, "Acquisition cost basis")
@@ -91,7 +106,11 @@ object ValuationConfidenceEvaluator {
             ValuationBasis.FACE_VALUE ->
                 ValuationConfidenceAssessment(ValuationConfidence.MEDIUM, "Face value floor")
             ValuationBasis.BULK_FLOOR ->
-                ValuationConfidenceAssessment(ValuationConfidence.LOW, "Bulk floor estimate")
+                if (isLowValueUncertified) {
+                    ValuationConfidenceAssessment(ValuationConfidence.MEDIUM, "Bulk floor (low-value item)")
+                } else {
+                    ValuationConfidenceAssessment(ValuationConfidence.LOW, "Bulk floor estimate")
+                }
         }
     }
 
@@ -158,6 +177,7 @@ object ValuationConfidenceEvaluator {
         todayIso: String?,
         catalogFreshYears: Int,
         fallbackBaseline: CatalogBaselineModel? = null,
+        isLowValueUncertified: Boolean = false,
     ): ValuationConfidenceAssessment {
         val matchedBaseline =
             ValuationWorkbenchEngine.selectPreferredBaseline(baselines, marketState, preferredCatalogNames)
@@ -167,10 +187,17 @@ object ValuationConfidenceEvaluator {
         val editionYear = ValuationWorkbenchEngine.parseCatalogEditionYear(matchedBaseline.catalogSource)
         val todayYear = todayIso?.take(4)?.toIntOrNull()
         return if (editionYear != null && todayYear != null && (todayYear - editionYear) > catalogFreshYears) {
-            ValuationConfidenceAssessment(
-                ValuationConfidence.LOW,
-                "${matchedBaseline.catalogSource} (>${catalogFreshYears}y old)",
-            )
+            if (isLowValueUncertified) {
+                ValuationConfidenceAssessment(
+                    ValuationConfidence.MEDIUM,
+                    "${matchedBaseline.catalogSource} (low-value item)",
+                )
+            } else {
+                ValuationConfidenceAssessment(
+                    ValuationConfidence.LOW,
+                    "${matchedBaseline.catalogSource} (>${catalogFreshYears}y old)",
+                )
+            }
         } else {
             ValuationConfidenceAssessment(ValuationConfidence.MEDIUM, "Catalog rule (${matchedBaseline.catalogSource})")
         }

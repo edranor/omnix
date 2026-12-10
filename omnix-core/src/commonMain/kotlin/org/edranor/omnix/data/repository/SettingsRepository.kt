@@ -219,6 +219,26 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _valuationRoundingStep.value = safe
     }
 
+    private val _keyItemThreshold =
+        MutableStateFlow(
+            org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseNonNegativeDouble(
+                getSetting(
+                    org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_KEY_ITEM_THRESHOLD,
+                    SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD.toString(),
+                ),
+            ) ?: SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD,
+        )
+    override val keyItemThreshold: StateFlow<Double> = _keyItemThreshold.asStateFlow()
+
+    override fun updateKeyItemThreshold(threshold: Double) {
+        val safe = threshold.coerceAtLeast(0.0)
+        upsertSetting(
+            org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.KEY_KEY_ITEM_THRESHOLD,
+            safe.toString(),
+        )
+        _keyItemThreshold.value = safe
+    }
+
     override fun resetReplacementValueDefaults() {
         updateReplacementValueMultiplier(SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER)
         updateReplacementValueFloor(SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR)
@@ -226,6 +246,7 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         updateReplacementCatalogPercent(SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT)
         updateReplacementApplyFloorToCatalogBaseline(SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG)
         updateValuationRoundingStep(SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP)
+        updateKeyItemThreshold(SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD)
     }
 
     override fun updateActiveDatabaseName(name: String) {

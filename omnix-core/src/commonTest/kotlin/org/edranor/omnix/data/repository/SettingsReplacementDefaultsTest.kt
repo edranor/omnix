@@ -350,4 +350,55 @@ class SettingsReplacementDefaultsTest {
             0.0001,
         )
     }
+
+    @Test
+    fun keyItemThresholdPersistsAcrossAppDatabaseAndCategoryHierarchy() {
+        val appSettings = SettingsRepository(MapSettings())
+        val db = InMemoryDatabaseSettingsRepository()
+
+        // Built-in default is 5.00
+        assertEquals(SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD, appSettings.keyItemThreshold.value, 0.0001)
+        assertEquals(
+            ReplacementValuationSettings.DEFAULT_KEY_ITEM_THRESHOLD,
+            ReplacementValuationSettings.load(db, appSettings).databaseDefault.keyItemThreshold,
+            0.0001,
+        )
+
+        // App-wide update flows into databases without overrides
+        appSettings.updateKeyItemThreshold(10.0)
+        assertEquals(10.0, ReplacementValuationSettings.load(db, appSettings).databaseDefault.keyItemThreshold, 0.0001)
+
+        // Database-wide override takes precedence over app-wide default (including 0.0 to disable)
+        ReplacementValuationSettings.saveDatabaseOverrides(
+            db,
+            multiplier = 1.5,
+            floor = 0.10,
+            keyItemThreshold = 0.0,
+        )
+        val snapDb = ReplacementValuationSettings.load(db, appSettings)
+        assertTrue(snapDb.hasDatabaseOverride)
+        assertEquals(0.0, snapDb.databaseDefault.keyItemThreshold, 0.0001)
+
+        // Per-category override takes precedence over database default
+        ReplacementValuationSettings.saveCategoryOverrides(
+            db,
+            categoryId = "cat_stamps",
+            multiplier = null,
+            floor = null,
+            keyItemThreshold = 2.50,
+        )
+        val snapCat = ReplacementValuationSettings.load(db, appSettings)
+        assertEquals(2.50, snapCat.effectiveFor("cat_stamps").keyItemThreshold, 0.0001)
+        assertEquals(0.0, snapCat.effectiveFor("cat_coins").keyItemThreshold, 0.0001)
+
+        // Clearing DB override and resetting app defaults restores built-in 5.00
+        ReplacementValuationSettings.clearCategoryOverrides(db, "cat_stamps")
+        ReplacementValuationSettings.clearDatabaseOverrides(db)
+        appSettings.resetReplacementValueDefaults()
+        assertEquals(
+            SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD,
+            ReplacementValuationSettings.load(db, appSettings).databaseDefault.keyItemThreshold,
+            0.0001,
+        )
+    }
 }

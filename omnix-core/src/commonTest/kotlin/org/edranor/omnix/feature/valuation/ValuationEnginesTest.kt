@@ -1921,12 +1921,18 @@ class ValuationEnginesTest {
             ValuationConfidence.MEDIUM,
             ValuationConfidenceEvaluator.evaluate(1.0, ValuationBasis.FACE_VALUE, todayIso = today).level,
         )
+        // Low-value uncertified Bulk Floor (< 5.00) -> MEDIUM; key-value or threshold=0 -> LOW
         assertEquals(
-            ValuationConfidence.LOW,
+            ValuationConfidence.MEDIUM,
             ValuationConfidenceEvaluator.evaluate(0.10, ValuationBasis.BULK_FLOOR, todayIso = today).level,
         )
+        assertEquals(
+            ValuationConfidence.LOW,
+            ValuationConfidenceEvaluator.evaluate(6.00, ValuationBasis.BULK_FLOOR, todayIso = today).level,
+        )
 
-        // End-to-end portfolio summary aggregation: 1 HIGH (recent comps), 1 MEDIUM (fresh catalog), 2 LOW (old catalog + bulk floor)
+        // End-to-end portfolio summary aggregation:
+        // 1 HIGH (recent comps), 2 MEDIUM (fresh catalog + 0.10 low-value bulk floor), 1 LOW (14.0 old catalog)
         val inventory =
             listOf(
                 InventoryItemModel(
@@ -2012,8 +2018,102 @@ class ValuationEnginesTest {
             )
         assertEquals(4, summary.valuedCount)
         assertEquals(1, summary.highConfidenceCount)
-        assertEquals(1, summary.mediumConfidenceCount)
-        assertEquals(2, summary.lowConfidenceCount)
+        assertEquals(2, summary.mediumConfidenceCount)
+        assertEquals(1, summary.lowConfidenceCount)
+    }
+
+    @Test
+    fun lowValueThresholdControlsConfidenceForBulkAndOldCatalogItems() {
+        val today = "2026-12-10"
+        val oldCatalogBaseline =
+            CatalogBaselineModel(
+                id = "b_old_gb464",
+                referenceItemId = "gb464",
+                catalogSource = "Stanley Gibbons 2015",
+                marketState = "used",
+                catalogValue = 0.30,
+                currencyCode = "GBP",
+            )
+
+        // Low-value uncertified stamp (0.10 < 5.00 default threshold) -> MEDIUM for both Bulk Floor and >5y Catalog Rule
+        val lowValBulk =
+            ValuationConfidenceEvaluator.evaluate(
+                currentValue = 0.10,
+                basis = ValuationBasis.BULK_FLOOR,
+                todayIso = today,
+            )
+        assertEquals(ValuationConfidence.MEDIUM, lowValBulk.level)
+        assertTrue(lowValBulk.reason.contains("low-value"))
+
+        val lowValOldCatalog =
+            ValuationConfidenceEvaluator.evaluate(
+                currentValue = 0.10,
+                basis = ValuationBasis.CATALOG_RULE,
+                marketState = "used",
+                baselines = listOf(oldCatalogBaseline),
+                todayIso = today,
+            )
+        assertEquals(ValuationConfidence.MEDIUM, lowValOldCatalog.level)
+        assertTrue(lowValOldCatalog.reason.contains("Stanley Gibbons 2015"))
+        assertTrue(lowValOldCatalog.reason.contains("low-value"))
+
+        // Certified low-value item still gets flagged LOW (never silenced)
+        val certifiedLowVal =
+            ValuationConfidenceEvaluator.evaluate(
+                currentValue = 0.10,
+                basis = ValuationBasis.CATALOG_RULE,
+                marketState = "used",
+                baselines = listOf(oldCatalogBaseline),
+                todayIso = today,
+                isCertified = true,
+            )
+        assertEquals(ValuationConfidence.LOW, certifiedLowVal.level)
+
+        // Setting threshold to 0.0 disables low-value leniency
+        val disabledThreshold =
+            ValuationConfidenceEvaluator.evaluate(
+                currentValue = 0.10,
+                basis = ValuationBasis.CATALOG_RULE,
+                marketState = "used",
+                baselines = listOf(oldCatalogBaseline),
+                todayIso = today,
+                lowValueThreshold = 0.0,
+            )
+        assertEquals(ValuationConfidence.LOW, disabledThreshold.level)
+
+        // Raising threshold to 10.0 treats a 7.50 uncertified item as low-value (MEDIUM), while default 5.0 flags it LOW
+        val atDefaultThreshold =
+            ValuationConfidenceEvaluator.evaluate(
+                currentValue = 7.50,
+                basis = ValuationBasis.CATALOG_RULE,
+                marketState = "used",
+                baselines = listOf(oldCatalogBaseline),
+                todayIso = today,
+                lowValueThreshold = 5.0,
+            )
+        assertEquals(ValuationConfidence.LOW, atDefaultThreshold.level)
+
+        val atRaisedThreshold =
+            ValuationConfidenceEvaluator.evaluate(
+                currentValue = 7.50,
+                basis = ValuationBasis.CATALOG_RULE,
+                marketState = "used",
+                baselines = listOf(oldCatalogBaseline),
+                todayIso = today,
+                lowValueThreshold = 10.0,
+            )
+        assertEquals(ValuationConfidence.MEDIUM, atRaisedThreshold.level)
+
+        // Currency-normalized base value governs the threshold check
+        val convertedAboveThreshold =
+            ValuationConfidenceEvaluator.evaluate(
+                currentValue = 2.0,
+                currentValueInBase = 6.0,
+                basis = ValuationBasis.BULK_FLOOR,
+                todayIso = today,
+                lowValueThreshold = 5.0,
+            )
+        assertEquals(ValuationConfidence.LOW, convertedAboveThreshold.level)
     }
 
     @Test

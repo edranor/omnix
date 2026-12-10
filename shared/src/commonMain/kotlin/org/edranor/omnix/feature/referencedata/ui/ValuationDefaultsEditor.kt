@@ -99,8 +99,17 @@ fun ValuationDefaultsEditor(
         DatabaseReplacementDefaultCard(
             valState = valState,
             currency = currency,
-            onSave = { mult, floor, useCat, catPct, applyFloorToCat, step, bulkLiq ->
-                viewModel.updateReplacementValueDefaults(mult, floor, useCat, catPct, applyFloorToCat, step, bulkLiq)
+            onSave = { mult, floor, useCat, catPct, applyFloorToCat, step, bulkLiq, keyThreshold ->
+                viewModel.updateReplacementValueDefaults(
+                    mult,
+                    floor,
+                    useCat,
+                    catPct,
+                    applyFloorToCat,
+                    step,
+                    bulkLiq,
+                    keyThreshold,
+                )
             },
             onReset = viewModel::resetReplacementValueDefaults,
         )
@@ -205,7 +214,7 @@ private fun CategoryOverridesSummaryCard(
 private fun DatabaseReplacementDefaultCard(
     valState: ValuationWorkbenchUiState,
     currency: String,
-    onSave: (Double, Double, Boolean, Double, Boolean, Double, Double) -> Unit,
+    onSave: (Double, Double, Boolean, Double, Boolean, Double, Double, Double) -> Unit,
     onReset: () -> Unit,
 ) {
     var useCatalogBaseline by remember(valState.replacementUseCatalogBaseline) {
@@ -225,6 +234,9 @@ private fun DatabaseReplacementDefaultCard(
         val pct = valState.bulkLiquidationPercent
         mutableStateOf(if (pct % 1.0 == 0.0) pct.toLong().toString() else pct.toString())
     }
+    var keyItemThresholdText by remember(valState.keyItemThreshold) {
+        mutableStateOf(formatTwoDecimals(valState.keyItemThreshold))
+    }
     var multiplierText by remember(valState.replacementValueMultiplier) {
         mutableStateOf(valState.replacementValueMultiplier.toString())
     }
@@ -235,13 +247,16 @@ private fun DatabaseReplacementDefaultCard(
     val parsedMult = ReplacementValuationSettings.parseNonNegativeDouble(multiplierText)
     val parsedFloor = ReplacementValuationSettings.parseNonNegativeDouble(floorText)
     val parsedBulkLiq = ReplacementValuationSettings.parsePercent0To100(bulkLiquidationText)
+    val parsedKeyThreshold = ReplacementValuationSettings.parseNonNegativeDouble(keyItemThresholdText)
     val isValid =
         parsedMult != null &&
             parsedFloor != null &&
             parsedBulkLiq != null &&
+            parsedKeyThreshold != null &&
             (!useCatalogBaseline || parsedCatalogPercent != null)
     val effectiveCatPct = parsedCatalogPercent ?: valState.replacementCatalogPercent
     val effectiveBulkLiq = parsedBulkLiq ?: valState.bulkLiquidationPercent
+    val effectiveKeyThreshold = parsedKeyThreshold ?: valState.keyItemThreshold
     val hasChanges =
         parsedMult != valState.replacementValueMultiplier ||
             parsedFloor != valState.replacementValueFloor ||
@@ -249,7 +264,8 @@ private fun DatabaseReplacementDefaultCard(
             effectiveCatPct != valState.replacementCatalogPercent ||
             applyFloorToCatalog != valState.replacementApplyFloorToCatalogBaseline ||
             roundingStep != valState.valuationRoundingStep ||
-            effectiveBulkLiq != valState.bulkLiquidationPercent
+            effectiveBulkLiq != valState.bulkLiquidationPercent ||
+            effectiveKeyThreshold != valState.keyItemThreshold
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -273,6 +289,7 @@ private fun DatabaseReplacementDefaultCard(
                         catalogPercent = valState.appDefaultReplacementCatalogPercent,
                         applyFloorToCatalogBaseline = valState.appDefaultReplacementApplyFloorToCatalog,
                         roundingStep = valState.appDefaultValuationRoundingStep,
+                        keyItemThreshold = valState.appDefaultKeyItemThreshold,
                     )
                 val appSummary = appDef.formatSummary(currency, formatTwoDecimals(appDef.floor))
                 val statusText =
@@ -392,16 +409,30 @@ private fun DatabaseReplacementDefaultCard(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                DesktopFormField(
-                    label = "Bulk Lot Liquidation % (0–100, default 100)",
-                    value = bulkLiquidationText,
-                    onValueChange = { bulkLiquidationText = it },
-                    isError = bulkLiquidationText.isNotBlank() && parsedBulkLiq == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(0.5f),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                ) {
+                    DesktopFormField(
+                        label = "Low-Value / Key Item Threshold ($currency)",
+                        value = keyItemThresholdText,
+                        onValueChange = { keyItemThresholdText = it },
+                        isError = keyItemThresholdText.isNotBlank() && parsedKeyThreshold == null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    DesktopFormField(
+                        label = "Bulk Lot Liquidation % (0–100, default 100)",
+                        value = bulkLiquidationText,
+                        onValueChange = { bulkLiquidationText = it },
+                        isError = bulkLiquidationText.isNotBlank() && parsedBulkLiq == null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                val thresholdDisplay = formatTwoDecimals(effectiveKeyThreshold)
                 Text(
-                    text = "Applies a quick-sale lot discount to Bulk items (< 5.00) in Portfolio Summary & Estate views without changing individual item prices (e.g. 25% for common stamp lots; 100% disables discount).",
+                    text = "Uncertified items below $thresholdDisplay $currency are treated as low-value/bulk items (Bulk Floor & older catalog rules show Medium confidence instead of Low, stay out of Low-Confidence triage, keep Marketplace Research collapsed, and receive the Bulk Lot Liquidation % discount in Estate/Lot views; set to 0.00 to disable).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -422,17 +453,20 @@ private fun DatabaseReplacementDefaultCard(
                 Button(
                     enabled = isValid && (hasChanges || !valState.hasDatabaseReplacementOverride),
                     onClick = {
-                        if (parsedMult != null && parsedFloor != null && parsedBulkLiq != null) {
-                            onSave(
-                                parsedMult,
-                                parsedFloor,
-                                useCatalogBaseline,
-                                effectiveCatPct,
-                                applyFloorToCatalog,
-                                roundingStep,
-                                parsedBulkLiq,
-                            )
-                        }
+                        val mult = parsedMult ?: return@Button
+                        val floor = parsedFloor ?: return@Button
+                        val bulkLiq = parsedBulkLiq ?: return@Button
+                        val keyThreshold = parsedKeyThreshold ?: return@Button
+                        onSave(
+                            mult,
+                            floor,
+                            useCatalogBaseline,
+                            effectiveCatPct,
+                            applyFloorToCatalog,
+                            roundingStep,
+                            bulkLiq,
+                            keyThreshold,
+                        )
                     },
                 ) {
                     Text("Save DB Default")

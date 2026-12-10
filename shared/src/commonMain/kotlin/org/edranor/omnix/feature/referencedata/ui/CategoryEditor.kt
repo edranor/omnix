@@ -766,6 +766,9 @@ private fun CategoryDetailView(
     var replacementRoundingStepOverride by remember(category?.id, isAdding, existingCatOverride?.roundingStep) {
         mutableStateOf(existingCatOverride?.roundingStep)
     }
+    var replacementKeyThresholdText by remember(category?.id, isAdding, existingCatOverride?.keyItemThreshold) {
+        mutableStateOf(existingCatOverride?.keyItemThreshold?.let { org.edranor.omnix.core.utils.formatTwoDecimals(it) }.orEmpty())
+    }
     var replacementCatalogPctText by remember(category?.id, isAdding, existingCatOverride?.catalogPercent) {
         val pct = existingCatOverride?.catalogPercent
         mutableStateOf(
@@ -788,9 +791,14 @@ private fun CategoryDetailView(
         org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseNonNegativeDouble(
             replacementCatalogPctText,
         )
+    val parsedReplacementKeyThreshold =
+        org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings.parseNonNegativeDouble(
+            replacementKeyThresholdText,
+        )
     val isReplacementMultError = replacementMultText.isNotBlank() && parsedReplacementMult == null
     val isReplacementFloorError = replacementFloorText.isNotBlank() && parsedReplacementFloor == null
     val isReplacementCatalogPctError = replacementCatalogPctText.isNotBlank() && parsedReplacementCatalogPct == null
+    val isReplacementKeyThresholdError = replacementKeyThresholdText.isNotBlank() && parsedReplacementKeyThreshold == null
 
     val trimmedCatYear = defaultEditionYearText.trim()
     val parsedCatYear = trimmedCatYear.toIntOrNull()?.takeIf { it in 1900..2100 }
@@ -802,6 +810,7 @@ private fun CategoryDetailView(
             !isReplacementMultError &&
             !isReplacementFloorError &&
             !isReplacementCatalogPctError &&
+            !isReplacementKeyThresholdError &&
             !isCatYearError
 
     val saveAction = {
@@ -814,6 +823,8 @@ private fun CategoryDetailView(
                     catalogPercent = parsedReplacementCatalogPct,
                     applyFloorToCatalogBaseline = replacementApplyFloorToCatalogOverride,
                     roundingStep = replacementRoundingStepOverride,
+                    bulkLiquidationPercent = existingCatOverride?.bulkLiquidationPercent,
+                    keyItemThreshold = parsedReplacementKeyThreshold,
                 )
             if (pendingOverride.isEmpty) {
                 if (existingCatOverride != null) {
@@ -828,6 +839,7 @@ private fun CategoryDetailView(
                     catalogPercent = parsedReplacementCatalogPct,
                     applyFloorToCatalogBaseline = replacementApplyFloorToCatalogOverride,
                     roundingStep = replacementRoundingStepOverride,
+                    keyItemThreshold = parsedReplacementKeyThreshold,
                 )
             }
         }
@@ -1055,6 +1067,8 @@ private fun CategoryDetailView(
                                 isCatalogPercentError = isReplacementCatalogPctError,
                                 applyFloorToCatalogBaseline = replacementApplyFloorToCatalogOverride,
                                 roundingStep = replacementRoundingStepOverride,
+                                keyItemThresholdText = replacementKeyThresholdText,
+                                isKeyItemThresholdError = isReplacementKeyThresholdError,
                             ),
                         onMultiplierChange = { replacementMultText = it },
                         onFloorChange = { replacementFloorText = it },
@@ -1062,6 +1076,7 @@ private fun CategoryDetailView(
                         onCatalogPercentChange = { replacementCatalogPctText = it },
                         onApplyFloorToCatalogChange = { replacementApplyFloorToCatalogOverride = it },
                         onRoundingStepChange = { replacementRoundingStepOverride = it },
+                        onKeyItemThresholdChange = { replacementKeyThresholdText = it },
                         onClearToInherit = {
                             replacementMultText = ""
                             replacementFloorText = ""
@@ -1069,6 +1084,7 @@ private fun CategoryDetailView(
                             replacementCatalogPctText = ""
                             replacementApplyFloorToCatalogOverride = null
                             replacementRoundingStepOverride = null
+                            replacementKeyThresholdText = ""
                         },
                     )
                 }
@@ -1103,6 +1119,8 @@ private data class CategoryReplacementOverrideUiState(
     val isCatalogPercentError: Boolean,
     val applyFloorToCatalogBaseline: Boolean?,
     val roundingStep: Double?,
+    val keyItemThresholdText: String,
+    val isKeyItemThresholdError: Boolean,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1117,12 +1135,14 @@ private fun CategoryReplacementOverrideSection(
     onCatalogPercentChange: (String) -> Unit,
     onApplyFloorToCatalogChange: (Boolean?) -> Unit,
     onRoundingStepChange: (Double?) -> Unit,
+    onKeyItemThresholdChange: (String) -> Unit,
     onClearToInherit: () -> Unit,
 ) {
     val currency = valState.baseCurrency.ifBlank { "USD" }
     val dbDef = valState.effectiveReplacementDefaults()
     val dbFloorStr = org.edranor.omnix.core.utils.formatTwoDecimals(dbDef.floor)
     val dbStepStr = org.edranor.omnix.core.utils.formatTwoDecimals(dbDef.roundingStep)
+    val dbKeyThresholdStr = org.edranor.omnix.core.utils.formatTwoDecimals(dbDef.keyItemThreshold)
     val dbSummary = dbDef.formatSummary(currency, dbFloorStr)
     val dbCatPctStr =
         if (dbDef.catalogPercent % 1.0 == 0.0) "${dbDef.catalogPercent.toLong()}%" else "${dbDef.catalogPercent}%"
@@ -1133,7 +1153,8 @@ private fun CategoryReplacementOverrideSection(
             state.useCatalogBaseline != null ||
             state.catalogPercentText.isNotBlank() ||
             state.applyFloorToCatalogBaseline != null ||
-            state.roundingStep != null
+            state.roundingStep != null ||
+            state.keyItemThresholdText.isNotBlank()
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1293,4 +1314,16 @@ private fun CategoryReplacementOverrideSection(
             }
         }
     }
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    DesktopFormField(
+        label = "Low-Value / Key Item Threshold ($currency, optional)",
+        value = state.keyItemThresholdText,
+        onValueChange = onKeyItemThresholdChange,
+        placeholder = "Inherit ($dbKeyThresholdStr)",
+        isError = state.isKeyItemThresholdError,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth(0.5f),
+    )
 }

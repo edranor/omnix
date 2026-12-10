@@ -238,10 +238,14 @@ fun AssistedValuationPanel(
             state.catalogBaselines,
             state.valuationRules,
             state.ratesToBase,
+            state.baseCurrency,
             preferredCatalogNames,
             state.todayIso,
-            currency,
+            effectiveCurrency,
             referenceItem,
+            certService,
+            certGrade,
+            effectiveDefaults.keyItemThreshold,
         ) {
             val crossStateBaseline =
                 if (activeBasis == ValuationBasis.CATALOG_RULE) {
@@ -254,12 +258,16 @@ fun AssistedValuationPanel(
                             countryId = referenceItem?.countryId?.value,
                             issueYear = referenceItem?.issueYear?.toInt(),
                             marketState = inferredState,
-                            targetCurrency = currency,
+                            targetCurrency = effectiveCurrency,
                             ratesToBase = state.ratesToBase,
                             preferredCatalogNames = preferredCatalogNames,
                         )?.baseline
                 } else {
                     null
+                }
+            val currentValueInBase =
+                currentValue?.let { value ->
+                    ValuationWorkbenchEngine.convertCurrency(value, effectiveCurrency, state.baseCurrency, state.ratesToBase) ?: value
                 }
             ValuationConfidenceEvaluator.evaluate(
                 currentValue = currentValue,
@@ -272,6 +280,9 @@ fun AssistedValuationPanel(
                 preferredCatalogNames = preferredCatalogNames,
                 todayIso = state.todayIso,
                 fallbackBaseline = crossStateBaseline,
+                isCertified = !certService.isNullOrBlank() || !certGrade.isNullOrBlank(),
+                lowValueThreshold = effectiveDefaults.keyItemThreshold,
+                currentValueInBase = currentValueInBase,
             )
         }
 

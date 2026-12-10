@@ -99,6 +99,15 @@ interface SettingsRepository {
     /** Updates the rounding increment for calculated valuation amounts. */
     fun updateValuationRoundingStep(step: Double)
 
+    /**
+     * Observable value threshold (in base currency) separating common/low-value items from key items
+     * for valuation confidence scoring, triage filtering, and bulk lot liquidation.
+     */
+    val keyItemThreshold: StateFlow<Double>
+
+    /** Updates the low-value / key-item valuation threshold (0.0 disables low-value leniency). */
+    fun updateKeyItemThreshold(threshold: Double)
+
     /** Resets replacement/insurance valuation defaults to built-in values. */
     fun resetReplacementValueDefaults()
 
@@ -119,6 +128,8 @@ interface SettingsRepository {
             org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG
         const val DEFAULT_VALUATION_ROUNDING_STEP =
             org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_VALUATION_ROUNDING_STEP
+        const val DEFAULT_KEY_ITEM_THRESHOLD =
+            org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine.DEFAULT_KEY_ITEM_THRESHOLD
     }
 
     /** Observable state of the default storage location name for newly acquired items (e.g. "New Acquisitions"). */

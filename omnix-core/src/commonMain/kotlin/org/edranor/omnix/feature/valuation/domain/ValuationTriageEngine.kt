@@ -259,10 +259,11 @@ object ValuationTriageEngine {
             convertedValue: Double,
             itemBulkPct: Double,
             confidence: ValuationConfidence,
+            itemKeyThreshold: Double = keyItemThreshold,
         ) {
             valuedCount++
             totalEstimated += convertedValue
-            if (convertedValue >= keyItemThreshold) {
+            if (convertedValue >= itemKeyThreshold) {
                 keyItemCount++
                 keyEstimatedValue += convertedValue
                 estimatedLotLiquidation += convertedValue
@@ -372,6 +373,7 @@ object ValuationTriageEngine {
                 )
 
             if (item.valuationLocked) acc.lockedCount++
+            val itemKeyThreshold = (catDefaults?.keyItemThreshold ?: keyItemThreshold).coerceAtLeast(0.0)
             item.currentValue?.let { v ->
                 val converted = ValuationWorkbenchEngine.convertCurrency(v, itemCurrency, baseCurrency, ratesToBase) ?: v
                 val confidence =
@@ -386,8 +388,11 @@ object ValuationTriageEngine {
                         preferredCatalogNames = itemPreferredCatalogs,
                         todayIso = todayIso,
                         fallbackBaseline = crossStateFallback?.baseline,
+                        isCertified = item.certification != null,
+                        lowValueThreshold = itemKeyThreshold,
+                        currentValueInBase = converted,
                     ).level
-                acc.recordEstimatedValue(converted, itemBulkPct, confidence)
+                acc.recordEstimatedValue(converted, itemBulkPct, confidence, itemKeyThreshold)
             }
             item.purchasePrice?.let { cost ->
                 acc.totalCost += ValuationWorkbenchEngine.convertCurrency(cost, itemCurrency, baseCurrency, ratesToBase) ?: cost
@@ -443,6 +448,7 @@ object ValuationTriageEngine {
             ValuationWorkbenchEngine.inferMarketStateFromCondition(it.conditionCode)
         },
         lowConfidenceValueThreshold: Double = DEFAULT_KEY_ITEM_THRESHOLD,
+        categoryReplacementOverrides: Map<String, ReplacementDefaults> = emptyMap(),
     ): List<TriageItem> {
         val results = mutableListOf<TriageItem>()
         val todayDays = parseIsoDateToEpochDays(todayIso)
@@ -452,6 +458,9 @@ object ValuationTriageEngine {
             val refId = item.referenceItemId ?: continue
             val ref = referenceItemsById[refId] ?: continue
             val itemCurrency = item.currency ?: baseCurrency
+            val effectiveLowConfidenceThreshold =
+                (ref.categoryId?.value?.let { categoryReplacementOverrides[it]?.keyItemThreshold } ?: lowConfidenceValueThreshold)
+                    .coerceAtLeast(0.0)
 
             evaluateHighValueUnvalued(item, ref, itemCurrency, highValueThreshold)?.let { results.add(it) }
             evaluateBelowMelt(item, ref, itemCurrency, spotRates, ratesToBase)?.let { results.add(it) }
@@ -467,7 +476,7 @@ object ValuationTriageEngine {
                 rules = rules,
                 preferredCatalogNames = preferredCatalogNamesForRef(ref),
                 inferredState = marketStateForItem(item),
-                lowConfidenceValueThreshold = lowConfidenceValueThreshold,
+                lowConfidenceValueThreshold = effectiveLowConfidenceThreshold,
             )?.let { results.add(it) }
             evaluateStaleReview(item, ref, itemCurrency, todayDays, staleDaysThreshold)?.let { results.add(it) }
             evaluateBulkCandidate(item, ref, itemCurrency, highValueThreshold)?.let { results.add(it) }
@@ -614,6 +623,9 @@ object ValuationTriageEngine {
                 preferredCatalogNames = preferredCatalogNames,
                 todayIso = todayIso,
                 fallbackBaseline = crossStateBaseline,
+                isCertified = item.certification != null,
+                lowValueThreshold = lowConfidenceValueThreshold,
+                currentValueInBase = convertedVal,
             )
         if (assessment.level != ValuationConfidence.LOW) return null
 

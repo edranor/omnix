@@ -254,7 +254,7 @@ class ValuationToolsViewModel(
         val baselinesByRef = loaded.baselines.groupBy { it.referenceItemId }
         val compsByRef = loaded.allComps.groupBy { it.referenceItemId }
         val ratesToBase = loaded.currencies.associate { it.code.uppercase() to it.rateToBase }
-        val replacementSettings = loadReplacementSettings()
+        val replacementSettings = loaded.replacementSettings
         val prefResolver =
             preferredCatalogResolver(loaded.pricingPublishers, loaded.categories, _state.value.countryDefaultCatalogs)
         val triage = triageForLoaded(loaded, refMap, baselinesByRef, compsByRef, ratesToBase, prefResolver, ::resolveMarketStateForItem)
@@ -364,6 +364,7 @@ class ValuationToolsViewModel(
             conditionsById = conditionsRepository?.getAllConditions()?.firstOrNull().orEmpty().associateBy { it.id },
             allRefs = loadAllReferenceItemsForCategories(referenceItemsRepository, categories, CATEGORY_REFERENCE_LOAD_LIMIT),
             todayIso = valuationRepository.getCurrentUtcDate(),
+            replacementSettings = loadReplacementSettings(),
         )
     }
 
@@ -977,6 +978,7 @@ class ValuationToolsViewModel(
                     ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
             },
             marketStateForItem = ::resolveMarketStateForItem,
+            keyItemThreshold = replacementSettings.databaseDefault.keyItemThreshold,
             bulkLiquidationPercent = replacementSettings.databaseDefault.bulkLiquidationPercent,
             rules = rules,
             compsByRefId = compsByRef,
@@ -1065,6 +1067,7 @@ private data class RefreshLoadedInputs(
     val conditionsById: Map<Long, org.edranor.omnix.feature.referencedata.domain.ConditionModel>,
     val allRefs: List<ReferenceItemModel>,
     val todayIso: String,
+    val replacementSettings: ResolvedReplacementSettings,
 )
 
 private data class RefreshStateBundle(
@@ -1142,6 +1145,8 @@ private fun triageForLoaded(
         rules = loaded.rules,
         preferredCatalogNamesForRef = prefResolver,
         marketStateForItem = marketStateForItem,
+        lowConfidenceValueThreshold = loaded.replacementSettings.databaseDefault.keyItemThreshold,
+        categoryReplacementOverrides = loaded.replacementSettings.categoryOverrides,
     )
 
 @Suppress("LongParameterList")
@@ -1167,6 +1172,8 @@ private fun triageForState(
         rules = state.rules,
         preferredCatalogNamesForRef = prefResolver,
         marketStateForItem = marketStateForItem,
+        lowConfidenceValueThreshold = state.replacementSettings.databaseDefault.keyItemThreshold,
+        categoryReplacementOverrides = state.replacementSettings.categoryOverrides,
     )
 
 @Suppress("LongParameterList")

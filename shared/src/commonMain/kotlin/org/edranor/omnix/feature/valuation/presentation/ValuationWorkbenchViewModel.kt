@@ -81,12 +81,14 @@ data class ValuationWorkbenchUiState(
     val replacementApplyFloorToCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
     val valuationRoundingStep: Double = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
     val bulkLiquidationPercent: Double = ReplacementValuationSettings.DEFAULT_BULK_LIQUIDATION_PERCENT,
+    val keyItemThreshold: Double = SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD,
     val appDefaultReplacementMultiplier: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
     val appDefaultReplacementFloor: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
     val appDefaultReplacementUseCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
     val appDefaultReplacementCatalogPercent: Double = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
     val appDefaultReplacementApplyFloorToCatalog: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
     val appDefaultValuationRoundingStep: Double = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
+    val appDefaultKeyItemThreshold: Double = SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD,
     val defaultCatalogEditionYear: Int? = null,
     val researchLinkTemplates: List<ResearchLinkTemplate> = ResearchLinkBuilder.DEFAULT_TEMPLATES,
     val hasDatabaseReplacementOverride: Boolean = false,
@@ -113,6 +115,7 @@ data class ValuationWorkbenchUiState(
             applyFloorToCatalogBaseline = replacementApplyFloorToCatalogBaseline,
             roundingStep = valuationRoundingStep,
             bulkLiquidationPercent = bulkLiquidationPercent,
+            keyItemThreshold = keyItemThreshold,
         )
     }
 
@@ -247,6 +250,9 @@ class ValuationWorkbenchViewModel(
         val appRoundingStepFlow =
             settingsRepository?.valuationRoundingStep
                 ?: flowOf(SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP)
+        val appKeyItemThresholdFlow =
+            settingsRepository?.keyItemThreshold
+                ?: flowOf(SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD)
         val appCoreFlow =
             combine(appMultFlow, appFloorFlow, appUseCatFlow, appCatPctFlow) { mult, floor, useCat, catPct ->
                 ReplacementDefaults(
@@ -256,13 +262,16 @@ class ValuationWorkbenchViewModel(
                     catalogPercent = catPct,
                 )
             }
+        val appExtraFlow =
+            combine(appApplyFloorToCatFlow, appRoundingStepFlow, appKeyItemThresholdFlow) { applyFloor, step, keyThresh ->
+                Triple(applyFloor, step, keyThresh)
+            }
         viewModelScope.launch {
             combine(
                 dbSettingsFlow,
                 appCoreFlow,
-                appApplyFloorToCatFlow,
-                appRoundingStepFlow,
-            ) { dbSettings, appCore, appApplyFloorToCat, appRoundingStep ->
+                appExtraFlow,
+            ) { dbSettings, appCore, (appApplyFloorToCat, appRoundingStep, appKeyItemThreshold) ->
                 ReplacementValuationSettings.resolveAll(
                     allDatabaseSettings = dbSettings,
                     appDefaultMultiplier = appCore.multiplier,
@@ -271,6 +280,7 @@ class ValuationWorkbenchViewModel(
                     appDefaultCatalogPercent = appCore.catalogPercent,
                     appDefaultApplyFloorToCatalog = appApplyFloorToCat,
                     appDefaultRoundingStep = appRoundingStep,
+                    appDefaultKeyItemThreshold = appKeyItemThreshold,
                 )
             }.collect { snap ->
                 _state.update {
@@ -282,12 +292,14 @@ class ValuationWorkbenchViewModel(
                         replacementApplyFloorToCatalogBaseline = snap.databaseDefault.applyFloorToCatalogBaseline,
                         valuationRoundingStep = snap.databaseDefault.roundingStep,
                         bulkLiquidationPercent = snap.databaseDefault.bulkLiquidationPercent,
+                        keyItemThreshold = snap.databaseDefault.keyItemThreshold,
                         appDefaultReplacementMultiplier = snap.appDefault.multiplier,
                         appDefaultReplacementFloor = snap.appDefault.floor,
                         appDefaultReplacementUseCatalogBaseline = snap.appDefault.useCatalogBaseline,
                         appDefaultReplacementCatalogPercent = snap.appDefault.catalogPercent,
                         appDefaultReplacementApplyFloorToCatalog = snap.appDefault.applyFloorToCatalogBaseline,
                         appDefaultValuationRoundingStep = snap.appDefault.roundingStep,
+                        appDefaultKeyItemThreshold = snap.appDefault.keyItemThreshold,
                         hasDatabaseReplacementOverride = snap.hasDatabaseOverride,
                         categoryReplacementOverrides = snap.categoryOverrides,
                         rawCategoryReplacementOverrides = snap.rawCategoryOverrides,
@@ -451,6 +463,7 @@ class ValuationWorkbenchViewModel(
         applyFloorToCatalogBaseline: Boolean = _state.value.replacementApplyFloorToCatalogBaseline,
         roundingStep: Double = _state.value.valuationRoundingStep,
         bulkLiquidationPercent: Double = _state.value.bulkLiquidationPercent,
+        keyItemThreshold: Double = _state.value.keyItemThreshold,
     ) {
         val safeMult = multiplier.coerceAtLeast(0.0)
         val safeFloor = floor.coerceAtLeast(0.0)
@@ -458,6 +471,7 @@ class ValuationWorkbenchViewModel(
         val safeRoundingStep =
             if (roundingStep > 0.0) roundingStep else SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP
         val safeBulkLiq = bulkLiquidationPercent.coerceIn(0.0, 100.0)
+        val safeKeyThreshold = keyItemThreshold.coerceAtLeast(0.0)
         val dbRepo = databaseSettingsRepository
         if (dbRepo != null) {
             viewModelScope.launch {
@@ -471,6 +485,7 @@ class ValuationWorkbenchViewModel(
                         applyFloorToCatalogBaseline,
                         safeRoundingStep,
                         safeBulkLiq,
+                        safeKeyThreshold,
                     )
                 }
             }
@@ -481,6 +496,7 @@ class ValuationWorkbenchViewModel(
             settingsRepository?.updateReplacementCatalogPercent(safeCatPct)
             settingsRepository?.updateReplacementApplyFloorToCatalogBaseline(applyFloorToCatalogBaseline)
             settingsRepository?.updateValuationRoundingStep(safeRoundingStep)
+            settingsRepository?.updateKeyItemThreshold(safeKeyThreshold)
         }
         _state.update {
             it.copy(
@@ -491,6 +507,7 @@ class ValuationWorkbenchViewModel(
                 replacementApplyFloorToCatalogBaseline = applyFloorToCatalogBaseline,
                 valuationRoundingStep = safeRoundingStep,
                 bulkLiquidationPercent = safeBulkLiq,
+                keyItemThreshold = safeKeyThreshold,
                 hasDatabaseReplacementOverride = dbRepo != null,
             )
         }
@@ -505,18 +522,21 @@ class ValuationWorkbenchViewModel(
         catalogPercent: Double = _state.value.appDefaultReplacementCatalogPercent,
         applyFloorToCatalogBaseline: Boolean = _state.value.appDefaultReplacementApplyFloorToCatalog,
         roundingStep: Double = _state.value.appDefaultValuationRoundingStep,
+        keyItemThreshold: Double = _state.value.appDefaultKeyItemThreshold,
     ) {
         val safeMult = multiplier.coerceAtLeast(0.0)
         val safeFloor = floor.coerceAtLeast(0.0)
         val safeCatPct = catalogPercent.coerceAtLeast(0.0)
         val safeRoundingStep =
             if (roundingStep > 0.0) roundingStep else SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP
+        val safeKeyThreshold = keyItemThreshold.coerceAtLeast(0.0)
         settingsRepository?.updateReplacementValueMultiplier(safeMult)
         settingsRepository?.updateReplacementValueFloor(safeFloor)
         settingsRepository?.updateReplacementUseCatalogBaseline(useCatalogBaseline)
         settingsRepository?.updateReplacementCatalogPercent(safeCatPct)
         settingsRepository?.updateReplacementApplyFloorToCatalogBaseline(applyFloorToCatalogBaseline)
         settingsRepository?.updateValuationRoundingStep(safeRoundingStep)
+        settingsRepository?.updateKeyItemThreshold(safeKeyThreshold)
         _state.update { current ->
             current.copy(
                 appDefaultReplacementMultiplier = safeMult,
@@ -525,6 +545,7 @@ class ValuationWorkbenchViewModel(
                 appDefaultReplacementCatalogPercent = safeCatPct,
                 appDefaultReplacementApplyFloorToCatalog = applyFloorToCatalogBaseline,
                 appDefaultValuationRoundingStep = safeRoundingStep,
+                appDefaultKeyItemThreshold = safeKeyThreshold,
                 replacementValueMultiplier =
                     if (current.hasDatabaseReplacementOverride) current.replacementValueMultiplier else safeMult,
                 replacementValueFloor =
@@ -541,6 +562,8 @@ class ValuationWorkbenchViewModel(
                     },
                 valuationRoundingStep =
                     if (current.hasDatabaseReplacementOverride) current.valuationRoundingStep else safeRoundingStep,
+                keyItemThreshold =
+                    if (current.hasDatabaseReplacementOverride) current.keyItemThreshold else safeKeyThreshold,
             )
         }
     }
@@ -576,6 +599,7 @@ class ValuationWorkbenchViewModel(
         val builtInCatPct = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT
         val builtInApplyFloorToCat = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG
         val builtInRoundingStep = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP
+        val builtInKeyThreshold = SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD
         _state.update { current ->
             current.copy(
                 appDefaultReplacementMultiplier = builtInMult,
@@ -584,6 +608,7 @@ class ValuationWorkbenchViewModel(
                 appDefaultReplacementCatalogPercent = builtInCatPct,
                 appDefaultReplacementApplyFloorToCatalog = builtInApplyFloorToCat,
                 appDefaultValuationRoundingStep = builtInRoundingStep,
+                appDefaultKeyItemThreshold = builtInKeyThreshold,
                 defaultCatalogEditionYear = null,
                 replacementValueMultiplier =
                     if (current.hasDatabaseReplacementOverride) current.replacementValueMultiplier else builtInMult,
@@ -601,6 +626,8 @@ class ValuationWorkbenchViewModel(
                     },
                 valuationRoundingStep =
                     if (current.hasDatabaseReplacementOverride) current.valuationRoundingStep else builtInRoundingStep,
+                keyItemThreshold =
+                    if (current.hasDatabaseReplacementOverride) current.keyItemThreshold else builtInKeyThreshold,
             )
         }
     }
@@ -622,6 +649,8 @@ class ValuationWorkbenchViewModel(
                     replacementCatalogPercent = current.appDefaultReplacementCatalogPercent,
                     replacementApplyFloorToCatalogBaseline = current.appDefaultReplacementApplyFloorToCatalog,
                     valuationRoundingStep = current.appDefaultValuationRoundingStep,
+                    bulkLiquidationPercent = ReplacementValuationSettings.DEFAULT_BULK_LIQUIDATION_PERCENT,
+                    keyItemThreshold = current.appDefaultKeyItemThreshold,
                     hasDatabaseReplacementOverride = false,
                 )
             }
@@ -635,12 +664,15 @@ class ValuationWorkbenchViewModel(
                     replacementCatalogPercent = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
                     replacementApplyFloorToCatalogBaseline = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
                     valuationRoundingStep = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
+                    bulkLiquidationPercent = ReplacementValuationSettings.DEFAULT_BULK_LIQUIDATION_PERCENT,
+                    keyItemThreshold = SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD,
                     appDefaultReplacementMultiplier = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
                     appDefaultReplacementFloor = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
                     appDefaultReplacementUseCatalogBaseline = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
                     appDefaultReplacementCatalogPercent = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
                     appDefaultReplacementApplyFloorToCatalog = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
                     appDefaultValuationRoundingStep = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
+                    appDefaultKeyItemThreshold = SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD,
                     hasDatabaseReplacementOverride = false,
                 )
             }
@@ -660,6 +692,7 @@ class ValuationWorkbenchViewModel(
         catalogPercent: Double? = null,
         applyFloorToCatalogBaseline: Boolean? = null,
         roundingStep: Double? = null,
+        keyItemThreshold: Double? = null,
     ) {
         val cleanId = categoryId.trim()
         val dbRepo = databaseSettingsRepository ?: return
@@ -668,6 +701,8 @@ class ValuationWorkbenchViewModel(
         val safeFloor = floor?.coerceAtLeast(0.0)
         val safeCatPct = catalogPercent?.coerceAtLeast(0.0)
         val safeRoundingStep = roundingStep?.takeIf { it > 0.0 }
+        val safeKeyThreshold = keyItemThreshold?.coerceAtLeast(0.0)
+        val existingBulkLiq = _state.value.rawCategoryReplacementOverrides[cleanId]?.bulkLiquidationPercent
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 ReplacementValuationSettings.saveCategoryOverrides(
@@ -679,6 +714,8 @@ class ValuationWorkbenchViewModel(
                     safeCatPct,
                     applyFloorToCatalogBaseline,
                     safeRoundingStep,
+                    existingBulkLiq,
+                    safeKeyThreshold,
                 )
             }
         }
@@ -690,6 +727,8 @@ class ValuationWorkbenchViewModel(
                 catalogPercent = safeCatPct,
                 applyFloorToCatalogBaseline = applyFloorToCatalogBaseline,
                 roundingStep = safeRoundingStep,
+                bulkLiquidationPercent = existingBulkLiq,
+                keyItemThreshold = safeKeyThreshold,
             )
         _state.update { current ->
             if (partial.isEmpty) {
@@ -707,6 +746,8 @@ class ValuationWorkbenchViewModel(
                         applyFloorToCatalogBaseline =
                             applyFloorToCatalogBaseline ?: current.replacementApplyFloorToCatalogBaseline,
                         roundingStep = safeRoundingStep ?: current.valuationRoundingStep,
+                        bulkLiquidationPercent = existingBulkLiq ?: current.bulkLiquidationPercent,
+                        keyItemThreshold = safeKeyThreshold ?: current.keyItemThreshold,
                     )
                 current.copy(
                     categoryReplacementOverrides = current.categoryReplacementOverrides + (cleanId to resolved),
@@ -726,6 +767,7 @@ class ValuationWorkbenchViewModel(
             catalogPercent = null,
             applyFloorToCatalogBaseline = null,
             roundingStep = null,
+            keyItemThreshold = null,
         )
     }
 

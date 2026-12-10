@@ -36,6 +36,7 @@ data class ReplacementDefaults(
     val applyFloorToCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
     val roundingStep: Double = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
     val bulkLiquidationPercent: Double = ReplacementValuationSettings.DEFAULT_BULK_LIQUIDATION_PERCENT,
+    val keyItemThreshold: Double = ReplacementValuationSettings.DEFAULT_KEY_ITEM_THRESHOLD,
 ) {
     /** Derives replacement/insurance value from [resaleValue]: `max(roundToStep(resaleValue * multiplier, roundingStep), floor)`. */
     fun deriveFromResale(resaleValue: Double): Double =
@@ -72,7 +73,13 @@ data class ReplacementDefaults(
             } else {
                 ""
             }
-        return "$catPart • $multiplier× / $formattedFloor $currency • step $stepPart$bulkPart"
+        val keyPart =
+            if (keyItemThreshold != ReplacementValuationSettings.DEFAULT_KEY_ITEM_THRESHOLD) {
+                " • key ≥ ${org.edranor.omnix.core.utils.formatTwoDecimals(keyItemThreshold)}"
+            } else {
+                ""
+            }
+        return "$catPart • $multiplier× / $formattedFloor $currency • step $stepPart$bulkPart$keyPart"
     }
 }
 
@@ -88,6 +95,7 @@ data class PartialReplacementOverrides(
     val applyFloorToCatalogBaseline: Boolean? = null,
     val roundingStep: Double? = null,
     val bulkLiquidationPercent: Double? = null,
+    val keyItemThreshold: Double? = null,
 ) {
     val isEmpty: Boolean
         get() =
@@ -97,7 +105,8 @@ data class PartialReplacementOverrides(
                 catalogPercent == null &&
                 applyFloorToCatalogBaseline == null &&
                 roundingStep == null &&
-                bulkLiquidationPercent == null
+                bulkLiquidationPercent == null &&
+                keyItemThreshold == null
 }
 
 /**
@@ -141,6 +150,8 @@ object ReplacementValuationSettings {
     const val KEY_ROUNDING_STEP = "valuation_rounding_step"
     const val KEY_BULK_LIQUIDATION_PERCENT = "valuation_bulk_liquidation_percent"
     const val DEFAULT_BULK_LIQUIDATION_PERCENT = 100.0
+    const val KEY_KEY_ITEM_THRESHOLD = "valuation_key_item_threshold"
+    const val DEFAULT_KEY_ITEM_THRESHOLD = ValuationTriageEngine.DEFAULT_KEY_ITEM_THRESHOLD
     private const val CATEGORY_MULTIPLIER_PREFIX = "$KEY_MULTIPLIER.category."
     private const val CATEGORY_FLOOR_PREFIX = "$KEY_FLOOR.category."
     private const val CATEGORY_USE_CATALOG_PREFIX = "$KEY_USE_CATALOG_BASELINE.category."
@@ -148,6 +159,7 @@ object ReplacementValuationSettings {
     private const val CATEGORY_APPLY_FLOOR_TO_CATALOG_PREFIX = "$KEY_APPLY_FLOOR_TO_CATALOG.category."
     private const val CATEGORY_ROUNDING_STEP_PREFIX = "$KEY_ROUNDING_STEP.category."
     private const val CATEGORY_BULK_LIQUIDATION_PREFIX = "$KEY_BULK_LIQUIDATION_PERCENT.category."
+    private const val CATEGORY_KEY_ITEM_THRESHOLD_PREFIX = "$KEY_KEY_ITEM_THRESHOLD.category."
 
     /** Returns the `system_settings` key for a category-specific multiplier override. */
     fun categoryMultiplierKey(categoryId: String): String = "$CATEGORY_MULTIPLIER_PREFIX${categoryId.trim()}"
@@ -169,6 +181,9 @@ object ReplacementValuationSettings {
 
     /** Returns the `system_settings` key for a category-specific bulk lot liquidation % override. */
     fun categoryBulkLiquidationPercentKey(categoryId: String): String = "$CATEGORY_BULK_LIQUIDATION_PREFIX${categoryId.trim()}"
+
+    /** Returns the `system_settings` key for a category-specific low-value / key-item threshold override. */
+    fun categoryKeyItemThresholdKey(categoryId: String): String = "$CATEGORY_KEY_ITEM_THRESHOLD_PREFIX${categoryId.trim()}"
 
     /** Parses a percentage value in `0.0..100.0`, returning `null` if missing or out of range. */
     fun parsePercent0To100(raw: String?): Double? = raw?.trim()?.toDoubleOrNull()?.takeIf { it in 0.0..100.0 }
@@ -200,6 +215,7 @@ object ReplacementValuationSettings {
         appDefaultCatalogPercent: Double = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
         appDefaultApplyFloorToCatalog: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
         appDefaultRoundingStep: Double = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
+        appDefaultKeyItemThreshold: Double = SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD,
     ): ResolvedReplacementSettings {
         val dbMult = parseNonNegativeDouble(allDatabaseSettings[KEY_MULTIPLIER])
         val dbFloor = parseNonNegativeDouble(allDatabaseSettings[KEY_FLOOR])
@@ -208,6 +224,7 @@ object ReplacementValuationSettings {
         val dbApplyFloorToCatalog = parseBoolean(allDatabaseSettings[KEY_APPLY_FLOOR_TO_CATALOG])
         val dbRoundingStep = parsePositiveDouble(allDatabaseSettings[KEY_ROUNDING_STEP])
         val dbBulkLiquidation = parsePercent0To100(allDatabaseSettings[KEY_BULK_LIQUIDATION_PERCENT])
+        val dbKeyItemThreshold = parseNonNegativeDouble(allDatabaseSettings[KEY_KEY_ITEM_THRESHOLD])
         val appDefault =
             ReplacementDefaults(
                 multiplier = appDefaultMultiplier,
@@ -217,6 +234,7 @@ object ReplacementValuationSettings {
                 applyFloorToCatalogBaseline = appDefaultApplyFloorToCatalog,
                 roundingStep = appDefaultRoundingStep,
                 bulkLiquidationPercent = DEFAULT_BULK_LIQUIDATION_PERCENT,
+                keyItemThreshold = appDefaultKeyItemThreshold,
             )
         val dbDefault =
             ReplacementDefaults(
@@ -227,6 +245,7 @@ object ReplacementValuationSettings {
                 applyFloorToCatalogBaseline = dbApplyFloorToCatalog ?: appDefaultApplyFloorToCatalog,
                 roundingStep = dbRoundingStep ?: appDefaultRoundingStep,
                 bulkLiquidationPercent = dbBulkLiquidation ?: DEFAULT_BULK_LIQUIDATION_PERCENT,
+                keyItemThreshold = dbKeyItemThreshold ?: appDefaultKeyItemThreshold,
             )
         val rawCategoryOverrides = extractRawCategoryOverrides(allDatabaseSettings)
         val categoryOverrides =
@@ -239,6 +258,7 @@ object ReplacementValuationSettings {
                     applyFloorToCatalogBaseline = raw.applyFloorToCatalogBaseline ?: dbDefault.applyFloorToCatalogBaseline,
                     roundingStep = raw.roundingStep ?: dbDefault.roundingStep,
                     bulkLiquidationPercent = raw.bulkLiquidationPercent ?: dbDefault.bulkLiquidationPercent,
+                    keyItemThreshold = raw.keyItemThreshold ?: dbDefault.keyItemThreshold,
                 )
             }
         return ResolvedReplacementSettings(
@@ -251,7 +271,8 @@ object ReplacementValuationSettings {
                     dbCatalogPercent != null ||
                     dbApplyFloorToCatalog != null ||
                     dbRoundingStep != null ||
-                    dbBulkLiquidation != null,
+                    dbBulkLiquidation != null ||
+                    dbKeyItemThreshold != null,
             categoryOverrides = categoryOverrides,
             rawCategoryOverrides = rawCategoryOverrides,
         )
@@ -284,6 +305,9 @@ object ReplacementValuationSettings {
             appDefaultRoundingStep =
                 settingsRepository?.valuationRoundingStep?.value
                     ?: SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
+            appDefaultKeyItemThreshold =
+                settingsRepository?.keyItemThreshold?.value
+                    ?: SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD,
         )
 
     /**
@@ -338,6 +362,7 @@ object ReplacementValuationSettings {
         val applyFloorByCat = mutableMapOf<String, Boolean>()
         val roundingStepByCat = mutableMapOf<String, Double>()
         val bulkLiqByCat = mutableMapOf<String, Double>()
+        val keyThresholdByCat = mutableMapOf<String, Double>()
         for ((key, rawValue) in allDatabaseSettings) {
             when {
                 key.startsWith(CATEGORY_MULTIPLIER_PREFIX) -> {
@@ -375,6 +400,11 @@ object ReplacementValuationSettings {
                     val parsed = parsePercent0To100(rawValue)
                     if (catId.isNotEmpty() && parsed != null) bulkLiqByCat[catId] = parsed
                 }
+                key.startsWith(CATEGORY_KEY_ITEM_THRESHOLD_PREFIX) -> {
+                    val catId = key.removePrefix(CATEGORY_KEY_ITEM_THRESHOLD_PREFIX).trim()
+                    val parsed = parseNonNegativeDouble(rawValue)
+                    if (catId.isNotEmpty() && parsed != null) keyThresholdByCat[catId] = parsed
+                }
             }
         }
         val allCatIds =
@@ -384,7 +414,8 @@ object ReplacementValuationSettings {
                 catalogPctByCat.keys +
                 applyFloorByCat.keys +
                 roundingStepByCat.keys +
-                bulkLiqByCat.keys
+                bulkLiqByCat.keys +
+                keyThresholdByCat.keys
         return allCatIds.associateWith { catId ->
             PartialReplacementOverrides(
                 multiplier = multByCat[catId],
@@ -394,6 +425,7 @@ object ReplacementValuationSettings {
                 applyFloorToCatalogBaseline = applyFloorByCat[catId],
                 roundingStep = roundingStepByCat[catId],
                 bulkLiquidationPercent = bulkLiqByCat[catId],
+                keyItemThreshold = keyThresholdByCat[catId],
             )
         }
     }
@@ -415,6 +447,7 @@ object ReplacementValuationSettings {
                 applyFloorToCatalogBaseline = raw.applyFloorToCatalogBaseline ?: fallbackDefaults.applyFloorToCatalogBaseline,
                 roundingStep = raw.roundingStep ?: fallbackDefaults.roundingStep,
                 bulkLiquidationPercent = raw.bulkLiquidationPercent ?: fallbackDefaults.bulkLiquidationPercent,
+                keyItemThreshold = raw.keyItemThreshold ?: fallbackDefaults.keyItemThreshold,
             )
         }
 
@@ -429,6 +462,7 @@ object ReplacementValuationSettings {
         applyFloorToCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
         roundingStep: Double = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
         bulkLiquidationPercent: Double = DEFAULT_BULK_LIQUIDATION_PERCENT,
+        keyItemThreshold: Double = DEFAULT_KEY_ITEM_THRESHOLD,
     ) {
         databaseSettingsRepository.upsertSetting(KEY_MULTIPLIER, multiplier.coerceAtLeast(0.0).toString())
         databaseSettingsRepository.upsertSetting(KEY_FLOOR, floor.coerceAtLeast(0.0).toString())
@@ -439,6 +473,7 @@ object ReplacementValuationSettings {
         databaseSettingsRepository.upsertSetting(KEY_ROUNDING_STEP, safeStep.toString())
         val safeBulkLiq = bulkLiquidationPercent.coerceIn(0.0, 100.0)
         databaseSettingsRepository.upsertSetting(KEY_BULK_LIQUIDATION_PERCENT, safeBulkLiq.toString())
+        databaseSettingsRepository.upsertSetting(KEY_KEY_ITEM_THRESHOLD, keyItemThreshold.coerceAtLeast(0.0).toString())
     }
 
     /** Removes database-wide replacement overrides so the database inherits the app-wide defaults. */
@@ -450,6 +485,7 @@ object ReplacementValuationSettings {
         databaseSettingsRepository.deleteSetting(KEY_APPLY_FLOOR_TO_CATALOG)
         databaseSettingsRepository.deleteSetting(KEY_ROUNDING_STEP)
         databaseSettingsRepository.deleteSetting(KEY_BULK_LIQUIDATION_PERCENT)
+        databaseSettingsRepository.deleteSetting(KEY_KEY_ITEM_THRESHOLD)
     }
 
     /**
@@ -467,6 +503,7 @@ object ReplacementValuationSettings {
         applyFloorToCatalogBaseline: Boolean? = null,
         roundingStep: Double? = null,
         bulkLiquidationPercent: Double? = null,
+        keyItemThreshold: Double? = null,
     ) {
         val cleanId = categoryId.trim()
         if (cleanId.isEmpty()) return
@@ -511,6 +548,14 @@ object ReplacementValuationSettings {
         } else {
             databaseSettingsRepository.deleteSetting(categoryBulkLiquidationPercentKey(cleanId))
         }
+        if (keyItemThreshold != null) {
+            databaseSettingsRepository.upsertSetting(
+                categoryKeyItemThresholdKey(cleanId),
+                keyItemThreshold.coerceAtLeast(0.0).toString(),
+            )
+        } else {
+            databaseSettingsRepository.deleteSetting(categoryKeyItemThresholdKey(cleanId))
+        }
     }
 
     /** Removes category-specific replacement overrides so [categoryId] inherits the database/app defaults. */
@@ -527,6 +572,7 @@ object ReplacementValuationSettings {
         databaseSettingsRepository.deleteSetting(categoryApplyFloorToCatalogKey(cleanId))
         databaseSettingsRepository.deleteSetting(categoryRoundingStepKey(cleanId))
         databaseSettingsRepository.deleteSetting(categoryBulkLiquidationPercentKey(cleanId))
+        databaseSettingsRepository.deleteSetting(categoryKeyItemThresholdKey(cleanId))
     }
 
     /** Returns `true` if the active database stores a custom database-wide replacement override. */
@@ -538,6 +584,7 @@ object ReplacementValuationSettings {
             parseNonNegativeDouble(databaseSettingsRepository.getSetting(KEY_CATALOG_PERCENT)) != null ||
             parseBoolean(databaseSettingsRepository.getSetting(KEY_APPLY_FLOOR_TO_CATALOG)) != null ||
             parsePositiveDouble(databaseSettingsRepository.getSetting(KEY_ROUNDING_STEP)) != null ||
-            parsePercent0To100(databaseSettingsRepository.getSetting(KEY_BULK_LIQUIDATION_PERCENT)) != null
+            parsePercent0To100(databaseSettingsRepository.getSetting(KEY_BULK_LIQUIDATION_PERCENT)) != null ||
+            parseNonNegativeDouble(databaseSettingsRepository.getSetting(KEY_KEY_ITEM_THRESHOLD)) != null
     }
 }

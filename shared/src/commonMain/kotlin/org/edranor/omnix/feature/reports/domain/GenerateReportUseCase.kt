@@ -104,6 +104,7 @@ open class GenerateReportUseCase(
         val valuationRules: List<org.edranor.omnix.feature.valuation.domain.ValuationRuleModel> = emptyList(),
         val compsByRefId: Map<String, List<org.edranor.omnix.feature.valuation.domain.MarketCompModel>> = emptyMap(),
         val todayIso: String? = null,
+        val baseCurrency: String = "USD",
     )
 
     private fun loadReplacementSettings(): org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings =
@@ -132,12 +133,9 @@ open class GenerateReportUseCase(
                 .orEmpty()
                 .groupBy { it.referenceItemId }
         val todayIso = valuationRepository?.getCurrentUtcDate()
-        val ratesToBase =
-            currenciesRepository
-                ?.getAllCurrencies()
-                ?.firstOrNull()
-                .orEmpty()
-                .associate { it.code.uppercase() to it.rateToBase }
+        val allCurrencies = currenciesRepository?.getAllCurrencies()?.firstOrNull().orEmpty()
+        val ratesToBase = allCurrencies.associate { it.code.uppercase() to it.rateToBase }
+        val baseCurrency = allCurrencies.firstOrNull { it.isBase }?.code ?: "USD"
         val allPublishers = publishersRepository?.getAllPublishers()?.firstOrNull().orEmpty()
         val pricingPublishers = allPublishers.filter { it.isPricingCatalog }.ifEmpty { allPublishers }
         val categories = categoriesRepository?.getAllCategories()?.firstOrNull().orEmpty()
@@ -157,6 +155,7 @@ open class GenerateReportUseCase(
             valuationRules = valuationRules,
             compsByRefId = compsByRefId,
             todayIso = todayIso,
+            baseCurrency = baseCurrency,
         )
     }
 
@@ -1948,19 +1947,17 @@ open class GenerateReportUseCase(
                     crossStateFallback = crossStateFallback,
                 )
             val confidence =
-                org.edranor.omnix.feature.valuation.domain.ValuationConfidenceEvaluator
-                    .evaluate(
-                        currentValue = details.currentValue,
-                        basis = itemBasis,
-                        valuationLocked = inv.valuationLocked,
-                        valuationReviewedAt = inv.valuationReviewedAt,
-                        marketState = inferredMarketState,
-                        comps = inv.referenceItemId?.let { valuationContext?.compsByRefId?.get(it) }.orEmpty(),
-                        baselines = baselines,
-                        preferredCatalogNames = preferredCatalogNames,
-                        todayIso = valuationContext?.todayIso,
-                        fallbackBaseline = crossStateFallback?.baseline,
-                    ).level.displayLabel
+                resolveReportItemConfidence(
+                    details = details,
+                    itemBasis = itemBasis,
+                    itemCurrency = itemCurrency,
+                    inferredMarketState = inferredMarketState,
+                    baselines = baselines,
+                    preferredCatalogNames = preferredCatalogNames,
+                    effectiveDefaults = effectiveDefaults,
+                    valuationContext = valuationContext,
+                    fallbackBaseline = crossStateFallback?.baseline,
+                )
             mapOf(
                 "purchasePrice" to details.purchasePrice,
                 "currentValue" to details.currentValue,
@@ -1973,6 +1970,46 @@ open class GenerateReportUseCase(
                 "valuationConfidence" to confidence,
             )
         }
+
+    @Suppress("LongParameterList")
+    private fun resolveReportItemConfidence(
+        details: InventoryItemDetailsModel,
+        itemBasis: org.edranor.omnix.feature.valuation.domain.ValuationBasis,
+        itemCurrency: String,
+        inferredMarketState: String?,
+        baselines: List<org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel>,
+        preferredCatalogNames: List<String>,
+        effectiveDefaults: org.edranor.omnix.feature.valuation.domain.ReplacementDefaults,
+        valuationContext: ReportValuationContext?,
+        fallbackBaseline: org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel?,
+    ): String {
+        val inv = details.inventoryItem
+        val currentValueInBase =
+            details.currentValue?.let { value ->
+                org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.convertCurrency(
+                    amount = value,
+                    fromCurrency = itemCurrency,
+                    toCurrency = valuationContext?.baseCurrency ?: itemCurrency,
+                    ratesToBase = valuationContext?.ratesToBase.orEmpty(),
+                ) ?: value
+            }
+        return org.edranor.omnix.feature.valuation.domain.ValuationConfidenceEvaluator
+            .evaluate(
+                currentValue = details.currentValue,
+                basis = itemBasis,
+                valuationLocked = inv.valuationLocked,
+                valuationReviewedAt = inv.valuationReviewedAt,
+                marketState = inferredMarketState,
+                comps = inv.referenceItemId?.let { valuationContext?.compsByRefId?.get(it) }.orEmpty(),
+                baselines = baselines,
+                preferredCatalogNames = preferredCatalogNames,
+                todayIso = valuationContext?.todayIso,
+                fallbackBaseline = fallbackBaseline,
+                isCertified = inv.certification != null,
+                lowValueThreshold = effectiveDefaults.keyItemThreshold,
+                currentValueInBase = currentValueInBase,
+            ).level.displayLabel
+    }
 
     @Suppress("LongParameterList")
     private fun resolveReportItemReplacement(

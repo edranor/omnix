@@ -83,21 +83,27 @@ internal fun ReplacementValuationDefaultsCard(
     var floorText by remember(valState.appDefaultReplacementFloor) {
         mutableStateOf(org.edranor.omnix.core.utils.formatTwoDecimals(valState.appDefaultReplacementFloor))
     }
+    var keyItemThresholdText by remember(valState.appDefaultKeyItemThreshold) {
+        mutableStateOf(org.edranor.omnix.core.utils.formatTwoDecimals(valState.appDefaultKeyItemThreshold))
+    }
     var editionYearText by remember(valState.defaultCatalogEditionYear) {
         mutableStateOf(valState.defaultCatalogEditionYear?.toString().orEmpty())
     }
     val parsedCatalogPercent = ReplacementValuationSettings.parseNonNegativeDouble(catalogPercentText)
     val parsedMult = ReplacementValuationSettings.parseNonNegativeDouble(multiplierText)
     val parsedFloor = ReplacementValuationSettings.parseNonNegativeDouble(floorText)
+    val parsedKeyThreshold = ReplacementValuationSettings.parseNonNegativeDouble(keyItemThresholdText)
     val trimmedYear = editionYearText.trim()
     val parsedYear = trimmedYear.toIntOrNull()?.takeIf { it in 1900..2100 }
     val yearValid = trimmedYear.isEmpty() || parsedYear != null
     val isValid =
         parsedMult != null &&
             parsedFloor != null &&
+            parsedKeyThreshold != null &&
             yearValid &&
             (!useCatalogBaseline || parsedCatalogPercent != null)
     val effectiveCatPct = parsedCatalogPercent ?: valState.appDefaultReplacementCatalogPercent
+    val effectiveKeyThreshold = parsedKeyThreshold ?: valState.appDefaultKeyItemThreshold
     val hasChanges =
         parsedMult != valState.appDefaultReplacementMultiplier ||
             parsedFloor != valState.appDefaultReplacementFloor ||
@@ -105,6 +111,7 @@ internal fun ReplacementValuationDefaultsCard(
             effectiveCatPct != valState.appDefaultReplacementCatalogPercent ||
             applyFloorToCatalog != valState.appDefaultReplacementApplyFloorToCatalog ||
             roundingStep != valState.appDefaultValuationRoundingStep ||
+            effectiveKeyThreshold != valState.appDefaultKeyItemThreshold ||
             parsedYear != valState.defaultCatalogEditionYear
     val isCustomAppDefault =
         valState.appDefaultReplacementMultiplier != SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER ||
@@ -113,6 +120,7 @@ internal fun ReplacementValuationDefaultsCard(
             valState.appDefaultReplacementCatalogPercent != SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT ||
             valState.appDefaultReplacementApplyFloorToCatalog != SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG ||
             valState.appDefaultValuationRoundingStep != SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP ||
+            valState.appDefaultKeyItemThreshold != SettingsRepository.DEFAULT_KEY_ITEM_THRESHOLD ||
             valState.defaultCatalogEditionYear != null
 
     Card(
@@ -244,14 +252,32 @@ internal fun ReplacementValuationDefaultsCard(
                 }
             }
 
-            DesktopFormField(
-                label = "Default Catalog Edition Year (blank = current year)",
-                value = editionYearText,
-                onValueChange = { editionYearText = it.filter(Char::isDigit).take(4) },
-                placeholder = "e.g. 2026",
-                isError = !yearValid,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(0.5f),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+            ) {
+                DesktopFormField(
+                    label = "Default Low-Value / Key Item Threshold ($defaultCurrency)",
+                    value = keyItemThresholdText,
+                    onValueChange = { keyItemThresholdText = it },
+                    isError = keyItemThresholdText.isNotBlank() && parsedKeyThreshold == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+                DesktopFormField(
+                    label = "Default Catalog Edition Year (blank = current year)",
+                    value = editionYearText,
+                    onValueChange = { editionYearText = it.filter(Char::isDigit).take(4) },
+                    placeholder = "e.g. 2026",
+                    isError = !yearValid,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                text = "Uncertified items below this threshold are treated as low-value/bulk items (Medium confidence instead of red Low confidence on Bulk Floor or older catalog rules, Marketplace Research collapsed by default, and excluded from Low-Confidence triage; set to 0.00 to disable).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Row(
@@ -269,17 +295,20 @@ internal fun ReplacementValuationDefaultsCard(
                 Button(
                     enabled = isValid && hasChanges,
                     onClick = {
-                        if (parsedMult != null && parsedFloor != null && yearValid) {
-                            viewModel.updateAppDefaultReplacementValues(
-                                multiplier = parsedMult,
-                                floor = parsedFloor,
-                                useCatalogBaseline = useCatalogBaseline,
-                                catalogPercent = effectiveCatPct,
-                                applyFloorToCatalogBaseline = applyFloorToCatalog,
-                                roundingStep = roundingStep,
-                            )
-                            viewModel.updateDefaultCatalogEditionYear(parsedYear)
-                        }
+                        val mult = parsedMult ?: return@Button
+                        val floor = parsedFloor ?: return@Button
+                        val keyThreshold = parsedKeyThreshold ?: return@Button
+                        if (!yearValid) return@Button
+                        viewModel.updateAppDefaultReplacementValues(
+                            multiplier = mult,
+                            floor = floor,
+                            useCatalogBaseline = useCatalogBaseline,
+                            catalogPercent = effectiveCatPct,
+                            applyFloorToCatalogBaseline = applyFloorToCatalog,
+                            roundingStep = roundingStep,
+                            keyItemThreshold = keyThreshold,
+                        )
+                        viewModel.updateDefaultCatalogEditionYear(parsedYear)
                     },
                 ) {
                     Text("Save App Defaults")

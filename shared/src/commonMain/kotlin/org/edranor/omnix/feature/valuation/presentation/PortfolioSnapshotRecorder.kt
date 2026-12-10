@@ -115,6 +115,7 @@ internal object PortfolioSnapshotRecorder {
                                 certGrade = item.certification?.grade,
                             )
                         },
+                        keyItemThreshold = input.replacementSettings.databaseDefault.keyItemThreshold,
                         bulkLiquidationPercent = input.replacementSettings.databaseDefault.bulkLiquidationPercent,
                         rules = input.rules,
                     )
