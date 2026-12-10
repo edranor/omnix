@@ -383,43 +383,46 @@ class ExecuteToolUseCase(
         val triggered = mutableListOf<String>()
 
         for (elem in reportRequests) {
-            runCatching {
-                val (ref, itemParams) =
-                    when (elem) {
-                        is kotlinx.serialization.json.JsonPrimitive -> elem.content to emptyMap()
-                        is kotlinx.serialization.json.JsonObject -> {
-                            val r =
-                                elem["report"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
-                                    ?: elem["code"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
-                                    ?: elem["name"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
-                                    ?: elem["id"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
-                                    ?: ""
-                            val rawParams =
-                                elem["parameters"] as? kotlinx.serialization.json.JsonObject
-                                    ?: elem["params"] as? kotlinx.serialization.json.JsonObject
-                            val p = rawParams?.mapValues { it.value.toAny() } ?: emptyMap()
-                            r to p
-                        }
-                        else -> "" to emptyMap()
-                    }
-
-                if (ref.isNotBlank()) {
-                    val report = repo.getReportDefinitionByRef(ref)
-                    if (report != null && report.allowPluginTrigger) {
-                        val effectiveParams = baseParams + itemParams
-                        generator.invoke(report, customParameters = effectiveParams)
-                        triggered.add(report.name)
-                    } else if (report != null) {
-                        OmnixLogger.d(
-                            "ExecuteToolUseCase",
-                            "Report '${report.name}' has plugin triggers disabled (allowPluginTrigger = false)",
-                        )
-                    }
+            try {
+                val (ref, itemParams) = parseReportRequest(elem)
+                if (ref.isBlank()) continue
+                val report = repo.getReportDefinitionByRef(ref) ?: continue
+                if (report.allowPluginTrigger) {
+                    generator.invoke(report, customParameters = baseParams + itemParams)
+                    triggered.add(report.name)
+                } else {
+                    OmnixLogger.d(
+                        "ExecuteToolUseCase",
+                        "Report '${report.name}' has plugin triggers disabled (allowPluginTrigger = false)",
+                    )
                 }
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                OmnixLogger.w("ExecuteToolUseCase", "Failed to trigger report from plugin response: ${e.message}")
             }
         }
         return triggered
     }
+
+    private fun parseReportRequest(elem: kotlinx.serialization.json.JsonElement): Pair<String, Map<String, Any?>> =
+        when (elem) {
+            is kotlinx.serialization.json.JsonPrimitive -> elem.content to emptyMap()
+            is kotlinx.serialization.json.JsonObject -> {
+                val r =
+                    elem["report"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                        ?: elem["code"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                        ?: elem["name"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                        ?: elem["id"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                        ?: ""
+                val rawParams =
+                    elem["parameters"] as? kotlinx.serialization.json.JsonObject
+                        ?: elem["params"] as? kotlinx.serialization.json.JsonObject
+                val p = rawParams?.mapValues { it.value.toAny() } ?: emptyMap()
+                r to p
+            }
+            else -> "" to emptyMap()
+        }
 }
 
 private fun kotlinx.serialization.json.JsonElement.toAny(): Any? =
