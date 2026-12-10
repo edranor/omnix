@@ -64,6 +64,9 @@ import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
 import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
+import org.edranor.omnix.feature.valuation.domain.ValuationConfidence
+import org.edranor.omnix.feature.valuation.domain.ValuationConfidenceAssessment
+import org.edranor.omnix.feature.valuation.domain.ValuationConfidenceEvaluator
 import org.edranor.omnix.feature.valuation.domain.ValuationSuggestion
 import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
@@ -90,6 +93,7 @@ fun AssistedValuationPanel(
     formatMultiplier: Double = 1.0,
     currency: String,
     purchasePrice: Double?,
+    currentValue: Double? = null,
     initialValuationBasis: String = "MANUAL",
     initialReviewedAt: String? = null,
     initialLocked: Boolean = false,
@@ -211,6 +215,31 @@ fun AssistedValuationPanel(
             )
         }
 
+    val confidence =
+        remember(
+            currentValue,
+            activeBasis,
+            valuationLocked,
+            initialReviewedAt,
+            inferredState,
+            state.marketComps,
+            state.catalogBaselines,
+            preferredCatalogNames,
+            state.todayIso,
+        ) {
+            ValuationConfidenceEvaluator.evaluate(
+                currentValue = currentValue,
+                basis = activeBasis,
+                valuationLocked = valuationLocked,
+                valuationReviewedAt = initialReviewedAt,
+                marketState = inferredState,
+                comps = state.marketComps,
+                baselines = state.catalogBaselines,
+                preferredCatalogNames = preferredCatalogNames,
+                todayIso = state.todayIso,
+            )
+        }
+
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(10.dp),
@@ -224,6 +253,7 @@ fun AssistedValuationPanel(
             AssistedValuationHeader(
                 activeBasis = activeBasis,
                 initialReviewedAt = initialReviewedAt,
+                confidence = confidence,
                 showLockToggle = inventoryItemId != null,
                 valuationLocked = valuationLocked,
                 onLockChanged = { locked ->
@@ -307,6 +337,7 @@ fun AssistedValuationPanel(
 private fun AssistedValuationHeader(
     activeBasis: ValuationBasis,
     initialReviewedAt: String?,
+    confidence: ValuationConfidenceAssessment,
     showLockToggle: Boolean,
     valuationLocked: Boolean,
     onLockChanged: (Boolean) -> Unit,
@@ -316,14 +347,46 @@ private fun AssistedValuationHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Specimen Valuation",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (confidence.level != ValuationConfidence.UNVALUED) {
+                    val (badgeBg, badgeFg) =
+                        when (confidence.level) {
+                            ValuationConfidence.HIGH ->
+                                MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+                            ValuationConfidence.MEDIUM ->
+                                MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+                            ValuationConfidence.LOW ->
+                                MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+                            ValuationConfidence.UNVALUED ->
+                                MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    Surface(
+                        color = badgeBg,
+                        shape = RoundedCornerShape(4.dp),
+                    ) {
+                        Text(
+                            text = "${confidence.level.displayLabel} confidence",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = badgeFg,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+            val reviewedPart = initialReviewedAt?.take(10)?.let { " • Reviewed $it" }.orEmpty()
+            val reasonPart =
+                if (confidence.level != ValuationConfidence.UNVALUED) " • ${confidence.reason}" else ""
             Text(
-                text = "Specimen Valuation",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = "Basis: ${activeBasis.displayLabel}${initialReviewedAt?.take(10)?.let { " • Reviewed $it" }.orEmpty()}",
+                text = "Basis: ${activeBasis.displayLabel}$reviewedPart$reasonPart",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

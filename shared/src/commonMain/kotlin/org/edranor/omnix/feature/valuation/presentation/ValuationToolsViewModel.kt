@@ -276,6 +276,8 @@ class ValuationToolsViewModel(
                 replacementSettings,
                 prefResolver,
                 rules = loaded.rules,
+                compsByRef = loaded.allComps.groupBy { it.referenceItemId },
+                todayIso = loaded.todayIso,
             )
         val preview =
             computeBatchPreview(
@@ -954,6 +956,8 @@ class ValuationToolsViewModel(
         replacementSettings: ResolvedReplacementSettings,
         preferredCatalogResolver: (ReferenceItemModel) -> List<String>,
         rules: List<ValuationRuleModel> = _state.value.rules,
+        compsByRef: Map<String, List<MarketCompModel>> = cachedComps.groupBy { it.referenceItemId },
+        todayIso: String? = _state.value.todayIso,
     ): ValuationPortfolioSummary =
         ValuationTriageEngine.computePortfolioSummary(
             inventoryItems = inventory,
@@ -977,6 +981,8 @@ class ValuationToolsViewModel(
             marketStateForItem = ::resolveMarketStateForItem,
             bulkLiquidationPercent = replacementSettings.databaseDefault.bulkLiquidationPercent,
             rules = rules,
+            compsByRefId = compsByRef,
+            todayIso = todayIso,
         ).let { attachCompleteSetBonuses(it, cachedSets, cachedSetMembers, inventory, ratesToBase, baseCurrency) }
 
     private fun resolveMarketStateForItem(item: InventoryItemModel): String? {

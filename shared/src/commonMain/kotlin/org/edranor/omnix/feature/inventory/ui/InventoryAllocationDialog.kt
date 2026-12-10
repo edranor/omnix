@@ -862,6 +862,7 @@ fun InventoryAllocationDialog(
                                                         formatMultiplier = parsedFormatMult,
                                                         currency = currency,
                                                         purchasePrice = purchasePriceStr.toDoubleOrNull(),
+                                                        currentValue = currentValueStr.toDoubleOrNull(),
                                                         initialValuationBasis = pendingValuationBasis?.name ?: editingItem?.valuationBasis ?: "MANUAL",
                                                         initialReviewedAt = editingItem?.valuationReviewedAt,
                                                         initialLocked = pendingValuationLocked ?: editingItem?.valuationLocked ?: false,

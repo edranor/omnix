@@ -44,6 +44,8 @@ import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
 import org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings
 import org.edranor.omnix.feature.valuation.domain.SnapshotTimeRange
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
+import org.edranor.omnix.feature.valuation.domain.ValuationConfidence
+import org.edranor.omnix.feature.valuation.domain.ValuationConfidenceEvaluator
 import org.edranor.omnix.feature.valuation.domain.ValuationPortfolioSummary
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
@@ -1773,5 +1775,225 @@ class ValuationEnginesTest {
         assertEquals(1, preview.size)
         assertEquals(7.00, preview.first().newValue ?: 0.0, 0.001)
         assertEquals(14.00, preview.first().projectedReplacementValue ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun valuationConfidenceEvaluatorClassifiesEvidenceQualityAndAggregatesPortfolioCounts() {
+        val today = "2026-12-10"
+        val recentComp =
+            MarketCompModel(
+                id = "c_recent",
+                referenceItemId = "r1",
+                marketState = "mint_unhinged",
+                salePrice = 50.0,
+                currencyCode = "GBP",
+                saleDate = "2026-08-01",
+                sourceName = "eBay",
+            )
+        val staleComp =
+            MarketCompModel(
+                id = "c_stale",
+                referenceItemId = "r2",
+                marketState = "mint_unhinged",
+                salePrice = 40.0,
+                currencyCode = "GBP",
+                saleDate = "2022-01-15",
+                sourceName = "eBay",
+            )
+        val freshBaseline =
+            CatalogBaselineModel(
+                id = "b_fresh",
+                referenceItemId = "r3",
+                catalogSource = "Stanley Gibbons 2025",
+                marketState = "mint_unhinged",
+                catalogValue = 70.0,
+                currencyCode = "GBP",
+            )
+        val oldBaseline =
+            CatalogBaselineModel(
+                id = "b_old",
+                referenceItemId = "r4",
+                catalogSource = "Stanley Gibbons 2015",
+                marketState = "mint_unhinged",
+                catalogValue = 70.0,
+                currencyCode = "GBP",
+            )
+
+        // Unvalued
+        assertEquals(
+            ValuationConfidence.UNVALUED,
+            ValuationConfidenceEvaluator.evaluate(null, ValuationBasis.MANUAL, todayIso = today).level,
+        )
+        // Locked overrides even BULK_FLOOR to HIGH
+        assertEquals(
+            ValuationConfidence.HIGH,
+            ValuationConfidenceEvaluator.evaluate(0.10, ValuationBasis.BULK_FLOOR, valuationLocked = true, todayIso = today).level,
+        )
+        // Melt floor -> HIGH
+        assertEquals(
+            ValuationConfidence.HIGH,
+            ValuationConfidenceEvaluator.evaluate(35.0, ValuationBasis.MELT_FLOOR, todayIso = today).level,
+        )
+        // Comps: recent -> HIGH, stale -> LOW
+        assertEquals(
+            ValuationConfidence.HIGH,
+            ValuationConfidenceEvaluator.evaluate(
+                50.0,
+                ValuationBasis.COMPS_MEDIAN,
+                marketState = "mint_unhinged",
+                comps = listOf(recentComp),
+                todayIso = today,
+            ).level,
+        )
+        assertEquals(
+            ValuationConfidence.LOW,
+            ValuationConfidenceEvaluator.evaluate(
+                40.0,
+                ValuationBasis.COMPS_MEDIAN,
+                marketState = "mint_unhinged",
+                comps = listOf(staleComp),
+                todayIso = today,
+            ).level,
+        )
+        // Manual: recent review -> HIGH, old/missing review -> MEDIUM
+        assertEquals(
+            ValuationConfidence.HIGH,
+            ValuationConfidenceEvaluator.evaluate(25.0, ValuationBasis.MANUAL, valuationReviewedAt = "2026-01-10", todayIso = today).level,
+        )
+        assertEquals(
+            ValuationConfidence.MEDIUM,
+            ValuationConfidenceEvaluator.evaluate(25.0, ValuationBasis.MANUAL, valuationReviewedAt = "2023-01-10", todayIso = today).level,
+        )
+        assertEquals(
+            ValuationConfidence.MEDIUM,
+            ValuationConfidenceEvaluator.evaluate(25.0, ValuationBasis.MANUAL, valuationReviewedAt = null, todayIso = today).level,
+        )
+        // Catalog rule: fresh edition -> MEDIUM, >5y old edition -> LOW
+        assertEquals(
+            ValuationConfidence.MEDIUM,
+            ValuationConfidenceEvaluator.evaluate(
+                14.0,
+                ValuationBasis.CATALOG_RULE,
+                marketState = "mint_unhinged",
+                baselines = listOf(freshBaseline),
+                todayIso = today,
+            ).level,
+        )
+        assertEquals(
+            ValuationConfidence.LOW,
+            ValuationConfidenceEvaluator.evaluate(
+                14.0,
+                ValuationBasis.CATALOG_RULE,
+                marketState = "mint_unhinged",
+                baselines = listOf(oldBaseline),
+                todayIso = today,
+            ).level,
+        )
+        // Purchase price / Set Pro-Rata / Face Value -> MEDIUM; Bulk Floor -> LOW
+        assertEquals(
+            ValuationConfidence.MEDIUM,
+            ValuationConfidenceEvaluator.evaluate(10.0, ValuationBasis.PURCHASE_PRICE, todayIso = today).level,
+        )
+        assertEquals(
+            ValuationConfidence.MEDIUM,
+            ValuationConfidenceEvaluator.evaluate(10.0, ValuationBasis.SET_PRORATA, todayIso = today).level,
+        )
+        assertEquals(
+            ValuationConfidence.MEDIUM,
+            ValuationConfidenceEvaluator.evaluate(1.0, ValuationBasis.FACE_VALUE, todayIso = today).level,
+        )
+        assertEquals(
+            ValuationConfidence.LOW,
+            ValuationConfidenceEvaluator.evaluate(0.10, ValuationBasis.BULK_FLOOR, todayIso = today).level,
+        )
+
+        // End-to-end portfolio summary aggregation: 1 HIGH (recent comps), 1 MEDIUM (fresh catalog), 2 LOW (old catalog + bulk floor)
+        val inventory =
+            listOf(
+                InventoryItemModel(
+                    id = "i_high",
+                    referenceItemId = "r1",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    conditionCode = "MNH",
+                    customAttributes = "{}",
+                    financialDetails =
+                        FinancialDetails(
+                            currency = "GBP",
+                            currentValue = 50.0,
+                            valuationBasis = ValuationBasis.COMPS_MEDIAN.name,
+                        ),
+                ),
+                InventoryItemModel(
+                    id = "i_med",
+                    referenceItemId = "r3",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    conditionCode = "MNH",
+                    customAttributes = "{}",
+                    financialDetails =
+                        FinancialDetails(
+                            currency = "GBP",
+                            currentValue = 14.0,
+                            valuationBasis = ValuationBasis.CATALOG_RULE.name,
+                        ),
+                ),
+                InventoryItemModel(
+                    id = "i_low_old_cat",
+                    referenceItemId = "r4",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    conditionCode = "MNH",
+                    customAttributes = "{}",
+                    financialDetails =
+                        FinancialDetails(
+                            currency = "GBP",
+                            currentValue = 14.0,
+                            valuationBasis = ValuationBasis.CATALOG_RULE.name,
+                        ),
+                ),
+                InventoryItemModel(
+                    id = "i_low_bulk",
+                    referenceItemId = "r5",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    conditionCode = "Used",
+                    customAttributes = "{}",
+                    financialDetails =
+                        FinancialDetails(
+                            currency = "GBP",
+                            currentValue = 0.10,
+                            valuationBasis = ValuationBasis.BULK_FLOOR.name,
+                        ),
+                ),
+                InventoryItemModel(
+                    id = "i_unvalued",
+                    referenceItemId = "r6",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    conditionCode = "Used",
+                    customAttributes = "{}",
+                    financialDetails = FinancialDetails(currency = "GBP", currentValue = null),
+                ),
+            )
+
+        val summary =
+            ValuationTriageEngine.computePortfolioSummary(
+                inventoryItems = inventory,
+                triageItems = emptyList(),
+                ratesToBase = ratesToBase,
+                baseCurrency = "GBP",
+                baselinesByRefId =
+                    mapOf(
+                        "r3" to listOf(freshBaseline),
+                        "r4" to listOf(oldBaseline),
+                    ),
+                compsByRefId = mapOf("r1" to listOf(recentComp)),
+                todayIso = today,
+            )
+        assertEquals(4, summary.valuedCount)
+        assertEquals(1, summary.highConfidenceCount)
+        assertEquals(1, summary.mediumConfidenceCount)
+        assertEquals(2, summary.lowConfidenceCount)
     }
 }

@@ -146,6 +146,9 @@ data class ValuationPortfolioSummary(
     val estimatedLotLiquidationValue: Double = totalEstimatedValue,
     val completeSetCount: Int = 0,
     val completeSetBonusValue: Double = 0.0,
+    val highConfidenceCount: Int = 0,
+    val mediumConfidenceCount: Int = 0,
+    val lowConfidenceCount: Int = 0,
 ) {
     /** Whole-number percentage of owned items that have a current valuation. */
     val coveragePercent: Int
@@ -245,6 +248,77 @@ object ValuationTriageEngine {
         }.sortedWith(compareByDescending<CompValuationDriftItem> { it.latestSaleDate.orEmpty() }.thenBy { it.title.lowercase() })
     }
 
+    private class PortfolioSummaryAccumulator(
+        private val keyItemThreshold: Double,
+    ) {
+        var valuedCount: Int = 0
+        var lockedCount: Int = 0
+        var totalEstimated: Double = 0.0
+        var totalReplacement: Double = 0.0
+        var totalCost: Double = 0.0
+        var keyItemCount: Int = 0
+        var keyEstimatedValue: Double = 0.0
+        var bulkItemCount: Int = 0
+        var bulkEstimatedValue: Double = 0.0
+        var estimatedLotLiquidation: Double = 0.0
+        var highConfidenceCount: Int = 0
+        var mediumConfidenceCount: Int = 0
+        var lowConfidenceCount: Int = 0
+
+        fun recordEstimatedValue(
+            convertedValue: Double,
+            itemBulkPct: Double,
+            confidence: ValuationConfidence,
+        ) {
+            valuedCount++
+            totalEstimated += convertedValue
+            if (convertedValue >= keyItemThreshold) {
+                keyItemCount++
+                keyEstimatedValue += convertedValue
+                estimatedLotLiquidation += convertedValue
+            } else {
+                bulkItemCount++
+                bulkEstimatedValue += convertedValue
+                estimatedLotLiquidation += convertedValue * (itemBulkPct / 100.0)
+            }
+            when (confidence) {
+                ValuationConfidence.HIGH -> highConfidenceCount++
+                ValuationConfidence.MEDIUM -> mediumConfidenceCount++
+                ValuationConfidence.LOW -> lowConfidenceCount++
+                ValuationConfidence.UNVALUED -> Unit
+            }
+        }
+
+        fun toSummary(
+            ownedCount: Int,
+            triageItems: List<TriageItem>,
+            baseCurrency: String,
+            safeDefaultBulkPct: Double,
+        ): ValuationPortfolioSummary =
+            ValuationPortfolioSummary(
+                ownedCount = ownedCount,
+                valuedCount = valuedCount,
+                unvaluedCount = ownedCount - valuedCount,
+                lockedCount = lockedCount,
+                belowMeltCount = triageItems.count { it.category == TriageCategory.BELOW_MELT },
+                staleCount = triageItems.count { it.category == TriageCategory.STALE_REVIEW },
+                totalEstimatedValue = totalEstimated,
+                totalReplacementValue = totalReplacement,
+                totalCostBasis = totalCost,
+                baseCurrency = baseCurrency,
+                keyItemThreshold = keyItemThreshold,
+                keyItemCount = keyItemCount,
+                keyEstimatedValue = keyEstimatedValue,
+                bulkItemCount = bulkItemCount,
+                bulkEstimatedValue = bulkEstimatedValue,
+                bulkLiquidationPercent = safeDefaultBulkPct,
+                estimatedLotLiquidationValue = estimatedLotLiquidation,
+                highConfidenceCount = highConfidenceCount,
+                mediumConfidenceCount = mediumConfidenceCount,
+                lowConfidenceCount = lowConfidenceCount,
+            )
+    }
+
     /**
      * Computes collection-wide valuation coverage, total value, cost basis, and alert counts
      * across active owned inventory items, normalized into [baseCurrency].
@@ -274,90 +348,65 @@ object ValuationTriageEngine {
         keyItemThreshold: Double = DEFAULT_KEY_ITEM_THRESHOLD,
         bulkLiquidationPercent: Double = ReplacementValuationSettings.DEFAULT_BULK_LIQUIDATION_PERCENT,
         rules: List<ValuationRuleModel> = emptyList(),
+        compsByRefId: Map<String, List<MarketCompModel>> = emptyMap(),
+        todayIso: String? = null,
     ): ValuationPortfolioSummary {
         val owned = inventoryItems.filter { it.status in ACTIVE_OWNED_STATUSES }
-        var valuedCount = 0
-        var lockedCount = 0
-        var totalEstimated = 0.0
-        var totalReplacement = 0.0
-        var totalCost = 0.0
-        var keyItemCount = 0
-        var keyEstimatedValue = 0.0
-        var bulkItemCount = 0
-        var bulkEstimatedValue = 0.0
-        var estimatedLotLiquidation = 0.0
-
+        val acc = PortfolioSummaryAccumulator(keyItemThreshold)
         val safeDefaultBulkPct = bulkLiquidationPercent.coerceIn(0.0, 100.0)
+
         for (item in owned) {
             val itemCurrency = item.currency?.takeIf { it.isNotBlank() } ?: baseCurrency
             val ref = item.referenceItemId?.let { referenceItemsById[it] }
-            val categoryId = ref?.categoryId?.value
-            val catDefaults = categoryId?.let { categoryReplacementOverrides[it] }
+            val catDefaults = ref?.categoryId?.value?.let { categoryReplacementOverrides[it] }
             val itemBulkPct = (catDefaults?.bulkLiquidationPercent ?: safeDefaultBulkPct).coerceIn(0.0, 100.0)
-            if (item.valuationLocked) lockedCount++
+            val inferredState = marketStateForItem(item)
+            val itemBaselines = item.referenceItemId?.let { baselinesByRefId[it] }.orEmpty()
+            val itemPreferredCatalogs = ref?.let(preferredCatalogNamesForRef).orEmpty()
+
+            if (item.valuationLocked) acc.lockedCount++
             item.currentValue?.let { v ->
                 val converted = ValuationWorkbenchEngine.convertCurrency(v, itemCurrency, baseCurrency, ratesToBase) ?: v
-                valuedCount++
-                totalEstimated += converted
-                if (converted >= keyItemThreshold) {
-                    keyItemCount++
-                    keyEstimatedValue += converted
-                    estimatedLotLiquidation += converted
-                } else {
-                    bulkItemCount++
-                    bulkEstimatedValue += converted
-                    estimatedLotLiquidation += converted * (itemBulkPct / 100.0)
-                }
+                val confidence =
+                    ValuationConfidenceEvaluator.evaluate(
+                        currentValue = v,
+                        basis = ValuationBasis.fromCode(item.valuationBasis),
+                        valuationLocked = item.valuationLocked,
+                        valuationReviewedAt = item.valuationReviewedAt,
+                        marketState = inferredState,
+                        comps = item.referenceItemId?.let { compsByRefId[it] }.orEmpty(),
+                        baselines = itemBaselines,
+                        preferredCatalogNames = itemPreferredCatalogs,
+                        todayIso = todayIso,
+                    ).level
+                acc.recordEstimatedValue(converted, itemBulkPct, confidence)
             }
             item.purchasePrice?.let { cost ->
-                totalCost += ValuationWorkbenchEngine.convertCurrency(cost, itemCurrency, baseCurrency, ratesToBase) ?: cost
+                acc.totalCost += ValuationWorkbenchEngine.convertCurrency(cost, itemCurrency, baseCurrency, ratesToBase) ?: cost
             }
-            val inferredState = marketStateForItem(item)
-            val resolvedReplacement =
-                resolveItemReplacement(
-                    item = item,
-                    ref = ref,
-                    targetCurrency = baseCurrency,
-                    itemCurrency = itemCurrency,
-                    currentValue = item.currentValue,
-                    inferredState = inferredState,
-                    baselines = item.referenceItemId?.let { baselinesByRefId[it] }.orEmpty(),
-                    rules = rules,
-                    ratesToBase = ratesToBase,
-                    replacementMultiplier = catDefaults?.multiplier ?: replacementMultiplier,
-                    replacementFloor = catDefaults?.floor ?: replacementFloor,
-                    useCatalogBaseline = catDefaults?.useCatalogBaseline ?: replacementUseCatalogBaseline,
-                    catalogReplacementPercent = catDefaults?.catalogPercent ?: replacementCatalogPercent,
-                    applyFloorToCatalogBaseline =
-                        catDefaults?.applyFloorToCatalogBaseline ?: replacementApplyFloorToCatalogBaseline,
-                    roundingStep = catDefaults?.roundingStep ?: valuationRoundingStep,
-                    preferredCatalogNames = ref?.let(preferredCatalogNamesForRef).orEmpty(),
-                    conditionMultiplier = conditionMultiplierForItem(item),
-                )
-            if (resolvedReplacement != null) {
-                totalReplacement += resolvedReplacement.amount
-            }
+            resolveItemReplacement(
+                item = item,
+                ref = ref,
+                targetCurrency = baseCurrency,
+                itemCurrency = itemCurrency,
+                currentValue = item.currentValue,
+                inferredState = inferredState,
+                baselines = itemBaselines,
+                rules = rules,
+                ratesToBase = ratesToBase,
+                replacementMultiplier = catDefaults?.multiplier ?: replacementMultiplier,
+                replacementFloor = catDefaults?.floor ?: replacementFloor,
+                useCatalogBaseline = catDefaults?.useCatalogBaseline ?: replacementUseCatalogBaseline,
+                catalogReplacementPercent = catDefaults?.catalogPercent ?: replacementCatalogPercent,
+                applyFloorToCatalogBaseline =
+                    catDefaults?.applyFloorToCatalogBaseline ?: replacementApplyFloorToCatalogBaseline,
+                roundingStep = catDefaults?.roundingStep ?: valuationRoundingStep,
+                preferredCatalogNames = itemPreferredCatalogs,
+                conditionMultiplier = conditionMultiplierForItem(item),
+            )?.let { acc.totalReplacement += it.amount }
         }
 
-        return ValuationPortfolioSummary(
-            ownedCount = owned.size,
-            valuedCount = valuedCount,
-            unvaluedCount = owned.size - valuedCount,
-            lockedCount = lockedCount,
-            belowMeltCount = triageItems.count { it.category == TriageCategory.BELOW_MELT },
-            staleCount = triageItems.count { it.category == TriageCategory.STALE_REVIEW },
-            totalEstimatedValue = totalEstimated,
-            totalReplacementValue = totalReplacement,
-            totalCostBasis = totalCost,
-            baseCurrency = baseCurrency,
-            keyItemThreshold = keyItemThreshold,
-            keyItemCount = keyItemCount,
-            keyEstimatedValue = keyEstimatedValue,
-            bulkItemCount = bulkItemCount,
-            bulkEstimatedValue = bulkEstimatedValue,
-            bulkLiquidationPercent = safeDefaultBulkPct,
-            estimatedLotLiquidationValue = estimatedLotLiquidation,
-        )
+        return acc.toSummary(owned.size, triageItems, baseCurrency, safeDefaultBulkPct)
     }
 
     /**

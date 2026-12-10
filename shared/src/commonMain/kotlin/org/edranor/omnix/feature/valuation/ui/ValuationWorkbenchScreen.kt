@@ -310,6 +310,14 @@ private fun ValuationSummaryStrip(
                 label = "Locked",
                 value = summary.lockedCount.toString(),
             )
+            if (summary.valuedCount > 0 &&
+                (summary.highConfidenceCount + summary.mediumConfidenceCount + summary.lowConfidenceCount) > 0
+            ) {
+                SummaryMetricChip(
+                    label = "Confidence (H/M/L)",
+                    value = "${summary.highConfidenceCount} / ${summary.mediumConfidenceCount} / ${summary.lowConfidenceCount}",
+                )
+            }
             if (summary.belowMeltCount > 0) {
                 SummaryMetricChip(
                     label = "Below Melt",
