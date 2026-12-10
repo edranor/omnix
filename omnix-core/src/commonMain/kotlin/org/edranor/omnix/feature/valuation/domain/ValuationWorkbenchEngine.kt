@@ -140,6 +140,8 @@ object ValuationWorkbenchEngine {
         roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
         preferredCatalogNames: List<String> = emptyList(),
         conditionMultiplier: Double = DEFAULT_CONDITION_MULTIPLIER,
+        unitsPerSpecimen: Int = 1,
+        formatMultiplier: Double = 1.0,
     ): ResolvedReplacementValue? {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedItemCurrency = itemCurrency.trim().uppercase().ifBlank { normalizedTarget }
@@ -159,6 +161,9 @@ object ValuationWorkbenchEngine {
 
         val safeFloor = roundCents(replacementFloor.coerceAtLeast(0.0))
         val safeConditionMult = conditionMultiplier.coerceAtLeast(0.0)
+        val safeUnits = unitsPerSpecimen.coerceAtLeast(1)
+        val safeFormatMult = formatMultiplier.coerceAtLeast(0.0)
+        val formatFactor = safeUnits * safeFormatMult
         val matchingBaseline =
             if (useCatalogBaseline) {
                 selectPreferredBaseline(baselines, normalizedState, preferredCatalogNames)
@@ -172,19 +177,24 @@ object ValuationWorkbenchEngine {
         val catalogCandidate =
             if (matchingBaseline != null && baselineConverted != null && baselineConverted >= 0.0) {
                 val safePercent = catalogReplacementPercent.coerceAtLeast(0.0)
-                val scaled = roundToStep(baselineConverted * (safePercent / 100.0) * safeConditionMult, roundingStep)
+                val scaled =
+                    roundToStep(
+                        baselineConverted * (safePercent / 100.0) * safeConditionMult * formatFactor,
+                        roundingStep,
+                    )
                 val floorApplied = applyFloorToCatalogBaseline && safeFloor > scaled
                 val effective = if (floorApplied) safeFloor else scaled
                 val pctLabel =
                     if (safePercent % 1.0 == 0.0) "${safePercent.toLong()}%" else "$safePercent%"
                 val condNote = formatConditionMultiplierNote(safeConditionMult)
+                val formatNote = formatMultipleNote(safeUnits, safeFormatMult)
                 val floorNote = if (floorApplied) ", min ${formatMoney(safeFloor, normalizedTarget)}" else ""
                 val stateLabel = MarketStates.displayName(matchingBaseline.marketState)
                 ResolvedReplacementValue(
                     amount = effective,
                     currencyCode = normalizedTarget,
                     source = ReplacementValueSource.CATALOG_BASELINE,
-                    explanation = "$pctLabel of ${matchingBaseline.catalogSource}$condNote ($stateLabel$floorNote)",
+                    explanation = "$pctLabel of ${matchingBaseline.catalogSource}$condNote$formatNote ($stateLabel$floorNote)",
                 )
             } else {
                 null
@@ -385,8 +395,14 @@ object ValuationWorkbenchEngine {
         ratesToBase: Map<String, Double>,
         roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
         conditionMultiplier: Double = DEFAULT_CONDITION_MULTIPLIER,
+        unitsPerSpecimen: Int = 1,
+        formatMultiplier: Double = 1.0,
     ): ValuationSuggestion? {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
+        val safeUnits = unitsPerSpecimen.coerceAtLeast(1)
+        val safeFormatMult = formatMultiplier.coerceAtLeast(0.0)
+        val formatFactor = safeUnits * safeFormatMult
+        val formatNote = formatMultipleNote(safeUnits, safeFormatMult)
         return when (rule.ruleType) {
             ValuationRuleType.CATALOG_PERCENTAGE -> {
                 val base = baseline ?: return null
@@ -395,18 +411,18 @@ object ValuationWorkbenchEngine {
                     convertCurrency(base.catalogValue, base.currencyCode, normalizedTarget, ratesToBase)
                         ?: return null
                 val safeConditionMult = conditionMultiplier.coerceAtLeast(0.0)
-                val computed = roundToStep(convertedBaseline * mult * safeConditionMult, roundingStep)
+                val computed = roundToStep(convertedBaseline * mult * safeConditionMult * formatFactor, roundingStep)
                 val pct = round(mult * 100.0).toInt()
                 val condNote = formatConditionMultiplierNote(safeConditionMult)
                 ValuationSuggestion(
                     basis = ValuationBasis.CATALOG_RULE,
-                    label = "${rule.name} ($pct% of ${base.catalogSource}$condNote)",
+                    label = "${rule.name} ($pct% of ${base.catalogSource}$condNote$formatNote)",
                     amount = computed,
                     currencyCode = normalizedTarget,
                     explanation = "$pct% × ${formatMoney(
                         convertedBaseline,
                         normalizedTarget,
-                    )}$condNote (${MarketStates.displayName(base.marketState)})",
+                    )}$condNote$formatNote (${MarketStates.displayName(base.marketState)})",
                 )
             }
             ValuationRuleType.BULK_FLOOR -> {
@@ -414,12 +430,18 @@ object ValuationWorkbenchEngine {
                 val convertedFloor =
                     convertCurrency(floor, rule.currencyCode, normalizedTarget, ratesToBase)
                         ?: return null
+                val computed =
+                    if (formatFactor == 1.0) {
+                        roundCents(convertedFloor)
+                    } else {
+                        roundToStep(convertedFloor * formatFactor, roundingStep)
+                    }
                 ValuationSuggestion(
                     basis = ValuationBasis.BULK_FLOOR,
-                    label = "${rule.name} (Bulk Floor)",
-                    amount = roundCents(convertedFloor),
+                    label = "${rule.name} (Bulk Floor$formatNote)",
+                    amount = computed,
                     currencyCode = normalizedTarget,
-                    explanation = "Fixed bulk floor rule (${rule.name})",
+                    explanation = "Fixed bulk floor rule (${rule.name})$formatNote",
                 )
             }
         }
@@ -449,9 +471,15 @@ object ValuationWorkbenchEngine {
         conditionMultiplier: Double = DEFAULT_CONDITION_MULTIPLIER,
         todayIso: String? = null,
         recencyDaysThreshold: Int = DEFAULT_COMP_RECENCY_DAYS,
+        unitsPerSpecimen: Int = 1,
+        formatMultiplier: Double = 1.0,
     ): List<ValuationSuggestion> {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedState = marketState?.trim()?.lowercase()
+        val safeUnits = unitsPerSpecimen.coerceAtLeast(1)
+        val safeFormatMult = formatMultiplier.coerceAtLeast(0.0)
+        val formatFactor = safeUnits * safeFormatMult
+        val formatNote = formatMultipleNote(safeUnits, safeFormatMult)
         val suggestions = mutableListOf<ValuationSuggestion>()
 
         // 1. Logged Comps (matching state first, otherwise all available states)
@@ -483,30 +511,28 @@ object ValuationWorkbenchEngine {
                     else ->
                         "Median of ${stateSummary.includedCount} sale(s)"
                 }
+            val compAmount =
+                if (formatFactor == 1.0) stateSummary.median else roundToStep(stateSummary.median * formatFactor, roundingStep)
             suggestions.add(
                 ValuationSuggestion(
                     basis = ValuationBasis.COMPS_MEDIAN,
-                    label = "Comparable Sales ($stateLabel)",
-                    amount = stateSummary.median,
+                    label = "Comparable Sales ($stateLabel$formatNote)",
+                    amount = compAmount,
                     currencyCode = normalizedTarget,
-                    explanation = "$countDesc ($rangeStr$dateHint)",
+                    explanation = "$countDesc ($rangeStr$dateHint)$formatNote",
                     isStale = stateSummary.isStale,
                 ),
             )
             stateSummary.pinnedComp?.let { pinned ->
-                val pinnedTotal =
-                    convertCurrency(pinned.totalPrice, pinned.currencyCode, normalizedTarget, ratesToBase)
-                if (pinnedTotal != null) {
-                    suggestions.add(
-                        ValuationSuggestion(
-                            basis = ValuationBasis.COMPS_MEDIAN,
-                            label = "Pinned Sale (${pinned.sourceName})",
-                            amount = roundCents(pinnedTotal),
-                            currencyCode = normalizedTarget,
-                            explanation = "${pinned.saleDate} • ${pinned.gradeLabel ?: stateLabel}",
-                        ),
-                    )
-                }
+                buildPinnedCompSuggestion(
+                    pinned = pinned,
+                    stateLabel = stateLabel,
+                    normalizedTarget = normalizedTarget,
+                    ratesToBase = ratesToBase,
+                    roundingStep = roundingStep,
+                    formatFactor = formatFactor,
+                    formatNote = formatNote,
+                )?.let(suggestions::add)
             }
         }
 
@@ -538,6 +564,8 @@ object ValuationWorkbenchEngine {
                 ratesToBase,
                 roundingStep,
                 conditionMultiplier,
+                safeUnits,
+                safeFormatMult,
             )?.let {
                 suggestions.add(it)
             }
@@ -545,18 +573,18 @@ object ValuationWorkbenchEngine {
             val safeConditionMult = conditionMultiplier.coerceAtLeast(0.0)
             val condNote = formatConditionMultiplierNote(safeConditionMult)
             val baselineAmount =
-                if (safeConditionMult == DEFAULT_CONDITION_MULTIPLIER) {
+                if (safeConditionMult == DEFAULT_CONDITION_MULTIPLIER && formatFactor == 1.0) {
                     roundCents(baselineInTarget)
                 } else {
-                    roundToStep(baselineInTarget * safeConditionMult, roundingStep)
+                    roundToStep(baselineInTarget * safeConditionMult * formatFactor, roundingStep)
                 }
             suggestions.add(
                 ValuationSuggestion(
                     basis = ValuationBasis.CATALOG_RULE,
-                    label = "Catalog Baseline (${matchingBaseline.catalogSource}$condNote)",
+                    label = "Catalog Baseline (${matchingBaseline.catalogSource}$condNote$formatNote)",
                     amount = baselineAmount,
                     currencyCode = normalizedTarget,
-                    explanation = "100% of ${matchingBaseline.catalogSource}$condNote (${MarketStates.displayName(
+                    explanation = "100% of ${matchingBaseline.catalogSource}$condNote$formatNote (${MarketStates.displayName(
                         matchingBaseline.marketState,
                     )})",
                 ),
@@ -564,39 +592,27 @@ object ValuationWorkbenchEngine {
         }
 
         // 3. Precious Metal Melt Floor
-        if (metalSpec != null) {
-            val spot = spotRates.firstOrNull { it.metalCode.equals(metalSpec.metalCode, ignoreCase = true) }
-            if (spot != null) {
-                val melt = MeltValueCalculator.calculateMeltValue(metalSpec, spot, normalizedTarget, ratesToBase)
-                if (melt != null && melt > 0.0) {
-                    val ozRounded = round(metalSpec.fineTroyOz * 10000.0) / 10000.0
-                    suggestions.add(
-                        ValuationSuggestion(
-                            basis = ValuationBasis.MELT_FLOOR,
-                            label = "Melt Value Floor (${metalSpec.metalCode})",
-                            amount = roundToStep(melt, roundingStep),
-                            currencyCode = normalizedTarget,
-                            explanation = "$ozRounded oz fine ${metalSpec.metalCode} @ ${formatMoney(
-                                spot.pricePerTroyOz,
-                                spot.currencyCode,
-                            )}/oz",
-                        ),
-                    )
-                }
-            }
-        }
+        buildMeltFloorSuggestion(
+            metalSpec = metalSpec,
+            spotRates = spotRates,
+            normalizedTarget = normalizedTarget,
+            ratesToBase = ratesToBase,
+            roundingStep = roundingStep,
+            safeUnits = safeUnits,
+        )?.let(suggestions::add)
 
         // 4. Face Value Floor
         if (faceValueNum != null && faceValueNum > 0.0 && !faceValueCurrency.isNullOrBlank()) {
             val faceConverted = convertCurrency(faceValueNum, faceValueCurrency, normalizedTarget, ratesToBase)
             if (faceConverted != null && faceConverted > 0.0) {
+                val faceUnitsNote = if (safeUnits > 1) " × $safeUnits units" else ""
                 suggestions.add(
                     ValuationSuggestion(
                         basis = ValuationBasis.FACE_VALUE,
-                        label = "Face Value Floor",
-                        amount = roundCents(faceConverted),
+                        label = "Face Value Floor$faceUnitsNote",
+                        amount = roundCents(faceConverted * safeUnits),
                         currencyCode = normalizedTarget,
-                        explanation = "Face value (${formatMoney(faceValueNum, faceValueCurrency)})",
+                        explanation = "Face value (${formatMoney(faceValueNum, faceValueCurrency)})$faceUnitsNote",
                     ),
                 )
             }
@@ -750,6 +766,71 @@ object ValuationWorkbenchEngine {
                 conditionMultiplier.toString()
             }
         return " × ${formatted}x condition"
+    }
+
+    private fun formatMultipleNote(
+        unitsPerSpecimen: Int,
+        formatMultiplier: Double,
+    ): String {
+        val unitsPart = if (unitsPerSpecimen > 1) " × $unitsPerSpecimen units" else ""
+        val multPart =
+            if (kotlin.math.abs(formatMultiplier - 1.0) >= 0.0001) {
+                val formatted =
+                    if (formatMultiplier % 1.0 == 0.0) formatMultiplier.toLong().toString() else formatMultiplier.toString()
+                " × ${formatted}x format"
+            } else {
+                ""
+            }
+        return "$unitsPart$multPart"
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildMeltFloorSuggestion(
+        metalSpec: PreciousMetalSpec?,
+        spotRates: List<MetalSpotRateModel>,
+        normalizedTarget: String,
+        ratesToBase: Map<String, Double>,
+        roundingStep: Double,
+        safeUnits: Int,
+    ): ValuationSuggestion? {
+        val spec = metalSpec ?: return null
+        val spot = spotRates.firstOrNull { it.metalCode.equals(spec.metalCode, ignoreCase = true) } ?: return null
+        val melt = MeltValueCalculator.calculateMeltValue(spec, spot, normalizedTarget, ratesToBase) ?: return null
+        if (melt <= 0.0) return null
+        val ozRounded = round(spec.fineTroyOz * 10000.0) / 10000.0
+        val meltUnitsNote = if (safeUnits > 1) " × $safeUnits units" else ""
+        return ValuationSuggestion(
+            basis = ValuationBasis.MELT_FLOOR,
+            label = "Melt Value Floor (${spec.metalCode}$meltUnitsNote)",
+            amount = roundToStep(melt * safeUnits, roundingStep),
+            currencyCode = normalizedTarget,
+            explanation = "$ozRounded oz fine ${spec.metalCode} @ ${formatMoney(
+                spot.pricePerTroyOz,
+                spot.currencyCode,
+            )}/oz$meltUnitsNote",
+        )
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildPinnedCompSuggestion(
+        pinned: MarketCompModel,
+        stateLabel: String,
+        normalizedTarget: String,
+        ratesToBase: Map<String, Double>,
+        roundingStep: Double,
+        formatFactor: Double,
+        formatNote: String,
+    ): ValuationSuggestion? {
+        val pinnedTotal = convertCurrency(pinned.totalPrice, pinned.currencyCode, normalizedTarget, ratesToBase) ?: return null
+        val pinnedAmount =
+            if (formatFactor == 1.0) roundCents(pinnedTotal) else roundToStep(pinnedTotal * formatFactor, roundingStep)
+        return ValuationSuggestion(
+            basis = ValuationBasis.COMPS_MEDIAN,
+            label = "Pinned Sale (${pinned.sourceName}$formatNote)",
+            amount = pinnedAmount,
+            currencyCode = normalizedTarget,
+            explanation = "${pinned.saleDate} • ${pinned.gradeLabel ?: stateLabel}$formatNote",
+        )
     }
 
     private fun roundCents(value: Double): Double = round(value * 100.0) / 100.0

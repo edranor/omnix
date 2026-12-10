@@ -279,6 +279,19 @@ private fun ValuationSummaryStrip(
                     label = "Bulk (<$thresholdLabel)",
                     value = "${summary.bulkItemCount} • $currency ${formatTwoDecimals(summary.bulkEstimatedValue)}",
                 )
+                if (summary.estimatedLotLiquidationValue < summary.totalEstimatedValue - 0.005) {
+                    SummaryMetricChip(
+                        label = "Est. Lot Sale",
+                        value = "$currency ${formatTwoDecimals(summary.estimatedLotLiquidationValue)}",
+                    )
+                }
+            }
+            if (summary.completeSetBonusValue > 0.0) {
+                SummaryMetricChip(
+                    label = "Complete Sets (${summary.completeSetCount})",
+                    value = "+$currency ${formatTwoDecimals(summary.completeSetBonusValue)}",
+                    valueColor = MaterialTheme.colorScheme.primary,
+                )
             }
             SummaryMetricChip(
                 label = "Est. Replacement",

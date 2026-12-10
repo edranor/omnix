@@ -99,8 +99,8 @@ fun ValuationDefaultsEditor(
         DatabaseReplacementDefaultCard(
             valState = valState,
             currency = currency,
-            onSave = { mult, floor, useCat, catPct, applyFloorToCat, step ->
-                viewModel.updateReplacementValueDefaults(mult, floor, useCat, catPct, applyFloorToCat, step)
+            onSave = { mult, floor, useCat, catPct, applyFloorToCat, step, bulkLiq ->
+                viewModel.updateReplacementValueDefaults(mult, floor, useCat, catPct, applyFloorToCat, step, bulkLiq)
             },
             onReset = viewModel::resetReplacementValueDefaults,
         )
@@ -205,7 +205,7 @@ private fun CategoryOverridesSummaryCard(
 private fun DatabaseReplacementDefaultCard(
     valState: ValuationWorkbenchUiState,
     currency: String,
-    onSave: (Double, Double, Boolean, Double, Boolean, Double) -> Unit,
+    onSave: (Double, Double, Boolean, Double, Boolean, Double, Double) -> Unit,
     onReset: () -> Unit,
 ) {
     var useCatalogBaseline by remember(valState.replacementUseCatalogBaseline) {
@@ -221,6 +221,10 @@ private fun DatabaseReplacementDefaultCard(
     var roundingStep by remember(valState.valuationRoundingStep) {
         mutableStateOf(valState.valuationRoundingStep)
     }
+    var bulkLiquidationText by remember(valState.bulkLiquidationPercent) {
+        val pct = valState.bulkLiquidationPercent
+        mutableStateOf(if (pct % 1.0 == 0.0) pct.toLong().toString() else pct.toString())
+    }
     var multiplierText by remember(valState.replacementValueMultiplier) {
         mutableStateOf(valState.replacementValueMultiplier.toString())
     }
@@ -230,15 +234,22 @@ private fun DatabaseReplacementDefaultCard(
     val parsedCatalogPercent = ReplacementValuationSettings.parseNonNegativeDouble(catalogPercentText)
     val parsedMult = ReplacementValuationSettings.parseNonNegativeDouble(multiplierText)
     val parsedFloor = ReplacementValuationSettings.parseNonNegativeDouble(floorText)
-    val isValid = parsedMult != null && parsedFloor != null && (!useCatalogBaseline || parsedCatalogPercent != null)
+    val parsedBulkLiq = ReplacementValuationSettings.parsePercent0To100(bulkLiquidationText)
+    val isValid =
+        parsedMult != null &&
+            parsedFloor != null &&
+            parsedBulkLiq != null &&
+            (!useCatalogBaseline || parsedCatalogPercent != null)
     val effectiveCatPct = parsedCatalogPercent ?: valState.replacementCatalogPercent
+    val effectiveBulkLiq = parsedBulkLiq ?: valState.bulkLiquidationPercent
     val hasChanges =
         parsedMult != valState.replacementValueMultiplier ||
             parsedFloor != valState.replacementValueFloor ||
             useCatalogBaseline != valState.replacementUseCatalogBaseline ||
             effectiveCatPct != valState.replacementCatalogPercent ||
             applyFloorToCatalog != valState.replacementApplyFloorToCatalogBaseline ||
-            roundingStep != valState.valuationRoundingStep
+            roundingStep != valState.valuationRoundingStep ||
+            effectiveBulkLiq != valState.bulkLiquidationPercent
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -380,6 +391,22 @@ private fun DatabaseReplacementDefaultCard(
                 }
             }
 
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                DesktopFormField(
+                    label = "Bulk Lot Liquidation % (0–100, default 100)",
+                    value = bulkLiquidationText,
+                    onValueChange = { bulkLiquidationText = it },
+                    isError = bulkLiquidationText.isNotBlank() && parsedBulkLiq == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(0.5f),
+                )
+                Text(
+                    text = "Applies a quick-sale lot discount to Bulk items (< 5.00) in Portfolio Summary & Estate views without changing individual item prices (e.g. 25% for common stamp lots; 100% disables discount).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -395,7 +422,7 @@ private fun DatabaseReplacementDefaultCard(
                 Button(
                     enabled = isValid && (hasChanges || !valState.hasDatabaseReplacementOverride),
                     onClick = {
-                        if (parsedMult != null && parsedFloor != null) {
+                        if (parsedMult != null && parsedFloor != null && parsedBulkLiq != null) {
                             onSave(
                                 parsedMult,
                                 parsedFloor,
@@ -403,6 +430,7 @@ private fun DatabaseReplacementDefaultCard(
                                 effectiveCatPct,
                                 applyFloorToCatalog,
                                 roundingStep,
+                                parsedBulkLiq,
                             )
                         }
                     },

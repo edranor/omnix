@@ -419,4 +419,56 @@ class ValuationRepositoryTest {
             assertEquals(1, remaining.size)
             assertEquals("2026-11-01", remaining.first().snapshotDate)
         }
+
+    @Test
+    fun specimenFormatAndCollectibleSetPremiumPersistCleanly() =
+        runTest {
+            val (driver, db, repo) = createTestDatabase()
+            val (refId, invId) = seedReferenceAndInventory(driver)
+            db.collectiblesQueries.insertCurrencyRate("USD", "US Dollar", "$", 1.0, 1L)
+            val invRepo =
+                org.edranor.omnix.feature.inventory.data.InventoryRepository(
+                    db,
+                    dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+                )
+            val setRepo =
+                org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(
+                    db,
+                    dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+                )
+
+            val existing = invRepo.getInventoryItemById(invId).first()!!
+            invRepo.updateInventoryItem(
+                existing.copy(
+                    financialDetails =
+                        org.edranor.omnix.feature.inventory.domain.FinancialDetails(
+                            currency = "USD",
+                            currentValue = 25.0,
+                            specimenFormat = org.edranor.omnix.feature.inventory.domain.SpecimenFormat.PLATE_BLOCK.name,
+                            unitsPerSpecimen = 4,
+                            formatMultiplier = 1.25,
+                        ),
+                ),
+            )
+            val reloadedInv = invRepo.getInventoryItemById(invId).first()!!
+            assertEquals("PLATE_BLOCK", reloadedInv.specimenFormat)
+            assertEquals(4, reloadedInv.unitsPerSpecimen)
+            assertEquals(1.25, reloadedInv.formatMultiplier, 0.0001)
+
+            val setId =
+                setRepo.saveSet(
+                    org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
+                        id = "",
+                        categoryId = "cat_stamps",
+                        name = "Complete Commemorative Set",
+                        expectedItemsCount = 1L,
+                        completeSetPremiumPercent = 15.0,
+                    ),
+                )
+            setRepo.addItemToSet(setId, refId)
+            val reloadedSet = setRepo.getSetById(setId).first()!!
+            assertEquals(15.0, reloadedSet.completeSetPremiumPercent!!, 0.0001)
+            val memberMap = repo.getAllSetMemberReferenceIds()
+            assertEquals(setOf(refId), memberMap[setId])
+        }
 }

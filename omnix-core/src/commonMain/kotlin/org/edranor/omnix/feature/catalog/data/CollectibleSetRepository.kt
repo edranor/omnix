@@ -125,6 +125,10 @@ class CollectibleSetRepositoryImpl(
                     is_imported = if (set.isImported) 1L else 0L,
                 )
             }
+            database.valuationQueries.updateCollectibleSetPremiumPercent(
+                premiumPercent = set.completeSetPremiumPercent?.coerceAtLeast(0.0),
+                setId = id,
+            )
             if (set.sectionId != null) {
                 queries.updateReferenceItemsSectionBySetId(
                     sectionId = set.sectionId,
@@ -502,6 +506,7 @@ private fun Collectible_set_view.toDomainModel() =
         startYear = start_year,
         endYear = end_year,
         expectedItemsCount = expected_items_count,
+        completeSetPremiumPercent = complete_set_premium_percent,
         isAutoDiscovered = is_auto_discovered == 1L,
         isImported = is_imported == 1L,
         createdAt = created_at,

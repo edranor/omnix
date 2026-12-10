@@ -80,6 +80,7 @@ data class ValuationWorkbenchUiState(
     val replacementCatalogPercent: Double = SettingsRepository.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
     val replacementApplyFloorToCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
     val valuationRoundingStep: Double = SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP,
+    val bulkLiquidationPercent: Double = ReplacementValuationSettings.DEFAULT_BULK_LIQUIDATION_PERCENT,
     val appDefaultReplacementMultiplier: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_MULTIPLIER,
     val appDefaultReplacementFloor: Double = SettingsRepository.DEFAULT_REPLACEMENT_VALUE_FLOOR,
     val appDefaultReplacementUseCatalogBaseline: Boolean = SettingsRepository.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
@@ -111,6 +112,7 @@ data class ValuationWorkbenchUiState(
             catalogPercent = replacementCatalogPercent,
             applyFloorToCatalogBaseline = replacementApplyFloorToCatalogBaseline,
             roundingStep = valuationRoundingStep,
+            bulkLiquidationPercent = bulkLiquidationPercent,
         )
     }
 
@@ -279,6 +281,7 @@ class ValuationWorkbenchViewModel(
                         replacementCatalogPercent = snap.databaseDefault.catalogPercent,
                         replacementApplyFloorToCatalogBaseline = snap.databaseDefault.applyFloorToCatalogBaseline,
                         valuationRoundingStep = snap.databaseDefault.roundingStep,
+                        bulkLiquidationPercent = snap.databaseDefault.bulkLiquidationPercent,
                         appDefaultReplacementMultiplier = snap.appDefault.multiplier,
                         appDefaultReplacementFloor = snap.appDefault.floor,
                         appDefaultReplacementUseCatalogBaseline = snap.appDefault.useCatalogBaseline,
@@ -447,12 +450,14 @@ class ValuationWorkbenchViewModel(
         catalogPercent: Double = _state.value.replacementCatalogPercent,
         applyFloorToCatalogBaseline: Boolean = _state.value.replacementApplyFloorToCatalogBaseline,
         roundingStep: Double = _state.value.valuationRoundingStep,
+        bulkLiquidationPercent: Double = _state.value.bulkLiquidationPercent,
     ) {
         val safeMult = multiplier.coerceAtLeast(0.0)
         val safeFloor = floor.coerceAtLeast(0.0)
         val safeCatPct = catalogPercent.coerceAtLeast(0.0)
         val safeRoundingStep =
             if (roundingStep > 0.0) roundingStep else SettingsRepository.DEFAULT_VALUATION_ROUNDING_STEP
+        val safeBulkLiq = bulkLiquidationPercent.coerceIn(0.0, 100.0)
         val dbRepo = databaseSettingsRepository
         if (dbRepo != null) {
             viewModelScope.launch {
@@ -465,6 +470,7 @@ class ValuationWorkbenchViewModel(
                         safeCatPct,
                         applyFloorToCatalogBaseline,
                         safeRoundingStep,
+                        safeBulkLiq,
                     )
                 }
             }
@@ -484,6 +490,7 @@ class ValuationWorkbenchViewModel(
                 replacementCatalogPercent = safeCatPct,
                 replacementApplyFloorToCatalogBaseline = applyFloorToCatalogBaseline,
                 valuationRoundingStep = safeRoundingStep,
+                bulkLiquidationPercent = safeBulkLiq,
                 hasDatabaseReplacementOverride = dbRepo != null,
             )
         }

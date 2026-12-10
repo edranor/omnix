@@ -48,6 +48,7 @@ class DatabaseMigrationManager {
         ensureValuationRuleExtensionColumns(driver)
         ensureCatalogEditionYearColumns(driver)
         ensureConditionMultiplierColumn(driver)
+        ensureCollectibleSetPremiumColumn(driver)
         ensureLegacyPriceHistoryMigratedAndDropped(driver)
 
         ensureDefaultCountrySeeded(driver)
@@ -676,6 +677,30 @@ class DatabaseMigrationManager {
                 )
                 altered = true
             }
+            if ("specimen_format" !in existingCols) {
+                driver.execute(
+                    null,
+                    "ALTER TABLE inventory_item_financial ADD COLUMN specimen_format TEXT NOT NULL DEFAULT 'SINGLE';",
+                    0,
+                )
+                altered = true
+            }
+            if ("units_per_specimen" !in existingCols) {
+                driver.execute(
+                    null,
+                    "ALTER TABLE inventory_item_financial ADD COLUMN units_per_specimen INTEGER NOT NULL DEFAULT 1 CHECK (units_per_specimen >= 1);",
+                    0,
+                )
+                altered = true
+            }
+            if ("format_multiplier" !in existingCols) {
+                driver.execute(
+                    null,
+                    "ALTER TABLE inventory_item_financial ADD COLUMN format_multiplier REAL NOT NULL DEFAULT 1.0 CHECK (format_multiplier >= 0);",
+                    0,
+                )
+                altered = true
+            }
 
             if (altered) {
                 driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
@@ -704,6 +729,9 @@ class DatabaseMigrationManager {
                         COALESCE(iif.valuation_basis, 'MANUAL') AS valuation_basis,
                         iif.valuation_reviewed_at,
                         COALESCE(iif.valuation_locked, 0) AS valuation_locked,
+                        COALESCE(iif.specimen_format, 'SINGLE') AS specimen_format,
+                        COALESCE(iif.units_per_specimen, 1) AS units_per_specimen,
+                        COALESCE(iif.format_multiplier, 1.0) AS format_multiplier,
                         i.acquisition_date,
                         i.acquisition_date_num,
                         i.sold_date,

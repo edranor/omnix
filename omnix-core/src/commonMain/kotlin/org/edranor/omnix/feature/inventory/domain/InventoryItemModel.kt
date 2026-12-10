@@ -22,6 +22,36 @@ import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 
 enum class InventoryStatus { OWNED, WANTED, SOLD, TRADED, IN_TRANSIT, FOR_SALE, DISPOSAL, FOR_SALE_INVALID, RESERVED }
 
+/**
+ * Physical unit format of an inventory specimen (distinguishing intact multiples such as blocks,
+ * plate blocks, sheets, or coin rolls from separate loose duplicate copies counted by `quantity`).
+ */
+@Serializable
+enum class SpecimenFormat(
+    val displayLabel: String,
+    val defaultUnits: Int,
+    val defaultMultiplier: Double,
+) {
+    SINGLE("Single", 1, 1.0),
+    PAIR("Pair", 2, 1.0),
+    STRIP("Strip", 3, 1.05),
+    BLOCK("Block of 4", 4, 1.1),
+    PLATE_BLOCK("Plate / Cylinder Block", 4, 1.25),
+    BOOKLET_PANE("Booklet Pane", 6, 1.15),
+    FULL_SHEET("Full Sheet / Sheetlet", 10, 1.2),
+    COIN_ROLL("Coin Roll", 20, 1.0),
+    LOT_PACKET("Lot / Packet", 1, 1.0),
+    ;
+
+    companion object {
+        /** Resolves a [SpecimenFormat] from its persisted code, defaulting to [SINGLE]. */
+        fun fromCode(code: String?): SpecimenFormat {
+            if (code.isNullOrBlank()) return SINGLE
+            return entries.firstOrNull { it.name.equals(code.trim(), ignoreCase = true) } ?: SINGLE
+        }
+    }
+}
+
 data class InventoryItemLocationQuantityModel(
     val locationId: String,
     val locationName: String?,
@@ -46,6 +76,9 @@ data class FinancialDetails(
     val valuationBasis: String = "MANUAL",
     val valuationReviewedAt: String? = null,
     val valuationLocked: Boolean = false,
+    val specimenFormat: String = SpecimenFormat.SINGLE.name,
+    val unitsPerSpecimen: Int = 1,
+    val formatMultiplier: Double = 1.0,
 )
 
 /**
@@ -98,6 +131,9 @@ data class InventoryItemModel(
     val valuationBasis: String get() = financialDetails?.valuationBasis ?: "MANUAL"
     val valuationReviewedAt: String? get() = financialDetails?.valuationReviewedAt
     val valuationLocked: Boolean get() = financialDetails?.valuationLocked ?: false
+    val specimenFormat: String get() = financialDetails?.specimenFormat ?: SpecimenFormat.SINGLE.name
+    val unitsPerSpecimen: Int get() = (financialDetails?.unitsPerSpecimen ?: 1).coerceAtLeast(1)
+    val formatMultiplier: Double get() = (financialDetails?.formatMultiplier ?: 1.0).coerceAtLeast(0.0)
 
     constructor(
         id: String,

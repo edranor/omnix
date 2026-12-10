@@ -84,6 +84,8 @@ fun AssistedValuationPanel(
     conditionDescription: String? = null,
     explicitMarketState: String? = null,
     conditionMultiplier: Double = ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER,
+    unitsPerSpecimen: Int = 1,
+    formatMultiplier: Double = 1.0,
     currency: String,
     purchasePrice: Double?,
     initialValuationBasis: String = "MANUAL",
@@ -174,6 +176,8 @@ fun AssistedValuationPanel(
             preferredCatalogNames,
             conditionMultiplier,
             state.todayIso,
+            unitsPerSpecimen,
+            formatMultiplier,
         ) {
             ValuationWorkbenchEngine.buildSuggestions(
                 targetCurrency = currency,
@@ -192,6 +196,8 @@ fun AssistedValuationPanel(
                 preferredCatalogNames = preferredCatalogNames,
                 conditionMultiplier = conditionMultiplier,
                 todayIso = state.todayIso,
+                unitsPerSpecimen = unitsPerSpecimen,
+                formatMultiplier = formatMultiplier,
             )
         }
 

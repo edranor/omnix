@@ -151,6 +151,12 @@ class InventoryRepositoryImpl(
                                 replacement_value = fin.replacementValue,
                                 sold_price = fin.soldPrice,
                             )
+                            database.valuationQueries.updateInventorySpecimenFormat(
+                                specimenFormat = fin.specimenFormat,
+                                unitsPerSpecimen = fin.unitsPerSpecimen.coerceAtLeast(1).toLong(),
+                                formatMultiplier = fin.formatMultiplier.coerceAtLeast(0.0),
+                                inventoryItemId = item.id,
+                            )
                         } else {
                             queries.deleteInventoryItemFinancial(item.id)
                         }
@@ -245,6 +251,12 @@ class InventoryRepositoryImpl(
                                 replacement_value = fin.replacementValue,
                                 sold_price = fin.soldPrice,
                             )
+                            database.valuationQueries.updateInventorySpecimenFormat(
+                                specimenFormat = fin.specimenFormat,
+                                unitsPerSpecimen = fin.unitsPerSpecimen.coerceAtLeast(1).toLong(),
+                                formatMultiplier = fin.formatMultiplier.coerceAtLeast(0.0),
+                                inventoryItemId = item.id,
+                            )
                         } else {
                             queries.deleteInventoryItemFinancial(item.id)
                         }
@@ -320,6 +332,12 @@ class InventoryRepositoryImpl(
                         current_value = fin.currentValue,
                         replacement_value = fin.replacementValue,
                         sold_price = fin.soldPrice,
+                    )
+                    database.valuationQueries.updateInventorySpecimenFormat(
+                        specimenFormat = fin.specimenFormat,
+                        unitsPerSpecimen = fin.unitsPerSpecimen.coerceAtLeast(1).toLong(),
+                        formatMultiplier = fin.formatMultiplier.coerceAtLeast(0.0),
+                        inventoryItemId = item.id,
                     )
                 } else {
                     queries.deleteInventoryItemFinancial(item.id)

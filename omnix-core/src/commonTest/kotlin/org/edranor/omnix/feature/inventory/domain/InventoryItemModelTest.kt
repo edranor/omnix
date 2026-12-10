@@ -268,6 +268,9 @@ class InventoryItemModelTest {
                 valuation_basis = "MANUAL",
                 valuation_reviewed_at = null,
                 valuation_locked = 0L,
+                specimen_format = "SINGLE",
+                units_per_specimen = 1L,
+                format_multiplier = 1.0,
                 replacement_value = null,
             )
 

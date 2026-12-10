@@ -135,6 +135,9 @@ fun InventoryAllocationDialog(
     var acquisitionDateStr by remember { mutableStateOf("") }
     var currentValueStr by remember { mutableStateOf("") }
     var replacementValueStr by remember { mutableStateOf("") }
+    var specimenFormatStr by remember { mutableStateOf(org.edranor.omnix.feature.inventory.domain.SpecimenFormat.SINGLE.name) }
+    var unitsPerSpecimenStr by remember { mutableStateOf("1") }
+    var formatMultiplierStr by remember { mutableStateOf("1.0") }
     var acquiredFromStr by remember { mutableStateOf("") }
     var soldPriceStr by remember { mutableStateOf("") }
     var soldDateStr by remember { mutableStateOf("") }
@@ -225,6 +228,9 @@ fun InventoryAllocationDialog(
             acquisitionDateStr = item.acquisitionDate ?: ""
             currentValueStr = item.financialDetails?.currentValue?.let { org.edranor.omnix.core.utils.formatTwoDecimals(it) } ?: ""
             replacementValueStr = item.financialDetails?.replacementValue?.let { org.edranor.omnix.core.utils.formatTwoDecimals(it) } ?: ""
+            specimenFormatStr = item.specimenFormat
+            unitsPerSpecimenStr = item.unitsPerSpecimen.toString()
+            formatMultiplierStr = item.formatMultiplier.toString()
             acquiredFromStr = item.acquiredFrom ?: ""
             soldPriceStr = item.financialDetails?.soldPrice?.let { org.edranor.omnix.core.utils.formatTwoDecimals(it) } ?: ""
             soldDateStr = item.soldDate ?: ""
@@ -743,6 +749,8 @@ fun InventoryAllocationDialog(
                                                         )
                                                 val replacementDefaults =
                                                     valState?.effectiveReplacementDefaults(itemCategoryId)
+                                                val parsedUnitsPerSpecimen = (unitsPerSpecimenStr.toIntOrNull() ?: 1).coerceAtLeast(1)
+                                                val parsedFormatMult = (formatMultiplierStr.toDoubleOrNull() ?: 1.0).coerceAtLeast(0.0)
                                                 val derivedReplacement =
                                                     org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
                                                         .resolveReplacementValue(
@@ -777,6 +785,8 @@ fun InventoryAllocationDialog(
                                                                     state.value.catalogItem?.countryId?.value,
                                                                 ).orEmpty(),
                                                             conditionMultiplier = selectedConditionMultiplier,
+                                                            unitsPerSpecimen = parsedUnitsPerSpecimen,
+                                                            formatMultiplier = parsedFormatMult,
                                                         )
                                                 val derivedHint =
                                                     derivedReplacement?.let {
@@ -803,6 +813,16 @@ fun InventoryAllocationDialog(
                                                     costAdditionalStr = costAdditionalStr,
                                                     isDisposed = isDisposed,
                                                     currency = currency,
+                                                    specimenFormat = specimenFormatStr,
+                                                    onSpecimenFormatChange = { fmt ->
+                                                        specimenFormatStr = fmt.name
+                                                        unitsPerSpecimenStr = fmt.defaultUnits.toString()
+                                                        formatMultiplierStr = fmt.defaultMultiplier.toString()
+                                                    },
+                                                    unitsPerSpecimenStr = unitsPerSpecimenStr,
+                                                    onUnitsPerSpecimenChange = { unitsPerSpecimenStr = it },
+                                                    formatMultiplierStr = formatMultiplierStr,
+                                                    onFormatMultiplierChange = { formatMultiplierStr = it },
                                                 )
 
                                                 if (resolvedValuationViewModel != null) {
@@ -815,6 +835,8 @@ fun InventoryAllocationDialog(
                                                         conditionDescription = selectedCondition?.description,
                                                         explicitMarketState = selectedCondition?.marketState,
                                                         conditionMultiplier = selectedConditionMultiplier,
+                                                        unitsPerSpecimen = parsedUnitsPerSpecimen,
+                                                        formatMultiplier = parsedFormatMult,
                                                         currency = currency,
                                                         purchasePrice = purchasePriceStr.toDoubleOrNull(),
                                                         initialValuationBasis = pendingValuationBasis?.name ?: editingItem?.valuationBasis ?: "MANUAL",
@@ -1016,6 +1038,9 @@ fun InventoryAllocationDialog(
                                                     valuationBasis = pendingValuationBasis,
                                                     valuationNotes = pendingValuationNotes,
                                                     valuationLocked = pendingValuationLocked,
+                                                    specimenFormat = specimenFormatStr,
+                                                    unitsPerSpecimen = (unitsPerSpecimenStr.toIntOrNull() ?: 1).coerceAtLeast(1),
+                                                    formatMultiplier = (formatMultiplierStr.toDoubleOrNull() ?: 1.0).coerceAtLeast(0.0),
                                                 ),
                                             )
                                         } else {
@@ -1046,6 +1071,9 @@ fun InventoryAllocationDialog(
                                                     valuationBasis = pendingValuationBasis,
                                                     valuationNotes = pendingValuationNotes,
                                                     valuationLocked = pendingValuationLocked,
+                                                    specimenFormat = specimenFormatStr,
+                                                    unitsPerSpecimen = (unitsPerSpecimenStr.toIntOrNull() ?: 1).coerceAtLeast(1),
+                                                    formatMultiplier = (formatMultiplierStr.toDoubleOrNull() ?: 1.0).coerceAtLeast(0.0),
                                                 ),
                                             )
                                         }

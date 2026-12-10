@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.utils.formatTwoDecimals
 import org.edranor.omnix.core.utils.getCurrencySymbol
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.feature.inventory.domain.SpecimenFormat
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.DesktopDropdownField
 import org.edranor.omnix.ui.components.DesktopFormField
@@ -223,10 +224,11 @@ fun InventoryFinancialsSection(
 }
 
 /**
- * Renders the specimen valuation inputs (Resale / Market Value, Replacement / Insurance Override)
- * and the Unrealized Gain / Loss summary badge.
+ * Renders the specimen valuation inputs (Specimen Format / Multiples, Resale / Market Value,
+ * Replacement / Insurance Override) and the Unrealized Gain / Loss summary badge.
  */
 @Composable
+@Suppress("LongParameterList")
 fun InventoryValuationFieldsSection(
     currentValueStr: String,
     onCurrentValueChange: (String) -> Unit,
@@ -237,6 +239,12 @@ fun InventoryValuationFieldsSection(
     costAdditionalStr: String = "",
     isDisposed: Boolean = false,
     currency: String = "USD",
+    specimenFormat: String = SpecimenFormat.SINGLE.name,
+    onSpecimenFormatChange: ((SpecimenFormat) -> Unit)? = null,
+    unitsPerSpecimenStr: String = "1",
+    onUnitsPerSpecimenChange: (String) -> Unit = {},
+    formatMultiplierStr: String = "1.0",
+    onFormatMultiplierChange: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val currencySymbol = remember(currency) { getCurrencySymbol(currency) }
@@ -245,6 +253,12 @@ fun InventoryValuationFieldsSection(
     val currentVal = currentValueStr.toDoubleOrNull()
     val hasCost = purchaseVal != null || costAddVal > 0.0
     val showUnrealized = !isDisposed && currentVal != null && hasCost
+    val activeFormat = remember(specimenFormat) { SpecimenFormat.fromCode(specimenFormat) }
+    var formatExpanded by remember { mutableStateOf(false) }
+    val showMultipleFields =
+        activeFormat != SpecimenFormat.SINGLE ||
+            (unitsPerSpecimenStr.toIntOrNull() ?: 1) != 1 ||
+            (formatMultiplierStr.toDoubleOrNull() ?: 1.0) != 1.0
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -255,6 +269,48 @@ fun InventoryValuationFieldsSection(
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
         )
+
+        if (onSpecimenFormatChange != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                verticalAlignment = Alignment.Top,
+            ) {
+                DesktopDropdownField(
+                    label = "Specimen Format",
+                    value = activeFormat.displayLabel,
+                    expanded = formatExpanded,
+                    onExpandedChange = { formatExpanded = it },
+                    modifier = Modifier.weight(if (showMultipleFields) 1.4f else 1f),
+                ) {
+                    SpecimenFormat.entries.forEach { fmt ->
+                        DropdownMenuItem(
+                            text = { Text(fmt.displayLabel) },
+                            onClick = {
+                                onSpecimenFormatChange(fmt)
+                                formatExpanded = false
+                            },
+                        )
+                    }
+                }
+                if (showMultipleFields) {
+                    DesktopFormField(
+                        label = "Units",
+                        value = unitsPerSpecimenStr,
+                        onValueChange = onUnitsPerSpecimenChange,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(0.7f),
+                    )
+                    DesktopFormField(
+                        label = "Format Mult (×)",
+                        value = formatMultiplierStr,
+                        onValueChange = onFormatMultiplierChange,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(0.9f),
+                    )
+                }
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),

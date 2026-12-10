@@ -1917,6 +1917,8 @@ open class GenerateReportUseCase(
                         conditionMultiplier =
                             inv.conditionId?.let { valuationContext?.conditionMultipliersById?.get(it) }
                                 ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER,
+                        unitsPerSpecimen = inv.unitsPerSpecimen,
+                        formatMultiplier = inv.formatMultiplier,
                     )?.amount
             mapOf(
                 "purchasePrice" to details.purchasePrice,

@@ -94,6 +94,16 @@ internal fun EditSetDialog(
     var startYearText by remember { mutableStateOf(set.startYear?.toString() ?: "") }
     var endYearText by remember { mutableStateOf(set.endYear?.toString() ?: "") }
     var expectedCountText by remember { mutableStateOf(set.expectedItemsCount?.toString() ?: "") }
+    var completeSetPremiumText by remember {
+        val pct = set.completeSetPremiumPercent
+        mutableStateOf(
+            when {
+                pct == null -> ""
+                pct % 1.0 == 0.0 -> pct.toLong().toString()
+                else -> pct.toString()
+            },
+        )
+    }
 
     var categoryDropdownExpanded by remember { mutableStateOf(false) }
     var countryDropdownExpanded by remember { mutableStateOf(false) }
@@ -137,6 +147,7 @@ internal fun EditSetDialog(
             startYear = startYearText.toLongOrNull(),
             endYear = endYearText.toLongOrNull(),
             expectedItemsCount = expectedCountText.toLongOrNull(),
+            completeSetPremiumPercent = completeSetPremiumText.trim().toDoubleOrNull()?.takeIf { it >= 0.0 },
         )
     }
 
@@ -404,6 +415,13 @@ internal fun EditSetDialog(
                             value = endYearText,
                             onValueChange = { endYearText = it },
                             placeholder = "YYYY",
+                            modifier = Modifier.weight(1f),
+                        )
+                        DesktopFormField(
+                            label = "Complete Set Bonus (%)",
+                            value = completeSetPremiumText,
+                            onValueChange = { completeSetPremiumText = it },
+                            placeholder = "e.g. 15",
                             modifier = Modifier.weight(1f),
                         )
                     }

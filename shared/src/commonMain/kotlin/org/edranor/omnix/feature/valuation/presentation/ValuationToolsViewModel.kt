@@ -188,6 +188,7 @@ class ValuationToolsViewModel(
     private val activeItemTracker: ActiveItemTracker? = null,
     private val apiServer: ApiServer? = null,
     private val conditionsRepository: org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository? = null,
+    private val collectibleSetRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ValuationToolsUiState(canFetchSpotRatesOnline = metalSpotRateService != null))
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
@@ -196,6 +197,8 @@ class ValuationToolsViewModel(
     private var cachedProtectedIds: Set<String> = emptySet()
     private var cachedComps: List<MarketCompModel> = emptyList()
     private var cachedConditionsById: Map<Long, org.edranor.omnix.feature.referencedata.domain.ConditionModel> = emptyMap()
+    private var cachedSets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel> = emptyList()
+    private var cachedSetMembers: Map<String, Set<String>> = emptyMap()
     private var quickPricingSearchJob: Job? = null
     private var lastAppliedInitialCategoryId: String? = null
 
@@ -234,6 +237,13 @@ class ValuationToolsViewModel(
             cachedProtectedIds = loaded.protectedIds
             cachedComps = loaded.allComps
             cachedConditionsById = loaded.conditionsById
+            cachedSets = collectibleSetRepository?.getAllSets()?.firstOrNull().orEmpty()
+            cachedSetMembers =
+                if (cachedSets.any { (it.completeSetPremiumPercent ?: 0.0) > 0.0 }) {
+                    valuationRepository.getAllSetMemberReferenceIds()
+                } else {
+                    emptyMap()
+                }
             val bundle = computeRefreshBundle(loaded)
             _state.update { current -> applyRefreshBundle(current, bundle).let(::applyScannerSettings) }
         }
@@ -630,31 +640,20 @@ class ValuationToolsViewModel(
         }
     }
 
-    /** Manually records or updates today's portfolio valuation snapshot with an optional [notes] label. */
+    /** Records a manual portfolio snapshot with optional [notes]. */
     fun recordManualPortfolioSnapshot(notes: String? = null) {
         viewModelScope.launch {
             val s = _state.value
-            val refMap = (s.referenceItems + s.quickPricingResults).associateBy { it.id }
-            val ratesToBase = s.currencies.associate { it.code.uppercase() to it.rateToBase }
             val todayIso = valuationRepository.getCurrentUtcDate()
             val snapshots =
-                PortfolioSnapshotRecorder.captureAndLoadSnapshots(
-                    valuationRepository,
-                    SnapshotCaptureInput(
-                        s.portfolioSummary,
-                        cachedInventory,
-                        refMap,
-                        s.triageItems,
-                        ratesToBase,
-                        s.baseCurrency,
-                        s.baselinesByRefId,
-                        s.replacementSettings,
-                        preferredCatalogResolver(),
-                        cachedConditionsById,
-                        todayIso,
-                        PortfolioSnapshotTrigger.MANUAL,
-                        notes,
-                    ),
+                captureManualSnapshotForState(
+                    valuationRepository = valuationRepository,
+                    state = s,
+                    inventory = cachedInventory,
+                    conditionsById = cachedConditionsById,
+                    preferredCatalogResolver = preferredCatalogResolver(),
+                    todayIso = todayIso,
+                    notes = notes,
                 )
             _state.update {
                 it.copy(
@@ -973,7 +972,8 @@ class ValuationToolsViewModel(
                     ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
             },
             marketStateForItem = ::resolveMarketStateForItem,
-        )
+            bulkLiquidationPercent = replacementSettings.databaseDefault.bulkLiquidationPercent,
+        ).let { attachCompleteSetBonuses(it, cachedSets, cachedSetMembers, inventory, ratesToBase, baseCurrency) }
 
     private fun resolveMarketStateForItem(item: InventoryItemModel): String? {
         val cond = item.conditionId?.let { cachedConditionsById[it] }
@@ -1107,6 +1107,60 @@ private fun applyRefreshBundle(
         compSummaries = b.compSummaries,
         protectedStorefrontCount = loaded.protectedIds.size,
         replacementSettings = b.replacementSettings,
+    )
+}
+
+@Suppress("LongParameterList")
+private suspend fun captureManualSnapshotForState(
+    valuationRepository: ValuationRepository,
+    state: ValuationToolsUiState,
+    inventory: List<InventoryItemModel>,
+    conditionsById: Map<Long, org.edranor.omnix.feature.referencedata.domain.ConditionModel>,
+    preferredCatalogResolver: (ReferenceItemModel) -> List<String>,
+    todayIso: String,
+    notes: String?,
+): List<PortfolioValuationSnapshotModel> {
+    val refMap = (state.referenceItems + state.quickPricingResults).associateBy { it.id }
+    val ratesToBase = state.currencies.associate { it.code.uppercase() to it.rateToBase }
+    return PortfolioSnapshotRecorder.captureAndLoadSnapshots(
+        valuationRepository,
+        SnapshotCaptureInput(
+            overallSummary = state.portfolioSummary,
+            inventory = inventory,
+            refMap = refMap,
+            triage = state.triageItems,
+            ratesToBase = ratesToBase,
+            baseCurrency = state.baseCurrency,
+            baselinesByRef = state.baselinesByRefId,
+            replacementSettings = state.replacementSettings,
+            preferredCatalogResolver = preferredCatalogResolver,
+            conditionsById = conditionsById,
+            todayIso = todayIso,
+            triggerSource = PortfolioSnapshotTrigger.MANUAL,
+            notes = notes,
+        ),
+    )
+}
+
+private fun attachCompleteSetBonuses(
+    baseSummary: ValuationPortfolioSummary,
+    sets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel>,
+    memberRefIdsBySetId: Map<String, Set<String>>,
+    inventory: List<InventoryItemModel>,
+    ratesToBase: Map<String, Double>,
+    baseCurrency: String,
+): ValuationPortfolioSummary {
+    val setBonus =
+        org.edranor.omnix.feature.valuation.domain.CompleteSetBonusEngine.computeCompleteSetBonuses(
+            sets = sets,
+            memberRefIdsBySetId = memberRefIdsBySetId,
+            inventoryItems = inventory,
+            ratesToBase = ratesToBase,
+            baseCurrency = baseCurrency,
+        )
+    return baseSummary.copy(
+        completeSetCount = setBonus.completeSetCount,
+        completeSetBonusValue = setBonus.totalBonusValue,
     )
 }
 

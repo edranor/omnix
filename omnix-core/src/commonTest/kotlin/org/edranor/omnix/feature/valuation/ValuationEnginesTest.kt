@@ -17,7 +17,15 @@
 
 package org.edranor.omnix.feature.valuation
 
+import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
+import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.feature.inventory.domain.SpecimenFormat
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
+import org.edranor.omnix.feature.valuation.domain.CompleteSetBonusEngine
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
@@ -25,6 +33,8 @@ import org.edranor.omnix.feature.valuation.domain.PortfolioSnapshotAnalytics
 import org.edranor.omnix.feature.valuation.domain.PortfolioSnapshotTrigger
 import org.edranor.omnix.feature.valuation.domain.PortfolioValuationSnapshotModel
 import org.edranor.omnix.feature.valuation.domain.PreciousMetalSpec
+import org.edranor.omnix.feature.valuation.domain.ReplacementDefaults
+import org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings
 import org.edranor.omnix.feature.valuation.domain.ReplacementValueSource
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkTemplate
@@ -34,6 +44,7 @@ import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationPortfolioSummary
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
+import org.edranor.omnix.feature.valuation.domain.ValuationTriageEngine
 import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -1250,5 +1261,212 @@ class ValuationEnginesTest {
             )
         assertEquals(1, stampsOnly.size)
         assertNull(PortfolioSnapshotAnalytics.computeDelta(stampsOnly))
+    }
+
+    @Test
+    fun bulkLiquidationPercentDiscountsBulkItemsWithoutAlteringKeyOrItemizedTotals() {
+        val settings =
+            ReplacementValuationSettings.resolveAll(
+                allDatabaseSettings =
+                    mapOf(
+                        ReplacementValuationSettings.KEY_BULK_LIQUIDATION_PERCENT to "25",
+                        ReplacementValuationSettings.categoryBulkLiquidationPercentKey("cat_coins") to "100",
+                    ),
+            )
+        assertEquals(25.0, settings.databaseDefault.bulkLiquidationPercent, 0.001)
+        assertEquals(100.0, settings.effectiveFor("cat_coins").bulkLiquidationPercent, 0.001)
+        assertEquals(25.0, settings.effectiveFor("cat_stamps").bulkLiquidationPercent, 0.001)
+
+        val refs =
+            mapOf(
+                "r_key" to ReferenceItemModel(id = "r_key", categoryId = CategoryId("cat_stamps"), title = "Key Stamp"),
+                "r_bulk_stamp" to ReferenceItemModel(id = "r_bulk_stamp", categoryId = CategoryId("cat_stamps"), title = "Common Stamp"),
+                "r_bulk_coin" to ReferenceItemModel(id = "r_bulk_coin", categoryId = CategoryId("cat_coins"), title = "Common Coin"),
+            )
+        val inventory =
+            listOf(
+                InventoryItemModel(
+                    id = "i1",
+                    referenceItemId = "r_key",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    financialDetails = FinancialDetails(currency = "GBP", currentValue = 100.0),
+                ),
+                InventoryItemModel(
+                    id = "i2",
+                    referenceItemId = "r_bulk_stamp",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    financialDetails = FinancialDetails(currency = "GBP", currentValue = 2.0),
+                ),
+                InventoryItemModel(
+                    id = "i3",
+                    referenceItemId = "r_bulk_coin",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    financialDetails = FinancialDetails(currency = "GBP", currentValue = 2.0),
+                ),
+            )
+        val summary =
+            ValuationTriageEngine.computePortfolioSummary(
+                inventoryItems = inventory,
+                triageItems = emptyList(),
+                ratesToBase = ratesToBase,
+                baseCurrency = "GBP",
+                referenceItemsById = refs,
+                categoryReplacementOverrides =
+                    mapOf(
+                        "cat_coins" to ReplacementDefaults(1.5, 0.10, bulkLiquidationPercent = 100.0),
+                    ),
+                bulkLiquidationPercent = 25.0,
+            )
+        assertEquals(104.0, summary.totalEstimatedValue, 0.001)
+        assertEquals(100.0, summary.keyEstimatedValue, 0.001)
+        assertEquals(4.0, summary.bulkEstimatedValue, 0.001)
+        // Key £100 + Bulk stamp £2 @ 25% (£0.50) + Bulk coin £2 @ 100% (£2.00) = £102.50
+        assertEquals(102.50, summary.estimatedLotLiquidationValue, 0.001)
+    }
+
+    @Test
+    fun intactMultiplesScaleCatalogRulesAndReplacementWithoutDoubleScalingResale() {
+        val baseline =
+            CatalogBaselineModel(
+                id = "b_block",
+                referenceItemId = "ref_block",
+                marketState = "mint_unhinged",
+                catalogValue = 10.0,
+                currencyCode = "GBP",
+                catalogSource = "Stanley Gibbons 2026",
+            )
+        val pctRule =
+            ValuationRuleModel(
+                id = "r_mnh",
+                name = "MNH 20%",
+                categoryId = "stamps",
+                marketState = "mint_unhinged",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.20,
+                currencyCode = "GBP",
+                priority = 10,
+            )
+
+        // Plate Block of 4 (4 units × 1.25 format multiplier = 5.0x single unit)
+        val plateBlock = SpecimenFormat.PLATE_BLOCK
+        val ruleSuggestion =
+            ValuationWorkbenchEngine.evaluateRule(
+                rule = pctRule,
+                baseline = baseline,
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                roundingStep = 0.05,
+                unitsPerSpecimen = plateBlock.defaultUnits,
+                formatMultiplier = plateBlock.defaultMultiplier,
+            )
+        assertNotNull(ruleSuggestion)
+        // £10.00 × 20% × 4 × 1.25 = £10.00
+        assertEquals(10.00, ruleSuggestion.amount, 0.001)
+        assertTrue(ruleSuggestion.label.contains("4 units"))
+        assertTrue(ruleSuggestion.label.contains("1.25x format"))
+
+        // Replacement: catalog candidate = £10 × 30% × 4 × 1.25 = £15.00;
+        // resale candidate = £10 × 1.5 = £15.00 (NOT double-scaled by 4 × 1.25!)
+        val replacement =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                itemCurrency = "GBP",
+                currentValue = 10.00,
+                marketState = "mint_unhinged",
+                baselines = listOf(baseline),
+                replacementMultiplier = 1.5,
+                useCatalogBaseline = true,
+                catalogReplacementPercent = 30.0,
+                roundingStep = 0.05,
+                unitsPerSpecimen = plateBlock.defaultUnits,
+                formatMultiplier = plateBlock.defaultMultiplier,
+            )
+        assertNotNull(replacement)
+        assertEquals(15.00, replacement.amount, 0.001)
+    }
+
+    @Test
+    fun completeSetBonusAwardsOnlyCompleteSetsAndPreventsOverlapDoubleCounting() {
+        val highSet =
+            CollectibleSetModel(
+                id = "set_high",
+                categoryId = "stamps",
+                name = "KGVI Coronation Complete",
+                expectedItemsCount = 2L,
+                completeSetPremiumPercent = 20.0,
+            )
+        val overlapSet =
+            CollectibleSetModel(
+                id = "set_overlap",
+                categoryId = "stamps",
+                name = "1937 Year Set",
+                expectedItemsCount = 3L,
+                completeSetPremiumPercent = 10.0,
+            )
+        val incompleteSet =
+            CollectibleSetModel(
+                id = "set_incomplete",
+                categoryId = "stamps",
+                name = "Definitives",
+                expectedItemsCount = 3L,
+                completeSetPremiumPercent = 15.0,
+            )
+
+        val members =
+            mapOf(
+                "set_high" to setOf("r1", "r2"),
+                "set_overlap" to setOf("r1", "r2", "r3"),
+                "set_incomplete" to setOf("r1", "r3", "r_missing"),
+            )
+        val inventory =
+            listOf(
+                InventoryItemModel(
+                    id = "i1",
+                    referenceItemId = "r1",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    financialDetails = FinancialDetails(currency = "GBP", currentValue = 50.0),
+                ),
+                InventoryItemModel(
+                    id = "i2",
+                    referenceItemId = "r2",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    financialDetails = FinancialDetails(currency = "GBP", currentValue = 50.0),
+                ),
+                InventoryItemModel(
+                    id = "i3",
+                    referenceItemId = "r3",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    financialDetails = FinancialDetails(currency = "GBP", currentValue = 40.0),
+                ),
+            )
+
+        val bonus =
+            CompleteSetBonusEngine.computeCompleteSetBonuses(
+                sets = listOf(incompleteSet, overlapSet, highSet),
+                memberRefIdsBySetId = members,
+                inventoryItems = inventory,
+                ratesToBase = ratesToBase,
+                baseCurrency = "GBP",
+            )
+
+        // set_high claims r1+r2 (£100) @ 20% = £20.00
+        // set_overlap is complete (r1+r2+r3), only unclaimed r3 (£40) @ 10% = £4.00 (no double-counting!)
+        // set_incomplete is missing r_missing -> £0.00
+        assertEquals(2, bonus.completeSetCount)
+        assertEquals(24.00, bonus.totalBonusValue, 0.001)
+        assertEquals(listOf("set_high", "set_overlap"), bonus.qualifyingSets.map { it.setId })
     }
 }

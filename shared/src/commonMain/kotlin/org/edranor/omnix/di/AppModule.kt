@@ -246,6 +246,7 @@ val appModule =
                 activeItemTracker = getOrNull(),
                 apiServer = getOrNull(),
                 conditionsRepository = getOrNull(),
+                collectibleSetRepository = getOrNull(),
             )
         }
         factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull(), exchangeRateService = getOrNull()) }

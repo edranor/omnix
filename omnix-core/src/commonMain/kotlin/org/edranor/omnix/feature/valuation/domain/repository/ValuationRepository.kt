@@ -123,4 +123,7 @@ interface ValuationRepository {
 
     /** Permanently deletes a portfolio valuation snapshot by [id]. */
     suspend fun deletePortfolioSnapshot(id: String)
+
+    /** Returns a map of `setId -> Set<referenceItemId>` for evaluating complete-set valuation bonuses. */
+    suspend fun getAllSetMemberReferenceIds(): Map<String, Set<String>>
 }

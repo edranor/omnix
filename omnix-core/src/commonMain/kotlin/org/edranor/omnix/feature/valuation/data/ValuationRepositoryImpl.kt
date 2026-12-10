@@ -486,4 +486,13 @@ class ValuationRepositoryImpl(
             valQueries.deletePortfolioSnapshot(id)
         }
     }
+
+    override suspend fun getAllSetMemberReferenceIds(): Map<String, Set<String>> =
+        withContext(dispatcher) {
+            valQueries
+                .getAllCollectibleSetMemberIds()
+                .executeAsList()
+                .groupBy({ it.set_id }, { it.reference_item_id })
+                .mapValues { (_, ids) -> ids.toSet() }
+        }
 }

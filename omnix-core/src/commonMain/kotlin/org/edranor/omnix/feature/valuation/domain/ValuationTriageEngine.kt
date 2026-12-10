@@ -142,6 +142,10 @@ data class ValuationPortfolioSummary(
     val keyEstimatedValue: Double = 0.0,
     val bulkItemCount: Int = 0,
     val bulkEstimatedValue: Double = 0.0,
+    val bulkLiquidationPercent: Double = ReplacementValuationSettings.DEFAULT_BULK_LIQUIDATION_PERCENT,
+    val estimatedLotLiquidationValue: Double = totalEstimatedValue,
+    val completeSetCount: Int = 0,
+    val completeSetBonusValue: Double = 0.0,
 ) {
     /** Whole-number percentage of owned items that have a current valuation. */
     val coveragePercent: Int
@@ -268,6 +272,7 @@ object ValuationTriageEngine {
             ValuationWorkbenchEngine.inferMarketStateFromCondition(it.conditionCode)
         },
         keyItemThreshold: Double = DEFAULT_KEY_ITEM_THRESHOLD,
+        bulkLiquidationPercent: Double = ReplacementValuationSettings.DEFAULT_BULK_LIQUIDATION_PERCENT,
     ): ValuationPortfolioSummary {
         val owned = inventoryItems.filter { it.status in ACTIVE_OWNED_STATUSES }
         var valuedCount = 0
@@ -279,9 +284,15 @@ object ValuationTriageEngine {
         var keyEstimatedValue = 0.0
         var bulkItemCount = 0
         var bulkEstimatedValue = 0.0
+        var estimatedLotLiquidation = 0.0
 
+        val safeDefaultBulkPct = bulkLiquidationPercent.coerceIn(0.0, 100.0)
         for (item in owned) {
             val itemCurrency = item.currency?.takeIf { it.isNotBlank() } ?: baseCurrency
+            val ref = item.referenceItemId?.let { referenceItemsById[it] }
+            val categoryId = ref?.categoryId?.value
+            val catDefaults = categoryId?.let { categoryReplacementOverrides[it] }
+            val itemBulkPct = (catDefaults?.bulkLiquidationPercent ?: safeDefaultBulkPct).coerceIn(0.0, 100.0)
             if (item.valuationLocked) lockedCount++
             item.currentValue?.let { v ->
                 val converted = ValuationWorkbenchEngine.convertCurrency(v, itemCurrency, baseCurrency, ratesToBase) ?: v
@@ -290,18 +301,17 @@ object ValuationTriageEngine {
                 if (converted >= keyItemThreshold) {
                     keyItemCount++
                     keyEstimatedValue += converted
+                    estimatedLotLiquidation += converted
                 } else {
                     bulkItemCount++
                     bulkEstimatedValue += converted
+                    estimatedLotLiquidation += converted * (itemBulkPct / 100.0)
                 }
             }
             item.purchasePrice?.let { cost ->
                 totalCost += ValuationWorkbenchEngine.convertCurrency(cost, itemCurrency, baseCurrency, ratesToBase) ?: cost
             }
             val inferredState = marketStateForItem(item)
-            val ref = item.referenceItemId?.let { referenceItemsById[it] }
-            val categoryId = ref?.categoryId?.value
-            val catDefaults = categoryId?.let { categoryReplacementOverrides[it] }
             val resolvedReplacement =
                 ValuationWorkbenchEngine.resolveReplacementValue(
                     targetCurrency = baseCurrency,
@@ -320,6 +330,8 @@ object ValuationTriageEngine {
                     roundingStep = catDefaults?.roundingStep ?: valuationRoundingStep,
                     preferredCatalogNames = ref?.let(preferredCatalogNamesForRef).orEmpty(),
                     conditionMultiplier = conditionMultiplierForItem(item),
+                    unitsPerSpecimen = item.unitsPerSpecimen,
+                    formatMultiplier = item.formatMultiplier,
                 )
             if (resolvedReplacement != null) {
                 totalReplacement += resolvedReplacement.amount
@@ -342,6 +354,8 @@ object ValuationTriageEngine {
             keyEstimatedValue = keyEstimatedValue,
             bulkItemCount = bulkItemCount,
             bulkEstimatedValue = bulkEstimatedValue,
+            bulkLiquidationPercent = safeDefaultBulkPct,
+            estimatedLotLiquidationValue = estimatedLotLiquidation,
         )
     }
 
@@ -577,28 +591,23 @@ object ValuationTriageEngine {
                     ratesToBase = ratesToBase,
                     roundingStep = effectiveRoundingStep,
                     conditionMultiplier = conditionMultiplier,
+                    unitsPerSpecimen = item.unitsPerSpecimen,
+                    formatMultiplier = item.formatMultiplier,
                 ) ?: return@mapNotNull null
 
             val projectedReplacement =
-                ValuationWorkbenchEngine.resolveReplacementValue(
-                    targetCurrency = itemCurrency,
-                    ratesToBase = ratesToBase,
+                resolveProjectedReplacement(
+                    item = item,
                     itemCurrency = itemCurrency,
-                    replacementValueOverride = item.replacementValue,
-                    currentValue = suggestion.amount,
-                    marketState = inferredState,
+                    suggestedAmount = suggestion.amount,
+                    inferredState = inferredState,
                     baselines = baselines,
-                    replacementMultiplier = effectiveDefaults?.multiplier ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_MULTIPLIER,
-                    replacementFloor = effectiveDefaults?.floor ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR,
-                    useCatalogBaseline = effectiveDefaults?.useCatalogBaseline ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
-                    catalogReplacementPercent = effectiveDefaults?.catalogPercent ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
-                    applyFloorToCatalogBaseline =
-                        effectiveDefaults?.applyFloorToCatalogBaseline
-                            ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
-                    roundingStep = effectiveRoundingStep,
+                    ratesToBase = ratesToBase,
+                    effectiveDefaults = effectiveDefaults,
+                    effectiveRoundingStep = effectiveRoundingStep,
                     preferredCatalogNames = preferredCatalogNames,
                     conditionMultiplier = conditionMultiplier,
-                )?.amount
+                )
 
             BatchRulePreviewItem(
                 inventoryItemId = item.id,
@@ -616,6 +625,41 @@ object ValuationTriageEngine {
             )
         }
     }
+
+    @Suppress("LongParameterList")
+    private fun resolveProjectedReplacement(
+        item: InventoryItemModel,
+        itemCurrency: String,
+        suggestedAmount: Double,
+        inferredState: String?,
+        baselines: List<CatalogBaselineModel>,
+        ratesToBase: Map<String, Double>,
+        effectiveDefaults: ReplacementDefaults?,
+        effectiveRoundingStep: Double,
+        preferredCatalogNames: List<String>,
+        conditionMultiplier: Double,
+    ): Double? =
+        ValuationWorkbenchEngine.resolveReplacementValue(
+            targetCurrency = itemCurrency,
+            ratesToBase = ratesToBase,
+            itemCurrency = itemCurrency,
+            replacementValueOverride = item.replacementValue,
+            currentValue = suggestedAmount,
+            marketState = inferredState,
+            baselines = baselines,
+            replacementMultiplier = effectiveDefaults?.multiplier ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_MULTIPLIER,
+            replacementFloor = effectiveDefaults?.floor ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_FLOOR,
+            useCatalogBaseline = effectiveDefaults?.useCatalogBaseline ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_USE_CATALOG_BASELINE,
+            catalogReplacementPercent = effectiveDefaults?.catalogPercent ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_CATALOG_PERCENT,
+            applyFloorToCatalogBaseline =
+                effectiveDefaults?.applyFloorToCatalogBaseline
+                    ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
+            roundingStep = effectiveRoundingStep,
+            preferredCatalogNames = preferredCatalogNames,
+            conditionMultiplier = conditionMultiplier,
+            unitsPerSpecimen = item.unitsPerSpecimen,
+            formatMultiplier = item.formatMultiplier,
+        )?.amount
 
     @Suppress("LongParameterList")
     private fun skippedPreviewItem(

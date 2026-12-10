@@ -115,6 +115,9 @@ sealed interface InventoryAllocationIntent {
         val valuationBasis: ValuationBasis? = null,
         val valuationNotes: String? = null,
         val valuationLocked: Boolean? = null,
+        val specimenFormat: String = org.edranor.omnix.feature.inventory.domain.SpecimenFormat.SINGLE.name,
+        val unitsPerSpecimen: Int = 1,
+        val formatMultiplier: Double = 1.0,
     ) : InventoryAllocationIntent
 
     /** Updates an existing inventory item. */
@@ -147,6 +150,9 @@ sealed interface InventoryAllocationIntent {
         val valuationBasis: ValuationBasis? = null,
         val valuationNotes: String? = null,
         val valuationLocked: Boolean? = null,
+        val specimenFormat: String = org.edranor.omnix.feature.inventory.domain.SpecimenFormat.SINGLE.name,
+        val unitsPerSpecimen: Int = 1,
+        val formatMultiplier: Double = 1.0,
     ) : InventoryAllocationIntent
 
     /** Adds an image to the item being edited. */
@@ -530,6 +536,9 @@ class InventoryAllocationViewModel(
                 currentValue = intent.currentValue,
                 replacementValue = intent.replacementValue,
                 soldPrice = intent.soldPrice,
+                specimenFormat = intent.specimenFormat,
+                unitsPerSpecimen = intent.unitsPerSpecimen,
+                formatMultiplier = intent.formatMultiplier,
             )
         val certification =
             resolveCertificationDetails(
@@ -662,6 +671,9 @@ class InventoryAllocationViewModel(
                 currentValue = intent.currentValue,
                 replacementValue = intent.replacementValue,
                 soldPrice = intent.soldPrice,
+                specimenFormat = intent.specimenFormat,
+                unitsPerSpecimen = intent.unitsPerSpecimen,
+                formatMultiplier = intent.formatMultiplier,
             )
         val certification =
             resolveCertificationDetails(
@@ -782,17 +794,29 @@ class InventoryAllocationViewModel(
         currentValue: Double?,
         replacementValue: Double?,
         soldPrice: Double?,
+        specimenFormat: String = org.edranor.omnix.feature.inventory.domain.SpecimenFormat.SINGLE.name,
+        unitsPerSpecimen: Int = 1,
+        formatMultiplier: Double = 1.0,
     ): FinancialDetails? {
         if (explicitFinancialDetails != null) return explicitFinancialDetails
+        val normalizedFormat =
+            org.edranor.omnix.feature.inventory.domain.SpecimenFormat.fromCode(specimenFormat).name
+        val safeUnits = unitsPerSpecimen.coerceAtLeast(1)
+        val safeFormatMult = formatMultiplier.coerceAtLeast(0.0)
+        val hasCustomFormat =
+            normalizedFormat != org.edranor.omnix.feature.inventory.domain.SpecimenFormat.SINGLE.name ||
+                safeUnits != 1 ||
+                safeFormatMult != 1.0
         val hasFinancials =
-            listOf(
-                purchasePrice,
-                currentValue,
-                replacementValue,
-                soldPrice,
-                originalPurchasePrice,
-                originalCurrency,
-            ).any { it != null } || currency != "USD" || (costAdditional != null && costAdditional > 0.0)
+            hasCustomFormat ||
+                listOf(
+                    purchasePrice,
+                    currentValue,
+                    replacementValue,
+                    soldPrice,
+                    originalPurchasePrice,
+                    originalCurrency,
+                ).any { it != null } || currency != "USD" || (costAdditional != null && costAdditional > 0.0)
 
         if (!hasFinancials) return null
 
@@ -811,6 +835,9 @@ class InventoryAllocationViewModel(
             soldPrice = soldPrice,
             realizedGainLoss = soldPrice?.let { it - totalCost },
             unrealizedGainLoss = currentValue?.let { it - totalCost },
+            specimenFormat = normalizedFormat,
+            unitsPerSpecimen = safeUnits,
+            formatMultiplier = safeFormatMult,
         )
     }
 

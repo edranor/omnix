@@ -128,17 +128,22 @@ fun Inventory_item.toDomainModel(locationQuantities: List<InventoryItemLocationQ
  * Converts a database Inventory_item_view projection entity to a domain InventoryItemModel.
  */
 fun Inventory_item_view.toDomainModel(): InventoryItemModel {
+    val hasCustomFormat =
+        !specimen_format.equals("SINGLE", ignoreCase = true) ||
+            units_per_specimen != 1L ||
+            format_multiplier != 1.0
     val hasFinancials =
-        listOf(
-            currency,
-            purchase_price,
-            original_purchase_price,
-            original_currency,
-            cost_additional,
-            current_value,
-            replacement_value,
-            sold_price,
-        ).any { it != null }
+        hasCustomFormat ||
+            listOf(
+                currency,
+                purchase_price,
+                original_purchase_price,
+                original_currency,
+                cost_additional,
+                current_value,
+                replacement_value,
+                sold_price,
+            ).any { it != null }
     val financials =
         if (hasFinancials) {
             FinancialDetails(
@@ -155,6 +160,9 @@ fun Inventory_item_view.toDomainModel(): InventoryItemModel {
                 valuationBasis = valuation_basis,
                 valuationReviewedAt = valuation_reviewed_at,
                 valuationLocked = valuation_locked != 0L,
+                specimenFormat = specimen_format,
+                unitsPerSpecimen = units_per_specimen.toInt().coerceAtLeast(1),
+                formatMultiplier = format_multiplier.coerceAtLeast(0.0),
             )
         } else {
             null

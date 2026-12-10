@@ -111,6 +111,7 @@ internal object PortfolioSnapshotRecorder {
                                 conditionDescription = cond?.description,
                             )
                         },
+                        bulkLiquidationPercent = input.replacementSettings.databaseDefault.bulkLiquidationPercent,
                     )
                 if (catSummary.ownedCount > 0) {
                     valuationRepository.savePortfolioSnapshot(

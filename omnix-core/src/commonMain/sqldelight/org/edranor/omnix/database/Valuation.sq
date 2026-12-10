@@ -275,6 +275,14 @@ UPDATE inventory_item_financial
 SET valuation_locked = :valuationLocked
 WHERE inventory_item_id = :inventoryItemId;
 
+updateInventorySpecimenFormat:
+UPDATE inventory_item_financial
+SET
+    specimen_format = :specimenFormat,
+    units_per_specimen = :unitsPerSpecimen,
+    format_multiplier = :formatMultiplier
+WHERE inventory_item_id = :inventoryItemId;
+
 deleteInventoryItemValuationHistoryEntry:
 DELETE FROM inventory_item_valuation_history
 WHERE id = :id;
@@ -323,3 +331,16 @@ ON CONFLICT(snapshot_date, scope_key) DO UPDATE SET
 deletePortfolioSnapshot:
 DELETE FROM portfolio_valuation_snapshot
 WHERE id = :id;
+
+-- ==============================================================================
+-- Collectible Set Complete-Set Bonus Queries
+-- ==============================================================================
+
+updateCollectibleSetPremiumPercent:
+UPDATE collectible_set
+SET complete_set_premium_percent = :premiumPercent
+WHERE id = :setId;
+
+getAllCollectibleSetMemberIds:
+SELECT set_id, reference_item_id
+FROM collectible_set_item;
