@@ -42,11 +42,13 @@ interface ConditionsRepository {
      * @param code Unique code for the condition.
      * @param description Optional description or full name.
      * @param categoryId Optional category ID scoping the condition.
+     * @param valueMultiplier Quality multiplier applied to catalog-based valuations (default `1.0`).
      */
     suspend fun addCondition(
         code: String,
         description: String?,
         categoryId: String?,
+        valueMultiplier: Double = ConditionModel.DEFAULT_VALUE_MULTIPLIER,
     )
 
     /**
@@ -56,6 +58,7 @@ interface ConditionsRepository {
         code: String,
         description: String?,
         categoryId: String?,
+        valueMultiplier: Double = ConditionModel.DEFAULT_VALUE_MULTIPLIER,
     )
 
     /**
@@ -65,12 +68,14 @@ interface ConditionsRepository {
      * @param code Updated code.
      * @param description Updated description.
      * @param categoryId Updated category ID scope.
+     * @param valueMultiplier Quality multiplier applied to catalog-based valuations (default `1.0`).
      */
     suspend fun updateCondition(
         id: Long,
         code: String,
         description: String?,
         categoryId: String?,
+        valueMultiplier: Double = ConditionModel.DEFAULT_VALUE_MULTIPLIER,
     )
 
     /**

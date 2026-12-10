@@ -81,6 +81,7 @@ fun AssistedValuationPanel(
     referenceItemId: String,
     inventoryItemId: String?,
     conditionCode: String?,
+    conditionMultiplier: Double = ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER,
     currency: String,
     purchasePrice: Double?,
     initialValuationBasis: String = "MANUAL",
@@ -161,6 +162,7 @@ fun AssistedValuationPanel(
             state.valuationRules,
             effectiveDefaults.roundingStep,
             preferredCatalogNames,
+            conditionMultiplier,
         ) {
             ValuationWorkbenchEngine.buildSuggestions(
                 targetCurrency = currency,
@@ -177,6 +179,7 @@ fun AssistedValuationPanel(
                 rules = state.valuationRules,
                 roundingStep = effectiveDefaults.roundingStep,
                 preferredCatalogNames = preferredCatalogNames,
+                conditionMultiplier = conditionMultiplier,
             )
         }
 

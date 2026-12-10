@@ -46,6 +46,7 @@ class DatabaseMigrationManager {
         applySchema(driver, database, OmnixDatabase.Schema)
         ensureValuationSchema(driver)
         ensureCatalogEditionYearColumns(driver)
+        ensureConditionMultiplierColumn(driver)
         ensureLegacyPriceHistoryMigratedAndDropped(driver)
 
         ensureDefaultCountrySeeded(driver)

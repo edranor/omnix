@@ -669,10 +669,14 @@ fun InventoryAllocationDialog(
                                         }
                                         1 -> {
                                             val valState = resolvedValuationViewModel?.state?.collectAsState()?.value
+                                            val selectedCondition = conditions.firstOrNull { it.id == selectedConditionId }
+                                            val selectedConditionMultiplier =
+                                                selectedCondition?.valueMultiplier
+                                                    ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
                                             val inferredMarketState =
                                                 org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
                                                     .inferMarketStateFromCondition(
-                                                        conditions.firstOrNull { it.id == selectedConditionId }?.code
+                                                        selectedCondition?.code
                                                             ?: state.value.editingItem?.conditionCode,
                                                     )
                                             val replacementDefaults =
@@ -710,6 +714,7 @@ fun InventoryAllocationDialog(
                                                                 itemCategoryId,
                                                                 state.value.catalogItem?.countryId?.value,
                                                             ).orEmpty(),
+                                                        conditionMultiplier = selectedConditionMultiplier,
                                                     )
                                             val derivedHint =
                                                 derivedReplacement?.let {
@@ -763,6 +768,7 @@ fun InventoryAllocationDialog(
                                                     referenceItemId = referenceItemId,
                                                     inventoryItemId = inventoryItemId,
                                                     conditionCode = selectedCondCode ?: editingItem?.conditionCode,
+                                                    conditionMultiplier = selectedConditionMultiplier,
                                                     currency = currency,
                                                     purchasePrice = purchasePriceStr.toDoubleOrNull(),
                                                     initialValuationBasis = pendingValuationBasis?.name ?: editingItem?.valuationBasis ?: "MANUAL",

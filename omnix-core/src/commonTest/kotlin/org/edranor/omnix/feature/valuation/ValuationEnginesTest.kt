@@ -743,4 +743,111 @@ class ValuationEnginesTest {
         assertEquals(21.0, replacement.amount, 0.01)
         assertTrue(replacement.explanation.contains("Stanley Gibbons 2016"))
     }
+
+    @Test
+    fun conditionQualityMultiplierScalesCatalogRulesAndReplacementWithoutDoubleDiscounting() {
+        val baseline =
+            CatalogBaselineModel(
+                id = "b_sg16",
+                referenceItemId = "gb461",
+                marketState = "used",
+                catalogValue = 70.0,
+                currencyCode = "GBP",
+                catalogSource = "Stanley Gibbons 2016",
+            )
+        val pctRule =
+            ValuationRuleModel(
+                id = "r_pct",
+                name = "15% Used",
+                ruleType = ValuationRuleType.CATALOG_PERCENTAGE,
+                multiplier = 0.15,
+                currencyCode = "GBP",
+            )
+        val bulkRule =
+            ValuationRuleModel(
+                id = "r_bulk",
+                name = "5p Bulk Floor",
+                ruleType = ValuationRuleType.BULK_FLOOR,
+                fixedFloorValue = 0.05,
+                currencyCode = "GBP",
+            )
+
+        // 1. Faulty copy (0.25x): 70.0 * 15% * 0.25 = 2.625 -> banker's round to 0.05 = 2.60
+        val faultyResale =
+            ValuationWorkbenchEngine.evaluateRule(
+                rule = pctRule,
+                baseline = baseline,
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                roundingStep = 0.05,
+                conditionMultiplier = 0.25,
+            )
+        assertNotNull(faultyResale)
+        assertEquals(2.60, faultyResale.amount, 0.001)
+        assertTrue(faultyResale.explanation.contains("0.25x condition"))
+
+        // 2. Superb copy (1.25x): 70.0 * 15% * 1.25 = 13.125 -> banker's round to 0.05 = 13.10
+        val superbResale =
+            ValuationWorkbenchEngine.evaluateRule(
+                rule = pctRule,
+                baseline = baseline,
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                roundingStep = 0.05,
+                conditionMultiplier = 1.25,
+            )
+        assertNotNull(superbResale)
+        assertEquals(13.10, superbResale.amount, 0.001)
+
+        // 3. Fixed bulk floor stays exact regardless of conditionMultiplier
+        val bulkUnscaled =
+            ValuationWorkbenchEngine.evaluateRule(
+                rule = bulkRule,
+                baseline = baseline,
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                roundingStep = 0.05,
+                conditionMultiplier = 0.25,
+            )
+        assertNotNull(bulkUnscaled)
+        assertEquals(0.05, bulkUnscaled.amount, 0.001)
+
+        // 4. Replacement for faulty copy: catalog 30% * 70 * 0.25 = 5.25 vs resale 2.65 * 1.5 = 4.00 -> 5.25
+        val faultyReplacement =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                currentValue = faultyResale.amount,
+                marketState = "used",
+                baselines = listOf(baseline),
+                replacementMultiplier = 1.5,
+                replacementFloor = 0.10,
+                useCatalogBaseline = true,
+                catalogReplacementPercent = 30.0,
+                roundingStep = 0.05,
+                conditionMultiplier = 0.25,
+            )
+        assertNotNull(faultyReplacement)
+        assertEquals(ReplacementValueSource.CATALOG_BASELINE, faultyReplacement.source)
+        assertEquals(5.25, faultyReplacement.amount, 0.001)
+        assertTrue(faultyReplacement.explanation.contains("0.25x condition"))
+
+        // 5. Resale-derived replacement does NOT double-discount currentValue (2.60 * 1.5 = 3.90)
+        val resaleOnlyFaulty =
+            ValuationWorkbenchEngine.resolveReplacementValue(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                currentValue = 2.60,
+                marketState = "used",
+                baselines = listOf(baseline),
+                replacementMultiplier = 1.5,
+                replacementFloor = 0.10,
+                useCatalogBaseline = false,
+                roundingStep = 0.05,
+                conditionMultiplier = 0.25,
+            )
+        assertNotNull(resaleOnlyFaulty)
+        assertEquals(ReplacementValueSource.DERIVED_FROM_RESALE, resaleOnlyFaulty.source)
+        assertEquals(3.90, resaleOnlyFaulty.amount, 0.001)
+    }
 }

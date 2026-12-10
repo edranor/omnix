@@ -183,6 +183,7 @@ class ValuationToolsViewModel(
     private val bundledPluginsManager: BundledPluginsManager? = null,
     private val activeItemTracker: ActiveItemTracker? = null,
     private val apiServer: ApiServer? = null,
+    private val conditionsRepository: org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ValuationToolsUiState(canFetchSpotRatesOnline = metalSpotRateService != null))
     val state: StateFlow<ValuationToolsUiState> = _state.asStateFlow()
@@ -190,6 +191,7 @@ class ValuationToolsViewModel(
     private var cachedInventory: List<InventoryItemModel> = emptyList()
     private var cachedProtectedIds: Set<String> = emptySet()
     private var cachedComps: List<MarketCompModel> = emptyList()
+    private var cachedConditionMultipliers: Map<Long, Double> = emptyMap()
     private var quickPricingSearchJob: Job? = null
     private var lastAppliedInitialCategoryId: String? = null
 
@@ -287,6 +289,8 @@ class ValuationToolsViewModel(
             val allComps = valuationRepository.getAllMarketComps().firstOrNull().orEmpty()
             val inventory = inventoryRepository.getAllInventoryItems().firstOrNull().orEmpty()
             val protectedIds = valuationRepository.getProtectedStorefrontInventoryIds()
+            cachedConditionMultipliers =
+                conditionsRepository?.getAllConditions()?.firstOrNull().orEmpty().associate { it.id to it.valueMultiplier }
 
             val allRefs = loadAllReferenceItems(categories)
             val refMap = allRefs.associateBy { it.id }
@@ -985,6 +989,10 @@ class ValuationToolsViewModel(
             referenceItemsById = refMap,
             categoryReplacementOverrides = replacementSettings.categoryOverrides,
             preferredCatalogNamesForRef = preferredCatalogResolver,
+            conditionMultiplierForItem = { item ->
+                item.conditionId?.let { cachedConditionMultipliers[it] }
+                    ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
+            },
         )
 
     private fun preferredCatalogResolver(
@@ -1022,6 +1030,10 @@ class ValuationToolsViewModel(
             protectedStorefrontInventoryIds = cachedProtectedIds,
             replacementSettings = replacementSettings,
             preferredCatalogNamesForRef = preferredCatalogNamesForRef,
+            conditionMultiplierForItem = { item ->
+                item.conditionId?.let { cachedConditionMultipliers[it] }
+                    ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
+            },
         )
 
     companion object {

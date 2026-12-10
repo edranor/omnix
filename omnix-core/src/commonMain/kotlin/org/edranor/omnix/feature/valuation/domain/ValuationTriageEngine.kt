@@ -235,6 +235,9 @@ object ValuationTriageEngine {
         referenceItemsById: Map<String, ReferenceItemModel> = emptyMap(),
         categoryReplacementOverrides: Map<String, ReplacementDefaults> = emptyMap(),
         preferredCatalogNamesForRef: (ReferenceItemModel) -> List<String> = { emptyList() },
+        conditionMultiplierForItem: (InventoryItemModel) -> Double = {
+            ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
+        },
     ): ValuationPortfolioSummary {
         val owned = inventoryItems.filter { it.status in ACTIVE_OWNED_STATUSES }
         var valuedCount = 0
@@ -274,6 +277,7 @@ object ValuationTriageEngine {
                         catDefaults?.applyFloorToCatalogBaseline ?: replacementApplyFloorToCatalogBaseline,
                     roundingStep = catDefaults?.roundingStep ?: valuationRoundingStep,
                     preferredCatalogNames = ref?.let(preferredCatalogNamesForRef).orEmpty(),
+                    conditionMultiplier = conditionMultiplierForItem(item),
                 )
             if (resolvedReplacement != null) {
                 totalReplacement += resolvedReplacement.amount
@@ -455,6 +459,9 @@ object ValuationTriageEngine {
         protectedStorefrontInventoryIds: Set<String> = emptySet(),
         replacementSettings: ResolvedReplacementSettings? = null,
         preferredCatalogNamesForRef: (ReferenceItemModel) -> List<String> = { emptyList() },
+        conditionMultiplierForItem: (InventoryItemModel) -> Double = {
+            ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER
+        },
     ): List<BatchRulePreviewItem> {
         if (rules.isEmpty()) return emptyList()
 
@@ -502,6 +509,7 @@ object ValuationTriageEngine {
             val effectiveDefaults = replacementSettings?.effectiveFor(ref.categoryId?.value)
             val effectiveRoundingStep =
                 effectiveDefaults?.roundingStep ?: ValuationWorkbenchEngine.DEFAULT_VALUATION_ROUNDING_STEP
+            val conditionMultiplier = conditionMultiplierForItem(item)
             val suggestion =
                 ValuationWorkbenchEngine.evaluateRule(
                     rule = matchedRule,
@@ -509,6 +517,7 @@ object ValuationTriageEngine {
                     targetCurrency = itemCurrency,
                     ratesToBase = ratesToBase,
                     roundingStep = effectiveRoundingStep,
+                    conditionMultiplier = conditionMultiplier,
                 ) ?: return@mapNotNull null
 
             val projectedReplacement =
@@ -529,6 +538,7 @@ object ValuationTriageEngine {
                             ?: ValuationWorkbenchEngine.DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
                     roundingStep = effectiveRoundingStep,
                     preferredCatalogNames = preferredCatalogNames,
+                    conditionMultiplier = conditionMultiplier,
                 )?.amount
 
             BatchRulePreviewItem(

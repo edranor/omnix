@@ -134,4 +134,19 @@ class ConditionsRepositoryTest {
                 database.collectiblesQueries.insertCondition("  ", "Description", "cat_stamps")
             }
         }
+
+    @Test
+    fun testConditionValueMultiplierPersistenceAndUpdate() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+
+            repository.addCondition("FAULTY", "Faulty / Thinned", "cat_stamps", valueMultiplier = 0.15)
+            val created = repository.getAllConditions().first().first { it.code == "FAULTY" }
+            assertEquals(0.15, created.valueMultiplier, 0.0001)
+
+            repository.updateCondition(created.id, "FAULTY", "Faulty / Spacefiller", "cat_stamps", valueMultiplier = 0.25)
+            val updated = repository.getAllConditions().first().first { it.id == created.id }
+            assertEquals(0.25, updated.valueMultiplier, 0.0001)
+            assertEquals("Faulty / Spacefiller", updated.description)
+        }
 }

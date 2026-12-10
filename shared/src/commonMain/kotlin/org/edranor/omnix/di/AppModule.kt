@@ -245,6 +245,7 @@ val appModule =
                 bundledPluginsManager = getOrNull(),
                 activeItemTracker = getOrNull(),
                 apiServer = getOrNull(),
+                conditionsRepository = getOrNull(),
             )
         }
         factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull(), exchangeRateService = getOrNull()) }
@@ -521,6 +522,7 @@ val appModule =
                 publishersRepository = getOrNull(),
                 categoriesRepository = getOrNull(),
                 countriesRepository = getOrNull(),
+                conditionsRepository = getOrNull(),
             )
         }
         factory {

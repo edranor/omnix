@@ -2500,5 +2500,19 @@ class GenerateReportUseCaseTest {
 
         // 30% of Stanley Gibbons 2016 (£70.00) = £21.00 beats 1.5x resale (£5.00 * 1.5 = £7.50)
         assertEquals(21.0, mapped["replacementValue"] as Double, 0.01)
+
+        // With conditionId = 42 mapped to 0.5x multiplier: 30% * £70.00 * 0.5 = £10.50
+        val faultyInv = inv.copy(conditionId = 42L)
+        val faultyMapped =
+            useCase.mapInventoryItemToContext(
+                details = details.copy(inventoryItem = faultyInv),
+                defaultCategoryName = "Stamps",
+                redactFinancials = false,
+                redactLocations = false,
+                redactCertNumbers = false,
+                redactPrivateNotes = false,
+                valuationContext = valuationContext.copy(conditionMultipliersById = mapOf(42L to 0.5)),
+            )
+        assertEquals(10.5, faultyMapped["replacementValue"] as Double, 0.01)
     }
 }

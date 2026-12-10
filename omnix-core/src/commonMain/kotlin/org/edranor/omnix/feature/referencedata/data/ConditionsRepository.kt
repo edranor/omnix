@@ -63,14 +63,16 @@ class ConditionsRepositoryImpl(
      * @param code The unique short code for the condition (e.g., "MNH", "VG").
      * @param description An optional full description of the condition.
      * @param categoryId An optional category ID associated with the condition.
+     * @param valueMultiplier Quality multiplier applied to catalog-based valuations.
      */
     override suspend fun addCondition(
         code: String,
         description: String?,
         categoryId: String?,
+        valueMultiplier: Double,
     ) {
         withContext(dispatcher) {
-            queries.insertCondition(code, description, categoryId)
+            queries.insertConditionWithMultiplier(code, description, categoryId, valueMultiplier.coerceAtLeast(0.0))
         }
     }
 
@@ -78,18 +80,21 @@ class ConditionsRepositoryImpl(
         code: String,
         description: String?,
         categoryId: String?,
+        valueMultiplier: Double,
     ) {
+        val safeMult = valueMultiplier.coerceAtLeast(0.0)
         withContext(dispatcher) {
             val existing =
                 queries.getAllConditions(1000, 0).executeAsList().find {
                     it.category_id == categoryId && it.code.equals(code, ignoreCase = true)
                 }
             if (existing != null) {
-                if (!description.isNullOrBlank() && existing.description != description) {
-                    queries.updateCondition(existing.code, description, categoryId, existing.id)
+                val updatedDesc = if (!description.isNullOrBlank()) description else existing.description
+                if (updatedDesc != existing.description || existing.value_multiplier != safeMult) {
+                    queries.updateCondition(existing.code, updatedDesc, categoryId, safeMult, existing.id)
                 }
             } else {
-                queries.insertCondition(code, description, categoryId)
+                queries.insertConditionWithMultiplier(code, description, categoryId, safeMult)
             }
         }
     }
@@ -101,15 +106,17 @@ class ConditionsRepositoryImpl(
      * @param code The new code for the condition.
      * @param description The new description for the condition.
      * @param categoryId An optional category ID associated with the condition.
+     * @param valueMultiplier Quality multiplier applied to catalog-based valuations.
      */
     override suspend fun updateCondition(
         id: Long,
         code: String,
         description: String?,
         categoryId: String?,
+        valueMultiplier: Double,
     ) {
         withContext(dispatcher) {
-            queries.updateCondition(code, description, categoryId, id)
+            queries.updateCondition(code, description, categoryId, valueMultiplier.coerceAtLeast(0.0), id)
         }
     }
 

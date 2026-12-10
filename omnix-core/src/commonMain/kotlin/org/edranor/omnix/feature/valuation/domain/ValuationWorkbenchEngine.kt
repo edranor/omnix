@@ -35,6 +35,7 @@ object ValuationWorkbenchEngine {
     const val DEFAULT_REPLACEMENT_CATALOG_PERCENT: Double = 100.0
     const val DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG: Boolean = true
     const val DEFAULT_VALUATION_ROUNDING_STEP: Double = 0.05
+    const val DEFAULT_CONDITION_MULTIPLIER: Double = 1.0
     val ALLOWED_ROUNDING_STEPS: List<Double> = listOf(0.01, 0.05, 0.10, 0.25, 0.50, 1.00)
     private val EDITION_YEAR_REGEX = Regex("\\b(19|20)\\d{2}\\b")
 
@@ -136,6 +137,7 @@ object ValuationWorkbenchEngine {
         applyFloorToCatalogBaseline: Boolean = DEFAULT_REPLACEMENT_APPLY_FLOOR_TO_CATALOG,
         roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
         preferredCatalogNames: List<String> = emptyList(),
+        conditionMultiplier: Double = DEFAULT_CONDITION_MULTIPLIER,
     ): ResolvedReplacementValue? {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedItemCurrency = itemCurrency.trim().uppercase().ifBlank { normalizedTarget }
@@ -154,6 +156,7 @@ object ValuationWorkbenchEngine {
         }
 
         val safeFloor = roundCents(replacementFloor.coerceAtLeast(0.0))
+        val safeConditionMult = conditionMultiplier.coerceAtLeast(0.0)
         val matchingBaseline =
             if (useCatalogBaseline) {
                 selectPreferredBaseline(baselines, normalizedState, preferredCatalogNames)
@@ -167,18 +170,19 @@ object ValuationWorkbenchEngine {
         val catalogCandidate =
             if (matchingBaseline != null && baselineConverted != null && baselineConverted >= 0.0) {
                 val safePercent = catalogReplacementPercent.coerceAtLeast(0.0)
-                val scaled = roundToStep(baselineConverted * (safePercent / 100.0), roundingStep)
+                val scaled = roundToStep(baselineConverted * (safePercent / 100.0) * safeConditionMult, roundingStep)
                 val floorApplied = applyFloorToCatalogBaseline && safeFloor > scaled
                 val effective = if (floorApplied) safeFloor else scaled
                 val pctLabel =
                     if (safePercent % 1.0 == 0.0) "${safePercent.toLong()}%" else "$safePercent%"
+                val condNote = formatConditionMultiplierNote(safeConditionMult)
                 val floorNote = if (floorApplied) ", min ${formatMoney(safeFloor, normalizedTarget)}" else ""
                 val stateLabel = MarketStates.displayName(matchingBaseline.marketState)
                 ResolvedReplacementValue(
                     amount = effective,
                     currencyCode = normalizedTarget,
                     source = ReplacementValueSource.CATALOG_BASELINE,
-                    explanation = "$pctLabel of ${matchingBaseline.catalogSource} ($stateLabel$floorNote)",
+                    explanation = "$pctLabel of ${matchingBaseline.catalogSource}$condNote ($stateLabel$floorNote)",
                 )
             } else {
                 null
@@ -309,12 +313,14 @@ object ValuationWorkbenchEngine {
      * Evaluates a single [ValuationRuleModel] against an optional [baseline], returning a transparent
      * [ValuationSuggestion] in [targetCurrency] if applicable.
      */
+    @Suppress("LongParameterList")
     fun evaluateRule(
         rule: ValuationRuleModel,
         baseline: CatalogBaselineModel?,
         targetCurrency: String,
         ratesToBase: Map<String, Double>,
         roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
+        conditionMultiplier: Double = DEFAULT_CONDITION_MULTIPLIER,
     ): ValuationSuggestion? {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         return when (rule.ruleType) {
@@ -324,17 +330,19 @@ object ValuationWorkbenchEngine {
                 val convertedBaseline =
                     convertCurrency(base.catalogValue, base.currencyCode, normalizedTarget, ratesToBase)
                         ?: return null
-                val computed = roundToStep(convertedBaseline * mult, roundingStep)
+                val safeConditionMult = conditionMultiplier.coerceAtLeast(0.0)
+                val computed = roundToStep(convertedBaseline * mult * safeConditionMult, roundingStep)
                 val pct = round(mult * 100.0).toInt()
+                val condNote = formatConditionMultiplierNote(safeConditionMult)
                 ValuationSuggestion(
                     basis = ValuationBasis.CATALOG_RULE,
-                    label = "${rule.name} ($pct% of ${base.catalogSource})",
+                    label = "${rule.name} ($pct% of ${base.catalogSource}$condNote)",
                     amount = computed,
                     currencyCode = normalizedTarget,
                     explanation = "$pct% × ${formatMoney(
                         convertedBaseline,
                         normalizedTarget,
-                    )} (${MarketStates.displayName(base.marketState)})",
+                    )}$condNote (${MarketStates.displayName(base.marketState)})",
                 )
             }
             ValuationRuleType.BULK_FLOOR -> {
@@ -374,6 +382,7 @@ object ValuationWorkbenchEngine {
         rules: List<ValuationRuleModel> = emptyList(),
         roundingStep: Double = DEFAULT_VALUATION_ROUNDING_STEP,
         preferredCatalogNames: List<String> = emptyList(),
+        conditionMultiplier: Double = DEFAULT_CONDITION_MULTIPLIER,
     ): List<ValuationSuggestion> {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedState = marketState?.trim()?.lowercase()
@@ -437,17 +446,34 @@ object ValuationWorkbenchEngine {
                 ratesToBase = ratesToBase,
             )
         if (matchedRule != null) {
-            evaluateRule(matchedRule, matchingBaseline, normalizedTarget, ratesToBase, roundingStep)?.let {
+            evaluateRule(
+                matchedRule,
+                matchingBaseline,
+                normalizedTarget,
+                ratesToBase,
+                roundingStep,
+                conditionMultiplier,
+            )?.let {
                 suggestions.add(it)
             }
         } else if (matchingBaseline != null && baselineInTarget != null) {
+            val safeConditionMult = conditionMultiplier.coerceAtLeast(0.0)
+            val condNote = formatConditionMultiplierNote(safeConditionMult)
+            val baselineAmount =
+                if (safeConditionMult == DEFAULT_CONDITION_MULTIPLIER) {
+                    roundCents(baselineInTarget)
+                } else {
+                    roundToStep(baselineInTarget * safeConditionMult, roundingStep)
+                }
             suggestions.add(
                 ValuationSuggestion(
                     basis = ValuationBasis.CATALOG_RULE,
-                    label = "Catalog Baseline (${matchingBaseline.catalogSource})",
-                    amount = roundCents(baselineInTarget),
+                    label = "Catalog Baseline (${matchingBaseline.catalogSource}$condNote)",
+                    amount = baselineAmount,
                     currencyCode = normalizedTarget,
-                    explanation = "100% of ${matchingBaseline.catalogSource} (${MarketStates.displayName(matchingBaseline.marketState)})",
+                    explanation = "100% of ${matchingBaseline.catalogSource}$condNote (${MarketStates.displayName(
+                        matchingBaseline.marketState,
+                    )})",
                 ),
             )
         }
@@ -567,6 +593,17 @@ object ValuationWorkbenchEngine {
         } else {
             (sortedValues[mid - 1] + sortedValues[mid]) / 2.0
         }
+    }
+
+    private fun formatConditionMultiplierNote(conditionMultiplier: Double): String {
+        if (kotlin.math.abs(conditionMultiplier - DEFAULT_CONDITION_MULTIPLIER) < 0.0001) return ""
+        val formatted =
+            if (conditionMultiplier % 1.0 == 0.0) {
+                conditionMultiplier.toLong().toString()
+            } else {
+                conditionMultiplier.toString()
+            }
+        return " × ${formatted}x condition"
     }
 
     private fun roundCents(value: Double): Double = round(value * 100.0) / 100.0

@@ -24,13 +24,19 @@ package org.edranor.omnix.feature.referencedata.domain
  * @property code The code representing the condition grade.
  * @property description A description of the condition grade.
  * @property categoryId The category ID the condition applies to.
+ * @property valueMultiplier Quality multiplier applied to catalog-based valuations (default `1.0`).
  */
 data class ConditionModel(
     val id: Long,
     val code: String,
     val description: String?,
     val categoryId: String?,
-)
+    val valueMultiplier: Double = DEFAULT_VALUE_MULTIPLIER,
+) {
+    companion object {
+        const val DEFAULT_VALUE_MULTIPLIER: Double = 1.0
+    }
+}
 
 /**
  * Filters condition grades to those matching [categoryId] or universal (`categoryId == null`) grades,

@@ -23,10 +23,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
@@ -84,7 +87,7 @@ fun ConditionEditor(
     onAttemptDelete: (ConditionModel) -> Unit,
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
-    onSave: (code: String, description: String, categoryId: String?) -> Unit,
+    onSave: (code: String, description: String, categoryId: String?, valueMultiplier: Double) -> Unit,
     onClearError: () -> Unit,
 ) {
     var selectedCategoryFilter by remember(categories) { mutableStateOf<String?>(categories.firstOrNull()?.id) }
@@ -101,7 +104,10 @@ fun ConditionEditor(
         listOf(
             CrudColumn<ConditionModel>("Code", 1f) { Text(it.code) },
             CrudColumn<ConditionModel>("Description", 2f) { Text(it.description ?: "-") },
-            CrudColumn<ConditionModel>("Category", 1.5f) {
+            CrudColumn<ConditionModel>("Multiplier", 0.9f) {
+                Text("${it.valueMultiplier}×")
+            },
+            CrudColumn<ConditionModel>("Category", 1.3f) {
                 Text(categories.find { cat -> cat.id == it.categoryId }?.name ?: "-")
             },
         )
@@ -196,11 +202,17 @@ private fun ConditionInspectorPane(
     categories: List<CategoryModel>,
     defaultCategoryId: String?,
     onClose: () -> Unit,
-    onSave: (code: String, description: String, categoryId: String?) -> Unit,
+    onSave: (code: String, description: String, categoryId: String?, valueMultiplier: Double) -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
     var code by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.code ?: "") }
     var description by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.description ?: "") }
+    var multiplierText by remember(isAdding, editingCondition) {
+        val mult = editingCondition?.valueMultiplier ?: ConditionModel.DEFAULT_VALUE_MULTIPLIER
+        mutableStateOf(mult.toString())
+    }
+    val parsedMultiplier = multiplierText.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
+    val isMultiplierError = multiplierText.isNotBlank() && parsedMultiplier == null
     var selectedCategoryId by remember(isAdding, editingCondition, defaultCategoryId) {
         mutableStateOf(editingCondition?.categoryId ?: defaultCategoryId)
     }
@@ -266,13 +278,34 @@ private fun ConditionInspectorPane(
                 onValueChange = { description = it },
                 placeholder = "e.g. Mint Never Hinged",
             )
+
+            DesktopFormField(
+                label = "Valuation Quality Multiplier (1.0 = 100%)",
+                value = multiplierText,
+                onValueChange = { multiplierText = it },
+                placeholder = "1.0",
+                isError = isMultiplierError,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+            Text(
+                text = "Scales catalog-based resale rules and catalog-% replacement values for this condition grade (e.g. 1.25 for Superb, 1.0 for standard VF, 0.5 for Average, 0.15 for Faulty).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         DesktopInspectorFooter(
             onCancel = onClose,
-            onSave = { onSave(code, description, selectedCategoryId) },
+            onSave = {
+                onSave(
+                    code,
+                    description,
+                    selectedCategoryId,
+                    parsedMultiplier ?: ConditionModel.DEFAULT_VALUE_MULTIPLIER,
+                )
+            },
             onDelete = onDelete,
-            saveEnabled = code.isNotBlank(),
+            saveEnabled = code.isNotBlank() && !isMultiplierError,
             saveText = if (isAdding) "Create Condition" else "Save Changes",
         )
     }

@@ -65,11 +65,12 @@ class ConditionsViewModel(
         /** Cancels pending condition deletion. */
         data object CancelDeleteCondition : Intent
 
-        /** Saves a condition's code, description, and category association. */
+        /** Saves a condition's code, description, category association, and valuation quality multiplier. */
         data class SaveCondition(
             val code: String,
             val description: String,
             val categoryId: String?,
+            val valueMultiplier: Double = ConditionModel.DEFAULT_VALUE_MULTIPLIER,
         ) : Intent
     }
 
@@ -119,7 +120,8 @@ class ConditionsViewModel(
             is Intent.AttemptDeleteCondition -> attemptDeleteCondition(intent.condition)
             is Intent.ConfirmDeleteCondition -> confirmDeleteCondition()
             is Intent.CancelDeleteCondition -> cancelDeleteCondition()
-            is Intent.SaveCondition -> saveCondition(intent.code, intent.description, intent.categoryId)
+            is Intent.SaveCondition ->
+                saveCondition(intent.code, intent.description, intent.categoryId, intent.valueMultiplier)
         }
     }
 
@@ -193,20 +195,29 @@ class ConditionsViewModel(
      * @param code The code of the condition.
      * @param description The description of the condition.
      * @param categoryId The ID of the category this condition belongs to.
+     * @param valueMultiplier Quality multiplier applied to catalog-based valuations.
      */
     private fun saveCondition(
         code: String,
         description: String,
         categoryId: String?,
+        valueMultiplier: Double = ConditionModel.DEFAULT_VALUE_MULTIPLIER,
     ) {
         viewModelScope.launch {
             try {
+                val safeMult = valueMultiplier.coerceAtLeast(0.0)
                 withContext(defaultDispatcher) {
                     if (_state.value.isAddingCondition) {
-                        repository.addCondition(code, description.takeIf { it.isNotBlank() }, categoryId)
+                        repository.addCondition(code, description.takeIf { it.isNotBlank() }, categoryId, safeMult)
                     } else {
                         _state.value.editingCondition?.let { condition ->
-                            repository.updateCondition(condition.id, code, description.takeIf { it.isNotBlank() }, categoryId)
+                            repository.updateCondition(
+                                condition.id,
+                                code,
+                                description.takeIf { it.isNotBlank() },
+                                categoryId,
+                                safeMult,
+                            )
                         }
                     }
                 }

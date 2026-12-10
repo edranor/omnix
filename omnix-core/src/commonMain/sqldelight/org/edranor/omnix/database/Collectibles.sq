@@ -302,7 +302,8 @@ CREATE TABLE condition_grade (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     code TEXT NOT NULL CHECK (length(trim(code)) > 0),
     description TEXT CHECK (description IS NULL OR length(trim(description)) > 0),
-    category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE
+    category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
+    value_multiplier REAL NOT NULL DEFAULT 1.0 CHECK (value_multiplier >= 0)
 );
 
 CREATE TABLE inventory_lot (
@@ -1045,8 +1046,12 @@ insertCondition:
 INSERT INTO condition_grade (code, description, category_id)
 VALUES (?, ?, ?);
 
+insertConditionWithMultiplier:
+INSERT INTO condition_grade (code, description, category_id, value_multiplier)
+VALUES (?, ?, ?, ?);
+
 updateCondition:
-UPDATE condition_grade SET code = ?, description = ?, category_id = ? WHERE id = ?;
+UPDATE condition_grade SET code = ?, description = ?, category_id = ?, value_multiplier = ? WHERE id = ?;
 
 deleteCondition:
 DELETE FROM condition_grade WHERE id = ?;

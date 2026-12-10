@@ -90,6 +90,7 @@ open class GenerateReportUseCase(
     private val publishersRepository: org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository? = null,
     private val categoriesRepository: org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository? = null,
     private val countriesRepository: org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository? = null,
+    private val conditionsRepository: org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository? = null,
 ) {
     internal data class ReportValuationContext(
         val replacementSettings: org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings,
@@ -98,6 +99,7 @@ open class GenerateReportUseCase(
         val publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel> = emptyList(),
         val categories: List<org.edranor.omnix.feature.referencedata.domain.CategoryModel> = emptyList(),
         val countryDefaultCatalogs: List<org.edranor.omnix.feature.referencedata.domain.CountryDefaultCatalog> = emptyList(),
+        val conditionMultipliersById: Map<Long, Double> = emptyMap(),
     )
 
     private fun loadReplacementSettings(): org.edranor.omnix.feature.valuation.domain.ResolvedReplacementSettings =
@@ -124,6 +126,8 @@ open class GenerateReportUseCase(
         val pricingPublishers = allPublishers.filter { it.isPricingCatalog }.ifEmpty { allPublishers }
         val categories = categoriesRepository?.getAllCategories()?.firstOrNull().orEmpty()
         val countryDefaults = countriesRepository?.getAllCountryDefaultCatalogs().orEmpty()
+        val conditionMultipliers =
+            conditionsRepository?.getAllConditions()?.firstOrNull().orEmpty().associate { it.id to it.valueMultiplier }
         return ReportValuationContext(
             replacementSettings = replacementSettings,
             baselinesByRefId = baselinesByRefId,
@@ -131,6 +135,7 @@ open class GenerateReportUseCase(
             publishers = pricingPublishers,
             categories = categories,
             countryDefaultCatalogs = countryDefaults,
+            conditionMultipliersById = conditionMultipliers,
         )
     }
 
@@ -1901,6 +1906,9 @@ open class GenerateReportUseCase(
                         applyFloorToCatalogBaseline = effectiveDefaults.applyFloorToCatalogBaseline,
                         roundingStep = effectiveDefaults.roundingStep,
                         preferredCatalogNames = preferredCatalogNames,
+                        conditionMultiplier =
+                            inv.conditionId?.let { valuationContext?.conditionMultipliersById?.get(it) }
+                                ?: org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine.DEFAULT_CONDITION_MULTIPLIER,
                     )?.amount
             mapOf(
                 "purchasePrice" to details.purchasePrice,
