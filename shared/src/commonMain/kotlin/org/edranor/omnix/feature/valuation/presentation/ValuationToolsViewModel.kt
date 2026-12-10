@@ -67,6 +67,8 @@ import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.CompValuationDriftItem
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
+import org.edranor.omnix.feature.valuation.domain.PortfolioSnapshotTrigger
+import org.edranor.omnix.feature.valuation.domain.PortfolioValuationSnapshotModel
 import org.edranor.omnix.feature.valuation.domain.QuickPricingSort
 import org.edranor.omnix.feature.valuation.domain.ReplacementDefaults
 import org.edranor.omnix.feature.valuation.domain.ReplacementValuationSettings
@@ -114,9 +116,11 @@ data class ValuationToolsUiState(
     val publishers: List<PublisherModel> = emptyList(),
     val currencies: List<CurrencyModel> = emptyList(),
     val baseCurrency: String = "USD",
+    val todayIso: String? = null,
     val currentYear: Int = 2026,
     val rules: List<ValuationRuleModel> = emptyList(),
     val spotRates: List<MetalSpotRateModel> = emptyList(),
+    val portfolioSnapshots: List<PortfolioValuationSnapshotModel> = emptyList(),
     val referenceItems: List<ReferenceItemModel> = emptyList(),
     val ownedReferenceItemIds: Set<String> = emptySet(),
     val baselinesByRefId: Map<String, List<CatalogBaselineModel>> = emptyMap(),
@@ -207,7 +211,7 @@ class ValuationToolsViewModel(
             state = state,
             countryDefaults = countriesRepository.getAllCountryDefaultCatalogs(),
             settingsRepository = settingsRepository,
-            cameraBridgeUrl = resolveCameraBridgeUrl(),
+            cameraBridgeUrl = resolveCameraBridgeUrlForServer(apiServer),
         )
 
     /** Persists the user's last-used Import Catalog Baselines / Scan Page Image selections. */
@@ -225,100 +229,135 @@ class ValuationToolsViewModel(
     fun refresh() {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, statusMessage = null) }
-            val categories = categoriesRepository.getAllCategories().firstOrNull().orEmpty()
-            val countries = countriesRepository.getAllCountries().firstOrNull().orEmpty()
-            val allPublishers = publishersRepository?.getAllPublishers()?.firstOrNull().orEmpty()
-            val pricingPublishers = allPublishers.filter { it.isPricingCatalog }.ifEmpty { allPublishers }
-            val currencies = currenciesRepository?.getAllCurrencies()?.firstOrNull().orEmpty()
-            val baseCurrency = currencies.firstOrNull { it.isBase }?.code ?: currencies.firstOrNull()?.code ?: DEFAULT_CURRENCY
-            val rules = valuationRepository.getAllValuationRules().firstOrNull().orEmpty()
-            val spotRates = valuationRepository.getAllMetalSpotRates().firstOrNull().orEmpty()
-            val baselines = valuationRepository.getAllCatalogBaselines().firstOrNull().orEmpty()
-            val allComps = valuationRepository.getAllMarketComps().firstOrNull().orEmpty()
-            val inventory = inventoryRepository.getAllInventoryItems().firstOrNull().orEmpty()
-            val protectedIds = valuationRepository.getProtectedStorefrontInventoryIds()
-            cachedConditionsById =
-                conditionsRepository?.getAllConditions()?.firstOrNull().orEmpty().associateBy { it.id }
+            val loaded = loadRefreshInputs()
+            cachedInventory = loaded.inventory
+            cachedProtectedIds = loaded.protectedIds
+            cachedComps = loaded.allComps
+            cachedConditionsById = loaded.conditionsById
+            val bundle = computeRefreshBundle(loaded)
+            _state.update { current -> applyRefreshBundle(current, bundle).let(::applyScannerSettings) }
+        }
+    }
 
-            val allRefs = loadAllReferenceItems(categories)
-            val refMap = allRefs.associateBy { it.id }
-            val baselinesByRef = baselines.groupBy { it.referenceItemId }
-            val ratesToBase = currencies.associate { it.code.uppercase() to it.rateToBase }
-
-            cachedInventory = inventory
-            cachedProtectedIds = protectedIds
-            cachedComps = allComps
-            val ownedRefIds = computeOwnedRefIds(inventory)
-
-            val todayIso = valuationRepository.getCurrentUtcDate()
-            val resolvedYear = todayIso.take(4).toIntOrNull() ?: DEFAULT_FALLBACK_YEAR
-            val triage =
-                ValuationTriageEngine.evaluateTriage(inventory, refMap, spotRates, ratesToBase, baseCurrency, todayIso)
-            val replacementSettings = loadReplacementSettings()
-            val preferredCatalogResolver =
-                preferredCatalogResolver(pricingPublishers, categories, _state.value.countryDefaultCatalogs)
-            val summary =
-                computeSummary(
-                    inventory,
+    private suspend fun computeRefreshBundle(loaded: RefreshLoadedInputs): RefreshStateBundle {
+        val refMap = loaded.allRefs.associateBy { it.id }
+        val baselinesByRef = loaded.baselines.groupBy { it.referenceItemId }
+        val ratesToBase = loaded.currencies.associate { it.code.uppercase() to it.rateToBase }
+        val triage =
+            ValuationTriageEngine.evaluateTriage(
+                loaded.inventory,
+                refMap,
+                loaded.spotRates,
+                ratesToBase,
+                loaded.baseCurrency,
+                loaded.todayIso,
+            )
+        val replacementSettings = loadReplacementSettings()
+        val prefResolver =
+            preferredCatalogResolver(loaded.pricingPublishers, loaded.categories, _state.value.countryDefaultCatalogs)
+        val summary =
+            computeSummary(
+                loaded.inventory,
+                triage,
+                ratesToBase,
+                loaded.baseCurrency,
+                baselinesByRef,
+                refMap,
+                replacementSettings,
+                prefResolver,
+            )
+        val preview =
+            computeBatchPreview(
+                refMap,
+                baselinesByRef,
+                loaded.rules,
+                loaded.currencies,
+                loaded.baseCurrency,
+                replacementSettings,
+                prefResolver,
+            )
+        val compSummaries =
+            ValuationTriageEngine.summarizeMarketComps(
+                loaded.allComps,
+                loaded.inventory,
+                refMap,
+                ratesToBase,
+                loaded.baseCurrency,
+                loaded.protectedIds,
+                replacementSettings.databaseDefault.roundingStep,
+                loaded.todayIso,
+                marketStateForItem = ::resolveMarketStateForItem,
+            )
+        val (refreshQuery, refreshCategoryId, refreshCountryId) =
+            Triple(_state.value.quickPricingQuery, _state.value.quickPricingCategoryId, _state.value.quickPricingCountryId)
+        val (qpResults, qpCount) =
+            loadQuickPricingResultsFromRepo(
+                referenceItemsRepository,
+                refreshQuery,
+                refreshCategoryId,
+                refreshCountryId,
+                loaded.countries,
+                loaded.allRefs,
+                QUICK_PRICING_LIMIT,
+            )
+        val snapshots =
+            PortfolioSnapshotRecorder.captureAndLoadSnapshots(
+                valuationRepository,
+                SnapshotCaptureInput(
+                    summary,
+                    loaded.inventory,
+                    refMap,
                     triage,
                     ratesToBase,
-                    baseCurrency,
+                    loaded.baseCurrency,
                     baselinesByRef,
-                    refMap,
                     replacementSettings,
-                    preferredCatalogResolver,
-                )
-            val preview =
-                computeBatchPreview(refMap, baselinesByRef, rules, currencies, baseCurrency, replacementSettings, preferredCatalogResolver)
-            val compSummaries =
-                ValuationTriageEngine.summarizeMarketComps(
-                    marketComps = allComps,
-                    inventoryItems = inventory,
-                    referenceItemsById = refMap,
-                    ratesToBase = ratesToBase,
-                    baseCurrency = baseCurrency,
-                    protectedStorefrontInventoryIds = protectedIds,
-                    roundingStep = replacementSettings.databaseDefault.roundingStep,
-                    todayIso = todayIso,
-                    marketStateForItem = ::resolveMarketStateForItem,
-                )
+                    prefResolver,
+                    cachedConditionsById,
+                    loaded.todayIso,
+                ),
+            )
+        return RefreshStateBundle(
+            loaded = loaded,
+            ownedReferenceItemIds = computeOwnedRefIds(loaded.inventory),
+            baselinesByRefId = baselinesByRef,
+            refreshQuery = refreshQuery,
+            refreshCategoryId = refreshCategoryId,
+            refreshCountryId = refreshCountryId,
+            quickPricingResults = qpResults,
+            quickPricingTotalCount = qpCount,
+            triageItems = triage,
+            portfolioSummary = summary,
+            batchPreviewItems = preview,
+            compSummaries = compSummaries,
+            portfolioSnapshots = snapshots,
+            replacementSettings = replacementSettings,
+        )
+    }
 
-            val (refreshQuery, refreshCategoryId, refreshCountryId) =
-                Triple(_state.value.quickPricingQuery, _state.value.quickPricingCategoryId, _state.value.quickPricingCountryId)
-            val (qpResults, qpCount) =
-                loadQuickPricingResults(refreshQuery, refreshCategoryId, refreshCountryId, countries, allRefs)
-
-            val sortedPublishers = pricingPublishers.sortedBy { it.name.lowercase() }
-            _state.update {
-                val filterUnchanged =
-                    it.quickPricingCategoryId == refreshCategoryId &&
-                        it.quickPricingQuery == refreshQuery &&
-                        it.quickPricingCountryId == refreshCountryId
-                it.copy(
-                    isLoading = false,
-                    categories = categories,
-                    countries = countries,
-                    publishers = sortedPublishers,
-                    currencies = currencies,
-                    baseCurrency = baseCurrency,
-                    currentYear = resolvedYear,
-                    rules = rules,
-                    spotRates = spotRates,
-                    referenceItems = allRefs,
-                    ownedReferenceItemIds = ownedRefIds,
-                    baselinesByRefId = baselinesByRef,
-                    quickPricingResults = if (filterUnchanged) qpResults else it.quickPricingResults,
-                    quickPricingTotalCount = if (filterUnchanged) qpCount else it.quickPricingTotalCount,
-                    isSearchingQuickPricing = if (filterUnchanged) false else it.isSearchingQuickPricing,
-                    triageItems = triage,
-                    portfolioSummary = summary,
-                    batchPreviewItems = preview,
-                    compSummaries = compSummaries,
-                    protectedStorefrontCount = protectedIds.size,
-                    replacementSettings = replacementSettings,
-                ).let(::applyScannerSettings)
-            }
-        }
+    private suspend fun loadRefreshInputs(): RefreshLoadedInputs {
+        val categories = categoriesRepository.getAllCategories().firstOrNull().orEmpty()
+        val countries = countriesRepository.getAllCountries().firstOrNull().orEmpty()
+        val allPublishers = publishersRepository?.getAllPublishers()?.firstOrNull().orEmpty()
+        val pricingPublishers = allPublishers.filter { it.isPricingCatalog }.ifEmpty { allPublishers }
+        val currencies = currenciesRepository?.getAllCurrencies()?.firstOrNull().orEmpty()
+        val baseCurrency = currencies.firstOrNull { it.isBase }?.code ?: currencies.firstOrNull()?.code ?: DEFAULT_CURRENCY
+        return RefreshLoadedInputs(
+            categories = categories,
+            countries = countries,
+            pricingPublishers = pricingPublishers,
+            currencies = currencies,
+            baseCurrency = baseCurrency,
+            rules = valuationRepository.getAllValuationRules().firstOrNull().orEmpty(),
+            spotRates = valuationRepository.getAllMetalSpotRates().firstOrNull().orEmpty(),
+            baselines = valuationRepository.getAllCatalogBaselines().firstOrNull().orEmpty(),
+            allComps = valuationRepository.getAllMarketComps().firstOrNull().orEmpty(),
+            inventory = inventoryRepository.getAllInventoryItems().firstOrNull().orEmpty(),
+            protectedIds = valuationRepository.getProtectedStorefrontInventoryIds(),
+            conditionsById = conditionsRepository?.getAllConditions()?.firstOrNull().orEmpty().associateBy { it.id },
+            allRefs = loadAllReferenceItemsForCategories(referenceItemsRepository, categories, CATEGORY_REFERENCE_LOAD_LIMIT),
+            todayIso = valuationRepository.getCurrentUtcDate(),
+        )
     }
 
     /** Syncs the Quick-Pricing Grid category filter when the host's active [categoryId] changes. */
@@ -352,12 +391,14 @@ class ValuationToolsViewModel(
         quickPricingSearchJob =
             viewModelScope.launch {
                 val (results, total) =
-                    loadQuickPricingResults(
+                    loadQuickPricingResultsFromRepo(
+                        referenceItemsRepository = referenceItemsRepository,
                         query = query,
                         categoryId = categoryId,
                         countryId = countryId,
                         countries = _state.value.countries,
                         fallbackAll = _state.value.referenceItems,
+                        limit = QUICK_PRICING_LIMIT,
                     )
                 _state.update {
                     it.copy(
@@ -367,58 +408,6 @@ class ValuationToolsViewModel(
                     )
                 }
             }
-    }
-
-    private suspend fun loadAllReferenceItems(categories: List<CategoryModel>): List<ReferenceItemModel> =
-        buildList {
-            for (cat in categories) {
-                val catItems =
-                    referenceItemsRepository
-                        .getReferenceItemsPaged(limit = CATEGORY_REFERENCE_LOAD_LIMIT, offset = 0L, categoryId = cat.id)
-                        .firstOrNull()
-                        .orEmpty()
-                addAll(catItems)
-            }
-        }
-
-    private suspend fun loadQuickPricingResults(
-        query: String,
-        categoryId: String?,
-        countryId: String?,
-        countries: List<CountryModel>,
-        fallbackAll: List<ReferenceItemModel>,
-    ): Pair<List<ReferenceItemModel>, Long> {
-        val effectiveQuery = buildEffectiveQuickPricingQuery(query, countryId, countries)
-        if (effectiveQuery.isBlank() && categoryId == null) {
-            return fallbackAll to fallbackAll.size.toLong()
-        }
-        val found =
-            referenceItemsRepository
-                .searchReferenceItemsPaged(
-                    query = effectiveQuery,
-                    limit = QUICK_PRICING_LIMIT,
-                    offset = 0L,
-                    categoryId = categoryId,
-                ).firstOrNull()
-                .orEmpty()
-        val count =
-            referenceItemsRepository
-                .searchReferenceItemsCount(query = effectiveQuery, categoryId = categoryId)
-                .firstOrNull() ?: found.size.toLong()
-        return found to count
-    }
-
-    private fun buildEffectiveQuickPricingQuery(
-        query: String,
-        countryId: String?,
-        countries: List<CountryModel>,
-    ): String {
-        val trimmed = query.trim()
-        val countryName = countryId?.let { id -> countries.firstOrNull { it.id == id }?.name }?.trim()
-        if (countryName.isNullOrBlank()) return trimmed
-        val escapedCountry = countryName.replace("\"", "\\\"")
-        val countryClause = "country = \"$escapedCountry\""
-        return if (trimmed.isBlank()) countryClause else "$countryClause AND ($trimmed)"
     }
 
     /** Returns autocomplete value suggestions for [field] in the Quick-Pricing Search Builder dialog. */
@@ -481,7 +470,7 @@ class ValuationToolsViewModel(
                 )
                 applied++
             }
-            refreshInventoryMetricsInPlace("Updated $applied item(s) via valuation rules.")
+            refreshInventoryMetricsInPlace("Updated $applied item(s) via valuation rules.", PortfolioSnapshotTrigger.BATCH_APPLY)
         }
     }
 
@@ -528,7 +517,7 @@ class ValuationToolsViewModel(
                 )
                 applied++
             }
-            refreshInventoryMetricsInPlace("Applied melt floor to $applied item(s).")
+            refreshInventoryMetricsInPlace("Applied melt floor to $applied item(s).", PortfolioSnapshotTrigger.BATCH_APPLY)
         }
     }
 
@@ -574,60 +563,115 @@ class ValuationToolsViewModel(
         }
     }
 
-    private suspend fun refreshInventoryMetricsInPlace(message: String) {
+    private suspend fun refreshInventoryMetricsInPlace(
+        message: String,
+        triggerSource: PortfolioSnapshotTrigger = PortfolioSnapshotTrigger.AUTO,
+    ) {
         val inventory = inventoryRepository.getAllInventoryItems().firstOrNull().orEmpty()
         cachedInventory = inventory
-        val currentState = _state.value
-        val refMap = (currentState.referenceItems + currentState.quickPricingResults).associateBy { it.id }
-        val ratesToBase = currentState.currencies.associate { it.code.uppercase() to it.rateToBase }
+        val s = _state.value
+        val refMap = (s.referenceItems + s.quickPricingResults).associateBy { it.id }
+        val ratesToBase = s.currencies.associate { it.code.uppercase() to it.rateToBase }
         val todayIso = valuationRepository.getCurrentUtcDate()
-        val triage =
-            ValuationTriageEngine.evaluateTriage(
-                inventoryItems = inventory,
-                referenceItemsById = refMap,
-                spotRates = currentState.spotRates,
-                ratesToBase = ratesToBase,
-                baseCurrency = currentState.baseCurrency,
-                todayIso = todayIso,
-            )
+        val triage = ValuationTriageEngine.evaluateTriage(inventory, refMap, s.spotRates, ratesToBase, s.baseCurrency, todayIso)
+        val prefResolver = preferredCatalogResolver()
         val summary =
             computeSummary(
-                inventory = inventory,
-                triage = triage,
-                ratesToBase = ratesToBase,
-                baseCurrency = currentState.baseCurrency,
-                baselinesByRef = currentState.baselinesByRefId,
-                refMap = refMap,
-                replacementSettings = currentState.replacementSettings,
-                preferredCatalogResolver = preferredCatalogResolver(),
+                inventory,
+                triage,
+                ratesToBase,
+                s.baseCurrency,
+                s.baselinesByRefId,
+                refMap,
+                s.replacementSettings,
+                prefResolver,
             )
-        val preview =
-            computeBatchPreview(
-                referenceItemsById = refMap,
-                baselinesByRefId = currentState.baselinesByRefId,
-                rules = currentState.rules,
-                currencies = currentState.currencies,
-                baseCurrency = currentState.baseCurrency,
-            )
+        val preview = computeBatchPreview(refMap, s.baselinesByRefId, s.rules, s.currencies, s.baseCurrency)
         val compSummaries =
             ValuationTriageEngine.summarizeMarketComps(
-                marketComps = cachedComps,
-                inventoryItems = inventory,
-                referenceItemsById = refMap,
-                ratesToBase = ratesToBase,
-                baseCurrency = currentState.baseCurrency,
-                protectedStorefrontInventoryIds = cachedProtectedIds,
-                roundingStep = currentState.replacementSettings.databaseDefault.roundingStep,
-                todayIso = todayIso,
+                cachedComps,
+                inventory,
+                refMap,
+                ratesToBase,
+                s.baseCurrency,
+                cachedProtectedIds,
+                s.replacementSettings.databaseDefault.roundingStep,
+                todayIso,
+                marketStateForItem = ::resolveMarketStateForItem,
+            )
+        val snapshots =
+            PortfolioSnapshotRecorder.captureAndLoadSnapshots(
+                valuationRepository,
+                SnapshotCaptureInput(
+                    summary,
+                    inventory,
+                    refMap,
+                    triage,
+                    ratesToBase,
+                    s.baseCurrency,
+                    s.baselinesByRefId,
+                    s.replacementSettings,
+                    prefResolver,
+                    cachedConditionsById,
+                    todayIso,
+                    triggerSource,
+                ),
             )
         _state.update {
             it.copy(
+                todayIso = todayIso.take(10),
                 triageItems = triage,
                 portfolioSummary = summary,
                 batchPreviewItems = preview,
                 compSummaries = compSummaries,
+                portfolioSnapshots = snapshots,
                 statusMessage = message,
             )
+        }
+    }
+
+    /** Manually records or updates today's portfolio valuation snapshot with an optional [notes] label. */
+    fun recordManualPortfolioSnapshot(notes: String? = null) {
+        viewModelScope.launch {
+            val s = _state.value
+            val refMap = (s.referenceItems + s.quickPricingResults).associateBy { it.id }
+            val ratesToBase = s.currencies.associate { it.code.uppercase() to it.rateToBase }
+            val todayIso = valuationRepository.getCurrentUtcDate()
+            val snapshots =
+                PortfolioSnapshotRecorder.captureAndLoadSnapshots(
+                    valuationRepository,
+                    SnapshotCaptureInput(
+                        s.portfolioSummary,
+                        cachedInventory,
+                        refMap,
+                        s.triageItems,
+                        ratesToBase,
+                        s.baseCurrency,
+                        s.baselinesByRefId,
+                        s.replacementSettings,
+                        preferredCatalogResolver(),
+                        cachedConditionsById,
+                        todayIso,
+                        PortfolioSnapshotTrigger.MANUAL,
+                        notes,
+                    ),
+                )
+            _state.update {
+                it.copy(
+                    todayIso = todayIso.take(10),
+                    portfolioSnapshots = snapshots,
+                    statusMessage = "Recorded portfolio valuation snapshot ($todayIso).",
+                )
+            }
+        }
+    }
+
+    /** Deletes a persisted portfolio valuation snapshot by [snapshotId]. */
+    fun deletePortfolioSnapshot(snapshotId: String) {
+        viewModelScope.launch {
+            valuationRepository.deletePortfolioSnapshot(snapshotId)
+            val updated = valuationRepository.getAllPortfolioSnapshots().firstOrNull().orEmpty()
+            _state.update { it.copy(portfolioSnapshots = updated, statusMessage = "Deleted portfolio snapshot.") }
         }
     }
 
@@ -670,6 +714,7 @@ class ValuationToolsViewModel(
                     _state.update { it.copy(spotRates = updatedSpot, isFetchingSpotRates = false) }
                     refreshInventoryMetricsInPlace(
                         "Updated ${converted.size} spot rate(s) ($baseCurrency) from ${fetchResult.sourceName}.",
+                        PortfolioSnapshotTrigger.SPOT_UPDATE,
                     )
                 },
                 onFailure = { err ->
@@ -712,22 +757,12 @@ class ValuationToolsViewModel(
                 onPhotoReceived(bytes, filename)
             }
         }
-        _state.update { it.copy(cameraBridgeUrl = resolveCameraBridgeUrl()) }
+        _state.update { it.copy(cameraBridgeUrl = resolveCameraBridgeUrlForServer(apiServer)) }
     }
 
     /** Releases the transient mobile `/camera` receiver when the baseline import dialog closes. */
     fun unbindCatalogPagePhotoBridge() {
         activeItemTracker?.setSpecimenPhotoReceiver(null)
-    }
-
-    private fun resolveCameraBridgeUrl(): String? {
-        val srv = apiServer ?: return null
-        if (srv.status.value != ApiServerStatus.RUNNING) return null
-        val ip =
-            srv.availableLanIpAddresses.firstOrNull()
-                ?: srv.localIpAddress?.takeIf { it.isNotBlank() }
-                ?: "127.0.0.1"
-        return "http://$ip:${srv.boundPort.value}/camera?mode=clip&itemId=__catalog_page__"
     }
 
     /**
@@ -1005,11 +1040,150 @@ class ValuationToolsViewModel(
     }
 }
 
+private data class RefreshLoadedInputs(
+    val categories: List<CategoryModel>,
+    val countries: List<CountryModel>,
+    val pricingPublishers: List<PublisherModel>,
+    val currencies: List<CurrencyModel>,
+    val baseCurrency: String,
+    val rules: List<ValuationRuleModel>,
+    val spotRates: List<MetalSpotRateModel>,
+    val baselines: List<CatalogBaselineModel>,
+    val allComps: List<MarketCompModel>,
+    val inventory: List<InventoryItemModel>,
+    val protectedIds: Set<String>,
+    val conditionsById: Map<Long, org.edranor.omnix.feature.referencedata.domain.ConditionModel>,
+    val allRefs: List<ReferenceItemModel>,
+    val todayIso: String,
+)
+
+private data class RefreshStateBundle(
+    val loaded: RefreshLoadedInputs,
+    val ownedReferenceItemIds: Set<String>,
+    val baselinesByRefId: Map<String, List<CatalogBaselineModel>>,
+    val refreshQuery: String,
+    val refreshCategoryId: String?,
+    val refreshCountryId: String?,
+    val quickPricingResults: List<ReferenceItemModel>,
+    val quickPricingTotalCount: Long,
+    val triageItems: List<TriageItem>,
+    val portfolioSummary: ValuationPortfolioSummary,
+    val batchPreviewItems: List<BatchRulePreviewItem>,
+    val compSummaries: List<CompValuationDriftItem>,
+    val portfolioSnapshots: List<PortfolioValuationSnapshotModel>,
+    val replacementSettings: ResolvedReplacementSettings,
+)
+
+private fun applyRefreshBundle(
+    current: ValuationToolsUiState,
+    b: RefreshStateBundle,
+): ValuationToolsUiState {
+    val loaded = b.loaded
+    val filterUnchanged =
+        current.quickPricingCategoryId == b.refreshCategoryId &&
+            current.quickPricingQuery == b.refreshQuery &&
+            current.quickPricingCountryId == b.refreshCountryId
+    return current.copy(
+        isLoading = false,
+        categories = loaded.categories,
+        countries = loaded.countries,
+        publishers = loaded.pricingPublishers.sortedBy { it.name.lowercase() },
+        currencies = loaded.currencies,
+        baseCurrency = loaded.baseCurrency,
+        todayIso = loaded.todayIso.take(10),
+        currentYear = loaded.todayIso.take(4).toIntOrNull() ?: current.currentYear,
+        rules = loaded.rules,
+        spotRates = loaded.spotRates,
+        portfolioSnapshots = b.portfolioSnapshots,
+        referenceItems = loaded.allRefs,
+        ownedReferenceItemIds = b.ownedReferenceItemIds,
+        baselinesByRefId = b.baselinesByRefId,
+        quickPricingResults = if (filterUnchanged) b.quickPricingResults else current.quickPricingResults,
+        quickPricingTotalCount = if (filterUnchanged) b.quickPricingTotalCount else current.quickPricingTotalCount,
+        isSearchingQuickPricing = if (filterUnchanged) false else current.isSearchingQuickPricing,
+        triageItems = b.triageItems,
+        portfolioSummary = b.portfolioSummary,
+        batchPreviewItems = b.batchPreviewItems,
+        compSummaries = b.compSummaries,
+        protectedStorefrontCount = loaded.protectedIds.size,
+        replacementSettings = b.replacementSettings,
+    )
+}
+
 private fun readSettingOrDefault(
     settingsRepository: SettingsRepository?,
     key: String,
     default: String,
 ): String = settingsRepository?.getSetting(key, default)?.trim()?.ifEmpty { default } ?: default
+
+private fun resolveCameraBridgeUrlForServer(apiServer: ApiServer?): String? {
+    val srv = apiServer ?: return null
+    if (srv.status.value != ApiServerStatus.RUNNING) return null
+    val ip =
+        srv.availableLanIpAddresses.firstOrNull()
+            ?: srv.localIpAddress?.takeIf { it.isNotBlank() }
+            ?: "127.0.0.1"
+    return "http://$ip:${srv.boundPort.value}/camera?mode=clip&itemId=__catalog_page__"
+}
+
+private suspend fun loadAllReferenceItemsForCategories(
+    referenceItemsRepository: ReferenceItemsRepository,
+    categories: List<CategoryModel>,
+    limit: Long,
+): List<ReferenceItemModel> =
+    buildList {
+        for (cat in categories) {
+            val catItems =
+                referenceItemsRepository
+                    .getReferenceItemsPaged(limit = limit, offset = 0L, categoryId = cat.id)
+                    .firstOrNull()
+                    .orEmpty()
+            addAll(catItems)
+        }
+    }
+
+@Suppress("LongParameterList")
+private suspend fun loadQuickPricingResultsFromRepo(
+    referenceItemsRepository: ReferenceItemsRepository,
+    query: String,
+    categoryId: String?,
+    countryId: String?,
+    countries: List<CountryModel>,
+    fallbackAll: List<ReferenceItemModel>,
+    limit: Long,
+): Pair<List<ReferenceItemModel>, Long> {
+    val effectiveQuery = buildEffectiveQuickPricingQuery(query, countryId, countries)
+    if (effectiveQuery.isBlank() && categoryId == null) {
+        return fallbackAll to fallbackAll.size.toLong()
+    }
+    val found =
+        referenceItemsRepository
+            .searchReferenceItemsPaged(
+                query = effectiveQuery,
+                limit = limit,
+                offset = 0L,
+                categoryId = categoryId,
+            ).firstOrNull()
+            .orEmpty()
+    val count =
+        referenceItemsRepository
+            .searchReferenceItemsCount(query = effectiveQuery, categoryId = categoryId)
+            .firstOrNull() ?: found.size.toLong()
+    return found to count
+}
+
+private fun buildEffectiveQuickPricingQuery(
+    query: String,
+    countryId: String?,
+    countries: List<CountryModel>,
+): String {
+    val trimmed = query.trim()
+    val countryName = countryId?.let { id -> countries.firstOrNull { it.id == id }?.name }?.trim()
+    if (countryName.isNullOrBlank()) return trimmed
+    val escapedCountry = countryName.replace("\"", "\\\"")
+    val countryClause = "country = \"$escapedCountry\""
+    return if (trimmed.isBlank()) countryClause else "$countryClause AND ($trimmed)"
+}
 
 private fun applyScannerSettingsToState(
     state: ValuationToolsUiState,

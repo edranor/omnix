@@ -22,6 +22,7 @@ import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.InventoryValuationHistoryModel
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
+import org.edranor.omnix.feature.valuation.domain.PortfolioValuationSnapshotModel
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 
@@ -113,4 +114,13 @@ interface ValuationRepository {
 
     /** Returns the current UTC date (`YYYY-MM-DD`) from SQLite. */
     suspend fun getCurrentUtcDate(): String
+
+    /** Observes all portfolio-level valuation snapshots ordered by scope and date ascending. */
+    fun getAllPortfolioSnapshots(): Flow<List<PortfolioValuationSnapshotModel>>
+
+    /** Inserts or updates a portfolio-level valuation snapshot for `(snapshotDate, scopeKey)` and returns its ID. */
+    suspend fun savePortfolioSnapshot(snapshot: PortfolioValuationSnapshotModel): String
+
+    /** Permanently deletes a portfolio valuation snapshot by [id]. */
+    suspend fun deletePortfolioSnapshot(id: String)
 }

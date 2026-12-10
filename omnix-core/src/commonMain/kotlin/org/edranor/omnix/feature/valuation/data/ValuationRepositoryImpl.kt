@@ -31,6 +31,8 @@ import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.InventoryValuationHistoryModel
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
+import org.edranor.omnix.feature.valuation.domain.PortfolioSnapshotTrigger
+import org.edranor.omnix.feature.valuation.domain.PortfolioValuationSnapshotModel
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
@@ -432,4 +434,56 @@ class ValuationRepositoryImpl(
         withContext(dispatcher) {
             valQueries.currentUtcDate().executeAsOne()
         }
+
+    override fun getAllPortfolioSnapshots(): Flow<List<PortfolioValuationSnapshotModel>> =
+        valQueries.getAllPortfolioSnapshots()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { rows ->
+                rows.map { r ->
+                    PortfolioValuationSnapshotModel(
+                        id = r.id,
+                        snapshotDate = r.snapshot_date,
+                        scopeKey = r.scope_key,
+                        currencyCode = r.currency_code,
+                        ownedCount = r.owned_count.toInt(),
+                        valuedCount = r.valued_count.toInt(),
+                        totalResaleValue = r.total_resale_value,
+                        keyResaleValue = r.key_resale_value,
+                        bulkResaleValue = r.bulk_resale_value,
+                        totalReplacementValue = r.total_replacement_value,
+                        totalCostBasis = r.total_cost_basis,
+                        triggerSource = PortfolioSnapshotTrigger.fromCode(r.trigger_source),
+                        notes = r.notes,
+                        createdAt = r.created_at,
+                    )
+                }
+            }
+
+    override suspend fun savePortfolioSnapshot(snapshot: PortfolioValuationSnapshotModel): String =
+        withContext(dispatcher) {
+            val id = snapshot.id.ifBlank { generateUuidString() }
+            valQueries.upsertPortfolioSnapshot(
+                id = id,
+                snapshotDate = snapshot.snapshotDate.trim().take(10),
+                scopeKey = snapshot.scopeKey.trim().ifEmpty { PortfolioValuationSnapshotModel.SCOPE_ALL },
+                currencyCode = snapshot.currencyCode.trim().uppercase().ifBlank { "USD" },
+                ownedCount = snapshot.ownedCount.coerceAtLeast(0).toLong(),
+                valuedCount = snapshot.valuedCount.coerceAtLeast(0).toLong(),
+                totalResaleValue = snapshot.totalResaleValue.coerceAtLeast(0.0),
+                keyResaleValue = snapshot.keyResaleValue.coerceAtLeast(0.0),
+                bulkResaleValue = snapshot.bulkResaleValue.coerceAtLeast(0.0),
+                totalReplacementValue = snapshot.totalReplacementValue.coerceAtLeast(0.0),
+                totalCostBasis = snapshot.totalCostBasis.coerceAtLeast(0.0),
+                triggerSource = snapshot.triggerSource.name,
+                notes = snapshot.notes?.trim()?.takeIf { it.isNotEmpty() },
+            )
+            id
+        }
+
+    override suspend fun deletePortfolioSnapshot(id: String) {
+        withContext(dispatcher) {
+            valQueries.deletePortfolioSnapshot(id)
+        }
+    }
 }

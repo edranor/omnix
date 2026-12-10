@@ -26,6 +26,8 @@ import org.edranor.omnix.feature.valuation.data.ValuationRepositoryImpl
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
+import org.edranor.omnix.feature.valuation.domain.PortfolioSnapshotTrigger
+import org.edranor.omnix.feature.valuation.domain.PortfolioValuationSnapshotModel
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
@@ -345,4 +347,76 @@ class ValuationRepositoryTest {
         assertEquals(1, decoded.metalSpotRates?.size)
         assertEquals("XAG", decoded.metalSpotRates?.first()?.metalCode)
     }
+
+    @Test
+    fun portfolioSnapshotCrudUpsertsSameDayAndPreservesManualNote() =
+        runTest {
+            val (_, _, repo) = createTestDatabase()
+
+            val manualId =
+                repo.savePortfolioSnapshot(
+                    PortfolioValuationSnapshotModel(
+                        snapshotDate = "2026-12-10",
+                        scopeKey = PortfolioValuationSnapshotModel.SCOPE_ALL,
+                        currencyCode = "GBP",
+                        ownedCount = 12,
+                        valuedCount = 10,
+                        totalResaleValue = 400.0,
+                        keyResaleValue = 380.0,
+                        bulkResaleValue = 20.0,
+                        totalReplacementValue = 600.0,
+                        totalCostBasis = 250.0,
+                        triggerSource = PortfolioSnapshotTrigger.MANUAL,
+                        notes = "After SG 2026 update",
+                    ),
+                )
+
+            // Same-day AUTO refresh updates totals while keeping MANUAL trigger and note intact
+            repo.savePortfolioSnapshot(
+                PortfolioValuationSnapshotModel(
+                    snapshotDate = "2026-12-10",
+                    scopeKey = PortfolioValuationSnapshotModel.SCOPE_ALL,
+                    currencyCode = "GBP",
+                    ownedCount = 13,
+                    valuedCount = 11,
+                    totalResaleValue = 425.0,
+                    keyResaleValue = 405.0,
+                    bulkResaleValue = 20.0,
+                    totalReplacementValue = 640.0,
+                    totalCostBasis = 260.0,
+                    triggerSource = PortfolioSnapshotTrigger.AUTO,
+                    notes = null,
+                ),
+            )
+
+            // Earlier date snapshot is stored separately and returned chronologically ascending
+            repo.savePortfolioSnapshot(
+                PortfolioValuationSnapshotModel(
+                    snapshotDate = "2026-11-01",
+                    scopeKey = PortfolioValuationSnapshotModel.SCOPE_ALL,
+                    currencyCode = "GBP",
+                    ownedCount = 10,
+                    valuedCount = 8,
+                    totalResaleValue = 350.0,
+                    totalReplacementValue = 520.0,
+                    totalCostBasis = 220.0,
+                    triggerSource = PortfolioSnapshotTrigger.AUTO,
+                ),
+            )
+
+            val all = repo.getAllPortfolioSnapshots().first()
+            assertEquals(2, all.size)
+            assertEquals("2026-11-01", all[0].snapshotDate)
+            assertEquals("2026-12-10", all[1].snapshotDate)
+            assertEquals(manualId, all[1].id)
+            assertEquals(425.0, all[1].totalResaleValue, 0.001)
+            assertEquals(640.0, all[1].totalReplacementValue, 0.001)
+            assertEquals(PortfolioSnapshotTrigger.MANUAL, all[1].triggerSource)
+            assertEquals("After SG 2026 update", all[1].notes)
+
+            repo.deletePortfolioSnapshot(manualId)
+            val remaining = repo.getAllPortfolioSnapshots().first()
+            assertEquals(1, remaining.size)
+            assertEquals("2026-11-01", remaining.first().snapshotDate)
+        }
 }

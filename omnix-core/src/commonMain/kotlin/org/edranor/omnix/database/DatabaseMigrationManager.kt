@@ -607,6 +607,34 @@ class DatabaseMigrationManager {
                 """.trimIndent(),
                 0,
             )
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS portfolio_valuation_snapshot (
+                    id TEXT PRIMARY KEY,
+                    snapshot_date TEXT NOT NULL CHECK (length(trim(snapshot_date)) > 0),
+                    scope_key TEXT NOT NULL DEFAULT 'ALL' CHECK (length(trim(scope_key)) > 0),
+                    currency_code TEXT NOT NULL DEFAULT 'USD',
+                    owned_count INTEGER NOT NULL DEFAULT 0 CHECK (owned_count >= 0),
+                    valued_count INTEGER NOT NULL DEFAULT 0 CHECK (valued_count >= 0),
+                    total_resale_value REAL NOT NULL DEFAULT 0.0 CHECK (total_resale_value >= 0),
+                    key_resale_value REAL NOT NULL DEFAULT 0.0 CHECK (key_resale_value >= 0),
+                    bulk_resale_value REAL NOT NULL DEFAULT 0.0 CHECK (bulk_resale_value >= 0),
+                    total_replacement_value REAL NOT NULL DEFAULT 0.0 CHECK (total_replacement_value >= 0),
+                    total_cost_basis REAL NOT NULL DEFAULT 0.0 CHECK (total_cost_basis >= 0),
+                    trigger_source TEXT NOT NULL DEFAULT 'AUTO',
+                    notes TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE (snapshot_date, scope_key)
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_portfolio_snapshot_scope_date ON portfolio_valuation_snapshot(scope_key, snapshot_date ASC);",
+                0,
+            )
 
             val existingCols =
                 driver.executeQuery(

@@ -256,3 +256,52 @@ data class ResolvedReplacementValue(
     val source: ReplacementValueSource,
     val explanation: String,
 )
+
+/**
+ * Trigger explaining how a portfolio-level valuation snapshot was captured.
+ */
+@Serializable
+enum class PortfolioSnapshotTrigger(val displayLabel: String) {
+    AUTO("Auto"),
+    BATCH_APPLY("Batch Apply"),
+    SPOT_UPDATE("Spot Update"),
+    MANUAL("Manual"),
+    ;
+
+    companion object {
+        /** Resolves a [PortfolioSnapshotTrigger] from its persisted code, defaulting to [AUTO]. */
+        fun fromCode(code: String?): PortfolioSnapshotTrigger {
+            if (code.isNullOrBlank()) return AUTO
+            return entries.firstOrNull { it.name.equals(code.trim(), ignoreCase = true) } ?: AUTO
+        }
+    }
+}
+
+/**
+ * Periodic portfolio-level valuation snapshot capturing resale, replacement, and cost totals
+ * for either the entire workspace (`scopeKey == SCOPE_ALL`) or a specific category.
+ */
+@Serializable
+data class PortfolioValuationSnapshotModel(
+    val id: String = "",
+    val snapshotDate: String,
+    val scopeKey: String = SCOPE_ALL,
+    val currencyCode: String = "USD",
+    val ownedCount: Int = 0,
+    val valuedCount: Int = 0,
+    val totalResaleValue: Double = 0.0,
+    val keyResaleValue: Double = 0.0,
+    val bulkResaleValue: Double = 0.0,
+    val totalReplacementValue: Double = 0.0,
+    val totalCostBasis: Double = 0.0,
+    val triggerSource: PortfolioSnapshotTrigger = PortfolioSnapshotTrigger.AUTO,
+    val notes: String? = null,
+    val createdAt: String? = null,
+) {
+    val unrealizedGainLoss: Double get() = totalResaleValue - totalCostBasis
+    val coveragePercent: Int get() = if (ownedCount <= 0) 0 else ((valuedCount * 100) / ownedCount)
+
+    companion object {
+        const val SCOPE_ALL: String = "ALL"
+    }
+}

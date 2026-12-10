@@ -21,12 +21,17 @@ import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
+import org.edranor.omnix.feature.valuation.domain.PortfolioSnapshotAnalytics
+import org.edranor.omnix.feature.valuation.domain.PortfolioSnapshotTrigger
+import org.edranor.omnix.feature.valuation.domain.PortfolioValuationSnapshotModel
 import org.edranor.omnix.feature.valuation.domain.PreciousMetalSpec
 import org.edranor.omnix.feature.valuation.domain.ReplacementValueSource
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkTemplate
 import org.edranor.omnix.feature.valuation.domain.ResearchQueryContext
+import org.edranor.omnix.feature.valuation.domain.SnapshotTimeRange
 import org.edranor.omnix.feature.valuation.domain.ValuationBasis
+import org.edranor.omnix.feature.valuation.domain.ValuationPortfolioSummary
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleModel
 import org.edranor.omnix.feature.valuation.domain.ValuationRuleType
 import org.edranor.omnix.feature.valuation.domain.ValuationWorkbenchEngine
@@ -1138,5 +1143,112 @@ class ValuationEnginesTest {
                 conditionDescription = "Damaged placeholder",
             ),
         )
+    }
+
+    @Test
+    fun portfolioSnapshotAnalyticsFiltersByScopeAndRangeAndComputesDelta() {
+        val summary =
+            ValuationPortfolioSummary(
+                ownedCount = 10,
+                valuedCount = 8,
+                unvaluedCount = 2,
+                totalEstimatedValue = 420.555,
+                totalReplacementValue = 650.0,
+                totalCostBasis = 300.0,
+                baseCurrency = "gbp",
+                keyItemCount = 3,
+                keyEstimatedValue = 400.0,
+                bulkItemCount = 5,
+                bulkEstimatedValue = 20.555,
+            )
+        val built =
+            PortfolioSnapshotAnalytics.fromSummary(
+                summary = summary,
+                snapshotDate = "2026-12-10",
+                triggerSource = PortfolioSnapshotTrigger.MANUAL,
+                notes = "  SG 2026 refresh  ",
+            )
+        assertEquals("GBP", built.currencyCode)
+        assertEquals(420.56, built.totalResaleValue, 0.001)
+        assertEquals(80, built.coveragePercent)
+        assertEquals("SG 2026 refresh", built.notes)
+
+        val snapshots =
+            listOf(
+                PortfolioValuationSnapshotModel(
+                    id = "s1",
+                    snapshotDate = "2025-11-01",
+                    scopeKey = PortfolioValuationSnapshotModel.SCOPE_ALL,
+                    currencyCode = "GBP",
+                    ownedCount = 5,
+                    valuedCount = 5,
+                    totalResaleValue = 200.0,
+                    totalReplacementValue = 300.0,
+                    totalCostBasis = 150.0,
+                ),
+                PortfolioValuationSnapshotModel(
+                    id = "s2",
+                    snapshotDate = "2026-10-01",
+                    scopeKey = PortfolioValuationSnapshotModel.SCOPE_ALL,
+                    currencyCode = "GBP",
+                    ownedCount = 8,
+                    valuedCount = 8,
+                    totalResaleValue = 400.0,
+                    totalReplacementValue = 600.0,
+                    totalCostBasis = 250.0,
+                ),
+                PortfolioValuationSnapshotModel(
+                    id = "s3",
+                    snapshotDate = "2026-12-10",
+                    scopeKey = PortfolioValuationSnapshotModel.SCOPE_ALL,
+                    currencyCode = "GBP",
+                    ownedCount = 10,
+                    valuedCount = 9,
+                    totalResaleValue = 460.0,
+                    totalReplacementValue = 690.0,
+                    totalCostBasis = 275.0,
+                ),
+                PortfolioValuationSnapshotModel(
+                    id = "s_cat",
+                    snapshotDate = "2026-12-10",
+                    scopeKey = "cat_stamps",
+                    currencyCode = "GBP",
+                    ownedCount = 6,
+                    valuedCount = 6,
+                    totalResaleValue = 300.0,
+                    totalReplacementValue = 450.0,
+                    totalCostBasis = 200.0,
+                ),
+            )
+
+        val threeMonth =
+            PortfolioSnapshotAnalytics.filterSnapshots(
+                snapshots = snapshots,
+                scopeKey = PortfolioValuationSnapshotModel.SCOPE_ALL,
+                range = SnapshotTimeRange.THREE_MONTHS,
+                todayIso = "2026-12-10",
+            )
+        assertEquals(listOf("s2", "s3"), threeMonth.map { it.id })
+
+        val delta = PortfolioSnapshotAnalytics.computeDelta(threeMonth)
+        assertNotNull(delta)
+        assertEquals("2026-10-01", delta.startDate)
+        assertEquals("2026-12-10", delta.endDate)
+        assertEquals(60.0, delta.resaleDelta, 0.001)
+        assertEquals(15.0, delta.resaleDeltaPercent!!, 0.001)
+        assertEquals(90.0, delta.replacementDelta, 0.001)
+        assertEquals(25.0, delta.costBasisDelta, 0.001)
+        assertEquals(2, delta.ownedCountDelta)
+
+        // Category scope isolates cleanly and returns null delta for single point
+        val stampsOnly =
+            PortfolioSnapshotAnalytics.filterSnapshots(
+                snapshots = snapshots,
+                scopeKey = "cat_stamps",
+                range = SnapshotTimeRange.ALL,
+                todayIso = "2026-12-10",
+            )
+        assertEquals(1, stampsOnly.size)
+        assertNull(PortfolioSnapshotAnalytics.computeDelta(stampsOnly))
     }
 }
