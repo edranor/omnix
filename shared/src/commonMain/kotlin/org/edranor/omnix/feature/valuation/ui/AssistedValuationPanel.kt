@@ -59,6 +59,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.valuation.domain.FaceValueResolver
 import org.edranor.omnix.feature.valuation.domain.InventoryValuationHistoryModel
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
 import org.edranor.omnix.feature.valuation.domain.ResearchLinkBuilder
@@ -158,6 +159,10 @@ fun AssistedValuationPanel(
             val map = referenceItem?.details ?: emptyMap()
             MeltValueCalculator.extractSpecFromDetails(map)
         }
+    val resolvedFaceValue =
+        remember(referenceItem) {
+            referenceItem?.let(FaceValueResolver::resolve)
+        }
 
     val effectiveDefaults = state.effectiveReplacementDefaults(referenceItem?.categoryId?.value)
     val preferredCatalogNames =
@@ -199,6 +204,8 @@ fun AssistedValuationPanel(
                 countryId = referenceItem?.countryId?.value,
                 issueYear = referenceItem?.issueYear?.toInt(),
                 purchasePrice = purchasePrice,
+                faceValueNum = resolvedFaceValue?.amount,
+                faceValueCurrency = resolvedFaceValue?.currencyCode,
                 metalSpec = metalSpec,
                 spotRates = state.metalSpotRates,
                 comps = state.marketComps,

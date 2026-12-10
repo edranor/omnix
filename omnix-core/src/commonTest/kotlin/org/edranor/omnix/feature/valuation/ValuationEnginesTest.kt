@@ -28,6 +28,7 @@ import org.edranor.omnix.feature.inventory.domain.SpecimenFormat
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.CompleteSetBonusEngine
 import org.edranor.omnix.feature.valuation.domain.CrossStateReplacementResolver
+import org.edranor.omnix.feature.valuation.domain.FaceValueResolver
 import org.edranor.omnix.feature.valuation.domain.FaceValueValidityGuard
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
@@ -2322,5 +2323,82 @@ class ValuationEnginesTest {
         assertEquals("1.25", ValuationWorkbenchEngine.formatTrimmedNumber(1.25))
         assertEquals("0", ValuationWorkbenchEngine.formatTrimmedNumber(0.0))
         assertEquals("0.7", ValuationWorkbenchEngine.formatTrimmedNumber(0.7))
+    }
+
+    @Test
+    fun faceValueResolverConvertsMajorAndMinorUnitsConservativelyAndSkipsAmbiguousItems() {
+        // UK decimal 50p -> 0.50 GBP
+        val uk50p =
+            ReferenceItemModel(
+                id = "uk_50p",
+                countryName = "United Kingdom",
+                issueYear = 2024L,
+                faceValue = "50p",
+                faceValueNum = 50.0,
+                denominationName = "British penny",
+                denominationSymbol = "p",
+            )
+        val resolved50p = FaceValueResolver.resolve(uk50p)
+        assertNotNull(resolved50p)
+        assertEquals("GBP", resolved50p.currencyCode)
+        assertEquals(0.50, resolved50p.amount, 0.001)
+
+        // UK £1.00 -> 1.00 GBP
+        val ukPound =
+            ReferenceItemModel(
+                id = "uk_1gbp",
+                countryName = "United Kingdom",
+                issueYear = 2024L,
+                faceValue = "£1.00",
+                faceValueNum = 1.0,
+                denominationName = "Pound sterling",
+                denominationSymbol = "£",
+            )
+        val resolvedPound = FaceValueResolver.resolve(ukPound)
+        assertNotNull(resolvedPound)
+        assertEquals("GBP", resolvedPound.currencyCode)
+        assertEquals(1.00, resolvedPound.amount, 0.001)
+
+        // US 25¢ -> 0.25 USD
+        val usQuarter =
+            ReferenceItemModel(
+                id = "us_25c",
+                countryName = "United States",
+                issueYear = 1990L,
+                faceValue = "25¢",
+                faceValueNum = 25.0,
+                denominationName = "United States cent",
+                denominationSymbol = "¢",
+            )
+        val resolvedQuarter = FaceValueResolver.resolve(usQuarter)
+        assertNotNull(resolvedQuarter)
+        assertEquals("USD", resolvedQuarter.currencyCode)
+        assertEquals(0.25, resolvedQuarter.amount, 0.001)
+
+        // Pre-decimal UK ½d -> returns null (never wrongly treated as £0.50)
+        val ukPreDecimal =
+            ReferenceItemModel(
+                id = "gb462",
+                countryName = "United Kingdom",
+                issueYear = 1937L,
+                faceValue = "½d",
+                faceValueNum = 0.5,
+                denominationName = "Penny",
+                denominationSymbol = "d",
+            )
+        assertNull(FaceValueResolver.resolve(ukPreDecimal))
+
+        // Foreign pound (Egyptian pound) is NOT misclassified as GBP
+        val egyptPound =
+            ReferenceItemModel(
+                id = "eg_1",
+                countryName = "Egypt",
+                issueYear = 2020L,
+                faceValue = "1 £",
+                faceValueNum = 1.0,
+                denominationName = "Egyptian pound",
+                denominationSymbol = "£",
+            )
+        assertNull(FaceValueResolver.resolve(egyptPound))
     }
 }
