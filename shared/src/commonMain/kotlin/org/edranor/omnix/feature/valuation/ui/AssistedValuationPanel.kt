@@ -212,6 +212,9 @@ fun AssistedValuationPanel(
                 formatMultiplier = formatMultiplier,
                 certService = certService,
                 certGrade = certGrade,
+                faceValueText = referenceItem?.faceValue,
+                denominationName = referenceItem?.denominationName,
+                itemDetails = referenceItem?.details.orEmpty(),
             )
         }
 

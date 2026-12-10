@@ -486,6 +486,9 @@ object ValuationWorkbenchEngine {
         formatMultiplier: Double = 1.0,
         certService: String? = null,
         certGrade: String? = null,
+        faceValueText: String? = null,
+        denominationName: String? = null,
+        itemDetails: Map<String, String> = emptyMap(),
     ): List<ValuationSuggestion> {
         val normalizedTarget = targetCurrency.trim().uppercase().ifBlank { "USD" }
         val normalizedState = marketState?.trim()?.lowercase()
@@ -618,22 +621,19 @@ object ValuationWorkbenchEngine {
             safeUnits = safeUnits,
         )?.let(suggestions::add)
 
-        // 4. Face Value Floor
-        if (faceValueNum != null && faceValueNum > 0.0 && !faceValueCurrency.isNullOrBlank()) {
-            val faceConverted = convertCurrency(faceValueNum, faceValueCurrency, normalizedTarget, ratesToBase)
-            if (faceConverted != null && faceConverted > 0.0) {
-                val faceUnitsNote = if (safeUnits > 1) " × $safeUnits units" else ""
-                suggestions.add(
-                    ValuationSuggestion(
-                        basis = ValuationBasis.FACE_VALUE,
-                        label = "Face Value Floor$faceUnitsNote",
-                        amount = roundCents(faceConverted * safeUnits),
-                        currencyCode = normalizedTarget,
-                        explanation = "Face value (${formatMoney(faceValueNum, faceValueCurrency)})$faceUnitsNote",
-                    ),
-                )
-            }
-        }
+        // 4. Face Value Floor (suppressed for demonetized, pre-decimal, or used/cancelled postage)
+        buildFaceValueFloorSuggestion(
+            faceValueNum = faceValueNum,
+            faceValueCurrency = faceValueCurrency,
+            faceValueText = faceValueText,
+            denominationName = denominationName,
+            issueYear = issueYear,
+            normalizedState = normalizedState,
+            itemDetails = itemDetails,
+            normalizedTarget = normalizedTarget,
+            ratesToBase = ratesToBase,
+            safeUnits = safeUnits,
+        )?.let(suggestions::add)
 
         // 5. Cost Basis Reference
         if (purchasePrice != null && purchasePrice > 0.0) {
@@ -649,6 +649,42 @@ object ValuationWorkbenchEngine {
         }
 
         return suggestions
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildFaceValueFloorSuggestion(
+        faceValueNum: Double?,
+        faceValueCurrency: String?,
+        faceValueText: String?,
+        denominationName: String?,
+        issueYear: Int?,
+        normalizedState: String?,
+        itemDetails: Map<String, String>,
+        normalizedTarget: String,
+        ratesToBase: Map<String, Double>,
+        safeUnits: Int,
+    ): ValuationSuggestion? {
+        if (faceValueNum == null || faceValueNum <= 0.0 || faceValueCurrency.isNullOrBlank()) return null
+        val validity =
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = faceValueCurrency,
+                faceValueText = faceValueText,
+                denominationName = denominationName,
+                issueYear = issueYear,
+                marketState = normalizedState,
+                itemDetails = itemDetails,
+            )
+        if (!validity.isValid) return null
+        val faceConverted = convertCurrency(faceValueNum, faceValueCurrency, normalizedTarget, ratesToBase) ?: return null
+        if (faceConverted <= 0.0) return null
+        val faceUnitsNote = if (safeUnits > 1) " × $safeUnits units" else ""
+        return ValuationSuggestion(
+            basis = ValuationBasis.FACE_VALUE,
+            label = "Face Value Floor$faceUnitsNote",
+            amount = roundCents(faceConverted * safeUnits),
+            currencyCode = normalizedTarget,
+            explanation = "Face value (${formatMoney(faceValueNum, faceValueCurrency)})$faceUnitsNote",
+        )
     }
 
     /** Resolves a specimen's canonical discrete market state (delegates to [MarketStateResolver]). */

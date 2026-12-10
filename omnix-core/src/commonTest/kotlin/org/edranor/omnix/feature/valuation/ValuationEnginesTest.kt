@@ -28,6 +28,7 @@ import org.edranor.omnix.feature.inventory.domain.SpecimenFormat
 import org.edranor.omnix.feature.valuation.domain.CatalogBaselineModel
 import org.edranor.omnix.feature.valuation.domain.CompleteSetBonusEngine
 import org.edranor.omnix.feature.valuation.domain.CrossStateReplacementResolver
+import org.edranor.omnix.feature.valuation.domain.FaceValueValidityGuard
 import org.edranor.omnix.feature.valuation.domain.MarketCompModel
 import org.edranor.omnix.feature.valuation.domain.MeltValueCalculator
 import org.edranor.omnix.feature.valuation.domain.MetalSpotRateModel
@@ -1995,5 +1996,136 @@ class ValuationEnginesTest {
         assertEquals(1, summary.highConfidenceCount)
         assertEquals(1, summary.mediumConfidenceCount)
         assertEquals(2, summary.lowConfidenceCount)
+    }
+
+    @Test
+    fun faceValueValidityGuardSuppressesDemonetizedPreDecimalAndUsedPostageWhileAllowingModernIssues() {
+        // 1. Modern valid decimal UK stamp (MNH) & modern US half dollar (circulated coin) -> allowed
+        assertTrue(
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = "GBP",
+                faceValueText = "£1.00",
+                denominationName = "Pound",
+                issueYear = 2024,
+                marketState = "mint_unhinged",
+            ).isValid,
+        )
+        assertTrue(
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = "USD",
+                faceValueText = "1/2 Dollar",
+                denominationName = "Dollar",
+                issueYear = 1980,
+                marketState = "f_vf",
+            ).isValid,
+        )
+
+        // 2. Used / cancelled / on-cover postage -> suppressed
+        assertFalse(
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = "GBP",
+                faceValueText = "£1.00",
+                issueYear = 2024,
+                marketState = "used",
+            ).isValid,
+        )
+        assertFalse(
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = "GBP",
+                faceValueText = "£1.00",
+                issueYear = 2024,
+                marketState = "cto",
+            ).isValid,
+        )
+        assertFalse(
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = "GBP",
+                faceValueText = "£1.00",
+                issueYear = 2024,
+                marketState = "on_cover",
+            ).isValid,
+        )
+
+        // 3. Pre-decimal UK issue (1937 ½d / 2/6 / 10/-) -> suppressed by year & denomination text
+        assertFalse(
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = "GBP",
+                faceValueText = "½d",
+                issueYear = 1937,
+                marketState = "mint_unhinged",
+            ).isValid,
+        )
+        assertFalse(
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = "GBP",
+                faceValueText = "10/-",
+                issueYear = null,
+                marketState = "mint_unhinged",
+            ).isValid,
+        )
+        assertFalse(
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = "GBP",
+                faceValueText = "2/6",
+                issueYear = null,
+                marketState = "mint_unhinged",
+            ).isValid,
+        )
+
+        // 4. Obsolete pre-Euro currencies (DEM, FRF, ITL) -> suppressed
+        assertFalse(FaceValueValidityGuard.evaluate(faceValueCurrency = "DEM", issueYear = 1995, marketState = "mint_unhinged").isValid)
+        assertFalse(FaceValueValidityGuard.evaluate(faceValueCurrency = "FRF", issueYear = 1998, marketState = "mint_unhinged").isValid)
+        assertFalse(FaceValueValidityGuard.evaluate(faceValueCurrency = "EUR", issueYear = 1985, marketState = "mint_unhinged").isValid)
+
+        // 5. Explicit item detail overrides take precedence
+        assertFalse(
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = "GBP",
+                faceValueText = "£1.00",
+                issueYear = 2010,
+                marketState = "mint_unhinged",
+                itemDetails = mapOf("demonetized" to "true"),
+            ).isValid,
+        )
+        assertTrue(
+            FaceValueValidityGuard.evaluate(
+                faceValueCurrency = "GBP",
+                faceValueText = "1d",
+                issueYear = 1937,
+                marketState = "mint_unhinged",
+                itemDetails = mapOf("legal_tender" to "true"),
+            ).isValid,
+        )
+
+        // 6. End-to-end buildSuggestions suppresses Face Value Floor on pre-decimal 1937 UK stamp, keeps it on 2024 MNH stamp
+        val preDecimalSuggestions =
+            ValuationWorkbenchEngine.buildSuggestions(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                marketState = "mint_unhinged",
+                categoryId = "stamps",
+                countryId = "gb",
+                issueYear = 1937,
+                faceValueNum = 0.5,
+                faceValueCurrency = "GBP",
+                faceValueText = "½d",
+            )
+        assertTrue(preDecimalSuggestions.none { it.basis == ValuationBasis.FACE_VALUE })
+
+        val modernSuggestions =
+            ValuationWorkbenchEngine.buildSuggestions(
+                targetCurrency = "GBP",
+                ratesToBase = ratesToBase,
+                marketState = "mint_unhinged",
+                categoryId = "stamps",
+                countryId = "gb",
+                issueYear = 2024,
+                faceValueNum = 1.0,
+                faceValueCurrency = "GBP",
+                faceValueText = "£1.00",
+            )
+        val faceSuggestion = modernSuggestions.firstOrNull { it.basis == ValuationBasis.FACE_VALUE }
+        assertNotNull(faceSuggestion)
+        assertEquals(1.00, faceSuggestion.amount, 0.001)
     }
 }
